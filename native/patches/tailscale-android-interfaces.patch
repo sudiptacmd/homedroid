@@ -1,20 +1,23 @@
 diff --git a/net/netmon/interfaces_android_fallback.go b/net/netmon/interfaces_android_fallback.go
 new file mode 100644
-index 0000000..e44da12
+index 0000000..b666986
 --- /dev/null
 +++ b/net/netmon/interfaces_android_fallback.go
-@@ -0,0 +1,160 @@
+@@ -0,0 +1,277 @@
 +// Copyright (c) Tailscale Inc & contributors
 +// SPDX-License-Identifier: BSD-3-Clause
 +
-+//go:build android
++//go:build linux
 +
 +package netmon
 +
 +import (
++	"encoding/binary"
 +	"errors"
 +	"fmt"
 +	"net"
++	"os"
++	"runtime"
 +	"sort"
 +	"syscall"
 +	"unsafe"
@@ -22,30 +25,26 @@ index 0000000..e44da12
 +	"golang.org/x/sys/unix"
 +)
 +
-+// Android 11 and later stop apps from asking the kernel for the link list (an
-+// RTM_GETLINK netlink request, because it carries MAC addresses), and on some devices
-+// (Samsung One UI 7, Android 15) that applies to a daemon started by an app too. Go's
-+// net.Interfaces needs exactly that request, so it fails with
-+// "route ip+net: netlinkrib: permission denied" and tailscaled exits at startup.
++// Android 11 and later stop untrusted apps (targetSdk >= 30) from calling bind() on
++// NETLINK_ROUTE sockets or asking the kernel for the link list via RTM_GETLINK (which
++// carries MAC addresses). Go's net.Interfaces uses syscall.NetlinkRIB(RTM_GETLINK, ...),
++// which fails with "route ip+net: netlinkrib: permission denied" so tailscaled exits at startup.
 +//
-+// The Tailscale Android app works around it by registering an interface getter backed
-+// by the Java API. A standalone tailscaled has no Java, so this does what bionic's
-+// getifaddrs does on Android 11+: dump the addresses (RTM_GETADDR, still allowed) and
-+// get each interface's name, flags and MTU from the ioctls apps may still use.
-+// netInterfaces only calls it after net.Interfaces failed, so devices where that works
-+// behave exactly as before.
++// The Tailscale Android app works around it by registering an interface getter backed by
++// Android Java APIs. Standalone tailscaled has no JVM, so we mirror bionic's getifaddrs:
++// open an unbound NETLINK_ROUTE socket, send RTM_GETADDR with sendto() (kernel auto-binds
++// on sendto without triggering netlink_route_socket { bind } SELinux denials), then query
++// interface names, flags, and MTUs using permitted SOCK_DGRAM ioctls.
 +func init() {
-+	fallbackNetInterfaces = interfacesFromAddrDump
++	if runtime.GOOS == "android" {
++		fallbackNetInterfaces = interfacesFromAddrDump
++	}
 +}
 +
 +func interfacesFromAddrDump() ([]Interface, error) {
-+	rib, err := syscall.NetlinkRIB(syscall.RTM_GETADDR, syscall.AF_UNSPEC)
++	msgs, err := netlinkAddrDump()
 +	if err != nil {
-+		return nil, fmt.Errorf("netlink address dump: %w", err)
-+	}
-+	msgs, err := syscall.ParseNetlinkMessage(rib)
-+	if err != nil {
-+		return nil, fmt.Errorf("netlink address dump: %w", err)
++		return nil, err
 +	}
 +	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
 +	if err != nil {
@@ -53,6 +52,121 @@ index 0000000..e44da12
 +	}
 +	defer unix.Close(fd)
 +
++	return parseAddrDumpMessages(
++		msgs,
++		func(idx int) string { return ifNameByIndex(fd, idx) },
++		func(name string) (net.Flags, int) { return ifFlagsAndMTU(fd, name) },
++	)
++}
++
++func newAddrDumpRequest(seq uint32, family uint8) []byte {
++	b := make([]byte, syscall.NLMSG_HDRLEN+syscall.SizeofRtGenmsg)
++	binary.NativeEndian.PutUint32(b[0:4], uint32(len(b)))
++	binary.NativeEndian.PutUint16(b[4:6], syscall.RTM_GETADDR)
++	binary.NativeEndian.PutUint16(b[6:8], syscall.NLM_F_DUMP|syscall.NLM_F_REQUEST)
++	binary.NativeEndian.PutUint32(b[8:12], seq)
++	b[16] = family
++	return b
++}
++
++func parseNetlinkError(data []byte) error {
++	if len(data) < 4 {
++		return errors.New("netlink address dump: kernel returned an error")
++	}
++	code := int32(binary.NativeEndian.Uint32(data[:4]))
++	if code == 0 {
++		return nil
++	}
++	if code < 0 {
++		code = -code
++	}
++	return fmt.Errorf("netlink address dump: %w", syscall.Errno(code))
++}
++
++func netlinkAddrDump() ([]syscall.NetlinkMessage, error) {
++	fd, err := unix.Socket(unix.AF_NETLINK, unix.SOCK_RAW|unix.SOCK_CLOEXEC, unix.NETLINK_ROUTE)
++	if err != nil {
++		return nil, fmt.Errorf("netlink address dump: socket: %w", err)
++	}
++	defer unix.Close(fd)
++
++	const dumpSeq = 1
++	wb := newAddrDumpRequest(dumpSeq, syscall.AF_UNSPEC)
++	sa := &unix.SockaddrNetlink{Family: unix.AF_NETLINK}
++	for {
++		err = unix.Sendto(fd, wb, 0, sa)
++		if err != unix.EINTR {
++			break
++		}
++	}
++	if err != nil {
++		return nil, fmt.Errorf("netlink address dump: sendto: %w", err)
++	}
++
++	lsa, err := unix.Getsockname(fd)
++	if err != nil {
++		return nil, fmt.Errorf("netlink address dump: getsockname: %w", err)
++	}
++	lsanl, ok := lsa.(*unix.SockaddrNetlink)
++	if !ok {
++		return nil, fmt.Errorf("netlink address dump: unexpected sockname %T", lsa)
++	}
++
++	bufSize := os.Getpagesize()
++	if bufSize < 8192 {
++		bufSize = 8192
++	}
++	rb := make([]byte, bufSize)
++	var allMsgs []syscall.NetlinkMessage
++	for {
++		var n int
++		for {
++			n, _, err = unix.Recvfrom(fd, rb, 0)
++			if err != unix.EINTR {
++				break
++			}
++		}
++		if err != nil {
++			return nil, fmt.Errorf("netlink address dump: recvfrom: %w", err)
++		}
++		if n < syscall.NLMSG_HDRLEN {
++			return nil, fmt.Errorf("netlink address dump: short read (%d bytes)", n)
++		}
++		// Copy before parsing because syscall.ParseNetlinkMessage slices msg.Data from the buffer.
++		chunk := append([]byte(nil), rb[:n]...)
++		msgs, err := syscall.ParseNetlinkMessage(chunk)
++		if err != nil {
++			return nil, fmt.Errorf("netlink address dump: parse: %w", err)
++		}
++		done := false
++		for _, m := range msgs {
++			if m.Header.Seq != dumpSeq || m.Header.Pid != lsanl.Pid {
++				return nil, fmt.Errorf("netlink address dump: mismatched reply header")
++			}
++			if m.Header.Type == syscall.NLMSG_ERROR {
++				if err := parseNetlinkError(m.Data); err != nil {
++					return nil, err
++				}
++				continue
++			}
++			allMsgs = append(allMsgs, m)
++			if m.Header.Type == syscall.NLMSG_DONE {
++				done = true
++				break
++			}
++		}
++		if done {
++			break
++		}
++	}
++	return allMsgs, nil
++}
++
++func parseAddrDumpMessages(
++	msgs []syscall.NetlinkMessage,
++	resolveName func(index int) string,
++	resolveMeta func(name string) (net.Flags, int),
++) ([]Interface, error) {
 +	byIndex := map[int]*Interface{}
 +	var order []int
 +loop:
@@ -61,7 +175,10 @@ index 0000000..e44da12
 +		case syscall.NLMSG_DONE:
 +			break loop
 +		case syscall.NLMSG_ERROR:
-+			return nil, errors.New("netlink address dump: kernel returned an error")
++			if err := parseNetlinkError(m.Data); err != nil {
++				return nil, err
++			}
++			continue
 +		case syscall.RTM_NEWADDR:
 +		default:
 +			continue
@@ -97,14 +214,14 @@ index 0000000..e44da12
 +		ifc := byIndex[idx]
 +		if ifc == nil {
 +			ni := &net.Interface{Index: idx}
-+			if name := ifNameByIndex(fd, idx); name != "" {
++			if name := resolveName(idx); name != "" {
 +				ni.Name = name
 +			} else if label != "" {
 +				ni.Name = label // IPv4 addresses carry the interface name
 +			} else {
 +				continue // can't name it; nothing could look it up
 +			}
-+			ni.Flags, ni.MTU = ifFlagsAndMTU(fd, ni.Name)
++			ni.Flags, ni.MTU = resolveMeta(ni.Name)
 +			ifc = &Interface{Interface: ni, AltAddrs: []net.Addr{}}
 +			byIndex[idx] = ifc
 +			order = append(order, idx)
@@ -164,8 +281,191 @@ index 0000000..e44da12
 +	}
 +	return string(b)
 +}
+diff --git a/net/netmon/interfaces_android_fallback_test.go b/net/netmon/interfaces_android_fallback_test.go
+new file mode 100644
+index 0000000..3c75f56
+--- /dev/null
++++ b/net/netmon/interfaces_android_fallback_test.go
+@@ -0,0 +1,177 @@
++// Copyright (c) Tailscale Inc & contributors
++// SPDX-License-Identifier: BSD-3-Clause
++
++//go:build linux
++
++package netmon
++
++import (
++	"encoding/binary"
++	"errors"
++	"net"
++	"syscall"
++	"testing"
++	"unsafe"
++)
++
++func TestNewAddrDumpRequest(t *testing.T) {
++	req := newAddrDumpRequest(42, syscall.AF_UNSPEC)
++	wantLen := syscall.NLMSG_HDRLEN + syscall.SizeofRtGenmsg
++	if len(req) != wantLen {
++		t.Fatalf("len(req) = %d, want %d", len(req), wantLen)
++	}
++	if got := binary.NativeEndian.Uint32(req[0:4]); got != uint32(wantLen) {
++		t.Errorf("nlmsg_len = %d, want %d", got, wantLen)
++	}
++	if got := binary.NativeEndian.Uint16(req[4:6]); got != syscall.RTM_GETADDR {
++		t.Errorf("nlmsg_type = %d, want %d", got, syscall.RTM_GETADDR)
++	}
++	if got := binary.NativeEndian.Uint16(req[6:8]); got != syscall.NLM_F_DUMP|syscall.NLM_F_REQUEST {
++		t.Errorf("nlmsg_flags = %#x, want %#x", got, syscall.NLM_F_DUMP|syscall.NLM_F_REQUEST)
++	}
++	if got := binary.NativeEndian.Uint32(req[8:12]); got != 42 {
++		t.Errorf("nlmsg_seq = %d, want 42", got)
++	}
++	if req[16] != syscall.AF_UNSPEC {
++		t.Errorf("rtgen_family = %d, want %d", req[16], syscall.AF_UNSPEC)
++	}
++}
++
++func TestParseNetlinkError(t *testing.T) {
++	ok := make([]byte, 4)
++	if err := parseNetlinkError(ok); err != nil {
++		t.Fatalf("errno 0 returned unexpected error: %v", err)
++	}
++
++	denied := make([]byte, 4)
++	eacces := -int32(syscall.EACCES)
++	binary.NativeEndian.PutUint32(denied, uint32(eacces))
++	err := parseNetlinkError(denied)
++	if !errors.Is(err, syscall.EACCES) {
++		t.Fatalf("errno -EACCES returned %v, want EACCES", err)
++	}
++
++	if err := parseNetlinkError([]byte{1, 2}); err == nil {
++		t.Fatal("truncated nlmsgerr returned nil error")
++	}
++}
++
++func TestParseAddrDumpMessages(t *testing.T) {
++	makeAttr := func(typ uint16, val []byte) []byte {
++		total := syscall.SizeofRtAttr + len(val)
++		aligned := (total + syscall.RTA_ALIGNTO - 1) &^ (syscall.RTA_ALIGNTO - 1)
++		b := make([]byte, aligned)
++		binary.NativeEndian.PutUint16(b[0:2], uint16(total))
++		binary.NativeEndian.PutUint16(b[2:4], typ)
++		copy(b[syscall.SizeofRtAttr:], val)
++		return b
++	}
++	makeIfAddrMsg := func(family, prefixLen uint8, index uint32, attrs ...[]byte) syscall.NetlinkMessage {
++		hdr := ifAddrmsgBytes(family, prefixLen, index)
++		data := append([]byte(nil), hdr...)
++		for _, a := range attrs {
++			data = append(data, a...)
++		}
++		return syscall.NetlinkMessage{
++			Header: syscall.NlMsghdr{Type: syscall.RTM_NEWADDR},
++			Data:   data,
++		}
++	}
++
++	msgs := []syscall.NetlinkMessage{
++		// Interface 3: point-to-point IPv4 where IFA_LOCAL must override peer IFA_ADDRESS, resolved by IFA_LABEL.
++		makeIfAddrMsg(
++			syscall.AF_INET, 24, 3,
++			makeAttr(syscall.IFA_ADDRESS, []byte{10, 0, 0, 1}),
++			makeAttr(syscall.IFA_LOCAL, []byte{192, 168, 1, 50}),
++			makeAttr(syscall.IFA_LABEL, append([]byte("wlan0"), 0)),
++		),
++		// Interface 1: loopback IPv4 resolved via resolveName callback.
++		makeIfAddrMsg(
++			syscall.AF_INET, 8, 1,
++			makeAttr(syscall.IFA_ADDRESS, []byte{127, 0, 0, 1}),
++		),
++		makeIfAddrMsg(
++			syscall.AF_INET6, 64, 3,
++			makeAttr(syscall.IFA_ADDRESS, net.ParseIP("2001:db8::1").To16()),
++		),
++		{Header: syscall.NlMsghdr{Type: syscall.NLMSG_DONE}},
++		// Anything after NLMSG_DONE should be ignored.
++		makeIfAddrMsg(
++			syscall.AF_INET, 8, 99,
++			makeAttr(syscall.IFA_ADDRESS, []byte{127, 0, 0, 2}),
++			makeAttr(syscall.IFA_LABEL, append([]byte("ignored0"), 0)),
++		),
++	}
++
++	got, err := parseAddrDumpMessages(
++		msgs,
++		func(idx int) string {
++			if idx == 1 {
++				return "lo"
++			}
++			return ""
++		},
++		func(name string) (net.Flags, int) {
++			if name == "lo" {
++				return net.FlagUp | net.FlagLoopback, 65536
++			}
++			return net.FlagUp | net.FlagRunning, 1500
++		},
++	)
++	if err != nil {
++		t.Fatalf("parseAddrDumpMessages failed: %v", err)
++	}
++	if len(got) != 2 {
++		t.Fatalf("len(got) = %d, want 2: %+v", len(got), got)
++	}
++	if got[0].Name != "lo" || got[0].MTU != 65536 || !got[0].IsLoopback() {
++		t.Fatalf("got[0] = %+v, want lo", got[0].Interface)
++	}
++	addrs0, _ := got[0].Addrs()
++	if len(addrs0) != 1 || addrs0[0].String() != "127.0.0.1/8" {
++		t.Fatalf("lo addrs = %v, want [127.0.0.1/8]", addrs0)
++	}
++
++	if got[1].Name != "wlan0" || got[1].MTU != 1500 || !got[1].IsUp() {
++		t.Fatalf("got[1] = %+v, want wlan0", got[1].Interface)
++	}
++	addrs1, _ := got[1].Addrs()
++	if len(addrs1) != 2 || addrs1[0].String() != "192.168.1.50/24" || addrs1[1].String() != "2001:db8::1/64" {
++		t.Fatalf("wlan0 addrs = %v, want [192.168.1.50/24 2001:db8::1/64]", addrs1)
++	}
++}
++
++func ifAddrmsgBytes(family, prefixLen uint8, index uint32) []byte {
++	b := make([]byte, syscall.SizeofIfAddrmsg)
++	msg := (*syscall.IfAddrmsg)(unsafe.Pointer(&b[0]))
++	msg.Family = family
++	msg.Prefixlen = prefixLen
++	msg.Index = index
++	return b
++}
++
++func TestNetlinkAddrDumpLinux(t *testing.T) {
++	ifaces, err := interfacesFromAddrDump()
++	if err != nil {
++		t.Fatalf("interfacesFromAddrDump failed: %v", err)
++	}
++	if len(ifaces) == 0 {
++		t.Fatal("interfacesFromAddrDump returned 0 interfaces")
++	}
++	var sawLoopback bool
++	for _, ifc := range ifaces {
++		addrs, err := ifc.Addrs()
++		if err != nil {
++			t.Fatalf("iface %s Addrs() error: %v", ifc.Name, err)
++		}
++		for _, a := range addrs {
++			if ipnet, ok := a.(*net.IPNet); ok && ipnet.IP.IsLoopback() {
++				sawLoopback = true
++			}
++		}
++	}
++	if !sawLoopback {
++		t.Fatalf("interfacesFromAddrDump did not return any loopback address: %+v", ifaces)
++	}
++}
 diff --git a/net/netmon/state.go b/net/netmon/state.go
-index 94554dc..2deb2ca 100644
+index 94554dc..6b97ea3 100644
 --- a/net/netmon/state.go
 +++ b/net/netmon/state.go
 @@ -820,6 +820,9 @@ func (s *State) keepInterfaceInStringSummary(ifName string) bool {
@@ -178,15 +478,17 @@ index 94554dc..2deb2ca 100644
  // RegisterInterfaceGetter sets the function that's used to query
  // the system network interfaces.
  func RegisterInterfaceGetter(getInterfaces func() ([]Interface, error)) {
-@@ -845,6 +848,12 @@ func netInterfaces() ([]Interface, error) {
+@@ -845,6 +848,14 @@ func netInterfaces() ([]Interface, error) {
  	}
  	ifs, err := net.Interfaces()
  	if err != nil {
 +		if fallbackNetInterfaces != nil {
 +			// Android 11+ may refuse the netlink link dump net.Interfaces needs.
-+			if ret, ferr := fallbackNetInterfaces(); ferr == nil {
++			ret, ferr := fallbackNetInterfaces()
++			if ferr == nil {
 +				return ret, nil
 +			}
++			return nil, fmt.Errorf("%w (android fallback: %v)", err, ferr)
 +		}
  		return nil, err
  	}
