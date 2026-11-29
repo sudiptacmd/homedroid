@@ -33,7 +33,11 @@ toolchain="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 if (($#)); then abis=("$@"); else abis=(arm64-v8a armeabi-v7a x86_64); fi
 
 fetch() { # url tag dir
-  [[ -d "$work/$3" ]] || git clone --quiet --depth 1 --branch "$2" "$1" "$work/$3"
+  if [[ -d "$work/$3" ]]; then
+    (cd "$work/$3" && git checkout -- . && git clean -fd >/dev/null)
+  else
+    git clone --quiet --depth 1 --branch "$2" "$1" "$work/$3"
+  fi
 }
 
 gobuild() { # abi srcdir package name [extra-ldflags] [tags]
