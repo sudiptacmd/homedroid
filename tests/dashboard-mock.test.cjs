@@ -61,7 +61,41 @@ test('module update shares the install progress job and rejects overlapping work
   await sleep(40);
   const finished = (await f.request('job')).data; assert.equal(finished.running, false); assert.ok(finished.log.includes('Done'));
   assert.ok(f.server.state.self.apps.find(a => a.def.id === 'jellyfin').updatedAt);
+  assert.equal(f.server.state.self.apps.find(a => a.def.id === 'jellyfin').update.status, 'current');
   assert.equal((await f.request('modules/immich/update', 'POST')).status, 409);
+});
+test('module check-updates and update-all update only eligible outdated apps sequentially', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data;
+  const byId = id => before.apps.find(a => a.id === id);
+  assert.equal(byId('jellyfin').update.status, 'outdated');
+  assert.equal(byId('qbittorrent').update.status, 'current');
+  assert.equal(byId('adguard').update.status, 'outdated');
+  assert.equal(byId('homeassistant').update.status, 'error');
+  assert.equal(before.updateChecking, false);
+
+  const batch = await f.request('modules/update-all', 'POST', {});
+  assert.equal(batch.status, 200);
+  assert.deepEqual(batch.data.ids, ['jellyfin', 'adguard']);
+  assert.equal((await f.request('modules/update-all', 'POST', {})).status, 409);
+  assert.equal((await f.request('modules/check-updates', 'POST')).status, 409);
+  await sleep(80);
+  const after = (await f.request('modules')).data;
+  assert.equal(after.job.running, false);
+  assert.ok(after.job.log.some(l => l.includes('Updating (1/2): Jellyfin')));
+  assert.ok(after.job.log.some(l => l.includes('Updating (2/2): AdGuard Home')));
+  assert.equal(after.apps.find(a => a.id === 'jellyfin').update.status, 'current');
+  assert.equal(after.apps.find(a => a.id === 'adguard').update.status, 'current');
+  assert.equal(after.apps.find(a => a.id === 'homeassistant').update.status, 'error');
+  assert.equal((await f.request('modules/update-all', 'POST', {})).status, 409);
+
+  const check = await f.request('modules/check-updates', 'POST');
+  assert.equal(check.status, 200);
+  assert.equal(check.data.updateChecking, true);
+  await sleep(40);
+  const rechecked = (await f.request('modules')).data;
+  assert.equal(rechecked.updateChecking, false);
+  assert.equal(rechecked.apps.find(a => a.id === 'homeassistant').update.status, 'outdated');
 });
 test('mock file upload, collision, move, cross-phone transfer, download and delete mutate memory', async t => {
   const f = await fixture(t), headers = {Authorization: 'Bearer demo'};

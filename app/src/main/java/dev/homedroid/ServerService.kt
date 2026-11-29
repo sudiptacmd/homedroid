@@ -27,9 +27,11 @@ class ServerService : Service() {
         private const val ACTION_UNINSTALL = "dev.homedroid.UNINSTALL"
         private const val ACTION_CLEAR = "dev.homedroid.CLEAR"
         private const val ACTION_UPDATE = "dev.homedroid.UPDATE"
+        private const val ACTION_UPDATE_ALL = "dev.homedroid.UPDATE_ALL"
         private const val ACTION_DEPLOY = "dev.homedroid.DEPLOY"
         private const val ACTION_UNDEPLOY = "dev.homedroid.UNDEPLOY"
         private const val EXTRA_APP = "app"
+        private const val EXTRA_APPS = "apps"
         private const val EXTRA_DELETE_DATA = "deleteData"
         private const val EXTRA_DELETE_LIBRARY = "deleteLibrary"
         private const val EXTRA_DEPLOY = "deploy"
@@ -62,6 +64,15 @@ class ServerService : Service() {
 
         /** Brings [app] to the newest version: its Alpine packages, images and install script. Data is kept. */
         fun update(ctx: Context, app: AppDef) = startJob(ctx, ACTION_UPDATE, app)
+
+        /** Updates each app in [ids] sequentially inside a single batched server restart. */
+        fun updateAll(ctx: Context, ids: List<String>) {
+            if (ids.isEmpty()) return
+            ctx.startForegroundService(
+                Intent(ctx, ServerService::class.java).setAction(ACTION_UPDATE_ALL)
+                    .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids))
+            )
+        }
 
         /** Removes [app]; with [deleteData] also its settings and database, with [deleteLibrary] its library. */
         fun uninstall(ctx: Context, app: AppDef, deleteData: Boolean = false, deleteLibrary: Boolean = false) =
@@ -165,6 +176,10 @@ class ServerService : Service() {
                 val deleteData = intent.getBooleanExtra(EXTRA_DELETE_DATA, false)
                 val deleteLibrary = intent.getBooleanExtra(EXTRA_DELETE_LIBRARY, false)
                 installer.execute { runJob(id, action, deleteData, deleteLibrary) }
+            }
+            ACTION_UPDATE_ALL -> {
+                val ids = intent.getStringArrayListExtra(EXTRA_APPS).orEmpty()
+                installer.execute { runUpdateAllJob(ids) }
             }
             ACTION_MOVE -> {
                 val id = intent.getStringExtra(EXTRA_APP) ?: return START_STICKY
@@ -332,6 +347,73 @@ class ServerService : Service() {
         }
         Jobs.finish(error)
         if ((install || action == ACTION_CLEAR || action == ACTION_UPDATE) && apps.isInstalled(app)) worker.execute { shutdown(); launch() }
+        when (action) {
+            ACTION_UPDATE -> {
+                AppUpdates.invalidate()
+                AppUpdates.maybeCheckAsync(this, force = true)
+            }
+            ACTION_INSTALL, ACTION_UNINSTALL, ACTION_CLEAR -> AppUpdates.invalidate(app.id)
+        }
+    }
+
+    /** Updates [requestedIds] one by one, batching the supervisor stop/start around the whole run. */
+    private fun runUpdateAllJob(requestedIds: List<String>) {
+        val paths = Paths(this)
+        val apps = Apps(this, paths)
+        val requested = requestedIds.toSet()
+        val targets = apps.installed().filter { it.id in requested }
+        if (targets.isEmpty()) return
+        val alpine = Alpine(this, paths)
+        Jobs.begin("Updating ${targets.size} app${if (targets.size == 1) "" else "s"}")
+        val succeeded = mutableListOf<String>()
+        val failed = mutableListOf<Pair<String, String>>()
+        for (app in targets) apps.markInstalled(app, false)
+        try {
+            worker.submit { shutdown(); launch() }.get()
+            var apkUpgradeError: String? = null
+            if (targets.any { it.update.kind == "apk" }) {
+                Jobs.line("Upgrading Alpine packages")
+                try {
+                    alpine.ensure(Jobs::line)
+                    val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
+                    if (rc != 0) apkUpgradeError = "apk upgrade exited with $rc"
+                } catch (e: Exception) {
+                    apkUpgradeError = e.message ?: e.toString()
+                }
+            }
+            targets.forEachIndexed { index, app ->
+                Jobs.step("Updating (${index + 1}/${targets.size}): ${app.name}")
+                val err = if (app.update.kind == "apk" && apkUpgradeError != null) {
+                    Jobs.line("Skipped ${app.name}: $apkUpgradeError")
+                    apkUpgradeError
+                } else {
+                    try {
+                        installApp(app, apps, alpine, paths)
+                    } catch (e: Exception) {
+                        e.message ?: e.toString()
+                    }
+                }
+                if (err == null) {
+                    succeeded += app.name
+                } else {
+                    Jobs.line("${app.name} failed: $err")
+                    failed += app.name to err
+                }
+            }
+        } catch (e: Exception) {
+            val msg = e.message ?: e.toString()
+            for (app in targets) {
+                if (app.name !in succeeded && failed.none { it.first == app.name }) {
+                    failed += app.name to msg
+                }
+            }
+        } finally {
+            for (app in targets) apps.markInstalled(app, true)
+        }
+        Jobs.finish(AppUpdatesCore.formatBatchSummary(targets.size, succeeded, failed))
+        worker.execute { shutdown(); launch() }
+        AppUpdates.invalidate()
+        AppUpdates.maybeCheckAsync(this, force = true)
     }
 
     /** Pulls [app]'s images and runs its install script; returns an error, or null. */
@@ -343,7 +425,11 @@ class ServerService : Service() {
         alpine.ensure(Jobs::line)
         for ((key, ref) in app.images) {
             val dir = apps.imageDir(app, key)
-            Oci(arch).pull(ref, dir, Jobs::line)
+            if (Oci.isUpToDate(dir, ref)) {
+                Jobs.line("$ref already up to date")
+            } else {
+                Oci(arch).pull(ref, dir, Jobs::line)
+            }
             alpine.prepareRootfs(dir)
         }
         val rc = alpine.run(app.install, Jobs::line)

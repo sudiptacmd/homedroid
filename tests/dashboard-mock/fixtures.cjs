@@ -125,7 +125,14 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant'].includes(a.id) : a.id === 'adguard',
       enabled: true,
       storageDir: a.storage?.label === 'Media library' && self ? '/storage/7A1B-22F0/Homedroid/Media' : null,
+      update: !self ? (a.id === 'adguard' ? {status: 'current', installedVersion: '0.107.56-r0', availableVersion: '0.107.56-r0', error: null, checkedAt: Math.floor(now() / 1000) - 300} : null)
+        : a.id === 'jellyfin' ? {status: 'outdated', installedVersion: '10.10.6-r0', availableVersion: '10.10.7-r0', error: null, checkedAt: Math.floor(now() / 1000) - 300}
+        : a.id === 'qbittorrent' ? {status: 'current', installedVersion: '5.1.0-r0', availableVersion: '5.1.0-r0', error: null, checkedAt: Math.floor(now() / 1000) - 300}
+        : a.id === 'adguard' ? {status: 'outdated', installedVersion: '0.107.55-r0', availableVersion: '0.107.56-r0', error: null, checkedAt: Math.floor(now() / 1000) - 300}
+        : a.id === 'homeassistant' ? {status: 'error', installedVersion: '2026.10.4', availableVersion: null, error: 'PyPI request timed out', checkedAt: Math.floor(now() / 1000) - 300}
+        : null,
     })),
+    updateChecking: false,
     // Per-service runtime state: {state, restarts, startingUntil}
     svc: {},
     logs: {},
@@ -320,6 +327,7 @@ function modules(p) {
     const shared = def.storage?.shared ? p.apps.filter(x => x !== a && x.installed && x.def.storage?.shared === def.storage.shared).map(x => x.def.name) : [];
     const o = {id: def.id, name: def.name, description: def.description, port: def.port, size: def.size || '', kind: 'app',
       installed: a.installed, enabled: a.enabled, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared};
+    if (a.installed) o.update = a.update || {status: 'unknown', installedVersion: null, availableVersion: null, error: null, checkedAt: Math.floor(now() / 1000)};
     if (a.installed && a.enabled && def.id === 'qbittorrent') o.notice = 'Web UI login: admin / Xk3pQ9mZ2 (temporary; set your own under Tools → Options → Web UI)';
     if (a.installed && a.enabled && def.id === 'adguard') o.notice = 'Web UI login: admin / hd7Tq2Lw · DNS on port 1053; open the setup guide to point your devices at it';
     o.services = serviceNames(def);
@@ -332,7 +340,7 @@ function modules(p) {
   // Typical memory and CPU use, as Dashboard.kt adds it from assets/resources.json.
   const res = JSON.parse(fs.readFileSync(path.join(ASSETS, 'resources.json'), 'utf8'));
   for (const m of [...core, ...apps]) if (res[m.id]) m.resources = res[m.id];
-  return {core, apps, job: job(p)};
+  return {core, apps, job: job(p), updateChecking: !!p.updateChecking};
 }
 const job = p => ({title: p.job.title, running: p.job.running, error: p.job.error, log: p.job.log.slice(-200)});
 

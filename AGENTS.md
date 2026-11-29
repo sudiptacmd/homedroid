@@ -1,0 +1,91 @@
+# Homedroid Agent Standards
+
+Repository guidelines for contributors and coding agents working in Homedroid.
+
+## Core Architecture & Constraints
+
+- **Minimal dependencies:** The Android app (`app/src/main/java/dev/homedroid/`) uses only the Android SDK and Kotlin standard library. Do not add third-party Android/Kotlin libraries (only `junit` and `org.json` are used for JVM `testImplementation`).
+- **Testable core split:** Keep pure validation, parsing, version comparison, and formatting logic in `*Core.kt` files with zero Android imports, paired with JVM unit tests in `app/src/test/java/dev/homedroid/*CoreTest.kt`.
+- **Single-file dashboard:** `app/src/main/assets/dashboard.html` has no build step. Preserve all `// ---- ...` section markers and method boundaries sliced by `tests/*.test.cjs` (notably `ACT.updateMod` ending right before `\n  retry:` and `ACT.checkModUpdates`–`ACT.updateAllMods` ending right before `\n  toggleMod,` in `tests/dashboard-redesign.test.cjs`).
+- **Zero telemetry:** Never contact external services on behalf of uninstalled apps, and never include identifying device/user metadata in update checks.
+- **Non-blocking status endpoints:** `GET /api/modules` and `GET /api/overview` are polled every 5 s and forwarded across cluster phones. Never perform network I/O or run `proot` synchronously inside them — always serve the cached status immediately and trigger background checks explicitly (`GET /api/modules?check=1`, `POST /api/modules/check-updates`).
+
+## App Catalog & Update Standards (`apps.json`)
+
+Every app in `app/src/main/assets/apps.json` MUST declare an `"update"` object matching one of the standard drivers below, evaluated by `AppUpdatesCore` / `AppUpdates` and enforced by `tests/apps-update.test.cjs`.
+
+Choose the highest-priority driver that works cleanly inside unrooted Android/proot:
+
+1. **`apk` (Default for Alpine packages)**
+   ```json
+   "update": { "kind": "apk", "packages": ["<primary-pkg>", "..."] }
+   ```
+   - `packages[0]` must be the primary package installed by `apk add` in `install`.
+   - Checked together for all installed `apk` apps via one shared background `apk update && apk version -l '<'`.
+
+2. **`oci` (Container images)**
+   ```json
+   "update": { "kind": "oci" }
+   ```
+   - All image refs in `"images"` MUST use pinned immutable version tags or digests (never `:latest`).
+   - `Oci.pull()` writes `ref` and `digest` to `.homedroid-image-meta.json` (`Oci.META_FILE`) without modifying `.homedroid-image.json` (`ImageConfig`). `installApp()` skips re-pulling images whose `installedRef` matches.
+   - Checked offline by comparing `.homedroid-image-meta.json` against `app.images`. Older installs lacking `.homedroid-image-meta.json` report `unknown`.
+
+3. **`stamp` (Pinned upstream binaries / archives)**
+   ```json
+   "update": { "kind": "stamp", "file": "/path/to/stamp", "source": "media-stack" }
+   ```
+   or
+   ```json
+   "update": { "kind": "stamp", "file": "/path/to/stamp", "target": "<version-stamp>" }
+   ```
+   - Keep a **single source of truth** for pinned versions/hashes: `source: "media-stack"` reads the pinned SHA-256 and version directly from `app/src/main/assets/media-stack.sh` instead of duplicating hashes in `apps.json`.
+   - Install scripts MUST verify SHA-256 checksums, unpack atomically beside the existing directory, and write `"file"` **last** only after installation succeeds.
+
+4. **`pypi` (Exception for Python/uv apps without Alpine packages)**
+   ```json
+   "update": { "kind": "pypi", "package": "<pypi-package>", "venv": "/opt/<app>" }
+   ```
+   - Set `UV_LINK_MODE=copy` (because `proot` fakes hard links).
+   - Reads `.dist-info/METADATA` and `pyvenv.cfg` locally, and checks `https://pypi.org/pypi/<package>/json` filtering releases by `requires_python` against the venv's Python version.
+
+5. **`manual` (Explicit escape hatch)**
+   ```json
+   "update": { "kind": "manual" }
+   ```
+   - Always reports `unknown`. Keeps the manual **Update** button enabled while excluding the app from `Update all`.
+
+### When an app cannot be standardized under existing drivers
+
+1. **Never** add per-app `if (app.id == ...)` branches in `AppUpdates.kt`, `Dashboard.kt`, or `ServerService.kt`.
+2. **Never** report `"current"` (`Up to date`) unless the installed version/stamp was actually verified against the target.
+3. If multiple apps share a new ecosystem (for example, npm or Cargo), implement a new reusable driver in `AppUpdatesCore.kt` + `AppUpdates.kt`, unit-test it in `AppUpdatesCoreTest.kt`, and add its schema rules to `tests/apps-update.test.cjs`.
+4. If the app is a one-off whose upstream version cannot be safely verified on-device, declare `"update": { "kind": "manual" }` so users still have manual **Update** access without false warnings or broken `Update all` runs.
+
+## Update Execution & UI Rules
+
+- **Job serialization:** Single (`POST /api/modules/<id>/update`) and batch (`POST /api/modules/update-all`) updates run sequentially on `ServerService`'s single-threaded `installer` executor and publish progress through `Jobs`.
+- **`Update all` contract:** Must target only installed apps with status `outdated` (never `current`, `checking`, `error`, or `unknown`), update them one by one, continue past individual app failures with a combined summary (`AppUpdatesCore.formatBatchSummary`), and invalidate + refresh `AppUpdates` after `Jobs.finish`.
+- **Supervisor restart model:** Batch updates currently batch `shutdown(); launch()` once before and once after the loop (Option 3A). Keep `Supervisor.kt` untouched unless implementing full per-daemon rolling restarts (Option 3B).
+- **Web & Phone UI parity:** `#modules` in `dashboard.html` and `AppsActivity.kt` must handle all five statuses consistently (`outdated`: enabled primary Update; `current`: disabled "Up to date"; `checking`: disabled "Checking…"; `error`: warning notice + clickable warning Update fallback; `unknown`: enabled default Update).
+
+## Testing Standards
+
+- **No third-party test frameworks:** JVM unit tests in `app/src/test/java/dev/homedroid/` use only `junit:4.13.2` and `org.json` (no Robolectric or Mockito); Node tests in `tests/*.test.cjs` use only Node built-ins (`node:test`, `node:assert/strict`, `node:vm`).
+- **Keep Android-coupled logic thin and extract pure seams:** Never leave parsing, version comparison, path validation, filtering, or state formatting untested inside Android-coupled classes (`Dashboard`, `ServerService`, `AppUpdates`, `AppsActivity`). Extract that logic into `*Core.kt` (zero Android imports) or `Companion` helpers (such as `Apps.parse`, `Oci.writeMeta` / `Oci.isUpToDate`, `AppUpdatesCore.readPypiInstalled`) and test them directly with JUnit + `TemporaryFolder`.
+- **Direct JVM tests for shared infrastructure:** Changes to Android-free or file-based classes (`Oci`, `Jobs`, `Apps.parse`, `*Core.kt`) must include unit tests covering both success paths and malformed/legacy/boundary cases (and clean up shared singleton state such as `Jobs` in `@After`).
+- **Dashboard & mock API parity:** Every new `/api/*` endpoint, module status, or dashboard action in `dashboard.html` must have matching simulation support in `tests/dashboard-mock/` + `tests/dashboard-mock.test.cjs` and `node:vm` render/action tests in `tests/dashboard-redesign.test.cjs` (or the feature's `tests/*.test.cjs`).
+- **Report test scope honestly:** Always distinguish what was verified in automated JVM/Node tests from Android runtime behavior (`proot`, `Service`, `Activity` UI) that requires an emulator or physical phone.
+
+## Sync & Verification Checklist
+
+When changing `apps.json`, `media-stack.sh`, or module endpoints:
+- Keep `app/src/main/assets/resources.json`, `README.md`, `site/index.html`, and `tests/dashboard-mock/` in sync.
+- Run all Node checks (requires no third-party packages):
+  ```sh
+  node --test tests/*.test.cjs
+  ```
+- Run Kotlin compilation and JVM unit tests:
+  ```sh
+  source tools/dev.sh && ./gradlew testDebugUnitTest compileDebugKotlin
+  ```

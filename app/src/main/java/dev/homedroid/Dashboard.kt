@@ -206,7 +206,12 @@ class Dashboard(private val ctx: Context) {
             )
             r.method == "GET" && seg == listOf("settings") -> Response.json(settings())
             r.method == "POST" && seg == listOf("settings") -> saveSettings(r)
-            r.method == "GET" && seg == listOf("modules") -> Response.json(modules())
+            r.method == "GET" && seg == listOf("modules") -> {
+                if (r.query["check"] == "1") AppUpdates.maybeCheckAsync(ctx, force = false)
+                Response.json(modules())
+            }
+            r.method == "POST" && seg == listOf("modules", "check-updates") -> checkModuleUpdates()
+            r.method == "POST" && seg == listOf("modules", "update-all") -> updateAllModules(r)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "export" -> exportApp(seg[1], r, peer)
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
@@ -343,6 +348,7 @@ class Dashboard(private val ctx: Context) {
             )
         })
         val catalog = jsonArray(apps.catalog.map { a ->
+            val installed = apps.isInstalled(a)
             val o = JSONObject()
                 .put("id", a.id)
                 .put("name", a.name)
@@ -350,11 +356,14 @@ class Dashboard(private val ctx: Context) {
                 .put("port", a.port)
                 .put("size", a.size)
                 .put("kind", "app")
-                .put("installed", apps.isInstalled(a))
+                .put("installed", installed)
                 .put("enabled", !cfg.isDisabled(a.id))
                 .put("storageLabel", a.storageLabel ?: JSONObject.NULL)
                 .put("storageDir", cfg.storageDir(a) ?: JSONObject.NULL)
                 .put("sharedWith", jsonArray(apps.sharing(a).map { it.name }))
+            if (installed) {
+                AppUpdates.statusFor(ctx, apps, alpine, a)?.let { o.put("update", it.toJson()) }
+            }
             a.serviceNames.mapNotNull(::daemon).lastOrNull()?.let { d ->
                 a.noticePattern?.let { p ->
                     d.log.tail(400).asReversed().firstNotNullOfOrNull { l -> p.find(l) }?.let { m ->
@@ -389,6 +398,7 @@ class Dashboard(private val ctx: Context) {
             resources[m.getString("id")]?.let { m.put("resources", it.json()) }
         }
         return JSONObject().put("core", core).put("apps", catalog).put("job", job())
+            .put("updateChecking", AppUpdates.checking)
     }
 
     private fun job() = JSONObject()
@@ -408,6 +418,26 @@ class Dashboard(private val ctx: Context) {
         val d = daemon(name) ?: return Response.error(404, "$name is not running")
         d.restart()
         return Response.ok()
+    }
+
+    private fun checkModuleUpdates(): Response {
+        if (Jobs.running) return Response.error(409, "another install is running")
+        AppUpdates.maybeCheckAsync(ctx, force = true)
+        return Response.json(modules())
+    }
+
+    private fun updateAllModules(r: Request): Response {
+        if (Jobs.running) return Response.error(409, "another install is running")
+        val requested = r.json().optJSONArray("ids")?.let { arr ->
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet()
+        }?.takeIf { it.isNotEmpty() }
+        val ids = AppUpdatesCore.selectUpdateAllIds(
+            AppUpdates.eligibleApps(ctx, apps, alpine).map { it.id },
+            requested,
+        )
+        if (ids.isEmpty()) return Response.error(409, "No apps have updates available")
+        ServerService.updateAll(ctx, ids)
+        return Response.json(JSONObject().put("ok", true).put("ids", jsonArray(ids)))
     }
 
     private fun moduleAction(id: String, action: String, r: Request): Response {

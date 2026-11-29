@@ -16,6 +16,7 @@ import java.io.File
 /** The app library: install, open, update and remove apps that run inside Alpine. */
 class AppsActivity : MobileActivity() {
     private lateinit var apps: Apps
+    private lateinit var alpine: Alpine
     private lateinit var cfg: Config
     private val p get() = design.p
 
@@ -26,6 +27,7 @@ class AppsActivity : MobileActivity() {
     private var subtitle: TextView? = null
     private lateinit var job: MobileUi.Banner
     private lateinit var jobProgress: LinearProgress
+    private lateinit var updateAllBanner: MobileUi.Banner
     private lateinit var emptyInstalled: View
     private var errorSeen: String? = null
 
@@ -53,15 +55,19 @@ class AppsActivity : MobileActivity() {
         val turnOn: UiButton,
         val update: UiButton,
         val manage: UiButton,
+        var updateVisualKey: String = "",
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        apps = Apps(this, Paths(this))
+        val paths = Paths(this)
+        apps = Apps(this, paths)
+        alpine = Alpine(this, paths)
         cfg = Config(this)
 
         val page = design.page("Apps", "Apps", " ")
         subtitle = page.findViewWithTag("subtitle")
+        design.topAction(Icon.Refresh, "Check for updates") { checkUpdates() }
         design.topAction(Icon.Logs, "Installation activity") { activitySheet() }
 
         job = design.banner(Tone.Primary, Icon.Download, "", "", "View activity") { errorSeen = Jobs.error; activitySheet() }
@@ -70,6 +76,10 @@ class AppsActivity : MobileActivity() {
         job.view.addView(jobProgress, 1, design.lp(top = Space.MD, bottom = Space.XS))
         job.view.visibility = View.GONE
         page.addView(job.view)
+
+        updateAllBanner = design.banner(Tone.Primary, Icon.Download, "", "", "Update all") { confirmUpdateAll() }
+        updateAllBanner.view.visibility = View.GONE
+        page.addView(updateAllBanner.view)
 
         val modules = design.group(page)
         modules.item(design.listRow(Icon.Tune, "Modules & connections", "SSH, web hosting, tunnels, camera and AI") {
@@ -88,6 +98,7 @@ class AppsActivity : MobileActivity() {
 
     override fun onResumeUnlocked() {
         applyPendingIfAllowed()
+        AppUpdates.maybeCheckAsync(this, force = false)
         ui.removeCallbacks(tick); ui.post(tick)
     }
 
@@ -174,6 +185,7 @@ class AppsActivity : MobileActivity() {
         val busy = Jobs.running
         val running = ServerService.supervisor?.daemons.orEmpty().associateBy { it.spec.name }
         var installedCount = 0
+        val eligible = mutableListOf<AppDef>()
         for (c in cards) {
             val app = c.app
             val installed = apps.isInstalled(app)
@@ -183,6 +195,8 @@ class AppsActivity : MobileActivity() {
             val d = app.serviceNames.mapNotNull { running[it] }.maxByOrNull { it.state.severity() }
                 ?.takeIf { app.serviceNames.all { n -> running.containsKey(n) } }
             val mine = busy && Jobs.title?.endsWith(app.name) == true
+            val upd = if (installed) AppUpdates.statusFor(this, apps, alpine, app) else null
+            if (installed && upd?.eligible == true) eligible += app
             when {
                 mine -> c.pill.set(Jobs.title.orEmpty().substringBefore(' '), Tone.Primary)
                 !installed -> c.pill.set("Available", Tone.Neutral)
@@ -196,12 +210,19 @@ class AppsActivity : MobileActivity() {
             c.progress.setVisibleIfChanged(mine)
             // A crash loop is useless without its reason; some apps print something worth showing (a first password).
             val problem = if (installed && !off && d?.state == Supervisor.State.BACKOFF) lastError(d) else ""
+            val updateWarn = if (installed && upd?.status == AppUpdatesCore.STATUS_ERROR) {
+                "Couldn't check for updates: ${upd.error ?: "check failed"}"
+            } else ""
             val note = if (installed && d != null) notice(app, d) else ""
-            val message = listOf(problem, note).filter { it.isNotEmpty() }.joinToString("\n")
+            val message = listOf(problem, updateWarn, note).filter { it.isNotEmpty() }.joinToString("\n")
             c.notice.setVisibleIfChanged(message.isNotEmpty())
             if (message.isNotEmpty()) {
                 c.notice.setTextIfChanged(message)
-                val tone = if (problem.isNotEmpty()) Tone.Error else Tone.Primary
+                val tone = when {
+                    problem.isNotEmpty() -> Tone.Error
+                    updateWarn.isNotEmpty() -> Tone.Warning
+                    else -> Tone.Primary
+                }
                 if (c.notice.tag != tone) {
                     c.notice.tag = tone
                     c.notice.background = design.shape(design.containerOf(tone), Shape.MD)
@@ -216,11 +237,25 @@ class AppsActivity : MobileActivity() {
             c.turnOn.setVisibleIfChanged(installed && off)
             c.update.setVisibleIfChanged(installed)
             c.manage.setVisibleIfChanged(installed)
-            for (b in listOf(c.install, c.turnOn, c.update, c.manage)) if (b.isEnabled == busy) b.isEnabled = !busy
+            if (installed) applyUpdateButton(c, app, upd, busy)
+            for (b in listOf(c.install, c.turnOn, c.manage)) if (b.isEnabled == busy) b.isEnabled = !busy
             c.view.setVisibleIfChanged(when (filter) { 1 -> installed; 2 -> !installed; else -> true })
         }
         emptyInstalled.setVisibleIfChanged(filter == 1 && installedCount == 0)
-        subtitle?.setTextIfChanged("$installedCount installed · ${cards.size} in the library")
+        val checkingSuffix = if (AppUpdates.checking) " · Checking for updates…" else ""
+        subtitle?.setTextIfChanged("$installedCount installed · ${cards.size} in the library$checkingSuffix")
+
+        if (!busy && eligible.isNotEmpty()) {
+            updateAllBanner.set(
+                Tone.Primary,
+                Icon.Download,
+                "${eligible.size} app update${if (eligible.size == 1) "" else "s"} available",
+                eligible.joinToString { it.name },
+            )
+            updateAllBanner.view.setVisibleIfChanged(true)
+        } else {
+            updateAllBanner.view.setVisibleIfChanged(false)
+        }
 
         // The current (or last failed) job.
         val title = Jobs.title
@@ -248,6 +283,77 @@ class AppsActivity : MobileActivity() {
         refresh()
     }
 
+    private fun applyUpdateButton(c: Card, app: AppDef, upd: AppUpdatesCore.UpdateInfo?, busy: Boolean) {
+        val status = upd?.status ?: AppUpdatesCore.STATUS_UNKNOWN
+        if (c.updateVisualKey != status) {
+            c.updateVisualKey = status
+            when (status) {
+                AppUpdatesCore.STATUS_OUTDATED -> {
+                    c.update.setTextIfChanged("Update")
+                    c.update.icon = Icon.Refresh
+                    c.update.paint(p.primaryContainer, p.onPrimaryContainer)
+                }
+                AppUpdatesCore.STATUS_CURRENT -> {
+                    c.update.setTextIfChanged("Up to date")
+                    c.update.icon = Icon.Check
+                    c.update.paint(ButtonKind.Outlined)
+                }
+                AppUpdatesCore.STATUS_CHECKING -> {
+                    c.update.setTextIfChanged("Checking…")
+                    c.update.icon = null
+                    c.update.paint(ButtonKind.Outlined)
+                }
+                AppUpdatesCore.STATUS_ERROR -> {
+                    c.update.setTextIfChanged("Update")
+                    c.update.icon = Icon.Warning
+                    c.update.paint(p.warningContainer, p.onWarningContainer)
+                }
+                else -> {
+                    c.update.setTextIfChanged("Update")
+                    c.update.icon = null
+                    c.update.paint(ButtonKind.Tonal)
+                }
+            }
+        }
+        val enabled = !busy && status !in setOf(AppUpdatesCore.STATUS_CURRENT, AppUpdatesCore.STATUS_CHECKING)
+        if (c.update.isEnabled != enabled) c.update.isEnabled = enabled
+        val tip = when (status) {
+            AppUpdatesCore.STATUS_OUTDATED -> listOfNotNull(upd?.installedVersion, upd?.availableVersion)
+                .joinToString(" → ").ifEmpty { "Update available" }
+            AppUpdatesCore.STATUS_CURRENT -> upd?.installedVersion?.let { "Up to date ($it)" } ?: "Up to date"
+            AppUpdatesCore.STATUS_CHECKING -> "Checking for updates"
+            AppUpdatesCore.STATUS_ERROR -> "Couldn't check for updates: ${upd?.error ?: "check failed"}. Tap to update anyway."
+            else -> "Update ${app.name}"
+        }
+        if (c.update.tooltipText != tip) c.update.tooltipText = tip
+        if (c.update.contentDescription != tip) c.update.contentDescription = tip
+    }
+
+    private fun checkUpdates() {
+        if (Jobs.running) {
+            design.snackbar("Wait for the current job to finish")
+            return
+        }
+        val started = AppUpdates.maybeCheckAsync(this, force = true)
+        design.snackbar(if (started) "Checking for updates…" else "Install an app first")
+        refresh()
+    }
+
+    private fun confirmUpdateAll() {
+        if (Jobs.running) return
+        val eligible = AppUpdates.eligibleApps(this, apps, alpine)
+        if (eligible.isEmpty()) return
+        design.confirm(
+            "Update ${eligible.size} app${if (eligible.size == 1) "" else "s"}?",
+            "Updates one by one: ${eligible.joinToString { it.name }}. Settings and data are kept; apps restart when done.",
+            "Update all",
+        ) {
+            ServerService.updateAll(this, eligible.map { it.id })
+            design.snackbar("Updating ${eligible.size} app${if (eligible.size == 1) "" else "s"}…")
+            refresh()
+        }
+    }
+
     private fun confirmUpdate(app: AppDef) {
         design.confirm("Update ${app.name}?", "Downloads the newest version. Its settings and data are kept; it restarts when the update is done.",
             "Update") {
@@ -270,7 +376,28 @@ class AppsActivity : MobileActivity() {
             setDisabled(app, !on)
         }
         g.item(run.view)
-        g.item(design.listRow(Icon.Refresh, "Update", "Get the newest version; data is kept") { s.close(); confirmUpdate(app) }.also { it.setEnabled(!busy) }.view)
+        val upd = AppUpdates.statusFor(this, apps, alpine, app)
+        val (updTitle, updSub, updEnabled) = when (upd?.status) {
+            AppUpdatesCore.STATUS_OUTDATED -> Triple(
+                "Update",
+                listOfNotNull(upd.installedVersion, upd.availableVersion).joinToString(" → ")
+                    .ifEmpty { "Newer version available; data is kept" },
+                !busy,
+            )
+            AppUpdatesCore.STATUS_CURRENT -> Triple(
+                "Up to date",
+                upd.installedVersion?.let { "Version $it is installed" } ?: "Already on the newest version",
+                false,
+            )
+            AppUpdatesCore.STATUS_CHECKING -> Triple("Checking for updates…", "Checking whether a newer version is available", false)
+            AppUpdatesCore.STATUS_ERROR -> Triple(
+                "Update",
+                "Check failed (${upd.error ?: "error"}); tap to update anyway",
+                !busy,
+            )
+            else -> Triple("Update", "Get the newest version; data is kept", !busy)
+        }
+        g.item(design.listRow(Icon.Refresh, updTitle, updSub) { s.close(); confirmUpdate(app) }.also { it.setEnabled(updEnabled) }.view)
         if (app.storagePath != null) g.item(design.listRow(Icon.Folder, "${app.storageLabel} location", cfg.storageDir(app) ?: "Inside the app") {
             s.close(); chooseStorage(app)
         }.view)

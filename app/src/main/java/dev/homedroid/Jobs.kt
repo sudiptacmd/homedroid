@@ -14,6 +14,11 @@ object Jobs {
         log.add("── $title")
     }
 
+    fun step(title: String) {
+        this.title = title
+        log.add("── $title")
+    }
+
     fun finish(error: String?) {
         this.error = error
         running = false
