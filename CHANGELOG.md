@@ -3,6 +3,29 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 0.9.6.4 beta
+
+- **Installed apps show whether an update is really available:** each app now shows Update
+  (highlighted), Up to date or Checking..., or a notice when the check failed, in which case Update
+  stays clickable. A new "Check for updates" button rechecks, and "Update all" updates only the
+  outdated apps, one by one, within one restart. Works in both the web dashboard and the Android app.
+  Contributed by [@juniormichieletto](https://github.com/juniormichieletto) in
+  [#22](https://github.com/sudiptacmd/homedroid/pull/22).
+- **Tailscale now starts on the phones 0.9.6.2 missed:** on some Android 11+ phones Tailscale still
+  crashed at startup with `netmon.New: route ip+net: netlinkrib: permission denied`. The fallback
+  added in 0.9.6.2 asked Android to open the same kind of network socket that Android blocks, so it
+  failed too. It now asks for the address list without that step, the way Android's own
+  `getifaddrs` does. If the fallback ever fails, the Tailscale log now shows why instead of only
+  the first error. Phones where Tailscale already worked are unaffected. Reported in
+  [#17](https://github.com/sudiptacmd/homedroid/issues/17) and
+  [#20](https://github.com/sudiptacmd/homedroid/issues/20); fix by
+  [@juniormichieletto](https://github.com/juniormichieletto) in
+  [#23](https://github.com/sudiptacmd/homedroid/pull/23).
+- **Rebuilding native binaries after a patch change** now starts from a clean copy of the cached
+  source, so a changed patch no longer clashes with an older one.
+
+See the [0.9.6.4 release notes](docs/releases/v0.9.6.4-beta.md).
+
 ## 0.9.6.2 beta
 
 - **Tailscale starts on more phones:** on some Android 11+ phones (reported on Samsung One UI,
