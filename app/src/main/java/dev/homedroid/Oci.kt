@@ -40,6 +40,7 @@ class Oci(private val arch: String) {
         val image = parse(ref)
         log("Pulling $ref")
         var manifest = fetchJson(image, "manifests/${image.reference}", MANIFEST_TYPES)
+        var resolvedDigest: String? = null
         if (manifest.has("manifests")) {
             val list = manifest.getJSONArray("manifests")
             val match = (0 until list.length()).map(list::getJSONObject).firstOrNull { m ->
@@ -47,9 +48,12 @@ class Oci(private val arch: String) {
                 p.optString("os") == "linux" && p.optString("architecture") == arch &&
                     (arch != "arm" || p.optString("variant", "v7") == "v7")
             } ?: throw IOException("$ref has no linux/$arch image")
-            manifest = fetchJson(image, "manifests/${match.getString("digest")}", MANIFEST_TYPES)
+            resolvedDigest = match.getString("digest")
+            manifest = fetchJson(image, "manifests/$resolvedDigest", MANIFEST_TYPES)
         }
-        val config = fetchJson(image, "blobs/${manifest.getJSONObject("config").getString("digest")}", "*/*")
+        val configDigest = manifest.getJSONObject("config").getString("digest")
+        if (resolvedDigest == null) resolvedDigest = configDigest
+        val config = fetchJson(image, "blobs/$configDigest", "*/*")
 
         val partial = File(dest.path + ".partial")
         partial.deleteRecursivelyNoFollow()
@@ -74,6 +78,7 @@ class Oci(private val arch: String) {
             }
         }
         File(partial, CONFIG_FILE).writeText(config.getJSONObject("config").toString())
+        writeMeta(partial, ref, resolvedDigest ?: configDigest)
         dest.deleteRecursivelyNoFollow()
         if (!partial.renameTo(dest)) throw IOException("could not move image into place")
         log("  done")
@@ -163,6 +168,27 @@ class Oci(private val arch: String) {
 
     companion object {
         const val CONFIG_FILE = ".homedroid-image.json"
+        const val META_FILE = ".homedroid-image-meta.json"
+
+        /** Persists pulled image ref and resolved manifest/config digest alongside [CONFIG_FILE]. */
+        fun writeMeta(dir: File, ref: String, digest: String) {
+            File(dir, META_FILE).writeText(JSONObject().put("ref", ref).put("digest", digest).toString())
+        }
+
+        /** The image reference recorded when [rootfs] was pulled, or null for older installs. */
+        fun installedRef(rootfs: File): String? {
+            val f = File(rootfs, META_FILE)
+            if (!f.isFile) return null
+            return try {
+                JSONObject(f.readText()).optString("ref").ifEmpty { null }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        /** True when [dir] already holds [expectedRef] with an intact image config. */
+        fun isUpToDate(dir: File, expectedRef: String): Boolean =
+            File(dir, CONFIG_FILE).exists() && installedRef(dir) == expectedRef
 
         private val MANIFEST_TYPES = listOf(
             "application/vnd.oci.image.index.v1+json",

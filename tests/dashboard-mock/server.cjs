@@ -113,7 +113,15 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     const verb = {install: 'Installing', update: 'Updating', remove: 'Removing', clear: 'Clearing'}[action];
     return job(p, `${verb} ${a.def.name}`, () => {
       a.installed = action !== 'remove'; if (action === 'install') a.enabled = true;
-      if (action === 'update') a.updatedAt = Date.now();
+      if (action === 'update') {
+        a.updatedAt = Date.now();
+        const ver = a.update?.availableVersion || a.update?.installedVersion || 'latest';
+        a.update = {status: 'current', installedVersion: ver, availableVersion: ver, error: null, checkedAt: Math.floor(Date.now() / 1000)};
+      } else if (action === 'install') {
+        a.update = {status: 'current', installedVersion: 'latest', availableVersion: 'latest', error: null, checkedAt: Math.floor(Date.now() / 1000)};
+      } else if (action === 'remove') {
+        a.update = null;
+      }
       F.serviceNames(a.def).forEach(n => F.bump(p, n));
     });
   }
@@ -386,6 +394,38 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       if (views[action]) { if (action === 'update' && url.searchParams.has('refresh')) p.update.checkedAt = Math.floor(Date.now() / 1000); return send(res, views[action](p)); }
     }
     if (method === 'POST' && action === 'settings') return saveSettings(p, b, req, res);
+    if (method === 'POST' && action === 'modules/check-updates') {
+      if (p.job.running) fail(409, 'another install is running');
+      if (!p.updateChecking) {
+        p.updateChecking = true;
+        later(() => {
+          p.updateChecking = false;
+          const t = Math.floor(Date.now() / 1000);
+          for (const a of p.apps) if (a.installed && a.update) {
+            if (a.update.status === 'error') a.update = {status: 'outdated', installedVersion: a.update.installedVersion || '2026.10.4', availableVersion: '2026.11.2', error: null, checkedAt: t};
+            else a.update.checkedAt = t;
+          }
+        }, delayMs);
+      }
+      return send(res, F.modules(p));
+    }
+    if (method === 'POST' && action === 'modules/update-all') {
+      if (p.job.running) fail(409, 'another install is running');
+      const requested = Array.isArray(b.ids) && b.ids.length ? new Set(b.ids) : null;
+      const targets = p.apps.filter(a => a.installed && a.update?.status === 'outdated' && (!requested || requested.has(a.def.id)));
+      if (!targets.length) fail(409, 'No apps have updates available');
+      const lines = targets.flatMap((a, i) => [`── Updating (${i + 1}/${targets.length}): ${a.def.name}`, ...F.installLines(a.def.name)]);
+      job(p, `Updating ${targets.length} app${targets.length === 1 ? '' : 's'}`, () => {
+        const t = Math.floor(Date.now() / 1000);
+        for (const a of targets) {
+          a.updatedAt = Date.now();
+          const ver = a.update?.availableVersion || a.update?.installedVersion || 'latest';
+          a.update = {status: 'current', installedVersion: ver, availableVersion: ver, error: null, checkedAt: t};
+          F.serviceNames(a.def).forEach(n => F.bump(p, n));
+        }
+      }, lines);
+      return send(res, {ok: true, ids: targets.map(a => a.def.id)});
+    }
     if (method === 'POST' && s[0] === 'modules' && s.length === 3) return send(res, moduleAction(p, s[1], s[2], b));
     if (s[0] === 'services' && s.length === 3) {
       if (method === 'GET' && s[2] === 'logs') return send(res, need(F.logs(p, s[1]), 'Service is not running'));

@@ -125,6 +125,8 @@ h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); t
 .btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
 .btn.danger { color: var(--bad); }
 .btn.danger.solid { background: var(--bad); border-color: var(--bad); color: #fff; }
+.btn.warn { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+.btn.warn:hover { background: color-mix(in srgb, var(--warn) 20%, var(--surface)); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--text-2); }
 .btn.ghost:hover { background: var(--hover); color: var(--text); }
 .btn.ghost.danger { color: var(--bad); }
@@ -132,6 +134,10 @@ h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); t
 .btn.sm { height: 30px; font-size: calc(13px * var(--fs)); padding: 0 10px; }
 .btn.sm.icon { width: 30px; padding: 0; }
 .btn svg.i { width: 16px; height: 16px; }
+.btn .spinner { width: 14px; height: 14px; border-width: 2px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 28px 0 10px; }
+.section-head h2 { margin: 0; }
+.section-head .acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
 .badge { display: inline-flex; align-items: center; gap: 6px; height: 21px; padding: 0 8px; border-radius: 99px; font-size: calc(12px * var(--fs)); font-weight: 550; background: var(--code); color: var(--muted); white-space: nowrap; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -1367,7 +1373,10 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       <div id="jobBox"></div>
       <h2 style="margin-top:0">Built-in</h2>
       <div class="grid" id="modCore"></div>
-      <h2>Apps</h2>
+      <div class="section-head">
+        <h2>Apps</h2>
+        <div class="acts" id="modAppsActs"></div>
+      </div>
       <div class="grid" id="modApps"></div>
     </section>
 
@@ -2229,14 +2238,14 @@ async function refresh() {
     if (my === seq) noteNodeError(null);
   } catch (e) { if (my === seq) noteNodeError(e); /* polling stays quiet otherwise; actions report their own errors */ }
   if (my !== seq || document.hidden) return; // a newer refresh owns the schedule
-  const ms = busyJob && tab !== 'files' ? 1500 : POLL[tab];
+  const ms = (busyJob || (tab === 'modules' && modules?.updateChecking)) && tab !== 'files' ? 1500 : POLL[tab];
   if (ms) pollTimer = setTimeout(refresh, ms);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(pollTimer); else refresh(); });
 
 function showLogin() {
   setSidebar(false, false);
-  stopListening(); settingsLoaded = false;
+  stopListening(); settingsLoaded = false; modCheckedNode = Symbol();
   ['#currentPassword', '#newPassword', '#confirmPassword'].forEach(id => $(id).value = '');
   authed = false; clearTimeout(pollTimer);
   $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden');
@@ -2302,7 +2311,44 @@ const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 1
 const COLORS = {ai: '#9333ea', camera: '#0f766e', ssh: '#475569', web: '#0f766e', tunnel: '#c2410c', tailscale: '#1f2937', jellyfin: '#7c3aed', qbittorrent: '#4f46e5', prowlarr: '#c2410c', radarr: '#b45309', sonarr: '#0369a1', seerr: '#6d28d9', homeassistant: '#0e7490', immich: '#db2777'};
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
 const videoGuideLink = id => VIDEO_GUIDES[id] ? `<a class="btn ghost sm" href="https://homedroid.seltiv.com/guides/${VIDEO_GUIDES[id]}/" target="_blank" rel="noopener">Video guide</a>` : '';
-let modules = null;
+let modules = null, modCheckedNode = Symbol();
+function modUpdateTip(u) {
+  if (!u) return '';
+  if (u.status === 'outdated') {
+    if (u.installedVersion && u.availableVersion) return `${u.installedVersion} → ${u.availableVersion}`;
+    if (u.availableVersion) return `Update to ${u.availableVersion}`;
+    return 'Update available';
+  }
+  if (u.status === 'current') {
+    const parts = [];
+    if (u.installedVersion) parts.push('Version ' + u.installedVersion);
+    if (u.checkedAt) parts.push('checked ' + new Date(u.checkedAt * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}));
+    return parts.join(' · ') || 'Up to date';
+  }
+  if (u.status === 'checking') return 'Checking for updates';
+  if (u.status === 'error') return `Couldn't check for updates: ${u.error || 'check failed'}. Click to update anyway.`;
+  return u.installedVersion ? `Version ${u.installedVersion} · click to update` : 'Update status unavailable — click to update';
+}
+function modUpdateBtn(x, busy) {
+  const u = x.update, st = u?.status, tip = modUpdateTip(u), title = tip ? ` title="${esc(tip)}"` : '';
+  if (st === 'current') return `<button class="btn sm" data-act="updateMod" data-id="${esc(x.id)}"${title} disabled>${icon('check')}Up to date</button>`;
+  if (st === 'checking') return `<button class="btn sm" data-act="updateMod" data-id="${esc(x.id)}"${title} disabled><span class="spinner" aria-hidden="true"></span>Checking…</button>`;
+  if (st === 'error') return `<button class="btn warn sm" data-act="updateMod" data-id="${esc(x.id)}"${title} ${busy ? 'disabled' : ''}>${icon('alert')}Update</button>`;
+  const cls = st === 'outdated' ? 'btn primary sm' : 'btn sm';
+  return `<button class="${cls}" data-act="updateMod" data-id="${esc(x.id)}"${title} ${busy ? 'disabled' : ''}>${icon('sync')}Update</button>`;
+}
+function renderModAppsActsMarkup(m) {
+  const installed = (m?.apps || []).filter(x => x.installed);
+  if (!installed.length) return '';
+  const busy = !!m.job?.running;
+  const checking = !!m.updateChecking || installed.some(x => x.update?.status === 'checking');
+  const outdated = installed.filter(x => x.update?.status === 'outdated');
+  const allCurrent = installed.every(x => x.update?.status === 'current');
+  const allLabel = outdated.length ? `Update all (${outdated.length})` : allCurrent ? 'All up to date' : 'Update all';
+  const allIcon = allCurrent && !outdated.length ? 'check' : 'sync';
+  return `<button class="btn sm" data-act="checkModUpdates" ${busy || checking ? 'disabled' : ''}>${checking ? '<span class="spinner" aria-hidden="true"></span>Checking…' : `${icon('sync')}Check for updates`}</button>
+    <button class="btn ${outdated.length ? 'primary ' : ''}sm" data-act="updateAllMods" ${busy || !outdated.length ? 'disabled' : ''}>${icon(allIcon)}${allLabel}</button>`;
+}
 function modCard(x) {
   const busy = modules.job.running;
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
@@ -2321,6 +2367,7 @@ function modCard(x) {
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
     ${modResources(x.resources)}
     ${x.notice ? `<div class="notice">${icon('alert')}<span>${esc(x.notice)}</span></div>` : ''}
+    ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
       ${!x.installed ? `<button class="btn primary sm" data-act="install" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('download')}Install</button>` : ''}
@@ -2333,7 +2380,7 @@ function modCard(x) {
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
       ${videoGuideLink(x.id)}
       ${x.kind === 'app' && x.installed ? `
-        <button class="btn sm" data-act="updateMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('sync')}Update</button>
+        ${modUpdateBtn(x, busy)}
         <button class="btn ghost sm" style="margin-left:auto" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
         <button class="btn ghost sm danger" data-act="removeMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('trash')}Remove</button>` : ''}
     </div></div>`;
@@ -2347,8 +2394,11 @@ function modResources(r) {
     ${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`;
 }
 async function renderModules() {
-  modules = await api('modules');
+  const targetNode = node, check = modCheckedNode !== targetNode;
+  modules = await api('modules' + (check ? '?check=1' : ''));
+  modCheckedNode = targetNode;
   renderJob(modules.job, $('#jobBox'));
+  setHTML($('#modAppsActs'), renderModAppsActsMarkup(modules));
   setHTML($('#modCore'), modules.core.map(modCard).join(''));
   setHTML($('#modApps'), modules.apps.map(modCard).join(''));
 }
@@ -3256,7 +3306,7 @@ function setNode(id) {
   stopListening(); closeLive(); if (term.ws) termStop();
   node = id; store('node', node);
   connectionSettings = {}; settingsDirty.clear();
-  modules = null; settingsLoaded = false; knownCaptures = null; files.root = null; files.path = '';
+  modules = null; modCheckedNode = Symbol(); settingsLoaded = false; knownCaptures = null; files.root = null; files.path = '';
   Object.values(hist).forEach(a => a.length = 0);
   $('#cameraSettings').dataset.cameras = ''; $('#cameraControls').dataset.markup = ''; delete $('#cameraQuota').dataset.loaded;
   nodeError = null; drawNodes();
@@ -3800,6 +3850,31 @@ const ACT = {
     finally { b.disabled = false; }
   },
   retry: () => refresh(),
+  async checkModUpdates(b) {
+    b.disabled = true;
+    try {
+      modules = await api('modules/check-updates', {method: 'POST'});
+      setHTML($('#modAppsActs'), renderModAppsActsMarkup(modules));
+      setHTML($('#modCore'), modules.core.map(modCard).join(''));
+      setHTML($('#modApps'), modules.apps.map(modCard).join(''));
+      if (!modules.updateChecking) toast('Checked for updates');
+    } catch (e) { toast(e.message, true); }
+    finally { b.disabled = false; refresh(); }
+  },
+  async updateAllMods(b) {
+    const eligible = (modules?.apps || []).filter(x => x.installed && x.update?.status === 'outdated');
+    if (!eligible.length) return;
+    const names = eligible.map(x => x.name).join(', ');
+    const r = await ask({
+      title: `Update ${eligible.length} app${eligible.length === 1 ? '' : 's'}?`,
+      text: `Updates one by one: ${names}. Services pause briefly at the start and end; your settings and data are kept.`,
+      confirm: `Update all (${eligible.length})`,
+    });
+    if (!r) return;
+    b.disabled = true;
+    try { await run(api('modules/update-all', {method: 'POST', body: {ids: eligible.map(x => x.id)}}), `Updating ${eligible.length} app${eligible.length === 1 ? '' : 's'}`); }
+    finally { b.disabled = false; }
+  },
   toggleMod,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),

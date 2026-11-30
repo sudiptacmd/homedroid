@@ -22,6 +22,17 @@ class ServiceDef(
     val sysvipc: Boolean,
 )
 
+/** How an app's updates are detected: "apk", "oci", "stamp", "pypi", or "manual". */
+class UpdateSpec(
+    val kind: String,
+    val packages: List<String> = emptyList(),
+    val file: String? = null,
+    val target: String? = null,
+    val source: String? = null,
+    val packageName: String? = null,
+    val venv: String? = null,
+)
+
 /**
  * An installable app from assets/apps.json. Scripts and [run] execute inside Alpine.
  * [storagePath] is the directory in Alpine holding the app's bulk data, which the user can move
@@ -52,6 +63,7 @@ class AppDef(
     val services: List<ServiceDef>,
     /** Registry architectures the app supports; empty means all. */
     val arches: List<String>,
+    val update: UpdateSpec = UpdateSpec(if (images.isNotEmpty()) "oci" else "manual"),
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -117,46 +129,63 @@ class Apps(ctx: Context, private val paths: Paths) {
         if (on) marker.writeText("") else marker.delete()
     }
 
-    private fun parse(json: String): List<AppDef> {
-        val arr = JSONArray(json)
-        return (0 until arr.length()).map { i ->
-            val o = arr.getJSONObject(i)
-            AppDef(
-                id = o.getString("id"),
-                name = o.getString("name"),
-                description = o.getString("description"),
-                port = o.getInt("port"),
-                size = o.optString("size"),
-                install = o.getString("install"),
-                uninstall = o.optString("uninstall", "true"),
-                data = o.optJSONArray("data")?.strings().orEmpty(),
-                run = o.getJSONArray("run").let { a -> (0 until a.length()).map(a::getString) },
-                env = o.optJSONObject("env")?.toMap().orEmpty(),
-                storagePath = o.optJSONObject("storage")?.getString("path"),
-                storageLabel = o.optJSONObject("storage")?.optString("label"),
-                storageShared = o.optJSONObject("storage")?.optString("shared")?.ifEmpty { null },
-                noticePattern = o.optJSONObject("notice")?.getString("pattern")?.let(::Regex),
-                noticeText = o.optJSONObject("notice")?.getString("text"),
-                images = o.optJSONObject("images")?.toMap().orEmpty(),
-                services = o.optJSONArray("services")?.let { a -> (0 until a.length()).map { service(a.getJSONObject(it)) } }.orEmpty(),
-                arches = o.optJSONArray("arches")?.strings().orEmpty(),
+    companion object {
+        fun parse(json: String): List<AppDef> {
+            val arr = JSONArray(json)
+            return (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                val images = o.optJSONObject("images")?.toMap().orEmpty()
+                AppDef(
+                    id = o.getString("id"),
+                    name = o.getString("name"),
+                    description = o.getString("description"),
+                    port = o.getInt("port"),
+                    size = o.optString("size"),
+                    install = o.getString("install"),
+                    uninstall = o.optString("uninstall", "true"),
+                    data = o.optJSONArray("data")?.strings().orEmpty(),
+                    run = o.getJSONArray("run").let { a -> (0 until a.length()).map(a::getString) },
+                    env = o.optJSONObject("env")?.toMap().orEmpty(),
+                    storagePath = o.optJSONObject("storage")?.getString("path"),
+                    storageLabel = o.optJSONObject("storage")?.optString("label"),
+                    storageShared = o.optJSONObject("storage")?.optString("shared")?.ifEmpty { null },
+                    noticePattern = o.optJSONObject("notice")?.getString("pattern")?.let(::Regex),
+                    noticeText = o.optJSONObject("notice")?.getString("text"),
+                    images = images,
+                    services = o.optJSONArray("services")?.let { a -> (0 until a.length()).map { service(a.getJSONObject(it)) } }.orEmpty(),
+                    arches = o.optJSONArray("arches")?.strings().orEmpty(),
+                    update = updateSpec(o.optJSONObject("update"), images),
+                )
+            }
+        }
+
+        private fun updateSpec(o: JSONObject?, images: Map<String, String>): UpdateSpec {
+            if (o == null) return UpdateSpec(if (images.isNotEmpty()) "oci" else "manual")
+            return UpdateSpec(
+                kind = o.optString("kind").ifEmpty { if (images.isNotEmpty()) "oci" else "manual" },
+                packages = o.optJSONArray("packages")?.strings().orEmpty(),
+                file = o.optString("file").ifEmpty { null },
+                target = o.optString("target").ifEmpty { null },
+                source = o.optString("source").ifEmpty { null },
+                packageName = o.optString("package").ifEmpty { null },
+                venv = o.optString("venv").ifEmpty { null },
             )
         }
+
+        private fun service(o: JSONObject) = ServiceDef(
+            name = o.getString("name"),
+            image = o.optString("image").ifEmpty { null },
+            run = o.optJSONArray("run")?.strings(),
+            args = o.optJSONArray("args")?.strings().orEmpty(),
+            env = o.optJSONObject("env")?.toMap().orEmpty(),
+            binds = o.optJSONArray("binds")?.let { a ->
+                (0 until a.length()).map { a.getJSONArray(it).let { b -> b.getString(0) to b.getString(1) } }
+            }.orEmpty(),
+            sysvipc = o.optBoolean("sysvipc"),
+        )
+
+        private fun JSONArray.strings() = (0 until length()).map(::getString)
+
+        private fun JSONObject.toMap(): Map<String, String> = keys().asSequence().associateWith(::getString)
     }
-
-    private fun service(o: JSONObject) = ServiceDef(
-        name = o.getString("name"),
-        image = o.optString("image").ifEmpty { null },
-        run = o.optJSONArray("run")?.strings(),
-        args = o.optJSONArray("args")?.strings().orEmpty(),
-        env = o.optJSONObject("env")?.toMap().orEmpty(),
-        binds = o.optJSONArray("binds")?.let { a ->
-            (0 until a.length()).map { a.getJSONArray(it).let { b -> b.getString(0) to b.getString(1) } }
-        }.orEmpty(),
-        sysvipc = o.optBoolean("sysvipc"),
-    )
-
-    private fun JSONArray.strings() = (0 until length()).map(::getString)
-
-    private fun JSONObject.toMap(): Map<String, String> = keys().asSequence().associateWith(::getString)
 }

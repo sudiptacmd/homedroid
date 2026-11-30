@@ -30,6 +30,14 @@
       "path": "/media",
       "label": "Media library",
       "shared": "Media"
+    },
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "jellyfin",
+        "jellyfin-web",
+        "jellyfin-ffmpeg"
+      ]
     }
   },
   {
@@ -57,6 +65,12 @@
     "notice": {
       "pattern": "temporary password is provided for this session: (\\S+)",
       "text": "Web UI login: admin / $1 (temporary; set your own under Tools → Options → Web UI)"
+    },
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "qbittorrent-nox"
+      ]
     }
   },
   {
@@ -88,6 +102,11 @@
     "notice": {
       "pattern": "^Homedroid media stack: (.+)$",
       "text": "$1"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/opt/Prowlarr/.homedroid-build",
+      "source": "media-stack"
     }
   },
   {
@@ -119,6 +138,11 @@
     "notice": {
       "pattern": "^Homedroid media stack: (.+)$",
       "text": "$1"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/opt/Radarr/.homedroid-build",
+      "source": "media-stack"
     }
   },
   {
@@ -154,6 +178,11 @@
     "notice": {
       "pattern": "^Homedroid media stack: (.+)$",
       "text": "$1"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/opt/Sonarr/.homedroid-build",
+      "source": "media-stack"
     }
   },
   {
@@ -210,6 +239,9 @@
     "notice": {
       "pattern": "^Homedroid media stack: (.+)$",
       "text": "$1"
+    },
+    "update": {
+      "kind": "oci"
     }
   },
   {
@@ -232,6 +264,11 @@
       "UV_EXTRA_INDEX_URL": "https://wheels.home-assistant.io/musllinux-index/",
       "UV_INDEX_STRATEGY": "unsafe-best-match",
       "UV_LINK_MODE": "copy"
+    },
+    "update": {
+      "kind": "pypi",
+      "package": "homeassistant",
+      "venv": "/opt/homeassistant"
     }
   },
   {
@@ -319,6 +356,9 @@
     "storage": {
       "path": "/data",
       "label": "Photo library"
+    },
+    "update": {
+      "kind": "oci"
     }
   },
   {
@@ -341,6 +381,12 @@
     "notice": {
       "pattern": "AdGuard Home login: admin / (\\S+)",
       "text": "Web UI login: admin / $1 · DNS on port 1053; open the setup guide to point your devices at it"
+    },
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "adguardhome"
+      ]
     }
   },
   {
@@ -365,6 +411,11 @@
     "notice": {
       "pattern": "Mail admin login: (.+)$",
       "text": "Web admin login: $1 · open Mail in the dashboard for DNS records and mail app settings"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/stalwart.version",
+      "target": "1.2.0/2.0.0"
     }
   }
 ]

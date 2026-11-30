@@ -1,0 +1,57 @@
+package dev.homedroid
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+
+class AppsTest {
+    @Test fun parsesRealCatalogWithValidUpdateSpecs() {
+        val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
+        val catalog = Apps.parse(file.readText())
+        assertEquals(10, catalog.size)
+
+        val byId = catalog.associateBy { it.id }
+        assertEquals("apk", byId.getValue("jellyfin").update.kind)
+        assertEquals(listOf("jellyfin", "jellyfin-web", "jellyfin-ffmpeg"), byId.getValue("jellyfin").update.packages)
+        assertEquals("apk", byId.getValue("qbittorrent").update.kind)
+        assertEquals("apk", byId.getValue("adguard").update.kind)
+
+        for (id in listOf("prowlarr", "radarr", "sonarr")) {
+            val u = byId.getValue(id).update
+            assertEquals("stamp", u.kind)
+            assertEquals("media-stack", u.source)
+            assertTrue(u.file!!.startsWith("/opt/"))
+        }
+
+        val stalwart = byId.getValue("stalwart").update
+        assertEquals("stamp", stalwart.kind)
+        assertEquals("/usr/local/share/stalwart.version", stalwart.file)
+        assertFalse(stalwart.target.isNullOrEmpty())
+
+        assertEquals("oci", byId.getValue("seerr").update.kind)
+        assertEquals("oci", byId.getValue("immich").update.kind)
+
+        val ha = byId.getValue("homeassistant").update
+        assertEquals("pypi", ha.kind)
+        assertEquals("homeassistant", ha.packageName)
+        assertEquals("/opt/homeassistant", ha.venv)
+    }
+
+    @Test fun omitsUpdateFallsBackToOciOrManual() {
+        val json = """
+            [
+              {
+                "id": "custom-oci", "name": "OCI App", "description": "d", "port": 8000,
+                "install": "true", "run": [], "images": {"server": "ghcr.io/example/app:v1.0.0"}
+              },
+              {
+                "id": "custom-plain", "name": "Plain App", "description": "d", "port": 8001,
+                "install": "true", "run": ["/usr/bin/plain"]
+              }
+            ]
+        """.trimIndent()
+        val apps = Apps.parse(json)
+        assertEquals("oci", apps[0].update.kind)
+        assertEquals("manual", apps[1].update.kind)
+    }
+}
