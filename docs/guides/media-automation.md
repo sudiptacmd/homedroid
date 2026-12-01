@@ -97,10 +97,11 @@ it needs. Nothing is downloaded and no second browser runs in Alpine.
 If you want an indexer never to use the solver, remove its `flaresolverr` tag: Homedroid
 remembers it tagged that indexer and won't put the tag back.
 
-Prowlarr tests an indexer when you add it, before Homedroid has had a chance to tag it, so that
-first test may say "blocked by CloudFlare Protection". Save the indexer anyway, wait about 15
-seconds and press **Test** on it again. If Prowlarr won't let you save it, add the
-`flaresolverr` tag in the form once.
+Prowlarr tests an indexer when you add it, before Homedroid can tag it (the indexer doesn't exist
+yet), so for a site behind a Cloudflare check the first **Save** is refused with "blocked by
+CloudFlare Protection". Press **Save** a second time without changing anything: Prowlarr then saves
+it anyway. Wait about 15 seconds for the tag and press **Test** on the indexer. To avoid the
+refused first Save, type `flaresolverr` into the form's Tags field before you save.
 
 It only listens on this phone (the loopback address) and only accepts public web addresses, so
 nothing on your network can use it. It contacts a site only when Prowlarr asks it to, and its
