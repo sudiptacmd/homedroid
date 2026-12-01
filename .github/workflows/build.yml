@@ -6,8 +6,18 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A newer push to the same PR supersedes the running build; main keeps every run.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NDK_VERSION: 30.0.16248370
+  ABIS: arm64-v8a armeabi-v7a
+
 jobs:
-  apk:
+  # Tests and lint need no native binaries, so they run beside the APK build.
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,17 +35,46 @@ jobs:
       - name: Dashboard and helper tests
         run: node --test tests/*.test.cjs
 
+      # Caches the Gradle distribution, dependencies and build cache (written from main only).
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests and lint
+        run: ./gradlew testDebugUnitTest lintDebug
+
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
       - uses: actions/setup-go@v5
+        id: go
         with:
           go-version: stable
+          cache: false
+
+      # The built daemons, proot and ffmpeg depend only on native/, the NDK and the Go version:
+      # reuse them whole when none of those changed, and skip the NDK and the native build.
+      - name: Cache native binaries
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs
+          key: native-out-${{ env.ABIS }}-ndk${{ env.NDK_VERSION }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('native/build.sh', 'native/build-all.sh', 'native/build-proot.sh', 'native/build-ffmpeg.sh','native/patches/**', 'native/sshd/**', 'native/go-security-deps.txt') }}
 
       - name: Install NDK
+        if: steps.native.outputs.cache-hit != 'true'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;30.0.16248370" > /dev/null
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
 
       - name: Cache native sources
+        if: steps.native.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -44,10 +83,13 @@ jobs:
           key: native-${{ hashFiles('native/*.sh', 'native/go-security-deps.txt', 'native/sshd/go.sum') }}
 
       - name: Build native binaries
-        run: native/build-all.sh arm64-v8a armeabi-v7a
+        if: steps.native.outputs.cache-hit != 'true'
+        run: native/build-all.sh $ABIS
+
+      - uses: gradle/actions/setup-gradle@v4
 
       - name: Build APKs
-        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
+        run: ./gradlew assembleRelease
 
       - uses: actions/upload-artifact@v4
         with:
