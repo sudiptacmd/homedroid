@@ -287,18 +287,8 @@ Jellyfin and qBittorrent share the Media folder. Completed downloads appear in J
 Downloads library. Add **Prowlarr, Radarr, Sonarr and Jellyseerr** and the phone runs the whole
 *arr stack: request a movie or show, and it is found, downloaded, renamed and filed in a Movies
 or Shows library in Jellyfin. Homedroid connects the apps to each other and to qBittorrent and
-Jellyfin for you. See the [media automation guide](docs/guides/media-automation.md).
-
-**Indexers behind a Cloudflare check:** turn on the **Cloudflare solver** module (Modules). It passes
-the check with the phone's own WebView and is connected to Prowlarr for you as a FlareSolverr
-proxy. Homedroid also gives every Prowlarr indexer the `flaresolverr` tag, once, because Prowlarr
-only uses the proxy for indexers that have it, and then only when a site actually shows a check.
-An indexer you add later is tagged within about 15 seconds; one whose tag you remove stays as it is.
-When you add an indexer that sits behind a check, Prowlarr tests it before Homedroid can tag it, so the
-first **Save** is refused with "blocked by CloudFlare Protection": press **Save** again without changing
-anything and it saves, then **Test** it after about 15 seconds. Or type `flaresolverr` into the form's
-Tags field before the first Save, and the first test passes. Checks that need a click, and sites that
-block outright, still fail.
+Jellyfin for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
+that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
 
 **Hardware transcoding is encode-side:** H.264 and HEVC use the phone’s
 MediaCodec encoder where supported. Decoding, scaling, subtitle burn-in and HDR tone mapping
@@ -308,6 +298,26 @@ Immich backs up photos and videos, with machine learning (faces and smart search
 Home Assistant supports network and cloud integrations; the Linux app cannot access USB
 Zigbee/Z-Wave radios or Bluetooth. IPCam offers live view, captures and motion-triggered clips.
 Camera/microphone access must be enabled from the phone, including again after a reboot.
+
+### Indexers behind a Cloudflare check
+
+Some indexers show a Cloudflare "checking your browser" page. Turn on **Cloudflare solver** in Modules:
+it passes the check with the phone's own WebView and is connected to Prowlarr for you as a FlareSolverr
+proxy.
+
+- Homedroid gives every Prowlarr indexer the `flaresolverr` tag, once, because Prowlarr only uses the
+  proxy for tagged indexers, and then only when a site actually shows a check.
+- An indexer you add later is tagged within about 15 seconds. One whose tag you remove stays as it is.
+
+> [!IMPORTANT]
+> **Adding a new indexer that sits behind a Cloudflare check?** Prowlarr tests it before Homedroid can
+> tag it, so the first **Save** is refused with "blocked by CloudFlare Protection". Either:
+> 1. press **Save** a second time without changing anything (it then saves), wait about 15 seconds and
+>    press **Test**; or
+> 2. type `flaresolverr` into the form's **Tags** field before the first Save, and the first test passes.
+
+Checks that need a click, and sites that block outright, still fail. More in the
+[media automation guide](docs/guides/media-automation.md#cloudflare-solver-indexers-behind-a-cloudflare-check).
 
 ## Hosting and deploying from GitHub
 
