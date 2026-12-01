@@ -13,7 +13,7 @@ object LocaleCore {
     const val SYSTEM = "system"
     const val ENGLISH = "en"
     const val PORTUGUESE_BRAZIL = "pt-BR"
-    const val DEFAULT = ENGLISH
+    const val DEFAULT = PORTUGUESE_BRAZIL
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
     val offered = listOf(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL)

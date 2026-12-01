@@ -184,10 +184,10 @@ The phone app follows your wallpaper colours on Android 12+, or uses light, dark
 black themes. An idle Overview can become a dim, drifting clock. App lock protects the phone
 interface with a PIN or biometrics.
 
-**Languages.** The phone app starts in English. Its Overview, Settings and app-lock screens are
-also available in Brazilian Portuguese; choose **Settings → Language** to change language or
-follow the phone. English is the fallback; the web dashboard, Dock, widgets, app library and help
-pages are still English.
+**Languages.** The phone app starts in Brazilian Portuguese, with English available under
+**Settings → Language**. You can also choose **System default** to follow the phone. English is the
+source catalogue and fallback. The dashboard, Dock, widgets, app library and in-app help remain
+English; the website homepage and FAQ have English and PT-BR routes with a visible language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick

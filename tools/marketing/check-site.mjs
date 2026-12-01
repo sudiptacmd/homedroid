@@ -22,7 +22,8 @@ function resolveLink(file,raw){
 }
 for(const [file,s] of contents){
  if((s.match(/<h1\b/g)||[]).length!==1)fail(file,'must have one H1');
- if(!/<html lang="en">/.test(s))fail(file,'missing document language');
+ const expectedLanguage=path.relative(root,file).startsWith(`pt-br${path.sep}`)?"pt-BR":"en";
+ if(!s.includes(`<html lang="${expectedLanguage}">`))fail(file,`expected document language ${expectedLanguage}`);
  if(!/<title>[^<]+<\/title>/.test(s))fail(file,'missing title');
  const allIds=[...s.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
  if(new Set(allIds).size!==allIds.length)fail(file,'duplicate IDs');

@@ -71,33 +71,33 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
 
 ## Localization (i18n)
 
-Read `docs/i18n.md` before translating anything. The phone app uses Android string resources;
-English is the base catalogue and Brazilian Portuguese is the first translation.
+Read `docs/i18n.md` before adding or changing user-facing copy. **Every new user-visible UI string
+must be internationalizable from its first change.** Do not add visible copy as a literal and plan
+to translate it later.
 
-- **Source of truth:** `app/src/main/res/values/strings.xml`. Add a key there first, then the
-  same key in `app/src/main/res/values-pt-rBR/strings.xml`. Never invent a key only in a
-  translation, and never leave a translated key out.
-- **Use resources at call sites:** `getString(R.string.key)` or
-  `resources.getQuantityString(R.plurals.key, n, n)`. No user-facing literal in `design.text`,
-  `design.button`, `design.group`, sheet titles, snackbars, content descriptions or validation
-  messages. Empty placeholders such as `design.text("")` are fine.
-- **Positional placeholders only:** `%1$s`, `%1$d`; preserve them exactly in every language.
-  Use `<plurals>` for counts, never `if (n == 1)`.
-- **Migrate whole screens, not lines.** A screen goes into `tests/i18n-migrated.txt` only when
-  every visible string in it is translated. Partial screens stay English.
-- **Language choice:** `Config.language` stores `system`, `en` or `pt-BR`; `LocaleCore` owns the
-  normalization. Add a language only with a full catalogue, tests, and its label in
-  `LocaleCore.offered` + Settings.
-- **Do not translate:** app ids, JSON keys, API names, shell/log output, user data, upstream
-  product names (Caddy, Tailscale, Cloudflare, MCP, SSH, SFTP, SOCKS5, APK) or URLs.
-- **Verify:**
-  ```sh
-  node --test tests/i18n.test.cjs
-  source tools/dev.sh && ./gradlew testDebugUnitTest compileDebugKotlin
-  ```
-- **Report honestly:** update the coverage table in `docs/i18n.md`, README and FAQ with what
-  actually shipped. English remains the fallback; never claim full Portuguese coverage while
-  the dashboard, Dock, widgets or help pages are English.
+- Android: add every key to `app/src/main/res/values/strings.xml` and
+  `app/src/main/res/values-pt-rBR/strings.xml` in the same change; use `getString(R.string.key)` or
+  `resources.getQuantityString(...)`. English is the source catalogue and fallback; a fresh app
+  defaults to PT-BR, and English remains selectable.
+- Website and web UI: put copy in the surface's locale catalogue/locale route and provide the same
+  UI in English and PT-BR for any new or changed page/component. Follow the route/catalogue pattern
+  documented in `docs/i18n.md`; keep the language selector, canonical URLs and `hreflang` links in
+  sync. Do not create language-specific FAQ questions as a substitute for locale selection.
+- Keep all supported catalogues in parity for keys, placeholders, plurals and accessible names.
+  New language catalogues must include every visible string for that surface before the language is
+  offered. A missing entry may use English fallback only when the surface's documented fallback
+  mechanism is in use; it must not silently omit the key from a supported catalogue.
+- **Use resources at call sites:** no user-facing literal in Android `design.*`, sheet titles,
+  snackbars, content descriptions or validation messages. Preserve placeholders (`%1$s`, `%1$d`)
+  exactly; use `<plurals>` for counts.
+- **Migrate whole screens, not lines.** Add an Android screen to `tests/i18n-migrated.txt` only
+  when every visible string is translated.
+- **Do not translate:** app ids, JSON keys, API names, shell/log output, user data, upstream product
+  names (Caddy, Tailscale, Cloudflare, MCP, SSH, SFTP, SOCKS5, APK) or URLs.
+- **Verify** catalogue parity and page routes with `node --test tests/i18n.test.cjs`, all Node tests,
+  and Android resource/unit checks as described in `docs/i18n.md`. Update its coverage table and
+  README/site copy for actual shipped coverage. Never claim full product localization while any
+  major surface remains English.
 
 ## Testing Standards
 

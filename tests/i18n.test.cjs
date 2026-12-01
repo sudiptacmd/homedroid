@@ -64,7 +64,7 @@ test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
   assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL\)/);
-  assert.match(core, /const val DEFAULT = ENGLISH/);
+  assert.match(core, /const val DEFAULT = PORTUGUESE_BRAZIL/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
 });
@@ -102,4 +102,23 @@ test("migrated screens carry no hardcoded UI text", () => {
       assert.equal(hit, null, `${file} still has hardcoded UI text: ${hit && hit[0]}`);
     }
   }
+});
+
+test("website locale routes expose a scalable language selector", () => {
+  const pages = [
+    ["site/index.html", 'lang="en"', 'href="/pt-br/"'],
+    ["site/faq/index.html", 'lang="en"', 'href="/pt-br/faq/"'],
+    ["site/pt-br/index.html", 'lang="pt-BR"', 'href="/"'],
+    ["site/pt-br/faq/index.html", 'lang="pt-BR"', 'href="/faq/"'],
+  ];
+  for (const [file, language, alternate] of pages) {
+    const html = read(path.join(root, file));
+    assert.ok(html.includes(`<html ${language}`), `${file} has wrong document language`);
+    assert.match(html, /class="nav-language"/, `${file} has no language selector`);
+    assert.ok(html.includes(alternate), `${file} does not link to its alternate locale`);
+  }
+  const englishFaq = read(path.join(root, "site/faq/index.html"));
+  const portugueseFaq = read(path.join(root, "site/pt-br/faq/index.html"));
+  assert.doesNotMatch(englishFaq, /Is Homedroid available in Portuguese/i);
+  assert.doesNotMatch(portugueseFaq, /O Homedroid está disponível em português/i);
 });
