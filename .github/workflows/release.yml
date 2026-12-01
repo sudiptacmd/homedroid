@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # start the Website workflow once the release is published
 
 jobs:
   release:
@@ -96,3 +97,10 @@ jobs:
           else
             gh release create "$TAG" dist/* --title "Homedroid ${TAG#v}" --notes-file "$notes" $pre
           fi
+
+      # The site links to the newest published release (see pages.yml). Started here because a
+      # release created with GITHUB_TOKEN doesn't trigger "on: release" workflows.
+      - name: Deploy the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

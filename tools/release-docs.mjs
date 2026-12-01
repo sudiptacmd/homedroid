@@ -1,9 +1,15 @@
 #!/usr/bin/env node
-// Points the README and the website at a new Homedroid release.
+// Points the README and the website at a Homedroid release.
 //
 //   node tools/release-docs.mjs 0.9.6.6-beta            # links, version labels and dates
 //   node tools/release-docs.mjs 0.9.6.6-beta --app      # also versionName/versionCode in app/build.gradle.kts
 //   node tools/release-docs.mjs v0.9.6.6-beta --date 2026-12-05 --check
+//   node tools/release-docs.mjs --releases releases.json --any
+//
+// Run it in the release PR, before tagging, so the README on GitHub is right. The Website
+// workflow also runs it at deploy time with --releases (GitHub's releases API output) and --any:
+// the deployed site then links to the newest published release, even when main already
+// documents a version that isn't tagged yet, and nothing is committed.
 //
 // The version the docs currently show is read from tools/marketing/check-site.mjs (the version
 // the site checker expects), and every mention of it is moved to the new one: download and tag
@@ -12,6 +18,7 @@
 // the README's "What's new" section and "New in <old>:" sentences in site/llms.txt. Those, and
 // the release notes for the new version, are still written by hand.
 //
+// --any also allows moving to an older version than the documented one.
 // With --check, the website is validated afterwards (tools/marketing/check-site.mjs): a missing
 // docs/releases/v<new>.md fails there. Used by .github/workflows/release-docs.yml.
 // Node built-ins only. Exits 0 with "already at <version>" when there is nothing to do.
@@ -43,6 +50,18 @@ export function newer(a, b) {
     if (d) return d > 0;
   }
   return false;
+}
+
+/** The newest published (non-draft) release in GitHub's releases API output: {tag, date}, or null. */
+export function pickRelease(releases) {
+  let best = null;
+  for (const r of releases) {
+    if (r.draft || !r.published_at) continue;
+    let v;
+    try { v = parseVersion(r.tag_name); } catch { continue; }
+    if (!best || newer(v.number, best.v.number)) best = {v, tag: r.tag_name, date: r.published_at.slice(0, 10)};
+  }
+  return best && {tag: best.tag, date: best.date};
 }
 
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -95,11 +114,11 @@ export function documented(root) {
 }
 
 /** Moves the docs under [root] to [to]; returns the files it changed (relative paths). */
-export function release(root, to, {date, app = false} = {}) {
+export function release(root, to, {date, app = false, any = false} = {}) {
   const v = parseVersion(to), from = documented(root);
   date ||= new Date().toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`not a date: ${date}`);
-  if (from.number !== v.number && !newer(v.number, from.number)) throw new Error(`${v.name} is older than the documented ${from.name}`);
+  if (!any && from.number !== v.number && !newer(v.number, from.number)) throw new Error(`${v.name} is older than the documented ${from.name}`);
   const changed = [];
   const write = (file, next) => {
     if (next === fs.readFileSync(file, 'utf8')) return;
@@ -118,23 +137,29 @@ export function release(root, to, {date, app = false} = {}) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   const args = process.argv.slice(2), flag = name => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1] ?? ''; };
-  const app = args.includes('--app'), check = args.includes('--check');
-  const date = flag('--date');
-  const [version] = args.filter(a => !a.startsWith('--'));
-  if (!version) {
-    console.error('usage: node tools/release-docs.mjs <version> [--app] [--date YYYY-MM-DD] [--check]');
-    process.exit(2);
-  }
+  const app = args.includes('--app'), check = args.includes('--check'), any = args.includes('--any');
+  let date = flag('--date');
+  const releases = flag('--releases');
+  let [version] = args.filter(a => !a.startsWith('--'));
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   try {
-    const r = release(root, version, {date: date || undefined, app});
-    console.log(r.changed.length ? `${r.from} -> ${r.to}: ${r.changed.length} files\n  ${r.changed.join('\n  ')}` : `already at ${r.to}`);
-    const notes = path.relative(root, path.join(root, `docs/releases/v${r.to}.md`));
+    if (releases) {
+      const picked = pickRelease(JSON.parse(fs.readFileSync(releases, 'utf8')));
+      if (!picked) { console.log('no published release: the docs stay as they are'); process.exit(0); }
+      version = picked.tag; date ||= picked.date;
+    }
+    if (!version) {
+      console.error('usage: node tools/release-docs.mjs <version> | --releases <file> [--app] [--any] [--date YYYY-MM-DD] [--check]');
+      process.exit(2);
+    }
+    // The site links to the release notes on GitHub, which the site checker can't see.
+    const notes = `docs/releases/v${parseVersion(version).name}.md`;
     if (!fs.existsSync(path.join(root, notes))) {
-      // The site links to the notes on GitHub, which the site checker can't see.
       if (check) throw new Error(`${notes} is missing: write the release notes first, the README and website link to them`);
       console.warn(`warning: ${notes} doesn't exist yet; the release-notes links point at it`);
     }
+    const r = release(root, version, {date: date || undefined, app, any});
+    console.log(r.changed.length ? `${r.from} -> ${r.to}: ${r.changed.length} files\n  ${r.changed.join('\n  ')}` : `already at ${r.to}`);
     if (check) execFileSync(process.execPath, ['tools/marketing/check-site.mjs'], {cwd: root, stdio: 'inherit'});
   } catch (e) {
     console.error(`release-docs: ${e.message}`);
