@@ -170,7 +170,7 @@
     <string name="lock_use_pin">Use PIN</string>
 
     <string name="settings_language">Language</string>
-    <string name="settings_language_body">Language for the phone app. Português (Brasil) is selected by default; English remains available in Settings. The dashboard and help pages are still in English.</string>
+    <string name="settings_language_body">Language for the phone app. English is selected by default; Português (Brasil) remains available in Settings. The dashboard and help pages are still in English.</string>
     <string name="settings_language_follows">System default follows the phone (%1$s).</string>
     <string name="settings_language_system">System default</string>
     <string name="settings_language_english">English</string>
