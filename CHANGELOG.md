@@ -3,6 +3,22 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 0.9.6.6 beta
+
+- **Servers stop restarting in a loop on Android 11 and 12:** where Android's `setsid` forks and
+  exits at once, Homedroid now waits with `setsid -w` and stops the real process group.
+  Reported in [#31](https://github.com/sudiptacmd/homedroid/issues/31), fixed in
+  [#34](https://github.com/sudiptacmd/homedroid/pull/34).
+- **32-bit phones can install apps again:** on "TLS: server certificate not trusted", Homedroid
+  adds the phone's trusted certificates to Alpine's and retries, then falls back to http (package
+  signatures are still checked). Reported in [#28](https://github.com/sudiptacmd/homedroid/issues/28).
+- **USB drives show up in Files:** read-only drives and drives missing from Android's storage list
+  are now found and labelled "USB drive". Reported in [#24](https://github.com/sudiptacmd/homedroid/issues/24).
+- **Website download links only move once a release is built:** no more "Page not found" while
+  the APKs are building. Reported in [#33](https://github.com/sudiptacmd/homedroid/issues/33).
+
+See the [0.9.6.6 release notes](docs/releases/v0.9.6.6-beta.md).
+
 ## 0.9.6.5 beta
 
 - **Local AI starts on Android 17:** every model crashed in a restart loop with

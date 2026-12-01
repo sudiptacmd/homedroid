@@ -30,6 +30,10 @@ mock API data, not hardware benchmarks. Last updated: 1 December 2026.*
 
 ## What’s new
 
+**0.9.6.6 beta** stops servers restarting in a loop on some Android 11 and 12 phones
+([#31](https://github.com/sudiptacmd/homedroid/issues/31)), lets 32-bit phones install apps
+again ([#28](https://github.com/sudiptacmd/homedroid/issues/28)) and shows USB drives in Files
+([#24](https://github.com/sudiptacmd/homedroid/issues/24)).
 **0.9.6.5 beta** fixes local AI crashing on Android 17
 ([#27](https://github.com/sudiptacmd/homedroid/issues/27)) and asks you to type "delete" before an
 app's library is deleted. Homedroid Desktop no longer freezes after Unpair, and its Windows 11 virtual camera
