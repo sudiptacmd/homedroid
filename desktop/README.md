@@ -4,7 +4,7 @@ A small companion program (one static binary, about 1 MB, no runtime, no async f
 connects your computer to your Homedroid phone:
 
 - **Webcam**: the phone's camera becomes a webcam. On Linux it feeds a `v4l2loopback` device,
-  on Windows 11 a virtual camera (experimental), and everywhere it is re-served as an MJPEG
+  on Windows 11 a virtual camera (beta), and everywhere it is re-served as an MJPEG
   network camera at `http://127.0.0.1:8891/stream` for OBS and friends.
 - **MacroPads**: buttons on the phone press hotkeys, media keys, type text, open files and
   URLs, launch programs and (if you allow it) run commands on the computer.
@@ -89,7 +89,7 @@ module the preview and `/stream` still work, and `status` says how to fix it.
 
 `mouse` `move` takes absolute screen pixels on X11, Windows and macOS.
 
-## Windows virtual camera (Windows 11, new and experimental)
+## Windows virtual camera (Windows 11, beta)
 
 `homedroid-desktop.exe` plus `homedroid_vcam.dll` (a COM media source for
 `MFCreateVirtualCamera`) are in the Windows zip. Keep them in one folder and run **once from an
@@ -100,10 +100,14 @@ homedroid-desktop.exe install-camera
 homedroid-desktop.exe webcam
 ```
 
-"Homedroid Camera" then appears in Teams, Zoom, the Camera app and browsers. Frames are passed
-through a shared-memory slot (1280x720, scaled and letterboxed). This code could only be
-compile-checked by the author; please report problems. **Windows 10** has no virtual camera API:
-use the stream URL in OBS and start OBS's own *Virtual Camera*.
+"Homedroid Camera (Windows Virtual Camera)" then appears to Windows apps while the webcam runs,
+at 1280x720 and 30 fps (scaled and letterboxed). It offers NV12 first and bottom-up RGB32; apps
+using DirectShow (such as OBS) also see YUY2 through Windows' bridge. Windows loads the camera
+into its Frame Server service, so the companion shares frames through a memory section that only
+your account and that service can read. Tested on Windows 11 with WinRT, Media Foundation and
+DirectShow clients; not yet tried in Teams or Zoom themselves, so please report problems.
+**Windows 10** has no virtual camera API: use the stream URL in OBS and start OBS's own
+*Virtual Camera*.
 
 ## macOS
 
