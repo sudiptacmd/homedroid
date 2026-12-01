@@ -254,6 +254,20 @@ test('every indexer gets the flaresolverr tag once, keeping its other tags, and 
   assert.match(fs.readFileSync(path.join(root, 'var/lib/prowlarr/.homedroid-tagged-indexers'), 'utf8'), /^1\n2\n3\n4\n$/);
 });
 
+test('the quick tag pass tags a new indexer on its own, and Prowlarr runs it every few seconds', async () => {
+  const p = stores.prowlarr;
+  const calls = p.bulkCalls;
+  p.indexers.push({id: 9, name: 'New', tags: []});
+  const {code, out} = await run(['tag']);
+  assert.equal(code, 0, out);
+  assert.equal(p.bulkCalls, calls + 1);
+  assert.deepEqual(p.lastBulk.ids, [9]);
+  assert.deepEqual(p.indexers.at(-1).tags, [p['/tag'][0].id]);
+  assert.equal(p['/applications']?.length ?? 0, 2, 'the quick pass changes nothing else');
+  assert.match(script, /if \[ "\$app" = prowlarr \]; then \( wait_up "\$app" && while :; do tag_pass; sleep 15; done \) & fi/, 'Prowlarr starts the quick pass');
+  p.indexers.length = 0;
+});
+
 test('indexers are not tagged when the proxy is gone', async () => {
   const p = stores.prowlarr;
   const calls = p.bulkCalls;

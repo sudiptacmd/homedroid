@@ -7,6 +7,7 @@
 #   media-stack link            connect everything that is installed and running (safe to repeat)
 #   media-stack seerr-link      wait for Seerr's first-run setup, then add Radarr and Sonarr to it
 #   media-stack libraries       add the Movies and Shows libraries to Jellyfin
+#   media-stack tag             tag Prowlarr's new indexers for the Cloudflare solver (also runs every 15 s inside Prowlarr)
 #   media-stack keys            show the API keys
 #
 # Connections made, each only once and only if missing, so changes made in the apps are kept:
@@ -246,6 +247,14 @@ tag_indexers() {
   log "Prowlarr's indexers are tagged flaresolverr, so Cloudflare checks are passed for them:$new"
 }
 
+# The tagging alone, on its own short pass: Prowlarr tests an indexer when it is added, and the test
+# only uses the proxy for a tagged indexer, so a new one is tagged within seconds, not minutes.
+tag_pass() {
+  mkdir -p "$R/var/lib"
+  ( flock 9 && tag_indexers ) 9>"$R/var/lib/.media-stack.lock"
+  return 0
+}
+
 # One pass at a time: every app starts its own, often at the same moment, and two passes could
 # each add the same connection.
 link() {
@@ -281,6 +290,8 @@ run_app() {
   # Connect once the app answers, then look again every few minutes: for apps installed or
   # started later, and to retry anything that failed. Done connections cost one status check.
   ( wait_up "$app" && while :; do link; sleep 300; done ) &
+  # Prowlarr also looks for new indexers every few seconds; the check is two small requests.
+  if [ "$app" = prowlarr ]; then ( wait_up "$app" && while :; do tag_pass; sleep 15; done ) & fi
   exec "$R/opt/$name/$name" -nobrowser -data="$R/var/lib/$app"
 }
 
@@ -349,6 +360,7 @@ case ${1:-} in
 install) install_app "$2" ;;
 run) run_app "$2" ;;
 link) link ;;
+tag) tag_pass ;;
 libraries) jellyfin_libraries ;;
 seerr-link) seerr_link ;;
 keys) keys ;;

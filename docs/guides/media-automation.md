@@ -88,15 +88,19 @@ it needs. Nothing is downloaded and no second browser runs in Alpine.
    and a tag called `flaresolverr` (Settings → Indexers).
 3. Homedroid gives every indexer in Prowlarr that tag, once each, because Prowlarr only sends an
    indexer through a proxy when both have the same tag. You don't have to tag anything. An
-   indexer you add later gets the tag within a few minutes, and the check runs again for it.
+   indexer you add later gets the tag within about 15 seconds, so you can leave the Tags field of
+   the Add Indexer form empty.
    The proxy is only used when a site actually answers with a Cloudflare check, so indexers
    without one behave exactly as before, and the tag doesn't stop an indexer syncing to Radarr
    and Sonarr (the apps Homedroid sets up have no tags).
 
 If you want an indexer never to use the solver, remove its `flaresolverr` tag: Homedroid
-remembers it tagged that indexer and won't put the tag back. If Prowlarr says an indexer is
-"blocked by CloudFlare Protection" right after you add it, wait a few minutes for the tag, or
-add the tag yourself in the indexer's form.
+remembers it tagged that indexer and won't put the tag back.
+
+Prowlarr tests an indexer when you add it, before Homedroid has had a chance to tag it, so that
+first test may say "blocked by CloudFlare Protection". Save the indexer anyway, wait about 15
+seconds and press **Test** on it again. If Prowlarr won't let you save it, add the
+`flaresolverr` tag in the form once.
 
 It only listens on this phone (the loopback address) and only accepts public web addresses, so
 nothing on your network can use it. It contacts a site only when Prowlarr asks it to, and its
