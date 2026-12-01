@@ -32,7 +32,8 @@ mock API data, not hardware benchmarks. Last updated: 1 December 2026.*
 
 **0.9.6.5 beta** fixes local AI crashing on Android 17
 ([#27](https://github.com/sudiptacmd/homedroid/issues/27)) and asks you to type "delete" before an
-app's library is deleted. Homedroid Desktop no longer freezes after Unpair.
+app's library is deleted. Homedroid Desktop no longer freezes after Unpair, and its Windows 11 virtual camera
+now shows up in Windows apps.
 **0.9.6.4 beta** shows whether an installed app really has an update (Update highlighted, Up to date,
 or Checking...), adds a "Check for updates" button and an "Update all" button that updates only the
 outdated apps, one by one, in both the dashboard and the Android app
@@ -250,9 +251,10 @@ homedroid-desktop status
 - **Linux:** v4l2loopback exposes the webcam to desktop apps. Without the module, preview and
   the network stream still work. MacroPads uses XTEST on X11 or uinput on Wayland; uinput needs
   device permissions.
-- **Windows 11:** experimental virtual camera. Keep the DLL beside the executable and run
-  `homedroid-desktop.exe install-camera` once as administrator. This has been compile-checked,
-  not tested on real Windows hardware.
+- **Windows 11:** virtual camera (beta). Keep the DLL beside the executable and run
+  `homedroid-desktop.exe install-camera` once as administrator. "Homedroid Camera" then appears
+  to Windows apps, offering NV12, YUY2 and RGB32 at 1280x720 and 30 fps. Tested on Windows 11
+  through WinRT, Media Foundation and DirectShow; not yet tried in Teams or Zoom themselves.
 - **macOS and Windows 10:** add `http://127.0.0.1:8891/stream` to OBS and start OBS Virtual Camera.
   No signed macOS camera extension is shipped. macOS input needs Accessibility permission and
   remains experimental and untested on hardware.

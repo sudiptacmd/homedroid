@@ -188,8 +188,8 @@ homedroid-desktop status</code>
 sudo modprobe v4l2loopback exclusive_caps=1 card_label="Homedroid Camera"</code>
 </pre>
 <p>Without the kernel module, the local preview and network stream still work. This computer-side module does not require rooting the phone.</p>
-<h2>Windows 11 virtual camera: experimental</h2>
-<p>Keep <code>homedroid-desktop.exe</code> and <code>homedroid_vcam.dll</code> in the same folder. From an administrator prompt, run <code>homedroid-desktop.exe install-camera</code> once. Then start the webcam normally. The virtual camera has been compile-checked, but not verified on real Windows hardware.</p>
+<h2>Windows 11 virtual camera: beta</h2>
+<p>Keep <code>homedroid-desktop.exe</code> and <code>homedroid_vcam.dll</code> in the same folder. From an administrator prompt, run <code>homedroid-desktop.exe install-camera</code> once. Then start the webcam normally, and choose “Homedroid Camera” in your app. It offers 1280x720 at 30 fps in NV12, YUY2 and RGB32. It has been tested on Windows 11 with WinRT, Media Foundation and DirectShow apps, but not yet in Teams or Zoom themselves.</p>
 <h2>macOS, Windows 10 and OBS</h2>
 <p>Add <code>http://127.0.0.1:8891/stream</code> as an OBS Browser source or a Media Source with Local File disabled. Start OBS Virtual Camera to use it in calls. Homedroid does not ship a signed macOS camera extension.</p>
 <h2>Connection and camera limits</h2>

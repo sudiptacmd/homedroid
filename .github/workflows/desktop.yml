@@ -48,10 +48,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop
-      - run: cargo check --workspace
+      # Linux never compiles the Windows-only code (platform/windows.rs, vcam-win): lint and
+      # test it here, including the virtual camera's activation and frame test.
+      - run: cargo clippy --all-targets --workspace -- -D warnings
+      - run: cargo test --workspace
 
   build:
     if: ${{ startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' }}

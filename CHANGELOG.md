@@ -17,6 +17,9 @@ What changed in each Homedroid release, newest first. Each release also has full
 - **Homedroid Desktop no longer freezes after Unpair:** Unpair deadlocked the companion, so its
   control page stopped updating and the webcam could not connect. The status page also no longer
   waits on camera settings while holding other locks.
+- **The Windows 11 virtual camera works:** "Homedroid Camera" now appears to Windows apps and
+  delivers 1280x720 at 30 fps in NV12, YUY2 or RGB32. Before, Windows could not activate it, and
+  frames could not reach the Frame Server service that hosts it.
 - **Dashboard switches are clear in single-colour themes:** off is an outlined track, on a filled
   one.
 

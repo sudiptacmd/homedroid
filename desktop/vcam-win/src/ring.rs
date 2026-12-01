@@ -2,14 +2,31 @@
 //! virtual-camera media source DLL (reader). Frames are always 1280x720 BGRA; the writer
 //! scales and letterboxes. A sequence counter (odd while writing) lets the reader copy
 //! without locks and drop torn frames.
+//!
+//! The writer runs in the user's session, but Windows loads the media source into the Frame
+//! Server service (LocalService, session 0), where `Local\` means another namespace. So the
+//! writer creates the mapping in its own session and lets LocalService read it, and the reader
+//! looks in its own session first, then in each active user session (`Session\<id>\`).
 use std::sync::atomic::{AtomicU64, Ordering};
 use windows::{
     core::{w, PCWSTR},
     Win32::{
-        Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE},
-        System::Memory::{
-            CreateFileMappingW, MapViewOfFile, OpenFileMappingW, UnmapViewOfFile,
-            FILE_MAP_ALL_ACCESS, FILE_MAP_READ, MEMORY_MAPPED_VIEW_ADDRESS, PAGE_READWRITE,
+        Foundation::{CloseHandle, LocalFree, HANDLE, HLOCAL, INVALID_HANDLE_VALUE},
+        Security::{
+            Authorization::{
+                ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+            },
+            PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES,
+        },
+        System::{
+            Memory::{
+                CreateFileMappingW, MapViewOfFile, OpenFileMappingW, UnmapViewOfFile,
+                FILE_MAP_ALL_ACCESS, FILE_MAP_READ, MEMORY_MAPPED_VIEW_ADDRESS, PAGE_READWRITE,
+            },
+            RemoteDesktop::{
+                WTSActive, WTSEnumerateSessionsW, WTSFreeMemory, WTSGetActiveConsoleSessionId,
+                WTS_CURRENT_SERVER_HANDLE, WTS_SESSION_INFOW,
+            },
         },
     },
 };
@@ -18,7 +35,37 @@ pub const WIDTH: usize = 1280;
 pub const HEIGHT: usize = 720;
 pub const FRAME_BYTES: usize = WIDTH * HEIGHT * 4;
 const HEADER: usize = 64;
+const BASE_NAME: &str = "HomedroidVirtualCamera";
 const NAME: PCWSTR = w!("Local\\HomedroidVirtualCamera");
+/// SYSTEM and the owner (the companion's user) get full access; LocalService, which runs the
+/// Frame Server that hosts the media source, may only read frames.
+const SDDL: PCWSTR = w!("D:P(A;;GA;;;SY)(A;;GA;;;OW)(A;;GR;;;LS)");
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(Some(0)).collect()
+}
+
+/// Sessions a writer may be running in: the console first, then every active session.
+fn user_sessions() -> Vec<u32> {
+    let mut ids = Vec::new();
+    unsafe {
+        let console = WTSGetActiveConsoleSessionId();
+        if console != u32::MAX {
+            ids.push(console);
+        }
+        let mut info: *mut WTS_SESSION_INFOW = std::ptr::null_mut();
+        let mut count = 0;
+        if WTSEnumerateSessionsW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &mut info, &mut count).is_ok() {
+            for s in std::slice::from_raw_parts(info, count as usize) {
+                if s.State == WTSActive && !ids.contains(&s.SessionId) {
+                    ids.push(s.SessionId);
+                }
+            }
+            WTSFreeMemory(info.cast());
+        }
+    }
+    ids
+}
 
 pub struct Ring {
     map: HANDLE,
@@ -33,14 +80,28 @@ unsafe impl Sync for Ring {}
 impl Ring {
     pub fn create() -> windows::core::Result<Self> {
         unsafe {
+            let mut sd = PSECURITY_DESCRIPTOR::default();
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                SDDL,
+                SDDL_REVISION_1,
+                &mut sd,
+                None,
+            )?;
+            let sa = SECURITY_ATTRIBUTES {
+                nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+                lpSecurityDescriptor: sd.0,
+                bInheritHandle: false.into(),
+            };
             let map = CreateFileMappingW(
                 INVALID_HANDLE_VALUE,
-                None,
+                Some(&sa),
                 PAGE_READWRITE,
                 0,
                 (HEADER + FRAME_BYTES) as u32,
                 NAME,
-            )?;
+            );
+            let _ = LocalFree(HLOCAL(sd.0));
+            let map = map?;
             let view = MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, HEADER + FRAME_BYTES);
             if view.Value.is_null() {
                 let e = windows::core::Error::from_win32();
@@ -55,9 +116,25 @@ impl Ring {
         }
     }
 
+    /// Opens the writer's mapping: this session's first, then each user session's.
     pub fn open() -> windows::core::Result<Self> {
+        let mut result = Self::open_named(NAME);
+        if result.is_ok() {
+            return result;
+        }
+        for id in user_sessions() {
+            let name = wide(&format!("Session\\{id}\\{BASE_NAME}"));
+            result = Self::open_named(PCWSTR(name.as_ptr()));
+            if result.is_ok() {
+                break;
+            }
+        }
+        result
+    }
+
+    fn open_named(name: PCWSTR) -> windows::core::Result<Self> {
         unsafe {
-            let map = OpenFileMappingW(FILE_MAP_READ.0, false, NAME)?;
+            let map = OpenFileMappingW(FILE_MAP_READ.0, false, name)?;
             let view = MapViewOfFile(map, FILE_MAP_READ, 0, 0, HEADER + FRAME_BYTES);
             if view.Value.is_null() {
                 let e = windows::core::Error::from_win32();
