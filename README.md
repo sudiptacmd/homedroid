@@ -293,8 +293,12 @@ Jellyfin for you. See the [media automation guide](docs/guides/media-automation.
 the check with the phone's own WebView and is connected to Prowlarr for you as a FlareSolverr
 proxy. Homedroid also gives every Prowlarr indexer the `flaresolverr` tag, once, because Prowlarr
 only uses the proxy for indexers that have it, and then only when a site actually shows a check.
-An indexer you add later is tagged within about 15 seconds, so you don't need to fill in its Tags field; one whose tag you remove stays as it is.
-Checks that need a click, and sites that block outright, still fail.
+An indexer you add later is tagged within about 15 seconds; one whose tag you remove stays as it is.
+When you add an indexer that sits behind a check, Prowlarr tests it before Homedroid can tag it, so the
+first **Save** is refused with "blocked by CloudFlare Protection": press **Save** again without changing
+anything and it saves, then **Test** it after about 15 seconds. Or type `flaresolverr` into the form's
+Tags field before the first Save, and the first test passes. Checks that need a click, and sites that
+block outright, still fail.
 
 **Hardware transcoding is encode-side:** H.264 and HEVC use the phone’s
 MediaCodec encoder where supported. Decoding, scaling, subtitle burn-in and HDR tone mapping
