@@ -113,17 +113,12 @@ class LlamaRuntime(context: Context) {
 
     // --- running ----------------------------------------------------------------------------
 
-    /** argv that runs [program] from the runtime through the system linker. */
-    fun command(program: String, args: List<String>) =
-        listOf(if (abi == "x86_64" || abi == "arm64-v8a") "/system/bin/linker64" else "/system/bin/linker", File(dir, program).path) + args
-
-    /** Libraries come from the runtime first, then the vendor's (OpenCL lives there on Qualcomm phones). */
-    fun env(): Map<String, String> = mapOf("LD_LIBRARY_PATH" to listOf(dir.path, "/vendor/lib64", "/system/lib64").joinToString(":"))
+    /** argv that runs [program] from the runtime through the system linker; see [argv]. */
+    fun command(program: String, args: List<String>) = argv(abi, dir, program, args)
 
     /** Runs a runtime program to completion; returns its exit code and output. */
     fun run(program: String, args: List<String>, timeoutSeconds: Long = 600): Pair<Int, String> {
-        val p = ProcessBuilder(command(program, args)).directory(dir).redirectErrorStream(true)
-            .apply { environment().putAll(env()) }.start()
+        val p = ProcessBuilder(command(program, args)).directory(dir).redirectErrorStream(true).start()
         p.outputStream.close()
         val out = StringBuilder()
         val reader = Thread { p.inputStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < 200_000) out.append(it).append('\n') } } }
@@ -233,6 +228,24 @@ class LlamaRuntime(context: Context) {
 
     companion object {
         private const val REPO = "sudiptacmd/homedroid"
+
+        /**
+         * argv that runs [program] from [dir] through the system linker, with the runtime's
+         * libraries first, then the vendor's (OpenCL lives there on Qualcomm phones).
+         *
+         * LD_LIBRARY_PATH is set by env(1) right before the linker, never on the process
+         * Homedroid starts: the Supervisor starts every daemon through /system/bin/setsid, and a
+         * system program that inherits it loads the runtime's libc++ instead of the system's.
+         * On Android 17 the system's liblog needs a newer libc++, so setsid failed with
+         * "cannot locate symbol _ZNSt3__113__hash_memoryEPKvm" (#27).
+         */
+        fun argv(abi: String, dir: File, program: String, args: List<String>): List<String> =
+            listOf(
+                "/system/bin/env",
+                "LD_LIBRARY_PATH=" + listOf(dir.path, "/vendor/lib64", "/system/lib64").joinToString(":"),
+                if (abi == "x86_64" || abi == "arm64-v8a") "/system/bin/linker64" else "/system/bin/linker",
+                File(dir, program).path,
+            ) + args
         // Indented lines under "Available devices:", e.g. "  Vulkan0: Samsung Xclipse 940 (11010 MiB, 9000 MiB free)"
         // or "  GPUOpenCL: QUALCOMM Adreno(TM) 750 (…)"; log lines like "load_backend: …" aren't indented.
         /** Devices from `llama-server --list-devices` output, as (id, name). */

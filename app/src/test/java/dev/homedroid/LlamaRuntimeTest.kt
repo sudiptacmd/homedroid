@@ -2,6 +2,7 @@ package dev.homedroid
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.File
 
 class LlamaRuntimeTest {
     @Test fun devicesAreReadFromListDevicesOutput() {
@@ -14,5 +15,21 @@ class LlamaRuntimeTest {
         """.trimIndent()
         assertEquals(listOf("Vulkan0" to "Samsung Xclipse 940", "GPUOpenCL" to "QUALCOMM Adreno(TM) 750"), LlamaRuntime.parseDevices(out))
         assertEquals(emptyList<Pair<String, String>>(), LlamaRuntime.parseDevices("Available devices:\n"))
+    }
+
+    @Test fun libraryPathIsSetByEnvRightBeforeTheLinker() {
+        val dir = File("/data/user/0/dev.homedroid/files/ai/runtime")
+        assertEquals(
+            listOf(
+                "/system/bin/env",
+                "LD_LIBRARY_PATH=/data/user/0/dev.homedroid/files/ai/runtime:/vendor/lib64:/system/lib64",
+                "/system/bin/linker64",
+                "/data/user/0/dev.homedroid/files/ai/runtime/llama-server",
+                "--port", "8091",
+            ),
+            LlamaRuntime.argv("arm64-v8a", dir, "llama-server", listOf("--port", "8091")),
+        )
+        assertEquals("/system/bin/linker64", LlamaRuntime.argv("x86_64", dir, "llama-server", emptyList())[2])
+        assertEquals("/system/bin/linker", LlamaRuntime.argv("armeabi-v7a", dir, "llama-server", emptyList())[2])
     }
 }

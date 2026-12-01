@@ -542,7 +542,7 @@ class Ai(context: Context) {
                 // The model's own chat template, which the MCP agent's tool calls need.
                 "--jinja",
             ) + llama.deviceArgs()
-            return Spec(SERVICE, llama.command("llama-server", args), llama.env(), workdir = llama.dir)
+            return Spec(SERVICE, llama.command("llama-server", args), workdir = llama.dir)
         }
     }
 }
