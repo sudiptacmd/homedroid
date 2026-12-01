@@ -4,8 +4,9 @@ on:
   push:
     branches: [main]
     paths: ["site/**", "tools/marketing/**", ".github/workflows/pages.yml"]
-  # The Release workflow starts this once a release is published. A release created with
-  # GITHUB_TOKEN doesn't trigger workflows, so "on: release" would never run.
+  # The Release and Desktop workflows start this after uploading their files, so the site moves
+  # to a release once it is complete. A release created with GITHUB_TOKEN doesn't trigger
+  # workflows, so "on: release" would never run.
   workflow_dispatch:
 
 permissions:
@@ -27,8 +28,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Links, version labels and dates follow the newest published release, so the site never
-      # points at a tag that isn't released yet. Only the uploaded copy changes; nothing is committed.
+      # Links, version labels and dates follow the newest release that has all its files (APKs,
+      # SHA256SUMS, desktop archives), so the site never links to files that don't exist yet. Only the uploaded copy changes; nothing is committed.
       - name: Point the site at the newest published release
         env:
           GH_TOKEN: ${{ github.token }}

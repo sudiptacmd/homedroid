@@ -1,0 +1,71 @@
+name: Release docs
+
+# Once a release has all its files (four APKs, SHA256SUMS, four desktop archives), prepares the
+# README and website bump (tools/release-docs.mjs) on a docs/release-<tag> branch and prints a
+# link to open the pull request. main is protected and a workflow can't open the pull request
+# itself, so merging that branch is the last, manual, step of a release.
+#
+# Started by the Release and Desktop workflows after they upload their files: whichever finishes
+# last finds the release complete. A run that finds files missing ends successfully and does
+# nothing. Run it by hand to redo the branch.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to point the README and website at, like v0.9.6.6-beta
+        required: true
+
+permissions:
+  contents: write # push the docs/release-<tag> branch
+
+concurrency:
+  group: release-docs
+  cancel-in-progress: false
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Exit code 3: the release isn't complete yet, so the other workflow's run will do it.
+      - name: Point the README and website at the release
+        id: bump
+        run: |
+          rc=0
+          node tools/release-docs.mjs "$TAG" --check || rc=$?
+          if [ "$rc" = 3 ]; then
+            echo "::notice::$TAG isn't complete yet; the workflow that uploads its last files starts this one again"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ "$rc" = 0 ] || exit "$rc"
+          if git diff --quiet; then
+            echo "::notice::main already points at $TAG"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push the docs branch
+        if: steps.bump.outputs.ready == 'true'
+        run: |
+          branch="docs/release-$TAG"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "Docs: point the README and website at $TAG"
+          git push --force origin "$branch"
+          url="https://github.com/$GITHUB_REPOSITORY/compare/main...$branch?expand=1"
+          echo "::notice title=Open the pull request for $TAG::$url"
+          echo "### $TAG is complete" >> "$GITHUB_STEP_SUMMARY"
+          echo "Open the pull request that points the README and website at it: [$branch]($url)" >> "$GITHUB_STEP_SUMMARY"
