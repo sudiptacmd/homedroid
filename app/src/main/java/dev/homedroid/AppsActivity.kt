@@ -468,8 +468,11 @@ class AppsActivity : MobileActivity() {
         design.confirm("Remove ${app.name}?", "Keep its settings to pick up where you left off if you install it again.", "Remove",
             destructive = true, checks = checks) { checked ->
             val library = checked.getOrElse(1) { false }
-            ServerService.uninstall(this, app, deleteData = checked[0] || library, deleteLibrary = library)
-            design.snackbar("Removing ${app.name}…")
+            val go = {
+                ServerService.uninstall(this, app, deleteData = checked[0] || library, deleteLibrary = library)
+                design.snackbar("Removing ${app.name}…")
+            }
+            if (library) confirmLibraryDelete(app, "Remove and delete", go) else go()
         }
     }
 
@@ -477,9 +480,30 @@ class AppsActivity : MobileActivity() {
     private fun confirmClear(app: AppDef) {
         design.confirm("Clear ${app.name}'s data?", CLEAR_TEXT, "Clear data", destructive = true,
             checks = listOfNotNull(libraryOption(app))) { checked ->
-            ServerService.clearData(this, app, checked.getOrElse(0) { false })
-            design.snackbar("Clearing ${app.name}'s data…")
+            val library = checked.getOrElse(0) { false }
+            val go = {
+                ServerService.clearData(this, app, library)
+                design.snackbar("Clearing ${app.name}'s data…")
+            }
+            if (library) confirmLibraryDelete(app, "Clear and delete", go) else go()
         }
+    }
+
+    /**
+     * Second step before an app's library is deleted: it may hold hundreds of gigabytes and be
+     * shared by other apps, so the user types [LibraryDeleteCore.PHRASE] to go ahead.
+     */
+    private fun confirmLibraryDelete(app: AppDef, confirmLabel: String, go: () -> Unit) {
+        val label = app.storageLabel ?: "Library"
+        val s = design.sheet("Delete the ${label.lowercase()}?")
+        s.body.addView(design.text(LibraryDeleteCore.warning(label, cfg.storageDir(app), apps.sharing(app).map { it.name }),
+            TypeStyle.BodyLarge, p.onSurfaceVariant), design.lp(top = Space.XS))
+        val field = design.field(s.body, "Type \"${LibraryDeleteCore.PHRASE}\" to confirm", "", hint = LibraryDeleteCore.PHRASE)
+        s.actions(confirmLabel, ButtonKind.Danger) {
+            if (!LibraryDeleteCore.confirmed(field.value)) { field.error("Type \"${LibraryDeleteCore.PHRASE}\", or cancel to keep the files"); false }
+            else { go(); true }
+        }
+        s.show()
     }
 
     /** The checkbox label for deleting [app]'s library, naming apps that share it; null if it has none. */

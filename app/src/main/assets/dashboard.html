@@ -2408,6 +2408,25 @@ function libraryCheck(x) {
   const shared = x.sharedWith?.length ? ` ${x.sharedWith.join(', ')} uses it too.` : '';
   return [{label: `Also delete everything in the ${x.storageLabel.toLowerCase()}`, hint: `${x.storageDir || 'Inside the app'}.${shared} These files can't be recovered.`}];
 }
+// A library can hold hundreds of gigabytes and be shared by other apps, so deleting it takes a
+// typed word as well as the checkbox. The server refuses the request without it (LibraryDeleteCore).
+const LIBRARY_PHRASE = 'delete';
+function libraryWarning(x) {
+  const s = x.sharedWith || [];
+  const others = !s.length ? '' : s.length === 1 ? ` ${s[0]} uses it too and will lose it as well.`
+    : ` ${s.slice(0, -1).join(', ')} and ${s.at(-1)} use it too and will lose it as well.`;
+  return `Every file in the ${x.storageLabel.toLowerCase()} is deleted: ${x.storageDir || 'inside the app'}.${others} This can't be undone.`;
+}
+/** Asks for the typed word; resolves to it, or null if the user cancelled or typed something else. */
+async function confirmLibraryDelete(x, confirm) {
+  const r = await ask({
+    title: `Delete the ${x.storageLabel.toLowerCase()}?`, confirm, danger: true, text: libraryWarning(x),
+    input: {label: `Type "${LIBRARY_PHRASE}" to confirm`, placeholder: LIBRARY_PHRASE},
+  });
+  if (!r) return null;
+  if (r.value.toLowerCase() !== LIBRARY_PHRASE) { toast(`Nothing was deleted: type "${LIBRARY_PHRASE}" to confirm`, true); return null; }
+  return r.value;
+}
 async function removeMod(x) {
   const r = await ask({
     title: `Remove ${x.name}?`, confirm: 'Remove', danger: true,
@@ -2415,8 +2434,9 @@ async function removeMod(x) {
     checks: [{label: 'Also delete its settings and database', hint: 'Accounts, configuration, history and indexes.'}, ...libraryCheck(x)],
   });
   if (!r) return;
-  const library = !!r.checks[1];
-  run(api(`modules/${x.id}/remove`, {method: 'POST', body: {deleteData: r.checks[0] || library, deleteLibrary: library}}), `Removing ${x.name}`);
+  const library = !!r.checks[1], body = {deleteData: r.checks[0] || library, deleteLibrary: library};
+  if (library && !(body.confirmLibrary = await confirmLibraryDelete(x, 'Remove and delete'))) return;
+  run(api(`modules/${x.id}/remove`, {method: 'POST', body}), `Removing ${x.name}`);
 }
 async function clearMod(x) {
   const r = await ask({
@@ -2424,7 +2444,10 @@ async function clearMod(x) {
     text: 'Its settings, accounts and database are deleted, and it starts again like a fresh install.',
     checks: libraryCheck(x),
   });
-  if (r) run(api(`modules/${x.id}/clear`, {method: 'POST', body: {deleteLibrary: !!r.checks[0]}}), `Clearing ${x.name}'s data`);
+  if (!r) return;
+  const body = {deleteLibrary: !!r.checks[0]};
+  if (body.deleteLibrary && !(body.confirmLibrary = await confirmLibraryDelete(x, 'Clear and delete'))) return;
+  run(api(`modules/${x.id}/clear`, {method: 'POST', body}), `Clearing ${x.name}'s data`);
 }
 async function toggleMod(b) {
   const x = findMod(b.dataset.id), on = !x.enabled;
