@@ -265,6 +265,7 @@ pub fn open(target: &str) -> io::Result<()> {
     #[cfg(target_os = "macos")]
     let mut c = Command::new("open");
     #[cfg(windows)]
+    #[allow(clippy::needless_return)] // the non-Windows tail below is compiled out here
     {
         return crate::platform::open(target);
     }

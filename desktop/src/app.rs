@@ -158,6 +158,14 @@ impl App {
         Ok(())
     }
 
+    /// Turns the webcam off and keeps the current options (Unpair does this first).
+    pub fn stop_camera(&self) -> io::Result<()> {
+        // Bind the clone first: a temporary guard would live through set_camera, which locks
+        // `options` again and deadlocks (it froze the whole companion in 0.9.6.4).
+        let options = lock(&self.options).clone();
+        self.set_camera(false, options)
+    }
+
     fn send_controls(&self, c: &Config, controls: &Value) -> io::Result<()> {
         crate::controls::validate(controls)?;
         let reply = http::json(
@@ -216,6 +224,8 @@ impl App {
     }
 
     pub fn status(&self) -> Value {
+        // Take each lock on its own: never wait for `options` while holding `config`/`stats`.
+        let options = lock(&self.options).clone();
         let c = lock(&self.config);
         let s = lock(&self.stats);
         let fresh = now().saturating_sub(s.last_frame) < 3000;
@@ -228,7 +238,7 @@ impl App {
             "dryRun": actions::dry_run(),
             "connection": s.connection,
             "webcam": self.camera_on.load(Ordering::SeqCst),
-            "options": *lock(&self.options),
+            "options": options,
             "cameraPresets": c.camera_presets,
             "cameraError": s.camera_error,
             "virtualCamera": s.virtual_camera,
@@ -499,7 +509,10 @@ impl App {
                 generation = current;
                 sink = None;
                 if self.camera_on.load(Ordering::SeqCst) {
-                    let opened = camera::Sink::new(&lock(&self.options));
+                    // Clone first: opening a virtual camera can block for a long time, and
+                    // holding `options` across it freezes `status()` (and the phone link).
+                    let options = lock(&self.options).clone();
+                    let opened = camera::Sink::new(&options);
                     let mut s = lock(&self.stats);
                     match opened {
                         Ok(k) => {
@@ -590,4 +603,50 @@ pub fn pair(address: &str, code: &str) -> io::Result<Config> {
     };
     c.validate()?;
     Ok(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Runs `f` on another thread; fails instead of hanging the test run if it deadlocks.
+    fn within_two_seconds<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            let _ = tx.send(f());
+        });
+        rx.recv_timeout(Duration::from_secs(2))
+            .expect("deadlocked: did not return within two seconds")
+    }
+
+    #[test]
+    fn stopping_the_camera_does_not_deadlock() {
+        let app = App::new(Config::default(), Options::default(), true).unwrap();
+        let a = app.clone();
+        within_two_seconds(move || a.stop_camera()).unwrap();
+        assert!(!app.camera_on.load(Ordering::SeqCst));
+        let a = app.clone();
+        let status = within_two_seconds(move || a.status());
+        assert_eq!(status["webcam"], false);
+    }
+
+    #[test]
+    fn status_answers_while_options_are_locked_elsewhere() {
+        let app = App::new(Config::default(), Options::default(), false).unwrap();
+        // Another thread holding `options` (as a slow camera open once did) must not leave
+        // `config` and `stats` locked while status() waits for it.
+        let guard = lock(&app.options);
+        let a = app.clone();
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            let _ = tx.send(a.status());
+        });
+        thread::sleep(Duration::from_millis(100));
+        let c = app.clone();
+        within_two_seconds(move || lock(&c.stats).connection.clone());
+        let c = app.clone();
+        within_two_seconds(move || lock(&c.config).address.clone());
+        drop(guard);
+        rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    }
 }

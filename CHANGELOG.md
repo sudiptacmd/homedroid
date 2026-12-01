@@ -14,6 +14,11 @@ What changed in each Homedroid release, newest first. Each release also has full
   that uses it, and needs the word "delete" typed, in the Android app and the web dashboard. The
   server refuses the request without it. Prompted by
   [#25](https://github.com/sudiptacmd/homedroid/issues/25).
+- **Homedroid Desktop no longer freezes after Unpair:** Unpair deadlocked the companion, so its
+  control page stopped updating and the webcam could not connect. The status page also no longer
+  waits on camera settings while holding other locks.
+- **Dashboard switches are clear in single-colour themes:** off is an outlined track, on a filled
+  one.
 
 See the [0.9.6.5 release notes](docs/releases/v0.9.6.5-beta.md).
 

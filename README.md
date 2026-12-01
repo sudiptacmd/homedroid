@@ -32,7 +32,8 @@ mock API data, not hardware benchmarks. Last updated: 1 December 2026.*
 
 **0.9.6.5 beta** fixes local AI crashing on Android 17
 ([#27](https://github.com/sudiptacmd/homedroid/issues/27)) and asks you to type "delete" before an
-app's library is deleted. **0.9.6.4 beta** shows whether an installed app really has an update (Update highlighted, Up to date,
+app's library is deleted. Homedroid Desktop no longer freezes after Unpair.
+**0.9.6.4 beta** shows whether an installed app really has an update (Update highlighted, Up to date,
 or Checking...), adds a "Check for updates" button and an "Update all" button that updates only the
 outdated apps, one by one, in both the dashboard and the Android app
 ([#22](https://github.com/sudiptacmd/homedroid/pull/22)). It also finishes the Tailscale fix for phones that
