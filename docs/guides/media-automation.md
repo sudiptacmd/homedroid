@@ -51,6 +51,8 @@ yourself.
 - **Sonarr** gets qBittorrent (category `tv-sonarr`) and `/media/Shows`.
 - **Prowlarr** gets Radarr and Sonarr as apps (full sync, so every indexer you add to Prowlarr
   appears in both) and qBittorrent for grabs you make in Prowlarr itself.
+- **Prowlarr** also gets **FlareSolverr** as an indexer proxy, if you have installed it (see
+  below).
 - **Jellyfin** gets a **Movies** and a **Shows** library on those folders. It picks them up the
   next time it starts, which happens when an app is installed.
 - **Seerr** gets Radarr and Sonarr, with the `HD-1080p` profile, as soon as you have finished
@@ -72,6 +74,27 @@ card or USB drive, the downloads and the library go there too.
    few seconds after the wizard ends.
 4. **Ask for something.** Search in Seerr and press Request. Watch it appear in Radarr's or
    Sonarr's queue, in qBittorrent, and then in Jellyfin.
+
+## Cloudflare solver: indexers behind a Cloudflare check
+
+Some indexers sit behind a Cloudflare "checking your browser" page, and Prowlarr reports them
+as blocked. Prowlarr can hand such requests to a FlareSolverr-style service. Homedroid has one
+built in: the **Cloudflare solver** module (Modules, turn it on). It opens the page in this
+phone's own WebView, waits for the check to pass and gives Prowlarr the cookies and User-Agent
+it needs. Nothing is downloaded and no second browser runs in Alpine.
+
+1. Turn on **Cloudflare solver** in Modules.
+2. Within a few minutes Prowlarr gets a **FlareSolverr** proxy (host `http://127.0.0.1:8191/`)
+   and a tag called `flaresolverr` (Settings → Indexers).
+3. Open the indexer that is blocked, give it the tag `flaresolverr` and save. Only tagged
+   indexers go through the solver; the rest are unaffected.
+
+It only listens on this phone (the loopback address) and only accepts public web addresses, so
+nothing on your network can use it. It contacts a site only when Prowlarr asks it to, and its
+**Logs** button on the module's card shows each request and whether the check was passed. It works with a Cloudflare check that passes by itself.
+Checks that need a person to click, and sites that block the request outright, still fail, as
+they do with FlareSolverr, and Cloudflare changes its checks often. It needs the phone's WebView
+(Android System WebView or Chrome), which every current phone has. It runs one check at a time.
 
 ## Good to know
 

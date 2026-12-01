@@ -12,6 +12,7 @@
 # Connections made, each only once and only if missing, so changes made in the apps are kept:
 #   Radarr, Sonarr  -> qBittorrent (download client), /media/Movies or /media/Shows (root folder)
 #   Prowlarr        -> Radarr and Sonarr (indexer sync), qBittorrent (download client)
+#   Prowlarr        -> Cloudflare solver (a FlareSolverr indexer proxy for indexers with the "flaresolverr" tag)
 #   Seerr           -> Radarr and Sonarr (requests), after its setup wizard
 #   Jellyfin        -> "Movies" and "Shows" libraries on the same folders
 set -u
@@ -20,6 +21,7 @@ set -u
 R=${MEDIA_STACK_ROOT:-}
 MEDIA=/media
 QBT=http://127.0.0.1:8081
+FLARE=http://127.0.0.1:8191
 
 port() { case $1 in prowlarr) echo 9696 ;; radarr) echo 7878 ;; sonarr) echo 8989 ;; esac; }
 api() { case $1 in prowlarr) echo v1 ;; *) echo v3 ;; esac; }
@@ -157,6 +159,7 @@ call() { # app method path [json]
 }
 up() { installed "$1" && call "$1" GET /system/status >/dev/null 2>&1; }
 wait_up() { i=0; until up "$1"; do i=$((i + 1)); [ $i -gt 120 ] && return 1; sleep 5; done; }
+flare_up() { curl -fsS -m 5 -o /dev/null "$FLARE/health" 2>/dev/null; } # the Cloudflare solver module, inside the app
 qbt_up() { [ -x "$R/usr/bin/qbittorrent-nox" ] && curl -fsS -m 5 -o /dev/null "$QBT/api/v2/app/version" 2>/dev/null; }
 
 # A provider from the app's schema with the given fields set, as JSON. $4 is a jq object.
@@ -205,6 +208,23 @@ add_to_prowlarr() { # radarr|sonarr
   log "Prowlarr now gives its indexers to $(title "$1")"
 }
 
+# The Cloudflare solver (Homedroid's FlareSolverr-compatible module) is added as an indexer proxy with a "flaresolverr" tag. Prowlarr only sends an
+# indexer through a proxy when both carry the same tag, so nothing changes until the user tags an
+# indexer that Cloudflare blocks.
+add_flaresolverr() {
+  flare_up || return 2
+  has_named prowlarr /indexerproxy FlareSolverr && return 0
+  tag=$(call prowlarr GET /tag | jq -r '[.[] | select(.label == "flaresolverr")][0].id // empty') || return 1
+  if [ -z "$tag" ]; then
+    tag=$(call prowlarr POST /tag '{"label":"flaresolverr"}' | jq -r '.id // empty') || return 1
+  fi
+  [ -n "$tag" ] || return 1
+  body=$(from_schema prowlarr /indexerproxy FlareSolverr "{\"host\":\"$FLARE/\"}" FlareSolverr) || return 1
+  body=$(printf '%s' "$body" | jq -c --argjson t "$tag" '.tags = [$t]') || return 1
+  call prowlarr POST '/indexerproxy?forceSave=true' "$body" >/dev/null || return 1
+  log "Prowlarr can solve Cloudflare checks with FlareSolverr for indexers tagged flaresolverr"
+}
+
 # One pass at a time: every app starts its own, often at the same moment, and two passes could
 # each add the same connection.
 link() {
@@ -226,6 +246,7 @@ link_now() {
     once prowlarr qbittorrent add_qbittorrent prowlarr category prowlarr
     once prowlarr radarr add_to_prowlarr radarr
     once prowlarr sonarr add_to_prowlarr sonarr
+    once prowlarr flaresolverr add_flaresolverr
   fi
   jellyfin_libraries
   return 0

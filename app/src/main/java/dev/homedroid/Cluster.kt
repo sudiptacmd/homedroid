@@ -44,7 +44,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
         if (stateFile.exists()) stateFile.readText() else "{}", identity.fingerprint,
         persist = { s -> writeDurably(stateFile, s.toByteArray()) },
     )
-    private val http = Http(ClusterState.PORT, ClusterTls.server(identity), 24, ::handle)
+    private val http = Http(ClusterState.PORT, ClusterTls.server(identity), 24, handler = ::handle)
     private val pool = Executors.newFixedThreadPool(8) { r -> Thread(r, "cluster").apply { isDaemon = true } }
     val discovery = Discovery(ctx, this)
 

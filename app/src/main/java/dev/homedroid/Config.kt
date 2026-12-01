@@ -41,6 +41,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("wol", false)
         set(v) = prefs.edit().putBoolean("wol", v).apply()
 
+    /** The Cloudflare solver (see [Solver]): a FlareSolverr-compatible service for Prowlarr, on this phone only. */
+    var solverEnabled: Boolean
+        get() = prefs.getBoolean("solver", false)
+        set(v) = prefs.edit().putBoolean("solver", v).apply()
+
     /** The Wi-Fi repeater (see [WifiRepeater]); it starts and stops with the server while this is on. */
     var repeaterEnabled: Boolean
         get() = prefs.getBoolean("repeater", false)

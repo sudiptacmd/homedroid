@@ -12,6 +12,7 @@
   "jellyfin": {"ram": "200–450 MB", "cpu": "high", "note": "Light when your devices play files as they are. Converting video decodes it in software and can use every core."},
   "qbittorrent": {"ram": "40–150 MB", "cpu": "medium", "note": "Grows with the number of active torrents. Checking a finished download is busy for a moment."},
   "prowlarr": {"ram": "150–200 MB", "cpu": "low", "note": "Busy for a few seconds during each search."},
+  "solver": {"ram": "20–40 MB idle, 100–250 MB while checking", "cpu": "medium", "note": "Opens a page in this phone's WebView only while Prowlarr needs a Cloudflare check passed."},
   "radarr": {"ram": "180–300 MB", "cpu": "low", "note": "Busier while importing downloads or rescanning a large library."},
   "sonarr": {"ram": "200–300 MB", "cpu": "low", "note": "Busier while importing downloads or rescanning a large library."},
   "seerr": {"ram": "190–300 MB", "cpu": "low", "note": "Mostly idle; looks up movies and shows when you browse."},
