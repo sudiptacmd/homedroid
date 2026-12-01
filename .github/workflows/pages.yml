@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths: ["site/**", "tools/marketing/**", ".github/workflows/pages.yml"]
-  release:
-    types: [published]
+  # Releases: release-docs.yml starts this after pointing the site at the new release, so the
+  # site isn't deployed with the old links first.
   workflow_dispatch:
 
 permissions:

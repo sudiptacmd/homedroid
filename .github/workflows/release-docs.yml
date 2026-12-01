@@ -1,0 +1,55 @@
+name: Release docs
+
+# When a release is published, point the README and the website at it (tools/release-docs.mjs),
+# commit that to main, then deploy the website. Hand-written parts (CHANGELOG.md, the release
+# notes in docs/releases/, the README's "What's new") are written before tagging; the run fails
+# if the new release's notes are missing, and changes nothing.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to point the docs at, like v0.9.6.6-beta
+        required: true
+
+permissions:
+  contents: write # commit the docs to main
+  actions: write # start the Website workflow: a push made with GITHUB_TOKEN doesn't trigger it
+
+concurrency:
+  group: release-docs
+  cancel-in-progress: false
+
+jobs:
+  docs:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.draft }}
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Point the README and website at the release
+        run: node tools/release-docs.mjs "$TAG" --check
+
+      - name: Commit to main
+        run: |
+          if git diff --quiet; then
+            echo "The docs already point at $TAG"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Docs: point the README and website at $TAG"
+          git push origin HEAD:main
+
+      - name: Deploy the website
+        run: gh workflow run pages.yml --ref main
