@@ -2,6 +2,7 @@ package dev.homedroid
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +25,10 @@ class LockActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var cancel: CancellationSignal? = null
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase, Config(newBase).language))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(if (MobileUi.dark(this)) R.style.AppThemeDark else R.style.AppTheme)
         super.onCreate(savedInstanceState)
@@ -34,12 +39,12 @@ class LockActivity : Activity() {
         page.gravity = Gravity.CENTER_HORIZONTAL
         page.setPadding(design.dp(Space.XXL), design.dp(72), design.dp(Space.XXL), design.dp(Space.XXL))
         page.addView(design.iconBadge(Icon.Lock, design.p.primaryContainer, design.p.onPrimaryContainer, 72, Shape.XL))
-        page.addView(design.text("Homedroid is locked", TypeStyle.HeadlineSmall).apply { gravity = Gravity.CENTER; isAccessibilityHeading = true },
+        page.addView(design.text(getString(R.string.lock_title), TypeStyle.HeadlineSmall).apply { gravity = Gravity.CENTER; isAccessibilityHeading = true },
             design.lp(-2, -2, top = Space.XXL))
-        page.addView(design.text("Enter your PIN to continue.", TypeStyle.BodyMedium, design.p.onSurfaceVariant).apply { gravity = Gravity.CENTER },
+        page.addView(design.text(getString(R.string.lock_subtitle), TypeStyle.BodyMedium, design.p.onSurfaceVariant).apply { gravity = Gravity.CENTER },
             design.lp(-2, -2, top = Space.SM))
         val form = design.column()
-        pin = design.field(form, "PIN", "", secret = true, numeric = true).edit.apply {
+        pin = design.field(form, getString(R.string.lock_pin), "", secret = true, numeric = true).edit.apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             imeOptions = EditorInfo.IME_ACTION_DONE
             letterSpacing = 0.3f
@@ -50,9 +55,9 @@ class LockActivity : Activity() {
             accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
         }
         form.addView(message)
-        form.addView(design.button("Unlock", ButtonKind.Filled, Icon.Lock, large = true) { submit() }, design.lp(top = Space.LG))
+        form.addView(design.button(getString(R.string.lock_unlock), ButtonKind.Filled, Icon.Lock, large = true) { submit() }, design.lp(top = Space.LG))
         if (AppLock.biometricEnabled(this) && AppLock.biometricAvailable(this)) {
-            form.addView(design.button("Use fingerprint or face", ButtonKind.Tonal, Icon.Fingerprint, large = true) { biometric() }, design.lp(top = Space.SM))
+            form.addView(design.button(getString(R.string.lock_biometric), ButtonKind.Tonal, Icon.Fingerprint, large = true) { biometric() }, design.lp(top = Space.SM))
         }
         page.addView(form, design.lp(-1, -2, top = Space.LG).apply { if (resources.displayMetrics.widthPixels > design.dp(448)) width = design.dp(400) })
         if (Build.VERSION.SDK_INT >= 33) {
@@ -88,7 +93,7 @@ class LockActivity : Activity() {
         val given = pin.text.toString()
         pin.setText("")
         if (AppLock.tryPin(this, given)) { done(); return }
-        refresh(if (AppLock.waitMs(this) == 0L) "Wrong PIN" else null)
+        refresh(if (AppLock.waitMs(this) == 0L) getString(R.string.lock_wrong_pin) else null)
     }
 
     /** Shows the lockout countdown, ticking until the PIN may be tried again. */
@@ -97,7 +102,7 @@ class LockActivity : Activity() {
         val wait = AppLock.waitMs(this)
         pin.isEnabled = wait == 0L
         message.setTextIfChanged(when {
-            wait > 0 -> "Too many wrong PINs. Try again in ${(wait + 999) / 1000} s."
+            wait > 0 -> getString(R.string.lock_wait, (wait + 999) / 1000)
             else -> error.orEmpty()
         })
         if (wait > 0) ui.postDelayed({ refresh() }, 1000)
@@ -108,8 +113,8 @@ class LockActivity : Activity() {
         val signal = CancellationSignal().also { cancel = it }
         val executor = mainExecutor
         BiometricPrompt.Builder(this)
-            .setTitle("Unlock Homedroid")
-            .setNegativeButton("Use PIN", executor) { _, _ -> cancel = null }
+            .setTitle(getString(R.string.lock_biometric_title))
+            .setNegativeButton(getString(R.string.lock_use_pin), executor) { _, _ -> cancel = null }
             .build()
             .authenticate(signal, executor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {

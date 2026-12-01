@@ -83,50 +83,50 @@ class MainActivity : MobileActivity() {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
         Paths(this).ensure()
-        val page = design.page("Overview", "Overview", maxWidth = 1040)
+        val page = design.page(getString(R.string.nav_overview), getString(R.string.nav_overview), maxWidth = 1040)
         page.addView(buildHero())
 
-        heat = design.banner(Tone.Warning, Icon.Thermometer, "Your phone is warm",
-            "Keep it ventilated and out of the sun, and pause heavy work like transcoding until it cools down.")
+        heat = design.banner(Tone.Warning, Icon.Thermometer, getString(R.string.home_warm_title),
+            getString(R.string.home_warm_body))
         heat.view.visibility = View.GONE
         page.addView(heat.view)
 
-        page.addView(design.header("Vitals"))
-        battery = design.gaugeTile(Icon.Battery, "Battery")
-        temperature = design.gaugeTile(Icon.Thermometer, "Temperature")
-        cpu = design.gaugeTile(Icon.Cpu, "CPU")
-        memory = design.gaugeTile(Icon.Memory, "Memory")
-        storage = design.gaugeTile(Icon.Storage, "Storage")
-        network = design.gaugeTile(Icon.Network, "Network", ring = false)
+        page.addView(design.header(getString(R.string.home_vitals)))
+        battery = design.gaugeTile(Icon.Battery, getString(R.string.home_battery))
+        temperature = design.gaugeTile(Icon.Thermometer, getString(R.string.home_temperature))
+        cpu = design.gaugeTile(Icon.Cpu, getString(R.string.home_cpu))
+        memory = design.gaugeTile(Icon.Memory, getString(R.string.home_memory))
+        storage = design.gaugeTile(Icon.Storage, getString(R.string.home_storage))
+        network = design.gaugeTile(Icon.Network, getString(R.string.home_network), ring = false)
         design.grid(page, listOf(battery, temperature, cpu, memory, storage, network).map { it.view })
 
-        services = design.group(page, "Services")
-        servicesEmpty = design.state(Icon.Server, "No services running",
-            "SSH, web hosting, tunnels and your apps appear here once the server starts.")
+        services = design.group(page, getString(R.string.home_services))
+        servicesEmpty = design.state(Icon.Server, getString(R.string.home_no_services),
+            getString(R.string.home_no_services_body))
         servicesEmpty.layoutParams = design.lp()
         page.addView(servicesEmpty)
         val logs = design.group(page)
-        logs.item(design.listRow(Icon.Logs, "Service logs", "Recent activity from every service") { showLogs() }.view)
+        logs.item(design.listRow(Icon.Logs, getString(R.string.home_service_logs), getString(R.string.home_service_logs_body)) { showLogs() }.view)
         (logs.layoutParams as LinearLayout.LayoutParams).topMargin = design.dp(Space.SM)
 
-        page.addView(design.header("Quick actions"))
+        page.addView(design.header(getString(R.string.home_quick_actions)))
         design.grid(page, listOf(
-            design.actionTile(Icon.Tune, "Control panel", "Every setting and module") { DashboardActivity.open(this, "overview") },
-            design.actionTile(Icon.Folder, "Files", "Browse and upload", tone = Tone.Primary) { DashboardActivity.open(this, "files") },
-            design.actionTile(Icon.Sparkle, "AI & routines", "Models, chat, briefs") { DashboardActivity.open(this, "ai") },
-            design.actionTile(Icon.Layers, "Deployments", "Host projects from Git") { DashboardActivity.open(this, "deploys") },
-            design.actionTile(Icon.Nodes, "Your phones", "Pair and manage a cluster") { DashboardActivity.open(this, "cluster") },
-            design.actionTile(Icon.Camera, "Camera", "Live view and recordings") { DashboardActivity.open(this, "camera") },
+            design.actionTile(Icon.Tune, getString(R.string.home_control_panel), getString(R.string.home_control_panel_body)) { DashboardActivity.open(this, "overview") },
+            design.actionTile(Icon.Folder, getString(R.string.home_files), getString(R.string.home_files_body), tone = Tone.Primary) { DashboardActivity.open(this, "files") },
+            design.actionTile(Icon.Sparkle, getString(R.string.home_ai), getString(R.string.home_ai_body)) { DashboardActivity.open(this, "ai") },
+            design.actionTile(Icon.Layers, getString(R.string.home_deploys), getString(R.string.home_deploys_body)) { DashboardActivity.open(this, "deploys") },
+            design.actionTile(Icon.Nodes, getString(R.string.home_phones), getString(R.string.home_phones_body)) { DashboardActivity.open(this, "cluster") },
+            design.actionTile(Icon.Camera, getString(R.string.home_camera), getString(R.string.home_camera_body)) { DashboardActivity.open(this, "camera") },
         ))
         val cameraGroup = design.group(page)
-        camera = design.switchRow(Icon.Camera, "Camera & microphone access", "Lets the control panel use this phone's camera",
+        camera = design.switchRow(Icon.Camera, getString(R.string.home_camera_toggle), getString(R.string.home_camera_toggle_body),
             CameraService.instance != null) { toggleCamera() }
         cameraGroup.item(camera.view)
 
-        page.addView(design.header("Tools", "More ways to put this phone to work"))
+        page.addView(design.header(getString(R.string.home_tools), getString(R.string.home_tools_body)))
         design.grid(page, listOf(
-            design.actionTile(Icon.Dock, "Dock", "Standby clock and status while charging", tone = Tone.Primary, action = { DockActivity.open(this) }),
-            design.actionTile(Icon.Keypad, "MacroPads", "Control your PC with custom buttons", tone = Tone.Primary, action = { MacroPadActivity.open(this) }),
+            design.actionTile(Icon.Dock, getString(R.string.home_dock), getString(R.string.home_dock_body), tone = Tone.Primary, action = { DockActivity.open(this) }),
+            design.actionTile(Icon.Keypad, getString(R.string.home_macropads), getString(R.string.home_macropads_body), tone = Tone.Primary, action = { MacroPadActivity.open(this) }),
         ))
 
         if (savedInstanceState == null) design.enter(page)
@@ -144,7 +144,7 @@ class MainActivity : MobileActivity() {
         }
         val state = design.column()
         val top = design.row()
-        status = design.pill("Offline", Tone.Neutral)
+        status = design.pill(getString(R.string.home_offline), Tone.Neutral)
         top.addView(status.view, design.lp(-2, -2))
         val name = runCatching { android.provider.Settings.Global.getString(contentResolver, android.provider.Settings.Global.DEVICE_NAME) }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
@@ -160,7 +160,7 @@ class MainActivity : MobileActivity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         control.addView(summary, design.lp(0, -2, 1f, end = Space.SM))
-        toggle = design.button("Start server", ButtonKind.Filled, Icon.Power, compact = true) { onToggle() }
+        toggle = design.button(getString(R.string.home_start_server), ButtonKind.Filled, Icon.Power, compact = true) { onToggle() }
         control.addView(toggle, design.lp(-2, -2))
         state.addView(control, design.lp(top = Space.XS))
 
@@ -176,7 +176,7 @@ class MainActivity : MobileActivity() {
             setOnClickListener { DashboardActivity.open(this@MainActivity, "overview") }
         }
         val words = design.column()
-        connectLabel = design.text("Open dashboard", TypeStyle.BodySmall, p.onSurfaceVariant)
+        connectLabel = design.text(getString(R.string.home_open_dashboard), TypeStyle.BodySmall, p.onSurfaceVariant)
         url = design.text("", TypeStyle.TitleSmall)
         words.addView(connectLabel); words.addView(url)
         line.addView(words, design.lp(0, -2, 1f))
@@ -185,13 +185,13 @@ class MainActivity : MobileActivity() {
         line.addView(openIcon, design.lp(design.dp(18), design.dp(18), start = Space.SM))
         connect.addView(line)
         val actions = design.row()
-        actions.addView(design.button("Copy", ButtonKind.Text, compact = true) {
-            dashboardUrl()?.let { design.copy("Dashboard address", it) }
+        actions.addView(design.button(getString(R.string.common_copy), ButtonKind.Text, compact = true) {
+            dashboardUrl()?.let { design.copy(getString(R.string.home_dashboard_address), it) }
         }, design.lp(0, -2, 1f))
-        actions.addView(design.button("Share", ButtonKind.Text, compact = true) { share() }, design.lp(0, -2, 1f))
-        actions.addView(design.button("Password", ButtonKind.Text, compact = true) { showCredentials() }, design.lp(0, -2, 1f))
+        actions.addView(design.button(getString(R.string.home_share), ButtonKind.Text, compact = true) { share() }, design.lp(0, -2, 1f))
+        actions.addView(design.button(getString(R.string.common_password), ButtonKind.Text, compact = true) { showCredentials() }, design.lp(0, -2, 1f))
         connect.addView(actions)
-        noAddress = design.text("Connect to Wi-Fi to reach the dashboard from your other devices.", TypeStyle.BodyMedium, p.onSurfaceVariant)
+        noAddress = design.text(getString(R.string.home_connect_wifi), TypeStyle.BodyMedium, p.onSurfaceVariant)
         heroTexts += url
         val connection = design.column().apply { addView(connect); addView(noAddress) }
         if (resources.configuration.screenWidthDp >= (if (design.largeFont) 720 else 600)) {
@@ -209,16 +209,16 @@ class MainActivity : MobileActivity() {
     private fun dashboardUrl(): String? = Device.localIps().firstOrNull()?.let { "http://$it:${cfg.dashboardPort}" }
 
     private fun share() {
-        val address = dashboardUrl() ?: return design.snackbar("Connect to Wi-Fi to share an address")
+        val address = dashboardUrl() ?: return design.snackbar(getString(R.string.home_connect_wifi_share))
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, "Homedroid dashboard: $address")
-        }, "Share dashboard"))
+            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, getString(R.string.home_share_text, address))
+        }, getString(R.string.home_share_title)))
     }
 
     private fun onToggle() {
         if (ServerService.active) {
-            design.confirm("Stop your server?", "Apps, remote connections, the dashboard and camera access stop until you start it again.",
-                "Stop server", destructive = true) {
+            design.confirm(getString(R.string.home_stop_title), getString(R.string.home_stop_body),
+                getString(R.string.home_stop_server), destructive = true) {
                 ServerService.stop(this); design.haptic(toggle, Haptic.Confirm)
                 ui.postDelayed(::refresh, 300)
             }
@@ -229,12 +229,12 @@ class MainActivity : MobileActivity() {
     }
 
     private fun showCredentials() {
-        val s = design.sheet("Dashboard login", "Sign in with this password when you open the dashboard from another device.")
-        val field = design.field(s.body, "Password", cfg.dashboardPassword, secret = true)
+        val s = design.sheet(getString(R.string.home_dashboard_login), getString(R.string.home_dashboard_login_body))
+        val field = design.field(s.body, getString(R.string.common_password), cfg.dashboardPassword, secret = true)
         field.edit.isFocusable = false; field.edit.isLongClickable = false
         val row = FlowLayout(this, design.dp(Space.SM), 0)
-        row.addView(design.button("Copy password", ButtonKind.Tonal, Icon.Copy) { design.copy("Password", cfg.dashboardPassword, sensitive = true, host = s.frame) })
-        row.addView(design.button("Change", ButtonKind.Text) { s.close(); startActivity(Intent(this, SettingsActivity::class.java)) }, design.lp(-2, -2))
+        row.addView(design.button(getString(R.string.home_copy_password), ButtonKind.Tonal, Icon.Copy) { design.copy(getString(R.string.common_password), cfg.dashboardPassword, sensitive = true, host = s.frame) })
+        row.addView(design.button(getString(R.string.common_change), ButtonKind.Text) { s.close(); startActivity(Intent(this, SettingsActivity::class.java)) }, design.lp(-2, -2))
         s.body.addView(row, design.lp(top = Space.LG))
         s.done()
         s.show()
@@ -242,9 +242,9 @@ class MainActivity : MobileActivity() {
 
     private fun showLogs() {
         val daemons = ServerService.supervisor?.daemons.orEmpty()
-        if (daemons.isEmpty()) { logSheet("Service logs", null); return }
-        val options = listOf("All services" to null as String?) + daemons.map { serviceName(it.spec.name) to null }
-        design.choose("Service logs", options, -1, "Choose a service to see its recent output.") { index ->
+        if (daemons.isEmpty()) { logSheet(getString(R.string.home_service_logs), null); return }
+        val options = listOf(getString(R.string.home_logs_all) to null as String?) + daemons.map { serviceName(it.spec.name) to null }
+        design.choose(getString(R.string.home_service_logs), options, -1, getString(R.string.home_logs_choose)) { index ->
             logSheet(options[index].first, if (index == 0) null else daemons[index - 1].spec.name)
         }
     }
@@ -253,11 +253,11 @@ class MainActivity : MobileActivity() {
     private fun logSheet(title: String, service: String?) {
         val daemons = ServerService.supervisor?.daemons.orEmpty().filter { service == null || it.spec.name == service }
         val output = daemons.flatMap { d -> d.log.tail(if (service == null) 40 else 120).map { if (service == null) "[${d.spec.name}] $it" else it } }
-            .joinToString("\n").ifEmpty { "No activity yet. Start the server to see service logs." }
+            .joinToString("\n").ifEmpty { getString(R.string.home_no_activity) }
         val s = design.sheet(title)
         s.body.addView(logBox(output), design.lp(top = Space.SM))
         val r = design.row()
-        r.addView(design.button("Copy", ButtonKind.Tonal, Icon.Copy) { design.copy("Logs", output, host = s.frame) })
+        r.addView(design.button(getString(R.string.common_copy), ButtonKind.Tonal, Icon.Copy) { design.copy(getString(R.string.logs), output, host = s.frame) })
         s.body.addView(r, design.lp(top = Space.MD))
         s.done(); s.show()
     }
@@ -273,13 +273,13 @@ class MainActivity : MobileActivity() {
         val s = design.sheet(serviceName(name))
         val (label, tone) = stateOf(d)
         s.body.addView(design.pill(label, tone).view, design.lp(-2, -2, top = Space.XS))
-        if (d.restarts > 0) s.body.addView(design.text("Restarted ${d.restarts} time${if (d.restarts == 1) "" else "s"} since the server started.",
+        if (d.restarts > 0) s.body.addView(design.text(resources.getQuantityString(R.plurals.home_restarted_since, d.restarts, d.restarts),
             TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.MD))
-        s.body.addView(design.text("Recent output", TypeStyle.TitleSmall), design.lp(top = Space.LG, bottom = Space.SM))
-        s.body.addView(logBox(d.log.tail(60).joinToString("\n").ifEmpty { "No output yet." }))
-        s.actions("Restart", ButtonKind.Tonal, "Close") {
+        s.body.addView(design.text(getString(R.string.home_recent_output), TypeStyle.TitleSmall), design.lp(top = Space.LG, bottom = Space.SM))
+        s.body.addView(logBox(d.log.tail(60).joinToString("\n").ifEmpty { getString(R.string.home_no_output) }))
+        s.actions(getString(R.string.common_restart), ButtonKind.Tonal, getString(R.string.common_close)) {
             ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == name }?.restart()
-            design.snackbar("Restarting ${serviceName(name)}…")
+            design.snackbar(getString(R.string.home_restarting, serviceName(name)))
             true
         }
         s.show()
@@ -297,14 +297,14 @@ class MainActivity : MobileActivity() {
 
     private fun armCamera() {
         cfg.cameraEnabled = true
-        try { CameraService.arm(this) } catch (e: Exception) { design.snackbar("Camera couldn't start: ${e.message}", long = true) }
+        try { CameraService.arm(this) } catch (e: Exception) { design.snackbar(getString(R.string.home_camera_error, e.message.orEmpty()), long = true) }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 2) {
             if (grantResults.size == 2 && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) armCamera()
-            else design.snackbar("Allow camera and microphone to use the camera from the control panel", "Settings", long = true) {
+            else design.snackbar(getString(R.string.home_camera_permission), getString(R.string.common_settings), long = true) {
                 startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
             }
             refresh()
@@ -363,7 +363,7 @@ class MainActivity : MobileActivity() {
         val overlay = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             isClickable = true; isFocusable = true
-            contentDescription = "Standby screen. Tap to return to Homedroid."
+            contentDescription = getString(R.string.home_standby_description)
             setOnClickListener { exitStandby() }
         }
         val box = design.column().apply { tag = "box"; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
@@ -398,9 +398,9 @@ class MainActivity : MobileActivity() {
         overlay.findViewWithTag<TextView>("time")?.setTextIfChanged(android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date()))
         val sv = ServerService.supervisor
         val state = when {
-            sv != null -> "Server online · ${sv.daemons.count { it.state == Supervisor.State.RUNNING }} running"
-            ServerService.active -> "Server starting"
-            else -> "Server off"
+            sv != null -> getString(R.string.home_server_online, sv.daemons.count { it.state == Supervisor.State.RUNNING })
+            ServerService.active -> getString(R.string.home_server_starting)
+            else -> getString(R.string.home_server_off)
         }
         overlay.findViewWithTag<TextView>("status")?.setTextIfChanged(listOf(state, lastBattery).filter { it.isNotEmpty() }.joinToString(" · "))
         if (overlay.width == 0) return
@@ -434,18 +434,18 @@ class MainActivity : MobileActivity() {
         val running = daemons.count { it.state == Supervisor.State.RUNNING }
         val trouble = daemons.count { it.state == Supervisor.State.BACKOFF }
         when {
-            online && trouble > 0 -> status.set("Needs attention", Tone.Warning)
-            online -> status.set("Online", Tone.Success)
-            ServerService.active -> status.set("Starting", Tone.Warning)
-            else -> status.set("Offline", Tone.Neutral)
+            online && trouble > 0 -> status.set(getString(R.string.home_needs_attention), Tone.Warning)
+            online -> status.set(getString(R.string.home_online), Tone.Success)
+            ServerService.active -> status.set(getString(R.string.state_starting), Tone.Warning)
+            else -> status.set(getString(R.string.home_offline), Tone.Neutral)
         }
         summary.setTextIfChanged(when {
-            online && daemons.isEmpty() -> "No services enabled"
-            online -> "$running of ${daemons.size} services" + if (trouble > 0) " · $trouble retrying" else ""
-            ServerService.active -> "Preparing services…"
-            else -> "Apps and connections are off"
+            online && daemons.isEmpty() -> getString(R.string.home_summary_none)
+            online -> getString(R.string.home_summary_running, running, daemons.size) + if (trouble > 0) " · " + getString(R.string.home_summary_retrying, trouble) else ""
+            ServerService.active -> getString(R.string.home_summary_preparing)
+            else -> getString(R.string.home_summary_off)
         })
-        toggle.setTextIfChanged(if (ServerService.active) "Stop server" else "Start server")
+        toggle.setTextIfChanged(if (ServerService.active) getString(R.string.home_stop_server) else getString(R.string.home_start_server))
         paintHero(ServerService.active)
 
         val address = dashboardUrl()
@@ -472,7 +472,7 @@ class MainActivity : MobileActivity() {
             val (row, pill) = serviceRows[d.spec.name] ?: continue
             val (label, tone) = stateOf(d)
             pill.set(label, tone)
-            row.setSupporting(if (d.restarts > 0) "${d.restarts} restart${if (d.restarts == 1) "" else "s"}" else null)
+            row.setSupporting(if (d.restarts > 0) resources.getQuantityString(R.plurals.home_restarts_short, d.restarts, d.restarts) else null)
         }
     }
 
@@ -518,47 +518,51 @@ class MainActivity : MobileActivity() {
 
     private fun showVitals(dev: Device, m: org.json.JSONObject?) {
         val pct = dev.batteryPercent
-        lastBattery = if (pct < 0) "" else "Battery $pct%" + if (dev.charging) " charging" else ""
-        battery.set(if (pct < 0) "—" else "$pct%", if (dev.charging) "Charging" else "On battery", if (pct < 0) 0f else pct / 100f,
+        lastBattery = if (pct < 0) "" else if (dev.charging) getString(R.string.home_battery_level_charging, pct) else getString(R.string.home_battery_level, pct)
+        battery.set(if (pct < 0) "—" else "$pct%", if (dev.charging) getString(R.string.home_charging) else getString(R.string.home_on_battery), if (pct < 0) 0f else pct / 100f,
             when { dev.charging -> Tone.Success; pct in 0..15 -> Tone.Error; pct in 16..30 -> Tone.Warning; else -> Tone.Primary },
-            spoken = if (pct < 0) "unknown" else "$pct percent")
+            spoken = if (pct < 0) getString(R.string.common_unknown) else getString(R.string.home_battery_spoken, pct))
         val t = dev.batteryTempC
         val cpuTemp = m?.optDouble("cpuTemp")?.takeIf { !it.isNaN() }
-        temperature.set("%.0f °C".format(t), when {
-            dev.hot -> "Too warm"
-            cpuTemp != null -> "CPU %.0f °C".format(cpuTemp)
-            else -> "Battery"
-        }, (t - 20f) / 30f, when { dev.hot -> Tone.Error; t >= 40f -> Tone.Warning; else -> Tone.Primary }, spoken = "%.0f degrees Celsius".format(t))
+        temperature.set(String.format(uiLocale, "%.0f °C", t), when {
+            dev.hot -> getString(R.string.home_too_warm)
+            cpuTemp != null -> getString(R.string.home_cpu_temperature, String.format(uiLocale, "%.0f", cpuTemp))
+            else -> getString(R.string.home_battery)
+        }, (t - 20f) / 30f, when { dev.hot -> Tone.Error; t >= 40f -> Tone.Warning; else -> Tone.Primary }, spoken = getString(R.string.home_temperature_spoken, String.format(uiLocale, "%.0f", t)))
         heat.view.setVisibleIfChanged(dev.hot)
 
         val load = m?.optDouble("cpu", 0.0) ?: 0.0
         val cores = m?.optInt("cores", Runtime.getRuntime().availableProcessors()) ?: Runtime.getRuntime().availableProcessors()
-        cpu.set("%.0f%%".format(load), "$cores cores", (load / 100).toFloat(), if (load >= 85) Tone.Warning else Tone.Primary,
-            spoken = "%.0f percent".format(load))
+        cpu.set(String.format(uiLocale, "%.0f%%", load), getString(R.string.home_cores, cores), (load / 100).toFloat(), if (load >= 85) Tone.Warning else Tone.Primary,
+            spoken = getString(R.string.home_load_spoken, String.format(uiLocale, "%.0f", load)))
 
         val ramUsed = 1f - dev.ramFreeMb.toFloat() / dev.ramTotalMb.coerceAtLeast(1)
-        memory.set(gb(dev.ramFreeMb), "free of ${gb(dev.ramTotalMb, 0)}", ramUsed, if (ramUsed >= 0.9f) Tone.Warning else Tone.Primary)
+        memory.set(gb(dev.ramFreeMb), getString(R.string.home_free_of, gb(dev.ramTotalMb, 0)), ramUsed, if (ramUsed >= 0.9f) Tone.Warning else Tone.Primary)
         val diskUsed = 1f - dev.storageFreeMb.toFloat() / dev.storageTotalMb.coerceAtLeast(1)
-        storage.set(gb(dev.storageFreeMb), "free of ${gb(dev.storageTotalMb, 0)}", diskUsed,
+        storage.set(gb(dev.storageFreeMb), getString(R.string.home_free_of, gb(dev.storageTotalMb, 0)), diskUsed,
             when { diskUsed >= 0.95f -> Tone.Error; diskUsed >= 0.85f -> Tone.Warning; else -> Tone.Primary })
         val rx = m?.optLong("rxBps", 0) ?: 0
         val tx = m?.optLong("txBps", 0) ?: 0
-        network.set("↓ ${rate(rx)}", "↑ ${rate(tx)}", null, Tone.Primary, spoken = "download ${rate(rx)}, upload ${rate(tx)}")
+        network.set("↓ ${rate(rx)}", "↑ ${rate(tx)}", null, Tone.Primary, spoken = getString(R.string.home_network_spoken, rate(rx), rate(tx)))
     }
 
-    private fun gb(mb: Long, decimals: Int = 1) = if (decimals == 0) "%.0f GB".format(mb / 1024.0) else "%.1f GB".format(mb / 1024.0)
+    /** The language this screen is in, for numbers; services and logs keep the phone's own locale. */
+    private val uiLocale get() = resources.configuration.locales[0]
+
+    private fun gb(mb: Long, decimals: Int = 1) =
+        if (decimals == 0) String.format(uiLocale, "%.0f GB", mb / 1024.0) else String.format(uiLocale, "%.1f GB", mb / 1024.0)
 
     private fun rate(bps: Long) = when {
-        bps >= 1_000_000 -> "%.1f MB/s".format(bps / 1_000_000.0)
-        bps >= 1_000 -> "%.0f KB/s".format(bps / 1_000.0)
+        bps >= 1_000_000 -> String.format(uiLocale, "%.1f MB/s", bps / 1_000_000.0)
+        bps >= 1_000 -> String.format(uiLocale, "%.0f KB/s", bps / 1_000.0)
         else -> "$bps B/s"
     }
 
     private fun stateOf(d: Supervisor.Daemon): Pair<String, Tone> = when (d.state) {
-        Supervisor.State.RUNNING -> "Running" to Tone.Success
-        Supervisor.State.STARTING -> "Starting" to Tone.Primary
-        Supervisor.State.STOPPED -> "Stopped" to Tone.Neutral
-        Supervisor.State.BACKOFF -> "Retrying" to Tone.Error
+        Supervisor.State.RUNNING -> getString(R.string.state_running) to Tone.Success
+        Supervisor.State.STARTING -> getString(R.string.state_starting) to Tone.Primary
+        Supervisor.State.STOPPED -> getString(R.string.state_stopped) to Tone.Neutral
+        Supervisor.State.BACKOFF -> getString(R.string.state_retrying) to Tone.Error
     }
 
     private fun iconFor(name: String) = when (name) {
@@ -575,11 +579,11 @@ class MainActivity : MobileActivity() {
     /** What people call a service: app names from the catalog, not supervisor ids like "qbittorrent". */
     private fun serviceName(name: String): String {
         when (name) {
-            "sshd" -> return "SSH & SFTP"
-            "caddy" -> return "Web hosting"
-            "cloudflared" -> return "Cloudflare Tunnel"
-            "tailscaled" -> return "Tailscale"
-            "ai-llama" -> return "AI (llama.cpp)"
+            "sshd" -> return getString(R.string.service_ssh)
+            "caddy" -> return getString(R.string.service_web)
+            "cloudflared" -> return getString(R.string.service_cloudflare)
+            "tailscaled" -> return getString(R.string.service_tailscale)
+            "ai-llama" -> return getString(R.string.service_ai)
         }
         catalog.firstOrNull { it.id == name }?.let { return it.name }
         // An app with several processes: "seerr-server" is the app itself, the rest are its helpers.
@@ -587,7 +591,7 @@ class MainActivity : MobileActivity() {
             val part = name.removePrefix("${a.id}-")
             return if (part == "server") a.name else "${a.name} · $part"
         }
-        if (name.startsWith("deploy-")) return "Site · ${name.removePrefix("deploy-")}"
+        if (name.startsWith("deploy-")) return getString(R.string.home_service_site, name.removePrefix("deploy-"))
         return name.replaceFirstChar { it.uppercase() }
     }
 }

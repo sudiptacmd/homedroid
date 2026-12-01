@@ -69,6 +69,36 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
 - **Supervisor restart model:** Batch updates currently batch `shutdown(); launch()` once before and once after the loop (Option 3A). Keep `Supervisor.kt` untouched unless implementing full per-daemon rolling restarts (Option 3B).
 - **Web & Phone UI parity:** `#modules` in `dashboard.html` and `AppsActivity.kt` must handle all five statuses consistently (`outdated`: enabled primary Update; `current`: disabled "Up to date"; `checking`: disabled "Checking…"; `error`: warning notice + clickable warning Update fallback; `unknown`: enabled default Update).
 
+## Localization (i18n)
+
+Read `docs/i18n.md` before translating anything. The phone app uses Android string resources;
+English is the base catalogue and Brazilian Portuguese is the first translation.
+
+- **Source of truth:** `app/src/main/res/values/strings.xml`. Add a key there first, then the
+  same key in `app/src/main/res/values-pt-rBR/strings.xml`. Never invent a key only in a
+  translation, and never leave a translated key out.
+- **Use resources at call sites:** `getString(R.string.key)` or
+  `resources.getQuantityString(R.plurals.key, n, n)`. No user-facing literal in `design.text`,
+  `design.button`, `design.group`, sheet titles, snackbars, content descriptions or validation
+  messages. Empty placeholders such as `design.text("")` are fine.
+- **Positional placeholders only:** `%1$s`, `%1$d`; preserve them exactly in every language.
+  Use `<plurals>` for counts, never `if (n == 1)`.
+- **Migrate whole screens, not lines.** A screen goes into `tests/i18n-migrated.txt` only when
+  every visible string in it is translated. Partial screens stay English.
+- **Language choice:** `Config.language` stores `system`, `en` or `pt-BR`; `LocaleCore` owns the
+  normalization. Add a language only with a full catalogue, tests, and its label in
+  `LocaleCore.offered` + Settings.
+- **Do not translate:** app ids, JSON keys, API names, shell/log output, user data, upstream
+  product names (Caddy, Tailscale, Cloudflare, MCP, SSH, SFTP, SOCKS5, APK) or URLs.
+- **Verify:**
+  ```sh
+  node --test tests/i18n.test.cjs
+  source tools/dev.sh && ./gradlew testDebugUnitTest compileDebugKotlin
+  ```
+- **Report honestly:** update the coverage table in `docs/i18n.md`, README and FAQ with what
+  actually shipped. English remains the fallback; never claim full Portuguese coverage while
+  the dashboard, Dock, widgets or help pages are English.
+
 ## Testing Standards
 
 - **No third-party test frameworks:** JVM unit tests in `app/src/test/java/dev/homedroid/` use only `junit:4.13.2` and `org.json` (no Robolectric or Mockito); Node tests in `tests/*.test.cjs` use only Node built-ins (`node:test`, `node:assert/strict`, `node:vm`).
