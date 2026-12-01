@@ -140,3 +140,13 @@ test('mock network jobs, AI streaming/downloads/routines and deployments complet
   assert.equal((await f.request('deploys', 'POST', {name: 'test', repo: 'https://example.com/test', port: 3300, runtime: 'node', env: {}})).status, 200);
   await sleep(40); assert.ok((await f.request('deploys')).data.find(d => d.id === 'test').commit);
 });
+test('mock refuses to delete a library without the typed confirmation word', async t => {
+  const f = await fixture(t);
+  for (const [action, body] of [['remove', {deleteData: true, deleteLibrary: true}], ['clear', {deleteLibrary: true}],
+    ['remove', {deleteLibrary: true, confirmLibrary: 'yes'}], ['clear', {deleteLibrary: true, confirmLibrary: ''}]]) {
+    const r = await f.request(`modules/jellyfin/${action}`, 'POST', body);
+    assert.equal(r.status, 400, `${action} ${JSON.stringify(body)}`); assert.match(r.data.error, /Type "delete"/);
+  }
+  assert.equal((await f.request('job')).data.running, false);
+  assert.equal((await f.request('modules/jellyfin/clear', 'POST', {deleteLibrary: true, confirmLibrary: ' Delete '})).status, 200);
+});

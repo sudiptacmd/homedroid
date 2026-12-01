@@ -196,3 +196,50 @@ test('checkModUpdates and updateAllMods call expected APIs, prompt cleanly and r
   assert.deepEqual(JSON.parse(JSON.stringify(calls[2].options.body)), {ids: ['jellyfin', 'adguard']});
   assert.equal(allBtn.disabled, false);
 });
+test('deleting a library takes a typed word on top of the checkbox, for remove and clear', async () => {
+  const start = script.indexOf('function libraryCheck(x)');
+  const slice = script.slice(start, script.indexOf('async function toggleMod', start));
+  assert.ok(start > 0);
+  const media = {id: 'jellyfin', name: 'Jellyfin', storageLabel: 'Media library', storageDir: '/storage/emulated/0/Homedroid/Media', sharedWith: ['qBittorrent', 'Radarr']};
+  const setup = answers => {
+    const asked = [], calls = [], toasts = [];
+    const ctx = vm.createContext({
+      ask: async o => { asked.push(o); return answers.shift(); },
+      api: (path, options) => { calls.push({path, body: options.body}); return Promise.resolve(); },
+      run: async () => {}, toast: (m, bad) => toasts.push({m, bad}),
+    });
+    vm.runInContext(slice + '\nthis.exports = {removeMod, clearMod};', ctx);
+    return {...ctx.exports, asked, calls, toasts};
+  };
+
+  // Library ticked, word typed: the second dialog names the folder and the other apps, and the word is sent.
+  let s = setup([{checks: [false, true], value: ''}, {checks: [], value: 'DELETE'}]);
+  await s.removeMod(media);
+  assert.equal(s.asked.length, 2);
+  assert.match(s.asked[1].text, /\/storage\/emulated\/0\/Homedroid\/Media/);
+  assert.match(s.asked[1].text, /qBittorrent and Radarr use it too/);
+  assert.equal(s.asked[1].input.placeholder, 'delete');
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [{path: 'modules/jellyfin/remove', body: {deleteData: true, deleteLibrary: true, confirmLibrary: 'DELETE'}}]);
+
+  // Wrong word or cancel: nothing is sent.
+  s = setup([{checks: [true, true], value: ''}, {checks: [], value: 'yes'}]);
+  await s.removeMod(media);
+  assert.equal(s.calls.length, 0); assert.equal(s.toasts[0].bad, true); assert.match(s.toasts[0].m, /Nothing was deleted/);
+  s = setup([{checks: [true], value: ''}, null]);
+  await s.clearMod(media);
+  assert.equal(s.calls.length, 0);
+
+  // Clear with the library and the word.
+  s = setup([{checks: [true], value: ''}, {checks: [], value: 'delete'}]);
+  await s.clearMod(media);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [{path: 'modules/jellyfin/clear', body: {deleteLibrary: true, confirmLibrary: 'delete'}}]);
+
+  // Without the library ticked there is no second step.
+  s = setup([{checks: [true, false], value: ''}]);
+  await s.removeMod(media);
+  assert.equal(s.asked.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [{path: 'modules/jellyfin/remove', body: {deleteData: true, deleteLibrary: false}}]);
+  s = setup([{checks: [false], value: ''}]);
+  await s.clearMod(media);
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [{path: 'modules/jellyfin/clear', body: {deleteLibrary: false}}]);
+});

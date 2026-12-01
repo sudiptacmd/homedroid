@@ -486,11 +486,15 @@ class Dashboard(private val ctx: Context) {
             }
             "remove" -> r.json().let {
                 val library = it.optBoolean("deleteLibrary")
+                if (library && !LibraryDeleteCore.confirmed(it.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
                 ServerService.uninstall(ctx, app, it.optBoolean("deleteData") || library, library)
             }
             "clear" -> {
                 if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
-                ServerService.clearData(ctx, app, r.json().optBoolean("deleteLibrary"))
+                val body = r.json()
+                val library = body.optBoolean("deleteLibrary")
+                if (library && !LibraryDeleteCore.confirmed(body.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
+                ServerService.clearData(ctx, app, library)
             }
             "enable", "disable" -> {
                 cfg.setDisabled(app.id, action == "disable")

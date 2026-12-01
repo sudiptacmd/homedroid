@@ -110,6 +110,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     if (action === 'enable' || action === 'disable') { a.enabled = action === 'enable'; return ok; }
     if (!['install', 'update', 'remove', 'clear'].includes(action)) fail(404, 'Unknown module action');
     if (['update', 'clear'].includes(action) && !a.installed) fail(409, `${a.def.name} isn't installed`);
+    // As LibraryDeleteCore: deleting a library takes the typed word too.
+    if (['remove', 'clear'].includes(action) && b.deleteLibrary && String(b.confirmLibrary ?? '').trim().toLowerCase() !== 'delete') {
+      fail(400, 'Type "delete" to confirm deleting everything in the library');
+    }
     const verb = {install: 'Installing', update: 'Updating', remove: 'Removing', clear: 'Clearing'}[action];
     return job(p, `${verb} ${a.def.name}`, () => {
       a.installed = action !== 'remove'; if (action === 'install') a.enabled = true;

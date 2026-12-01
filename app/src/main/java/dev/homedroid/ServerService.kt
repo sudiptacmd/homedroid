@@ -512,7 +512,9 @@ class ServerService : Service() {
                 // Never empty a library another app on that phone still uses.
                 val deleteLibrary = library && (size.optJSONArray("sharedWith")?.length() ?: 0) == 0
                 Jobs.line("Removing ${app.name} from ${src.name}" + if (library && !deleteLibrary) " (its library stays: other apps there use it)" else "")
-                try { call("POST", "/api/modules/${app.id}/remove", org.json.JSONObject().put("deleteData", true).put("deleteLibrary", deleteLibrary)) }
+                try { call("POST", "/api/modules/${app.id}/remove", org.json.JSONObject().put("deleteData", true).put("deleteLibrary", deleteLibrary)
+                    // The user chose to move the library here, so the copy left behind may go.
+                    .apply { if (deleteLibrary) put(LibraryDeleteCore.FIELD, LibraryDeleteCore.PHRASE) }) }
                 catch (e: Exception) { Jobs.line("Couldn't remove it there: ${e.message}. Remove it from ${src.name}'s Modules page.") }
             }
             null
