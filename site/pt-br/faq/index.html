@@ -27,9 +27,11 @@
   "mainEntity": [
     {"@type":"Question","name":"Quais celulares podem rodar o Homedroid?","acceptedAnswer":{"@type":"Answer","text":"O Homedroid precisa do Android 10 ou mais recente. Um celular de 64 bits é recomendado; o Immich e modelos locais de IA precisam de 64 bits."}},
     {"@type":"Question","name":"Preciso de root ou Termux?","acceptedAnswer":{"@type":"Answer","text":"Não. O Homedroid é um app Android comum, inclui as ferramentas necessárias e usa proot para serviços Linux. Você não precisa de root nem do Termux."}},
+    {"@type":"Question","name":"Que serviços posso rodar?","acceptedAnswer":{"@type":"Answer","text":"O catálogo inclui Jellyfin, armazenamento de arquivos, hospedagem web, ferramentas de rede, automação de mídia e outros serviços. Você instala só o que pretende usar."}},
     {"@type":"Question","name":"Como abro o painel web?","acceptedAnswer":{"@type":"Answer","text":"Inicie o servidor no app e abra o endereço local mostrado na tela, na porta 8800, em um navegador conectado à mesma rede."}},
     {"@type":"Question","name":"O Homedroid envia meus dados?","acceptedAnswer":{"@type":"Answer","text":"O Homedroid não tem contas, analytics nem telemetria. Ele só acessa serviços externos para recursos que você configurar e usar."}},
     {"@type":"Question","name":"Posso acessar o servidor fora de casa?","acceptedAnswer":{"@type":"Answer","text":"Sim. Você pode configurar acesso privado com Tailscale ou publicar serviços usando um Cloudflare Tunnel. Essas conexões são opcionais."}},
+    {"@type":"Question","name":"Quanto de memória os serviços usam?","acceptedAnswer":{"@type":"Answer","text":"O consumo varia por serviço e pelo uso. Jellyfin usa cerca de 200–450 MB; Immich pode usar 0,8–1,5 GB. Um celular com 3 GB de RAM atende a serviços leves; para Immich ou IA local, prefira 6 GB ou mais."}},
     {"@type":"Question","name":"O Homedroid é gratuito?","acceptedAnswer":{"@type":"Answer","text":"Sim. O Homedroid é software livre sob a licença GPL-3.0. Serviços de terceiros, domínios e hardware podem ter custos próprios."}}
   ]
 }
@@ -39,7 +41,7 @@
 <a class="skip" href="#main">Pular para o conteúdo</a>
 <header class="header">
 <div class="nav wrap">
-<a class="brand" href="/pt-br/" aria-label="Homedroid, início"><img src="/img/homedroid-mark.svg" width="32" height="32" alt="" width="32" height="32">Homedroid<span class="beta">BETA</span></a>
+<a class="brand" href="/pt-br/" aria-label="Homedroid, início"><img src="/img/homedroid-mark.svg" width="32" height="32" alt="">Homedroid<span class="beta">BETA</span></a>
 <nav aria-label="Principal">
 <a href="/pt-br/">Início</a>
 <a href="/pt-br/#recursos">Recursos</a>
