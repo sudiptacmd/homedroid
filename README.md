@@ -457,11 +457,12 @@ arguments, for example `native/build-ffmpeg.sh arm64-v8a`. To sign with your own
 key and cannot update an official signed release. CI tags such as `v0.9.6.5-beta` publish signed
 APKs and runtime archives; the Desktop workflow publishes the companion archives.
 
-**Releasing:** bump the app with `node tools/release-docs.mjs 0.9.6.6-beta --app`, write
-`docs/releases/v0.9.6.6-beta.md`, the changelog entry and the README's "What's new", then push the
-tag. When the release is published, the Release docs workflow points the README and the website's
-download links, version labels and dates at it, commits that to `main` and redeploys the site.
-The same script run locally does it ahead of time; the workflow then has nothing left to change.
+**Releasing:** in the release PR, run `node tools/release-docs.mjs 0.9.6.6-beta --app`. It moves
+the app version and the README's and website's download links, version labels and dates to the new
+release. Then write `docs/releases/v0.9.6.6-beta.md`, the changelog entry and the README's "What's
+new", merge, and push the tag. The website always links to the newest *published* release: the
+Website workflow runs the same script on the copy it deploys, and the Release workflow redeploys
+the site once the release is out. Until the tag is pushed, the README's new download links 404.
 
 ```sh
 ./gradlew testDebugUnitTest
