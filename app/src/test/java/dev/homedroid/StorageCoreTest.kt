@@ -1,0 +1,79 @@
+package dev.homedroid
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class StorageCoreTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test fun readOnlyMediaIsUsable() {
+        assertTrue(StorageCore.isUsableState("mounted"))
+        assertTrue(StorageCore.isUsableState("mounted_ro"))
+        assertFalse(StorageCore.isUsableState("unmounted"))
+        assertFalse(StorageCore.isUsableState("ejecting"))
+        assertFalse(StorageCore.isUsableState(null))
+    }
+
+    @Test fun usbDetectedFromDescription() {
+        assertTrue(StorageCore.looksLikeUsb("USB drive"))
+        assertTrue(StorageCore.looksLikeUsb("SanDisk usb"))
+        assertTrue(StorageCore.looksLikeUsb("OTG storage"))
+        assertFalse(StorageCore.looksLikeUsb("SD card"))
+        assertFalse(StorageCore.looksLikeUsb(null))
+    }
+
+    @Test fun labels() {
+        assertEquals("USB drive", StorageCore.label(null, true))
+        assertEquals("USB drive", StorageCore.label("  ", true))
+        assertEquals("SanDisk USB", StorageCore.label("SanDisk USB", true))
+        assertEquals("USB drive (Kingston)", StorageCore.label("Kingston", true))
+        assertEquals("SD card", StorageCore.label("SD card", false))
+        assertEquals("Storage", StorageCore.label(null, false))
+    }
+
+    @Test fun volumeDirNames() {
+        assertTrue(StorageCore.isVolumeDirName("1A2B-3C4D"))
+        assertTrue(StorageCore.isVolumeDirName("0123abcd-0123-4567-89ab-0123456789ab"))
+        assertFalse(StorageCore.isVolumeDirName("emulated"))
+        assertFalse(StorageCore.isVolumeDirName("self"))
+        assertFalse(StorageCore.isVolumeDirName("1A2B-3C4D.bak"))
+    }
+
+    @Test fun scanFindsOnlyVolumeFolders() {
+        val s = tmp.newFolder("storage")
+        File(s, "emulated").mkdir()
+        File(s, "self").mkdir()
+        File(s, "ABCD-1234").mkdir()
+        File(s, "1111-2222").writeText("not a dir")
+        assertEquals(listOf("ABCD-1234"), StorageCore.scanStorage(s).map { it.name })
+    }
+
+    @Test fun scanOfMissingDirIsEmpty() {
+        assertTrue(StorageCore.scanStorage(File(tmp.root, "nope")).isEmpty())
+    }
+
+    @Test fun mergeAddsMissedDriveAndDedupes() {
+        val sd = tmp.newFolder("AAAA-0001")
+        val usb = tmp.newFolder("BBBB-0002")
+        val declared = listOf(VolumeCandidate(sd, "SD card", true, false, false))
+        val merged = StorageCore.merge(declared, listOf(sd, usb, usb))
+        assertEquals(2, merged.size)
+        assertEquals("SD card", merged[0].description)
+        assertEquals(usb, merged[1].root)
+        assertTrue(merged[1].usb && merged[1].removable && !merged[1].primary)
+        assertEquals("USB drive", StorageCore.label(merged[1].description, merged[1].usb))
+    }
+
+    @Test fun mergeDedupesThroughSymlinkPaths() {
+        val real = tmp.newFolder("CCCC-0003")
+        val link = File(tmp.root, "link")
+        java.nio.file.Files.createSymbolicLink(link.toPath(), real.toPath())
+        val declared = listOf(VolumeCandidate(real, "USB drive", true, false, true))
+        assertEquals(1, StorageCore.merge(declared, listOf(link)).size)
+    }
+}
