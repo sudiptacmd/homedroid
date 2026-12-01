@@ -12,7 +12,7 @@
 # Connections made, each only once and only if missing, so changes made in the apps are kept:
 #   Radarr, Sonarr  -> qBittorrent (download client), /media/Movies or /media/Shows (root folder)
 #   Prowlarr        -> Radarr and Sonarr (indexer sync), qBittorrent (download client)
-#   Prowlarr        -> Cloudflare solver (a FlareSolverr indexer proxy for indexers with the "flaresolverr" tag)
+#   Prowlarr        -> Cloudflare solver (a FlareSolverr indexer proxy; its indexers get the "flaresolverr" tag, once each)
 #   Seerr           -> Radarr and Sonarr (requests), after its setup wizard
 #   Jellyfin        -> "Movies" and "Shows" libraries on the same folders
 set -u
@@ -225,6 +225,27 @@ add_flaresolverr() {
   log "Prowlarr can solve Cloudflare checks with FlareSolverr for indexers tagged flaresolverr"
 }
 
+# Every indexer in Prowlarr gets the "flaresolverr" tag, once, so the solver is used where a site
+# shows a Cloudflare check without anything to set per indexer. This costs nothing elsewhere:
+# Prowlarr sends a request through the proxy only after the site has answered with a Cloudflare
+# check, and an app without tags (the ones made above) still gets every indexer. The ids already
+# tagged are remembered, so an indexer whose tag the user removes stays as it is, and an indexer
+# added later is tagged on a later pass.
+tag_indexers() {
+  has_named prowlarr /indexerproxy FlareSolverr || return 0
+  tag=$(call prowlarr GET /tag | jq -r '[.[] | select(.label == "flaresolverr")][0].id // empty') || return 1
+  [ -n "$tag" ] || return 0
+  done=$R/var/lib/prowlarr/.homedroid-tagged-indexers
+  ids=$(call prowlarr GET /indexer | jq -r --argjson t "$tag" '.[] | select((.tags // []) | index($t) | not) | .id') || return 1
+  new=
+  for id in $ids; do grep -qx "$id" "$done" 2>/dev/null || new="$new $id"; done
+  [ -n "$new" ] || return 0
+  body=$(printf '%s\n' $new | jq -Rn --argjson t "$tag" '{ids: [inputs | tonumber], tags: [$t], applyTags: "add"}') || return 1
+  call prowlarr PUT /indexer/bulk "$body" >/dev/null || return 1
+  printf '%s\n' $new >> "$done"
+  log "Prowlarr's indexers are tagged flaresolverr, so Cloudflare checks are passed for them:$new"
+}
+
 # One pass at a time: every app starts its own, often at the same moment, and two passes could
 # each add the same connection.
 link() {
@@ -247,6 +268,7 @@ link_now() {
     once prowlarr radarr add_to_prowlarr radarr
     once prowlarr sonarr add_to_prowlarr sonarr
     once prowlarr flaresolverr add_flaresolverr
+    tag_indexers
   fi
   jellyfin_libraries
   return 0

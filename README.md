@@ -287,7 +287,16 @@ Jellyfin and qBittorrent share the Media folder. Completed downloads appear in J
 Downloads library. Add **Prowlarr, Radarr, Sonarr and Jellyseerr** and the phone runs the whole
 *arr stack: request a movie or show, and it is found, downloaded, renamed and filed in a Movies
 or Shows library in Jellyfin. Homedroid connects the apps to each other and to qBittorrent and
-Jellyfin for you. See the [media automation guide](docs/guides/media-automation.md). **Hardware transcoding is encode-side:** H.264 and HEVC use the phone’s
+Jellyfin for you. See the [media automation guide](docs/guides/media-automation.md).
+
+**Indexers behind a Cloudflare check:** turn on the **Cloudflare solver** module (Modules). It passes
+the check with the phone's own WebView and is connected to Prowlarr for you as a FlareSolverr
+proxy. Homedroid also gives every Prowlarr indexer the `flaresolverr` tag, once, because Prowlarr
+only uses the proxy for indexers that have it, and then only when a site actually shows a check.
+An indexer you add later is tagged within a few minutes; one whose tag you remove stays as it is.
+Checks that need a click, and sites that block outright, still fail.
+
+**Hardware transcoding is encode-side:** H.264 and HEVC use the phone’s
 MediaCodec encoder where supported. Decoding, scaling, subtitle burn-in and HDR tone mapping
 still use software. Check your phone with your actual videos before promising it movie night.
 

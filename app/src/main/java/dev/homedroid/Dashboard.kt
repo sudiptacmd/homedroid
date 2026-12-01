@@ -390,7 +390,7 @@ class Dashboard(private val ctx: Context) {
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.wolEnabled)
             .put("state", if (cfg.wolEnabled) "ready" else "stopped"))
         core.put(JSONObject().put("id", "solver").put("name", "Cloudflare solver")
-            .put("description", "Passes Cloudflare's browser checks for Prowlarr with this phone's own WebView, so indexers behind them work. A FlareSolverr stand-in that only this phone can reach; Prowlarr is connected to it for you.")
+            .put("description", "Passes Cloudflare's browser checks for Prowlarr with this phone's own WebView, so indexers behind them work. A FlareSolverr stand-in that only this phone can reach; Prowlarr and its indexers are connected to it for you.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.solverEnabled)
             .put("state", if (solver.running) "running" else "stopped")
             .put("notice", solver.lastError?.let { "The last check failed: $it" }))

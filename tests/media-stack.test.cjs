@@ -49,6 +49,13 @@ function arr(app, ver, category, store) {
       store['/tag'].push(tag);
       return [201, tag];
     }
+    if (list === '/indexer' && req.method === 'GET') return [200, store.indexers ?? []];
+    if (list === '/indexer/bulk' && req.method === 'PUT') {
+      store.bulkCalls = (store.bulkCalls || 0) + 1;
+      store.lastBulk = body;
+      for (const i of store.indexers ?? []) if (body.ids.includes(i.id) && body.applyTags === 'add') i.tags = [...new Set([...(i.tags || []), ...body.tags])];
+      return [202, []];
+    }
     if (p === '/qualityprofile') return [200, [{id: 1, name: 'Any'}, {id: 4, name: 'HD-1080p'}]];
     if (['/downloadclient', '/rootfolder', '/applications', '/indexerproxy'].includes(list)) {
       store[list] ??= [];
@@ -223,6 +230,40 @@ test('a removed FlareSolverr proxy stays removed, and an existing flaresolverr t
   assert.equal(stores.prowlarr['/indexerproxy'].length, 1);
   assert.equal(stores.prowlarr['/tag'].length, 1, 'the tag is not created twice');
   assert.deepEqual(stores.prowlarr['/indexerproxy'][0].tags, [stores.prowlarr['/tag'][0].id]);
+});
+
+test('every indexer gets the flaresolverr tag once, keeping its other tags, and a removed tag stays removed', async () => {
+  const p = stores.prowlarr, tag = p['/tag'][0].id;
+  p.indexers = [{id: 1, name: 'A', tags: []}, {id: 2, name: 'B', tags: [5]}, {id: 3, name: 'C'}];
+  p.bulkCalls = 0;
+  const {code, out} = await run(['link']);
+  assert.equal(code, 0, out);
+  assert.equal(p.bulkCalls, 1, 'one call for all of them');
+  assert.deepEqual({ids: p.lastBulk.ids, tags: p.lastBulk.tags, applyTags: p.lastBulk.applyTags}, {ids: [1, 2, 3], tags: [tag], applyTags: 'add'});
+  assert.deepEqual(p.indexers.map(i => i.tags), [[tag], [5, tag], [tag]], 'tags the indexer already had are kept');
+
+  await run(['link']);
+  assert.equal(p.bulkCalls, 1, 'nothing more to do on the next pass');
+
+  p.indexers[0].tags = []; // the user takes the tag off indexer 1 ...
+  p.indexers.push({id: 4, name: 'D', tags: []}); // ... and adds a new indexer
+  await run(['link']);
+  assert.equal(p.bulkCalls, 2);
+  assert.deepEqual(p.lastBulk.ids, [4], 'only the new indexer is tagged');
+  assert.deepEqual(p.indexers[0].tags, [], 'a tag the user removed is not put back');
+  assert.match(fs.readFileSync(path.join(root, 'var/lib/prowlarr/.homedroid-tagged-indexers'), 'utf8'), /^1\n2\n3\n4\n$/);
+});
+
+test('indexers are not tagged when the proxy is gone', async () => {
+  const p = stores.prowlarr;
+  const calls = p.bulkCalls;
+  p['/indexerproxy'].length = 0; // the user deleted the proxy
+  p.indexers.push({id: 5, name: 'E', tags: []});
+  await run(['link']);
+  assert.equal(p.bulkCalls, calls);
+  assert.deepEqual(p.indexers.at(-1).tags, []);
+  p['/indexerproxy'].push({name: 'FlareSolverr'}); // put it back for the tests that follow
+  p.indexers.length = 0;
 });
 
 test('a Seerr error is not taken for "already connected"', async () => {
