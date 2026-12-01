@@ -111,7 +111,7 @@ fn handle(s: &mut TcpStream, app: &Arc<App>) -> io::Result<()> {
                 app.update_config(app::pair(address, code)?)
             }
             "/api/unpair" => {
-                app.set_camera(false, lock(&app.options).clone())?;
+                app.stop_camera()?;
                 app.update_config(Config::default())
             }
             "/api/settings" => {

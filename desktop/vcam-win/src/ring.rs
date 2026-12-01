@@ -135,9 +135,9 @@ pub fn scale_into(rgb: &[u8], w: usize, h: usize, dst: &mut [u8]) {
         let sy = y * h / oh;
         let src_row = &rgb[sy * w * 3..(sy + 1) * w * 3];
         let dst_row = &mut dst[((y0 + y) * WIDTH + x0) * 4..((y0 + y) * WIDTH + x0 + ow) * 4];
-        for (x, d) in dst_row.chunks_exact_mut(4).enumerate() {
+        for (x, d) in dst_row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let s = &src_row[(x * w / ow) * 3..][..3];
-            d.copy_from_slice(&[s[2], s[1], s[0], 255]);
+            *d = [s[2], s[1], s[0], 255];
         }
     }
 }

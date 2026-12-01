@@ -440,8 +440,7 @@ unsafe fn set_string(key: HKEY, name: Option<&str>, value: &str) -> Result<()> {
 /// Registers the in-process COM server under HKLM (administrator).
 #[no_mangle]
 pub unsafe extern "system" fn DllRegisterServer() -> HRESULT {
-    let module =
-        HMODULE(*MODULE.lock().map(|m| m).unwrap_or_else(|e| e.into_inner()) as *mut c_void);
+    let module = HMODULE(*MODULE.lock().unwrap_or_else(|e| e.into_inner()) as *mut c_void);
     let mut path = [0u16; MAX_PATH as usize];
     let n = GetModuleFileNameW(module, &mut path) as usize;
     if n == 0 {
