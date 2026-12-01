@@ -112,8 +112,28 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         refresh()
     }
 
-    /** Runs a shell script inside Alpine, streaming output to [log]. Returns the exit code. */
+    /**
+     * Runs a shell script inside Alpine, streaming output to [log]. Returns the exit code.
+     * If an apk script fails with a TLS trust error (#28), the rootfs trust is repaired
+     * ([repairTrust]) and the script runs once more.
+     */
     fun run(script: String, log: (String) -> Unit, env: Map<String, String> = emptyMap()): Int {
+        val seen = StringBuilder()
+        val tee: (String) -> Unit = { line -> if (seen.length < 64 * 1024) seen.append(line).append('\n'); log(line) }
+        var rc = runOnce(script, tee, env)
+        var stage = 0
+        while (rc != 0 && stage < 2 && AlpineTrustCore.runsApk(script) &&
+            AlpineTrustCore.isTlsTrustError(seen.toString())
+        ) {
+            stage++
+            if (!repairTrust(stage, log)) continue
+            seen.setLength(0)
+            rc = runOnce(script, tee, env)
+        }
+        return rc
+    }
+
+    private fun runOnce(script: String, log: (String) -> Unit, env: Map<String, String>): Int {
         val pb = ProcessBuilder(command(listOf("/bin/sh", "-euc", script), env))
             .directory(paths.home)
             .redirectErrorStream(true)
@@ -122,6 +142,42 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         p.outputStream.close()
         p.inputStream.bufferedReader().forEachLine(log)
         return p.waitFor()
+    }
+
+    /**
+     * Recovery after apk could not verify the mirror's certificate. Stage 1 adds Android's own
+     * CA certificates to the rootfs bundle. Stage 2 switches the mirrors to http: apk still
+     * verifies the RSA signature of every index and the hash of every package against
+     * Alpine's keys, so integrity does not depend on TLS. Returns false if nothing changed.
+     */
+    private fun repairTrust(stage: Int, log: (String) -> Unit): Boolean = try {
+        if (stage == 1) {
+            val files = ANDROID_CA_DIRS.flatMap { File(it).listFiles()?.toList().orEmpty() }
+                .filter { it.isFile && it.length() in 1..65536 }
+                .map { runCatching { it.readText() }.getOrDefault("") }
+            val bundle = File(root, "etc/ssl/certs/ca-certificates.crt")
+            val old = if (bundle.exists()) bundle.readText() else ""
+            val merged = AlpineTrustCore.mergeBundle(old, files)
+            val changed = merged != old
+            if (changed) {
+                bundle.parentFile!!.mkdirs()
+                bundle.delete()
+                bundle.writeText(merged)
+                log("apk could not verify the mirror's certificate; added Android's CA certificates, retrying…")
+            }
+            changed
+        } else {
+            val repos = File(root, "etc/apk/repositories")
+            val text = if (repos.exists()) repos.readText() else ""
+            val changed = AlpineTrustCore.usesHttps(text)
+            if (changed) {
+                repos.writeText(AlpineTrustCore.httpRepositories(text))
+                log("TLS still fails on this phone; fetching packages over http (apk verifies signatures), retrying…")
+            }
+            changed
+        }
+    } catch (e: IOException) {
+        false
     }
 
     /**
@@ -282,6 +338,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         @Volatile
         private var cachedSeccomp: Boolean? = null
 
+        private val ANDROID_CA_DIRS = listOf("/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts")
         private val BINDS = listOf("/dev", "/proc", "/sys")
         private val ANDROID_DIRS = listOf("/system", "/apex", "/vendor", "/product", "/system_ext")
 
