@@ -3,6 +3,20 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 0.9.6.5 beta
+
+- **Local AI starts on Android 17:** every model crashed in a restart loop with
+  `CANNOT LINK EXECUTABLE "/system/bin/setsid": cannot locate symbol "_ZNSt3__113__hash_memoryEPKvm"`,
+  because the AI runtime's library path also reached Android's own `setsid`. It now reaches only
+  llama.cpp. Reported in [#27](https://github.com/sudiptacmd/homedroid/issues/27).
+- **Deleting an app's library takes a typed confirmation:** removing an app or clearing its data
+  with "Also delete everything in the library" ticked now shows the folder and every other app
+  that uses it, and needs the word "delete" typed, in the Android app and the web dashboard. The
+  server refuses the request without it. Prompted by
+  [#25](https://github.com/sudiptacmd/homedroid/issues/25).
+
+See the [0.9.6.5 release notes](docs/releases/v0.9.6.5-beta.md).
+
 ## 0.9.6.4 beta
 
 - **Installed apps show whether an update is really available:** each app now shows Update

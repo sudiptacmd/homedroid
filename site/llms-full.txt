@@ -1,20 +1,20 @@
 # Homedroid: an old Android phone as a home server
 
-Version: 0.9.6.4-beta
-Last updated: 2026-11-30
+Version: 0.9.6.5-beta
+Last updated: 2026-12-01
 Author: Sudipta Goswami
 Website: https://homedroid.seltiv.com/
 Source: https://github.com/sudiptacmd/homedroid
 License: https://github.com/sudiptacmd/homedroid/blob/main/LICENSE (GPL-3.0)
-Downloads: https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.6.4-beta
+Downloads: https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.6.5-beta
 
 Homedroid is an Android home server app that runs without root or Termux. Install one APK, start the server, and open the web dashboard from a browser. The phone runs the services; the browser manages them. This is beta software.
 
 ## Requirements and size
 Android 10+ (API 29). APKs: arm64-v8a, armeabi-v7a, x86_64 and universal. A 64-bit phone is recommended and required for Immich and local llama.cpp. Per-ABI APKs are about 50 to 60 MB and the universal APK is larger. Apps and AI models download separately. Homedroid Desktop is a small Rust binary, about 1 MB on Linux; sizes vary by platform. Leave free storage for the selected apps: Jellyfin roughly 420 MB, Immich roughly 1.6 GB and Home Assistant roughly 900 MB before media. These are approximate installation figures, not fixed download sizes.
 
-## What changed in 0.9.6.1 to 0.9.6.4
-Installed apps now show whether an update is really available (Update highlighted, Up to date, Checking, or a notice when the check failed), with a Check for updates button and Update all, which updates only outdated apps one by one within one restart, in the web dashboard and the Android app. Tailscale starts on Android 11+ phones that block the network interface list (it crashed at startup with "netlinkrib: permission denied" on some Samsung One UI phones running Android 15); phones where it already worked are unaffected. The dashboard sidebar and rail lose their heavy scrollbar, and the Overview uses wide screens better.
+## What changed in 0.9.6.1 to 0.9.6.5
+Local AI models start on Android 17: they crashed in a restart loop with "cannot locate symbol _ZNSt3__113__hash_memoryEPKvm" because the AI runtime's library path also reached Android's setsid. Deleting an app's library (Remove or Clear data with the library box ticked) now shows the folder and every app sharing it and needs the word "delete" typed, in the Android app, the web dashboard and the API. Installed apps now show whether an update is really available (Update highlighted, Up to date, Checking, or a notice when the check failed), with a Check for updates button and Update all, which updates only outdated apps one by one within one restart, in the web dashboard and the Android app. Tailscale starts on Android 11+ phones that block the network interface list (it crashed at startup with "netlinkrib: permission denied" on some Samsung One UI phones running Android 15); phones where it already worked are unaffected. The dashboard sidebar and rail lose their heavy scrollbar, and the Overview uses wide screens better.
 
 ## What changed in 0.9.6
 Media automation: Prowlarr (port 9696), Radarr (7878), Sonarr (8989) and Jellyseerr, now named Seerr (5055), install from the app library. Homedroid connects them once as they start: Radarr and Sonarr use qBittorrent (localhost, no password) as their download client and /media/Movies and /media/Shows as root folders; Prowlarr syncs its indexers to both and has qBittorrent too; Jellyfin gets Movies and Shows libraries; Seerr gets Radarr and Sonarr (HD-1080p profile) after its setup wizard, where you sign in with Jellyfin at 127.0.0.1:8096. Removed connections are not re-added. Prowlarr, Radarr and Sonarr are the official musl builds pinned by SHA-256, with their own updater off. Sonarr and Seerr need arm64 or x86_64. Sonarr is version 5 (Sonarr's test release, pinned to 5.0.0.3041) because Sonarr 4's .NET 6 runtime cannot start inside Android's app sandbox. Requested in GitHub issue 15.
@@ -76,7 +76,7 @@ Network tools: discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, iperf
 Remote access: Tailscale private access or Cloudflare Tunnel public HTTPS. Both work behind CGNAT without router port forwarding.
 
 ## Setup
-1. Install the APK: Download the 0.9.6.4 beta APK for your phone. Allow installation from your browser or file manager, then open Homedroid.
+1. Install the APK: Download the 0.9.6.5 beta APK for your phone. Allow installation from your browser or file manager, then open Homedroid.
 2. Start the server: Tap Start server. Copy the dashboard address and find the password under Dashboard login.
 3. Open the dashboard: On the same trusted network, open http://<phone-ip>:8800 in a browser and sign in. Install only the modules you need.
 4. Let Android keep it running: Allow background battery use. Follow the in-app guidance for vendor battery savers and Android 12+ process limits. Keep the phone cool.
@@ -143,7 +143,7 @@ https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mail.md
 https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/wifi-repeater.md
 https://github.com/sudiptacmd/homedroid/blob/main/desktop/README.md
 https://github.com/sudiptacmd/homedroid/blob/main/docs/desktop-protocol.md
-https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v0.9.6.4-beta.md
+https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v0.9.6.5-beta.md
 
 Screenshots: phone captures from an emulator and actual dashboard UI with mock API data. They are demonstrations, not hardware benchmarks.
 
