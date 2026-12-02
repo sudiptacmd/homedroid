@@ -1,6 +1,9 @@
 package dev.homedroid
 
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.net.TrafficStats
 import android.os.PowerManager
 import android.os.SystemClock
@@ -53,7 +56,7 @@ object Metrics {
             .put("cores", cores)
             .put("rxBps", rx)
             .put("txBps", tx)
-            .put("cpuTemp", cpuTempC() ?: JSONObject.NULL)
+            .put("cpuTemp", cpuTempC(ctx) ?: JSONObject.NULL)
             .put("thermal", thermalStatus(ctx))
     }
 
@@ -78,19 +81,23 @@ object Metrics {
     }
 
     /** The hottest CPU sensor, on phones that let apps read them; null otherwise. */
-    private fun cpuTempC(): Double? {
+    private fun cpuTempC(ctx: Context): Double? {
         val zones = File("/sys/class/thermal").listFiles().orEmpty().filter { it.name.startsWith("thermal_zone") }
-        val temps = zones.mapNotNull { z ->
+        return ThermalCore.hottest(zones.mapNotNull { z ->
             try {
-                val type = File(z, "type").readText().trim().lowercase()
-                if (CPU_SENSOR.none { it in type }) return@mapNotNull null
-                val raw = File(z, "temp").readText().trim().toDouble()
-                (if (raw > 1000) raw / 1000 else raw).takeIf { it in 5.0..130.0 }
+                File(z, "type").readText() to File(z, "temp").readText()
             } catch (_: Exception) {
                 null
             }
-        }
-        return temps.maxOrNull()?.let { Math.round(it * 10) / 10.0 }
+        }, batteryPercent(ctx))
+    }
+
+    /** The battery level, to tell a charge gauge from a temperature; null when Android doesn't say. */
+    private fun batteryPercent(ctx: Context): Int? {
+        val b = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+        val level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        return if (level >= 0 && scale > 0) level * 100 / scale else null
     }
 
     private fun thermalStatus(ctx: Context) = when (ctx.getSystemService(PowerManager::class.java).currentThermalStatus) {
@@ -101,6 +108,4 @@ object Metrics {
         PowerManager.THERMAL_STATUS_CRITICAL, PowerManager.THERMAL_STATUS_EMERGENCY, PowerManager.THERMAL_STATUS_SHUTDOWN -> "critical"
         else -> "unknown"
     }
-
-    private val CPU_SENSOR = listOf("cpu", "tsens", "soc", "big", "little", "mtktscpu", "exynos")
 }
