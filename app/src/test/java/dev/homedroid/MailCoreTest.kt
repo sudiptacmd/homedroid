@@ -44,7 +44,9 @@ class MailCoreTest {
         val listeners = lines.first { it.getString("object") == "NetworkListener" }
         assertEquals("reconcile", listeners.getString("@type"))
         val binds = listeners.getJSONObject("value").keys().asSequence().map { listeners.getJSONObject("value").getJSONObject(it).getJSONObject("bind").keys().next() }.toSet()
-        assertEquals(setOf("0.0.0.0:2525", "0.0.0.0:2587", "0.0.0.0:4650", "0.0.0.0:9930", "0.0.0.0:8825"), binds)
+        // Mail protocols on every address; the web listener (admin, JMAP, auto-setup) on loopback,
+        // behind Homedroid's login gate on 8825.
+        assertEquals(setOf("0.0.0.0:2525", "0.0.0.0:2587", "0.0.0.0:4650", "0.0.0.0:9930", "127.0.0.1:18825"), binds)
         for (b in binds) assertTrue("no port below 1024: $b", b.substringAfter(':').toInt() >= 1024)
         val auth = lines.first { it.getString("object") == "MtaStageAuth" }.getJSONObject("value")
         assertEquals("local_port != 2525", auth.getJSONObject("require").getString("else"))

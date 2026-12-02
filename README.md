@@ -483,7 +483,7 @@ somewhere unexpected.
 
 Install **Syncthing** from Modules to sync folders directly between the phone and your computers
 or other phones over encrypted peer-to-peer connections, with no cloud account. Open its web UI
-on port 8384 with the generated login shown on the Syncthing card and pair devices via
+on port 8384 (behind the dashboard login) with the generated login shown on the Syncthing card and pair devices via
 **Actions → Show ID**. New folders default to **Synced folders** (which can be moved to an SD
 card or USB drive, with permissions ignored for FAT32/exFAT); sync traffic uses port 22000 and
 local discovery uses UDP 21027.
@@ -838,7 +838,7 @@ active connections.
 **AdGuard Home** answers on **1053** because unrooted Android apps cannot bind port 53.
 Homedroid’s Tailscale forwards tailnet DNS port 53 to it. Set the phone as a custom nameserver
 and enable Override DNS servers in Tailscale, or use a router that supports an upstream DNS
-port. AdGuard’s UI is on 3000.
+port. AdGuard’s UI is on 3000, behind the dashboard login.
 
 **Battery guard** is for a phone that never leaves its charger, which is what wears out and
 swells batteries. Android can't stop charging without root, so plug the charger into a smart
@@ -976,6 +976,14 @@ request with no identifier). It turns off the usage reporting of Radarr, Sonarr,
 SSH accepts public keys only. The dashboard has a generated password and expiring
 HttpOnly/SameSite sessions. That password also opens the web terminal, so treat it like an
 SSH key. Authentication attempts are rate-limited; changing the password revokes sessions.
+Scripts don't use the password: they use API tokens from **Settings → API tokens** (read-only
+or admin, optionally expiring, revocable one by one).
+
+The admin pages of Syncthing (8384), AdGuard Home (3000) and the mail server (8825) listen only
+on the phone itself, behind Homedroid's login: a browser logged in to the dashboard goes straight
+through, anyone else is asked for the dashboard password first. Mail apps' JMAP and auto-setup
+still work without it. qBittorrent gets its own generated Web UI password, which Homedroid's
+`torrent` command, Radarr, Sonarr and Prowlarr log in with.
 
 PIN/biometric app lock protects the phone UI, and Android Keystore encrypts stored secrets.
 MCP has its own token and call audit log. Desktop command execution requires local opt-in.

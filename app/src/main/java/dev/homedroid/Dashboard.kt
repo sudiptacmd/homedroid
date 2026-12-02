@@ -64,10 +64,57 @@ class Dashboard(private val ctx: Context) {
         } catch (e: java.io.IOException) {
             Jobs.line("cluster port could not open: ${e.message}")
         }
+        // Before the gates: an older mail setup still has Stalwart on the gate's port.
+        runCatching { mail.refreshPlan() }.onFailure { Jobs.line("Mail: could not update its settings: ${it.message}") }
+        syncGates()
+        // Apps are installed and removed while the dashboard runs; their gates follow.
+        gateTimer.scheduleWithFixedDelay({ runCatching { syncGates() } }, 5, 5, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
+    // --- login gates in front of apps' admin pages (see AppGate) ----------------------------
+
+    private val gates = java.util.concurrent.ConcurrentHashMap<String, AppGate>()
+    private val gateErrors = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val gateTimer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "gates").apply { isDaemon = true } }
+
+    /** A gate for each installed app that has one; none for the others, so their ports stay free. */
+    @Synchronized private fun syncGates() {
+        for (app in apps.catalog) {
+            val spec = app.gate ?: continue
+            val want = apps.isInstalled(app)
+            val have = gates[app.id]
+            if (want && have == null) {
+                val gate = AppGate(app.name, app.port, spec.internalPort, spec.open, COOKIE,
+                    session = { r -> synchronized(auth) { auth.session(r.cookie(COOKIE)) } },
+                    login = ::gateLogin, allowed = firewall::allows)
+                try {
+                    gate.start()
+                    gates[app.id] = gate
+                    gateErrors.remove(app.id)
+                } catch (e: java.io.IOException) {
+                    // Most likely the app still holds the port from before; tried again in a moment.
+                    if (gateErrors.add(app.id)) Jobs.line("${app.name}: port ${app.port} isn't free for its login gate yet (${e.message})")
+                }
+            } else if (!want && have != null) {
+                have.stop()
+                gates.remove(app.id)
+            }
+        }
+    }
+
+    /** A gate's login form: the dashboard password, with the dashboard's lockout; a new session's cookie. */
+    private fun gateLogin(r: Request, password: String): Result<String> = synchronized(auth) {
+        val result = auth.password(r.client) { passwordMatches(password) }
+        if (!result.accepted) return Result.failure(IllegalStateException(
+            if (result.retrySeconds > 0) "Too many password attempts. Try again in ${result.retrySeconds} seconds." else "Incorrect password"))
+        Result.success("$COOKIE=${auth.newSession()}; Max-Age=${AuthSecurity.SESSION_MS / 1000}; Path=/; HttpOnly; SameSite=Strict" +
+            if (AuthSecurity.secureCookie(r.headers)) "; Secure" else "")
     }
 
     fun stop() {
         if (phoneInstance === this) phoneInstance = null
+        gateTimer.shutdownNow()
+        synchronized(this) { gates.values.forEach { it.stop() }; gates.clear() }
         routines.stop()
         batteryGuard.stop()
         repeater.suspend()
