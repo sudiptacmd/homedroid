@@ -3,7 +3,7 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
-## 0.9.6.7 beta
+## 0.9.6.8 beta
 
 - **Vaultwarden:** a self-hosted Bitwarden-compatible password manager, loopback-only with a
   hashed admin token and a setup guide for HTTPS. Apps can declare `"openable": false`.
@@ -14,9 +14,11 @@ What changed in each Homedroid release, newest first. Each release also has full
   By @blackout314 in [#21](https://github.com/sudiptacmd/homedroid/pull/21).
 - **Cloudflare solver:** passes Cloudflare checks for Prowlarr with the phone's WebView, off by
   default and loopback-only. By @UjjwalBudha in [#36](https://github.com/sudiptacmd/homedroid/pull/36).
+- **Security:** the solver refuses every spelling of a local address and names that resolve to
+  one; aria2's RPC listens on this phone only.
 - **Website:** the language switcher sits in the top right on phones.
 
-See the [0.9.6.7 release notes](docs/releases/v0.9.6.7-beta.md).
+See the [0.9.6.8 release notes](docs/releases/v0.9.6.8-beta.md).
 
 ## 0.9.6.6 beta
 
