@@ -325,12 +325,13 @@ function modules(p) {
   const apps = p.apps.map(a => {
     const def = a.def;
     const shared = def.storage?.shared ? p.apps.filter(x => x !== a && x.installed && x.def.storage?.shared === def.storage.shared).map(x => x.def.name) : [];
-    const o = {id: def.id, name: def.name, description: def.description, port: def.port, size: def.size || '', kind: 'app',
+    const o = {id: def.id, name: def.name, description: def.description, port: def.port, openable: def.openable !== false, size: def.size || '', kind: 'app',
       installed: a.installed, enabled: a.enabled, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared};
     if (a.installed) o.update = a.update || {status: 'unknown', installedVersion: null, availableVersion: null, error: null, checkedAt: Math.floor(now() / 1000)};
     if (a.installed && a.enabled && def.id === 'qbittorrent') o.notice = 'Web UI login: admin / Xk3pQ9mZ2 (temporary; set your own under Tools → Options → Web UI)';
     if (a.installed && a.enabled && def.id === 'adguard') o.notice = 'Web UI login: admin / hd7Tq2Lw · DNS on port 1053; open the setup guide to point your devices at it';
     if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Web UI login: admin / st9Km4Px · show this phone's device ID under Actions → Show ID to pair your other devices";
+    if (a.installed && a.enabled && def.id === 'vaultwarden') o.notice = 'HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token';
     o.services = serviceNames(def);
     const ds = o.services.map(n => daemon(p, n));
     if (ds.some(x => !x)) return {...o, state: 'stopped'};
@@ -368,6 +369,7 @@ const LOG_LINES = {
   homeassistant: () => pick(['ERROR (MainThread) [homeassistant.setup] Setup failed for bluetooth: Unable to set up dependencies', 'Traceback (most recent call last):', 'exit status 1; restarting in 30 s']),
   adguard: () => `${stamp()} [info] ${pick(['dnsproxy: starting', 'blocked doubleclick.net for 192.168.1.23', 'filter list updated: 142,331 rules'])}`,
   syncthing: () => `${stamp()} INF ${pick(['GUI and API listening (address="[::]:8384")', 'TCP listener starting (address="[::]:22000")', 'Completed initial scan of sendreceive folder "Notes"'])}`,
+  vaultwarden: () => `[${stamp()}][vaultwarden::api::core][INFO] ${pick(['Rocket has launched from http://127.0.0.1:8000', 'POST /identity/connect/token => 200 OK', 'GET /api/sync => 200 OK'])}`,
   'ai-llama': () => pick(['srv  update_slots: all slots are idle', 'slot launch_slot_: id 0 | task 41 | processing task', 'prompt eval time = 812.11 ms / 211 tokens', 'eval time = 4120.07 ms / 72 tokens (17.47 tokens per second)']),
 };
 function logs(p, name) {

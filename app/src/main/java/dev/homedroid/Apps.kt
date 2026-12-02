@@ -64,6 +64,8 @@ class AppDef(
     /** Registry architectures the app supports; empty means all. */
     val arches: List<String>,
     val update: UpdateSpec = UpdateSpec(if (images.isNotEmpty()) "oci" else "manual"),
+    /** Whether the app can be opened directly via http://<host>:<port>. */
+    val openable: Boolean = true,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -155,6 +157,7 @@ class Apps(ctx: Context, private val paths: Paths) {
                     services = o.optJSONArray("services")?.let { a -> (0 until a.length()).map { service(a.getJSONObject(it)) } }.orEmpty(),
                     arches = o.optJSONArray("arches")?.strings().orEmpty(),
                     update = updateSpec(o.optJSONObject("update"), images),
+                    openable = o.optBoolean("openable", true),
                 )
             }
         }

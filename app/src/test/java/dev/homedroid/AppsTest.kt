@@ -42,6 +42,21 @@ class AppsTest {
         assertEquals("pypi", ha.kind)
         assertEquals("homeassistant", ha.packageName)
         assertEquals("/opt/homeassistant", ha.venv)
+
+        val vw = byId.getValue("vaultwarden")
+        assertEquals(8000, vw.port)
+        assertFalse(vw.openable)
+        assertTrue(byId.getValue("jellyfin").openable)
+        assertEquals(listOf("/var/lib/vaultwarden"), vw.data)
+        assertEquals("/var/lib/vaultwarden", vw.env["DATA_FOLDER"])
+        assertEquals("true", vw.env["WEB_VAULT_ENABLED"])
+        assertEquals("/usr/share/webapps/vaultwarden-web", vw.env["WEB_VAULT_FOLDER"])
+        assertEquals("127.0.0.1", vw.env["ROCKET_ADDRESS"])
+        assertEquals("8000", vw.env["ROCKET_PORT"])
+        assertEquals("apk", vw.update.kind)
+        assertEquals(listOf("vaultwarden", "vaultwarden-web-vault"), vw.update.packages)
+        assertNotNull(vw.noticePattern!!.find("[2026-12-02][start][INFO] Rocket has launched from http://127.0.0.1:8000"))
+        assertFalse(vw.run.any { ".admin-token" in it })
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {

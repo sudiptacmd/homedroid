@@ -150,3 +150,23 @@ test('mock refuses to delete a library without the typed confirmation word', asy
   assert.equal((await f.request('job')).data.running, false);
   assert.equal((await f.request('modules/jellyfin/clear', 'POST', {deleteLibrary: true, confirmLibrary: ' Delete '})).status, 200);
 });
+test('mock includes Vaultwarden and supports installing, running, notice and logs', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'vaultwarden');
+  assert.ok(before);
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8000);
+  assert.equal(before.openable, false);
+  assert.ok(before.resources?.ram);
+  assert.equal((await f.request('modules/vaultwarden/install', 'POST')).status, 200);
+  await sleep(40);
+  const after = (await f.request('modules')).data.apps.find(a => a.id === 'vaultwarden');
+  assert.equal(after.installed, true);
+  assert.ok(['starting', 'running'].includes(after.state));
+  assert.match(after.notice, /HTTPS required/);
+  assert.match(after.notice, /\/var\/lib\/vaultwarden\/\.admin-token/);
+  assert.doesNotMatch(after.notice, /VwDemoToken/);
+  const logs = await f.request('services/vaultwarden/logs');
+  assert.equal(logs.status, 200);
+  assert.ok(logs.data.lines.some(l => l.includes('vaultwarden')));
+});

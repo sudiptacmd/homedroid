@@ -243,3 +243,54 @@ test('deleting a library takes a typed word on top of the checkbox, for remove a
   await s.clearMod(media);
   assert.deepEqual(JSON.parse(JSON.stringify(s.calls)), [{path: 'modules/jellyfin/clear', body: {deleteLibrary: false}}]);
 });
+test('Vaultwarden setup guide renders all steps and module card shows Setup guide button', () => {
+  const guidesSlice = script.slice(script.indexOf('const GUIDES ='), script.indexOf('/** The address this dashboard'));
+  const guideCtx = vm.createContext({
+    lanIp: () => '192.168.1.20',
+    tsDns: () => 'homedroid.tail1234.ts.net',
+    sshPort: () => 8022,
+    esc: s => String(s ?? ''),
+    ext: (url, label) => `<a href="${url}">${label}</a>`,
+  });
+  vm.runInContext(guidesSlice + '\nthis.GUIDES = GUIDES;', guideCtx);
+  const vwGuide = guideCtx.GUIDES.vaultwarden;
+  assert.ok(vwGuide && vwGuide.steps.length === 6);
+  const combined = vwGuide.steps.map(s => `${s.title}\n${s.html()}`).join('\n');
+  assert.match(combined, /HTTPS/);
+  assert.match(combined, /Cloudflare Tunnel/);
+  assert.match(combined, /Cloudflare Access/);
+  assert.match(combined, /Allow new signups/);
+  assert.match(combined, /tailscale serve --bg --https=8443 http:\/\/127\.0\.0\.1:8000/);
+  assert.match(combined, /Off.*Tailnet|serve reset.*funnel reset/);
+  assert.match(combined, /caddy reverse-proxy --from https:\/\/127\.0\.0\.1:8443 --to http:\/\/127\.0\.0\.1:8000 --internal-certs --disable-redirects/);
+  assert.match(combined, /ssh -L 8443:127\.0\.0\.1:8443/);
+  assert.match(combined, /ws:\/\//);
+  assert.match(combined, /cat \/var\/lib\/vaultwarden\/\.admin-token/);
+  assert.match(combined, /homedroid\.tail1234\.ts\.net:8443/);
+  assert.match(combined, /\/admin/);
+  assert.match(combined, /Self-hosted/);
+
+  const modSlice = script.slice(script.indexOf('// ---- Modules'), script.indexOf('const findMod ='));
+  const modCtx = vm.createContext({
+    esc: s => String(s ?? ''),
+    icon: name => `<i-${name}/>`,
+    badge: st => `<badge>${st}</badge>`,
+    appUrl: p => `http://host:${p}`,
+    GUIDES: guideCtx.GUIDES,
+    tailscaleInfo: () => '',
+    setHTML() {},
+    renderJob() {},
+    $: () => ({}),
+    api: async () => ({}),
+    node: null,
+  });
+  vm.runInContext(modSlice + '\nthis.exports = {modCard, setModules: m => { modules = m; }};', modCtx);
+  const vwApp = {id: 'vaultwarden', name: 'Vaultwarden', description: 'desc', port: 8000, openable: false, kind: 'app', installed: true, enabled: true, state: 'running', update: {status: 'current'}};
+  const jfApp = {id: 'jellyfin', name: 'Jellyfin', description: 'desc', port: 8096, openable: true, kind: 'app', installed: true, enabled: true, state: 'running', update: {status: 'current'}};
+  modCtx.exports.setModules({job: {running: false}, core: [], apps: [vwApp, jfApp]});
+  const card = modCtx.exports.modCard(vwApp);
+  assert.match(card, /data-act="guide" data-id="vaultwarden"/);
+  assert.match(card, /Setup guide/);
+  assert.doesNotMatch(card, />.*Open</);
+  assert.match(modCtx.exports.modCard(jfApp), />.*Open</);
+});

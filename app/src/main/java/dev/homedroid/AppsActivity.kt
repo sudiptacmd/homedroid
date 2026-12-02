@@ -233,7 +233,7 @@ class AppsActivity : MobileActivity() {
             c.storage?.setTextIfChanged("${app.storageLabel}: " + (cfg.storageDir(app) ?: "inside the app"))
 
             c.install.setVisibleIfChanged(!installed)
-            c.open.setVisibleIfChanged(installed && !off && d?.state == Supervisor.State.RUNNING)
+            c.open.setVisibleIfChanged(installed && !off && d?.state == Supervisor.State.RUNNING && app.openable)
             c.turnOn.setVisibleIfChanged(installed && off)
             c.update.setVisibleIfChanged(installed)
             c.manage.setVisibleIfChanged(installed)

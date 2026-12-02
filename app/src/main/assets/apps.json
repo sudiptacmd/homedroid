@@ -451,5 +451,41 @@
         "syncthing"
       ]
     }
+  },
+  {
+    "id": "vaultwarden",
+    "name": "Vaultwarden",
+    "description": "Self-hosted Bitwarden password manager. Use with Bitwarden mobile, desktop and browser apps. Open the setup guide for HTTPS access.",
+    "port": 8000,
+    "openable": false,
+    "size": "≈ 200 MB",
+    "install": "apk add --no-cache vaultwarden vaultwarden-web-vault argon2 ca-certificates\nmkdir -p /var/lib/vaultwarden\n# Only on first install, so the user's own settings and admin token are kept.\nif [ ! -e /var/lib/vaultwarden/.env ]; then\n  (\n    umask 077\n    tok=$(tr -dc A-Za-z0-9 < /dev/urandom 2>/dev/null | head -c 24)\n    salt=$(tr -dc A-Za-z0-9 < /dev/urandom 2>/dev/null | head -c 32)\n    hash=$(printf '%s' \"$tok\" | argon2 \"$salt\" -e -id -k 19456 -t 2 -p 1)\n    printf '%s' \"$tok\" > /var/lib/vaultwarden/.admin-token\n    printf \"ADMIN_TOKEN='%s'\\n\" \"$hash\" > /var/lib/vaultwarden/.env\n  )\nfi",
+    "uninstall": "apk del vaultwarden vaultwarden-web-vault argon2",
+    "data": [
+      "/var/lib/vaultwarden"
+    ],
+    "run": [
+      "/bin/sh",
+      "-c",
+      "mkdir -p /var/lib/vaultwarden && cd /var/lib/vaultwarden && exec /usr/bin/vaultwarden"
+    ],
+    "env": {
+      "DATA_FOLDER": "/var/lib/vaultwarden",
+      "WEB_VAULT_ENABLED": "true",
+      "WEB_VAULT_FOLDER": "/usr/share/webapps/vaultwarden-web",
+      "ROCKET_ADDRESS": "127.0.0.1",
+      "ROCKET_PORT": "8000"
+    },
+    "notice": {
+      "pattern": "Rocket has launched from",
+      "text": "HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token"
+    },
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "vaultwarden",
+        "vaultwarden-web-vault"
+      ]
+    }
   }
 ]
