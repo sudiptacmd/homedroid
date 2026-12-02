@@ -133,6 +133,9 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write # start the Website and Release docs workflows after the upload
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
@@ -161,3 +164,11 @@ jobs:
             echo "Upload failed, retrying ($i/5)"; sleep 20
           done
           exit 1
+
+      # The site and the README move to a release only once all its files exist, and the Release
+      # workflow may have finished before this upload. Whichever workflow finishes last starts
+      # these; a run that finds files missing does nothing. (The upload itself triggers nothing.)
+      - name: Update the website and prepare the docs branch
+        run: |
+          gh workflow run pages.yml --ref main
+          gh workflow run release-docs.yml --ref main -f tag="$TAG"

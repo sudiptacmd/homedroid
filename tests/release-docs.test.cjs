@@ -83,14 +83,82 @@ test('links, labels and dates move to the new release; history stays', async t =
   assert.ok(r.changed.includes('README.md') && !r.changed.includes('CHANGELOG.md'));
 });
 
-test('--app sets versionName and versionCode; running again changes nothing', async t => {
+
+// A release as GitHub's API returns it, with every file the README and the website link to.
+const complete = async (tag, published_at = '2026-12-01T10:00:00Z', draft = false) => {
+  const {expectedAssets} = await load();
+  return {tag_name: tag, published_at, draft, assets: expectedAssets(tag).map(name => ({name}))};
+};
+
+test('--app sets versionName and versionCode and leaves every download link alone', async t => {
   const {release} = await load();
   const f = fixture(t);
-  release(f.root, '0.9.6.6-beta', {date: '2026-12-05', app: true});
+  const readme = f.read('README.md'), site = f.read('site/index.html'), checker = f.read('tools/marketing/check-site.mjs');
+  const r = release(f.root, '0.9.6.6-beta', {date: '2026-12-05', app: true});
+  assert.deepEqual(r.changed, ['app/build.gradle.kts']);
   assert.equal(f.read('app/build.gradle.kts'), '// (0.9.6.6 = 9066, 0.9.7 = 9070)\nversionCode = 9066\nversionName = "0.9.6.6-beta"\n');
-  const again = release(f.root, '0.9.6.6-beta', {date: '2026-12-09', app: true});
-  assert.deepEqual(again.changed, []);
-  assert.match(f.read('site/llms.txt'), /Last updated: 2026-12-05/, 'dates only move with a new version');
+  assert.equal(f.read('README.md'), readme, 'the README still points at the released version');
+  assert.equal(f.read('site/index.html'), site);
+  assert.equal(f.read('tools/marketing/check-site.mjs'), checker);
+  assert.deepEqual(release(f.root, '0.9.6.6-beta', {app: true}).changed, [], 'running again changes nothing');
+});
+
+test('a release is complete only with the four APKs, SHA256SUMS and the four desktop archives', async () => {
+  const {expectedAssets, missingAssets} = await load();
+  assert.deepEqual(expectedAssets('v0.9.6.6-beta'), [
+    'homedroid-0.9.6.6-beta-arm64-v8a.apk', 'homedroid-0.9.6.6-beta-armeabi-v7a.apk',
+    'homedroid-0.9.6.6-beta-x86_64.apk', 'homedroid-0.9.6.6-beta-universal.apk', 'SHA256SUMS',
+    'homedroid-desktop-v0.9.6.6-beta-linux-x86_64.tar.gz', 'homedroid-desktop-v0.9.6.6-beta-linux-aarch64.tar.gz',
+    'homedroid-desktop-v0.9.6.6-beta-macos-universal.tar.gz', 'homedroid-desktop-v0.9.6.6-beta-windows-x86_64.zip',
+  ]);
+  const r = await complete('v0.9.6.6-beta');
+  assert.deepEqual(missingAssets(r), []);
+  r.assets = r.assets.filter(a => !/windows|armeabi/.test(a.name));
+  assert.deepEqual(missingAssets(r), ['homedroid-0.9.6.6-beta-armeabi-v7a.apk', 'homedroid-desktop-v0.9.6.6-beta-windows-x86_64.zip']);
+  assert.equal(missingAssets({tag_name: 'v0.9.6.6-beta'}).length, 9, 'no assets at all');
+  assert.equal(missingAssets({tag_name: 'v0.9.6.6-beta', assets: (await complete('v0.9.6.5-beta')).assets}).length, 8, "another version's files don't count (SHA256SUMS has the same name in every release)");
+});
+
+test('the README and the website link to exactly the files a complete release must have', async () => {
+  const {documented, expectedAssets} = await load();
+  const root = path.resolve(__dirname, '..');
+  const names = expectedAssets(documented(root).name);
+  for (const file of ['README.md', 'site/index.html']) {
+    const text = fs.readFileSync(path.join(root, file), 'utf8');
+    const linked = [...text.matchAll(/releases\/download\/v[^/]+\/([^)"'\s<]+)/g)].map(m => m[1]).filter(n => !/\.mp4$/.test(n));
+    for (const n of linked) assert.ok(names.includes(n), `${file} links ${n}, which release-docs doesn't wait for`);
+    for (const n of names) assert.ok(linked.includes(n), `${file} doesn't link ${n}`);
+  }
+});
+
+test('the newest complete release is picked by version, skipping drafts, odd tags and unfinished uploads', async () => {
+  const {pickRelease} = await load();
+  const unfinished = await complete('v0.9.6.11-beta', '2026-12-13T10:00:00Z');
+  unfinished.assets.pop();
+  assert.deepEqual({...pickRelease([
+    await complete('v0.9.6.4-beta', '2026-11-30T07:49:00Z'),
+    await complete('v0.9.6.10-beta', '2026-12-09T10:00:00Z'),
+    await complete('v0.9.6.9-beta', '2026-12-10T10:00:00Z'),
+    unfinished,
+    await complete('v0.9.7-beta', null, true),
+    await complete('v0.9.8-beta', '2026-12-11T10:00:00Z', true),
+    {tag_name: 'desktop-latest', published_at: '2026-12-12T10:00:00Z', draft: false, assets: []},
+  ])}, {tag: 'v0.9.6.10-beta', date: '2026-12-09'});
+  assert.equal(pickRelease([]), null);
+  assert.equal(pickRelease([await complete('v1.0.0', null, true)]), null);
+  assert.equal(pickRelease([unfinished]), null, 'a release still being uploaded is not picked');
+  assert.equal(pickRelease([{tag_name: 'v0.9.6.6-beta', published_at: '2026-12-01T00:00:00Z', draft: false}]), null, 'no assets key');
+});
+
+test('--any moves the docs back to an older published release (the untagged version on main)', async t => {
+  const {release} = await load();
+  const f = fixture(t);
+  assert.throws(() => release(f.root, 'v0.9.6.4-beta', {date: '2026-11-30'}), /older/);
+  const r = release(f.root, 'v0.9.6.4-beta', {date: '2026-11-30', any: true});
+  assert.equal(r.to, '0.9.6.4-beta');
+  assert.match(f.read('README.md'), /releases\/download\/v0\.9\.6\.4-beta\/homedroid-0\.9\.6\.4-beta-arm64-v8a\.apk/);
+  assert.match(f.read('site/index.html'), /<time datetime="2026-11-30">30 November 2026<\/time> · 0\.9\.6\.4-beta/);
+  assert.match(f.read('tools/marketing/check-site.mjs'), /softwareVersion!=='0\.9\.6\.4-beta'/);
 });
 
 test('an older version or a bad date is refused without touching files', async t => {
@@ -102,15 +170,71 @@ test('an older version or a bad date is refused without touching files', async t
   assert.equal(f.read('README.md'), before);
 });
 
-test('the CLI fails with --check when the release notes are missing', t => {
+// The CLI in a fixture, with a stand-in for the gh CLI that prints [fakeRelease] or fails like GitHub's 404.
+function cli(t, fakeRelease) {
   const f = fixture(t);
   fs.mkdirSync(path.join(f.root, 'tools'), {recursive: true});
   fs.copyFileSync('tools/release-docs.mjs', path.join(f.root, 'tools/release-docs.mjs'));
+  const bin = path.join(f.root, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(f.root, 'release.json'), JSON.stringify(fakeRelease));
+  fs.writeFileSync(path.join(bin, 'gh'), fakeRelease
+    ? `#!/bin/sh\necho "$@" >> "${f.root}/gh.log"\ncat "${f.root}/release.json"\n`
+    : '#!/bin/sh\necho "gh: Not Found (HTTP 404)" >&2\nexit 1\n', {mode: 0o755});
   const run = args => {
-    try { return {code: 0, out: execFileSync(process.execPath, ['tools/release-docs.mjs', ...args], {cwd: f.root, encoding: 'utf8', stdio: 'pipe'})}; }
-    catch (e) { return {code: e.status, out: e.stdout + e.stderr}; }
+    const env = {...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`, GITHUB_REPOSITORY: 'x/y'};
+    try { return {code: 0, out: execFileSync(process.execPath, ['tools/release-docs.mjs', ...args], {cwd: f.root, encoding: 'utf8', stdio: 'pipe', env})}; }
+    catch (e) { return {code: e.status, out: `${e.stdout}${e.stderr}`}; }
   };
-  const missing = run(['0.9.6.7-beta', '--date', '2026-12-05', '--check']);
+  return {...f, run};
+}
+
+test('the CLI fails with --check when the release notes are missing', async t => {
+  const f = cli(t, null);
+  const missing = f.run(['0.9.6.7-beta', '--date', '2026-12-05', '--check', '--no-verify']);
   assert.equal(missing.code, 1); assert.match(missing.out, /docs\/releases\/v0\.9\.6\.7-beta\.md is missing/);
-  assert.equal(run([]).code, 2);
+  assert.match(f.read('README.md'), /Download 0\.9\.6\.5 beta/, 'a refused run changes nothing');
+  assert.equal(f.run([]).code, 2);
+  const list = path.join(f.root, 'releases.json');
+  fs.writeFileSync(list, JSON.stringify([await complete('v0.9.6.4-beta', '2026-11-30T07:49:00Z')]));
+  const deployed = f.run(['--releases', list, '--any']);
+  assert.equal(deployed.code, 0, deployed.out); assert.match(deployed.out, /0\.9\.6\.5-beta -> 0\.9\.6\.4-beta/);
+  assert.match(f.read('site/llms.txt'), /Current documented release: 0\.9\.6\.4-beta\. Last updated: 2026-11-30\./);
+  fs.writeFileSync(list, JSON.stringify([{...await complete('v0.9.6.6-beta'), assets: []}]));
+  assert.match(f.run(['--releases', list, '--any']).out, /no published release with all its files/);
+});
+
+test('the CLI --app bumps only the app version, with no GitHub lookup', t => {
+  const f = cli(t, null);
+  const out = f.run(['0.9.6.6-beta', '--app']);
+  assert.equal(out.code, 0, out.out); assert.match(out.out, /app\/build\.gradle\.kts/);
+  assert.match(f.read('app/build.gradle.kts'), /versionName = "0\.9\.6\.6-beta"/);
+  assert.match(f.read('README.md'), /Download 0\.9\.6\.5 beta/);
+  assert.match(f.read('tools/marketing/check-site.mjs'), /softwareVersion!=='0\.9\.6\.5-beta'/);
+});
+
+test('the docs bump refuses, with exit code 3 and no changes, until GitHub has every file', async t => {
+  const noRelease = cli(t, null);
+  const r1 = noRelease.run(['0.9.6.6-beta']);
+  assert.equal(r1.code, 3); assert.match(r1.out, /v0\.9\.6\.6-beta isn't complete yet/);
+  assert.match(noRelease.read('README.md'), /Download 0\.9\.6\.5 beta/);
+
+  const partial = await complete('v0.9.6.6-beta');
+  partial.assets = partial.assets.filter(a => !a.name.endsWith('.zip'));
+  const f2 = cli(t, partial);
+  const r2 = f2.run(['v0.9.6.6-beta']);
+  assert.equal(r2.code, 3); assert.match(r2.out, /homedroid-desktop-v0\.9\.6\.6-beta-windows-x86_64\.zip/);
+  assert.match(f2.read('README.md'), /Download 0\.9\.6\.5 beta/);
+  assert.match(f2.read('tools/marketing/check-site.mjs'), /softwareVersion!=='0\.9\.6\.5-beta'/);
+  assert.match(fs.readFileSync(path.join(f2.root, 'gh.log'), 'utf8'), /api repos\/x\/y\/releases\/tags\/v0\.9\.6\.6-beta/);
+
+  assert.equal(cli(t, {...await complete('v0.9.6.6-beta'), draft: true}).run(['0.9.6.6-beta']).code, 3);
+
+  const f3 = cli(t, await complete('v0.9.6.6-beta', '2026-12-07T08:00:00Z'));
+  const r3 = cli(t, await complete('v0.9.6.7-beta')).run(['0.9.6.7-beta', '--check']);
+  assert.equal(r3.code, 1, 'complete, but the release notes are still missing'); assert.match(r3.out, /v0\.9\.6\.7-beta\.md is missing/);
+  const r4 = f3.run(['0.9.6.6-beta']);
+  assert.equal(r4.code, 0, r4.out);
+  assert.match(f3.read('README.md'), /Download 0\.9\.6\.6 beta/);
+  assert.match(f3.read('site/llms.txt'), /Last updated: 2026-12-07\./, 'the date is the release date');
 });

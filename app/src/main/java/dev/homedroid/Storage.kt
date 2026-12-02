@@ -29,20 +29,31 @@ class Volume(val label: String, val root: File, val removable: Boolean, val appD
  * (Android 11+) or the storage permission (Android 10).
  */
 object Storage {
+    /**
+     * Mounted volumes: SD cards and USB drives from StorageManager, plus any UUID-named folder
+     * under /storage it missed. Recomputed on every call, so a drive plugged in or removed shows
+     * up on the next refresh without a mount listener.
+     */
     fun volumes(ctx: Context): List<Volume> {
         val sm = ctx.getSystemService(StorageManager::class.java)
         val appDirs = ctx.getExternalFilesDirs(null).filterNotNull()
-        return sm.storageVolumes.mapNotNull { v ->
-            if (v.state != Environment.MEDIA_MOUNTED) return@mapNotNull null
+        val declared = sm.storageVolumes.mapNotNull { v ->
+            if (!StorageCore.isUsableState(v.state)) return@mapNotNull null
             val root = when {
                 Build.VERSION.SDK_INT >= 30 -> v.directory
                 v.isPrimary -> @Suppress("DEPRECATION") Environment.getExternalStorageDirectory()
                 else -> v.uuid?.let { File("/storage/$it") }
             } ?: return@mapNotNull null
-            val appDir = appDirs.firstOrNull { it.path.startsWith(root.path + "/") }
-            val appDirOnly = Build.VERSION.SDK_INT < 30 && !v.isPrimary
+            val desc = v.getDescription(ctx)
+            val usb = !v.isPrimary && v.isRemovable && StorageCore.looksLikeUsb(desc)
+            VolumeCandidate(root, desc, v.isRemovable, v.isPrimary, usb)
+        }
+        val scanned = try { StorageCore.scanStorage(File("/storage")) } catch (_: Exception) { emptyList() }
+        return StorageCore.merge(declared, scanned).mapNotNull { c ->
+            val appDir = appDirs.firstOrNull { it.path.startsWith(c.root.path + "/") }
+            val appDirOnly = Build.VERSION.SDK_INT < 30 && !c.primary
             if (appDirOnly && appDir == null) return@mapNotNull null
-            Volume(v.getDescription(ctx), root, v.isRemovable, appDir, appDirOnly)
+            Volume(StorageCore.label(c.description, c.usb), c.root, c.removable, appDir, appDirOnly)
         }
     }
 

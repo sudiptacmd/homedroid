@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # start the Website workflow once the release is published
 
 jobs:
   release:
@@ -99,3 +100,13 @@ jobs:
           else
             gh release create "$TAG" dist/* --title "Homedroid ${TAG#v}" --notes-file "$notes" $pre
           fi
+
+      # A release created with GITHUB_TOKEN doesn't start "on: release" workflows, so start these
+      # here. Both do nothing yet if the Desktop workflow hasn't uploaded its archives; it starts
+      # them again when it has.
+      - name: Update the website and prepare the docs branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run pages.yml --ref main
+          gh workflow run release-docs.yml --ref main -f tag="$TAG"

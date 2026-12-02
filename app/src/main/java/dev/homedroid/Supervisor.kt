@@ -104,13 +104,13 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
         }
 
         private fun runOnce(): Int {
-            val pb = ProcessBuilder(listOf(SETSID) + spec.command).directory(spec.workdir ?: paths.home).redirectErrorStream(true)
+            val pb = ProcessBuilder(Setsid.prefix + spec.command).directory(spec.workdir ?: paths.home).redirectErrorStream(true)
             pb.environment().putAll(paths.env())
             pb.environment().putAll(spec.env)
             val p = pb.start()
             process = p
-            // setsid execs in place, so the child's pid is also its process group id.
-            pgid = pidOf(p)
+            // setsid either execs in place or (Android 11/12 toybox) forks; see Setsid.
+            pgid = Setsid.groupOf(pidOf(p))
             if (stopping) signalStop()
             state = State.RUNNING
             p.outputStream.close()
@@ -144,8 +144,6 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
     }
 
     companion object {
-        private const val SETSID = "/system/bin/setsid"
-
         // Android has no Process.pid(); its Process.toString() is "Process[pid=123, ...]".
         private val PID = Regex("""pid=(\d+)""")
 

@@ -30,6 +30,10 @@ mock API data, not hardware benchmarks. Last updated: 1 December 2026.*
 
 ## What’s new
 
+**0.9.6.6 beta** stops servers restarting in a loop on some Android 11 and 12 phones
+([#31](https://github.com/sudiptacmd/homedroid/issues/31)), lets 32-bit phones install apps
+again ([#28](https://github.com/sudiptacmd/homedroid/issues/28)) and shows USB drives in Files
+([#24](https://github.com/sudiptacmd/homedroid/issues/24)).
 **0.9.6.5 beta** fixes local AI crashing on Android 17
 ([#27](https://github.com/sudiptacmd/homedroid/issues/27)) and asks you to type "delete" before an
 app's library is deleted. Homedroid Desktop no longer freezes after Unpair, and its Windows 11 virtual camera
@@ -465,11 +469,22 @@ arguments, for example `native/build-ffmpeg.sh arm64-v8a`. To sign with your own
 key and cannot update an official signed release. CI tags such as `v0.9.6.5-beta` publish signed
 APKs and runtime archives; the Desktop workflow publishes the companion archives.
 
-**Releasing:** bump the app with `node tools/release-docs.mjs 0.9.6.6-beta --app`, write
-`docs/releases/v0.9.6.6-beta.md`, the changelog entry and the README's "What's new", then push the
-tag. When the release is published, the Release docs workflow points the README and the website's
-download links, version labels and dates at it, commits that to `main` and redeploys the site.
-The same script run locally does it ahead of time; the workflow then has nothing left to change.
+**Releasing:** download links must never point at files that don't exist yet, so the docs move
+to a release only after it is complete (four APKs, `SHA256SUMS` and the four desktop archives).
+
+1. In the release PR, run `node tools/release-docs.mjs 0.9.6.6-beta --app`. It changes only the
+   app version, not a single download link. Write `docs/releases/v0.9.6.6-beta.md`, the
+   changelog entry and the README's "What's new" (the README's download section still shows the
+   previous release). Merge, then push the tag `v0.9.6.6-beta`.
+2. The Release and Desktop workflows build and upload the files. Each starts the Website and
+   Release docs workflows when it is done; the website then links to the newest release that
+   has all its files (`release-docs.mjs --releases ... --any` on the copy it deploys, nothing
+   committed), and stays on the previous release until then.
+3. When the last file is uploaded, Release docs pushes the branch `docs/release-v0.9.6.6-beta`
+   and prints a link to open its pull request (see the run's summary). Review and merge it: it
+   moves the README's and the website's links, labels and dates. A workflow can't open that pull
+   request or push to `main` itself. Locally, `node tools/release-docs.mjs 0.9.6.6-beta` does the
+   same; it refuses (exit code 3) and changes nothing while GitHub's release is incomplete.
 
 ```sh
 ./gradlew testDebugUnitTest

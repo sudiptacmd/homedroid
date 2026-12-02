@@ -4,8 +4,9 @@ on:
   push:
     branches: [main]
     paths: ["site/**", "tools/marketing/**", ".github/workflows/pages.yml"]
-  # Releases: release-docs.yml starts this after pointing the site at the new release, so the
-  # site isn't deployed with the old links first.
+  # The Release and Desktop workflows start this after uploading their files, so the site moves
+  # to a release once it is complete. A release created with GITHUB_TOKEN doesn't trigger
+  # workflows, so "on: release" would never run.
   workflow_dispatch:
 
 permissions:
@@ -27,6 +28,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Links, version labels and dates follow the newest release that has all its files (APKs,
+      # SHA256SUMS, desktop archives), so the site never links to files that don't exist yet. Only the uploaded copy changes; nothing is committed.
+      - name: Point the site at the newest published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" > "$RUNNER_TEMP/releases.json"
+          node tools/release-docs.mjs --releases "$RUNNER_TEMP/releases.json" --any
       - name: Validate website content and links
         run: node tools/marketing/check-site.mjs
       - uses: actions/configure-pages@v6
