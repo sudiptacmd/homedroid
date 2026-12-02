@@ -354,6 +354,7 @@ class Dashboard(private val ctx: Context) {
                 .put("name", a.name)
                 .put("description", a.description)
                 .put("port", a.port)
+                .put("openable", a.openable)
                 .put("size", a.size)
                 .put("kind", "app")
                 .put("installed", installed)
