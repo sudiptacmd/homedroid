@@ -78,3 +78,11 @@ document.addEventListener('visibilitychange', () => {
   const text = n >= 1000 ? (n / 1000).toFixed(n >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n);
   slots.forEach(s => { s.textContent = text; s.hidden = false; s.title = `${n.toLocaleString()} stars`; });
 })();
+
+// Language switcher: close the menu on outside click or Escape. Works without JS as a plain <details>.
+for (const menu of document.querySelectorAll('.nav-language')) {
+  document.addEventListener('click', e => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  menu.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+  });
+}
