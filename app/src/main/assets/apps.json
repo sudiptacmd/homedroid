@@ -96,6 +96,12 @@
     "notice": {
       "pattern": "RPC secret: (\\S+)",
       "text": "RPC at port 6800, path /jsonrpc, secret $1 (Radarr, Sonarr and Prowlarr are connected for you)"
+    },
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "aria2"
+      ]
     }
   },
   {

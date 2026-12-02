@@ -41,9 +41,9 @@ android {
         applicationId = if (providers.gradleProperty("cameraTest").orNull == "true") "dev.homedroid.cameratest" else "dev.homedroid"
         minSdk = 29
         targetSdk = 36
-        // From 0.9.6.1 the code is the version times 10 (0.9.6.6 = 9066, 0.9.7 = 9070), so a point release never blocks the next one.
-        versionCode = 9066
-        versionName = "0.9.6.6-beta"
+        // From 0.9.6.1 the code is the version times 10 (0.9.6.7 = 9067, 0.9.7 = 9070), so a point release never blocks the next one.
+        versionCode = 9067
+        versionName = "0.9.6.7-beta"
         testInstrumentationRunner = "dev.homedroid.CameraHardwareTest"
     }
 

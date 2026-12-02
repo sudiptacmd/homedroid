@@ -338,3 +338,5 @@ table{min-width:560px}
 @media(max-width:1050px){.privacy-band{grid-template-columns:1fr;gap:28px}}
 @media(max-width:720px){.privacy-band{padding-block:44px}.privacy-band h2{font-size:29px}}
 @media(max-width:1050px) and (min-width:721px){.app-strip .wrap{justify-content:center}.app-strip span{width:100%;text-align:center}.app-logos{flex:1 1 100%;justify-content:center;gap:18px 30px}}
+/* On phones the nav links wrap under the brand, leaving the top-right of the header empty: the language switcher sits there. */
+@media(max-width:720px){.nav{position:relative}.nav nav{position:static}.nav nav .nav-language{position:absolute;top:14px;right:0;z-index:31}.nav nav .nav-language summary{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px}}

@@ -3,6 +3,21 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 0.9.6.7 beta
+
+- **Vaultwarden:** a self-hosted Bitwarden-compatible password manager, loopback-only with a
+  hashed admin token and a setup guide for HTTPS. Apps can declare `"openable": false`.
+  By @juniormichieletto in [#39](https://github.com/sudiptacmd/homedroid/pull/39).
+- **Syncthing:** peer-to-peer folder sync with a generated web UI login and telemetry off.
+  By @juniormichieletto in [#38](https://github.com/sudiptacmd/homedroid/pull/38).
+- **aria2:** a lightweight torrent client that Radarr, Sonarr and Prowlarr connect to.
+  By @blackout314 in [#21](https://github.com/sudiptacmd/homedroid/pull/21).
+- **Cloudflare solver:** passes Cloudflare checks for Prowlarr with the phone's WebView, off by
+  default and loopback-only. By @UjjwalBudha in [#36](https://github.com/sudiptacmd/homedroid/pull/36).
+- **Website:** the language switcher sits in the top right on phones.
+
+See the [0.9.6.7 release notes](docs/releases/v0.9.6.7-beta.md).
+
 ## 0.9.6.6 beta
 
 - **Servers stop restarting in a loop on Android 11 and 12:** where Android's `setsid` forks and

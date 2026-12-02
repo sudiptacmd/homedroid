@@ -30,6 +30,8 @@ mock API data, not hardware benchmarks. Last updated: 1 December 2026.*
 
 ## What’s new
 
+**0.9.6.7 beta** adds four community modules: Vaultwarden (password manager), Syncthing (folder
+sync), aria2 (a light torrent client) and a Cloudflare solver for Prowlarr.
 **0.9.6.6 beta** stops servers restarting in a loop on some Android 11 and 12 phones
 ([#31](https://github.com/sudiptacmd/homedroid/issues/31)), lets 32-bit phones install apps
 again ([#28](https://github.com/sudiptacmd/homedroid/issues/28)) and shows USB drives in Files
