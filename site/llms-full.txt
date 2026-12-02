@@ -1,12 +1,12 @@
 # Homedroid: an old Android phone as a home server
 
-Version: 0.9.6.5-beta
-Last updated: 2026-12-01
+Version: 0.9.6.9-beta
+Last updated: 2026-12-02
 Author: Sudipta Goswami
 Website: https://homedroid.seltiv.com/
 Source: https://github.com/sudiptacmd/homedroid
 License: https://github.com/sudiptacmd/homedroid/blob/main/LICENSE (GPL-3.0)
-Downloads: https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.6.5-beta
+Downloads: https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.6.9-beta
 
 Homedroid is an Android home server app that runs without root or Termux. Install one APK, start the server, and open the web dashboard from a browser. The phone runs the services; the browser manages them. This is beta software.
 
@@ -16,7 +16,7 @@ Android 10+ (API 29). APKs: arm64-v8a, armeabi-v7a, x86_64 and universal. A 64-b
 ## Phone app languages
 The phone app defaults to English. Settings → Language offers Português (Brasil) and System default to follow the phone. Overview, Settings, app lock and shared navigation are localized. The public homepage and FAQ have English and PT-BR routes with a language selector; the web dashboard, Dock, widgets, app library and other help pages remain English. Localization coverage and contribution rules: https://github.com/sudiptacmd/homedroid/blob/main/docs/i18n.md
 
-## What changed in 0.9.6.1 to 0.9.6.5
+## What changed in 0.9.6.1 to 0.9.6.9
 Local AI models start on Android 17: they crashed in a restart loop with "cannot locate symbol _ZNSt3__113__hash_memoryEPKvm" because the AI runtime's library path also reached Android's setsid. Deleting an app's library (Remove or Clear data with the library box ticked) now shows the folder and every app sharing it and needs the word "delete" typed, in the Android app, the web dashboard and the API. Installed apps now show whether an update is really available (Update highlighted, Up to date, Checking, or a notice when the check failed), with a Check for updates button and Update all, which updates only outdated apps one by one within one restart, in the web dashboard and the Android app. Tailscale starts on Android 11+ phones that block the network interface list (it crashed at startup with "netlinkrib: permission denied" on some Samsung One UI phones running Android 15); phones where it already worked are unaffected. The dashboard sidebar and rail lose their heavy scrollbar, and the Overview uses wide screens better.
 
 ## What changed in 0.9.6
@@ -83,7 +83,7 @@ Network tools: discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, iperf
 Remote access: Tailscale private access or Cloudflare Tunnel public HTTPS. Both work behind CGNAT without router port forwarding.
 
 ## Setup
-1. Install the APK: Download the 0.9.6.5 beta APK for your phone. Allow installation from your browser or file manager, then open Homedroid.
+1. Install the APK: Download the 0.9.6.9 beta APK for your phone. Allow installation from your browser or file manager, then open Homedroid.
 2. Start the server: Tap Start server. Copy the dashboard address and find the password under Dashboard login.
 3. Open the dashboard: On the same trusted network, open http://<phone-ip>:8800 in a browser and sign in. Install only the modules you need.
 4. Let Android keep it running: Allow background battery use. Follow the in-app guidance for vendor battery savers and Android 12+ process limits. Keep the phone cool.
@@ -150,7 +150,7 @@ https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mail.md
 https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/wifi-repeater.md
 https://github.com/sudiptacmd/homedroid/blob/main/desktop/README.md
 https://github.com/sudiptacmd/homedroid/blob/main/docs/desktop-protocol.md
-https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v0.9.6.5-beta.md
+https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v0.9.6.9-beta.md
 
 Screenshots: phone captures from an emulator and actual dashboard UI with mock API data. They are demonstrations, not hardware benchmarks.
 
