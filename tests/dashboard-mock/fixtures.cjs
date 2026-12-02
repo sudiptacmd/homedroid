@@ -330,6 +330,7 @@ function modules(p) {
     if (a.installed) o.update = a.update || {status: 'unknown', installedVersion: null, availableVersion: null, error: null, checkedAt: Math.floor(now() / 1000)};
     if (a.installed && a.enabled && def.id === 'qbittorrent') o.notice = 'Web UI login: admin / Xk3pQ9mZ2 (temporary; set your own under Tools → Options → Web UI)';
     if (a.installed && a.enabled && def.id === 'adguard') o.notice = 'Web UI login: admin / hd7Tq2Lw · DNS on port 1053; open the setup guide to point your devices at it';
+    if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Web UI login: admin / st9Km4Px · show this phone's device ID under Actions → Show ID to pair your other devices";
     o.services = serviceNames(def);
     const ds = o.services.map(n => daemon(p, n));
     if (ds.some(x => !x)) return {...o, state: 'stopped'};
@@ -366,6 +367,7 @@ const LOG_LINES = {
   qbittorrent: () => `(N) ${stamp()} - ${pick(['Torrent finished: ubuntu-24.04-desktop-amd64.iso', 'Successfully listening on IP: 0.0.0.0, port: 6881', 'UPnP/NAT-PMP support: ON'])}`,
   homeassistant: () => pick(['ERROR (MainThread) [homeassistant.setup] Setup failed for bluetooth: Unable to set up dependencies', 'Traceback (most recent call last):', 'exit status 1; restarting in 30 s']),
   adguard: () => `${stamp()} [info] ${pick(['dnsproxy: starting', 'blocked doubleclick.net for 192.168.1.23', 'filter list updated: 142,331 rules'])}`,
+  syncthing: () => `${stamp()} INF ${pick(['GUI and API listening (address="[::]:8384")', 'TCP listener starting (address="[::]:22000")', 'Completed initial scan of sendreceive folder "Notes"'])}`,
   'ai-llama': () => pick(['srv  update_slots: all slots are idle', 'slot launch_slot_: id 0 | task 41 | processing task', 'prompt eval time = 812.11 ms / 211 tokens', 'eval time = 4120.07 ms / 72 tokens (17.47 tokens per second)']),
 };
 function logs(p, name) {

@@ -135,6 +135,7 @@ use a trusted network or an encrypted tunnel.
 | Cluster | Paired phones, service management and file/app moves over mutual TLS | 8801 |
 | MCP server | Assistant tools, separate token, off by default | 8800, `/mcp` |
 | Mail (Stalwart) | SMTP, IMAP and JMAP for your own domain; web admin | 2525, 2587, 4650, 9930, 8825 |
+| Syncthing | Peer-to-peer folder sync with your computers and phones, no cloud account | UI 8384, sync 22000, discovery 21027 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -170,6 +171,7 @@ each module card, and the phone app on each app.
 | Immich | 0.8–1.5 GB | high | Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off. |
 | AdGuard Home | 40–100 MB | low | Bigger blocklists use more memory. |
 | Mail (Stalwart) | 80–200 MB | low | Spam checks add a little for each message. |
+| Syncthing | 40–150 MB | medium | Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -290,6 +292,13 @@ All files access allows a visible `Homedroid/<name>` folder. On Android 10, app-
 on removable storage are deleted when Homedroid is uninstalled. The picker explains the limit.
 FAT32 cannot hold files over 4 GB. If a drive disappears, apps wait for it instead of writing
 somewhere unexpected.
+
+Install **Syncthing** from Modules to sync folders directly between the phone and your computers
+or other phones over encrypted peer-to-peer connections, with no cloud account. Open its web UI
+on port 8384 with the generated login shown on the Syncthing card and pair devices via
+**Actions → Show ID**. New folders default to **Synced folders** (which can be moved to an SD
+card or USB drive, with permissions ignored for FAT32/exFAT); sync traffic uses port 22000 and
+local discovery uses UDP 21027.
 
 ## Jellyfin, Immich and home automation
 
@@ -435,7 +444,7 @@ its child servers behind.
 nothing about you, your phone or your files anywhere. It connects to the internet only for
 features you use: downloading apps and AI models, your own tunnel, Tailscale or dynamic DNS,
 notifications you set up, and checking GitHub's public release list for updates (a plain
-request with no identifier). It turns off the usage reporting of Radarr, Sonarr and Prowlarr.
+request with no identifier). It turns off the usage reporting of Radarr, Sonarr, Prowlarr and Syncthing.
 
 SSH accepts public keys only. The dashboard has a generated password and expiring
 HttpOnly/SameSite sessions. That password also opens the web terminal, so treat it like an
