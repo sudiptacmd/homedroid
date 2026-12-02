@@ -45,7 +45,8 @@ class Paths(ctx: Context) {
             } catch (_: ErrnoException) {
             }
         }
-        if (!caddyfile.exists()) caddyfile.writeText(DEFAULT_CADDYFILE)
+        if (!caddyfile.exists()) caddyfile.writeText(CaddyConfigCore.DEFAULT)
+        else CaddyConfigCore.upgradeLegacyDefault(caddyfile.readText())?.let(caddyfile::writeText)
         File(www, "index.html").let { if (!it.exists()) it.writeText(DEFAULT_INDEX) }
         if (!authorizedKeys.exists()) authorizedKeys.writeText("")
     }
@@ -108,19 +109,6 @@ class Paths(ctx: Context) {
         /** Command name to bundled binary; tailscaled is also the CLI when run as "tailscale". */
         val TOOLS = listOf("sshd", "caddy", "cloudflared", "proot", "tailscaled").associateWith { it } +
             ("tailscale" to "tailscaled")
-
-        private val DEFAULT_CADDYFILE = """
-            {
-            	# Ports < 1024 need root and public TLS is terminated by the Cloudflare tunnel.
-            	auto_https off
-            }
-
-            :8080 {
-            	root * {${'$'}HOME}/www
-            	encode gzip
-            	file_server
-            }
-        """.trimIndent() + "\n"
 
         private const val DEFAULT_INDEX =
             "<!doctype html><title>Homedroid</title><h1>It works!</h1>" +
