@@ -69,6 +69,38 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
 - **Supervisor restart model:** Batch updates currently batch `shutdown(); launch()` once before and once after the loop (Option 3A). Keep `Supervisor.kt` untouched unless implementing full per-daemon rolling restarts (Option 3B).
 - **Web & Phone UI parity:** `#modules` in `dashboard.html` and `AppsActivity.kt` must handle all five statuses consistently (`outdated`: enabled primary Update; `current`: disabled "Up to date"; `checking`: disabled "Checking…"; `error`: warning notice + clickable warning Update fallback; `unknown`: enabled default Update).
 
+## Localization (i18n)
+
+Read `docs/i18n.md` before adding or changing user-facing copy. **Every new user-visible UI string
+must be internationalizable from its first change.** Do not add visible copy as a literal and plan
+to translate it later.
+
+- Android: add every visible string to the English base resources and the matching resource file
+  under each supported locale (currently `values-pt-rBR/`) in the same change. This includes
+  `strings.xml`, widget/manifest labels, descriptions and accessibility text; use `getString(R.string.key)`
+  or `resources.getQuantityString(...)` at call sites. English is the source catalogue and fallback;
+  a fresh app defaults to English, and PT-BR remains selectable.
+- Website and web UI: put copy in the surface's locale catalogue/locale route and provide the same
+  UI in English and PT-BR for any new or changed page/component. Follow the route/catalogue pattern
+  documented in `docs/i18n.md`; keep the language selector, canonical URLs and `hreflang` links in
+  sync. Do not create language-specific FAQ questions as a substitute for locale selection.
+- Keep all supported catalogues in parity for keys, placeholders, plurals and accessible names;
+  Android lint must pass without suppressing missing translations for visible strings.
+  New language catalogues must include every visible string for that surface before the language is
+  offered. A missing entry may use English fallback only when the surface's documented fallback
+  mechanism is in use; it must not silently omit the key from a supported catalogue.
+- **Use resources at call sites:** no user-facing literal in Android `design.*`, sheet titles,
+  snackbars, content descriptions or validation messages. Preserve placeholders (`%1$s`, `%1$d`)
+  exactly; use `<plurals>` for counts.
+- **Migrate whole screens, not lines.** Add an Android screen to `tests/i18n-migrated.txt` only
+  when every visible string is translated.
+- **Do not translate:** app ids, JSON keys, API names, shell/log output, user data, upstream product
+  names (Caddy, Tailscale, Cloudflare, MCP, SSH, SFTP, SOCKS5, APK) or URLs.
+- **Verify** catalogue parity and page routes with `node --test tests/i18n.test.cjs`, all Node tests,
+  and Android resource/unit checks as described in `docs/i18n.md`. Update its coverage table and
+  README/site copy for actual shipped coverage. Never claim full product localization while any
+  major surface remains English.
+
 ## Testing Standards
 
 - **No third-party test frameworks:** JVM unit tests in `app/src/test/java/dev/homedroid/` use only `junit:4.13.2` and `org.json` (no Robolectric or Mockito); Node tests in `tests/*.test.cjs` use only Node built-ins (`node:test`, `node:assert/strict`, `node:vm`).
