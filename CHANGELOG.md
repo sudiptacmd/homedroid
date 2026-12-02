@@ -3,6 +3,16 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 0.9.6.9 beta
+
+- **Web hosting:** Caddy defaults to the numeric loopback address `127.0.0.1:2019` for its
+  admin API, so startup and reload work on Android devices that cannot resolve `localhost`.
+  Existing Caddyfiles keep their contents, and any explicit admin setting still takes precedence.
+  Reported in [#44](https://github.com/sudiptacmd/homedroid/issues/44), with the fix started in
+  [#45](https://github.com/sudiptacmd/homedroid/pull/45).
+
+See the [0.9.6.9 release notes](docs/releases/v0.9.6.9-beta.md).
+
 ## 0.9.6.8 beta
 
 - **Vaultwarden:** a self-hosted Bitwarden-compatible password manager, loopback-only with a
