@@ -12,6 +12,7 @@ set -euo pipefail
 CADDY_VERSION="${CADDY_VERSION:-v2.11.4}"
 CLOUDFLARED_VERSION="${CLOUDFLARED_VERSION:-2026.9.3}"
 TAILSCALE_VERSION="${TAILSCALE_VERSION:-v1.102.5}"
+DNSPROXY_VERSION="${DNSPROXY_VERSION:-v0.86.0}"
 # Tailscale features Homedroid doesn't use (it runs in userspace mode, without root or a VPN).
 TAILSCALE_TAGS="ts_include_cli,ts_omit_aws,ts_omit_bird,ts_omit_tap,ts_omit_kube,ts_omit_completion,ts_omit_ssh"
 TAILSCALE_TAGS+=",ts_omit_wakeonlan,ts_omit_capture,ts_omit_relayserver,ts_omit_systray,ts_omit_taildrop,ts_omit_tpm"
@@ -58,6 +59,7 @@ mkdir -p "$work"
 fetch https://github.com/caddyserver/caddy.git "$CADDY_VERSION" "caddy-$CADDY_VERSION"
 fetch https://github.com/cloudflare/cloudflared.git "$CLOUDFLARED_VERSION" "cloudflared-$CLOUDFLARED_VERSION"
 fetch https://github.com/tailscale/tailscale.git "$TAILSCALE_VERSION" "tailscale-$TAILSCALE_VERSION"
+fetch https://github.com/AdguardTeam/dnsproxy.git "$DNSPROXY_VERSION" "dnsproxy-$DNSPROXY_VERSION"
 (cd "$here/sshd" && go mod tidy)
 
 # Upstream release tags can lag dependency security fixes. Use the same explicit pins
@@ -93,6 +95,7 @@ for abi in "${abis[@]}"; do
   ts_version="${TAILSCALE_VERSION#v}"
   gobuild "$abi" "$work/tailscale-$TAILSCALE_VERSION" ./cmd/tailscaled tailscaled \
     "-X tailscale.com/version.longStamp=$ts_version -X tailscale.com/version.shortStamp=$ts_version" "$TAILSCALE_TAGS"
+  gobuild "$abi" "$work/dnsproxy-$DNSPROXY_VERSION" ./cmd/dnsproxy dnsproxy
 done
 
 ls -lh "$out"/*/

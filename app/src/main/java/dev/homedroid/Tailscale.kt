@@ -27,6 +27,9 @@ class Tailscale(private val p: Paths, private val c: Config) {
         val proxy = if (c.tailscaleProxy) listOf(
             "--socks5-server=127.0.0.1:$PROXY_PORT", "--outbound-http-proxy-listen=127.0.0.1:$PROXY_PORT",
         ) else emptyList()
+        // DNS Proxy port: if AdGuard is enabled, route 53→5353 (dnsproxy) which adds ECS and forwards to AdGuard on 1053.
+        // Otherwise, route 53 directly to AdGuard (1053) as before.
+        val dnsProxyPort = if (c.isAdguardEnabled) 5353 else DNS_PORT
         return Spec(
             "tailscaled",
             listOf(
@@ -34,7 +37,7 @@ class Tailscale(private val p: Paths, private val c: Config) {
                 "--socket=${socket.path}", "--port=0",
             ) + proxy,
             mapOf("TS_LOGS_DIR" to File(dir, "logs").path, "XDG_CACHE_HOME" to File(dir, "cache").path,
-                "TS_LOCAL_PORT_MAP" to "53=$DNS_PORT"),
+                "TS_LOCAL_PORT_MAP" to "53=$dnsProxyPort"),
         )
     }
 
