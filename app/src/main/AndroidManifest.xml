@@ -67,7 +67,7 @@
         <activity
             android:name=".AppsActivity"
             android:exported="false"
-            android:label="Apps"
+            android:label="@string/label_apps"
             android:parentActivityName=".MainActivity" />
 
         <activity android:name=".MacroPadActivity" android:exported="false"
@@ -76,20 +76,20 @@
             android:foregroundServiceType="camera" />
 
         <activity android:name=".SettingsActivity" android:exported="false"
-            android:label="Settings" android:parentActivityName=".MainActivity" />
+            android:label="@string/label_settings" android:parentActivityName=".MainActivity" />
         <activity android:name=".DashboardActivity" android:exported="false"
-            android:label="Control panel" android:windowSoftInputMode="adjustResize"
+            android:label="@string/label_dashboard" android:windowSoftInputMode="adjustResize"
             android:enableOnBackInvokedCallback="true"
             android:parentActivityName=".MainActivity" />
 
         <activity android:name=".LockActivity" android:exported="false"
-            android:label="Homedroid" android:launchMode="singleTop"
+            android:label="@string/label_lock" android:launchMode="singleTop"
             android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize"
             android:enableOnBackInvokedCallback="true" />
 
         <!-- Dock mode: a full-screen bedside clock. Handles rotation itself so the clock never flickers. -->
         <activity android:name=".DockActivity" android:exported="false"
-            android:label="Dock"
+            android:label="@string/label_dock"
             android:theme="@style/DockTheme"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
