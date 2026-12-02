@@ -1,6 +1,6 @@
 # Homedroid
 
-> Homedroid turns an old Android phone into a home server: one APK, no root, a web dashboard. Free software by Sudipta Goswami, GPL-3.0. Current documented release: 0.9.6.5-beta. Last updated: 2026-12-01.
+> Homedroid turns an old Android phone into a home server: one APK, no root, a web dashboard. Free software by Sudipta Goswami, GPL-3.0. Current documented release: 0.9.6.8-beta. Last updated: 2026-12-02.
 
 Requires Android 10+. 64-bit recommended; Immich and local llama.cpp need 64-bit. Dashboard: port 8800. Homedroid Desktop is a separate Rust companion for webcam and MacroPads actions on Linux, Windows and macOS.
 
@@ -16,8 +16,8 @@ Requires Android 10+. 64-bit recommended; Immich and local llama.cpp need 64-bit
 
 ## Authoritative project sources
 - [Source and README](https://github.com/sudiptacmd/homedroid): code and build instructions.
-- [0.9.6.5 beta release](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.6.5-beta): APKs and Desktop downloads.
-- [Release notes](https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v0.9.6.5-beta.md): changes and verification limits.
+- [0.9.6.8 beta release](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.6.8-beta): APKs and Desktop downloads.
+- [Release notes](https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v0.9.6.8-beta.md): changes and verification limits.
 - [MacroPads guide](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/macropads.md): actions and permissions.
 - [Deploy hooks](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/deploy-hooks.md): CI and pipelines.
 - [MCP guide](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mcp.md): assistant connection and client setup.
