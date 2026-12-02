@@ -47,6 +47,26 @@ class SolverCoreTest {
         assertNull("172.32 is public", SolverCore.checkUrl("http://172.32.0.1/"))
     }
 
+    @Test fun otherSpellingsOfLocalAddressesAreRefused() {
+        for (u in listOf(
+            "http://[::ffff:7f00:1]/", "http://[::ffff:c0a8:101]/", "http://[::ffff:127.0.0.1]/", "http://[0:0:0:0:0:0:0:1]/",
+            "http://[0000:0000:0000:0000:0000:0000:0000:0001]/", "http://[::127.0.0.1]/", "http://[::]/", "http://[fe80::1]/",
+            "http://[fd00::1]/", "http://[fec0::1]/", "http://[ff02::1]/", "http://[64:ff9b::7f00:1]/", "http://[2002:7f00:1::]/",
+            "http://localhost./", "http://LOCALHOST/", "http://printer.localhost/", "http://127.1/", "http://2130706433/",
+            "http://0x7f.0.0.1/", "http://0177.0.0.1/", "http://192.168.1.1./",
+        )) assertNotNull(u, SolverCore.checkUrl(u))
+        for (u in listOf("http://[2606:4700::1111]/", "https://[2001:4860:4860::8888]/", "http://1.1.1.1/", "https://example.com./"))
+            assertNull(u, SolverCore.checkUrl(u))
+    }
+
+    @Test fun resolvedAddressesAreCheckedToo() {
+        fun ip(s: String) = java.net.InetAddress.getByName(s)
+        for (a in listOf("127.0.0.1", "10.1.2.3", "192.168.0.9", "169.254.1.1", "100.64.0.1", "::1", "fe80::1", "fd12::1", "0.0.0.0"))
+            assertTrue(a, SolverCore.isPrivateAddress(ip(a)))
+        for (a in listOf("1.1.1.1", "8.8.8.8", "172.32.0.1", "2606:4700::1111"))
+            assertFalse(a, SolverCore.isPrivateAddress(ip(a)))
+    }
+
     @Test fun tellsAChallengeFromASolvedPage() {
         assertEquals(SolverCore.Page.CHALLENGE, SolverCore.classify("Just a moment...", "Checking if the site connection is secure", false))
         assertEquals(SolverCore.Page.CHALLENGE, SolverCore.classify("example.org", "", true))

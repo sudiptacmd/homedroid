@@ -89,11 +89,23 @@ class Solver(private val ctx: Context, private val cfg: Config) {
             note("Refused a request: ${parsed.error}")
             return Response.json(SolverCore.error(parsed.error ?: "Bad request", start, System.currentTimeMillis()), 500)
         }
+        // A name that points at this phone or the home network is refused too. Redirects are only checked by their
+        // address (the browser does its own lookups), so this covers the address Prowlarr asked for.
+        if (resolvesToPrivate(hostOf(job.url))) {
+            note("Refused ${hostOf(job.url)}: it points at this phone or your home network")
+            return Response.json(SolverCore.error("Addresses on this phone or your home network are not allowed", start, System.currentTimeMillis()), 500)
+        }
         note("${job.method} ${hostOf(job.url)} (up to ${job.timeoutMs / 1000}s)")
         val answer = synchronized(one) { solve(job, start) }
         note("${hostOf(job.url)}: " + if (answer.ok) "answered in ${System.currentTimeMillis() - start} ms" else "failed")
         // Prowlarr reads the body of a 500 too, as FlareSolverr itself answers errors with one.
         return Response.json(answer.json, if (answer.ok) 200 else 500)
+    }
+
+    private fun resolvesToPrivate(host: String) = try {
+        InetAddress.getAllByName(host).any(SolverCore::isPrivateAddress)
+    } catch (_: Exception) {
+        false // a name that doesn't resolve fails in the browser
     }
 
     private fun hostOf(url: String) = try { URI(url).host.orEmpty() } catch (_: Exception) { "?" }

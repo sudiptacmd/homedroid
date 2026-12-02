@@ -60,22 +60,41 @@ object SolverCore {
         return null
     }
 
-    /** Names and literal addresses that point at this phone or the local network. */
-    fun isPrivateHost(host: String): Boolean {
-        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return true
-        val v4 = host.split('.').takeIf { it.size == 4 }?.map { it.toIntOrNull() }
-        if (v4 != null && v4.all { it != null && it in 0..255 }) {
-            val (a, b) = v4[0]!! to v4[1]!!
-            return a == 0 || a == 10 || a == 127 || (a == 169 && b == 254) || (a == 172 && b in 16..31) ||
-                (a == 192 && b == 168) || (a == 100 && b in 64..127) || a >= 224
-        }
+    /**
+     * Names and literal addresses that point at this phone or the local network. A browser reads
+     * many spellings of one address (`[::ffff:7f00:1]`, `0x7f.1`, `localhost.`), so anything that is
+     * an address but not plainly a public one is refused.
+     */
+    fun isPrivateHost(rawHost: String): Boolean {
+        val host = rawHost.lowercase().trim('[', ']').trimEnd('.')
+        if (host.isEmpty()) return true
+        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") ||
+            host.endsWith(".lan") || host.endsWith(".home.arpa")) return true
         if (host.contains(':')) { // an IPv6 literal
-            val h = host.substringBefore('%')
-            if (h == "::" || h == "::1") return true
-            if (h.startsWith("::ffff:")) return isPrivateHost(h.removePrefix("::ffff:"))
-            val first = h.substringBefore(':').toIntOrNull(16) ?: return false
-            return (first and 0xfe00) == 0xfc00 || (first and 0xffc0) == 0xfe80
+            if (!host.all { it in '0'..'9' || it in 'a'..'f' || it == ':' || it == '.' || it == '%' }) return true
+            return try { isPrivateAddress(java.net.InetAddress.getByName(host.substringBefore('%'))) } catch (_: Exception) { true }
         }
+        // A name whose last part is a number is an IPv4 address to a browser, in decimal, octal or hex and in short forms.
+        if (Regex("(0x[0-9a-f]*|[0-9]+)").matches(host.substringAfterLast('.'))) {
+            val parts = host.split('.')
+            if (parts.size != 4 || parts.any { it.length > 3 || !it.all(Char::isDigit) || it.toInt() > 255 || (it.length > 1 && it[0] == '0') }) return true
+            return isPrivateAddress(java.net.InetAddress.getByAddress(ByteArray(4) { parts[it].toInt().toByte() }))
+        }
+        return false
+    }
+
+    /** Whether [a] is this phone, the local network or another address that is not a public one. */
+    fun isPrivateAddress(a: java.net.InetAddress): Boolean {
+        if (a.isAnyLocalAddress || a.isLoopbackAddress || a.isLinkLocalAddress || a.isSiteLocalAddress || a.isMulticastAddress) return true
+        val b = a.address.map { it.toInt() and 0xff }
+        if (b.size == 4) return b[0] == 0 || (b[0] == 100 && b[1] in 64..127) || (b[0] == 192 && b[1] == 0 && b[2] == 0) ||
+            (b[0] == 198 && b[1] in 18..19) || b[0] >= 224
+        if (b.size != 16) return true
+        if ((b[0] and 0xfe) == 0xfc) return true // fc00::/7, unique local
+        if (b.take(10).all { it == 0 } && b[10] == 0xff && b[11] == 0xff) return isPrivateAddress(java.net.InetAddress.getByAddress(b.drop(12).map { it.toByte() }.toByteArray()))
+        if (b.take(12).all { it == 0 }) return true // ::, ::1 and IPv4-compatible forms
+        if (b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b) return true // 64:ff9b::/96, NAT64 reaches IPv4
+        if (b[0] == 0x20 && (b[1] == 0x02 || (b[1] == 0x01 && b[2] == 0 && b[3] == 0))) return true // 6to4 and Teredo
         return false
     }
 
