@@ -48,6 +48,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
+import java.util.Locale
 
 /** Button styles, in order of emphasis. */
 enum class ButtonKind { Filled, Tonal, Outlined, Text, Danger, DangerText }
@@ -58,6 +59,22 @@ enum class Haptic { Confirm, Reject, ToggleOn, ToggleOff, Tick }
 
 /** What sits at the end of a list row. */
 enum class Trailing { None, Chevron, External }
+
+/**
+ * Per-app language without AppCompat: a screen is built on a context whose configuration
+ * carries the chosen locale, so every `getString` and layout inflation uses it.
+ * "Follow the phone" returns the base context untouched.
+ */
+object AppLocale {
+    fun wrap(base: Context, pref: String): Context {
+        val tag = LocaleCore.tag(pref) ?: return base
+        val locale = Locale.forLanguageTag(tag)
+        val config = Configuration()
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
+        return base.createConfigurationContext(config)
+    }
+}
 
 /**
  * Homedroid's native design system: Material 3 (Expressive) components built from framework
@@ -196,7 +213,7 @@ class MobileUi(val activity: Activity) {
             clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         }
         activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-        if (Build.VERSION.SDK_INT < 33) snackbar("$label copied", host = host)
+        if (Build.VERSION.SDK_INT < 33) snackbar(activity.getString(R.string.common_copied, label), host = host)
     }
 
     /** Fades and lifts the children of [container] in, one after another. */
@@ -253,7 +270,7 @@ class MobileUi(val activity: Activity) {
     private var bottomInset = 0
 
     /** A compact top bar, scrolling content and optional bottom navigation. */
-    fun page(selected: String? = null, title: String? = null, subtitle: String? = null, back: Boolean = false, maxWidth: Int = 720): LinearLayout {
+    fun page(selected: Class<out Activity>? = null, title: String? = null, subtitle: String? = null, back: Boolean = false, maxWidth: Int = 720): LinearLayout {
         applyWindow()
         activity.window.setBackgroundDrawable(ColorDrawable(p.background))
         val shell = column().apply { setBackgroundColor(p.background) }
@@ -269,7 +286,7 @@ class MobileUi(val activity: Activity) {
         val small: TextView? = title?.let { text(it, TypeStyle.TitleLarge) }
         if (title != null && small != null) {
             val bar = row().apply { minimumHeight = dp(56); setPadding(dp(4), 0, dp(4), 0) }
-            if (back) bar.addView(iconButton(Icon.ChevronRight, "Back") { activity.finish() }.apply { rotation = 180f })
+            if (back) bar.addView(iconButton(Icon.ChevronRight, activity.getString(R.string.common_back)) { activity.finish() }.apply { rotation = 180f })
             else bar.addView(View(activity), LinearLayout.LayoutParams(dp(12), 1))
             small.apply { isAccessibilityHeading = true; setPadding(0, dp(Space.SM), 0, dp(Space.SM)) }
             bar.addView(small, lp(0, -2, 1f, start = 4))
@@ -293,11 +310,11 @@ class MobileUi(val activity: Activity) {
         }
 
         if (selected != null) {
-            val tabs = listOf(Triple("Overview", Icon.Home, MainActivity::class.java), Triple("Apps", Icon.Apps, AppsActivity::class.java),
-                Triple("Settings", Icon.Settings, SettingsActivity::class.java))
+            val tabs = listOf(Triple(activity.getString(R.string.nav_overview), Icon.Home, MainActivity::class.java), Triple(activity.getString(R.string.nav_apps), Icon.Apps, AppsActivity::class.java),
+                Triple(activity.getString(R.string.nav_settings), Icon.Settings, SettingsActivity::class.java))
             val bar = row().apply { setBackgroundColor(p.surfaceContainer); setPadding(dp(8), dp(4), dp(8), dp(4)) }
             for ((name, icon, target) in tabs) {
-                val on = name == selected
+                val on = target == selected
                 val item = column().apply {
                     gravity = Gravity.CENTER_HORIZONTAL; minimumHeight = dp(56)
                     val pill = FrameLayout(activity).apply {
@@ -821,12 +838,12 @@ class MobileUi(val activity: Activity) {
             frame.addView(edit, FrameLayout.LayoutParams(-1, -2))
             var shown = false
             lateinit var eye: FrameLayout
-            eye = iconButton(Icon.Eye, "Show $label".lowercase().replaceFirstChar { it.uppercase() }) {
+            eye = iconButton(Icon.Eye, activity.getString(R.string.common_show_field, label.lowercase())) {
                 shown = !shown
                 val at = edit.selectionEnd
                 edit.transformationMethod = if (shown) null else PasswordTransformationMethod.getInstance()
                 edit.setSelection(at.coerceIn(0, edit.length()))
-                eye.contentDescription = (if (shown) "Hide " else "Show ") + label.lowercase()
+                eye.contentDescription = activity.getString(if (shown) R.string.common_hide_field else R.string.common_show_field, label.lowercase())
                 (eye.getChildAt(0) as IconView).alpha = if (shown) 1f else 0.7f
             }
             frame.addView(eye, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(4) })
@@ -868,7 +885,7 @@ class MobileUi(val activity: Activity) {
             val handleZone = FrameLayout(activity).apply {
                 addView(View(activity).apply { background = shape(p.alpha(p.onSurfaceVariant, 0.4f), Shape.FULL) },
                     FrameLayout.LayoutParams(dp(32), dp(4), Gravity.CENTER))
-                contentDescription = "Close sheet"; isClickable = true; isFocusable = true
+                contentDescription = activity.getString(R.string.common_close_sheet); isClickable = true; isFocusable = true
                 role(this, "android.widget.Button")
                 setOnClickListener { close() }
             }
@@ -941,18 +958,18 @@ class MobileUi(val activity: Activity) {
         }
 
         /** Primary and secondary actions; [primary] returns true to close the sheet. */
-        fun actions(primary: String, kind: ButtonKind = ButtonKind.Filled, secondary: String? = "Cancel", onPrimary: () -> Boolean) {
+        fun actions(primary: String, kind: ButtonKind = ButtonKind.Filled, secondary: String? = activity.getString(R.string.common_cancel), onPrimary: () -> Boolean) {
             val r = row().apply { gravity = Gravity.END }
             if (secondary != null) r.addView(button(secondary, ButtonKind.Text) { close() }, lp(0, -2, 1f, end = Space.SM))
             r.addView(button(primary, kind) {
-                val ok = try { onPrimary() } catch (e: Exception) { this@MobileUi.snackbar(e.message ?: "Something went wrong", host = frame); false }
+                val ok = try { onPrimary() } catch (e: Exception) { this@MobileUi.snackbar(e.message ?: activity.getString(R.string.common_something_wrong), host = frame); false }
                 if (ok) close()
             }, lp(0, -2, 1f))
             inner.addView(r, lp(top = Space.XXL))
         }
 
         /** A single full-width "Done". */
-        fun done(label: String = "Done") {
+        fun done(label: String = activity.getString(R.string.common_done)) {
             inner.addView(button(label, ButtonKind.Tonal) { close() }.apply { }, lp(top = Space.XXL))
         }
 
@@ -1136,11 +1153,17 @@ open class MobileActivity : Activity() {
     protected lateinit var design: MobileUi
     private var appearance = ""
     private var dynamic = true
+    private var language = LocaleCore.SYSTEM
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase, Config(newBase).language))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val cfg = Config(this)
         appearance = cfg.appearance
         dynamic = cfg.dynamicColor
+        language = cfg.language
         setTheme(if (MobileUi.dark(this)) R.style.AppThemeDark else R.style.AppTheme)
         super.onCreate(savedInstanceState)
         design = MobileUi(this)
@@ -1151,7 +1174,7 @@ open class MobileActivity : Activity() {
         super.onResume()
         if (!AppLock.requireUnlock(this)) return
         val cfg = Config(this)
-        if (appearance != cfg.appearance || dynamic != cfg.dynamicColor) { recreate(); return }
+        if (appearance != cfg.appearance || dynamic != cfg.dynamicColor || language != cfg.language) { recreate(); return }
         onResumeUnlocked()
     }
 

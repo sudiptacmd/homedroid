@@ -65,7 +65,7 @@ class AppsActivity : MobileActivity() {
         alpine = Alpine(this, paths)
         cfg = Config(this)
 
-        val page = design.page("Apps", "Apps", " ")
+        val page = design.page(AppsActivity::class.java, getString(R.string.nav_apps), " ")
         subtitle = page.findViewWithTag("subtitle")
         design.topAction(Icon.Refresh, "Check for updates") { checkUpdates() }
         design.topAction(Icon.Logs, "Installation activity") { activitySheet() }

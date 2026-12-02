@@ -1,0 +1,6 @@
+# Screens that must use the string catalogue (one repo-relative path per line).
+# Add a screen here only after every user-facing string in it is translated.
+app/src/main/java/dev/homedroid/MainActivity.kt
+app/src/main/java/dev/homedroid/SettingsActivity.kt
+app/src/main/java/dev/homedroid/MobileUi.kt
+app/src/main/java/dev/homedroid/LockActivity.kt

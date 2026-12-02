@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perguntas frequentes sobre o Homedroid | Servidor doméstico Android</title>
+<meta name="description" content="Requisitos, instalação sem root, painel, acesso remoto, privacidade e serviços do Homedroid para Android.">
+<link rel="canonical" href="https://homedroid.seltiv.com/pt-br/faq/">
+<link rel="alternate" hreflang="en" href="https://homedroid.seltiv.com/faq/">
+<link rel="alternate" hreflang="pt-BR" href="https://homedroid.seltiv.com/pt-br/faq/">
+<link rel="alternate" hreflang="x-default" href="https://homedroid.seltiv.com/faq/">
+<meta name="theme-color" content="#0a100f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Homedroid">
+<meta property="og:title" content="Perguntas frequentes sobre o Homedroid">
+<meta property="og:description" content="Requisitos, instalação, painel e privacidade do servidor doméstico Android Homedroid.">
+<meta property="og:url" content="https://homedroid.seltiv.com/pt-br/faq/">
+<meta property="og:locale" content="pt_BR">
+<link rel="icon" type="image/svg+xml" href="/img/homedroid-mark.svg">
+<link rel="stylesheet" href="/styles.css">
+<script src="/main.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "pt-BR",
+  "mainEntity": [
+    {"@type":"Question","name":"Quais celulares podem rodar o Homedroid?","acceptedAnswer":{"@type":"Answer","text":"O Homedroid precisa do Android 10 ou mais recente. Um celular de 64 bits é recomendado; o Immich e modelos locais de IA precisam de 64 bits."}},
+    {"@type":"Question","name":"Preciso de root ou Termux?","acceptedAnswer":{"@type":"Answer","text":"Não. O Homedroid é um app Android comum, inclui as ferramentas necessárias e usa proot para serviços Linux. Você não precisa de root nem do Termux."}},
+    {"@type":"Question","name":"Que serviços posso rodar?","acceptedAnswer":{"@type":"Answer","text":"O catálogo inclui Jellyfin, armazenamento de arquivos, hospedagem web, ferramentas de rede, automação de mídia e outros serviços. Você instala só o que pretende usar."}},
+    {"@type":"Question","name":"Como abro o painel web?","acceptedAnswer":{"@type":"Answer","text":"Inicie o servidor no app e abra o endereço local mostrado na tela, na porta 8800, em um navegador conectado à mesma rede."}},
+    {"@type":"Question","name":"O Homedroid envia meus dados?","acceptedAnswer":{"@type":"Answer","text":"O Homedroid não tem contas, analytics nem telemetria. Ele só acessa serviços externos para recursos que você configurar e usar."}},
+    {"@type":"Question","name":"Posso acessar o servidor fora de casa?","acceptedAnswer":{"@type":"Answer","text":"Sim. Você pode configurar acesso privado com Tailscale ou publicar serviços usando um Cloudflare Tunnel. Essas conexões são opcionais. O acesso direto ao painel pela rede local usa HTTP sem criptografia. Use-o apenas em uma rede confiável."}},
+    {"@type":"Question","name":"Quanto de memória os serviços usam?","acceptedAnswer":{"@type":"Answer","text":"O consumo varia por serviço e pelo uso. Jellyfin usa cerca de 200–450 MB; Immich pode usar 0,8–1,5 GB. Um celular com 3 GB de RAM atende a serviços leves; para Immich ou IA local, prefira 6 GB ou mais."}},
+    {"@type":"Question","name":"O Homedroid é gratuito?","acceptedAnswer":{"@type":"Answer","text":"Sim. O Homedroid é software livre sob a licença GPL-3.0. Serviços de terceiros, domínios e hardware podem ter custos próprios."}}
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Pular para o conteúdo</a>
+<header class="header">
+<div class="nav wrap">
+<a class="brand" href="/pt-br/" aria-label="Homedroid, início"><img src="/img/homedroid-mark.svg" width="32" height="32" alt="">Homedroid<span class="beta">BETA</span></a>
+<nav aria-label="Principal">
+<a href="/pt-br/">Início</a>
+<a href="/pt-br/#recursos">Recursos</a>
+<details class="nav-language">
+<summary aria-label="Idioma: Português do Brasil">PT-BR <span aria-hidden="true">⌄</span></summary>
+<div class="nav-language-options"><a href="/faq/" lang="en">English</a><a href="/pt-br/faq/" lang="pt-BR" aria-current="page">Português (Brasil)</a></div>
+</details>
+<a class="nav-download" href="/pt-br/#baixar">Baixar o APK <span aria-hidden="true">↗</span></a>
+</nav>
+</div>
+</header>
+<main id="main">
+<article class="wrap article">
+<nav class="breadcrumb" aria-label="Navegação estrutural"><a href="/pt-br/">Homedroid</a><span>/</span>Perguntas frequentes</nav>
+<span class="eyebrow">HOMEDROID / 0.9.6.5 BETA</span>
+<h1>Perguntas frequentes sobre o Homedroid.</h1>
+<p class="lead">Requisitos, instalação, painel local, acesso remoto e privacidade do servidor doméstico no Android.</p>
+<h2>Comece pelo celular que você tem.</h2>
+<details><summary>Quais celulares podem rodar o Homedroid?</summary><p>É necessário Android 10 ou mais recente. Um celular de 64 bits é recomendado; o Immich e modelos locais de llama.cpp precisam de 64 bits. Reserve espaço para os apps e arquivos que instalar.</p></details>
+<details><summary>Preciso de root ou Termux?</summary><p>Não. O Homedroid é um app Android comum. Ele inclui as ferramentas necessárias e usa proot para serviços que precisam do Alpine Linux. Não é necessário root, Termux nem trocar a ROM do celular.</p></details>
+<details><summary>Que serviços posso rodar?</summary><p>O catálogo inclui Jellyfin, armazenamento de arquivos, hospedagem web, ferramentas de rede, automação de mídia e outros serviços. Você instala só o que pretende usar.</p></details>
+<details><summary>Como abro o painel web?</summary><p>Inicie o servidor no app e abra em um navegador o endereço local mostrado na tela. O painel usa a porta 8800 e precisa estar na mesma rede do celular.</p></details>
+<details><summary>O Homedroid envia meus dados?</summary><p>O Homedroid não tem contas, analytics, rastreamento nem telemetria. Serviços externos só são usados para recursos que você configurar, como baixar apps ou modelos, Tailscale ou DNS dinâmico.</p></details>
+<details><summary>Posso acessar o servidor fora de casa?</summary><p>Sim. Configure acesso privado com Tailscale ou publique serviços usando um Cloudflare Tunnel. Você controla quais opções habilitar; não é preciso abrir portas no roteador para usar Tailscale. O acesso direto ao painel pela rede local usa HTTP sem criptografia. Use-o apenas em uma rede confiável.</p></details>
+<details><summary>Quanto de memória os serviços usam?</summary><p>O consumo varia por serviço e pelo uso. Jellyfin usa cerca de 200–450 MB; Immich pode usar 0,8–1,5 GB. Um celular com 3 GB de RAM atende a serviços leves; para Immich ou IA local, prefira 6 GB ou mais.</p></details>
+<details><summary>O Homedroid é gratuito?</summary><p>Sim. O Homedroid e o Homedroid Desktop são software livre sob a licença GPL-3.0. Serviços de terceiros, domínios e hardware podem ter custos próprios.</p></details>
+<aside class="article-cta"><h2>Quer começar agora?</h2><a class="button primary" href="/pt-br/#baixar">Baixar Homedroid</a><a href="/pt-br/">Voltar à página inicial</a><p class="fine">Outros idiomas e páginas localizadas podem ser adicionados por catálogo; o inglês continua disponível no seletor acima.</p></aside>
+</article>
+</main>
+<footer class="wrap"><div class="footer-top"><a class="brand" href="/pt-br/"><img src="/img/homedroid-mark.svg" width="28" height="28" alt="">Homedroid</a><p>Feito por <a href="https://github.com/sudiptacmd">Sudipta Goswami</a>.</p></div><nav aria-label="Rodapé"><a href="/pt-br/">Início</a><a href="/faq/" lang="en">English FAQ</a><a href="https://github.com/sudiptacmd/homedroid">Código-fonte</a></nav><p class="fine">Português (Brasil) · 0.9.6.5-beta</p></footer>
+</body>
+</html>

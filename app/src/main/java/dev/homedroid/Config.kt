@@ -8,6 +8,14 @@ class Config(ctx: Context) {
     /** Tokens and passwords, encrypted with a keystore key (older plaintext values move over on read). */
     private val secrets = SecretStore(prefs)
 
+    /**
+     * App language: [LocaleCore.SYSTEM] follows the phone, [LocaleCore.ENGLISH] and
+     * [LocaleCore.PORTUGUESE_BRAZIL] pin it. Read by [MobileActivity] before the screen is built.
+     */
+    var language: String
+        get() = LocaleCore.normalize(prefs.getString("language", LocaleCore.DEFAULT))
+        set(v) = prefs.edit().putString("language", LocaleCore.normalize(v)).apply()
+
     /** Native phone interface only: system, light, dark or oled (true black for OLED screens). */
     var appearance: String
         get() = prefs.getString("appearance", "system")!!
