@@ -463,6 +463,7 @@ class Domains(
     private fun caddy(args: List<String>): String? = try {
         val pb = ProcessBuilder(listOf(paths.exe("caddy")) + args).directory(paths.home).redirectErrorStream(true)
         pb.environment().putAll(paths.env())
+        pb.environment().putAll(CaddyConfigCore.ENV)
         val p = pb.start()
         val out = StringBuilder()
         val reader = Thread { p.inputStream.bufferedReader().forEachLine { if (out.length < 8192) out.append(it).append('\n') } }.apply { isDaemon = true; start() }

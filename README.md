@@ -30,6 +30,8 @@ mock API data, not hardware benchmarks. Last updated: 1 December 2026.*
 
 ## What’s new
 
+**0.9.6.9 beta** fixes web hosting on Android devices that cannot resolve `localhost`
+when Caddy starts ([#44](https://github.com/sudiptacmd/homedroid/issues/44)).
 **0.9.6.8 beta** adds four community modules: Vaultwarden (password manager), Syncthing (folder
 sync), aria2 (a light torrent client) and a Cloudflare solver for Prowlarr, with their address
 filter and RPC binding hardened.

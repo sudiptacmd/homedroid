@@ -46,7 +46,6 @@ class Paths(ctx: Context) {
             }
         }
         if (!caddyfile.exists()) caddyfile.writeText(CaddyConfigCore.DEFAULT)
-        else CaddyConfigCore.upgradeLegacyDefault(caddyfile.readText())?.let(caddyfile::writeText)
         File(www, "index.html").let { if (!it.exists()) it.writeText(DEFAULT_INDEX) }
         if (!authorizedKeys.exists()) authorizedKeys.writeText("")
     }
