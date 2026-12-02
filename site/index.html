@@ -67,6 +67,7 @@
     "No root Android home server",
     "Jellyfin hardware encoding",
     "USB and SD storage via browser and SFTP",
+    "Peer-to-peer folder sync with Syncthing",
     "Dock mode: five clock faces",
     "MacroPads",
     "Six dashboard layouts and 13 themes",
@@ -399,6 +400,7 @@
 <li><img src="/img/apps/homeassistant.svg" alt="Home Assistant" title="Home Assistant" width="28" height="28" loading="lazy" decoding="async"></li>
 <li><img src="/img/apps/adguard.svg" alt="AdGuard Home" title="AdGuard Home" width="28" height="28" loading="lazy" decoding="async"></li>
 <li><img src="/img/apps/stalwart.svg" alt="Stalwart mail server" title="Stalwart mail server" width="28" height="28" loading="lazy" decoding="async"></li>
+<li><img src="/img/apps/syncthing.svg" alt="Syncthing" title="Syncthing" width="28" height="28" loading="lazy" decoding="async"></li>
 <li><img src="/img/apps/llamacpp.svg" alt="llama.cpp" title="llama.cpp" width="28" height="28" loading="lazy" decoding="async"></li>
 <li><img src="/img/apps/caddy.svg" alt="Caddy" title="Caddy" width="28" height="28" loading="lazy" decoding="async"></li>
 <li><img src="/img/apps/cloudflare.svg" alt="Cloudflare Tunnel" title="Cloudflare Tunnel" width="28" height="28" loading="lazy" decoding="async"></li>
@@ -415,7 +417,7 @@
 <div class="privacy-points">
 <p><strong>Nothing is collected.</strong> Homedroid has no analytics, no tracking, no crash reporting and no account to sign up for. It doesn’t send anything about you, your phone or your files to us or anyone else. There is no “us” server to send it to.</p>
 <p><strong>It only goes online for things you turn on.</strong> Downloading an app or an AI model you picked, your own Cloudflare Tunnel, Tailscale or dynamic DNS, notifications you set up, and checking GitHub for a newer version when the dashboard shows updates. That check is a plain request for the public release list, with no ID attached.</p>
-<p><strong>You can check.</strong> Homedroid is GPL-3.0 software with no third-party libraries in the app. Every connection it makes is in the <a href="https://github.com/sudiptacmd/homedroid">source code</a>. The apps you install keep their own settings: Homedroid turns off the usage reporting of Radarr, Sonarr and Prowlarr for you.</p>
+<p><strong>You can check.</strong> Homedroid is GPL-3.0 software with no third-party libraries in the app. Every connection it makes is in the <a href="https://github.com/sudiptacmd/homedroid">source code</a>. The apps you install keep their own settings: Homedroid turns off the usage reporting of Radarr, Sonarr, Prowlarr and Syncthing for you.</p>
 </div>
 </section>
 <section class="wrap new-band" id="new">
@@ -460,8 +462,8 @@
 <article class="feature">
 <span class="eyebrow">02 / YOUR FILES</span>
 <h3>A NAS for USB drives and SD cards</h3>
-<p>Browse, upload and stream files in the dashboard, or mount storage over SFTP. Choose storage per app; databases stay on internal storage.</p>
-<span class="feature-meta">USB OTG · microSD · SFTP</span>
+<p>Browse, upload and stream files in the dashboard, mount storage over SFTP, or sync folders across your devices with Syncthing. Choose storage per app; databases stay on internal storage.</p>
+<span class="feature-meta">USB OTG · microSD · SFTP · Syncthing</span>
 </article>
 <article class="feature">
 <span class="eyebrow">03 / HOME & NETWORK</span>
@@ -657,6 +659,12 @@
 <td>80–200 MB</td>
 <td><span class="cpu low">low</span></td>
 <td>Spam checks add a little for each message.</td>
+</tr>
+<tr>
+<th scope="row">Syncthing</th>
+<td>40–150 MB</td>
+<td><span class="cpu medium">medium</span></td>
+<td>Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while.</td>
 </tr>
 </tbody>
 </table>

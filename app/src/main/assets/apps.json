@@ -417,5 +417,39 @@
       "file": "/usr/local/share/stalwart.version",
       "target": "1.2.0/2.0.0"
     }
+  },
+  {
+    "id": "syncthing",
+    "name": "Syncthing",
+    "description": "Keeps folders in sync between this phone and your computers and other phones, directly and encrypted, with no cloud account. Add your other devices with this phone's device ID (Actions → Show ID in its web UI); new folders go in Synced folders. Sync on port 22000.",
+    "port": 8384,
+    "size": "≈ 35 MB",
+    "install": "apk add --no-cache syncthing\nmkdir -p /var/lib/syncthing /sync\n# Only on first install, so the user's own settings are kept. The web UI listens on all\n# addresses (it is the only way to manage Syncthing here), so it gets a login. New folders\n# are suggested under /sync, the storage path, and don't copy file permissions (SD cards and\n# USB drives can't keep them). No default folder: you add the folders you want.\n# Anonymous usage reports and crash reports stay off; discovery and relays stay on, as\n# Syncthing needs them to find your other devices.\nif [ ! -e /var/lib/syncthing/config.xml ]; then\n  pw=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 16)\n  ( umask 077; printf '%s' \"$pw\" > /var/lib/syncthing/.initial-password )\n  STNODEFAULTFOLDER=1 syncthing generate --home=/var/lib/syncthing --gui-user=admin --gui-password=\"$pw\" --no-port-probing || exit 1\n  sed -i \\\n    -e 's#<address>127\\.0\\.0\\.1:8384</address>#<address>0.0.0.0:8384</address>#' \\\n    -e 's#<urAccepted>[^<]*</urAccepted>#<urAccepted>-1</urAccepted>#' \\\n    -e 's#<crashReportingEnabled>[^<]*</crashReportingEnabled>#<crashReportingEnabled>false</crashReportingEnabled>#' \\\n    -e 's#<folder id=\"\" label=\"\" path=\"\" #<folder id=\"\" label=\"\" path=\"/sync\" #' \\\n    -e '/<defaults>/,/<\\/defaults>/s#ignorePerms=\"false\"#ignorePerms=\"true\"#' \\\n    /var/lib/syncthing/config.xml\nfi",
+    "uninstall": "apk del syncthing",
+    "data": [
+      "/var/lib/syncthing"
+    ],
+    "run": [
+      "/bin/sh",
+      "-c",
+      "[ -e /var/lib/syncthing/.initial-password ] && echo \"Syncthing login: admin / $(cat /var/lib/syncthing/.initial-password)\"; exec /usr/bin/syncthing serve --home=/var/lib/syncthing --no-browser --no-restart --no-upgrade"
+    ],
+    "env": {
+      "STMONITORED": "1"
+    },
+    "storage": {
+      "path": "/sync",
+      "label": "Synced folders"
+    },
+    "notice": {
+      "pattern": "Syncthing login: admin / (\\S+)",
+      "text": "Web UI login: admin / $1 · show this phone's device ID under Actions → Show ID to pair your other devices"
+    },
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "syncthing"
+      ]
+    }
   }
 ]
