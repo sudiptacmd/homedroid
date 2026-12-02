@@ -76,7 +76,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
         val installed = installed()
         val setup = savedSetup()
         val d = daemon()
-        val ready = installed && listening(MailCore.Ports.HTTP)
+        val ready = installed && listening(MailCore.Ports.HTTP_INTERNAL)
         val phase = when {
             !installed -> "not_installed"
             setup == null -> "needs_setup"
@@ -164,6 +164,24 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
         return Response.json(status())
     }
 
+    /**
+     * Rewrites the settings plan from the saved setup when this version of Homedroid makes a
+     * different one (it moved the web listener behind a login gate, for one), so existing installs
+     * get it without saving the setup again. The launcher applies a changed plan when it starts.
+     */
+    fun refreshPlan() {
+        if (!installed()) return
+        val s = savedSetup() ?: return
+        synchronized(cliLock) {
+            val f = File(setupDir, "plan.ndjson")
+            val plan = MailCore.plan(s)
+            if (f.exists() && f.readText() == plan) return
+            write(f, plan)
+            Jobs.line("Mail: updated the mail server's settings for this version of Homedroid")
+            daemon()?.restart()
+        }
+    }
+
     private fun write(f: File, text: String) {
         f.writeText(text)
         f.setReadable(false, false); f.setReadable(true, true); f.setWritable(true, true)
@@ -176,7 +194,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     } catch (_: Exception) { emptyList() }
 
     private fun domainZone(domain: String): String? {
-        if (!listening(MailCore.Ports.HTTP)) return null
+        if (!listening(MailCore.Ports.HTTP_INTERNAL)) return null
         val ids = jsonLines(cli(listOf("query", "Domain", "--json", "--fields", "name")))
         val id = ids.firstOrNull { it.optString("name") == domain }?.optString("id") ?: return null
         return jsonLines(cli(listOf("get", "Domain", id, "--json"))).firstOrNull()?.optString("dnsZoneFile")
@@ -208,7 +226,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
         val s = savedSetup() ?: return Response.error(409, "Answer the setup questions first")
         val out = mutableListOf<Check>()
         val d = daemon()
-        val running = listening(MailCore.Ports.HTTP)
+        val running = listening(MailCore.Ports.HTTP_INTERNAL)
         out += if (running) Check("server", "server", "Mail server is running", "ok", "Stalwart answers on port ${MailCore.Ports.HTTP}.")
         else Check("server", "server", "Mail server is running", "fail",
             if (d == null) "The server isn't running." else "Stalwart isn't answering yet (${d.state.name.lowercase()}). The first start takes a minute or two.",
@@ -376,11 +394,11 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     private fun cli(args: List<String>): List<String> {
         val pw = adminPassword() ?: throw IllegalStateException("The mail server hasn't finished its first start yet")
         val user = adminUser().orEmpty()
-        if (!listening(MailCore.Ports.HTTP)) throw IllegalStateException("The mail server isn't running")
+        if (!listening(MailCore.Ports.HTTP_INTERNAL)) throw IllegalStateException("The mail server isn't running")
         val out = mutableListOf<String>()
         val script = "exec stalwart-cli --no-color " + args.joinToString(" ", transform = MailCore::shellQuote)
         val rc = synchronized(cliLock) {
-            alpine.run(script, { out += it }, mapOf("STALWART_URL" to "http://127.0.0.1:${MailCore.Ports.HTTP}", "STALWART_USER" to user, "STALWART_PASSWORD" to pw))
+            alpine.run(script, { out += it }, mapOf("STALWART_URL" to "http://127.0.0.1:${MailCore.Ports.HTTP_INTERNAL}", "STALWART_USER" to user, "STALWART_PASSWORD" to pw))
         }
         if (rc != 0) throw IllegalStateException(out.lastOrNull { it.isNotBlank() }?.removePrefix("error: ") ?: "The mail server refused the request")
         return out
@@ -391,7 +409,7 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
     private fun accountRows(): List<JSONObject> = jsonLines(cli(listOf("query", "Account", "--json", "--fields", "name,emailAddress")))
 
     private fun accounts(): Response {
-        if (!listening(MailCore.Ports.HTTP)) return Response.error(409, "The mail server isn't running")
+        if (!listening(MailCore.Ports.HTTP_INTERNAL)) return Response.error(409, "The mail server isn't running")
         val admin = adminUser()
         val rows = accountRows().map {
             JSONObject().put("id", it.optString("id")).put("name", it.optString("name")).put("email", it.optString("emailAddress"))
