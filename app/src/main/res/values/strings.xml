@@ -336,4 +336,6 @@
     <string name="settings_keys_private">That\'s a private key. Paste the public key (.pub) instead.</string>
     <string name="settings_keys_error">Couldn\'t save the SSH keys</string>
     <string name="settings_keys_saved">SSH keys saved</string>
+    <string name="apps_search">Search apps</string>
+    <string name="apps_no_matches">No matching apps</string>
 </resources>
