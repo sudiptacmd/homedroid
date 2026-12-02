@@ -188,8 +188,20 @@ impl Action {
                 if target.starts_with('-') {
                     return Err(invalid("target must not be an option"));
                 }
+                // Opening a web page is harmless; anything else (a file, an .exe, a UNC path,
+                // another URL scheme) is handed to the OS shell and can run a program.
+                if !allow && !is_web_url(target) {
+                    return Err(invalid(
+                        "Only web links can be opened. Enable Allow commands locally to open files or programs.",
+                    ));
+                }
             }
             Self::Launch { path, args } => {
+                if !allow {
+                    return Err(invalid(
+                        "Launching programs is disabled. Enable Allow commands locally.",
+                    ));
+                }
                 safe(path, 4096)?;
                 if args.len() > 128 {
                     return Err(invalid("too many arguments"));
@@ -232,6 +244,20 @@ impl Action {
         };
         Ok(())
     }
+}
+/// An http(s) URL with a host and no whitespace or control characters.
+fn is_web_url(target: &str) -> bool {
+    let lower = target.to_ascii_lowercase();
+    let rest = match lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))
+    {
+        Some(r) => r,
+        None => return false,
+    };
+    !rest.is_empty()
+        && !rest.starts_with('/')
+        && !target.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 pub trait Input {
     fn chord(&mut self, keys: &[Key]) -> io::Result<()>;
@@ -437,6 +463,51 @@ mod doc_tests {
         assert!(a.validate(false).is_err());
         let mut input = None;
         assert!(execute(&a, &mut input, false).is_err());
+    }
+
+    #[test]
+    fn launch_needs_permission() {
+        let a: Action =
+            serde_json::from_str(r#"{"kind":"launch","path":"/usr/bin/true"}"#).unwrap();
+        assert!(a.validate(false).is_err());
+        assert!(a.validate(true).is_ok());
+        let mut input = None;
+        assert!(execute(&a, &mut input, false).is_err());
+        let nested: Action = serde_json::from_str(
+            r#"{"kind":"sequence","steps":[{"kind":"launch","path":"calc.exe"}]}"#,
+        )
+        .unwrap();
+        assert!(nested.validate(false).is_err());
+    }
+
+    #[test]
+    fn open_without_permission_is_web_links_only() {
+        for ok in [
+            "https://example.com",
+            "HTTP://example.com/a?b=c",
+            "https://[::1]:8800/",
+        ] {
+            let a = Action::Open { target: ok.into() };
+            assert!(a.validate(false).is_ok(), "{ok}");
+        }
+        for bad in [
+            "C:\\Windows\\System32\\calc.exe",
+            "\\\\attacker\\share\\x.exe",
+            "/usr/bin/xterm",
+            "file:///etc/passwd",
+            "ms-settings:",
+            "https://",
+            "https:///path",
+            "https://example.com/a b",
+            "javascript:alert(1)",
+        ] {
+            let a = Action::Open { target: bad.into() };
+            assert!(a.validate(false).is_err(), "{bad}");
+        }
+        let local = Action::Open {
+            target: "C:\\notes.txt".into(),
+        };
+        assert!(local.validate(true).is_ok());
     }
 }
 #[cfg(test)]

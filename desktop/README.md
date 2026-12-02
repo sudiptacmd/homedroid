@@ -133,8 +133,9 @@ Start the webcam, then add a **Media Source** (untick *Local File*) or **Browser
 - The phone token is stored 0600, and only a SHA-256 hash is kept on the phone.
 - Traffic to the phone is plain HTTP, like the dashboard. Pair and run on a trusted network or
   over Tailscale.
-- `command` actions are refused unless **Allow commands** is enabled locally; the phone cannot
-  change that. `launch` and `open` run only what the paired phone asks, so pair only your phone.
+- `command` and `launch` actions, and `open` of anything other than an `http(s)` web link, are
+  refused unless **Allow commands** is enabled locally; the phone cannot change that. With it
+  on, they run whatever the paired phone asks, so pair only your phone.
 - Everything from the phone is validated (key names, lengths, sizes, nesting, delays) before use;
   malformed input yields a failed acknowledgement, never a panic.
 
