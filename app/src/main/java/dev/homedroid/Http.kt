@@ -120,6 +120,8 @@ class Http(
     /** With TLS (the cluster port), clients must present a certificate; see [ClusterTls]. */
     private val tls: javax.net.ssl.SSLContext? = null,
     threads: Int = 16,
+    /** The address to listen on; every interface when null. */
+    private val bindAddress: java.net.InetAddress? = null,
     private val handler: (Request) -> Response,
 ) {
     private val pool = ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(32))
@@ -134,7 +136,7 @@ class Http(
         val server = (tls?.serverSocketFactory?.createServerSocket() ?: ServerSocket()).apply {
             reuseAddress = true
             (this as? javax.net.ssl.SSLServerSocket)?.let(ClusterTls::configureServer)
-            bind(InetSocketAddress(port))
+            bind(InetSocketAddress(bindAddress, port))
         }
         socket = server
         Thread({

@@ -17,6 +17,10 @@ const KEYS = {radarr: 'r'.repeat(32), sonarr: 's'.repeat(32), prowlarr: 'p'.repe
 const field = (name, value = '') => ({name, value});
 // Shaped like the real schema endpoints: a list of providers with their default fields.
 const SCHEMAS = {
+  proxy: [
+    {implementation: 'Http', name: '', tags: [], fields: [field('host'), field('port', 8080)]},
+    {implementation: 'FlareSolverr', name: '', tags: [], fields: [field('host', 'http://localhost:8191/'), field('requestTimeout', 60)]},
+  ],
   qbt: cat => [
     {implementation: 'Transmission', name: '', fields: [field('host', 'localhost'), field('port', 9091)]},
     {implementation: 'QBittorrent', name: '', enable: false, protocol: 'torrent', priority: 1, tags: [],
@@ -40,8 +44,23 @@ function arr(app, ver, category, store) {
     if (p === '/system/status') return [200, {version: '1'}];
     if (p === '/downloadclient/schema') return [200, SCHEMAS.qbt(category)];
     if (p === '/applications/schema') return [200, SCHEMAS.apps];
+    if (p === '/indexerproxy/schema') return [200, SCHEMAS.proxy];
+    if (list === '/tag') {
+      store['/tag'] ??= [];
+      if (req.method === 'GET') return [200, store['/tag']];
+      const tag = {id: store['/tag'].length + 7, label: body.label};
+      store['/tag'].push(tag);
+      return [201, tag];
+    }
+    if (list === '/indexer' && req.method === 'GET') return [200, store.indexers ?? []];
+    if (list === '/indexer/bulk' && req.method === 'PUT') {
+      store.bulkCalls = (store.bulkCalls || 0) + 1;
+      store.lastBulk = body;
+      for (const i of store.indexers ?? []) if (body.ids.includes(i.id) && body.applyTags === 'add') i.tags = [...new Set([...(i.tags || []), ...body.tags])];
+      return [202, []];
+    }
     if (p === '/qualityprofile') return [200, [{id: 1, name: 'Any'}, {id: 4, name: 'HD-1080p'}]];
-    if (['/downloadclient', '/rootfolder', '/applications'].includes(list)) {
+    if (['/downloadclient', '/rootfolder', '/applications', '/indexerproxy'].includes(list)) {
       store[list] ??= [];
       if (req.method === 'GET') return [200, store[list]];
       store[list].push({...body, query: p.split('?')[1] || ''});
@@ -240,6 +259,86 @@ test('the aria2 module is set up like the other torrent client', () => {
   }
 });
 
+test('the Cloudflare solver is added to Prowlarr only once it answers', async () => {
+  const none = await run(['link']);
+  assert.equal(none.code, 0, none.out);
+  assert.equal(stores.prowlarr['/indexerproxy']?.length ?? 0, 0, 'not answering: nothing to connect');
+  assert.ok(!fs.existsSync(path.join(root, 'var/lib/prowlarr/.homedroid-linked-flaresolverr')), 'and not recorded as done');
+
+  await serve(8191, req => req.url === '/health' ? [200, {status: 'ok'}] : [404, {}]);
+  const {code, out} = await run(['link']);
+  assert.equal(code, 0, out);
+  const [proxy] = stores.prowlarr['/indexerproxy'];
+  assert.equal(proxy.implementation, 'FlareSolverr');
+  assert.equal(proxy.name, 'FlareSolverr');
+  assert.equal(fieldOf(proxy, 'host'), 'http://127.0.0.1:8191/');
+  assert.equal(fieldOf(proxy, 'requestTimeout'), 60, 'fields the helper does not set keep their defaults');
+  assert.equal(proxy.query, 'forceSave=true');
+  const [tag] = stores.prowlarr['/tag'];
+  assert.equal(tag.label, 'flaresolverr');
+  assert.deepEqual(proxy.tags, [tag.id], 'only indexers with the same tag go through it');
+});
+
+test('a removed FlareSolverr proxy stays removed, and an existing flaresolverr tag is reused', async () => {
+  stores.prowlarr['/indexerproxy'].length = 0;
+  await run(['link']);
+  assert.equal(stores.prowlarr['/indexerproxy'].length, 0);
+
+  fs.rmSync(path.join(root, 'var/lib/prowlarr/.homedroid-linked-flaresolverr'));
+  await run(['link']);
+  assert.equal(stores.prowlarr['/indexerproxy'].length, 1);
+  assert.equal(stores.prowlarr['/tag'].length, 1, 'the tag is not created twice');
+  assert.deepEqual(stores.prowlarr['/indexerproxy'][0].tags, [stores.prowlarr['/tag'][0].id]);
+});
+
+test('every indexer gets the flaresolverr tag once, keeping its other tags, and a removed tag stays removed', async () => {
+  const p = stores.prowlarr, tag = p['/tag'][0].id;
+  p.indexers = [{id: 1, name: 'A', tags: []}, {id: 2, name: 'B', tags: [5]}, {id: 3, name: 'C'}];
+  p.bulkCalls = 0;
+  const {code, out} = await run(['link']);
+  assert.equal(code, 0, out);
+  assert.equal(p.bulkCalls, 1, 'one call for all of them');
+  assert.deepEqual({ids: p.lastBulk.ids, tags: p.lastBulk.tags, applyTags: p.lastBulk.applyTags}, {ids: [1, 2, 3], tags: [tag], applyTags: 'add'});
+  assert.deepEqual(p.indexers.map(i => i.tags), [[tag], [5, tag], [tag]], 'tags the indexer already had are kept');
+
+  await run(['link']);
+  assert.equal(p.bulkCalls, 1, 'nothing more to do on the next pass');
+
+  p.indexers[0].tags = []; // the user takes the tag off indexer 1 ...
+  p.indexers.push({id: 4, name: 'D', tags: []}); // ... and adds a new indexer
+  await run(['link']);
+  assert.equal(p.bulkCalls, 2);
+  assert.deepEqual(p.lastBulk.ids, [4], 'only the new indexer is tagged');
+  assert.deepEqual(p.indexers[0].tags, [], 'a tag the user removed is not put back');
+  assert.match(fs.readFileSync(path.join(root, 'var/lib/prowlarr/.homedroid-tagged-indexers'), 'utf8'), /^1\n2\n3\n4\n$/);
+});
+
+test('the quick tag pass tags a new indexer on its own, and Prowlarr runs it every few seconds', async () => {
+  const p = stores.prowlarr;
+  const calls = p.bulkCalls;
+  p.indexers.push({id: 9, name: 'New', tags: []});
+  const {code, out} = await run(['tag']);
+  assert.equal(code, 0, out);
+  assert.equal(p.bulkCalls, calls + 1);
+  assert.deepEqual(p.lastBulk.ids, [9]);
+  assert.deepEqual(p.indexers.at(-1).tags, [p['/tag'][0].id]);
+  assert.equal(p['/applications']?.length ?? 0, 2, 'the quick pass changes nothing else');
+  assert.match(script, /if \[ "\$app" = prowlarr \]; then \( wait_up "\$app" && while :; do tag_pass; sleep 15; done \) & fi/, 'Prowlarr starts the quick pass');
+  p.indexers.length = 0;
+});
+
+test('indexers are not tagged when the proxy is gone', async () => {
+  const p = stores.prowlarr;
+  const calls = p.bulkCalls;
+  p['/indexerproxy'].length = 0; // the user deleted the proxy
+  p.indexers.push({id: 5, name: 'E', tags: []});
+  await run(['link']);
+  assert.equal(p.bulkCalls, calls);
+  assert.deepEqual(p.indexers.at(-1).tags, []);
+  p['/indexerproxy'].push({name: 'FlareSolverr'}); // put it back for the tests that follow
+  p.indexers.length = 0;
+});
+
 test('a Seerr error is not taken for "already connected"', async () => {
   fs.mkdirSync(path.join(root, 'var/lib/seerr'), {recursive: true});
   fs.writeFileSync(path.join(root, 'var/lib/seerr/settings.json'), JSON.stringify({main: {apiKey: KEYS.seerr}}));
@@ -294,4 +393,19 @@ test('app ports are unique and match the helper', () => {
   for (const [id, port] of [['prowlarr', 9696], ['radarr', 7878], ['sonarr', 8989], ['seerr', 5055], ['aria2', 6800]]) {
     assert.equal(catalog.find(a => a.id === id).port, port);
   }
+});
+
+test('the Cloudflare solver is an in-app module on the port the helper connects Prowlarr to', () => {
+  assert.ok(!catalog.some(a => a.id === 'flaresolverr'), 'no second browser is installed in Alpine');
+  assert.ok(script.includes('FLARE=http://127.0.0.1:8191'));
+  const solverCore = fs.readFileSync('app/src/main/java/dev/homedroid/SolverCore.kt', 'utf8');
+  assert.match(solverCore, /const val PORT = 8191/);
+  const solver = fs.readFileSync('app/src/main/java/dev/homedroid/Solver.kt', 'utf8');
+  assert.match(solver, /bindAddress = InetAddress\.getLoopbackAddress\(\)/, 'it listens on loopback only');
+  assert.match(solver, /cf-connecting-ip/, 'tunnel traffic is refused');
+  const dashboard = fs.readFileSync('app/src/main/java/dev/homedroid/Dashboard.kt', 'utf8');
+  assert.match(dashboard, /put\("id", "solver"\)/);
+  assert.match(dashboard, /if \(name == "solver"\) return Response\.json/, 'the Logs button has something to show');
+  assert.match(solver, /note\("\$\{job\.method\} \$\{hostOf\(job\.url\)\}/, 'every request is logged, not only errors');
+  assert.ok(!catalog.some(a => a.port === 8191), 'no app uses the solver port');
 });

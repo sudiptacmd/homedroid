@@ -170,3 +170,30 @@ test('mock includes Vaultwarden and supports installing, running, notice and log
   assert.equal(logs.status, 200);
   assert.ok(logs.data.lines.some(l => l.includes('vaultwarden')));
 });
+
+test('the Cloudflare solver module can be turned on and off like the other built-in modules', async t => {
+  const f = await fixture(t);
+  const find = async () => (await f.request('modules')).data.core.find(m => m.id === 'solver');
+  const before = await find();
+  assert.ok(before, 'the module is listed');
+  assert.equal(before.kind, 'core');
+  assert.equal(before.port, 0, 'nothing to open: it only listens on the phone');
+  assert.equal(before.enabled, false);
+  assert.equal(before.state, 'stopped');
+  assert.equal((await f.request('modules/solver/enable', 'POST', {})).status, 200);
+  const on = await find();
+  assert.equal(on.enabled, true);
+  assert.equal(on.state, 'running');
+  assert.equal((await f.request('modules/solver/disable', 'POST', {})).status, 200);
+  assert.equal((await find()).state, 'stopped');
+  assert.equal((await f.request('modules/solver/install', 'POST', {})).status, 400, 'a built-in module can only be turned on or off');
+});
+
+test('the Cloudflare solver has its own log for the Logs button', async t => {
+  const f = await fixture(t);
+  assert.deepEqual((await f.request('services/solver/logs')).data.lines, [], 'nothing while it is off');
+  await f.request('modules/solver/enable', 'POST', {});
+  const lines = (await f.request('services/solver/logs')).data.lines;
+  assert.ok(lines.some(l => /Listening on 127\.0\.0\.1:8191/.test(l)));
+  assert.ok(lines.some(l => /answered in \d+ ms/.test(l)));
+});
