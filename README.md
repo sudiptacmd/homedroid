@@ -366,6 +366,16 @@ characters, must differ from the dashboard password, is stored only as a salted 
 dashboard password's attempt limits, and setting or removing it signs viewers out. Scripts cannot
 use it as a bearer token.
 
+### API tokens
+
+Scripts and other programs use **API tokens**, made under **Settings → API tokens**, never the dashboard
+password: send one as `Authorization: Bearer hdt_…`. Each has a name, an expiry (30, 90 or 365 days, or
+never) and a scope: **read** gets exactly what a viewer login gets, with the same redactions; **admin** can
+do what the dashboard can, except manage tokens. The token is shown once and only its SHA-256 hash is
+kept; each can be revoked on its own, and its last use is shown. Only a browser logged in on this phone
+manages tokens. Wrong tokens count toward the same attempt limits as passwords. The dashboard password
+is not accepted as a Bearer token.
+
 ### Direct Share
 
 Open **Files & Data → Direct Share** or go straight to `http://<phone-ip>:8800/share/` on each
@@ -858,7 +868,7 @@ default and appears as available only when the phone reports an emitter; otherwi
 no IR emitter. It uses only Android's `ConsumerIrManager` (the normal `TRANSMIT_IR` permission): no root, and no network
 calls of its own. The dashboard's **IR blaster** page shows the emitter's carrier frequencies, sends a test code and
 shows a Home Assistant snippet. From scripts and Home Assistant, `POST /api/ir/transmit` with
-`Authorization: Bearer <dashboard password>` and either `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}`
+`Authorization: Bearer <API token>` (an admin token from Settings → API tokens) and either `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}`
 (microseconds, alternating on and off, starting with on) or `{"pronto": "0000 006D …"}` (a learned Pronto hex code).
 `GET /api/ir` reports availability and the frequency ranges. Requests are checked strictly (frequency inside the
 emitter's ranges, or 30–60 kHz if it does not report any; 1 to 1024 values of 1 to 1,000,000 microseconds; at most 2 seconds in
