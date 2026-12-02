@@ -13,6 +13,7 @@ class PathsCoreTest {
     @Rule @JvmField val tmp = TemporaryFolder()
 
     @Test fun createsMissingSymlink() {
+        assumeSymlinks()
         val bin = tmp.newFolder("bin")
         val target = tmp.newFile("libtailscaled.so").path
         val link = File(bin, "tailscale")
@@ -24,6 +25,7 @@ class PathsCoreTest {
     }
 
     @Test fun skipsMatchingSymlinkWithoutUnlinking() {
+        assumeSymlinks()
         val bin = tmp.newFolder("bin")
         val target = tmp.newFile("libsshd.so").path
         val link = File(bin, "sshd")
@@ -43,6 +45,7 @@ class PathsCoreTest {
     }
 
     @Test fun replacesChangedTargetAndStaleTempFileAtomically() {
+        assumeSymlinks()
         val bin = tmp.newFolder("bin")
         val oldTarget = tmp.newFile("libold.so").path
         val newTarget = tmp.newFile("libnew.so").path
@@ -58,6 +61,7 @@ class PathsCoreTest {
     }
 
     @Test fun replacesRegularFileAtLinkPath() {
+        assumeSymlinks()
         val bin = tmp.newFolder("bin")
         val target = tmp.newFile("libcaddy.so").path
         val link = File(bin, "caddy")

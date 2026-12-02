@@ -221,7 +221,9 @@ class PipelineRuns(private val dir: File, private val keep: Int = 20, private va
         val f = file(run.getString("id")) ?: return
         val tmp = File(f.path + ".tmp")
         tmp.writeText(run.toString())
-        tmp.renameTo(f)
+        // Replaces the old file in one step; File.renameTo silently fails on Windows when it exists.
+        java.nio.file.Files.move(tmp.toPath(), f.toPath(),
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 
     @Synchronized
