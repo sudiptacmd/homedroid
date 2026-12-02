@@ -69,7 +69,7 @@ object AppLocale {
     fun wrap(base: Context, pref: String): Context {
         val tag = LocaleCore.tag(pref) ?: return base
         val locale = Locale.forLanguageTag(tag)
-        val config = Configuration(base.resources.configuration)
+        val config = Configuration()
         config.setLocale(locale)
         config.setLayoutDirection(locale)
         return base.createConfigurationContext(config)
@@ -270,7 +270,7 @@ class MobileUi(val activity: Activity) {
     private var bottomInset = 0
 
     /** A compact top bar, scrolling content and optional bottom navigation. */
-    fun page(selected: String? = null, title: String? = null, subtitle: String? = null, back: Boolean = false, maxWidth: Int = 720): LinearLayout {
+    fun page(selected: Class<out Activity>? = null, title: String? = null, subtitle: String? = null, back: Boolean = false, maxWidth: Int = 720): LinearLayout {
         applyWindow()
         activity.window.setBackgroundDrawable(ColorDrawable(p.background))
         val shell = column().apply { setBackgroundColor(p.background) }
@@ -314,7 +314,7 @@ class MobileUi(val activity: Activity) {
                 Triple(activity.getString(R.string.nav_settings), Icon.Settings, SettingsActivity::class.java))
             val bar = row().apply { setBackgroundColor(p.surfaceContainer); setPadding(dp(8), dp(4), dp(8), dp(4)) }
             for ((name, icon, target) in tabs) {
-                val on = name == selected
+                val on = target == selected
                 val item = column().apply {
                     gravity = Gravity.CENTER_HORIZONTAL; minimumHeight = dp(56)
                     val pill = FrameLayout(activity).apply {

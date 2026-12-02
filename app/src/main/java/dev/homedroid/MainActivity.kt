@@ -83,7 +83,7 @@ class MainActivity : MobileActivity() {
         super.onCreate(savedInstanceState)
         cfg = Config(this)
         Paths(this).ensure()
-        val page = design.page(getString(R.string.nav_overview), getString(R.string.nav_overview), maxWidth = 1040)
+        val page = design.page(MainActivity::class.java, getString(R.string.nav_overview), maxWidth = 1040)
         page.addView(buildHero())
 
         heat = design.banner(Tone.Warning, Icon.Thermometer, getString(R.string.home_warm_title),

@@ -30,10 +30,49 @@ function catalog(xml) {
   return { strings, plurals };
 }
 
-/** Positional and printf placeholders, in order; %% is a literal percent sign. */
+/** Stable argument positions and conversion types, independent of sentence order. */
 function placeholders(body) {
-  return [...body.replace(/%%/g, "").matchAll(/%(\d+\$)?[-+ 0-9.]*[a-zA-Z]/g)].map((m) => m[1] || "?");
+  const tokens = body.matchAll(/%%|%(?:(\d+)\$)?[-#+ 0,(]*\d*(?:\.\d+)?([tT][a-zA-Z]|[a-zA-Z])/g);
+  const signature = [];
+  for (const [token, position, conversion] of tokens) {
+    if (token === "%%") continue;
+    assert.ok(position, `format token ${token} needs an argument position`);
+    signature.push(`${position}:${conversion}`);
+  }
+  return signature.sort();
 }
+
+function assertPluralCatalog(source, translation, locale) {
+  const categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+  assert.deepEqual([...translation.keys()].sort(), [...source.keys()].sort());
+  for (const [key, forms] of translation) {
+    assert.ok(forms.has("other"), `${key} needs an other form`);
+    const sourceForms = source.get(key);
+    for (const [quantity, body] of forms) {
+      assert.ok(categories.includes(quantity), `${key}.${quantity} is not a plural category for ${locale}`);
+      assert.ok(body.trim().length > 0, `${key}.${quantity} is empty`);
+      assert.deepEqual(placeholders(body), placeholders(sourceForms.get(quantity) ?? sourceForms.get("other")),
+        `${key}.${quantity} changed its placeholders`);
+    }
+  }
+}
+
+test("format guards track argument types and allow reordering", () => {
+  assert.deepEqual(placeholders("%2$d de %1$s %%"), placeholders("%1$s (%2$d%%)"));
+  assert.notDeepEqual(placeholders("%1$d"), placeholders("%1$s"));
+  assert.throws(() => placeholders("%d"), /needs an argument position/);
+});
+
+test("plural guards allow locale-specific forms and require a fallback", () => {
+  const en = catalog('<plurals name="count"><item quantity="one">%1$d item</item><item quantity="other">%1$d items</item></plurals>').plurals;
+  const pl = catalog('<plurals name="count"><item quantity="few">%1$d rzeczy</item><item quantity="other">%1$d rzeczy</item></plurals>').plurals;
+  assert.doesNotThrow(() => assertPluralCatalog(en, pl, "pl"));
+  assert.throws(() => assertPluralCatalog(en, pl, "en"), /not a plural category/);
+  pl.get("count").set("few", "%1$s rzeczy");
+  assert.throws(() => assertPluralCatalog(en, pl, "pl"), /changed its placeholders/);
+  pl.get("count").delete("other");
+  assert.throws(() => assertPluralCatalog(en, pl, "pl"), /needs an other form/);
+});
 
 test("Portuguese translates every English string", () => {
   const en = catalog(read(EN)).strings;
@@ -48,15 +87,15 @@ test("Portuguese translates every English string", () => {
   }
 });
 
-test("Portuguese plurals match the English quantities", () => {
-  const en = catalog(read(EN)).plurals;
-  const pt = catalog(read(PT)).plurals;
-  assert.deepEqual([...pt.keys()].sort(), [...en.keys()].sort());
-  for (const [key, items] of en) {
-    assert.deepEqual([...pt.get(key).keys()].sort(), [...items.keys()].sort(), `${key} quantities differ`);
-    for (const [quantity, body] of items) {
-      assert.deepEqual(placeholders(pt.get(key).get(quantity)), placeholders(body), `${key}.${quantity} placeholders differ`);
-    }
+test("Portuguese plurals preserve arguments in the forms the locale uses", () => {
+  assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(PT)).plurals, "pt-BR");
+});
+
+test("navigation uses the target activity as the selected tab identity", () => {
+  const sourceDir = path.join(root, "app/src/main/java/dev/homedroid");
+  assert.match(read(path.join(sourceDir, "MobileUi.kt")), /val on = target == selected/);
+  for (const activity of ["MainActivity", "AppsActivity", "SettingsActivity"]) {
+    assert.ok(read(path.join(sourceDir, `${activity}.kt`)).includes(`design.page(${activity}::class.java,`));
   }
 });
 
