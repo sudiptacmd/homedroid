@@ -140,6 +140,8 @@ jobs:
     permissions:
       contents: write
       actions: write # start the Website and Release docs workflows after the upload
+      id-token: write # sign the build provenance (Sigstore, no key to keep)
+      attestations: write
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
@@ -150,6 +152,18 @@ jobs:
           path: assets
           pattern: desktop-*
           merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd assets
+          sha256sum homedroid-desktop-* > SHA256SUMS-desktop.txt
+          cat SHA256SUMS-desktop.txt
+
+      # Signed build provenance for each archive: `gh attestation verify <file> --repo <owner>/<repo>`
+      # shows it was built by this workflow, from this repository, at this tag.
+      - uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
+        with:
+          subject-path: assets/homedroid-desktop-*
 
       # The Release workflow creates the GitHub release for the tag; wait up to ~90 minutes for it (it compiles the native binaries first).
       - name: Wait for the release
