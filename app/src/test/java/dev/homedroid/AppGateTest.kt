@@ -24,6 +24,12 @@ class AppGateTest {
     private lateinit var gate: AppGate
     private val seen = CopyOnWriteArrayList<String>() // request heads (and bodies) the app got
     private var blocked = false
+    // The gate's port also answers TLS with these, as on the phone; every test below also shows
+    // that plain HTTP still works on it.
+    private val authority = TlsCore.newAuthority("Gate test", System.currentTimeMillis())
+    private val serverKey = TlsCore.newKeyPair()
+    private val serverCert = TlsCore.parse(TlsCore.issueServer(serverKey.public, authority.intermediate, authority.key,
+        listOf("127.0.0.1", "localhost"), System.currentTimeMillis()))
 
     @Before fun setUp() {
         app = ServerSocket(0, 50, InetAddress.getByName(GateAuthCore.APP_HOST))
@@ -37,7 +43,8 @@ class AppGateTest {
             session = { it.cookie("homedroid_session") == "good" },
             login = { _, pw -> if (pw == "right") Result.success("homedroid_session=good; Path=/; HttpOnly; SameSite=Strict") else Result.failure(Exception("Incorrect password")) },
             allowed = { !blocked },
-            bindAddress = InetAddress.getLoopbackAddress())
+            bindAddress = InetAddress.getLoopbackAddress(),
+            tls = TlsCore.sslContext(TlsCore.ServerKeys(arrayOf(serverCert, authority.intermediate), serverKey.private)))
         gate.start()
     }
 
@@ -306,6 +313,32 @@ class AppGateTest {
             }
         }
         try { assertEquals(302, get("/", "Accept: text/html\r\n").status) } finally { open.forEach { it.close() } }
+    }
+
+    /** The same port over HTTPS, trusting only the root, with the host name checked as a browser does. */
+    private fun sendTls(raw: String): Reply {
+        val trust = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType()).apply { load(null); setCertificateEntry("root", authority.root) }
+        val ctx = javax.net.ssl.SSLContext.getInstance("TLS").apply {
+            init(null, javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm()).apply { init(trust) }.trustManagers, null)
+        }
+        return (ctx.socketFactory.createSocket(InetAddress.getLoopbackAddress(), gate.localPort) as javax.net.ssl.SSLSocket).use { s ->
+            s.sslParameters = s.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+            s.soTimeout = 5000
+            s.outputStream.write(raw.toByteArray()); s.outputStream.flush()
+            val text = s.inputStream.readBytes().toString(Charsets.UTF_8)
+            Reply(text.substringAfter(' ').take(3).toInt(), text.substringBefore("\r\n\r\n"), text.substringAfter("\r\n\r\n"))
+        }
+    }
+
+    @Test fun thePortAlsoAnswersHttpsWithTheDashboardCertificate() {
+        val login = sendTls("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: text/html\r\n\r\n")
+        assertEquals(302, login.status)
+        assertTrue(login.headers.contains("Location: /__homedroid/login?next=%2F"))
+        val r = sendTls("GET /rest/system HTTP/1.1\r\nHost: 127.0.0.1\r\nCookie: homedroid_session=good\r\n\r\n")
+        assertEquals(200, r.status)
+        assertTrue(r.body, r.body.startsWith("app saw: GET /rest/system HTTP/1.1"))
+        assertFalse("the session stays with Homedroid over HTTPS too", seen.last().contains("homedroid_session"))
+        assertEquals("plain HTTP still works on the same port", 302, get("/", "Accept: text/html\r\n").status)
     }
 
     @Test fun aStoppedAppAndTheFirewall() {

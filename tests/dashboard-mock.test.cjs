@@ -907,6 +907,22 @@ test('the dashboard explains HTTPS in Settings, with install steps for each syst
   assert.match(html, /\$\{h\.secure \|\| h\.httpsOnly \? '' : 'disabled'\}/, 'HTTPS only can only be switched on from an HTTPS page');
 });
 
+test('Open links use https:// only for apps whose port answers it, and only when the page itself is HTTPS', async t => {
+  const f = await fixture(t);
+  const apps = (await f.request('modules')).data.apps;
+  assert.equal(apps.find(a => a.id === 'syncthing').https, true, 'behind a login gate that also speaks TLS');
+  assert.equal(apps.find(a => a.id === 'jellyfin').https, false, 'plain HTTP only');
+  // appUrl as the dashboard defines it, run with a stand-in location.
+  const html = require('node:fs').readFileSync('app/src/main/assets/dashboard.html', 'utf8');
+  const src = /const appUrl = \(port, https = false\) => \{[^\n]*\};/.exec(html)[0];
+  const make = protocol => new Function('location', 'node', 'hostFor', src + '; return appUrl;')({protocol}, null, () => '192.168.1.82');
+  assert.equal(make('https:')(8384, true), 'https://192.168.1.82:8384');
+  assert.equal(make('https:')(8096, false), 'http://192.168.1.82:8096', 'the cause of ERR_SSL_PROTOCOL_ERROR: https:// to a plain port');
+  assert.equal(make('http:')(8384, true), 'http://192.168.1.82:8384');
+  assert.match(html, /href="\$\{appUrl\(x\.port, x\.https\)\}"/);
+  assert.match(html, /href="\$\{appUrl\(o\.port, o\.https\)\}"/);
+});
+
 test('the Cloudflare solver module can be turned on and off like the other built-in modules', async t => {
   const f = await fixture(t);
   const find = async () => (await f.request('modules')).data.core.find(m => m.id === 'solver');

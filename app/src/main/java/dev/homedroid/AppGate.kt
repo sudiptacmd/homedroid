@@ -195,9 +195,11 @@ class AppGate(
     private val allowed: (Request) -> Boolean = { true },
     private val enforce: () -> Boolean = { true },
     bindAddress: InetAddress? = null,
+    /** The dashboard's HTTPS certificate: the port then answers https:// too (see [Http.sniffTls]). */
+    tls: javax.net.ssl.SSLContext? = null,
 ) {
     // Its own pool: long polls and WebSockets each hold a thread, and never the dashboard's.
-    private val http = Http(port, threads = 128, bindAddress = bindAddress, handler = ::handle)
+    private val http = Http(port, threads = 128, bindAddress = bindAddress, sniffTls = tls, handler = ::handle)
     private val leases = Executors.newSingleThreadScheduledExecutor { Thread(it, "gate-$port").apply { isDaemon = true } }
     val localPort get() = http.localPort
 

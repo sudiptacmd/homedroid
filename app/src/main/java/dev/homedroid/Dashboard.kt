@@ -131,7 +131,7 @@ class Dashboard(private val ctx: Context) {
                 val check = gateAuths.getOrPut(app.id) { GateAuth(spec.auth, { alpineFile(spec.authFile) }, spec.internalPort) }
                 val gate = AppGate(app.name, app.port, spec.internalPort, check, spec.rewriteHost, COOKIE,
                     session = { r -> synchronized(auth) { auth.session(r.cookie(COOKIE)) } },
-                    login = ::gateLogin, allowed = firewall::allows, enforce = { app.id !in cfg.gateOff })
+                    login = ::gateLogin, allowed = firewall::allows, enforce = { app.id !in cfg.gateOff }, tls = https?.ssl)
                 try {
                     gate.start()
                     gates[app.id] = gate
@@ -676,6 +676,8 @@ class Dashboard(private val ctx: Context) {
                 .put("name", a.name)
                 .put("description", a.description)
                 .put("port", a.port)
+                // Its port also answers https:// (behind a login gate with the dashboard's certificate).
+                .put("https", a.gate != null && https != null)
                 .put("openable", a.openable)
                 .put("hasConnection", installed && a.connection != null)
                 .put("size", a.size)
