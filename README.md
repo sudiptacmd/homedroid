@@ -138,6 +138,7 @@ use a trusted network or an encrypted tunnel.
 | Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
 | AdGuard Home | DNS filtering, blocklists and query logs | UI 3000, DNS 1053 |
 | Network tools | Discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, speed tests | 8800 |
+| Anime | Shinokai search and video player for TV, phones and browsers | 8097 |
 | Wake on LAN | Magic packets for saved computers | 8800 |
 | Cluster | Paired phones, service management and file/app moves over mutual TLS | 8801 |
 | MCP server | Assistant tools, separate token, off by default | 8800, `/mcp` |
@@ -149,11 +150,11 @@ use a trusted network or an encrypted tunnel.
 
 ### Anime service and WatchPage
 
-Jellyfin is installed and started by default on the first Homedroid server initialization. It
-creates an `Anime` library alongside `Movies` and `Shows`, so anime can be watched from a TV,
-phone, browser, or an official Jellyfin client. The [Jellyfin adapter](docs/integrations/jellyfinService_homedroid.js)
-is optional and is only needed for a separate JavaScript `WatchPage`; the server itself does not
-need a separate anime player or plugin.
+The `Anime` module is installed and started by default on the first Homedroid server initialization.
+It serves a search and player page backed by Shinokai on port 8097, so anime can be watched from
+a TV, phone or browser on the same network. The [Jellyfin adapter](docs/integrations/jellyfinService_homedroid.js)
+remains available only for a separate JavaScript `WatchPage`; it is not the source of the anime
+videos in this module.
 
 Nothing you turn off needs to keep running. A foreground service supervises enabled processes,
 restarts failures with backoff, and keeps logs. Start-on-boot is optional.
@@ -177,6 +178,7 @@ each module card, and the phone app on each app.
 | Wake on LAN | under 1 MB | low | Runs only while sending a wake-up packet. |
 | Wi-Fi repeater | 10–30 MB | medium | Grows with the traffic of the devices on its network. |
 | Network tools | about 5 MB | low | Scans and speed tests run only when you start them. |
+| Anime | under 5 MB | low | The page is light; video traffic and decoding happen in the watching device. |
 | Jellyfin | 200–450 MB | high | Light when your devices play files as they are. Converting video decodes it in software and can use every core. |
 | qBittorrent | 40–150 MB | medium | Grows with the number of active torrents. Checking a finished download is busy for a moment. |
 | aria2 | 10–30 MB | low | Grows with the number of active torrents; no web page of its own to keep in memory. |

@@ -458,6 +458,7 @@ class ServerService : Service() {
             throw java.io.IOException("${app.name} isn't available for this phone's CPU ($arch)")
         }
         alpine.ensure(Jobs::line)
+        app.assetBundle?.let { copyAssetBundle(it, File(alpine.root, "var/lib/${app.id}")) }
         for ((key, ref) in app.images) {
             val dir = apps.imageDir(app, key)
             if (Oci.isUpToDate(dir, ref)) {
@@ -470,6 +471,21 @@ class ServerService : Service() {
         val rc = alpine.run(app.install, Jobs::line)
         if (rc == 0) apps.markInstalled(app, true)
         return if (rc == 0) null else "install script exited with $rc"
+    }
+
+    /** Copies a bundled web app from Android assets into Alpine before its install script runs. */
+    private fun copyAssetBundle(assetPath: String, destination: File) {
+        fun copy(path: String, out: File) {
+            val children = assets.list(path).orEmpty()
+            if (children.isEmpty()) {
+                out.parentFile?.mkdirs()
+                assets.open(path).use { input -> out.outputStream().use { input.copyTo(it) } }
+                return
+            }
+            out.mkdirs()
+            for (child in children) copy("$path/$child", File(out, child))
+        }
+        copy(assetPath.trim('/'), destination)
     }
 
     private fun restartNow() = worker.submit { shutdown(); launch() }.get()

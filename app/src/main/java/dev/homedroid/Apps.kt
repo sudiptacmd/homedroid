@@ -68,6 +68,8 @@ class AppDef(
     val openable: Boolean = true,
     /** Install and start this catalog app once when the server is first initialized. */
     val defaultInstall: Boolean = false,
+    /** Optional directory under Android assets copied into the Alpine app data directory. */
+    val assetBundle: String? = null,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -161,6 +163,7 @@ class Apps(ctx: Context, private val paths: Paths) {
                     update = updateSpec(o.optJSONObject("update"), images),
                     openable = o.optBoolean("openable", true),
                     defaultInstall = o.optBoolean("default", false),
+                    assetBundle = o.optString("bundle").ifEmpty { null },
                 )
             }
         }

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Homedroid Anime</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#101318;color:#f4f6f8}
+    *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#151b26,#0d1015);min-height:100vh}
+    main{max-width:1100px;margin:auto;padding:24px 16px 48px}h1{margin:0 0 6px;font-size:clamp(26px,5vw,42px)}
+    .muted{color:#9ca8b8}.search{display:flex;gap:10px;margin:22px 0}.search input{flex:1;min-width:0;padding:13px 15px;border:1px solid #3a4657;border-radius:10px;background:#1b2330;color:#fff;font-size:16px}
+    button{border:0;border-radius:10px;background:#4d8dff;color:#fff;font-weight:700;padding:12px 16px;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+    .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,360px);gap:16px}@media(max-width:760px){.layout{grid-template-columns:1fr}}
+    .card{background:#171e29;border:1px solid #2c3747;border-radius:14px;padding:16px}.results,.episodes{display:grid;gap:10px}.anime{display:flex;gap:12px;align-items:center}.anime button{margin-left:auto}.episode{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid #303b4c;border-radius:10px;background:#1b2330}.episode span{flex:1}.episode button{padding:8px 11px}
+    video{display:block;width:100%;max-height:62vh;background:#000;border-radius:12px;margin-top:18px}.status{min-height:24px;color:#ffcf66}.empty{padding:28px 8px;color:#9ca8b8;text-align:center}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Homedroid Anime</h1>
+  <div class="muted">Catálogo Shinokai · assista no celular, TV ou navegador</div>
+  <form class="search" id="searchForm"><input id="search" autocomplete="off" placeholder="Digite o nome do anime" required><button>Buscar</button></form>
+  <div class="status" id="status"></div>
+  <section class="layout">
+    <div class="card"><h2>Resultados</h2><div class="results" id="results"><div class="empty">Faça uma busca para começar.</div></div><video id="player" controls playsinline hidden></video></div>
+    <aside class="card"><h2>Episódios</h2><div class="episodes" id="episodes"><div class="empty">Escolha um anime.</div></div></aside>
+  </section>
+</main>
+<script src="anime.js"></script>
+</body>
+</html>

@@ -1,12 +1,12 @@
-# Anime no Homedroid + Jellyfin
+# Anime no Homedroid + Shinokai
 
-O Homedroid instala e inicia o Jellyfin por padrão na primeira execução do servidor. Ele cria as bibliotecas `Movies`, `Shows` e `Anime`. O Jellyfin permite assistir na TV, no celular, no navegador e nos aplicativos oficiais.
+O Homedroid instala e inicia o módulo `Anime` por padrão na primeira execução do servidor. Ele serve uma página de busca e reprodução usando a API Shinokai. O módulo fica na porta `8097` e pode ser aberto na TV, no celular ou no navegador usando o IP do telefone.
 
-Não é necessário instalar um plugin de player separado. Coloque os arquivos em `Media/Anime` e conclua a configuração inicial do usuário no Jellyfin.
+Não é necessário baixar os vídeos para o telefone. A página recebe o link do vídeo pela API e o reproduz diretamente no player do navegador.
 
 ## Arquivo
 
-Se você também usa um `WatchPage.jsx` separado, use `jellyfinService_homedroid.js` no lugar do `shinokaiService_modificado.js`.
+O arquivo `docs/integrations/jellyfinService_homedroid.js` é opcional e serve somente para um `WatchPage.jsx` externo. O módulo padrão usa diretamente a camada Shinokai incluída em `app/src/main/assets/anime/anime.js`.
 
 ## Configuração
 
@@ -40,7 +40,7 @@ configurarJellyfin({
 })
 ```
 
-O módulo exporta as mesmas três funções principais do script anterior. A busca procura itens do tipo `Series` na biblioteca `Anime` ou em outra biblioteca de séries do Jellyfin.
+O módulo busca o anime, lista os episódios e chama o endpoint de reprodução, sem passar pelo Jellyfin.
 
 ## Observação
 
