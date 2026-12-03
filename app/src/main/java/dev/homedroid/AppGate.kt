@@ -177,8 +177,10 @@ class AppGate(
     /** The dashboard firewall: a gate login gives a dashboard session, so its rules apply here too. */
     private val allowed: (Request) -> Boolean = { true },
     bindAddress: InetAddress? = null,
+    /** The dashboard's HTTPS certificate: the port then answers https:// too (see [Http.sniffTls]). */
+    tls: javax.net.ssl.SSLContext? = null,
 ) {
-    private val http = Http(port, threads = 24, bindAddress = bindAddress, handler = ::handle)
+    private val http = Http(port, threads = 24, bindAddress = bindAddress, sniffTls = tls, handler = ::handle)
     val localPort get() = http.localPort
 
     fun start() = http.start()
@@ -214,7 +216,7 @@ class AppGate(
     private fun proxy(r: Request, input: InputStream, out: OutputStream) {
         val upstream = Socket()
         try {
-            upstream.connect(InetSocketAddress(InetAddress.getLoopbackAddress(), internalPort), 3000)
+            upstream.connect(InetSocketAddress(NetworkCore.LOOPBACK_V4, internalPort), 3000)
         } catch (_: IOException) {
             upstream.close()
             val msg = "$name isn't running. Start it from the Homedroid dashboard (Modules)."

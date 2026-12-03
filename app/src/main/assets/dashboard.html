@@ -3127,7 +3127,8 @@ const apiBase = () => node ? `/api/nodes/${encodeURIComponent(node)}/` : '/api/'
 /** Where the managed phone's own apps are reached from this browser. */
 // The in-app panel is opened as localhost so its cookies stay out of modules, which are linked on 127.0.0.1.
 function hostFor() { return (node && cluster?.members.find(m => m.id === node)?.address) || (location.hostname === 'localhost' ? '127.0.0.1' : location.hostname); }
-const appUrl = port => { const h = hostFor(); return `${location.protocol === 'https:' && !node ? 'https' : 'http'}://${h.includes(':') ? `[${h}]` : h}:${port}`; };
+// https:// only for ports that answer it (apps behind a login gate, "https" in /api/modules); others are plain HTTP.
+const appUrl = (port, https = false) => { const h = hostFor(); return `${location.protocol === 'https:' && !node && https ? 'https' : 'http'}://${h.includes(':') ? `[${h}]` : h}:${port}`; };
 function ago(sec) {
   if (sec < 3600) return Math.max(1, Math.floor(sec / 60)) + ' min';
   if (sec < 86400) return Math.floor(sec / 3600) + ' h ' + Math.floor(sec % 3600 / 60) + ' min';
@@ -5052,7 +5053,7 @@ function modCard(x) {
       ${x.id === 'battery' ? `<a class="btn sm" lang="${locale}" href="#battery">${icon('battery')}${esc(x.enabled ? localized.open : localized.setUp)}</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
-      ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
+      ${openable ? `<a class="btn sm" href="${appUrl(x.port, x.https)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
       ${x.hasLoginNotice ? `<button class="btn sm" lang="${locale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
@@ -7453,7 +7454,7 @@ function paintServices(el, d) {
   m.core.forEach(x => owner[{ssh: 'sshd', web: 'caddy', tunnel: 'cloudflared', tailscale: 'tailscaled'}[x.id]] = {name: x.name, port: x.id === 'web' ? x.port : 0});
   m.apps.forEach(x => (x.services || [x.id]).forEach((svc, i, all) => {
     const locked = !!x.loginSetup?.pending;
-    owner[svc] = {name: all.length > 1 ? `${x.name} · ${svc.slice(x.id.length + 1)}` : x.name, port: i === all.length - 1 && x.openable !== false && !locked ? x.port : 0};
+    owner[svc] = {name: all.length > 1 ? `${x.name} · ${svc.slice(x.id.length + 1)}` : x.name, port: i === all.length - 1 && x.openable !== false && !locked ? x.port : 0, https: x.https};
   }));
   deploys.forEach(x => owner['deploy-' + x.id] = {name: x.name, port: x.port});
   owner['ai-llama'] = {name: 'AI · model on this phone', port: 0};
@@ -7464,7 +7465,7 @@ function paintServices(el, d) {
       <div class="grow"><div class="name ellipsis" translate="no">${esc(o.name)}</div>
         <div class="hint">${esc(v.state)}${v.restarts ? ` · ${v.restarts} restart${v.restarts > 1 ? 's' : ''}` : ''}</div></div>
       <div class="acts">
-        ${o.port && v.state === 'running' ? `<a class="btn ghost sm icon" href="${appUrl(o.port)}" target="_blank" rel="noopener" title="Open :${o.port}" aria-label="Open">${icon('external')}</a>` : ''}
+        ${o.port && v.state === 'running' ? `<a class="btn ghost sm icon" href="${appUrl(o.port, o.https)}" target="_blank" rel="noopener" title="Open :${o.port}" aria-label="Open">${icon('external')}</a>` : ''}
         <button class="btn ghost sm icon" data-act="logs" data-svc="${esc(v.name)}" data-name="${esc(o.name)}" title="Logs" aria-label="Logs">${icon('logs')}</button>
         <button class="btn ghost sm icon" data-act="restartSvc" data-svc="${esc(v.name)}" data-name="${esc(o.name)}" title="Restart" aria-label="Restart">${icon('restart')}</button>
       </div></div>`;
