@@ -80,6 +80,9 @@ object Services {
                 mapOf("TUNNEL_TOKEN" to c.tunnelToken),
             )
         )
+        // llama.cpp is built for Android itself (LlamaRuntime), so it needs no Alpine.
+        Ai.spec(ctx)?.let(::add)
+        val alpine = Alpine(ctx, p)
         if (c.tailscaleEnabled) add(Tailscale(p, c).spec())
         // DNS Proxy (dnsproxy): runs in Alpine on port 5353, adds ECS, forwards to AdGuard on 1053.
         // Tailscale's TS_LOCAL_PORT_MAP maps 53→5353 so Tailscale DNS queries reach dnsproxy.
@@ -110,7 +113,6 @@ object Services {
         )
         // llama.cpp is built for Android itself (LlamaRuntime), so it needs no Alpine.
         Ai.spec(ctx)?.let(::add)
-        val alpine = Alpine(ctx, p)
         if (alpine.installed) {
             val deploys = Deploys(ctx, p)
             for (d in deploys.all()) deploys.spec(d, alpine)?.let(::add)
