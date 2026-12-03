@@ -560,3 +560,5 @@ under the [GNU General Public License v3.0](LICENSE). Bundled components keep th
 licenses; see [THIRD_PARTY.md](THIRD_PARTY.md). The earlier media walkthrough uses Blender
 Foundation open movies (*Sintel*, *Big Buck Bunny*, *Elephants Dream*, *Tears of Steel*),
 © Blender Foundation, [CC BY](https://creativecommons.org/licenses/by/3.0/).
+#   T r i g g e r   C I   r e b u i l d  
+ 

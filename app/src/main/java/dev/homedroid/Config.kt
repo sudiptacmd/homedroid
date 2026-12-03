@@ -150,6 +150,12 @@ class Config(ctx: Context) {
 
     fun setDisabled(id: String, off: Boolean) = prefs.edit().putBoolean("disabled.$id", off).apply()
 
+    /** Whether AdGuard Home is installed and enabled. */
+    val isAdguardEnabled: Boolean
+        get() = !isDisabled("adguard") && prefs.getBoolean("adguard_enabled", false)
+
+    fun setAdguardEnabled(enabled: Boolean) = prefs.edit().putBoolean("adguard_enabled", enabled).apply()
+
     /** Password for the web dashboard, generated on first use. */
     var dashboardPassword: String
         // An unreadable one is not replaced: no password matches "" until the keystore recovers
