@@ -28,14 +28,14 @@ class AppGateTest {
 
     @Before fun setUp() {
         // Bound like the real apps: IPv4 loopback only, which ::1 never reaches.
-        app = ServerSocket(0, 50, LOOPBACK_V4)
+        app = ServerSocket(0, 50, NetworkCore.LOOPBACK_V4)
         Thread {
             while (!app.isClosed) {
                 val s = try { app.accept() } catch (_: Exception) { break }
                 Thread { serveApp(s) }.apply { isDaemon = true }.start()
             }
         }.apply { isDaemon = true }.start()
-        gate = AppGate("Syncthing", 0, app.localPort, listOf("/.well-known/"), cookieName = "homedroid_session",
+        gate = AppGate("Syncthing", 0, app.localPort, listOf("/.well-known/"), cookieNames = listOf("homedroid_session"),
             session = { it.cookie("homedroid_session") == "good" },
             login = { _, pw -> if (pw == "right") Result.success("homedroid_session=good; Path=/; HttpOnly; SameSite=Strict") else Result.failure(Exception("Incorrect password")) },
             allowed = { !blocked },
@@ -79,7 +79,7 @@ class AppGateTest {
     @Test fun anAppWithItsOwnLoginGetsPagesAndTokenCallsWithoutTheDashboardPassword() {
         gate.stop()
         gate = AppGate("Home Assistant", 0, app.localPort, listOf("/auth/"), appAuth = true, closed = listOf("/api/onboarding"),
-            cookieName = "homedroid_session", session = { false },
+            cookieNames = listOf("homedroid_session"), session = { false },
             login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
         gate.start()
         val page = get("/lovelace/0?external_auth=1", "Accept: text/html,application/xhtml+xml\r\n")

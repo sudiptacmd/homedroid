@@ -96,8 +96,8 @@ class Dashboard(private val ctx: Context) {
             val want = apps.isInstalled(app)
             val have = gates[app.id]
             if (want && have == null) {
-                val gate = AppGate(app.name, app.port, spec.internalPort, spec.open, spec.appAuth, spec.closed, COOKIE,
-                    session = { r -> synchronized(auth) { auth.session(r.cookie(COOKIE)) } },
+                val gate = AppGate(app.name, app.port, spec.internalPort, spec.open, spec.appAuth, spec.closed, AuthSecurity.SESSION_COOKIES,
+                    session = { r -> synchronized(auth) { hasSession(r) } },
                     login = ::gateLogin, allowed = firewall::allows, tls = https?.ssl)
                 try {
                     gate.start()
@@ -119,9 +119,11 @@ class Dashboard(private val ctx: Context) {
         val result = auth.password(r.client) { passwordMatches(password) }
         if (!result.accepted) return Result.failure(IllegalStateException(
             if (result.retrySeconds > 0) "Too many password attempts. Try again in ${result.retrySeconds} seconds." else "Incorrect password"))
-        Result.success("$COOKIE=${auth.newSession()}; Max-Age=${AuthSecurity.SESSION_MS / 1000}; Path=/; HttpOnly; SameSite=Strict" +
-            if (r.secure || AuthSecurity.secureCookie(r.headers)) "; Secure" else "")
+        Result.success(AuthSecurity.sessionCookie(auth.newSession(), r.secure || AuthSecurity.secureCookie(r.headers)))
     }
+
+    /** A valid dashboard session cookie, over either transport (callers hold [auth]'s lock). */
+    private fun hasSession(r: Request) = AuthSecurity.sessionTokens(r::cookie).any(auth::session)
 
     fun stop() {
         if (phoneInstance === this) phoneInstance = null
@@ -226,7 +228,8 @@ class Dashboard(private val ctx: Context) {
             return Response.error(403, "Use the dashboard from its own address")
         }
         if (r.path == "/api/login" && r.method == "POST") return login(r)
-        if (auth.viewerSession(r.cookie(COOKIE)) && !auth.session(r.cookie(COOKIE))) return viewerRoute(r)
+        // A viewer session (and no admin one) may only make the read-only requests ViewerAccessCore allows.
+        if (AuthSecurity.sessionTokens(r::cookie).let { t -> t.any(auth::viewerSession) && t.none(auth::session) }) return viewerRoute(r)
         authorized(r)?.let { return it }
         val seg = r.path.removePrefix("/api/").split('/')
         if (seg[0] == "nodes" && seg.size >= 3) return cluster.proxy(r, seg[1], seg.drop(2)) { sessionValid(r) }
@@ -236,7 +239,7 @@ class Dashboard(private val ctx: Context) {
 
     /** Still logged in: rechecked while a forwarded terminal is open. */
     private fun sessionValid(r: Request) = synchronized(auth) {
-        auth.session(r.cookie(COOKIE)) || AuthSecurity.bearer(r.headers)?.let(::passwordMatches) == true
+        hasSession(r) || AuthSecurity.bearer(r.headers)?.let(::passwordMatches) == true
     }
 
     private fun clusterRoute(r: Request, seg: List<String>): Response {
@@ -326,8 +329,9 @@ class Dashboard(private val ctx: Context) {
         val seg = r.path.removePrefix("/api/").split('/')
         return when {
             r.method == "POST" && seg == listOf("logout") -> {
-                auth.logout(r.cookie(COOKIE))
-                Response.json(JSONObject().put("ok", true), headers = mapOf("Set-Cookie" to "$COOKIE=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict"))
+                AuthSecurity.sessionTokens(r::cookie).forEach(auth::logout)
+                val secure = r.secure || AuthSecurity.secureCookie(r.headers)
+                Response.json(JSONObject().put("ok", true), headers = mapOf("Set-Cookie" to AuthSecurity.sessionCookie("", secure, 0)))
             }
             seg.firstOrNull() == "camera" -> cameraRoute(r, seg.drop(1))
             seg.firstOrNull() == "ai" && seg.getOrNull(1) in setOf("routines", "briefs", "speak") -> routines.handle(r, seg.drop(1))
@@ -437,13 +441,12 @@ class Dashboard(private val ctx: Context) {
         val token = if (role == ViewerAccessCore.VIEWER) auth.newViewerSession() else auth.newSession()
         return Response.json(
             JSONObject().put("ok", true).put("role", role),
-            headers = mapOf("Set-Cookie" to "$COOKIE=$token; Max-Age=${AuthSecurity.SESSION_MS / 1000}; Path=/; HttpOnly; SameSite=Strict" +
-                if (r.secure || AuthSecurity.secureCookie(r.headers)) "; Secure" else ""),
+            headers = mapOf("Set-Cookie" to AuthSecurity.sessionCookie(token, r.secure || AuthSecurity.secureCookie(r.headers))),
         )
     }
 
     private fun authorized(r: Request): Response? = synchronized(auth) {
-        if (auth.session(r.cookie(COOKIE))) return null
+        if (hasSession(r)) return null
         val bearer = AuthSecurity.bearer(r.headers) ?: return Response.error(401, "log in first")
         val result = auth.password(r.client) { passwordMatches(bearer) }
         if (result.accepted) null else authError(result)
@@ -1427,7 +1430,7 @@ class Dashboard(private val ctx: Context) {
             return synchronized(live.auth) {
                 if (phoneInstance !== live) null else {
                     val token = live.auth.newSession()
-                    "$COOKIE=$token; Max-Age=${AuthSecurity.SESSION_MS / 1000}; Path=/; HttpOnly; SameSite=Strict"
+                    AuthSecurity.sessionCookie(token, secure = false) // the phone's own WebView, on http://127.0.0.1
                 }
             }
         }
@@ -1471,7 +1474,6 @@ class Dashboard(private val ctx: Context) {
             }
         }
 
-        private const val COOKIE = "homedroid_session"
         private val VENDOR = setOf("xterm.js", "xterm.css", "addon-fit.js", "JetBrainsMono-Regular.woff2")
 
         private val SECURITY_HEADERS = mapOf(

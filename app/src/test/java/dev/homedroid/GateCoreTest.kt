@@ -74,12 +74,13 @@ class GateCoreTest {
     }
 
     @Test fun theDashboardCookieStaysWithHomedroid() {
-        assertEquals("CSRF-Token-ABC=1; theme=dark", GateCore.stripCookie("homedroid_session=abc; CSRF-Token-ABC=1; theme=dark", "homedroid_session"))
-        assertNull(GateCore.stripCookie("homedroid_session=abc", "homedroid_session"))
-        assertNull(GateCore.stripCookie(null, "homedroid_session"))
+        val names = AuthSecurity.SESSION_COOKIES
+        assertEquals("CSRF-Token-ABC=1; theme=dark", GateCore.stripCookie("__Host-hd_session=s; hd_session=abc; CSRF-Token-ABC=1; homedroid_session=old; theme=dark", names))
+        assertNull(GateCore.stripCookie("hd_session=abc", names))
+        assertNull(GateCore.stripCookie(null, names))
         val head = GateCore.requestHead("POST", "/rest/config?a=%20b", mapOf(
             "host" to "phone:8384", "cookie" to "homedroid_session=abc; agh_session=x", "connection" to "keep-alive",
-            "content-length" to "2", "x-csrf-token-abc" to "t", "transfer-encoding" to "chunked"), 18384, "homedroid_session", "192.168.1.50")
+            "content-length" to "2", "x-csrf-token-abc" to "t", "transfer-encoding" to "chunked"), 18384, listOf("homedroid_session"), "192.168.1.50")
         assertTrue(head, head.startsWith("POST /rest/config?a=%20b HTTP/1.1\r\nHost: 127.0.0.1:18384\r\n"))
         assertTrue(head.contains("cookie: agh_session=x\r\n"))
         assertFalse(head.contains("homedroid_session"))
@@ -89,13 +90,13 @@ class GateCoreTest {
         assertFalse(head.contains("keep-alive"))
         assertFalse(head.contains("transfer-encoding"))
         assertTrue(head.endsWith("\r\n\r\n"))
-        val ws = GateCore.requestHead("GET", "/ws", mapOf("upgrade" to "websocket", "connection" to "keep-alive, Upgrade", "sec-websocket-key" to "k"), 1, "c", "127.0.0.1")
+        val ws = GateCore.requestHead("GET", "/ws", mapOf("upgrade" to "websocket", "connection" to "keep-alive, Upgrade", "sec-websocket-key" to "k"), 1, listOf("c"), "127.0.0.1")
         assertTrue(ws.contains("connection: Upgrade\r\nupgrade: websocket\r\n"))
         assertTrue(ws.contains("sec-websocket-key: k\r\n"))
     }
 
     @Test fun theGateAddsWhoConnectedToXForwardedFor() {
-        fun xff(headers: Map<String, String>, remote: String) = GateCore.requestHead("GET", "/", headers, 1, "c", remote)
+        fun xff(headers: Map<String, String>, remote: String) = GateCore.requestHead("GET", "/", headers, 1, listOf("c"), remote)
             .lines().filter { it.startsWith("x-forwarded-for:") }
         assertEquals("a visitor on the network", listOf("x-forwarded-for: 192.168.1.50"), xff(emptyMap(), "192.168.1.50"))
         assertEquals("behind a NAS's reverse proxy: the visitor, then the NAS",
