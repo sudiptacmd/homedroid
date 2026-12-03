@@ -675,4 +675,7 @@
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <!-- The dashboard login sheet: the HTTPS root certificate to compare (HttpsGateway) -->
+    <string name="home_https_fingerprint">HTTPS 证书指纹（SHA-256）</string>
+    <string name="home_https_fingerprint_body">在信任从控制台下载的证书（设置 → HTTPS）之前，请确认其指纹与此一致。</string>
 </resources>

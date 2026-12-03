@@ -477,6 +477,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       const scope = S.LOBBY_ACTIONS.has(action) && !req.headers['cf-connecting-ip'] ? req.headers.origin : null;
       return send(res, directShare(action, body, scope), 200, S.NO_STORE);
     }
+    // The phone's root certificate (HttpsGateway); the mock's is a fixed sample, not a working CA.
+    if (method === 'GET' && (url.pathname === '/ca.crt' || url.pathname === '/ca.pem')) {
+      const pem = url.pathname === '/ca.pem';
+      return send(res, Buffer.from(pem ? F.HTTPS.pem : F.HTTPS.der, pem ? 'utf8' : 'base64'), 200,
+        {'Content-Type': pem ? 'application/x-pem-file' : 'application/x-x509-ca-cert', 'Content-Disposition': `attachment; filename="homedroid-ca.${pem ? 'pem' : 'crt'}"`});
+    }
     if (!url.pathname.startsWith('/api/')) {
       if (method !== 'GET') fail(404, 'Not found');
       const rel = ['/', '/index.html', '/dashboard.html'].includes(url.pathname) || isTabPath(url.pathname) ? 'dashboard.html' : decodeURIComponent(url.pathname.slice(1));
@@ -550,6 +556,16 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         return send(res, list());
       }
       fail(404, 'No such API tokens endpoint');
+    }
+    if (action === 'https') {
+      // Like Dashboard.httpsRoute; the mock only serves plain HTTP, so "HTTPS only" can't be turned on from it.
+      if (method === 'POST') {
+        if (p !== cluster.self) fail(403, "Change this from the phone's own dashboard");
+        if (b.httpsOnly) fail(409, 'Open the dashboard over HTTPS first (https://…:8843), so you know it works on this device');
+        cluster.httpsOnly = false;
+      }
+      return send(res, {port: 8843, httpsOnly: !!cluster.httpsOnly, secure: false, root: F.HTTPS.root,
+        server: {names: ['127.0.0.1', '192.168.1.42', 'localhost'], notAfter: Date.now() + 380 * 86400000, expired: false}});
     }
     if (action === 'ui/prefs') {
       // Dashboard customization, as the phone stores it. MOCK_NO_PREFS=1 behaves like an older phone without the endpoint.

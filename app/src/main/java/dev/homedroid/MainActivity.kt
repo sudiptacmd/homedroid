@@ -248,6 +248,12 @@ class MainActivity : MobileActivity() {
         row.addView(design.button(getString(R.string.home_copy_password), ButtonKind.Tonal, Icon.Copy) { design.copy(getString(R.string.common_password), cfg.dashboardPassword, sensitive = true, host = s.frame) })
         row.addView(design.button(getString(R.string.common_change), ButtonKind.Text) { s.close(); startActivity(Intent(this, SettingsActivity::class.java)) }, design.lp(-2, -2))
         s.body.addView(row, design.lp(top = Space.LG))
+        // The HTTPS certificate's fingerprint: the trustworthy place to check the one you download.
+        HttpsGateway.rootFingerprint(Paths(this))?.let { fp ->
+            s.body.addView(design.text(getString(R.string.home_https_fingerprint), TypeStyle.TitleSmall), design.lp(top = Space.LG))
+            s.body.addView(design.text(getString(R.string.home_https_fingerprint_body), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XS))
+            s.body.addView(design.text(fp, TypeStyle.BodySmall).apply { typeface = android.graphics.Typeface.MONOSPACE; setTextIsSelectable(true) }, design.lp(top = Space.SM))
+        }
         s.done()
         s.show()
     }
