@@ -409,3 +409,45 @@ test('the Cloudflare solver is an in-app module on the port the helper connects 
   assert.match(solver, /note\("\$\{job\.method\} \$\{hostOf\(job\.url\)\}/, 'every request is logged, not only errors');
   assert.ok(!catalog.some(a => a.port === 8191), 'no app uses the solver port');
 });
+
+test('first-install config.xml leaves AuthenticationMethod as None so first-run setup works', async () => {
+  assert.match(script, /<AuthenticationMethod>None<\/AuthenticationMethod>/);
+  assert.doesNotMatch(script, /<AuthenticationMethod>(Forms|Basic)<\/AuthenticationMethod>/);
+  assert.match(script, /<AuthenticationRequired>Enabled<\/AuthenticationRequired>/);
+
+  // Execute the real install path for radarr, sonarr, and prowlarr with a stubbed apk and
+  // pre-stamped build marker so config.xml generation runs without downloading binaries.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'media-stack-install-'));
+  const binDir = path.join(tmp, 'bin');
+  fs.mkdirSync(binDir, {recursive: true});
+  fs.writeFileSync(
+    path.join(binDir, 'apk'),
+    '#!/bin/sh\nif [ "$1" = "--print-arch" ]; then echo x86_64; fi\nexit 0\n',
+    {mode: 0o755}
+  );
+  try {
+    for (const [id, title, port] of [['prowlarr', 'Prowlarr', 9696], ['radarr', 'Radarr', 7878], ['sonarr', 'Sonarr', 8989]]) {
+      const m = script.match(new RegExp(`^ {2}${id}/x86_64\\)\\s+v=[\\d.]+; echo "\\S+ ([0-9a-f]{64})"`, 'm'));
+      assert.ok(m, `pinned x86_64 build for ${id}`);
+      const optDir = path.join(tmp, 'opt', title);
+      fs.mkdirSync(optDir, {recursive: true});
+      fs.writeFileSync(path.join(optDir, '.homedroid-build'), m[1]);
+      const res = await new Promise(resolve => {
+        const child = spawn('sh', [SCRIPT, 'install', id], {
+          env: {...process.env, MEDIA_STACK_ROOT: tmp, PATH: `${binDir}:${process.env.PATH}`},
+        });
+        let out = '';
+        child.stdout.on('data', d => out += d);
+        child.stderr.on('data', d => out += d);
+        child.on('close', code => resolve({code, out}));
+      });
+      assert.equal(res.code, 0, `${id} install failed: ${res.out}`);
+      const xml = fs.readFileSync(path.join(tmp, 'var/lib', id, 'config.xml'), 'utf8');
+      assert.match(xml, new RegExp(`<Port>${port}</Port>`));
+      assert.match(xml, /<AuthenticationMethod>None<\/AuthenticationMethod>/);
+      assert.match(xml, /<AuthenticationRequired>Enabled<\/AuthenticationRequired>/);
+    }
+  } finally {
+    fs.rmSync(tmp, {recursive: true, force: true});
+  }
+});

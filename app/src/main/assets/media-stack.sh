@@ -76,8 +76,9 @@ install_app() {
     rm -rf "$tmp" "$R/opt/$name.old"
   fi
   mkdir -p "$R/var/lib/$app"
-  # First settings only on first install, so the user's own are kept. Logins use a form; the
-  # app asks for a username and password on the first visit. Updates come with Homedroid.
+  # First settings only on first install, so the user's own are kept. Leave AuthenticationMethod
+  # as None so the app opens its first-run setup dialog to create a username and password instead
+  # of redirecting straight to /login before any user exists. Updates come with Homedroid.
   if [ ! -s "$R/var/lib/$app/config.xml" ]; then
     # It holds the API key: readable by its owner only, and in place only once complete.
     ( umask 077; cat > "$R/var/lib/$app/config.xml.new" ) <<XML
@@ -88,7 +89,7 @@ install_app() {
   <EnableSsl>False</EnableSsl>
   <UrlBase></UrlBase>
   <ApiKey>$(tr -dc a-f0-9 < /dev/urandom 2>/dev/null | head -c 32)</ApiKey>
-  <AuthenticationMethod>Forms</AuthenticationMethod>
+  <AuthenticationMethod>None</AuthenticationMethod>
   <AuthenticationRequired>Enabled</AuthenticationRequired>
   <LaunchBrowser>False</LaunchBrowser>
   <UpdateMechanism>External</UpdateMechanism>
