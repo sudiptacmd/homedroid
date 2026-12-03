@@ -6,6 +6,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 # A newer push to the same PR supersedes the running build; main keeps every run.
 concurrency:
   group: build-${{ github.ref }}
@@ -95,3 +98,43 @@ jobs:
         with:
           name: homedroid-apks
           path: app/build/outputs/apk/release/*.apk
+
+  publish:
+    name: Publish APK release
+    needs: [checks, apk]
+    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: build-${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: homedroid-apks
+          path: dist
+
+      - name: Prepare APKs and checksums
+        run: |
+          set -eu
+          cd dist
+          for apk in *.apk; do
+            [ -s "$apk" ] || { echo "Empty APK: $apk" >&2; exit 1; }
+          done
+          sha256sum *.apk > SHA256SUMS
+          ls -lh
+
+      - name: Create or update GitHub Release
+        run: |
+          set -eu
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Homedroid APK build #${{ github.run_number }}" \
+              --notes "APK compilado pelo workflow Build a partir do commit $GITHUB_SHA." \
+              --prerelease
+          fi
