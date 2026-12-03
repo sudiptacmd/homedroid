@@ -309,11 +309,34 @@ pub fn set_dry_run(on: bool) {
 pub fn dry_run() -> bool {
     DRY_RUN.load(std::sync::atomic::Ordering::SeqCst)
 }
-pub fn execute(action: &Action, input: &mut Option<Box<dyn Input>>, allow: bool) -> io::Result<()> {
+/// What [action] would start on this computer, in words for the confirmation prompt; None
+/// for actions that start no process (keys, text, the mouse, web links).
+pub fn starts_process(action: &Action) -> Option<String> {
+    match action {
+        Action::Open { target } if !is_web_url(target) => Some(format!("Open {target}")),
+        Action::Launch { path, args } if args.is_empty() => Some(format!("Run {path}")),
+        Action::Launch { path, args } => Some(format!("Run {path} {}", args.join(" "))),
+        Action::Command { command, .. } => Some(format!("Run the command: {command}")),
+        _ => None,
+    }
+}
+/// Runs [action]. [confirm] is asked before anything that starts a process
+/// ([starts_process]); false refuses it.
+pub fn execute(
+    action: &Action,
+    input: &mut Option<Box<dyn Input>>,
+    allow: bool,
+    confirm: &dyn Fn(&str) -> bool,
+) -> io::Result<()> {
     action.validate(allow)?;
     if dry_run() && !matches!(action, Action::Sequence { .. }) {
         eprintln!("[dry-run] {action:?}");
         return Ok(());
+    }
+    if let Some(what) = starts_process(action) {
+        if !confirm(&what) {
+            return Err(invalid("Refused on this computer"));
+        }
     }
     match action {
         Action::Open { target } => open(target),
@@ -345,7 +368,7 @@ pub fn execute(action: &Action, input: &mut Option<Box<dyn Input>>, allow: bool)
         Action::Sequence { steps } => {
             for s in steps {
                 std::thread::sleep(Duration::from_millis(s.delay_ms));
-                execute(&s.action, input, allow)?;
+                execute(&s.action, input, allow, confirm)?;
             }
             Ok(())
         }
@@ -462,7 +485,7 @@ mod doc_tests {
         let a: Action = serde_json::from_str(r#"{"kind":"command","command":"ls"}"#).unwrap();
         assert!(a.validate(false).is_err());
         let mut input = None;
-        assert!(execute(&a, &mut input, false).is_err());
+        assert!(execute(&a, &mut input, false, &|_| true).is_err());
     }
 
     #[test]
@@ -472,7 +495,7 @@ mod doc_tests {
         assert!(a.validate(false).is_err());
         assert!(a.validate(true).is_ok());
         let mut input = None;
-        assert!(execute(&a, &mut input, false).is_err());
+        assert!(execute(&a, &mut input, false, &|_| true).is_err());
         let nested: Action = serde_json::from_str(
             r#"{"kind":"sequence","steps":[{"kind":"launch","path":"calc.exe"}]}"#,
         )
@@ -508,6 +531,52 @@ mod doc_tests {
             target: "C:\\notes.txt".into(),
         };
         assert!(local.validate(true).is_ok());
+    }
+
+    #[test]
+    fn only_actions_that_start_a_process_ask_first() {
+        let parse = |j: &str| serde_json::from_str::<Action>(j).unwrap();
+        assert_eq!(
+            starts_process(&parse(
+                r#"{"kind":"launch","path":"calc.exe","args":["/x"]}"#
+            )),
+            Some("Run calc.exe /x".into())
+        );
+        assert_eq!(
+            starts_process(&parse(r#"{"kind":"command","command":"ls -l"}"#)),
+            Some("Run the command: ls -l".into())
+        );
+        assert_eq!(
+            starts_process(&Action::Open {
+                target: "C:\\x.exe".into()
+            }),
+            Some("Open C:\\x.exe".into())
+        );
+        for j in [
+            r#"{"kind":"open","target":"https://example.com"}"#,
+            r#"{"kind":"text","text":"hi"}"#,
+            r#"{"kind":"hotkey","keys":["ctrl","c"]}"#,
+        ] {
+            assert_eq!(starts_process(&parse(j)), None, "{j}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_on_this_computer_stops_the_action_before_it_runs() {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let deny = |what: &str| {
+            asked.borrow_mut().push(what.to_string());
+            false
+        };
+        let mut input = None;
+        let a: Action = serde_json::from_str(
+            r#"{"kind":"sequence","steps":[{"kind":"launch","path":"/nonexistent/homedroid-test"},{"kind":"command","command":"/nonexistent/x"}]}"#,
+        )
+        .unwrap();
+        // Had the refusal not stopped it, spawning the missing program would fail differently.
+        let e = execute(&a, &mut input, true, &deny).unwrap_err();
+        assert_eq!(e.to_string(), "Refused on this computer");
+        assert_eq!(*asked.borrow(), vec!["Run /nonexistent/homedroid-test"]);
     }
 }
 #[cfg(test)]
