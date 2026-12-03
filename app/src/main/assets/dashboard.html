@@ -12510,6 +12510,24 @@ const HTTPS_STEPS = [
   ['Linux', 'Download the <b>PEM</b> file, then <code>sudo cp homedroid-ca.pem /usr/local/share/ca-certificates/homedroid-ca.crt &amp;&amp; sudo update-ca-certificates</code>. Chrome and Chromium: <b>Settings → Privacy and security → Security → Manage certificates</b> → import it as an authority.'],
   ['Firefox (any system)', '<b>Settings → Privacy &amp; Security → Certificates → View Certificates → Authorities → Import</b>, and tick <b>Trust this CA to identify websites</b>.'],
 ];
+// Chrome won't download a link from a page whose certificate it doesn't trust yet (it fetches the
+// file afresh, that fetch fails, and it says "Check Internet connection") — which is every page
+// before this certificate is installed. The page's own requests do work, so fetch it here and
+// save that; the plain link stays as the fallback.
+async function saveCaFile(e) {
+  const a = e.currentTarget;
+  if (!window.fetch || !URL.createObjectURL) return;
+  e.preventDefault();
+  try {
+    const r = await fetch(a.getAttribute('href'), {cache: 'no-store'});
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const url = URL.createObjectURL(await r.blob());
+    const save = document.createElement('a');
+    save.href = url; save.download = a.getAttribute('download');
+    document.body.appendChild(save); save.click(); save.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (x) { toast(x.message, true); }
+}
 async function renderHttps() {
   const box = $('#httpsBox');
   let h;
@@ -12524,14 +12542,15 @@ async function renderHttps() {
     <div class="hint">The certificate only vouches for addresses on your own network (private IPs and <code>.local</code> names), so installing it can't affect any other website.</div>
     <div><div style="font-weight:600">${esc(h.root.name)}</div><div class="hint">SHA-256 fingerprint: check it matches the one the Homedroid app on the phone shows under <b>Dashboard login</b> before you trust it.</div>${copyLine(h.root.fingerprint, 'Fingerprint copied')}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap">
-      <a class="btn primary" href="/ca.crt" download>${icon('download')}Download certificate</a>
-      <a class="btn" href="/ca.pem" download>${icon('download')}PEM (Linux)</a>
+      <a class="btn primary" href="/ca.crt" download="homedroid-ca.crt" data-ca-download>${icon('download')}Download certificate</a>
+      <a class="btn" href="/ca.pem" download="homedroid-ca.pem" data-ca-download>${icon('download')}PEM (Linux)</a>
       ${h.secure ? '' : `<a class="btn" href="${esc(url)}">${icon('external')}Open over HTTPS</a>`}
     </div>
     ${HTTPS_STEPS.map(([os, how]) => `<details><summary>${esc(os)}</summary><div class="hint" style="margin-top:6px">${how}</div></details>`).join('')}
     <div class="hint">Server certificate for ${h.server.names.map(n => `<code>${esc(n)}</code>`).join(', ')}, valid until ${esc(until(h.server.notAfter))}. It is renewed on its own when the phone's address changes.</div>
     <label class="check"><input type="checkbox" id="httpsOnly" ${h.httpsOnly ? 'checked' : ''} ${h.secure || h.httpsOnly ? '' : 'disabled'} style="width:auto">
       <span>HTTPS only: send browsers on the network from port 8800 to HTTPS${h.secure || h.httpsOnly ? '' : ' <span class="hint">(open this page over HTTPS first, so you know it works on this device)</span>'}</span></label>`);
+  $$('#httpsBox [data-ca-download]').forEach(a => a.onclick = saveCaFile);
   $('#httpsOnly').onchange = async e => {
     try { await api('https', {local: true, method: 'POST', body: {httpsOnly: e.target.checked}}); toast(e.target.checked ? 'HTTPS only is on' : 'HTTPS only is off'); }
     catch (x) { e.target.checked = !e.target.checked; toast(x.message, true); }
