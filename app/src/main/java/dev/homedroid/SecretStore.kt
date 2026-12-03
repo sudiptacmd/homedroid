@@ -115,6 +115,11 @@ class SecretStore(private val prefs: SharedPreferences, private val sealer: Secr
         private val shared by lazy { KeystoreSealer() }
         @Volatile private var warned = false
 
+        /** The keystore sealer, shared with [SealedFile]. */
+        internal val sealer: SecretEnvelope.Sealer get() = shared
+
+        internal fun warnUnencrypted(message: String) = warn(message)
+
         private fun warn(message: String) {
             if (warned) return
             warned = true
