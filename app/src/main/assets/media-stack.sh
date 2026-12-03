@@ -106,13 +106,13 @@ XML
   jellyfin_libraries
 }
 
-# Jellyfin libraries for the folders Radarr and Sonarr fill. Each is added once, so a user who
-# removes one in Jellyfin keeps it removed. Jellyfin reads them on its next start.
+# Jellyfin libraries for media automation and anime. Each is added once, so a user who removes one
+# in Jellyfin keeps it removed. Jellyfin reads them on its next start.
 jellyfin_libraries() {
   [ -x "$R/usr/bin/jellyfin" ] || return 0
-  for lib in Movies:movies:radarr Shows:tvshows:sonarr; do
+  for lib in Movies:movies:radarr Shows:tvshows:sonarr Anime:tvshows:; do
     lname=${lib%%:*} rest=${lib#*:}; ltype=${rest%%:*} lapp=${rest#*:}
-    installed "$lapp" || continue
+    [ -z "$lapp" ] || installed "$lapp" || continue
     mark=$R/var/lib/jellyfin/.library-$lname
     [ -e "$mark" ] && continue
     dir=$R/var/lib/jellyfin/root/default/$lname

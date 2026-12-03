@@ -222,6 +222,7 @@ class ServerService : Service() {
     private fun launch() {
         val paths = Paths(this).also { it.ensure() }
         val alpine = Alpine(this, paths)
+        installDefaultApps(paths, alpine)
         if (alpine.installed) {
             alpine.refresh()
             val apps = Apps(this, paths)
@@ -235,6 +236,40 @@ class ServerService : Service() {
         supervisor = Supervisor(paths, Services.enabled(this, paths, cfg)).also { it.start() }
         // tailscaled keeps its own state, but settings changed while it was off still need applying.
         if (cfg.tailscaleEnabled) Thread({ Tailscale(paths, cfg).apply() }, "tailscale-up").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * Installs catalog apps marked as default exactly once. The marker means a user can still
+     * remove or turn off a default app later without Homedroid silently bringing it back.
+     */
+    private fun installDefaultApps(paths: Paths, alpine: Alpine) {
+        val marker = File(paths.root, ".default-apps-installed")
+        if (marker.exists()) return
+
+        val apps = Apps(this, paths)
+        val defaults = apps.catalog.filter { it.defaultInstall && !apps.isInstalled(it) }
+        if (defaults.isEmpty()) {
+            marker.writeText("catalog defaults checked\n")
+            return
+        }
+
+        Jobs.begin("Installing default services")
+        var error: String? = null
+        try {
+            for (app in defaults) {
+                Jobs.step("Installing ${app.name}")
+                val result = installApp(app, apps, alpine, paths)
+                if (result != null) {
+                    error = result
+                    break
+                }
+            }
+            if (error == null) marker.writeText(defaults.joinToString("\n") { it.id } + "\n")
+        } catch (e: Exception) {
+            error = e.message ?: e.toString()
+        } finally {
+            Jobs.finish(error)
+        }
     }
 
     /** Builds (and pipelines, and rolls out) or deletes deployment [id]; returns the error, or null. */

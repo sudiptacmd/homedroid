@@ -147,14 +147,13 @@ use a trusted network or an encrypted tunnel.
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
-### WatchPage and anime libraries
+### Anime service and WatchPage
 
-Homedroid does not include a separate anime catalog or a `WatchPage` client. Its Jellyfin module
-can serve anime stored in the `Shows` library through the standard Jellyfin API. For a separate
-JavaScript WatchPage client, see the optional [Jellyfin adapter](docs/integrations/jellyfinService_homedroid.js)
-and its [setup guide](docs/guides/watchpage-jellyfin.md). The adapter searches the Jellyfin
-library, loads episodes, and creates browser-playable video URLs; it does not download or index
-content itself.
+Jellyfin is installed and started by default on the first Homedroid server initialization. It
+creates an `Anime` library alongside `Movies` and `Shows`, so anime can be watched from a TV,
+phone, browser, or an official Jellyfin client. The [Jellyfin adapter](docs/integrations/jellyfinService_homedroid.js)
+is optional and is only needed for a separate JavaScript `WatchPage`; the server itself does not
+need a separate anime player or plugin.
 
 Nothing you turn off needs to keep running. A foreground service supervises enabled processes,
 restarts failures with backoff, and keeps logs. Start-on-boot is optional.

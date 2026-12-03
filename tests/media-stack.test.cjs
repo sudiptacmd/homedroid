@@ -179,8 +179,8 @@ test('link gives Prowlarr both apps with their API keys and full sync', async ()
   assert.equal(fieldOf(stores.prowlarr['/downloadclient'][0], 'category'), 'prowlarr');
 });
 
-test('link adds Movies and Shows libraries to Jellyfin', () => {
-  for (const [name, type] of [['Movies', 'movies'], ['Shows', 'tvshows']]) {
+test('link adds Movies, Shows and Anime libraries to Jellyfin', () => {
+  for (const [name, type] of [['Movies', 'movies'], ['Shows', 'tvshows'], ['Anime', 'tvshows']]) {
     const dir = path.join(root, 'var/lib/jellyfin/root/default', name);
     assert.equal(fs.readFileSync(path.join(dir, `${name}.mblink`), 'utf8'), `/media/${name}`);
     assert.ok(fs.existsSync(path.join(dir, `${type}.collection`)));
