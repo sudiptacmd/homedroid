@@ -327,4 +327,7 @@
     <string name="settings_keys_private">Essa é uma chave privada. Cole a chave pública (.pub).</string>
     <string name="settings_keys_error">Não foi possível salvar as chaves SSH</string>
     <string name="settings_keys_saved">Chaves SSH salvas</string>
+    <string name="module_audiobookshelf_description">Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.</string>
+    <string name="module_audiobookshelf_library">Biblioteca de audiolivros</string>
+    <string name="module_audiobookshelf_resources">A reprodução direta usa pouca CPU. A análise da biblioteca e a conversão de áudio podem usar mais.</string>
 </resources>

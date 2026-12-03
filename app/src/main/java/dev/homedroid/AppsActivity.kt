@@ -133,7 +133,7 @@ class AppsActivity : MobileActivity() {
         head.addView(pill.view, design.lp(-2, -2, start = Space.SM))
         box.addView(head)
 
-        box.addView(design.text(app.description.substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }, TypeStyle.BodyMedium, p.onSurfaceVariant),
+        box.addView(design.text(appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }, TypeStyle.BodyMedium, p.onSurfaceVariant),
             design.lp(top = Space.SM))
         ModuleResources.of(this, app.id)?.let { resources ->
             box.addView(design.text(resources.summary, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
@@ -155,7 +155,7 @@ class AppsActivity : MobileActivity() {
             val r = design.row().apply { minimumHeight = design.dp(48) }
             r.addView(design.icon(Icon.Folder, p.onSurfaceVariant, 18), design.lp(design.dp(18), design.dp(18), end = Space.SM))
             storage = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).also { r.addView(it, design.lp(0, -2, 1f)) }
-            r.addView(design.button("Change", ButtonKind.Text) { chooseStorage(app) }.apply { contentDescription = "Change where ${app.name} keeps its ${app.storageLabel?.lowercase()}" })
+            r.addView(design.button("Change", ButtonKind.Text) { chooseStorage(app) }.apply { contentDescription = "Change where ${app.name} keeps its ${storageLabel(app)?.lowercase()}" })
             storageRow = r
             box.addView(r, design.lp(top = Space.XS))
         }
@@ -230,7 +230,7 @@ class AppsActivity : MobileActivity() {
                 }
             }
             c.storageRow?.setVisibleIfChanged(installed)
-            c.storage?.setTextIfChanged("${app.storageLabel}: " + (cfg.storageDir(app) ?: "inside the app"))
+            c.storage?.setTextIfChanged("${storageLabel(app)}: " + (cfg.storageDir(app) ?: "inside the app"))
 
             c.install.setVisibleIfChanged(!installed)
             c.open.setVisibleIfChanged(installed && !off && d?.state == Supervisor.State.RUNNING && app.openable)
@@ -354,6 +354,12 @@ class AppsActivity : MobileActivity() {
         }
     }
 
+    private fun appDescription(app: AppDef): String =
+        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_description) else app.description
+
+    private fun storageLabel(app: AppDef): String? =
+        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_library) else app.storageLabel
+
     private fun confirmUpdate(app: AppDef) {
         design.confirm("Update ${app.name}?", "Downloads the newest version. Its settings and data are kept; it restarts when the update is done.",
             "Update") {
@@ -367,7 +373,8 @@ class AppsActivity : MobileActivity() {
         val s = design.sheet(app.name, "Port ${app.port} · ${app.size}")
         ModuleResources.of(this, app.id)?.let { resources ->
             s.body.addView(design.text(resources.summary, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
-            if (resources.note.isNotBlank()) s.body.addView(design.text(resources.note, TypeStyle.BodySmall, p.onSurfaceVariant),
+            val note = if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_resources) else resources.note
+            if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),
                 design.lp(bottom = Space.MD))
         }
         val busy = Jobs.running
@@ -398,7 +405,7 @@ class AppsActivity : MobileActivity() {
             else -> Triple("Update", "Get the newest version; data is kept", !busy)
         }
         g.item(design.listRow(Icon.Refresh, updTitle, updSub) { s.close(); confirmUpdate(app) }.also { it.setEnabled(updEnabled) }.view)
-        if (app.storagePath != null) g.item(design.listRow(Icon.Folder, "${app.storageLabel} location", cfg.storageDir(app) ?: "Inside the app") {
+        if (app.storagePath != null) g.item(design.listRow(Icon.Folder, "${storageLabel(app)} location", cfg.storageDir(app) ?: "Inside the app") {
             s.close(); chooseStorage(app)
         }.view)
         val danger = design.group(s.body)
@@ -431,7 +438,7 @@ class AppsActivity : MobileActivity() {
         val options = listOf<Pair<String, String?>>("Inside the app" to "Default · no permission needed") +
             volumes.map { it.label to "${formatSize(it.free)} free" + if (it.appDirOnly) " · deleted if Homedroid is uninstalled" else "" }
         val selected = if (current == null) 0 else volumes.indexOfFirst { Storage.folderOn(it, app).path == current }.let { if (it < 0) -1 else it + 1 }
-        design.choose("${app.storageLabel} location", options, selected, "Where ${app.name} keeps its ${app.storageLabel?.lowercase()}. Existing files are not moved.") { i ->
+        design.choose("${storageLabel(app)} location", options, selected, "Where ${app.name} keeps its ${storageLabel(app)?.lowercase()}. Existing files are not moved.") { i ->
             if (i == 0) { setStorage(app, null); return@choose }
             val volume = volumes[i - 1]
             val dir = Storage.folderOn(volume, app)
@@ -494,7 +501,7 @@ class AppsActivity : MobileActivity() {
      * shared by other apps, so the user types [LibraryDeleteCore.PHRASE] to go ahead.
      */
     private fun confirmLibraryDelete(app: AppDef, confirmLabel: String, go: () -> Unit) {
-        val label = app.storageLabel ?: "Library"
+        val label = storageLabel(app) ?: "Library"
         val s = design.sheet("Delete the ${label.lowercase()}?")
         s.body.addView(design.text(LibraryDeleteCore.warning(label, cfg.storageDir(app), apps.sharing(app).map { it.name }),
             TypeStyle.BodyLarge, p.onSurfaceVariant), design.lp(top = Space.XS))
@@ -508,7 +515,7 @@ class AppsActivity : MobileActivity() {
 
     /** The checkbox label for deleting [app]'s library, naming apps that share it; null if it has none. */
     private fun libraryOption(app: AppDef): String? {
-        val label = app.storageLabel?.lowercase() ?: return null
+        val label = storageLabel(app)?.lowercase() ?: return null
         val sharing = apps.sharing(app).joinToString { it.name }
         return "Also delete everything in the $label" + if (sharing.isEmpty()) "" else " (also used by $sharing)"
     }

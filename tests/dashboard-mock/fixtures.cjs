@@ -75,12 +75,13 @@ function fileRoots(variant) {
   const models = d('', variant === 'self' ? [f('qwen2.5-1.5b-instruct-q4_k_m.gguf', 1117320736, 15)] : [], 15);
   const roots = [
     {id: 'media', label: 'Media library (Jellyfin, qBittorrent)', free: 98_311_221_248, total: 238_370_684_928, tree: media},
+    {id: 'audiobookshelf', label: 'Audiobook library (Audiobookshelf)', free: 98_311_221_248, total: 238_370_684_928,
+      tree: d('', [d('Audiobooks'), d('Podcasts')])},
     {id: 'home', label: 'Home (SSH, web hosting in www)', free: 98_311_221_248, total: 238_370_684_928, tree: home},
     {id: 'aimodels', label: 'AI models', free: 98_311_221_248, total: 238_370_684_928, tree: models},
     {id: 'phone', label: 'Phone storage', free: 98_311_221_248, total: 238_370_684_928, tree: phone},
   ];
-  if (variant !== 'self') roots.splice(2, 1); // members have AI off
-  return roots;
+  return variant === 'self' ? roots : roots.filter(root => root.id !== 'aimodels');
 }
 
 /** The node at [rel] in [root]'s tree, or null; with [parent], its folder and name instead. */

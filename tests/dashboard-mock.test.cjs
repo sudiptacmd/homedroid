@@ -171,6 +171,25 @@ test('mock includes Vaultwarden and supports installing, running, notice and log
   assert.ok(logs.data.lines.some(l => l.includes('vaultwarden')));
 });
 
+test('Audiobookshelf uses the catalog and opens after a mock installation', async t => {
+  const f = await fixture(t);
+  const find = async () => (await f.request('modules')).data.apps.find(a => a.id === 'audiobookshelf');
+  const before = await find();
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 13378);
+  assert.equal(before.openable, true);
+  assert.equal(before.storageLabel, 'Audiobook library');
+  assert.deepEqual(before.sharedWith, []);
+  assert.deepEqual(before.services, ['audiobookshelf-server']);
+  assert.equal((await f.request('files/audiobookshelf')).status, 404);
+  assert.equal((await f.request('modules/audiobookshelf/install', 'POST')).status, 200);
+  await sleep(40);
+  const after = await find();
+  assert.equal(after.installed, true);
+  assert.equal((await f.request('files/audiobookshelf')).status, 200);
+  assert.ok(['starting', 'running'].includes(after.state));
+});
+
 test('the Cloudflare solver module can be turned on and off like the other built-in modules', async t => {
   const f = await fixture(t);
   const find = async () => (await f.request('modules')).data.core.find(m => m.id === 'solver');

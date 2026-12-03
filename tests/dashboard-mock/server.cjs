@@ -148,10 +148,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     return Buffer.from(`# ${file.name}\nHomedroid mock file. Uploads preserve their actual contents in memory.\n`);
   }
   function fileType(name) { return /\.(jpg|png)$/i.test(name) ? 'image/png' : /\.(mp4|webm)$/i.test(name) ? 'video/webm' : /\.wav$/i.test(name) ? 'audio/wav' : 'text/plain; charset=utf-8'; }
+  const visibleFileRoots = p => p.files.filter(root => p.apps.find(a => a.def.id === root.id)?.installed ?? true);
   function filesRoute(p, s, method, b, raw, req, res, url) {
-    if (!s.length && method === 'GET') return send(res, p.files.map(({tree, ...r}) => r));
+    const roots = visibleFileRoots(p);
+    if (!s.length && method === 'GET') return send(res, roots.map(({tree, ...r}) => r));
     if (s[0] === 'transfers' && method === 'GET') return send(res, p.transfers);
-    const root = need(p.files.find(x => x.id === s[0]), 'No such location'), rel = url.searchParams.get('path') || '';
+    const root = need(roots.find(x => x.id === s[0]), 'No such location'), rel = url.searchParams.get('path') || '';
     if (rel.split('/').some(x => x === '..' || x === '.')) fail(403, 'Outside this location');
     const f = F.walk(root, rel), action = s[1];
     if (method === 'GET' && !action) {
@@ -186,7 +188,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (method === 'DELETE' && !action) { need(f); const src = parent(root, rel); src.dir.children = src.dir.children.filter(x => x !== f); return send(res, ok); }
     if (method === 'POST' && action === 'fetch') {
-      const from = phoneById(b.from), sourceRoot = need(from.files.find(r => r.id === b.root)), source = need(F.walk(sourceRoot, b.path));
+      const from = phoneById(b.from), sourceRoot = need(visibleFileRoots(from).find(r => r.id === b.root)), source = need(F.walk(sourceRoot, b.path));
       if (f) fail(409, 'Destination already exists');
       const dest = parent(root, rel, true), transfer = {id: String(p.nextTransfer++), name: dest.name, state: 'running', done: 0, total: F.treeSize(source), move: !!b.move, error: null};
       p.transfers.push(transfer);
