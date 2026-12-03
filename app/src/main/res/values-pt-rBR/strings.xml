@@ -646,4 +646,7 @@
     <string name="disclosure_install_updates_body">Para atualizar o Homedroid pelo painel, o Android precisa que “Instalar apps desconhecidos” esteja ativado para o Homedroid. O Homedroid usa isso apenas para instalar as próprias atualizações, que são verificadas com o SHA256SUMS da versão e precisam ser assinadas com a mesma chave deste app. Ele não instala mais nada, e o Android ainda pede que você confirme cada atualização. O Android abrirá as configurações em seguida. Você pode desativar isso a qualquer momento por lá.</string>
     <string name="update_allow_notification_title">Permitir atualizações do Homedroid</string>
     <string name="update_allow_notification_text">Toque para ver o motivo e abrir a configuração do Android</string>
+    <!-- The dashboard login sheet: the HTTPS root certificate to compare (HttpsGateway) -->
+    <string name="home_https_fingerprint">Impressão digital do certificado HTTPS (SHA-256)</string>
+    <string name="home_https_fingerprint_body">Antes de confiar no certificado baixado do painel (Configurações → HTTPS), confira se a impressão digital é igual a esta.</string>
 </resources>

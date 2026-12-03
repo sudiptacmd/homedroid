@@ -652,4 +652,6 @@
     <string name="disclosure_install_updates_body">若要從控制台更新 Homedroid，Android 需要為 Homedroid 開啟「安裝不明應用程式」。Homedroid 只會用它來安裝自己的更新，更新檔會對照該版本的 SHA256SUMS 檢查，並且必須與本應用程式使用相同的金鑰簽署。它不會安裝其他任何東西，Android 仍會要求你確認每次更新。接下來 Android 會開啟其設定頁面。你可以隨時在那裡關閉。</string>
     <string name="update_allow_notification_title">允許 Homedroid 更新</string>
     <string name="update_allow_notification_text">點一下查看原因並開啟 Android 設定</string>
+    <string name="home_https_fingerprint">HTTPS 憑證指紋（SHA-256）</string>
+    <string name="home_https_fingerprint_body">在信任從網頁控制台（設定 → HTTPS）下載的憑證之前，請確認其指紋與此相符。</string>
 </resources>

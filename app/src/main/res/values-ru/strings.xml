@@ -661,4 +661,6 @@
     <string name="disclosure_install_updates_body">Чтобы обновить Homedroid из панели управления, Android должен разрешить Homedroid «Установку неизвестных приложений». Homedroid использует это только для установки собственных обновлений: они проверяются по SHA256SUMS выпуска и должны быть подписаны тем же ключом, что и это приложение. Больше ничего он не устанавливает, а Android по-прежнему просит подтвердить каждое обновление. Далее Android откроет свои настройки. Отключить это можно в любой момент там же.</string>
     <string name="update_allow_notification_title">Разрешить обновления Homedroid</string>
     <string name="update_allow_notification_text">Нажмите, чтобы узнать причину и открыть настройку Android</string>
+    <string name="home_https_fingerprint">Отпечаток сертификата HTTPS (SHA-256)</string>
+    <string name="home_https_fingerprint_body">Прежде чем доверять сертификату, скачанному из панели управления (Настройки → HTTPS), проверьте, что его отпечаток совпадает с этим.</string>
 </resources>

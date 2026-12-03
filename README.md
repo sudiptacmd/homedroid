@@ -950,6 +950,12 @@ use one of its HTTPS options and keep the raw dashboard port off the public inte
 - **Access through your own hostname:** Use the **Cloudflare Tunnel** module's
   setup guide in the dashboard. Configure a Cloudflare Access policy before
   using the hostname for private services such as the camera.
+- **On your own network:** the dashboard also answers on `https://<phone>:8843` with a
+  certificate authority the phone makes for itself, limited to private addresses and `.local`
+  names. **Settings → Secure connection** downloads it, shows its fingerprint (check it against the
+  one in the Homedroid app) and the steps to trust it on each system, and can send browsers on the
+  network from `8800` to HTTPS. The login gates for Syncthing, AdGuard Home, Stalwart and Home
+  Assistant answer over HTTPS too.
 
 ## How it works
 
@@ -976,6 +982,16 @@ request with no identifier). It turns off the usage reporting of Radarr, Sonarr,
 SSH accepts public keys only. The dashboard has a generated password and expiring
 HttpOnly/SameSite sessions. That password also opens the web terminal, so treat it like an
 SSH key. Authentication attempts are rate-limited; changing the password revokes sessions.
+
+The dashboard also answers over **HTTPS on port 8843**, with a certificate authority of the
+phone's own. Install it once on each device from **Settings → Secure connection (HTTPS)** (steps
+for Windows, macOS, iPhone, Android, Linux and Firefox are there), after checking its fingerprint
+against the one the phone app shows under **Dashboard login**. It is name-constrained to your
+own network (private and Tailscale IP ranges, `localhost`, `.local`, `.home.arpa`, `.lan`), so
+it can't vouch for any other website, and its root key is discarded once it has signed the one
+intermediate that issues the phone's certificate. That certificate is renewed when the phone's
+address changes. **HTTPS only** then sends browsers on the network from 8800 to 8843; the
+Cloudflare tunnel, Tailscale, the desktop app, deploy hooks and MCP clients are left as they are.
 
 The admin pages of Syncthing (8384), AdGuard Home (3000) and the mail server (8825) listen only
 on the phone itself, behind Homedroid's login: a browser logged in to the dashboard goes straight

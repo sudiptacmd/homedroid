@@ -16,6 +16,8 @@ Notable endpoints: settings (`sshPort`, `appsDns` validation), `modules/<id>/upd
 WebSocket, and `GET/PUT/DELETE /api/ui/prefs` (JSON object up to 256 KB; writes need the `X-Homedroid-Request: 1` header and return the saved
 object with `updated`).
 
+`/api/https`, `/ca.crt` and `/ca.pem` serve a fixed sample root certificate (not a working CA); the mock is plain HTTP only, so "HTTPS only" is refused there as it is on the phone from an HTTP page.
+
 Direct Share (`/share/`) uses `/api/direct-share/{enter,devices,connect,depart}` for the guest device list and `{create,join,signal,poll,leave}` for pairing. The mock groups devices by same-origin browser requests and mirrors room and presence expiry. Production also checks the client’s directly connected network. Browsers running the mock exchange files directly over WebRTC.
 
 `visual-check.cjs` is optional browser QA (needs a Playwright module and Chrome). `node --test tests/` covers the server shapes.

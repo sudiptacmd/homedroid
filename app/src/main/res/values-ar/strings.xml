@@ -668,4 +668,6 @@
     <string name="disclosure_install_updates_body">لتحديث Homedroid من لوحة التحكم، يحتاج Android إلى تفعيل «تثبيت التطبيقات غير المعروفة» لـ Homedroid. يستخدم Homedroid ذلك لتثبيت تحديثاته فقط، وهي تُفحص مقابل SHA256SUMS الخاص بالإصدار ويجب أن تكون موقّعة بالمفتاح نفسه الذي وُقّع به هذا التطبيق. لا يثبّت أي شيء آخر، وما زال Android يطلب منك تأكيد كل تحديث. سيفتح Android إعداداته بعد ذلك. يمكنك إيقاف ذلك في أي وقت من هناك.</string>
     <string name="update_allow_notification_title">السماح بتحديثات Homedroid</string>
     <string name="update_allow_notification_text">اضغط لمعرفة السبب وفتح إعداد Android</string>
+    <string name="home_https_fingerprint">بصمة شهادة HTTPS ‏(SHA-256)</string>
+    <string name="home_https_fingerprint_body">قبل أن تثق بالشهادة التي نزّلتها من لوحة التحكم (الإعدادات ← HTTPS)، تحقّق من أن بصمتها تطابق هذه البصمة.</string>
 </resources>

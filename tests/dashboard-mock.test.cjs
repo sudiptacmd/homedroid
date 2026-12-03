@@ -815,6 +815,33 @@ test('mock marks aria2 as not openable before and after install', async t => {
   assert.ok(['starting', 'running'].includes(after.state));
 });
 
+test('HTTPS: the root certificate to download, its fingerprint, and HTTPS only refused from plain HTTP', async t => {
+  const f = await fixture(t);
+  const h = (await f.request('https')).data;
+  assert.equal(h.port, 8843); assert.equal(h.secure, false); assert.equal(h.httpsOnly, false);
+  assert.match(h.root.fingerprint, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+  assert.ok(h.server.names.includes('localhost'));
+  const crt = await fetch(f.base + '/ca.crt');
+  assert.equal(crt.status, 200, 'public: no login needed to download it');
+  assert.equal(crt.headers.get('content-type'), 'application/x-x509-ca-cert');
+  const der = Buffer.from(await crt.arrayBuffer());
+  const crypto = require('node:crypto');
+  assert.equal(crypto.createHash('sha256').update(der).digest('hex').toUpperCase().match(/../g).join(':'), h.root.fingerprint, 'the file is the one fingerprinted');
+  const pem = await (await fetch(f.base + '/ca.pem')).text();
+  assert.equal(new crypto.X509Certificate(pem).fingerprint256, h.root.fingerprint);
+  const on = await f.request('https', 'POST', {httpsOnly: true});
+  assert.equal(on.status, 409, 'not from a plain HTTP page'); assert.match(on.data.error, /over HTTPS first/);
+});
+
+test('the dashboard explains HTTPS in Settings, with install steps for each system', () => {
+  const html = require('node:fs').readFileSync('app/src/main/assets/dashboard.html', 'utf8');
+  assert.match(html, /<h2>Secure connection \(HTTPS\)<\/h2>[\s\S]*?id="httpsBox"/);
+  assert.match(html, /function renderSettings\(\) \{\r?\n  renderUpdate\(\);\r?\n  renderHttps\(\);/);
+  for (const os of ['Windows', 'macOS', 'iPhone and iPad', 'Android', 'Linux', 'Firefox (any system)']) assert.ok(html.includes(`['${os}', `), os);
+  assert.match(html, /href="\/ca\.crt" download/); assert.match(html, /href="\/ca\.pem" download/);
+  assert.match(html, /\$\{h\.secure \|\| h\.httpsOnly \? '' : 'disabled'\}/, 'HTTPS only can only be switched on from an HTTPS page');
+});
+
 test('the Cloudflare solver module can be turned on and off like the other built-in modules', async t => {
   const f = await fixture(t);
   const find = async () => (await f.request('modules')).data.core.find(m => m.id === 'solver');
@@ -926,7 +953,6 @@ test('the Tailscale mock reports another VPN app holding a tailnet address, logg
   assert.equal(F.tailscaleJson(phone(false, false)).status.vpnConflict, undefined);
 });
 
-<<<<<<< HEAD
 test('start order: modules list shows catalog and user "start after"; saving validates ids, self, installs and cycles', async t => {
   const f = await fixture(t);
   const app = async id => (await f.request('modules')).data.apps.find(a => a.id === id);
@@ -946,7 +972,8 @@ test('start order: modules list shows catalog and user "start after"; saving val
   assert.match(JSON.stringify(cycle.data), /already starts after/);
   assert.equal((await bad('homeassistant', {after: []})).status, 200);
   assert.deepEqual((await app('homeassistant')).startAfterUser, []);
-=======
+});
+
 test('Home Assistant is served by the login gate, with its own login for the app and setup behind the dashboard', () => {
   const catalog = JSON.parse(require('node:fs').readFileSync('app/src/main/assets/apps.json', 'utf8'));
   const ha = catalog.find(a => a.id === 'homeassistant');
@@ -963,5 +990,4 @@ test('Home Assistant is served by the login gate, with its own login for the app
   assert.match(run, /ours = "\\nhttp:\\n  server_host: 127\.0\.0\.1\\n  server_port: 18123\\n  use_x_forwarded_for: true\\n  trusted_proxies:\\n    - 127\.0\.0\.1\\n"/);
   assert.match(run, /c\["trusted_proxies"\] = proxies \+ \["127\.0\.0\.1"\]/);
   assert.match(run, /exec \/opt\/homeassistant\/bin\/hass --config \/var\/lib\/homeassistant$/);
->>>>>>> b974488 (Serve Home Assistant through the login gate, with its own login for the app)
 });

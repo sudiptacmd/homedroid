@@ -1541,6 +1541,8 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <div class="row ipcam-actions"><button class="btn primary" type="button" data-act="viewerSet" data-viewer-t="set">Set viewer password</button><button class="btn" type="button" data-act="viewerClear" data-viewer-t="clear">Remove viewer password</button></div>
         <div id="viewerMessage" role="status"></div>
       </div>
+      <h2>Secure connection (HTTPS)</h2>
+      <div class="card pad ipcam-stack" id="httpsBox"><div class="skeleton" style="width:40%"></div></div>
       <h2>Appearance</h2>
       <div class="card pad ipcam-stack" id="appearanceBox">
         <div class="row"><div class="grow"><div style="font-weight:600" data-appear-summary>Theme, layout and fonts</div><div class="hint">Layouts, 15 themes, fonts, widgets and OLED burn-in care. Saved on this phone, so every browser gets the same look.</div></div>
@@ -11737,6 +11739,7 @@ const settingsDirty = new Set();
 $('#settingsForm').oninput = e => { if (e.target.id) settingsDirty.add(e.target.id); };
 async function renderSettings() {
   renderUpdate();
+  renderHttps();
   if (settingsLoaded) return;
   try {
     const data = await api('settings');
@@ -11766,6 +11769,45 @@ $('#settingsForm').onsubmit = async e => {
   } catch (err) { $('#settingsMessage').textContent = err.message; }
   finally { $('#saveSettings').disabled = false; }
 };
+
+// ---- HTTPS -------------------------------------------------------------------------------
+// This phone's certificate authority (HttpsGateway.kt): install it once per device, then use :8843.
+const HTTPS_STEPS = [
+  ['Windows', 'Open <b>homedroid-ca.crt</b> → <b>Install Certificate…</b> → <b>Current User</b> → <b>Place all certificates in the following store</b> → Browse → <b>Trusted Root Certification Authorities</b> → Finish, then confirm.'],
+  ['macOS', 'Open <b>homedroid-ca.crt</b> (it goes into Keychain Access), double-click the certificate, open <b>Trust</b> and set <b>When using this certificate</b> to <b>Always Trust</b>.'],
+  ['iPhone and iPad', 'Download it on the device in Safari, then <b>Settings → Profile Downloaded → Install</b>. Then <b>Settings → General → About → Certificate Trust Settings</b> and switch it on.'],
+  ['Android', '<b>Settings → Security → More security settings → Encryption &amp; credentials → Install a certificate → CA certificate</b>, then pick the file (the menu names differ a little by phone).'],
+  ['Linux', 'Download the <b>PEM</b> file, then <code>sudo cp homedroid-ca.pem /usr/local/share/ca-certificates/homedroid-ca.crt &amp;&amp; sudo update-ca-certificates</code>. Chrome and Chromium: <b>Settings → Privacy and security → Security → Manage certificates</b> → import it as an authority.'],
+  ['Firefox (any system)', '<b>Settings → Privacy &amp; Security → Certificates → View Certificates → Authorities → Import</b>, and tick <b>Trust this CA to identify websites</b>.'],
+];
+async function renderHttps() {
+  const box = $('#httpsBox');
+  let h;
+  try { h = await api('https', {local: true}); }
+  catch (e) { return setHTML(box, notice(e.status === 503 ? 'info' : 'bad', esc(e.message))); }
+  if (!h?.root) return; // an older phone without HTTPS
+  const host = location.hostname.includes(':') ? `[${location.hostname}]` : location.hostname, url = `https://${host}:${h.port}/`;
+  const until = t => dateFmt.format(t);
+  setHTML(box, `
+    ${h.secure ? notice('info', `<b>This page uses HTTPS</b> with this phone's certificate: what you type here can't be read on the network.`)
+      : notice('', `<b>This page uses plain HTTP.</b> Your password and everything you do here can be read by others on the network. Install this phone's certificate once on each device, then use <a href="${esc(url)}">${esc(url)}</a>.`)}
+    <div class="hint">The certificate only vouches for addresses on your own network (private IPs and <code>.local</code> names), so installing it can't affect any other website.</div>
+    <div><div style="font-weight:600">${esc(h.root.name)}</div><div class="hint">SHA-256 fingerprint: check it matches the one the Homedroid app on the phone shows under <b>Dashboard login</b> before you trust it.</div>${copyLine(h.root.fingerprint, 'Fingerprint copied')}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <a class="btn primary" href="/ca.crt" download>${icon('download')}Download certificate</a>
+      <a class="btn" href="/ca.pem" download>${icon('download')}PEM (Linux)</a>
+      ${h.secure ? '' : `<a class="btn" href="${esc(url)}">${icon('external')}Open over HTTPS</a>`}
+    </div>
+    ${HTTPS_STEPS.map(([os, how]) => `<details><summary>${esc(os)}</summary><div class="hint" style="margin-top:6px">${how}</div></details>`).join('')}
+    <div class="hint">Server certificate for ${h.server.names.map(n => `<code>${esc(n)}</code>`).join(', ')}, valid until ${esc(until(h.server.notAfter))}. It is renewed on its own when the phone's address changes.</div>
+    <label class="check"><input type="checkbox" id="httpsOnly" ${h.httpsOnly ? 'checked' : ''} ${h.secure || h.httpsOnly ? '' : 'disabled'} style="width:auto">
+      <span>HTTPS only: send browsers on the network from port 8800 to HTTPS${h.secure || h.httpsOnly ? '' : ' <span class="hint">(open this page over HTTPS first, so you know it works on this device)</span>'}</span></label>`);
+  $('#httpsOnly').onchange = async e => {
+    try { await api('https', {local: true, method: 'POST', body: {httpsOnly: e.target.checked}}); toast(e.target.checked ? 'HTTPS only is on' : 'HTTPS only is off'); }
+    catch (x) { e.target.checked = !e.target.checked; toast(x.message, true); }
+    box._html = null; renderHttps();
+  };
+}
 
 // ---- App updates -----------------------------------------------------------------------
 let update = null, updateTimer = 0, updateVersion = null, waitingForUpdate = false;

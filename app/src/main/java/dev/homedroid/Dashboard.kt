@@ -28,6 +28,11 @@ class Dashboard(private val ctx: Context) {
     private val auth = AuthSecurity(cfg.dashboardAuth, persist = { cfg.dashboardAuth = it })
     // Room for live views and downloads forwarded to other phones, which hold a thread each.
     private val http = Http(cfg.dashboardPort, threads = 32, handler = ::handle)
+    // HTTPS with this phone's own certificate authority (see HttpsGateway); null if it couldn't start.
+    private val https = runCatching { HttpsGateway(ctx, paths) }.onFailure { Jobs.line("HTTPS: ${it.message}") }.getOrNull()
+    private val httpsHttp = https?.let {
+        Http(HttpsGateway.PORT, tls = it.ssl, threads = 32, configureTls = TlsCore::configureBrowserServer, handler = ::handle)
+    }
     private val cluster = Cluster(ctx) { r, peer -> route(r, peer) }
     private val network = NetworkTools(ctx, paths)
     private val ai = Ai(ctx)
@@ -50,6 +55,11 @@ class Dashboard(private val ctx: Context) {
 
     fun start() {
         http.start()
+        try {
+            httpsHttp?.start()
+        } catch (e: java.io.IOException) {
+            Jobs.line("HTTPS port ${HttpsGateway.PORT} could not open: ${e.message}")
+        }
         phoneInstance = this
         ai.start()
         solver.start()
@@ -69,6 +79,8 @@ class Dashboard(private val ctx: Context) {
         syncGates()
         // Apps are installed and removed while the dashboard runs; their gates follow.
         gateTimer.scheduleWithFixedDelay({ runCatching { syncGates() } }, 5, 5, java.util.concurrent.TimeUnit.SECONDS)
+        // A new server certificate when the phone's address changes.
+        gateTimer.scheduleWithFixedDelay({ runCatching { https?.refresh() } }, 60, 60, java.util.concurrent.TimeUnit.SECONDS)
     }
 
     // --- login gates in front of apps' admin pages (see AppGate) ----------------------------
@@ -108,7 +120,7 @@ class Dashboard(private val ctx: Context) {
         if (!result.accepted) return Result.failure(IllegalStateException(
             if (result.retrySeconds > 0) "Too many password attempts. Try again in ${result.retrySeconds} seconds." else "Incorrect password"))
         Result.success("$COOKIE=${auth.newSession()}; Max-Age=${AuthSecurity.SESSION_MS / 1000}; Path=/; HttpOnly; SameSite=Strict" +
-            if (AuthSecurity.secureCookie(r.headers)) "; Secure" else "")
+            if (r.secure || AuthSecurity.secureCookie(r.headers)) "; Secure" else "")
     }
 
     fun stop() {
@@ -127,6 +139,7 @@ class Dashboard(private val ctx: Context) {
         domains.stop()
         cluster.stop()
         DesktopLink.closeIfInitialized()
+        httpsHttp?.stop()
         http.stop()
     }
 
@@ -142,9 +155,47 @@ class Dashboard(private val ctx: Context) {
         }
     }.getOrDefault(emptyList())
 
+    /**
+     * With "HTTPS only" on, browsers on the network are sent to the HTTPS port. Not the phone itself
+     * (the Cloudflare tunnel and Tailscale arrive over loopback and are encrypted already), and not
+     * the desktop app, deploy hooks or MCP clients, which use their own tokens and plain HTTP.
+     */
+    private fun httpsOnly(r: Request): Response? {
+        if (!cfg.httpsOnly || r.secure || https == null || HttpsCore.loopback(r.remote) || HttpsCore.exempt(r.path)) return null
+        val host = HttpsCore.host(r.headers["host"])
+        return if (r.method == "GET" && host != null) Response(302, ByteArray(0), "text/plain", mapOf("Location" to "https://$host:${HttpsGateway.PORT}${r.target}"))
+        else Response.error(403, "This dashboard is HTTPS only: open https://${host ?: "<phone>"}:${HttpsGateway.PORT}")
+    }
+
+    private fun httpsRoute(r: Request, peer: Peer?): Response {
+        val g = https ?: return Response.error(503, "HTTPS isn't available on this phone")
+        if (r.method == "POST") {
+            if (peer != null) return Response.error(403, "Change this from the phone's own dashboard")
+            val on = r.json().optBoolean("httpsOnly")
+            // Only from a browser that already uses HTTPS: it shows the certificate works on this device.
+            if (on && !r.secure) return Response.error(409, "Open the dashboard over HTTPS first (https://…:${HttpsGateway.PORT}), so you know it works on this device")
+            cfg.httpsOnly = on
+        }
+        val now = System.currentTimeMillis()
+        return Response.json(JSONObject()
+            .put("port", HttpsGateway.PORT).put("httpsOnly", cfg.httpsOnly).put("secure", r.secure)
+            .put("root", JSONObject().put("name", g.authority.root.subjectX500Principal.name.removePrefix("CN="))
+                .put("fingerprint", TlsCore.fingerprint(g.authority.root)).put("notAfter", g.authority.root.notAfter.time))
+            .put("server", JSONObject().put("names", jsonArray(TlsCore.names(g.server).sorted())).put("notAfter", g.server.notAfter.time)
+                .put("expired", g.server.notAfter.time < now)))
+    }
+
     private fun handle(r: Request): Response {
         // Only the phone's own control panel is exempt from the firewall; see FirewallCore.allows.
         if (!firewall.allows(r)) return Response.error(403, "This address is blocked by the dashboard firewall")
+        // The root to install on your devices; public, like any CA certificate.
+        if (r.method == "GET" && r.path == "/ca.crt" && https != null) return Response(200, https.authority.root.encoded,
+            "application/x-x509-ca-cert", mapOf("Content-Disposition" to "attachment; filename=\"homedroid-ca.crt\"", "Cache-Control" to "no-cache"))
+        if (r.method == "GET" && r.path == "/ca.pem" && https != null) return Response(200,
+            ("-----BEGIN CERTIFICATE-----\n" + java.util.Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(https.authority.root.encoded) +
+                "\n-----END CERTIFICATE-----\n").toByteArray(),
+            "application/x-pem-file", mapOf("Content-Disposition" to "attachment; filename=\"homedroid-ca.pem\"", "Cache-Control" to "no-cache"))
+        httpsOnly(r)?.let { return it }
         if (r.path == DirectShare.API || r.path.startsWith("${DirectShare.API}/")) {
             return directShare.handle(r) { authorized(r) }
         }
@@ -295,6 +346,7 @@ class Dashboard(private val ctx: Context) {
             seg.firstOrNull() == "firewall" -> firewall.handle(r, seg.drop(1))
             seg.firstOrNull() == "port-forwards" -> portForwards.handle(r, seg.drop(1), peer != null)
             seg.firstOrNull() == "ui" && seg.getOrNull(1) == "prefs" -> uiPrefs.handle(r, seg.drop(2))
+            seg == listOf("https") -> httpsRoute(r, peer)
             r.method == "GET" && seg == listOf("status") -> Response.json(status())
             // Everything the overview shows, in one request instead of four.
             r.method == "GET" && seg == listOf("overview") -> Response.json(
@@ -386,7 +438,7 @@ class Dashboard(private val ctx: Context) {
         return Response.json(
             JSONObject().put("ok", true).put("role", role),
             headers = mapOf("Set-Cookie" to "$COOKIE=$token; Max-Age=${AuthSecurity.SESSION_MS / 1000}; Path=/; HttpOnly; SameSite=Strict" +
-                if (AuthSecurity.secureCookie(r.headers)) "; Secure" else ""),
+                if (r.secure || AuthSecurity.secureCookie(r.headers)) "; Secure" else ""),
         )
     }
 
