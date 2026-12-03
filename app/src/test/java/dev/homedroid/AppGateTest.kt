@@ -39,7 +39,7 @@ class AppGateTest {
                 Thread { serveApp(s) }.apply { isDaemon = true }.start()
             }
         }.apply { isDaemon = true }.start()
-        gate = AppGate("Syncthing", 0, app.localPort, keyAuth(app.localPort), cookieName = "homedroid_session",
+        gate = AppGate("Syncthing", 0, app.localPort, keyAuth(app.localPort), cookieNames = listOf("homedroid_session"),
             session = { it.cookie("homedroid_session") == "good" },
             login = { _, pw -> if (pw == "right") Result.success("homedroid_session=good; Path=/; HttpOnly; SameSite=Strict") else Result.failure(Exception("Incorrect password")) },
             allowed = { !blocked },
@@ -224,7 +224,7 @@ class AppGateTest {
         val got = CopyOnWriteArrayList<String>()
         keepAliveApp(got).use { server ->
             gate.stop()
-            gate = AppGate("X", 0, server.localPort, keyAuth(server.localPort), cookieName = "c", session = { false },
+            gate = AppGate("X", 0, server.localPort, keyAuth(server.localPort), cookieNames = listOf("c"), session = { false },
                 login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
             gate.start()
             val r = send("GET /static/x HTTP/1.1\r\nHost: phone\r\nX-API-Key: realkey\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n" +
@@ -241,7 +241,7 @@ class AppGateTest {
         val got = CopyOnWriteArrayList<String>()
         keepAliveApp(got).use { server ->
             gate.stop()
-            gate = AppGate("X", 0, server.localPort, keyAuth(server.localPort), cookieName = "c", session = { false },
+            gate = AppGate("X", 0, server.localPort, keyAuth(server.localPort), cookieNames = listOf("c"), session = { false },
                 login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
             gate.start()
             Socket(InetAddress.getLoopbackAddress(), gate.localPort).use { s ->
@@ -263,7 +263,7 @@ class AppGateTest {
     @Test fun loggingOutEndsAnOpenWebSocket() {
         var signedIn = true
         gate.stop()
-        gate = AppGate("X", 0, app.localPort, cookieName = "c", session = { signedIn },
+        gate = AppGate("X", 0, app.localPort, cookieNames = listOf("c"), session = { signedIn },
             login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
         gate.start()
         Socket(InetAddress.getLoopbackAddress(), gate.localPort).use { s ->
@@ -280,7 +280,7 @@ class AppGateTest {
     @Test fun turnedOffPassesEverythingOnAsBefore() {
         var on = false
         gate.stop()
-        gate = AppGate("X", 0, app.localPort, cookieName = "c", session = { false },
+        gate = AppGate("X", 0, app.localPort, cookieNames = listOf("c"), session = { false },
             login = { _, _ -> Result.failure(Exception("no")) }, enforce = { on }, bindAddress = InetAddress.getLoopbackAddress())
         gate.start()
         assertEquals(200, get("/rest/system", "Accept: application/json\r\n").status)
@@ -292,7 +292,7 @@ class AppGateTest {
     @Test fun turningTheLoginBackOnEndsAnonymousConnections() {
         var on = false
         gate.stop()
-        gate = AppGate("X", 0, app.localPort, cookieName = "c", session = { false },
+        gate = AppGate("X", 0, app.localPort, cookieNames = listOf("c"), session = { false },
             login = { _, _ -> Result.failure(Exception("no")) }, enforce = { on }, bindAddress = InetAddress.getLoopbackAddress())
         gate.start()
         Socket(InetAddress.getLoopbackAddress(), gate.localPort).use { s ->
