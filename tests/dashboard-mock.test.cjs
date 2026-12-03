@@ -839,6 +839,10 @@ test('the dashboard explains HTTPS in Settings, with install steps for each syst
   assert.match(html, /function renderSettings\(\) \{\r?\n  renderUpdate\(\);\r?\n  renderHttps\(\);/);
   for (const os of ['Windows', 'macOS', 'iPhone and iPad', 'Android', 'Linux', 'Firefox (any system)']) assert.ok(html.includes(`['${os}', `), os);
   assert.match(html, /href="\/ca\.crt" download/); assert.match(html, /href="\/ca\.pem" download/);
+  // Saved from the page's own fetch: Chrome won't download a link from a page whose certificate it doesn't trust yet.
+  assert.equal((html.match(/data-ca-download>/g) || []).length, 2);
+  assert.match(html, /\$\$\('#httpsBox \[data-ca-download\]'\)\.forEach\(a => a\.onclick = saveCaFile\)/);
+  assert.match(html, /async function saveCaFile\(e\) \{[\s\S]*?fetch\(a\.getAttribute\('href'\)[\s\S]*?URL\.createObjectURL[\s\S]*?save\.download = a\.getAttribute\('download'\)/);
   assert.match(html, /\$\{h\.secure \|\| h\.httpsOnly \? '' : 'disabled'\}/, 'HTTPS only can only be switched on from an HTTPS page');
 });
 
