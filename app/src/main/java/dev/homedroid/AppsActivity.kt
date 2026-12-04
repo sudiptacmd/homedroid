@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.SearchView
 import android.widget.TextView
 import java.io.File
 
@@ -23,6 +24,8 @@ class AppsActivity : MobileActivity() {
     // A location picked before storage access was granted, applied once it is.
     private var pending: Pair<AppDef, File>? = null
     private val cards = mutableListOf<Card>()
+    private var query = ""
+    private lateinit var noMatches: TextView
     private var filter = 0
     private var subtitle: TextView? = null
     private lateinit var job: MobileUi.Banner
@@ -55,6 +58,7 @@ class AppsActivity : MobileActivity() {
         val turnOn: UiButton,
         val update: UiButton,
         val manage: UiButton,
+        var installed: Boolean = false,
         var updateVisualKey: String = "",
     )
 
@@ -89,10 +93,25 @@ class AppsActivity : MobileActivity() {
         page.addView(design.header("Library"))
         val seg = design.segmented(listOf("All", "Installed", "Available"), 0) { filter = it; refresh() }
         page.addView(seg.view, design.lp(bottom = Space.MD))
+        val search = SearchView(this).apply {
+            isIconifiedByDefault = false
+            queryHint = getString(R.string.apps_search)
+            setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+                override fun onQueryTextSubmit(text: String) = false
+                override fun onQueryTextChange(text: String): Boolean {
+                    this@AppsActivity.query = text.trim()
+                    applyFilter()
+                    return true
+                }
+            })
+        }
+        page.addView(search)
+        noMatches = design.text(getString(R.string.apps_no_matches), TypeStyle.BodyMedium).apply { visibility = View.GONE }
+        page.addView(noMatches)
         emptyInstalled = design.state(Icon.Apps, "No apps installed yet", "Pick one from the library to get started. Installs run in the background.",
             "Show all apps") { seg.select(0, notify = true) }
         page.addView(emptyInstalled)
-        apps.catalog.forEachIndexed { i, app -> page.addView(card(app, i)) }
+        apps.catalog.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).forEachIndexed { i, app -> page.addView(card(app, i)) }
         if (savedInstanceState == null) design.enter(page)
     }
 
@@ -181,6 +200,15 @@ class AppsActivity : MobileActivity() {
         return box
     }
 
+    private fun applyFilter() {
+        for (c in cards) {
+            val visible = AppLibraryCore.matches(c.app.name, c.app.id, query, c.installed, filter)
+            c.view.setVisibleIfChanged(visible)
+        }
+        emptyInstalled.setVisibleIfChanged(query.isEmpty() && filter == 1 && cards.none { it.installed })
+        noMatches.setVisibleIfChanged(query.isNotEmpty() && cards.none { it.view.visibility == View.VISIBLE })
+    }
+
     private fun refresh() {
         val busy = Jobs.running
         val running = ServerService.supervisor?.daemons.orEmpty().associateBy { it.spec.name }
@@ -239,9 +267,9 @@ class AppsActivity : MobileActivity() {
             c.manage.setVisibleIfChanged(installed)
             if (installed) applyUpdateButton(c, app, upd, busy)
             for (b in listOf(c.install, c.turnOn, c.manage)) if (b.isEnabled == busy) b.isEnabled = !busy
-            c.view.setVisibleIfChanged(when (filter) { 1 -> installed; 2 -> !installed; else -> true })
+            c.installed = installed
         }
-        emptyInstalled.setVisibleIfChanged(filter == 1 && installedCount == 0)
+        applyFilter()
         val checkingSuffix = if (AppUpdates.checking) " · Checking for updates…" else ""
         subtitle?.setTextIfChanged("$installedCount installed · ${cards.size} in the library$checkingSuffix")
 
