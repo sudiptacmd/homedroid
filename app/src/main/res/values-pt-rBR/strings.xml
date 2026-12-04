@@ -327,4 +327,6 @@
     <string name="settings_keys_private">Essa é uma chave privada. Cole a chave pública (.pub).</string>
     <string name="settings_keys_error">Não foi possível salvar as chaves SSH</string>
     <string name="settings_keys_saved">Chaves SSH salvas</string>
+    <string name="apps_search">Buscar apps</string>
+    <string name="apps_no_matches">Nenhum app encontrado</string>
 </resources>

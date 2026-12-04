@@ -103,6 +103,11 @@ test('renderModules triggers ?check=1 once per selected phone and retries after 
   const end = script.indexOf('const findMod =', start);
   const modSlice = script.slice(start, end);
   const calls = [];
+  const elements = new Map();
+  function element(id) {
+    if (!elements.has(id)) elements.set(id, {value: '', classList: {toggle(_, hidden) { this.hidden = hidden; }}});
+    return elements.get(id);
+  }
   let failNext = true;
   const ctx = vm.createContext({
     esc: String,
@@ -111,26 +116,39 @@ test('renderModules triggers ?check=1 once per selected phone and retries after 
     appUrl: p => `http://host:${p}`,
     GUIDES: {},
     tailscaleInfo: () => '',
-    setHTML() {},
+    setHTML(el, html) { el.html = html; },
     renderJob() {},
-    $: () => ({}),
+    $: element,
     node: null,
     api: async path => {
       calls.push(path);
       if (failNext) { failNext = false; throw new Error('Offline'); }
-      return {core: [], apps: [], job: {running: false}, updateChecking: false};
+      return {core: [{name: "Zulu", id: "z"}, {name: "alpha", id: "a"}], apps: [{name: "Beta", id: "app-z"}], job: {running: false}, updateChecking: false};
     },
   });
-  vm.runInContext(modSlice + '\nthis.exports = {renderModules, setNodeVal: n => { node = n; }};', ctx);
+  vm.runInContext(modSlice + '\nmodCard = x => x.name + "|"; this.exports = {drawModuleList, renderModules, setNodeVal: n => { node = n; }};', ctx);
   const {renderModules, setNodeVal} = ctx.exports;
 
   await assert.rejects(() => renderModules(), /Offline/);
   await renderModules();
   await renderModules();
+  assert.equal(element('#modCore').html, 'alpha|Zulu|');
+  assert.equal(element('#modApps').html, 'Beta|');
+  element('#modSearch').value = ' Z ';
+  ctx.exports.drawModuleList();
+  assert.equal(element('#modCore').html, 'Zulu|');
+  assert.equal(element('#modApps').html, 'Beta|');
+  element('#modSearch').value = 'missing';
   setNodeVal('phone-2');
   await renderModules();
   await renderModules();
 
+  assert.equal(element('#modCoreHeading').classList.hidden, true);
+  assert.equal(element('#modAppsHeading').classList.hidden, true);
+  assert.equal(element('#modNoMatches').classList.hidden, false);
+  element('#modSearch').value = '';
+  ctx.exports.drawModuleList();
+  assert.equal(element('#modCore').html, 'alpha|Zulu|');
   assert.deepEqual(calls, ['modules?check=1', 'modules?check=1', 'modules', 'modules?check=1', 'modules']);
 });
 test('checkModUpdates and updateAllMods call expected APIs, prompt cleanly and recover button state', async () => {
@@ -151,8 +169,7 @@ test('checkModUpdates and updateAllMods call expected APIs, prompt cleanly and r
     modules: {core: [], job: {running: false}, apps},
     $: () => ({}),
     setHTML() {},
-    modCard: () => '',
-    renderModAppsActsMarkup: () => '',
+    drawModuleList() {},
     toast: (msg, bad) => toasts.push({msg, bad: !!bad}),
     refresh: () => { refreshed++; },
     ask: async opts => { prompts.push(opts); return askResult; },
