@@ -2313,7 +2313,7 @@ function spark(series, max, cls = ['']) {
 }
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
-const COLORS = {ai: '#9333ea', camera: '#0f766e', ssh: '#475569', web: '#0f766e', tunnel: '#c2410c', tailscale: '#1f2937', jellyfin: '#7c3aed', qbittorrent: '#4f46e5', prowlarr: '#c2410c', radarr: '#b45309', sonarr: '#0369a1', seerr: '#6d28d9', homeassistant: '#0e7490', immich: '#db2777', syncthing: '#0284c7', vaultwarden: '#175ddc'};
+const COLORS = {ai: '#9333ea', camera: '#0f766e', ssh: '#475569', web: '#0f766e', tunnel: '#c2410c', tailscale: '#1f2937', jellyfin: '#7c3aed', audiobookshelf: '#854d0e', qbittorrent: '#4f46e5', prowlarr: '#c2410c', radarr: '#b45309', sonarr: '#0369a1', seerr: '#6d28d9', homeassistant: '#0e7490', immich: '#db2777', syncthing: '#0284c7', vaultwarden: '#175ddc'};
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
 const videoGuideLink = id => VIDEO_GUIDES[id] ? `<a class="btn ghost sm" href="https://homedroid.seltiv.com/guides/${VIDEO_GUIDES[id]}/" target="_blank" rel="noopener">Video guide</a>` : '';
 let modules = null, modCheckedNode = Symbol();
@@ -2354,6 +2354,9 @@ function renderModAppsActsMarkup(m) {
   return `<button class="btn sm" data-act="checkModUpdates" ${busy || checking ? 'disabled' : ''}>${checking ? '<span class="spinner" aria-hidden="true"></span>Checking…' : `${icon('sync')}Check for updates`}</button>
     <button class="btn ${outdated.length ? 'primary ' : ''}sm" data-act="updateAllMods" ${busy || !outdated.length ? 'disabled' : ''}>${icon(allIcon)}${allLabel}</button>`;
 }
+function isLocalAppUrl(url) {
+  return /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\]|::1)(:|\/|$)/i.test(String(url || ''));
+}
 function modCard(x) {
   const busy = modules.job.running;
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
@@ -2361,7 +2364,9 @@ function modCard(x) {
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
   if (x.size) chips.push(`<span class="chip">${icon('download')}${esc(x.size)}</span>`);
   if (x.storageLabel) chips.push(`<span class="chip" title="${esc(x.storageDir || 'Inside the app')}">${icon('disk')}<span class="ellipsis">${esc(x.storageLabel)}: ${esc(x.storageDir || 'inside the app')}</span></span>`);
-  const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false;
+  const needsLogin = x.installed && x.enabled && x.state === 'running' && !!x.loginSetup?.pending;
+  const localOnlyLocked = needsLogin && !!x.loginSetup?.localOnly && !isLocalAppUrl(appUrl(x.port));
+  const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false && !localOnlyLocked;
   return `<div class="card mod">
     <div class="mod-head">
       <div class="avatar" style="background:${COLORS[x.id] || '#64748b'}">${esc(x.name[0])}</div>
@@ -2380,6 +2385,7 @@ function modCard(x) {
       ${x.id === 'ai' && x.enabled ? `<a class="btn sm" href="#ai">${icon('sparkle')}Open AI</a>` : ''}
       ${x.id === 'wol' && x.enabled ? `<a class="btn sm" href="#wol">${icon('power')}Open</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
+      ${needsLogin ? `<button class="btn primary sm" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}Set up login</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
@@ -2486,6 +2492,54 @@ async function toggleMod(b) {
   }
   b.setAttribute('aria-checked', on); b.disabled = true;
   run(api(`modules/${x.id}/${on ? 'enable' : 'disable'}`, {method: 'POST', body}), `Turning ${on ? 'on' : 'off'} ${x.name}`);
+}
+function appLoginDialog(x) {
+  const dlg = $('#modal'), form = $('#modalForm');
+  form.onsubmit = null;
+  form.innerHTML = `
+    <div class="dlg-head"><h3 id="modalTitle">Set up ${esc(x.name)} login</h3></div>
+    <div class="dlg-body">
+      <div class="hint">${x.loginSetup?.localOnly ? `${esc(x.name)} stays on this phone until a login is set. Create its username and password here and Homedroid will open it to your network automatically.` : `Create the initial username and password for ${esc(x.name)}.`}</div>
+      <label class="field">Username<input name="username" required maxlength="64" placeholder="root" autocomplete="username" spellcheck="false"></label>
+      <label class="field">Password<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <label class="field">Confirm password<input name="confirmPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">Create login</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  const f = form.elements;
+  return new Promise(resolve => {
+    dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
+      username: f.username.value.trim(),
+      password: f.password.value,
+      confirmPassword: f.confirmPassword.value,
+    });
+    dlg.returnValue = '';
+    dlg.showModal();
+    f.username.focus();
+  });
+}
+async function setupAppLogin(b) {
+  const targetNode = node;
+  const x = findMod(b.dataset.id);
+  if (!x) return;
+  const creds = await appLoginDialog(x);
+  if (!creds) return;
+  if (!creds.username) { toast('Enter a username', true); return; }
+  if (creds.password.length < 8) { toast('Use a password of at least 8 characters', true); return; }
+  if (creds.password !== creds.confirmPassword) { toast('Passwords do not match', true); return; }
+  b.disabled = true;
+  try {
+    const res = await api(`modules/${x.id}/setup-login`, {method: 'POST', body: creds, at: targetNode});
+    toast(res?.ready ? `${x.name} login saved — opening on your network` : `${x.name} login saved; waiting for network restart`);
+    refresh();
+  } catch (e) {
+    toast(e.message, true);
+    refresh();
+  } finally {
+    b.disabled = false;
+  }
 }
 
 // ---- Tailscale -------------------------------------------------------------------------
@@ -3952,6 +4006,7 @@ const ACT = {
     finally { b.disabled = false; }
   },
   toggleMod,
+  setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
   newDeploy: () => newDeploy(),
@@ -4534,8 +4589,10 @@ function paintServices(el, d) {
   // Name each process after the module or deployment it belongs to.
   const owner = {};
   m.core.forEach(x => owner[{ssh: 'sshd', web: 'caddy', tunnel: 'cloudflared', tailscale: 'tailscaled'}[x.id]] = {name: x.name, port: x.id === 'web' ? x.port : 0});
-  m.apps.forEach(x => (x.services || [x.id]).forEach((svc, i, all) =>
-    owner[svc] = {name: all.length > 1 ? `${x.name} · ${svc.slice(x.id.length + 1)}` : x.name, port: i === all.length - 1 && x.openable !== false ? x.port : 0}));
+  m.apps.forEach(x => (x.services || [x.id]).forEach((svc, i, all) => {
+    const lockedRemote = !!x.loginSetup?.pending && !!x.loginSetup?.localOnly && !isLocalAppUrl(appUrl(x.port));
+    owner[svc] = {name: all.length > 1 ? `${x.name} · ${svc.slice(x.id.length + 1)}` : x.name, port: i === all.length - 1 && x.openable !== false && !lockedRemote ? x.port : 0};
+  }));
   deploys.forEach(x => owner['deploy-' + x.id] = {name: x.name, port: x.port});
   owner['ai-llama'] = {name: 'AI · model on this phone', port: 0};
   setHTML($('#ovServices', el), services.map(v => {

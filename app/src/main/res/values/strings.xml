@@ -338,4 +338,9 @@
     <string name="settings_keys_saved">SSH keys saved</string>
     <string name="apps_search">Search apps</string>
     <string name="apps_no_matches">No matching apps</string>
+    <string name="module_audiobookshelf_description">Stream audiobooks and podcasts and sync your listening progress across devices.</string>
+    <string name="module_audiobookshelf_library">Audiobook library</string>
+    <string name="module_audiobookshelf_resources">Direct playback uses little CPU. Scans and audio conversion can use more.</string>
+    <string name="module_audiobookshelf_notice_local_setup">First-run setup stays on this phone (127.0.0.1) until you create the admin account.</string>
+    <string name="module_audiobookshelf_notice_lan_ready">Admin account created; Audiobookshelf is now reachable on your network.</string>
 </resources>

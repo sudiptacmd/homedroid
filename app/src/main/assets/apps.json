@@ -41,6 +41,71 @@
     }
   },
   {
+    "id": "audiobookshelf",
+    "name": "Audiobookshelf",
+    "description": "Stream audiobooks and podcasts and sync your listening progress across devices.",
+    "port": 13378,
+    "size": "≈ 430 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/advplyr/audiobookshelf:2.38.0"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p \"${MEDIA_PATH:-/media}/Audiobooks\" \"${MEDIA_PATH:-/media}/Podcasts\"\nif ! node --no-warnings \"${HOMEDROID_HELPERS:-/usr/local/lib/homedroid}/audiobookshelf-bootstrap.cjs\" check; then\n  node --no-warnings \"${HOMEDROID_HELPERS:-/usr/local/lib/homedroid}/audiobookshelf-bootstrap.cjs\" bootstrap\n  node --no-warnings \"${HOMEDROID_HELPERS:-/usr/local/lib/homedroid}/audiobookshelf-bootstrap.cjs\" check\nfi\nunset HOST\nexec node \"${ABS_SERVER_ENTRY:-dist-server/index.js}\""
+        ],
+        "env": {
+          "PORT": "13378"
+        },
+        "binds": [
+          [
+            "@data/config",
+            "/config"
+          ],
+          [
+            "@data/metadata",
+            "/metadata"
+          ],
+          [
+            "@storage",
+            "/media"
+          ],
+          [
+            "@helpers",
+            "/usr/local/lib/homedroid"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/media",
+      "label": "Audiobook library"
+    },
+    "notice": {
+      "pattern": "^Homedroid audiobookshelf: (.+)$",
+      "text": "$1"
+    },
+    "authSetup": {
+      "kind": "audiobookshelf",
+      "dataDir": "config"
+    },
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
     "id": "qbittorrent",
     "name": "qBittorrent",
     "description": "Torrent client. Downloads go to the media library's Downloads folder, in order (stream while downloading), and keep seeding. Add from SSH: torrent 'magnet:?…'",

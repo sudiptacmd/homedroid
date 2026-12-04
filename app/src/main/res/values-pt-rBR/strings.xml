@@ -329,4 +329,9 @@
     <string name="settings_keys_saved">Chaves SSH salvas</string>
     <string name="apps_search">Buscar apps</string>
     <string name="apps_no_matches">Nenhum app encontrado</string>
+    <string name="module_audiobookshelf_description">Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.</string>
+    <string name="module_audiobookshelf_library">Biblioteca de audiolivros</string>
+    <string name="module_audiobookshelf_resources">A reprodução direta usa pouca CPU. A análise da biblioteca e a conversão de áudio podem usar mais.</string>
+    <string name="module_audiobookshelf_notice_local_setup">A configuração inicial fica restrita a este celular (127.0.0.1) até você criar a conta de administrador.</string>
+    <string name="module_audiobookshelf_notice_lan_ready">Conta de administrador criada; o Audiobookshelf já está acessível na sua rede.</string>
 </resources>

@@ -68,3 +68,14 @@ test('pypi apps declare package and venv matching install script', () => {
     assert.ok(app.install.includes(app.update.package), `${app.id} install script must install ${app.update.package}`);
   }
 });
+
+test('apps declaring authSetup specify a valid driver and required config', () => {
+  const validAuthKinds = new Set(['audiobookshelf']);
+  for (const app of catalog.filter(a => a.authSetup !== undefined)) {
+    assert.ok(app.authSetup && typeof app.authSetup === 'object' && !Array.isArray(app.authSetup), `${app.id} authSetup must be an object`);
+    assert.ok(validAuthKinds.has(app.authSetup.kind), `${app.id} has unknown authSetup.kind "${app.authSetup.kind}"`);
+    if (app.authSetup.kind === 'audiobookshelf') {
+      assert.ok(typeof app.authSetup.dataDir === 'string' && app.authSetup.dataDir.length > 0, `${app.id} audiobookshelf authSetup requires dataDir`);
+    }
+  }
+});

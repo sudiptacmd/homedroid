@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(13, catalog.size)
+        assertEquals(14, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -37,6 +37,30 @@ class AppsTest {
 
         assertEquals("oci", byId.getValue("seerr").update.kind)
         assertEquals("oci", byId.getValue("immich").update.kind)
+
+        val abs = byId.getValue("audiobookshelf")
+        assertEquals("oci", abs.update.kind)
+        assertTrue(abs.openable)
+        assertEquals(listOf("arm64", "amd64"), abs.arches)
+        assertEquals("/media", abs.storagePath)
+        assertNull(abs.storageShared)
+        assertEquals("audiobookshelf", abs.authSetup?.kind)
+        assertEquals("config", abs.authSetup?.dataDir)
+        assertEquals("msg", abs.noticePattern!!.find("Homedroid audiobookshelf: msg")!!.groupValues[1])
+        assertEquals("$1", abs.noticeText)
+        val server = abs.services.single()
+        assertEquals(abs.port.toString(), server.env["PORT"])
+        assertTrue(abs.images.containsKey(server.image))
+        assertTrue(server.run!!.any { "audiobookshelf-bootstrap.cjs" in it })
+        assertEquals(
+            mapOf(
+                "@data/config" to "/config",
+                "@data/metadata" to "/metadata",
+                "@storage" to "/media",
+                "@helpers" to "/usr/local/lib/homedroid",
+            ),
+            server.binds.toMap(),
+        )
 
         val ha = byId.getValue("homeassistant").update
         assertEquals("pypi", ha.kind)
