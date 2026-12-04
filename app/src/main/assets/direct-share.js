@@ -3,7 +3,13 @@
 const shareCopy = {
   en: {
     title: 'Direct Share',
-    lead: 'Send files between browsers on the same network. The browsers connect directly and encrypt every transfer.',
+    lead: 'Open this page on both devices, then choose who to send to.',
+    devices: 'Available devices', thisDevice: 'This device: {name}',
+    looking: 'Looking for devices…', none: 'Open Direct Share on another device on this network.',
+    busyPeer: '{name} is busy', choosePeer: 'Connect to {name}', peerLeft: 'That device is busy or has left. Try again.',
+    computer: 'Computer {code}', phone: 'Phone {code}', tablet: 'Tablet {code}', browser: 'Browser {code}',
+    lanHttp: 'Files are encrypted in transit. On this HTTP page, device identity cannot be verified. Use it on a network you trust.',
+    lanOnly: 'Open the same Direct Share address on both devices from the local network.',
     create: 'Create invitation', join: 'Join transfer', disconnect: 'Disconnect', dashboard: 'Open dashboard',
     inviteLabel: 'One-time invitation link', copy: 'Copy link', copied: 'Invitation copied.',
     copyManually: 'Select and copy the invitation link.',
@@ -15,9 +21,9 @@ const shareCopy = {
     expired: 'This invitation expired or has already been used. Ask for a new link.',
     busy: 'Too many invitations are open. Wait for an invitation to expire and try again.',
     connecting: 'Looking for a direct path between devices…',
-    connected: 'Direct encrypted connection active.',
+    connected: 'Direct encrypted connection active.', connectedTo: 'Connected to {name}.',
     noPath: 'A direct connection could not be established. Check that both devices are on the same network and can reach each other.',
-    closed: 'Connection closed. Create a new invitation to reconnect.',
+    closed: 'Connection closed.',
     offline: 'Could not reach Homedroid to finish pairing. Try a new invitation.',
     protocol: 'The transfer was interrupted. Reconnect to try again.',
     sendTitle: 'Send files', receiveTitle: 'Incoming file', choose: 'Choose files', send: 'Send',
@@ -31,7 +37,13 @@ const shareCopy = {
   },
   'pt-BR': {
     title: 'Compartilhamento direto',
-    lead: 'Envie arquivos entre navegadores na mesma rede. Os navegadores se conectam diretamente e criptografam cada transferência.',
+    lead: 'Abra esta página nos dois dispositivos e escolha para quem enviar.',
+    devices: 'Dispositivos disponíveis', thisDevice: 'Este dispositivo: {name}',
+    looking: 'Buscando dispositivos…', none: 'Abra o compartilhamento direto em outro dispositivo nesta rede.',
+    busyPeer: '{name} está ocupado', choosePeer: 'Conectar a {name}', peerLeft: 'O dispositivo está ocupado ou saiu. Tente novamente.',
+    computer: 'Computador {code}', phone: 'Celular {code}', tablet: 'Tablet {code}', browser: 'Navegador {code}',
+    lanHttp: 'Os arquivos são criptografados em trânsito. Nesta página HTTP, não é possível verificar a identidade dos dispositivos. Use uma rede de confiança.',
+    lanOnly: 'Abra o mesmo endereço do compartilhamento direto nos dois dispositivos da rede local.',
     create: 'Criar convite', join: 'Aceitar convite', disconnect: 'Desconectar', dashboard: 'Abrir painel',
     inviteLabel: 'Link de convite de uso único', copy: 'Copiar link', copied: 'Convite copiado.',
     copyManually: 'Selecione e copie o link de convite.',
@@ -43,9 +55,9 @@ const shareCopy = {
     expired: 'Este convite expirou ou já foi usado. Peça um novo link.',
     busy: 'Há convites abertos demais. Aguarde até que um convite expire e tente novamente.',
     connecting: 'Buscando uma conexão direta entre os dispositivos…',
-    connected: 'Conexão direta e criptografada ativa.',
+    connected: 'Conexão direta e criptografada ativa.', connectedTo: 'Conectado a {name}.',
     noPath: 'Não foi possível estabelecer uma conexão direta. Confira se os dispositivos estão na mesma rede e conseguem se comunicar.',
-    closed: 'Conexão encerrada. Crie um novo convite para se reconectar.',
+    closed: 'Conexão encerrada.',
     offline: 'Não foi possível acessar o Homedroid para concluir o pareamento. Tente um novo convite.',
     protocol: 'A transferência foi interrompida. Reconecte para tentar novamente.',
     sendTitle: 'Enviar arquivos', receiveTitle: 'Arquivo a receber', choose: 'Escolher arquivos', send: 'Enviar',
@@ -286,7 +298,7 @@ async function signalRequest(action, body = {}, {keepalive = false, signal} = {}
       headers: {'Content-Type': 'application/json', 'X-Homedroid-Request': '1'}, body: JSON.stringify(body),
     });
   } catch (e) { throw new Error('offline'); }
-  if (!response.ok) throw new Error(({401: 'signIn', 404: 'expired', 409: 'expired', 429: 'busy'})[response.status] || 'offline');
+  if (!response.ok) throw new Error(({401: 'signIn', 403: 'lanOnly', 404: 'expired', 409: 'expired', 429: 'busy'})[response.status] || 'offline');
   return response.json();
 }
 
@@ -315,14 +327,26 @@ function directShare() {
   document.title = `${copy('title')} · Homedroid`;
   document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy(node.dataset.copy); });
 
-  if (!window.isSecureContext) { status('https', true); show('dashboard', true); return; }
   if (!window.RTCPeerConnection) { status('unsupported', true); return; }
   let invited = invitationPattern.exec(location.hash);
   const hasFragment = location.hash.length > 0;
   if (hasFragment) history.replaceState(null, '', location.pathname);
+  if (invited && !window.isSecureContext) { status('https', true); return; }
   if (hasFragment) status(invited ? 'inviteReceived' : 'expired', !invited);
   show('join', Boolean(invited));
-  show('create', !invited);
+  const useLobby = !invited;
+  const agent = navigator.userAgent;
+  const kind = /iPad|Tablet/i.test(agent) || /Android/i.test(agent) && !/Mobile/i.test(agent) ? 'tablet' :
+    /Android|iPhone|Mobile/i.test(agent) ? 'phone' : /Macintosh|Windows|Linux|CrOS/i.test(agent) ? 'computer' : 'browser';
+  const deviceName = (id, type) => copy(type, {code: id.slice(0, 6).toUpperCase()});
+  let lobby;
+  let lobbyTimer;
+  let lobbyStopped = false;
+  let lobbyDenied = false;
+  let pickingPeer = false;
+  let previousPeers;
+  let lastRoom;
+
   let session;
   let saveInProgress = false;
   let sendInProgress = false;
@@ -342,6 +366,12 @@ function directShare() {
   function render() {
     scheduled = false;
     const pipe = session?.pipe;
+    show('lobby', useLobby && !lobbyDenied && !session);
+    show('lanHttp', Boolean(lobby) && !window.isSecureContext);
+    show('create', window.isSecureContext && !session && (lobbyDenied || !useLobby && !invited));
+    byId('peerList').querySelectorAll('button').forEach(button => {
+      button.disabled = pickingPeer || button.dataset.busy === 'true';
+    });
     const incoming = pipe?.incoming;
     const outgoing = pipe?.outgoing;
     show('transfers', Boolean(pipe || previousDownload));
@@ -380,14 +410,16 @@ function directShare() {
       clearTimeout(current.timer);
       clearTimeout(current.disconnectTimer);
       current.controller.abort();
-      if (current.identity && !current.pipe) signalRequest('leave', current.identity, {keepalive: true}).catch(() => {});
+      if (current.identity && (current.lan || !current.pipe)) {
+        lastRoom = current.identity.room;
+        signalRequest('leave', current.identity, {keepalive: true}).catch(() => {});
+      }
       current.pipe?.close();
       current.peer?.close();
     }
     show('invitation', false);
     show('disconnect', false);
     show('join', false);
-    show('create', true);
     show('dashboard', reason === 'signIn');
     byId('inviteLink').value = '';
     byId('create').disabled = false;
@@ -432,7 +464,10 @@ function directShare() {
         show('invitation', false);
         byId('inviteLink').value = '';
         announce();
-        status('connected');
+        if (current.other) {
+          const name = deviceName(current.other.id, current.other.kind);
+          text('status', copy('connectedTo', {name}));
+        } else status('connected');
         redraw();
       };
       if (channel.readyState === 'open') open();
@@ -443,9 +478,77 @@ function directShare() {
     return peer;
   }
 
-  async function pair(host) {
+  function renderPeers(peers) {
+    const note = peers.length ? '' : copy('none');
+    if (byId('discoveryStatus').textContent !== note) text('discoveryStatus', note);
+    const signature = JSON.stringify(peers);
+    if (signature === previousPeers) return;
+    previousPeers = signature;
+    const buttons = peers.map(peer => {
+      const name = deviceName(peer.id, peer.kind);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name;
+      button.setAttribute('aria-label', copy(peer.busy ? 'busyPeer' : 'choosePeer', {name}));
+      button.dataset.busy = String(peer.busy);
+      button.disabled = peer.busy || pickingPeer;
+      button.onclick = async () => {
+        if (!lobby || session || pickingPeer) return;
+        pickingPeer = true;
+        redraw();
+        try {
+          const connection = await signalRequest('connect', {...lobby, peer: peer.id});
+          if (!lobbyStopped) pair(connection.host, connection);
+        } catch (e) {
+          const reason = e.message === 'expired' ? 'peerLeft' : e.message;
+          status(Object.hasOwn(shareCopy[locale], reason) ? reason : 'offline', true);
+        } finally {
+          pickingPeer = false;
+          redraw();
+        }
+      };
+      return button;
+    });
+    byId('peerList').replaceChildren(...buttons);
+  }
+
+  async function refreshLobby() {
+    if (lobbyStopped) return;
+    try {
+      if (!lobby && session) return;
+      if (!lobby) {
+        const identity = await signalRequest('enter', {kind});
+        if (lobbyStopped) {
+          signalRequest('depart', identity, {keepalive: true}).catch(() => {});
+          return;
+        }
+        lobby = identity;
+        text('deviceName', copy('thisDevice', {name: deviceName(lobby.device, kind)}));
+      }
+      const result = await signalRequest('devices', lobby);
+      if (lobbyStopped) return;
+      renderPeers(result.peers);
+      if (!session && result.connection && result.connection.room !== lastRoom) pair(result.connection.host, result.connection);
+    } catch (e) {
+      if (e.message === 'lanOnly') {
+        lobbyDenied = true;
+        status('lanOnly', true);
+      } else if (e.message === 'expired') {
+        lobby = null;
+        if (!session) renderPeers([]);
+      } else if (!session) {
+        renderPeers([]);
+        text('discoveryStatus', copy('offline'));
+      }
+    } finally {
+      redraw();
+      if (!lobbyStopped && !lobbyDenied) lobbyTimer = setTimeout(refreshLobby, 1600);
+    }
+  }
+
+  async function pair(host, connection) {
     if (session) return;
-    const current = session = {host, controller: new AbortController()};
+    const current = session = {host, lan: Boolean(connection), other: connection?.peer, controller: new AbortController()};
     const request = (action, body) => signalRequest(action, body, {signal: current.controller.signal});
     const startDeadline = () => { current.timer = setTimeout(() => { if (session === current && !current.pipe) stop('noPath'); }, 45000); };
     byId('create').disabled = true;
@@ -454,8 +557,12 @@ function directShare() {
     show('dashboard', false);
     show('disconnect', true);
     status('connecting');
+    redraw();
     try {
-      if (host) {
+      if (connection) {
+        current.identity = {room: connection.room, token: connection.token};
+        startDeadline();
+      } else if (host) {
         const {room, token, invite} = await request('create');
         current.identity = {room, token};
         if (session !== current) return;
@@ -565,8 +672,23 @@ function directShare() {
       redraw();
     }, 1000);
   };
-  window.addEventListener('pagehide', () => stop('closed'));
+  const startLobby = () => {
+    lobbyStopped = false;
+    if (!useLobby || lobbyDenied) return;
+    text('discoveryStatus', copy('looking'));
+    previousPeers = null;
+    refreshLobby();
+  };
+  window.addEventListener('pagehide', () => {
+    lobbyStopped = true;
+    clearTimeout(lobbyTimer);
+    stop('closed');
+    if (lobby) signalRequest('depart', lobby, {keepalive: true}).catch(() => {});
+    lobby = null;
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) startLobby(); });
   render();
+  startLobby();
 }
 
 if (typeof document !== 'undefined') directShare();

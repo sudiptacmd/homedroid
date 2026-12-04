@@ -34,7 +34,9 @@
     .muted { color: var(--muted); }
     .error { color: var(--error); }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    #status:empty, #note:empty { display: none; }
+    #status:empty, #note:empty, #deviceName:empty { display: none; }
+    #peerList button { text-align: start; }
+    #lanHttp { font-size: .875rem; max-width: 36rem; }
     #status, #note { font-weight: 600; }
     input[type=file] { display: block; max-width: 100%; width: 100%; }
     .file-name, #download { overflow-wrap: anywhere; font-weight: 620; }
@@ -50,8 +52,15 @@
   <main>
     <h1 data-copy="title"></h1>
     <p class="lead" data-copy="lead"></p>
+    <p id="lanHttp" class="muted" data-copy="lanHttp" hidden></p>
     <section class="card" id="pairing">
-      <p id="status" role="status" aria-live="polite"></p>
+      <div id="lobby" class="block" hidden>
+        <h2 data-copy="devices"></h2>
+        <p id="deviceName" class="muted"></p>
+        <p id="discoveryStatus" role="status" class="muted"></p>
+        <div id="peerList" class="row"></div>
+      </div>
+      <p id="status" class="block" role="status" aria-live="polite"></p>
       <div id="invitation" class="block" hidden>
         <label for="inviteLink" data-copy="inviteLabel"></label>
         <div class="row"><input id="inviteLink" readonly autocomplete="off" spellcheck="false" dir="ltr"><button id="copy" type="button" data-copy="copy"></button></div>
