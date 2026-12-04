@@ -30,6 +30,35 @@ test('SSH command and setup guides use the selected phone port', async () => {
   const tunnel = vm.runInContext('GUIDES.tunnel.steps.at(-1).html()', context); // ext is needed by this step
   assert.match(tunnel, /port 2222/);
 });
+test('the Mosquitto card localizes connection details and reads them on demand', async () => {
+  const start = script.indexOf('// ---- Modules');
+  const end = script.indexOf('const findMod =', start);
+  const requests = [], errors = [], form = {innerHTML: '', replaceChildren() { this.innerHTML = ''; }};
+  const dialog = {showModal() { this.open = true; }};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? '').replaceAll('<', '&lt;'), icon: () => '', badge: () => '', GUIDES: {},
+    hostFor: () => 'remote-phone.local', toast: message => errors.push(message), navigator: {language: 'pt-BR'},
+    api: async path => { requests.push(path); return {port: 18830, username: 'homedroid', password: '<secret>'}; },
+    $: selector => selector === '#modal' ? dialog : form,
+  });
+  vm.runInContext(script.slice(start, end), ctx);
+  const card = vm.runInContext(`modules = {job: {running: false}}; modCard({id: 'mosquitto', name: 'Eclipse Mosquitto',
+    kind: 'app', installed: true, enabled: true, port: 18830, openable: false, hasConnection: true})`, ctx);
+  assert.match(card, /Broker MQTT.*automação residencial/);
+  assert.match(card, /Dados de conexão/);
+  assert.doesNotMatch(card, />Open</);
+  assert.deepEqual(requests, []);
+  const action = script.slice(script.indexOf('  modConnection: b =>'), script.indexOf('  async updateMod(b)'));
+  await vm.runInContext(`const testActions = {${action}}; testActions.modConnection({dataset: {id: 'mosquitto'}})`, ctx);
+  assert.deepEqual(requests, ['modules/mosquitto/connection']);
+  assert.equal(dialog.open, true);
+  assert.match(form.innerHTML, /remote-phone\.local/);
+  assert.match(form.innerHTML, /Senha padrão/);
+  assert.match(form.innerHTML, /&lt;secret>/);
+  assert.deepEqual(errors, []);
+  dialog.onclose();
+  assert.equal(form.innerHTML, '');
+});
 test('module cards render all five update states and header Update all controls', () => {
   const start = script.indexOf('// ---- Modules');
   const end = script.indexOf('const findMod =', start);

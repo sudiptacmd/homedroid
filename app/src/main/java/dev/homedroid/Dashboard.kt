@@ -229,6 +229,7 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "check-updates") -> checkModuleUpdates()
             r.method == "POST" && seg == listOf("modules", "update-all") -> updateAllModules(r)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "export" -> exportApp(seg[1], r, peer)
+            r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "connection" -> moduleConnection(seg[1])
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "deploys" && seg[2] == "config" -> {
@@ -371,6 +372,7 @@ class Dashboard(private val ctx: Context) {
                 .put("description", a.description)
                 .put("port", a.port)
                 .put("openable", a.openable)
+                .put("hasConnection", installed && a.connection != null)
                 .put("size", a.size)
                 .put("kind", "app")
                 .put("installed", installed)
@@ -461,6 +463,15 @@ class Dashboard(private val ctx: Context) {
         if (ids.isEmpty()) return Response.error(409, "No apps have updates available")
         ServerService.updateAll(ctx, ids)
         return Response.json(JSONObject().put("ok", true).put("ids", jsonArray(ids)))
+    }
+
+    private fun moduleConnection(id: String): Response {
+        val app = apps.catalog.firstOrNull { it.id == id && it.connection != null && apps.isInstalled(it) }
+            ?: return Response.error(404, "No module connection details")
+        val connection = checkNotNull(app.connection)
+        val password = connection.password(alpine.root) ?: return Response.error(404, "Default credentials are unavailable")
+        return Response.json(JSONObject().put("port", app.port).put("username", connection.username).put("password", password),
+            headers = mapOf("Cache-Control" to "no-store"))
     }
 
     private fun moduleAction(id: String, action: String, r: Request): Response {

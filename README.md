@@ -143,6 +143,7 @@ use a trusted network or an encrypted tunnel.
 | IPCam | Live camera, photos, motion clips, microphone and spoken announcements | 8800 |
 | Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
 | AdGuard Home | DNS filtering, blocklists and query logs | UI 3000, DNS 1053 |
+| Eclipse Mosquitto | Password-protected MQTT broker for Home Assistant and other smart home devices | 18830 |
 | Network tools | Discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, speed tests | 8800 |
 | Wake on LAN | Magic packets for saved computers | 8800 |
 | Cluster | Paired phones, service management and file/app moves over mutual TLS | 8801 |
@@ -186,6 +187,7 @@ each module card, and the phone app on each app.
 | Home Assistant | 300–500 MB | medium | Depends on your integrations; low for most homes. |
 | Immich | 0.8–1.5 GB | high | Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off. |
 | AdGuard Home | 40–100 MB | low | Bigger blocklists use more memory. |
+| Eclipse Mosquitto | 5–15 MB (estimate) | low | Depends on connected devices and queued messages. |
 | Mail (Stalwart) | 80–200 MB | low | Spam checks add a little for each message. |
 | Syncthing | 40–150 MB | medium | Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while. |
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |
@@ -349,6 +351,12 @@ Immich backs up photos and videos, with machine learning (faces and smart search
 Home Assistant supports network and cloud integrations; the Linux app cannot access USB
 Zigbee/Z-Wave radios or Bluetooth. IPCam offers live view, captures and motion-triggered clips.
 Camera/microphone access must be enabled from the phone, including again after a reboot.
+
+Install **Eclipse Mosquitto** from Modules for smart home messaging. Open **Connection details**
+on its card or **Manage** in the phone app to get the username and generated password. In Home
+Assistant's MQTT integration or another MQTT client, use the phone's LAN or Tailscale address and
+port `18830`. The broker requires authentication and keeps retained messages across restarts.
+The default MQTT listener uses plain TCP, so use it on your trusted LAN or encrypted tailnet.
 
 ### Indexers behind a Cloudflare check
 

@@ -480,8 +480,8 @@
 <article class="feature">
 <span class="eyebrow">03 / HOME & NETWORK</span>
 <h3>Keep an eye on the house</h3>
-<p>Run Home Assistant, use IPCam for live video and motion recordings, send Wake on LAN packets, and diagnose connections with DNS, ping and port scans.</p>
-<span class="feature-meta">Home Assistant · IPCam · Wake on LAN</span>
+<p>Run Home Assistant and an Eclipse Mosquitto MQTT broker, use IPCam for live video and motion recordings, send Wake on LAN packets, and diagnose connections with DNS, ping and port scans.</p>
+<span class="feature-meta">Home Assistant · Mosquitto · IPCam · Wake on LAN</span>
 </article>
 <article class="feature">
 <span class="eyebrow">04 / REMOTE ACCESS</span>
@@ -677,6 +677,12 @@
 <td>40–100 MB</td>
 <td><span class="cpu low">low</span></td>
 <td>Bigger blocklists use more memory.</td>
+</tr>
+<tr>
+<th scope="row">Eclipse Mosquitto</th>
+<td>5–15 MB (estimate)</td>
+<td><span class="cpu low">low</span></td>
+<td>Password-protected MQTT broker for Home Assistant and other smart home devices, on port 18830.</td>
 </tr>
 <tr>
 <th scope="row">Mail (Stalwart)</th>

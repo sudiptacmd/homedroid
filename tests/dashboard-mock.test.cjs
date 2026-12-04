@@ -106,6 +106,22 @@ test('mock validates and persists SSH/DNS settings, including server errors and 
   const changed = await f.request('settings', 'POST', {password: 'new-demo-password', currentPassword: 'demo'}); assert.equal(changed.status, 200); assert.ok(changed.headers.get('set-cookie'));
   assert.equal((await f.request('status')).status, 401);
 });
+test('Mosquitto keeps its connection credentials out of polled status', async t => {
+  const f = await fixture(t);
+  const route = 'modules/mosquitto/connection';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  assert.equal((await f.request(route)).status, 404);
+  assert.equal((await f.request('modules/mosquitto/install', 'POST')).status, 200);
+  for (let i = 0; i < 40 && (await f.request('job')).data.running; i++) await sleep(5);
+  const broker = (await f.request('modules')).data.apps.find(a => a.id === 'mosquitto');
+  assert.equal(broker.hasConnection, true);
+  assert.equal(broker.openable, false);
+  assert.equal(broker.password, undefined);
+  const connection = await f.request(route);
+  assert.equal(connection.status, 200);
+  assert.equal(connection.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(connection.data, {port: 18830, username: 'homedroid', password: 'mock-default-password'});
+});
 test('module update shares the install progress job and rejects overlapping work', async t => {
   const f = await fixture(t);
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 200);

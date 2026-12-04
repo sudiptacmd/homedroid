@@ -152,7 +152,9 @@ class AppsActivity : MobileActivity() {
         head.addView(pill.view, design.lp(-2, -2, start = Space.SM))
         box.addView(head)
 
-        box.addView(design.text(app.description.substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }, TypeStyle.BodyMedium, p.onSurfaceVariant),
+        val description = if (app.id == "mosquitto") getString(R.string.apps_mosquitto_description)
+        else app.description.substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
+        box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
             design.lp(top = Space.SM))
         ModuleResources.of(this, app.id)?.let { resources ->
             box.addView(design.text(resources.summary, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
@@ -393,6 +395,13 @@ class AppsActivity : MobileActivity() {
     /** Less frequent and destructive actions for an installed app. */
     private fun manageSheet(app: AppDef) {
         val s = design.sheet(app.name, "Port ${app.port} · ${app.size}")
+        app.connection?.let { connection ->
+            connection.password(alpine.root)?.let { password ->
+                s.body.addView(design.text(getString(R.string.apps_connection_details, app.port, connection.username, password), TypeStyle.BodyMedium).apply {
+                    setTextIsSelectable(true)
+                }, design.lp(bottom = Space.MD))
+            }
+        }
         ModuleResources.of(this, app.id)?.let { resources ->
             s.body.addView(design.text(resources.summary, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
             if (resources.note.isNotBlank()) s.body.addView(design.text(resources.note, TypeStyle.BodySmall, p.onSurfaceVariant),

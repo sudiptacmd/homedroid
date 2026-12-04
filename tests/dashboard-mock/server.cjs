@@ -451,6 +451,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       }, lines);
       return send(res, {ok: true, ids: targets.map(a => a.def.id)});
     }
+    if (method === 'GET' && s[0] === 'modules' && s.length === 3 && s[2] === 'connection') {
+      const a = need(p.apps.find(a => a.def.id === s[1] && a.installed && a.def.connection), 'No module connection details');
+      return send(res, {port: a.def.port, username: a.def.connection.username, password: 'mock-default-password'});
+    }
     if (method === 'POST' && s[0] === 'modules' && s.length === 3) return send(res, moduleAction(p, s[1], s[2], b));
     if (s[0] === 'services' && s.length === 3 && s[1] === 'solver' && s[2] === 'logs' && method === 'GET') {
       return send(res, {name: 'solver', lines: p.solverEnabled ? ['04:12:01 Listening on 127.0.0.1:8191', '04:12:09 GET example.org (up to 60s)', '04:12:09   page: challenge', '04:12:13   page: clear', '04:12:13   page ready, 2 cookies (cf_clearance included)', '04:12:13 example.org: answered in 4120 ms'] : []});

@@ -2374,6 +2374,26 @@ function moduleAvatar(id) {
   }
   return `<span class="avatar module-avatar" aria-hidden="true">${icon(MODULE_GLYPHS.get(id) || 'modules')}</span>`;
 }
+const moduleConnectionCopy = {
+  en: {mosquitto: 'MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.', connection: 'Connection details', host: 'Host', port: 'Port', user: 'Username', password: 'Default password', failed: 'Connection details are unavailable', close: 'Close'},
+  'pt-BR': {mosquitto: 'Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.', connection: 'Dados de conexão', host: 'Servidor', port: 'Porta', user: 'Usuário', password: 'Senha padrão', failed: 'Os dados de conexão não estão disponíveis', close: 'Fechar'},
+};
+function moduleConnectionLocale() {
+  return typeof navigator !== 'undefined' && /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
+}
+async function showModuleConnection(id) {
+  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], host = hostFor();
+  let connection;
+  try { connection = await api(`modules/${encodeURIComponent(id)}/connection`); }
+  catch { toast(copy.failed, true); return; }
+  const details = [[copy.host, host], [copy.port, connection.port], [copy.user, connection.username], [copy.password, connection.password]];
+  const dialog = $('#modal'), form = $('#modalForm');
+  form.innerHTML = `<div lang="${locale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
+    <div class="dlg-body"><dl>${details.map(([label, value]) => `<dt>${esc(label)}</dt><dd class="mono">${esc(value)}</dd>`).join('')}</dl></div>
+    <div class="dlg-foot"><button class="btn primary" value="cancel">${esc(copy.close)}</button></div></div>`;
+  dialog.onclose = () => form.replaceChildren();
+  dialog.showModal();
+}
 function modCard(x) {
   const busy = modules.job.running;
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
@@ -2388,7 +2408,7 @@ function modCard(x) {
       <div class="grow"><div class="title ellipsis">${esc(x.name)}</div>${state}</div>
       ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"></button>` : ''}
     </div>
-    <div class="desc">${esc(x.description)}</div>
+    <div class="desc"${x.id === 'mosquitto' ? ` lang="${moduleConnectionLocale()}"` : ''}>${esc(x.id === 'mosquitto' ? moduleConnectionCopy[moduleConnectionLocale()].mosquitto : x.description)}</div>
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
     ${modResources(x.resources)}
     ${x.notice ? `<div class="notice">${icon('alert')}<span>${esc(x.notice)}</span></div>` : ''}
@@ -2401,6 +2421,7 @@ function modCard(x) {
       ${x.id === 'wol' && x.enabled ? `<a class="btn sm" href="#wol">${icon('power')}Open</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
+      ${x.hasConnection ? `<button class="btn sm" lang="${moduleConnectionLocale()}" data-act="modConnection" data-id="${esc(x.id)}">${esc(moduleConnectionCopy[moduleConnectionLocale()].connection)}</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
@@ -3942,6 +3963,7 @@ const ACT = {
   restartSvc: b => run(api(`services/${encodeURIComponent(b.dataset.svc)}/restart`, {method: 'POST'}), 'Restarting ' + b.dataset.name),
   toggleJob(b) { const el = b.closest('#jobBox, #depJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
   install(b) { const x = findMod(b.dataset.id); run(api(`modules/${x.id}/install`, {method: 'POST'}), `Installing ${x.name}`); },
+  modConnection: b => showModuleConnection(b.dataset.id),
   async updateMod(b) {
     const x = findMod(b.dataset.id); b.disabled = true;
     try { await run(api(`modules/${x.id}/update`, {method: 'POST'}), `Updating ${x.name}`); }
