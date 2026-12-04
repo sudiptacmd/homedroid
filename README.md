@@ -113,6 +113,8 @@ ssh -p 8022 <phone-ip> torrent 'magnet:?…' # download into Media/Downloads
 ssh -p 8022 <phone-ip> torrent list        # progress
 ```
 
+To run Linux tools beyond the built-in modules, see the [Alpine package guide](https://homedroid.seltiv.com/guides/alpine-packages/).
+
 For remote access, enable **Tailscale** and follow its login link, or set up a **Cloudflare
 Tunnel** with a hostname pointing to the service’s local port. Both work behind CGNAT without
 router port forwarding. Each module includes a setup guide. The direct LAN address is HTTP;
