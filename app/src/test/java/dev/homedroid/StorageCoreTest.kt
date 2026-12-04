@@ -38,10 +38,12 @@ class StorageCoreTest {
 
     @Test fun volumeDirNames() {
         assertTrue(StorageCore.isVolumeDirName("1A2B-3C4D"))
+        assertTrue(StorageCore.isVolumeDirName("0123456789AbcDeF"))
         assertTrue(StorageCore.isVolumeDirName("0123abcd-0123-4567-89ab-0123456789ab"))
         assertFalse(StorageCore.isVolumeDirName("emulated"))
         assertFalse(StorageCore.isVolumeDirName("self"))
         assertFalse(StorageCore.isVolumeDirName("1A2B-3C4D.bak"))
+        assertFalse(StorageCore.isVolumeDirName("0123456789AbcDeG"))
     }
 
     @Test fun scanFindsOnlyVolumeFolders() {
@@ -75,5 +77,32 @@ class StorageCoreTest {
         java.nio.file.Files.createSymbolicLink(link.toPath(), real.toPath())
         val declared = listOf(VolumeCandidate(real, "USB drive", true, false, true))
         assertEquals(1, StorageCore.merge(declared, listOf(link)).size)
+    }
+
+    @Test fun rawMountScanFindsExfatAndNtfsAndRejectsSymlinks() {
+        val raw = tmp.newFolder("media_rw")
+        val ntfs = tmp.newFolder("media_rw", "0123456789ABCDEF")
+        val exfat = tmp.newFolder("media_rw", "AAAA-0001")
+        tmp.newFolder("media_rw", "unmounted")
+        val outside = tmp.newFolder("outside")
+        java.nio.file.Files.createSymbolicLink(File(raw, "BBBB-0002").toPath(), outside.toPath())
+
+        assertEquals(listOf(ntfs.canonicalFile, exfat.canonicalFile), StorageCore.scanMediaRw(raw))
+        assertTrue(StorageCore.scanMediaRw(File(raw, "absent")).isEmpty())
+    }
+
+    @Test fun rawMountsOnlyFillMissingPublicVolumes() {
+        val storage = tmp.newFolder("storage")
+        val raw = tmp.newFolder("media_rw")
+        val visible = tmp.newFolder("storage", "AAAA-0001")
+        val visibleRaw = tmp.newFolder("media_rw", "aaaa-0001")
+        val missingRaw = tmp.newFolder("media_rw", "BBBB-0002")
+        val ntfs = tmp.newFolder("media_rw", "0123456789ABCDEF")
+        val declared = listOf(VolumeCandidate(File(storage, missingRaw.name), "Samsung HDD", true, false, false))
+
+        val merged = StorageCore.merge(declared, listOf(visible), listOf(visibleRaw, missingRaw, ntfs))
+
+        assertEquals(listOf(missingRaw, visible, ntfs), merged.map { it.root })
+        assertEquals("USB drive (Samsung HDD)", StorageCore.label(merged.first().description, merged.first().usb))
     }
 }
