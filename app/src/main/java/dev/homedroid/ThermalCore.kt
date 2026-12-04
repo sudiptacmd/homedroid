@@ -44,27 +44,20 @@ object ThermalCore {
      * A zone's temp file as degrees Celsius. Most kernels give thousandths of a degree, some whole degrees;
      * anything outside 5 to 130 °C is a broken reading. Null when it can't be used.
      */
-    fun celsius(raw: String): Double? {
-        val v = raw.trim().toDoubleOrNull() ?: return null
-        return (if (v > 1000) v / 1000 else v).takeIf { it in 5.0..130.0 }
-    }
+    fun celsius(raw: String): Double? = raw.trim().toDoubleOrNull()?.let(::celsius)
+
+    private fun celsius(raw: Double): Double? =
+        (if (raw > 1000) raw / 1000 else raw).takeIf { it in 5.0..130.0 }
 
     /**
      * The hottest CPU sensor among (zone type, temp file text) pairs, to one decimal; null if there is none.
-     * [batteryPercent] is the battery level, if known.
-     *
-     * Left out besides non-chip names: an ambiguous "soc" zone with a value under 1000, because a temperature
-     * in thousandths of a degree is always above that and a percentage never is (a real "soc" temperature in
-     * thousandths still counts); and a zone without a thermal word whose whole-number value is exactly the
-     * battery percentage, which is a charge gauge under another name.
+     * Ambiguous "soc" zones must report in millidegrees to distinguish them from charge gauges.
      */
-    fun hottest(zones: List<Pair<String, String>>, batteryPercent: Int? = null): Double? =
+    fun hottest(zones: List<Pair<String, String>>): Double? =
         zones.mapNotNull { (type, raw) ->
             if (!isCpuSensor(type)) return@mapNotNull null
-            val c = celsius(raw) ?: return@mapNotNull null
-            val whole = raw.trim().toIntOrNull()
-            if (isAmbiguousSoc(type) && (whole == null || whole <= 1000)) return@mapNotNull null
-            if (batteryPercent != null && whole == batteryPercent && whole <= 100 && !hasThermalWord(words(type))) return@mapNotNull null
-            c
+            val value = raw.trim().toDoubleOrNull() ?: return@mapNotNull null
+            if (value <= 1000 && isAmbiguousSoc(type)) return@mapNotNull null
+            celsius(value)
         }.maxOrNull()?.let { (it * 10).roundToLong() / 10.0 }
 }

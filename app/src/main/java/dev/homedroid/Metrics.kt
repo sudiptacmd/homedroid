@@ -1,9 +1,6 @@
 package dev.homedroid
 
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.BatteryManager
 import android.net.TrafficStats
 import android.os.PowerManager
 import android.os.SystemClock
@@ -56,7 +53,7 @@ object Metrics {
             .put("cores", cores)
             .put("rxBps", rx)
             .put("txBps", tx)
-            .put("cpuTemp", cpuTempC(ctx) ?: JSONObject.NULL)
+            .put("cpuTemp", cpuTempC() ?: JSONObject.NULL)
             .put("thermal", thermalStatus(ctx))
     }
 
@@ -81,23 +78,17 @@ object Metrics {
     }
 
     /** The hottest CPU sensor, on phones that let apps read them; null otherwise. */
-    private fun cpuTempC(ctx: Context): Double? {
+    private fun cpuTempC(): Double? {
         val zones = File("/sys/class/thermal").listFiles().orEmpty().filter { it.name.startsWith("thermal_zone") }
         return ThermalCore.hottest(zones.mapNotNull { z ->
             try {
-                File(z, "type").readText() to File(z, "temp").readText()
+                val type = File(z, "type").readText()
+                if (!ThermalCore.isCpuSensor(type)) return@mapNotNull null
+                type to File(z, "temp").readText()
             } catch (_: Exception) {
                 null
             }
-        }, batteryPercent(ctx))
-    }
-
-    /** The battery level, to tell a charge gauge from a temperature; null when Android doesn't say. */
-    private fun batteryPercent(ctx: Context): Int? {
-        val b = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
-        val level = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-        return if (level >= 0 && scale > 0) level * 100 / scale else null
+        })
     }
 
     private fun thermalStatus(ctx: Context) = when (ctx.getSystemService(PowerManager::class.java).currentThermalStatus) {

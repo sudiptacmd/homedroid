@@ -4,13 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ThermalCoreTest {
-    private fun hottest(vararg zones: Pair<String, String>, battery: Int? = null) = ThermalCore.hottest(zones.toList(), battery)
+    private fun hottest(vararg zones: Pair<String, String>) = ThermalCore.hottest(zones.toList())
 
     @Test fun aChargeGaugeNamedSocIsNotATemperature() {
         // The case that showed 99 °C on a cold phone: a Qualcomm "soc" zone holds the battery percentage.
-        assertEquals(34.0, hottest("soc" to "99", "battery" to "21700", "cpu-0-0-usr" to "34000", "cpu-1-1-usr" to "33500", battery = 99)!!, 0.0)
-        assertEquals("with no battery level known", 34.0, hottest("soc" to "99", "cpu-0-0-usr" to "34000")!!, 0.0)
-        assertNull("nothing else to read", hottest("soc" to "99", "battery" to "21700", battery = 99))
+        assertEquals(34.0, hottest("soc" to "99", "battery" to "21700", "cpu-0-0-usr" to "34000", "cpu-1-1-usr" to "33500")!!, 0.0)
+        assertNull("nothing else to read", hottest("soc" to "99", "battery" to "21700"))
     }
 
     @Test fun aSocZoneInThousandthsOfADegreeIsARealTemperature() {
@@ -35,17 +34,14 @@ class ThermalCoreTest {
         }
     }
 
-    @Test fun aChargeGaugeUnderAnotherNameIsCaughtByItsValue() {
-        assertNull("57 is the battery level", hottest("cpu0" to "57", battery = 57))
-        assertEquals("a different value is a temperature", 57.0, hottest("cpu0" to "57", battery = 58)!!, 0.0)
-        assertEquals("a thermal word keeps it even when the numbers match", 57.0, hottest("cpu-thermal" to "57", battery = 57)!!, 0.0)
-        assertEquals("thousandths are never a percentage", 57.0, hottest("cpu0" to "57000", battery = 57)!!, 0.0)
+    @Test fun aCpuReadingCanEqualTheChargeGauge() {
+        assertEquals(70.0, hottest("cpu0" to "70", "soc" to "70")!!, 0.0)
     }
 
     @Test fun typicalQualcommPhone() {
         val zones = arrayOf("aoss0-usr" to "31000", "cpuss-0-usr" to "33200", "cpu-1-0-usr" to "35100", "gpuss-0-usr" to "36000", "battery" to "21700",
             "xo-therm" to "27000", "pa-therm0" to "29000", "soc" to "99", "quiet-therm" to "28000", "tsens_tz_sensor12" to "34400")
-        assertEquals(35.1, hottest(*zones, battery = 99)!!, 0.0)
+        assertEquals(35.1, hottest(*zones)!!, 0.0)
     }
 
     @Test fun typicalMediaTekPhone() {
