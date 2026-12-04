@@ -1,8 +1,9 @@
 package dev.homedroid
 
 import java.io.File
+import java.io.IOException
 
-/** A storage volume as reported by the system, or found by scanning /storage. */
+/** A storage volume as reported by the system or found under a platform mount directory. */
 class VolumeCandidate(
     val root: File,
     val description: String?,
@@ -36,7 +37,7 @@ object StorageCore {
         }
     }
 
-    private val uuidName = Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
+    private val uuidName = Regex("[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}|[0-9A-Fa-f]{16}|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
 
     /** Whether a name under /storage is a volume's UUID, not "emulated", "self" or a bind mount. */
     fun isVolumeDirName(name: String) = uuidName.matches(name)
@@ -46,21 +47,43 @@ object StorageCore {
         storageDir.listFiles()?.filter { isVolumeDirName(it.name) && it.isDirectory && it.canRead() }
             ?.sortedBy { it.name } ?: emptyList()
 
+    /** Raw mount fallback for devices with no public alias. Only accept direct, traversable mounts. */
+    fun scanMediaRw(mediaRwDir: File): List<File> = try {
+        val parent = mediaRwDir.canonicalFile
+        scanStorage(parent).filter { dir ->
+            dir.canExecute() && try { dir.canonicalFile == dir } catch (_: IOException) { false }
+        }
+    } catch (_: IOException) {
+        emptyList()
+    }
+
     /**
      * [declared] volumes plus any [scanned] folder not already covered at the same path.
      * Scanned extras are assumed to be removable USB drives.
      */
-    fun merge(declared: List<VolumeCandidate>, scanned: List<File>): List<VolumeCandidate> {
+    fun merge(declared: List<VolumeCandidate>, scanned: List<File>, rawMounts: List<File> = emptyList()): List<VolumeCandidate> {
         val out = declared.toMutableList()
         val known = declared.map { canonical(it.root) }.toMutableSet()
         for (dir in scanned) {
-            val c = canonical(dir)
-            if (c in known) continue
-            known += c
-            out += VolumeCandidate(dir, null, removable = true, primary = false, usb = true)
+            if (known.add(canonical(dir))) out += usbDrive(dir)
+        }
+        for (dir in rawMounts) {
+            val sameVolume = out.indexOfFirst { it.removable && it.root.name.equals(dir.name, ignoreCase = true) }
+            if (sameVolume == -1) {
+                if (known.add(canonical(dir))) out += usbDrive(dir)
+            } else {
+                val declaredVolume = out[sameVolume]
+                val publicRoot = declaredVolume.root
+                if (!publicRoot.isDirectory || !publicRoot.canRead() || !publicRoot.canExecute()) {
+                    out[sameVolume] = usbDrive(dir, declaredVolume.description)
+                }
+            }
         }
         return out
     }
+
+    private fun usbDrive(dir: File, description: String? = null) =
+        VolumeCandidate(dir, description, removable = true, primary = false, usb = true)
 
     private fun canonical(f: File) = try { f.canonicalPath } catch (_: Exception) { f.absolutePath }
 }

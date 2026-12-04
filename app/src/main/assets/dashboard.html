@@ -1374,9 +1374,11 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
     <section data-view="modules" class="hidden">
       <div class="page-head"><div><h1>Modules</h1><div class="sub">Your server, built around you. Enable services and install apps as you need them.</div></div></div>
       <div id="jobBox"></div>
-      <h2 style="margin-top:0">Built-in</h2>
+      <input id="modSearch" type="search" data-input="modSearch" style="max-width:18rem">
+      <p id="modNoMatches" class="hint hidden" role="status"></p>
+      <h2 id="modCoreHeading">Built-in</h2>
       <div class="grid" id="modCore"></div>
-      <div class="section-head">
+      <div class="section-head" id="modAppsHeading">
         <h2>Apps</h2>
         <div class="acts" id="modAppsActs"></div>
       </div>
@@ -2403,14 +2405,26 @@ function modResources(r) {
     <span>${icon('cpu')}CPU <b class="lvl ${esc(r.cpu)}">${esc(r.cpu)}</b></span>
     ${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`;
 }
+function drawModuleList() {
+  if (!modules) return;
+  const query = $('#modSearch').value.trim().toLowerCase();
+  let count = 0;
+  for (const [selector, group] of [['#modCore', modules.core], ['#modApps', modules.apps]]) {
+    const matches = group.filter(x => [x.name, x.id].some(value => value.toLowerCase().includes(query)))
+      .sort((a, b) => a.name.localeCompare(b.name, 'en', {sensitivity: 'base'}));
+    setHTML($(selector), matches.map(modCard).join(''));
+    $(selector + 'Heading').classList.toggle('hidden', !!query && !matches.length);
+    count += matches.length;
+  }
+  $('#modNoMatches').classList.toggle('hidden', !query || count > 0);
+  setHTML($('#modAppsActs'), renderModAppsActsMarkup(modules));
+}
 async function renderModules() {
   const targetNode = node, check = modCheckedNode !== targetNode;
   modules = await api('modules' + (check ? '?check=1' : ''));
   modCheckedNode = targetNode;
   renderJob(modules.job, $('#jobBox'));
-  setHTML($('#modAppsActs'), renderModAppsActsMarkup(modules));
-  setHTML($('#modCore'), modules.core.map(modCard).join(''));
-  setHTML($('#modApps'), modules.apps.map(modCard).join(''));
+  drawModuleList();
 }
 const findMod = id => [...modules.core, ...modules.apps].find(x => x.id === id);
 function libraryCheck(x) {
@@ -3972,9 +3986,7 @@ const ACT = {
     b.disabled = true;
     try {
       modules = await api('modules/check-updates', {method: 'POST'});
-      setHTML($('#modAppsActs'), renderModAppsActsMarkup(modules));
-      setHTML($('#modCore'), modules.core.map(modCard).join(''));
-      setHTML($('#modApps'), modules.apps.map(modCard).join(''));
+      drawModuleList();
       if (!modules.updateChecking) toast('Checked for updates');
     } catch (e) { toast(e.message, true); }
     finally { b.disabled = false; refresh(); }
@@ -5445,6 +5457,17 @@ function mpLookCss(r, url = id => id, fontName = id => 'mpfont-' + id) {
 // Small building blocks the console pages share: copy buttons, a form dialog that reports errors inside itself,
 // tabs, switches and delegated change/input handlers. Each page keeps its own state and registers with registerPage().
 const CHG = {}, INP = {};
+const moduleSearchCopy = {
+  en: {label: 'Search modules', empty: 'No matching modules'},
+  'pt-BR': {label: 'Buscar módulos', empty: 'Nenhum módulo encontrado'},
+};
+const moduleSearchLocale = /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
+const moduleSearchText = moduleSearchCopy[moduleSearchLocale];
+$('#modSearch').placeholder = moduleSearchText.label;
+$('#modSearch').setAttribute('aria-label', moduleSearchText.label);
+$('#modSearch').lang = $('#modNoMatches').lang = moduleSearchLocale;
+$('#modNoMatches').textContent = moduleSearchText.empty;
+INP.modSearch = drawModuleList;
 document.addEventListener('change', e => { const t = e.target.closest?.('[data-change]'); if (t) CHG[t.dataset.change]?.(t, e); });
 document.addEventListener('input', e => { const t = e.target.closest?.('[data-input]'); if (t) INP[t.dataset.input]?.(t, e); });
 async function copyText(text, what = 'Copied') {
