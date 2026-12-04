@@ -3,6 +3,17 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 0.9.7 beta
+
+- **Apps and Modules:** Search by name or ID. The Android app library and web dashboard sort their
+  lists alphabetically. Contributed in [#51](https://github.com/sudiptacmd/homedroid/pull/51).
+- **Temperature:** The dashboard and Dock mode skip battery charge gauges when selecting a CPU
+  temperature. Contributed in [#49](https://github.com/sudiptacmd/homedroid/pull/49).
+- **USB storage:** Homedroid can discover readable drives that Android mounts under `/mnt/media_rw`
+  without publishing an alias under `/storage`. Reported in [#42](https://github.com/sudiptacmd/homedroid/issues/42).
+
+See the [0.9.7 release notes](docs/releases/v0.9.7-beta.md).
+
 ## 0.9.6.9 beta
 
 - **Web hosting:** Caddy defaults to the numeric loopback address `127.0.0.1:2019` for its
