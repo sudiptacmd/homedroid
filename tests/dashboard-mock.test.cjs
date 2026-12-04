@@ -126,19 +126,34 @@ test('mock camera provides decodable media, state transitions, audio chunks and 
 });
 test('mock network jobs, AI streaming/downloads/routines and deployments complete', async t => {
   const f = await fixture(t);
-  await f.request('network/run/http', 'POST', {url: 'https://example.com'}); await sleep(30);
-  assert.equal((await f.request('network')).data.jobs[0].result.Status, 200);
-  await f.request('network/run/ping', 'POST', {host: 'denied'}); await sleep(30);
-  assert.equal((await f.request('network')).data.jobs.find(j => j.kind === 'ping').tcpFallback, true);
+  async function waitFor(route, ready) {
+    const deadline = performance.now() + 3000;
+    do {
+      const {status, data} = await f.request(route);
+      assert.equal(status, 200, route);
+      if (ready(data)) return data;
+      await sleep(15);
+    } while (performance.now() < deadline);
+    assert.fail(`${route} did not reach the expected state`);
+  }
+  assert.equal((await f.request('network/run/http', 'POST', {url: 'https://example.com'})).status, 200);
+  const http = await waitFor('network', data => data.jobs[0]?.result);
+  assert.equal(http.jobs[0].result.Status, 200);
+  assert.equal((await f.request('network/run/ping', 'POST', {host: 'denied'})).status, 200);
+  const ping = await waitFor('network', data => data.jobs.some(j => j.kind === 'ping' && !j.running));
+  assert.equal(ping.jobs.find(j => j.kind === 'ping').tcpFallback, true);
   const ai = (await f.request('ai')).data;
   const chat = await fetch(f.base + '/api/ai/chat', {method: 'POST', headers: {Authorization: 'Bearer demo', 'Content-Type': 'application/json'}, body: JSON.stringify({model: ai.models[0].id, messages: [{role: 'user', content: 'Hello'}]})});
   assert.equal(chat.headers.get('content-type'), 'text/event-stream'); assert.match(await chat.text(), /data: \[DONE\]/);
-  await f.request('ai/download', 'POST', {id: 'qwen2.5-0.5b'}); await sleep(100);
-  assert.equal((await f.request('ai')).data.download.state, 'done');
+  assert.equal((await f.request('ai/download', 'POST', {id: 'qwen2.5-0.5b'})).status, 200);
+  await waitFor('ai', data => data.download.state === 'done');
   const id = (await f.request('ai/routines')).data.routines[0].id;
-  await f.request(`ai/routines/${id}/run`, 'POST'); await sleep(30); assert.match((await f.request('ai/briefs')).data[0].text, /Demo brief/);
+  const previousBrief = (await f.request('ai/briefs')).data[0]?.id;
+  assert.equal((await f.request(`ai/routines/${id}/run`, 'POST')).status, 200);
+  const briefs = await waitFor('ai/briefs', data => data[0] && data[0].id !== previousBrief);
+  assert.match(briefs[0].text, /Demo brief/);
   assert.equal((await f.request('deploys', 'POST', {name: 'test', repo: 'https://example.com/test', port: 3300, runtime: 'node', env: {}})).status, 200);
-  await sleep(40); assert.ok((await f.request('deploys')).data.find(d => d.id === 'test').commit);
+  await waitFor('deploys', data => data.find(d => d.id === 'test')?.commit);
 });
 test('mock refuses to delete a library without the typed confirmation word', async t => {
   const f = await fixture(t);
