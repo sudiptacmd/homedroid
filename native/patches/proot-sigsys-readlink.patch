@@ -1,0 +1,21 @@
+--- a/src/tracee/seccomp.c
++++ b/src/tracee/seccomp.c
+@@ -505,6 +505,18 @@
+ 		restart_syscall_after_seccomp(tracee);
+ 		break;
+ 
++	/* Android 9 traps readlink(2) on x86_64, where musl still calls it: its
++	 * dynamic linker reads /proc/self/exe this way to expand $ORIGIN, and gives
++	 * up loading the program's libraries on any error but ENOENT.  */
++	case PR_readlink:
++		set_sysnum(tracee, PR_readlinkat);
++		poke_reg(tracee, SYSARG_4, peek_reg(tracee, CURRENT, SYSARG_3));
++		poke_reg(tracee, SYSARG_3, peek_reg(tracee, CURRENT, SYSARG_2));
++		poke_reg(tracee, SYSARG_2, peek_reg(tracee, CURRENT, SYSARG_1));
++		poke_reg(tracee, SYSARG_1, AT_FDCWD);
++		restart_syscall_after_seccomp(tracee);
++		break;
++
+ 	case PR_mkdir:
+ 		set_sysnum(tracee, PR_mkdirat);
+ 		poke_reg(tracee, SYSARG_3, peek_reg(tracee, CURRENT, SYSARG_2));

@@ -17,7 +17,7 @@ OPENCL_HEADERS=(v2026.05.29 6fe718c31a45fe25151362a72ef041c3a1047cbd)
 OPENCL_LOADER=(v2026.05.29 b7bd2803acc779c03d96588e9ca9e9568a18698a)
 VULKAN_HEADERS=(vulkan-sdk-1.4.363.0 6802bb4733b63ed5efd3adb308a6c885ef180ea1)
 SPIRV_HEADERS=(vulkan-sdk-1.4.363.0 496543121ce6419f23d6fa5d7194ba66c36212d2)
-API=29
+API=28
 
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$here/.work/llama"

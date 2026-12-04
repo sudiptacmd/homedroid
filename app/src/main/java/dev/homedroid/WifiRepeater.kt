@@ -43,6 +43,8 @@ class WifiRepeater private constructor(private val app: Context) {
     @Volatile private var iface = ""
     @Volatile private var clients: List<Pair<String, String>> = emptyList()
     @Volatile private var staKept: Boolean? = null
+    /** The name and passphrase Android chose for the running group, on Android 9 where the app can't set them. */
+    @Volatile private var assigned: Pair<String, String>? = null
     @Volatile private var running = false
     @Volatile private var retryDelaySec = 3L
     @Volatile private var generation = 0
@@ -105,7 +107,7 @@ class WifiRepeater private constructor(private val app: Context) {
         running = false
         generation++
         worker.execute { teardown() }
-        state = newState; message = newMessage; clients = emptyList(); staKept = null
+        state = newState; message = newMessage; clients = emptyList(); staKept = null; assigned = null
         if (newState == "off") refreshIdle()
     }
 
@@ -152,15 +154,21 @@ class WifiRepeater private constructor(private val app: Context) {
             await<Boolean> { done -> m.removeGroup(ch, listener({ done(true) }, { done(false) })) }
             Thread.sleep(500)
         }
-        val band = RepeaterCore.bandCode(cfg.repeaterBand) ?: 0
-        val config = WifiP2pConfig.Builder()
-            .setNetworkName(cfg.repeaterName)
-            .setPassphrase(cfg.repeaterPassphrase)
-            .setGroupOperatingBand(when (band) { 1 -> WifiP2pConfig.GROUP_OWNER_BAND_2GHZ; 2 -> WifiP2pConfig.GROUP_OWNER_BAND_5GHZ; else -> WifiP2pConfig.GROUP_OWNER_BAND_AUTO })
-            .enablePersistentMode(false)
-            .build()
         var failure: Int? = null
-        val ok = await<Boolean> { done -> m.createGroup(ch, config, listener({ done(true) }, { failure = it; done(false) })) }
+        assigned = null
+        val ok = if (Build.VERSION.SDK_INT >= 29) {
+            val band = RepeaterCore.bandCode(cfg.repeaterBand) ?: 0
+            val config = WifiP2pConfig.Builder()
+                .setNetworkName(cfg.repeaterName)
+                .setPassphrase(cfg.repeaterPassphrase)
+                .setGroupOperatingBand(when (band) { 1 -> WifiP2pConfig.GROUP_OWNER_BAND_2GHZ; 2 -> WifiP2pConfig.GROUP_OWNER_BAND_5GHZ; else -> WifiP2pConfig.GROUP_OWNER_BAND_AUTO })
+                .enablePersistentMode(false)
+                .build()
+            await<Boolean> { done -> m.createGroup(ch, config, listener({ done(true) }, { failure = it; done(false) })) }
+        } else {
+            // Android 9 can't be told the name, passphrase or band: it picks them, and they're read back below.
+            await<Boolean> { done -> m.createGroup(ch, listener({ done(true) }, { failure = it; done(false) })) }
+        }
         if (ok != true) throw IllegalStateException(reason(failure ?: WifiP2pManager.ERROR))
         var group: WifiP2pGroup? = null
         for (i in 0 until 20) {
@@ -177,6 +185,10 @@ class WifiRepeater private constructor(private val app: Context) {
         server.start()
         proxy = server
         address = addr.hostAddress.orEmpty(); iface = group.`interface`.orEmpty()
+        if (Build.VERSION.SDK_INT < 29) {
+            val name = group.networkName.orEmpty(); val pass = group.passphrase.orEmpty()
+            if (name.isNotEmpty() && pass.isNotEmpty()) assigned = name to pass
+        }
         clients = clientsOf(group)
         state = "running"; message = ""
         retryDelaySec = 3
@@ -239,8 +251,8 @@ class WifiRepeater private constructor(private val app: Context) {
 
     /** The status page's data. */
     fun json(): JSONObject {
-        val ssid = cfg.repeaterName
-        val pass = cfg.repeaterPassphrase
+        val ssid = assigned?.first ?: cfg.repeaterName
+        val pass = assigned?.second ?: cfg.repeaterPassphrase
         val addr = address
         val p = proxy
         val concurrent = JSONObject().put("stationKept", staKept ?: JSONObject.NULL).put("note", when (staKept) {

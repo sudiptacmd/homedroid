@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import android.content.Context
+import android.os.Build
 import android.os.PowerManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -122,7 +123,9 @@ class Ai(context: Context) {
     /** Why the last health check of the local model failed, for the dashboard. */
     @Volatile private var healthError: String? = null
 
-    private fun hot() = ctx.getSystemService(PowerManager::class.java).currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+    // Android 9 has no thermal status API; there the local model is never skipped for heat.
+    private fun hot() = Build.VERSION.SDK_INT >= 29 &&
+        ctx.getSystemService(PowerManager::class.java).currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
 
     fun target(model: String) = AiCore.resolve(model, cfg.providers, localAlias, localUp(), hot(), cfg.fallback)
 
