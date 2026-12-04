@@ -30,7 +30,7 @@ const output = path.resolve(__dirname, '../../docs/design/screens');
         recorder.stop(); const data = await done; stream.getTracks().forEach(t => t.stop()); return data;
       }); fs.writeFileSync(sample, Buffer.from(data));
     }
-    const pages = ['overview', 'modules', 'deploys', 'files', 'network', 'wol', 'camera', 'cameras', 'cluster', 'ai', 'ssh', 'settings'];
+    const pages = ['overview', 'modules', 'deploys', 'files', 'network', 'wol', 'battery', 'camera', 'cameras', 'cluster', 'ai', 'ssh', 'settings'];
     for (const mobile of [false, true]) {
       await page.setViewportSize(mobile ? {width: 390, height: 844} : {width: 1440, height: 1000});
       for (const theme of ['dark', 'light']) {

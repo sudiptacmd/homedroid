@@ -150,6 +150,7 @@ use a trusted network or an encrypted tunnel.
 | Eclipse Mosquitto | Password-protected MQTT broker for Home Assistant and other smart home devices | 18830 |
 | Network tools | Discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, speed tests | 8800 |
 | Wake on LAN | Magic packets for saved computers | 8800 |
+| Battery guard | Switches a smart plug so a plugged-in phone's battery stays between two levels | 8800 |
 | Cluster | Paired phones, service management and file/app moves over mutual TLS | 8801 |
 | MCP server | Assistant tools, separate token, off by default | 8800, `/mcp` |
 | Mail (Stalwart) | SMTP, IMAP and JMAP for your own domain; web admin | 2525, 2587, 4650, 9930, 8825 |
@@ -178,6 +179,7 @@ each module card, and the phone app on each app.
 | IPCam | 50–120 MB | medium | Only while streaming or recording. Uses more battery and warms the phone. |
 | Local AI (llama.cpp) | model size + 0.3–1 GB | high | Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB. |
 | Wake on LAN | under 1 MB | low | Runs only while sending a wake-up packet. |
+| Battery guard | under 1 MB | low | Checks the battery once a minute and sends one request when the plug has to switch. |
 | Wi-Fi repeater | 10–30 MB | medium | Grows with the traffic of the devices on its network. |
 | Network tools | about 5 MB | low | Scans and speed tests run only when you start them. |
 | Jellyfin | 200–450 MB | high | Light when your devices play files as they are. Converting video decodes it in software and can use every core. |
@@ -462,6 +464,14 @@ fraction of your line speed because one radio serves both connections. Turn it o
 Homedroid’s Tailscale forwards tailnet DNS port 53 to it. Set the phone as a custom nameserver
 and enable Override DNS servers in Tailscale, or use a router that supports an upstream DNS
 port. AdGuard’s UI is on 3000.
+
+**Battery guard** is for a phone that never leaves its charger, which is what wears out and
+swells batteries. Android can't stop charging without root, so plug the charger into a smart
+plug and give Homedroid the two web addresses that switch it (Shelly, Tasmota, a Home Assistant
+webhook). While the server runs, the phone asks the plug to switch off at the upper level
+(80% by default) and on again at the lower one (30%). Only those two addresses are contacted.
+A plug that can't be reached while it is off lets the battery run down, so prefer one on your
+own network.
 
 **Wake on LAN** sends magic packets to saved computers from wherever you can reach the
 dashboard. **Network tools** run on the phone: discovery, ping, traceroute, DNS, nmap, HTTP

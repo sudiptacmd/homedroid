@@ -99,12 +99,13 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       return job(p, `Moving ${to.def.name}`, () => { to.installed = to.enabled = true; from.enabled = false; if (b.removeSource) from.installed = false; });
     }
     const core = F.CORE.find(c => c.id === id);
-    if (core || ['ai', 'camera', 'wol', 'solver', 'network'].includes(id)) {
+    if (core || ['ai', 'camera', 'wol', 'battery', 'solver', 'network'].includes(id)) {
       if (!['enable', 'disable'].includes(action)) fail(400, 'Built-in modules can only be enabled or disabled');
       const on = action === 'enable';
       if (core) { p.core[id] = on; if (id === 'tailscale') Object.assign(p.tailscale, b); if (id === 'tunnel' && b.token) p.tunnelToken = b.token; }
       else if (id === 'camera') p.cameraEnabled = on;
       else if (id === 'wol') p.wolEnabled = on;
+      else if (id === 'battery') p.batteryGuard.enabled = on;
       else if (id === 'solver') p.solverEnabled = on;
       else p[id].enabled = on;
       return ok;
@@ -502,6 +503,34 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       else if (s[1] === 'login') p.tailscale.loggedOut = false;
       else if (s[1] === 'logout') p.tailscale.loggedOut = true;
       else return unknown(req, res); return send(res, ok);
+    }
+    if (s[0] === 'battery-guard') {
+      const g = p.batteryGuard, urlOk = u => u.length <= 2000 && /^https?:\/\/[^\s\/?#]+\S*$/i.test(u);
+      if (method === 'GET' && s.length === 1) return send(res, F.batteryGuardJson(p));
+      if (method === 'POST' && s.length === 1) {
+        const low = 'low' in b ? b.low : g.low, high = 'high' in b ? b.high : g.high, m = 'method' in b ? String(b.method).toUpperCase() : g.method;
+        if (!Number.isInteger(low) || low < 5 || low > 90) fail(400, 'Start charging between 5% and 90%');
+        if (!Number.isInteger(high) || high < 20 || high > 100) fail(400, 'Stop charging between 20% and 100%');
+        if (high - low < 10) fail(400, 'Leave at least 10% between the two levels, so the plug isn\'t switched every few minutes');
+        if (!['GET', 'POST'].includes(m)) fail(400, 'The request method must be GET or POST');
+        const urls = {};
+        for (const [k, what] of [['onUrl', 'on'], ['offUrl', 'off']]) {
+          urls[k] = k in b ? String(b[k]).trim() : g[k];
+          if (urls[k] && !urlOk(urls[k])) fail(400, `The "${what}" address should be a web address, like http://192.168.1.50/relay/0?turn=${what}`);
+        }
+        Object.assign(g, {low, high, method: m, ...urls, last: null}); if ('enabled' in b) g.enabled = !!b.enabled;
+        return send(res, F.batteryGuardJson(p));
+      }
+      if (method === 'POST' && s[1] === 'test' && s.length === 2) {
+        if (!['on', 'off'].includes(b.action)) fail(400, 'Test "on" or "off"');
+        const url = b.action === 'on' ? g.onUrl : g.offUrl;
+        if (!url) fail(409, `Save the "${b.action}" address first`);
+        // The demo plug answers; an address on the .invalid domain stands in for one that can't be reached.
+        const reached = !/\.invalid([:\/]|$)/i.test(url);
+        g.last = {action: b.action, time: Math.floor(Date.now() / 1000), ok: reached, detail: reached ? 'The plug answered HTTP 200' : 'Couldn\'t reach the plug: Unable to resolve host'};
+        if (reached) p.charging = b.action === 'on';
+        return reached ? send(res, F.batteryGuardJson(p)) : send(res, {...F.batteryGuardJson(p), error: g.last.detail}, 502);
+      }
     }
     if (s[0] === 'wol') {
       if (!p.wolEnabled) fail(409, 'Enable Wake on LAN first');

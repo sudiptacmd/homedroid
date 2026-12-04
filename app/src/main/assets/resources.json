@@ -7,6 +7,7 @@
   "camera": {"ram": "50–120 MB", "cpu": "medium", "note": "Only while streaming or recording. Uses more battery and warms the phone."},
   "ai": {"ram": "model size + 0.3–1 GB", "cpu": "high", "note": "Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB."},
   "wol": {"ram": "under 1 MB", "cpu": "low", "note": "Runs only while sending a wake-up packet."},
+  "battery": {"ram": "under 1 MB", "cpu": "low", "note": "Checks the battery once a minute and sends one request when the plug has to switch."},
   "repeater": {"ram": "10–30 MB", "cpu": "medium", "note": "Grows with the traffic of the devices on its network."},
   "network": {"ram": "about 5 MB", "cpu": "low", "note": "Scans and speed tests run only when you start them."},
   "jellyfin": {"ram": "200–450 MB", "cpu": "high", "note": "Light when your devices play files as they are. Converting video decodes it in software and can use every core."},
