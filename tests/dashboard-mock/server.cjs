@@ -109,6 +109,29 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     const a = need(p.apps.find(x => x.def.id === id), 'No such module');
     if (action === 'enable' || action === 'disable') { a.enabled = action === 'enable'; return ok; }
+    if (action === 'setup-login') {
+      if (!a.def.authSetup) fail(400, `${a.def.name} does not support dashboard login setup`);
+      if (!a.installed) fail(409, `${a.def.name} isn't installed`);
+      if (!a.enabled) fail(409, `Turn ${a.def.name} on first`);
+      if (p.job.running) fail(409, 'another install is running');
+      if (!a.loginPending) fail(409, `${a.def.name} login is already configured`);
+      const rawUsername = b.username == null ? '' : String(b.username);
+      if (/[\u0000-\u001f\u007f]/.test(rawUsername)) fail(400, 'Username contains invalid control characters');
+      const username = rawUsername.trim();
+      const password = b.password == null ? '' : String(b.password);
+      const confirm = b.confirmPassword == null ? null : String(b.confirmPassword);
+      if (!username) fail(400, 'Enter a username');
+      if (username.length > 64) fail(400, 'Username must be 64 characters or fewer');
+      if (!password) fail(400, 'Enter a password');
+      if (password.length < 8) fail(400, 'Use a password of at least 8 characters');
+      if (password.length > 128) fail(400, 'Password must be 128 characters or fewer');
+      if (/[\u0000-\u001f\u007f]/.test(password)) fail(400, 'Password contains invalid control characters');
+      if (confirm !== null && password !== confirm) fail(400, 'Passwords do not match');
+      a.loginPending = false;
+      a.notice = `Admin account created; ${a.def.name} is now reachable on your network.`;
+      F.serviceNames(a.def).forEach(n => F.bump(p, n));
+      return {ok: true, configured: true, exposedToLan: true, ready: true};
+    }
     if (!['install', 'update', 'remove', 'clear'].includes(action)) fail(404, 'Unknown module action');
     if (['update', 'clear'].includes(action) && !a.installed) fail(409, `${a.def.name} isn't installed`);
     // As LibraryDeleteCore: deleting a library takes the typed word too.
@@ -118,6 +141,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     const verb = {install: 'Installing', update: 'Updating', remove: 'Removing', clear: 'Clearing'}[action];
     return job(p, `${verb} ${a.def.name}`, () => {
       a.installed = action !== 'remove'; if (action === 'install') a.enabled = true;
+      if (action === 'install' || action === 'clear' || (action === 'remove' && b.deleteData)) {
+        a.loginPending = Boolean(a.def.authSetup);
+        a.notice = null;
+      }
       if (action === 'update') {
         a.updatedAt = Date.now();
         const ver = a.update?.availableVersion || a.update?.installedVersion || 'latest';

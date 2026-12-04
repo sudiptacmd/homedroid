@@ -151,7 +151,6 @@ class ServerService : Service() {
         wifiLock = getSystemService(WifiManager::class.java)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "homedroid:server")
             .apply { setReferenceCounted(false); acquire() }
-        worker.execute(::launch)
         dashboard = Dashboard(this).also {
             try {
                 it.start()
@@ -160,6 +159,7 @@ class ServerService : Service() {
             }
         }
         current = this
+        worker.execute(::launch)
         scheduler.scheduleWithFixedDelay(::checkAutoDeploys, AUTO_DEPLOY_MINUTES, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Phones joining or leaving change the balancer's upstreams.
         scheduler.scheduleWithFixedDelay({ runCatching { DeployOps(this, Paths(this)).refreshBalancer() } }, 1, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
@@ -232,7 +232,19 @@ class ServerService : Service() {
         if (alpine.installed) paths.writeShellRc(alpine.shellCommand(), alpine.shellPrefix())
         else paths.writeShellRc(null, null)
         val cfg = Config(this)
-        supervisor = Supervisor(paths, Services.enabled(this, paths, cfg)).also { it.start() }
+        val domainError = dashboard?.syncDomainsNow()
+        val gated = if (domainError != null && alpine.installed) {
+            val apps = Apps(this, paths)
+            val blocked = apps.installed()
+                .filter { !cfg.isDisabled(it.id) && it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
+                .map { it.id }
+                .toSet()
+            if (blocked.isNotEmpty()) {
+                Jobs.line("Skipping unconfigured apps while domain gate failed: $domainError")
+            }
+            blocked
+        } else emptySet()
+        supervisor = Supervisor(paths, Services.enabled(this, paths, cfg, skipAppIds = gated)).also { it.start() }
         // tailscaled keeps its own state, but settings changed while it was off still need applying.
         if (cfg.tailscaleEnabled) Thread({ Tailscale(paths, cfg).apply() }, "tailscale-up").apply { isDaemon = true; start() }
     }

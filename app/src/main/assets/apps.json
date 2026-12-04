@@ -64,7 +64,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "mkdir -p /media/Audiobooks /media/Podcasts; exec node dist-server/index.js"
+          "mkdir -p \"${MEDIA_PATH:-/media}/Audiobooks\" \"${MEDIA_PATH:-/media}/Podcasts\"\nif ! node --no-warnings \"${HOMEDROID_HELPERS:-/usr/local/lib/homedroid}/audiobookshelf-bootstrap.cjs\" check; then\n  node --no-warnings \"${HOMEDROID_HELPERS:-/usr/local/lib/homedroid}/audiobookshelf-bootstrap.cjs\" bootstrap\n  node --no-warnings \"${HOMEDROID_HELPERS:-/usr/local/lib/homedroid}/audiobookshelf-bootstrap.cjs\" check\nfi\nunset HOST\nexec node \"${ABS_SERVER_ENTRY:-dist-server/index.js}\""
         ],
         "env": {
           "PORT": "13378"
@@ -81,6 +81,10 @@
           [
             "@storage",
             "/media"
+          ],
+          [
+            "@helpers",
+            "/usr/local/lib/homedroid"
           ]
         ]
       }
@@ -88,6 +92,14 @@
     "storage": {
       "path": "/media",
       "label": "Audiobook library"
+    },
+    "notice": {
+      "pattern": "^Homedroid audiobookshelf: (.+)$",
+      "text": "$1"
+    },
+    "authSetup": {
+      "kind": "audiobookshelf",
+      "dataDir": "config"
     },
     "update": {
       "kind": "oci"

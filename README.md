@@ -322,13 +322,15 @@ or Shows library in Jellyfin. Homedroid connects the apps to each other and to q
 Jellyfin for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
 that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
 
-For audiobooks and podcasts, install **Audiobookshelf** from Modules on a 64-bit device. Open
-the module on port **13378** and create its admin account on first launch. In the Homedroid
-dashboard, open **Files → Audiobook library** and upload your books to `Audiobooks`, with one
-folder per book. In Audiobookshelf, create an audiobook library pointing at `/media/Audiobooks`
-and a podcast library pointing at `/media/Podcasts` if you need one. Add or import podcast feeds
-from the Audiobookshelf dashboard. Account settings, listening progress and metadata stay with
-the module across restarts and updates. See the
+For audiobooks and podcasts, install **Audiobookshelf** from Modules on a 64-bit device. Until its
+admin account is created, first-run setup stays restricted to the phone itself (`127.0.0.1:13378`)
+and is blocked behind custom domains: create the initial account on the phone or with **Set up login**
+on the Audiobookshelf card in the Homedroid dashboard, after which Audiobookshelf opens on port
+**13378** on your network. In the Homedroid dashboard, open **Files → Audiobook library** and upload
+your books to `Audiobooks`, with one folder per book. In Audiobookshelf, create an audiobook library
+pointing at `/media/Audiobooks` and a podcast library pointing at `/media/Podcasts` if you need one.
+Add or import podcast feeds from the Audiobookshelf dashboard. Account settings, listening progress
+and metadata stay with the module across restarts and updates. See the
 [Audiobookshelf documentation](https://www.audiobookshelf.org/docs/) for library setup and mobile clients.
 
 **Hardware transcoding is encode-side:** H.264 and HEVC use the phone’s

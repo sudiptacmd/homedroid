@@ -44,11 +44,23 @@ class AppsTest {
         assertEquals(listOf("arm64", "amd64"), abs.arches)
         assertEquals("/media", abs.storagePath)
         assertNull(abs.storageShared)
+        assertEquals("audiobookshelf", abs.authSetup?.kind)
+        assertEquals("config", abs.authSetup?.dataDir)
+        assertEquals("msg", abs.noticePattern!!.find("Homedroid audiobookshelf: msg")!!.groupValues[1])
+        assertEquals("$1", abs.noticeText)
         val server = abs.services.single()
         assertEquals(abs.port.toString(), server.env["PORT"])
         assertTrue(abs.images.containsKey(server.image))
-        assertEquals(mapOf("@data/config" to "/config", "@data/metadata" to "/metadata", "@storage" to "/media"),
-            server.binds.toMap())
+        assertTrue(server.run!!.any { "audiobookshelf-bootstrap.cjs" in it })
+        assertEquals(
+            mapOf(
+                "@data/config" to "/config",
+                "@data/metadata" to "/metadata",
+                "@storage" to "/media",
+                "@helpers" to "/usr/local/lib/homedroid",
+            ),
+            server.binds.toMap(),
+        )
 
         val ha = byId.getValue("homeassistant").update
         assertEquals("pypi", ha.kind)

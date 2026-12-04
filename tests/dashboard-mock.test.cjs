@@ -171,7 +171,7 @@ test('mock includes Vaultwarden and supports installing, running, notice and log
   assert.ok(logs.data.lines.some(l => l.includes('vaultwarden')));
 });
 
-test('Audiobookshelf uses the catalog and opens after a mock installation', async t => {
+test('Audiobookshelf protects first-run setup until login is created via setup-login and resets on clear', async t => {
   const f = await fixture(t);
   const find = async () => (await f.request('modules')).data.apps.find(a => a.id === 'audiobookshelf');
   const before = await find();
@@ -184,10 +184,59 @@ test('Audiobookshelf uses the catalog and opens after a mock installation', asyn
   assert.equal((await f.request('files/audiobookshelf')).status, 404);
   assert.equal((await f.request('modules/audiobookshelf/install', 'POST')).status, 200);
   await sleep(40);
-  const after = await find();
-  assert.equal(after.installed, true);
+  const pending = await find();
+  assert.equal(pending.installed, true);
   assert.equal((await f.request('files/audiobookshelf')).status, 200);
-  assert.ok(['starting', 'running'].includes(after.state));
+  assert.ok(['starting', 'running'].includes(pending.state));
+  assert.deepEqual(pending.loginSetup, {pending: true, localOnly: true});
+  assert.match(pending.notice, /127\.0\.0\.1/);
+
+  // Unauthenticated request to setup-login must be rejected
+  const unauth = await fetch(`${f.base}/api/modules/audiobookshelf/setup-login`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', Origin: f.base},
+    body: JSON.stringify({username: 'admin', password: 'correct-horse', confirmPassword: 'correct-horse'}),
+  });
+  assert.equal(unauth.status, 401);
+
+  // Invalid credentials rejected cleanly with 400
+  assert.equal(
+    (await f.request('modules/audiobookshelf/setup-login', 'POST', {username: '', password: 'correct-horse', confirmPassword: 'correct-horse'})).status,
+    400,
+  );
+  assert.equal(
+    (await f.request('modules/audiobookshelf/setup-login', 'POST', {username: 'admin', password: 'short', confirmPassword: 'short'})).status,
+    400,
+  );
+
+  // Valid authenticated setup completes handoff and exposes app on network
+  const ok = await f.request('modules/audiobookshelf/setup-login', 'POST', {
+    username: 'admin',
+    password: 'correct-horse',
+    confirmPassword: 'correct-horse',
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.ok, true);
+  assert.equal(ok.data.configured, true);
+  assert.equal(ok.data.exposedToLan, true);
+  assert.equal(ok.data.ready, true);
+  const configured = await find();
+  assert.equal(configured.loginSetup, undefined);
+  assert.match(configured.notice, /reachable on your network/);
+
+  // Duplicate setup rejected with 409
+  const dup = await f.request('modules/audiobookshelf/setup-login', 'POST', {
+    username: 'other',
+    password: 'correct-horse',
+    confirmPassword: 'correct-horse',
+  });
+  assert.equal(dup.status, 409);
+
+  // Clearing data resets Audiobookshelf back to pending local-only setup
+  assert.equal((await f.request('modules/audiobookshelf/clear', 'POST', {deleteLibrary: false})).status, 200);
+  await sleep(40);
+  const cleared = await find();
+  assert.deepEqual(cleared.loginSetup, {pending: true, localOnly: true});
 });
 
 test('the Cloudflare solver module can be turned on and off like the other built-in modules', async t => {

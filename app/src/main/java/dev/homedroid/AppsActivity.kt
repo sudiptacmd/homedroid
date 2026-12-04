@@ -531,7 +531,17 @@ class AppsActivity : MobileActivity() {
     private fun notice(app: AppDef, d: Supervisor.Daemon): String {
         val pattern = app.noticePattern ?: return ""
         val match = d.log.tail(400).asReversed().firstNotNullOfOrNull { pattern.find(it) } ?: return ""
-        return app.noticeText.orEmpty().replace("$1", match.groupValues.getOrElse(1) { "" })
+        val captured = match.groupValues.getOrElse(1) { "" }
+        if (app.id == "audiobookshelf") {
+            return when {
+                "First-run setup stays on this phone" in captured ->
+                    getString(R.string.module_audiobookshelf_notice_local_setup)
+                "Admin account created" in captured ->
+                    getString(R.string.module_audiobookshelf_notice_lan_ready)
+                else -> app.noticeText.orEmpty().replace("$1", captured)
+            }
+        }
+        return app.noticeText.orEmpty().replace("$1", captured)
     }
 
     /** The most telling recent log line of a crash-looping daemon. */
