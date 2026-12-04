@@ -50,7 +50,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             if (File(LINKER_CONFIG).canRead()) addAll(listOf("-b", LINKER_CONFIG))
             addAll(listOf("-b", paths.libDir.path))
         }
-        // With storage access, every volume shows up at its usual /storage/... path.
+        // With storage access, expose each volume at the path Android makes accessible.
         if (Storage.hasAccess(ctx)) for (v in Storage.volumes(ctx)) addAll(listOf("-b", v.root.path))
         for ((host, guest) in binds) addAll(listOf("-b", "$host:$guest"))
         add("/usr/bin/env")

@@ -30,9 +30,8 @@ class Volume(val label: String, val root: File, val removable: Boolean, val appD
  */
 object Storage {
     /**
-     * Mounted volumes: SD cards and USB drives from StorageManager, plus any UUID-named folder
-     * under /storage it missed. Recomputed on every call, so a drive plugged in or removed shows
-     * up on the next refresh without a mount listener.
+     * Mounted volumes from StorageManager and the public storage directory, with a raw mount
+     * fallback on devices that omit the public alias. Recomputed on each refresh.
      */
     fun volumes(ctx: Context): List<Volume> {
         val sm = ctx.getSystemService(StorageManager::class.java)
@@ -49,7 +48,10 @@ object Storage {
             VolumeCandidate(root, desc, v.isRemovable, v.isPrimary, usb)
         }
         val scanned = try { StorageCore.scanStorage(File("/storage")) } catch (_: Exception) { emptyList() }
-        return StorageCore.merge(declared, scanned).mapNotNull { c ->
+        val rawMounts = if (Build.VERSION.SDK_INT >= 30 && hasAccess(ctx)) {
+            StorageCore.scanMediaRw(File("/mnt/media_rw"))
+        } else emptyList()
+        return StorageCore.merge(declared, scanned, rawMounts).mapNotNull { c ->
             val appDir = appDirs.firstOrNull { it.path.startsWith(c.root.path + "/") }
             val appDirOnly = Build.VERSION.SDK_INT < 30 && !c.primary
             if (appDirOnly && appDir == null) return@mapNotNull null
