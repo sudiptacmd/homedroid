@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Homedroid</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: light dark; --bg: #f4f6fb; --card: #fff; --ink: #161b2b; --muted: #515b73; --line: #d6ddec; --accent: #253ea8; --on-accent: #fff; --error: #a52639; --track: #dfe6fb; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #101322; --card: #191f32; --ink: #eef1ff; --muted: #b5bfd7; --line: #3d4762; --accent: #becbff; --on-accent: #152760; --error: #ffadb8; --track: #373f5e; } }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; }
+    main, header { width: min(100% - 2rem, 42rem); margin: auto; }
+    header { padding: 1.4rem 0; }
+    header a { display: inline-flex; align-items: center; gap: .6rem; text-decoration: none; font-weight: 650; color: var(--ink); }
+    main { padding: 1.65rem 0 3rem; }
+    h1 { margin: 0; font-size: clamp(2.25rem, 7vw, 3.6rem); font-weight: 680; line-height: 1.1; letter-spacing: -.045em; }
+    h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+    p { margin: 0 0 .8rem; }
+    .lead { color: var(--muted); margin: .8rem 0 1.6rem; max-width: 32rem; }
+    .card { background: var(--card); border: 1px solid var(--line); padding: clamp(1rem, 4vw, 1.65rem); border-radius: 1rem; box-shadow: 0 9px 32px #060a2010; }
+    .card + .card, .block + .block, .block + button { margin-top: 1.15rem; }
+    .row { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+    .row input { flex: 1 1 16rem; min-width: 0; }
+    label { display: block; margin-bottom: .3rem; font-weight: 600; }
+    button, input, .button { font: inherit; color: inherit; border: 1px solid var(--line); border-radius: .55rem; padding: .6rem .9rem; background: var(--card); }
+    button, .button { cursor: pointer; font-weight: 630; text-decoration: none; display: inline-block; }
+    button:disabled { cursor: default; opacity: .55; }
+    .primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+    a { color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .muted { color: var(--muted); }
+    .error { color: var(--error); }
+    #status:empty, #note:empty { display: none; }
+    #status, #note { font-weight: 600; }
+    input[type=file] { display: block; max-width: 100%; width: 100%; }
+    .file-name, #download { overflow-wrap: anywhere; font-weight: 620; }
+    progress { width: 100%; height: .7rem; border: 0; border-radius: 1rem; overflow: hidden; background: var(--track); color: var(--accent); }
+    progress::-webkit-progress-bar { background: var(--track); }
+    progress::-webkit-progress-value { background: var(--accent); }
+    progress::-moz-progress-bar { background: var(--accent); }
+  </style>
+  <script src="/share/app.js" defer></script>
+</head>
+<body>
+  <header><a href="/"><img src="/favicon.svg" alt="" width="28" height="28">Homedroid</a></header>
+  <main>
+    <h1 data-copy="title"></h1>
+    <p class="lead" data-copy="lead"></p>
+    <section class="card" id="pairing">
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="invitation" class="block" hidden>
+        <label for="inviteLink" data-copy="inviteLabel"></label>
+        <div class="row"><input id="inviteLink" readonly autocomplete="off" spellcheck="false" dir="ltr"><button id="copy" type="button" data-copy="copy"></button></div>
+      </div>
+      <div class="row block">
+        <button id="create" type="button" class="primary" data-copy="create" hidden></button>
+        <button id="join" type="button" class="primary" data-copy="join" hidden></button>
+        <button id="disconnect" type="button" data-copy="disconnect" hidden></button>
+        <a id="dashboard" href="/#modules" data-copy="dashboard" hidden></a>
+      </div>
+    </section>
+    <section class="card" id="transfers" hidden>
+      <div id="sendPanel" class="block" hidden>
+        <h2 data-copy="sendTitle"></h2>
+        <label for="files" data-copy="choose"></label>
+        <input type="file" id="files" multiple>
+        <div class="row" style="margin-top:.7rem"><button id="send" type="button" class="primary" data-copy="send" disabled></button></div>
+        <div id="outgoing" class="block" hidden>
+          <p id="outName" class="file-name"></p>
+          <progress id="outProgress" value="0" max="1"></progress>
+          <p id="outDetail" class="muted"></p>
+        </div>
+      </div>
+      <div id="incoming" class="block" hidden>
+        <h2 data-copy="receiveTitle"></h2>
+        <p id="inName" class="file-name"></p>
+        <progress id="inProgress" value="0" max="1" hidden></progress>
+        <p id="inDetail" class="muted"></p>
+        <div class="row" id="respond" hidden>
+          <button id="accept" type="button" class="primary" data-copy="accept"></button>
+          <button id="decline" type="button" data-copy="decline"></button>
+        </div>
+      </div>
+      <div id="downloadBlock" class="block" hidden><a id="download" class="button primary"></a></div>
+      <p id="note" class="block" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,567 @@
+'use strict';
+
+const shareCopy = {
+  en: {
+    title: 'Direct Share',
+    lead: 'Send files between browsers on the same network. The browsers connect directly and encrypt every transfer.',
+    create: 'Create invitation', join: 'Join transfer', disconnect: 'Disconnect', dashboard: 'Open dashboard',
+    inviteLabel: 'One-time invitation link', copy: 'Copy link', copied: 'Invitation copied.',
+    copyManually: 'Select and copy the invitation link.',
+    https: 'Open this page at a trusted HTTPS address. Use your existing HTTPS reverse proxy or enable the dashboard’s private HTTPS address with Tailscale.',
+    unsupported: 'This browser does not support direct file transfers. Try a current browser.',
+    signIn: 'Sign in to the dashboard at this address, then return to create an invitation.',
+    inviteReady: 'Send this link privately to the other device. It expires in five minutes.',
+    inviteReceived: 'Join this invitation to connect to the other browser.',
+    expired: 'This invitation expired or has already been used. Ask for a new link.',
+    busy: 'Too many invitations are open. Wait for an invitation to expire and try again.',
+    connecting: 'Looking for a direct path between devices…',
+    connected: 'Direct encrypted connection active.',
+    noPath: 'A direct connection could not be established. Check that both devices are on the same network and can reach each other.',
+    closed: 'Connection closed. Create a new invitation to reconnect.',
+    offline: 'Could not reach Homedroid to finish pairing. Try a new invitation.',
+    protocol: 'The transfer was interrupted. Reconnect to try again.',
+    sendTitle: 'Send files', receiveTitle: 'Incoming file', choose: 'Choose files', send: 'Send',
+    accept: 'Accept', decline: 'Decline', download: 'Download {name}',
+    awaiting: 'Waiting for the other device to accept…', finishing: 'Waiting for the other device to finish saving…',
+    sent: 'Received by the other device.', declined: 'The other device declined this file.',
+    saved: 'File saved.', ready: 'File received and ready to download.', downloadFirst: 'Download the previous file before accepting this one.',
+    tooLarge: 'This browser can receive files up to {limit} each. Try a browser that can save directly to disk.',
+    saveError: 'Could not open the destination file. Choose another location and try again.',
+    progress: '{bytes} of {total} · {rate}/s',
+  },
+  'pt-BR': {
+    title: 'Compartilhamento direto',
+    lead: 'Envie arquivos entre navegadores na mesma rede. Os navegadores se conectam diretamente e criptografam cada transferência.',
+    create: 'Criar convite', join: 'Aceitar convite', disconnect: 'Desconectar', dashboard: 'Abrir painel',
+    inviteLabel: 'Link de convite de uso único', copy: 'Copiar link', copied: 'Convite copiado.',
+    copyManually: 'Selecione e copie o link de convite.',
+    https: 'Abra esta página em um endereço HTTPS confiável. Use seu proxy reverso HTTPS ou ative o endereço HTTPS privado do painel com o Tailscale.',
+    unsupported: 'Este navegador não aceita transferências diretas. Experimente um navegador atualizado.',
+    signIn: 'Entre no painel neste endereço e volte para criar um convite.',
+    inviteReady: 'Envie este link em particular para o outro dispositivo. O link expira em cinco minutos.',
+    inviteReceived: 'Aceite este convite para se conectar ao outro navegador.',
+    expired: 'Este convite expirou ou já foi usado. Peça um novo link.',
+    busy: 'Há convites abertos demais. Aguarde até que um convite expire e tente novamente.',
+    connecting: 'Buscando uma conexão direta entre os dispositivos…',
+    connected: 'Conexão direta e criptografada ativa.',
+    noPath: 'Não foi possível estabelecer uma conexão direta. Confira se os dispositivos estão na mesma rede e conseguem se comunicar.',
+    closed: 'Conexão encerrada. Crie um novo convite para se reconectar.',
+    offline: 'Não foi possível acessar o Homedroid para concluir o pareamento. Tente um novo convite.',
+    protocol: 'A transferência foi interrompida. Reconecte para tentar novamente.',
+    sendTitle: 'Enviar arquivos', receiveTitle: 'Arquivo a receber', choose: 'Escolher arquivos', send: 'Enviar',
+    accept: 'Aceitar', decline: 'Recusar', download: 'Baixar {name}',
+    awaiting: 'Aguardando a confirmação do outro dispositivo…', finishing: 'Aguardando o outro dispositivo terminar de salvar…',
+    sent: 'Recebido pelo outro dispositivo.', declined: 'O outro dispositivo recusou este arquivo.',
+    saved: 'Arquivo salvo.', ready: 'Arquivo recebido e pronto para baixar.', downloadFirst: 'Baixe o arquivo anterior antes de aceitar este.',
+    tooLarge: 'Este navegador recebe arquivos de até {limit} cada. Experimente um navegador que possa salvar diretamente no disco.',
+    saveError: 'Não foi possível abrir o arquivo de destino. Escolha outro local e tente novamente.',
+    progress: '{bytes} de {total} · {rate}/s',
+  },
+};
+
+const channelName = 'homedroid-direct-share-v1';
+const chunkBytes = 64 * 1024;
+const queueBytes = 2 * 1024 * 1024;
+const creditStep = 1024 * 1024;
+const creditWindow = 4 * creditStep;
+const memoryLimit = 128 * 1024 * 1024;
+const invitationPattern = /^#join=([a-f0-9]{32})\.([a-f0-9]{64})$/;
+
+function safeFileName(name) {
+  const cleaned = name.replace(/[\x00-\x1f\x7f/\\:*?"<>|\u202a-\u202e\u2066-\u2069]/g, '_').trim().replace(/[. ]+$/, '');
+  return cleaned.slice(0, 240) || 'file';
+}
+
+function validFileOffer(message) {
+  return typeof message.name === 'string' && message.name.length > 0 && message.name.length <= 240 &&
+    Number.isSafeInteger(message.size) && message.size >= 0;
+}
+
+function memorySink() {
+  const parts = [];
+  return {
+    write: part => parts.push(part),
+    finish: () => new Blob(parts, {type: 'application/octet-stream'}),
+    abort: () => { parts.length = 0; },
+  };
+}
+
+// Acknowledgements follow disk writes. This bounds in-flight data even when the network
+// can deliver faster than the receiver saves. SCTP handles ordering and retransmissions.
+class FilePipe {
+  constructor(channel, maxMessageSize, notify) {
+    if (channel.label !== channelName || !channel.ordered || channel.maxRetransmits != null || channel.maxPacketLifeTime != null) {
+      throw new Error('Invalid file channel');
+    }
+    this.channel = channel;
+    this.chunkSize = Math.min(chunkBytes, maxMessageSize > 0 ? maxMessageSize : chunkBytes);
+    this.notify = notify;
+    this.nextId = 0;
+    this.lastIncomingId = 0;
+    this.pending = Promise.resolve();
+    this.queuedBytes = 0;
+    this.queuedControls = 0;
+    this.closed = false;
+    channel.binaryType = 'arraybuffer';
+    channel.bufferedAmountLowThreshold = queueBytes / 2;
+    channel.addEventListener('bufferedamountlow', () => this.wake?.());
+    channel.addEventListener('message', e => this.enqueue(e.data));
+    channel.addEventListener('error', () => this.close('protocol'));
+    channel.addEventListener('close', () => this.close());
+  }
+
+  control(type, file, extra = {}) {
+    this.channel.send(JSON.stringify({type, id: file.id, ...extra}));
+  }
+
+  enqueue(data) {
+    if (this.closed) return;
+    const bytes = data instanceof ArrayBuffer ? data.byteLength : 0;
+    this.queuedBytes += bytes;
+    if (!bytes) this.queuedControls++;
+    if (this.queuedBytes > creditWindow || this.queuedControls > 64) return this.close('protocol');
+    this.pending = this.pending.then(async () => {
+      if (!this.closed) await this.receive(data);
+    }).catch(() => this.close('protocol')).finally(() => {
+      this.queuedBytes -= bytes;
+      if (!bytes) this.queuedControls--;
+    });
+  }
+
+  async receive(data) {
+    const incoming = this.incoming;
+    if (data instanceof ArrayBuffer) {
+      if (!incoming?.sink || !data.byteLength || data.byteLength > chunkBytes || incoming.bytes + data.byteLength > incoming.size ||
+          incoming.bytes + data.byteLength > incoming.credit + creditWindow) throw new Error('Invalid file data');
+      await incoming.sink.write(data);
+      if (this.closed) return;
+      incoming.bytes += data.byteLength;
+      if (incoming.bytes - incoming.credit >= creditStep) {
+        incoming.credit = incoming.bytes;
+        this.control('flow', incoming, {bytes: incoming.credit});
+      }
+      this.notify('progress');
+      return;
+    }
+    if (typeof data !== 'string' || data.length > 2048) throw new Error('Invalid file control');
+    const message = JSON.parse(data);
+    const outgoing = this.outgoing;
+    if (message?.type === 'file' && !incoming && message.id === this.lastIncomingId + 1 && validFileOffer(message)) {
+      this.lastIncomingId = message.id;
+      this.incoming = {id: message.id, name: safeFileName(message.name), size: message.size, bytes: 0, credit: 0};
+      this.notify('offer', this.incoming);
+    } else if (message?.type === 'done' && incoming?.sink && message.id === incoming.id && incoming.bytes === incoming.size) {
+      const blob = await incoming.sink.finish();
+      if (this.closed) return;
+      this.control('ack', incoming);
+      this.incoming = null;
+      this.notify('received', incoming, blob);
+    } else if (outgoing && message?.id === outgoing.id) {
+      this.receiveReply(message, outgoing);
+    } else {
+      throw new Error('Unexpected file control');
+    }
+  }
+
+  receiveReply(message, file) {
+    switch (message.type) {
+      case 'accept':
+        if (file.state !== 'awaiting') break;
+        file.state = 'sending';
+        file.start = performance.now();
+        this.notify('progress');
+        this.pump(file).catch(() => this.close('protocol'));
+        return;
+      case 'flow':
+        if (file.state === 'awaiting' || !Number.isSafeInteger(message.bytes) || message.bytes <= file.credit || message.bytes > file.bytes) break;
+        file.credit = message.bytes;
+        this.wake?.();
+        return;
+      case 'decline':
+        if (file.state !== 'awaiting') break;
+        return this.finishOutgoing('declined');
+      case 'ack':
+        if (file.state !== 'finishing') break;
+        return this.finishOutgoing('sent');
+    }
+    throw new Error('Unexpected file reply');
+  }
+
+  send(source) {
+    if (this.closed || this.outgoing) return Promise.resolve('protocol');
+    const file = this.outgoing = {id: ++this.nextId, source, name: safeFileName(source.name), size: source.size, bytes: 0, credit: 0, state: 'awaiting'};
+    const done = new Promise(resolve => { file.resolve = resolve; });
+    try {
+      this.control('file', file, {name: file.name, size: file.size});
+      this.notify('progress');
+    } catch (e) {
+      this.close('protocol');
+    }
+    return done;
+  }
+
+  async pump(file) {
+    while (!this.closed && file.bytes < file.size) {
+      const end = Math.min(file.bytes + this.chunkSize, file.size);
+      if (this.channel.bufferedAmount > queueBytes || end > file.credit + creditWindow) {
+        await new Promise(resolve => { this.wake = resolve; });
+        this.wake = null;
+        continue;
+      }
+      const data = await file.source.slice(file.bytes, end).arrayBuffer();
+      if (this.closed) return;
+      if (data.byteLength !== end - file.bytes) throw new Error('File changed during transfer');
+      this.channel.send(data);
+      file.bytes = end;
+      this.notify('progress');
+    }
+    if (this.closed) return;
+    file.state = 'finishing';
+    this.control('done', file);
+    this.notify('progress');
+  }
+
+  accept(file, sink) {
+    if (this.closed || this.incoming !== file || file.sink) return false;
+    file.sink = sink;
+    file.start = performance.now();
+    try { this.control('accept', file); } catch (e) { this.close('protocol'); return false; }
+    this.notify('progress');
+    return true;
+  }
+
+  decline(file) {
+    if (this.closed || this.incoming !== file || file.sink) return;
+    try { this.control('decline', file); } catch (e) { this.close('protocol'); return; }
+    this.incoming = null;
+    this.notify('progress');
+  }
+
+  finishOutgoing(result) {
+    const file = this.outgoing;
+    this.outgoing = null;
+    file?.resolve(result);
+    this.notify('progress');
+  }
+
+  close(reason = 'closed') {
+    if (this.closed) return;
+    this.closed = true;
+    this.wake?.();
+    const file = this.incoming;
+    this.incoming = null;
+    if (file?.sink) this.pending.then(() => file.sink.abort()).catch(() => {});
+    this.finishOutgoing(reason);
+    this.channel.close();
+    this.notify('closed', reason);
+  }
+}
+
+async function gatheredDescription(peer, description) {
+  await peer.setLocalDescription(description);
+  if (peer.iceGatheringState !== 'complete') await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish(new Error('noPath')), 12000);
+    const onChange = () => {
+      if (peer.iceGatheringState === 'complete') finish();
+      else if (peer.signalingState === 'closed') finish(new Error('closed'));
+    };
+    function finish(error) {
+      clearTimeout(timer);
+      peer.removeEventListener('icegatheringstatechange', onChange);
+      peer.removeEventListener('signalingstatechange', onChange);
+      if (error) reject(error); else resolve();
+    }
+    peer.addEventListener('icegatheringstatechange', onChange);
+    peer.addEventListener('signalingstatechange', onChange);
+    onChange();
+  });
+  return peer.localDescription.toJSON();
+}
+
+async function signalRequest(action, body = {}, {keepalive = false, signal} = {}) {
+  let response;
+  try {
+    response = await fetch('/api/direct-share/' + action, {
+      method: 'POST', credentials: action === 'create' ? 'same-origin' : 'omit', cache: 'no-store', keepalive, signal,
+      headers: {'Content-Type': 'application/json', 'X-Homedroid-Request': '1'}, body: JSON.stringify(body),
+    });
+  } catch (e) { throw new Error('offline'); }
+  if (!response.ok) throw new Error(({401: 'signIn', 404: 'expired', 409: 'expired', 429: 'busy'})[response.status] || 'offline');
+  return response.json();
+}
+
+function directShare() {
+  const locale = /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
+  const copy = (key, values = {}) => shareCopy[locale][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+  const number = new Intl.NumberFormat(locale, {maximumFractionDigits: 1});
+  const byId = id => document.getElementById(id);
+  const show = (id, visible) => { byId(id).hidden = !visible; };
+  const text = (id, value) => { byId(id).textContent = value; };
+  const status = (key, error = false) => {
+    text('status', key ? copy(key) : '');
+    byId('status').classList.toggle('error', error);
+  };
+  const formatBytes = bytes => {
+    let unit = 0;
+    while (bytes >= 1024 && unit < 4) { bytes /= 1024; unit++; }
+    return `${number.format(bytes)} ${['B', 'KiB', 'MiB', 'GiB', 'TiB'][unit]}`;
+  };
+  document.documentElement.lang = locale;
+  document.title = `${copy('title')} · Homedroid`;
+  document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy(node.dataset.copy); });
+
+  if (!window.isSecureContext) { status('https', true); show('dashboard', true); return; }
+  if (!window.RTCPeerConnection) { status('unsupported', true); return; }
+  let invited = invitationPattern.exec(location.hash);
+  const hasFragment = location.hash.length > 0;
+  if (hasFragment) history.replaceState(null, '', location.pathname);
+  if (hasFragment) status(invited ? 'inviteReceived' : 'expired', !invited);
+  show('join', Boolean(invited));
+  show('create', !invited);
+  let session;
+  let saveInProgress = false;
+  let sendInProgress = false;
+  let previousDownload;
+  let scheduled = false;
+  let outSummary;
+  let inSummary;
+
+  const setMeter = (barId, detailId, file, state) => {
+    const bar = byId(barId);
+    bar.max = Math.max(1, file.size);
+    bar.value = file.size ? file.bytes : Number(state === 'sent' || state === 'ready' || state === 'saved');
+    bar.setAttribute('aria-label', file.name);
+    const rate = file.start ? file.bytes / Math.max(.1, (performance.now() - file.start) / 1000) : 0;
+    text(detailId, state ? copy(state) : copy('progress', {bytes: formatBytes(file.bytes), total: formatBytes(file.size), rate: formatBytes(rate)}));
+  };
+  function render() {
+    scheduled = false;
+    const pipe = session?.pipe;
+    const incoming = pipe?.incoming;
+    const outgoing = pipe?.outgoing;
+    show('transfers', Boolean(pipe || previousDownload));
+    show('sendPanel', Boolean(pipe));
+    show('incoming', Boolean(incoming || inSummary && (pipe || previousDownload)));
+    show('outgoing', Boolean(outgoing || outSummary));
+    show('downloadBlock', Boolean(previousDownload));
+    byId('files').disabled = sendInProgress;
+    byId('send').disabled = sendInProgress || !byId('files').files.length;
+    if (outgoing || outSummary) {
+      const file = outgoing || outSummary.file;
+      text('outName', file.name);
+      setMeter('outProgress', 'outDetail', file, outgoing ? (outgoing.state === 'sending' ? null : outgoing.state) : outSummary.state);
+    }
+    if (incoming || inSummary) {
+      const file = incoming || inSummary.file;
+      text('inName', file.name);
+      const offered = incoming && !incoming.sink;
+      show('inProgress', !offered);
+      show('respond', Boolean(offered));
+      const tooLarge = !window.showSaveFilePicker && file.size > memoryLimit;
+      byId('accept').disabled = saveInProgress || Boolean(previousDownload) || tooLarge;
+      byId('decline').disabled = saveInProgress;
+      if (offered) text('inDetail', tooLarge ? copy('tooLarge', {limit: formatBytes(memoryLimit)}) : previousDownload ? copy('downloadFirst') : formatBytes(file.size));
+      else setMeter('inProgress', 'inDetail', file, incoming ? null : inSummary.state);
+    }
+  }
+  function redraw() {
+    if (!scheduled) { scheduled = true; requestAnimationFrame(render); }
+  }
+
+  function stop(reason) {
+    const current = session;
+    session = null;
+    if (current) {
+      clearTimeout(current.timer);
+      clearTimeout(current.disconnectTimer);
+      current.controller.abort();
+      if (current.identity && !current.pipe) signalRequest('leave', current.identity, {keepalive: true}).catch(() => {});
+      current.pipe?.close();
+      current.peer?.close();
+    }
+    show('invitation', false);
+    show('disconnect', false);
+    show('join', false);
+    show('create', true);
+    show('dashboard', reason === 'signIn');
+    byId('inviteLink').value = '';
+    byId('create').disabled = false;
+    if (reason) status(reason, reason !== 'closed');
+    redraw();
+  }
+
+  function setupPeer(current) {
+    const peer = current.peer = new RTCPeerConnection({iceServers: []});
+    const fail = key => { if (session === current) stop(key); };
+    peer.addEventListener('connectionstatechange', () => {
+      clearTimeout(current.disconnectTimer);
+      if (peer.connectionState === 'failed') fail(current.pipe ? 'protocol' : 'noPath');
+      if (peer.connectionState === 'disconnected') current.disconnectTimer = setTimeout(() => fail('protocol'), 20000);
+    });
+    const addChannel = channel => {
+      if (current.channel) { channel.close(); return; }
+      current.channel = channel;
+      channel.addEventListener('error', () => { if (!current.pipe) fail('noPath'); });
+      channel.addEventListener('close', () => { if (!current.pipe) fail('noPath'); });
+      const open = () => {
+        if (session !== current) return;
+        try {
+          current.pipe = new FilePipe(channel, peer.sctp?.maxMessageSize, (event, file, blob) => {
+            if (session !== current) return;
+            if (event === 'closed') return stop(file);
+            if (event === 'offer') inSummary = null;
+            if (event === 'received') {
+              inSummary = {file, state: blob ? 'ready' : 'saved'};
+              if (blob) {
+                previousDownload = URL.createObjectURL(blob);
+                byId('download').href = previousDownload;
+                byId('download').download = file.name;
+                text('download', copy('download', {name: file.name}));
+              }
+              text('note', copy(inSummary.state));
+            }
+            redraw();
+          });
+        } catch (e) { fail('noPath'); return; }
+        clearTimeout(current.timer);
+        show('invitation', false);
+        byId('inviteLink').value = '';
+        text('note', '');
+        status('connected');
+        redraw();
+      };
+      if (channel.readyState === 'open') open();
+      else channel.addEventListener('open', open, {once: true});
+    };
+    if (current.host) addChannel(peer.createDataChannel(channelName, {ordered: true}));
+    else peer.addEventListener('datachannel', e => addChannel(e.channel));
+    return peer;
+  }
+
+  async function pair(host) {
+    if (session) return;
+    const current = session = {host, controller: new AbortController()};
+    const request = (action, body) => signalRequest(action, body, {signal: current.controller.signal});
+    const startDeadline = () => { current.timer = setTimeout(() => { if (session === current && !current.pipe) stop('noPath'); }, 45000); };
+    byId('create').disabled = true;
+    show('join', false);
+    show('create', false);
+    show('dashboard', false);
+    show('disconnect', true);
+    status('connecting');
+    try {
+      if (host) {
+        const {room, token, invite} = await request('create');
+        current.identity = {room, token};
+        if (session !== current) return;
+        byId('inviteLink').value = `${location.origin}/share/#join=${room}.${invite}`;
+        show('invitation', true);
+        status('inviteReady');
+      } else {
+        const [, room, invite] = invited;
+        invited = null;
+        const {token} = await request('join', {room, token: invite});
+        current.identity = {room, token};
+        startDeadline();
+      }
+      if (session !== current) return;
+      const peer = setupPeer(current);
+      if (host) {
+        const description = await gatheredDescription(peer, await peer.createOffer());
+        await request('signal', {...current.identity, description});
+      }
+      while (session === current && !current.pipe) {
+        const result = await request('poll', current.identity);
+        if (session !== current || current.pipe) return;
+        if (result.closed) { stop('closed'); return; }
+        if (host && result.joined && !current.timer) {
+          show('invitation', false);
+          byId('inviteLink').value = '';
+          status('connecting');
+          startDeadline();
+        }
+        if (result.description) {
+          await peer.setRemoteDescription(result.description);
+          if (!host) {
+            const description = await gatheredDescription(peer, await peer.createAnswer());
+            await request('signal', {...current.identity, description});
+          }
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, result.joined ? 350 : 850));
+      }
+    } catch (e) {
+      if (session === current && !current.pipe) stop(Object.hasOwn(shareCopy[locale], e.message) ? e.message : 'noPath');
+    }
+  }
+
+  byId('create').onclick = () => pair(true);
+  byId('join').onclick = () => pair(false);
+  byId('disconnect').onclick = () => stop('closed');
+  byId('copy').onclick = async () => {
+    const field = byId('inviteLink');
+    try { await navigator.clipboard.writeText(field.value); status('copied'); }
+    catch (e) { field.focus(); field.select(); status('copyManually'); }
+  };
+  byId('files').onchange = redraw;
+  byId('send').onclick = async () => {
+    const pipe = session?.pipe;
+    if (!pipe || sendInProgress) return;
+    const files = Array.from(byId('files').files);
+    sendInProgress = true;
+    text('note', '');
+    try {
+      for (const source of files) {
+        const result = await pipe.send(source);
+        if (session?.pipe !== pipe) return;
+        outSummary = {file: {name: safeFileName(source.name), size: source.size, bytes: result === 'sent' ? source.size : 0}, state: result};
+        text('note', copy(result));
+      }
+      byId('files').value = '';
+    } finally {
+      sendInProgress = false;
+      redraw();
+    }
+  };
+  byId('accept').onclick = async () => {
+    const pipe = session?.pipe;
+    const file = pipe?.incoming;
+    if (!file || saveInProgress || previousDownload) return;
+    saveInProgress = true;
+    text('note', '');
+    redraw();
+    try {
+      let sink;
+      if (window.showSaveFilePicker) {
+        const handle = await window.showSaveFilePicker({suggestedName: file.name});
+        const writer = await handle.createWritable();
+        sink = {write: data => writer.write(data), finish: () => writer.close(), abort: () => writer.abort()};
+      } else {
+        if (file.size > memoryLimit) return;
+        sink = memorySink();
+      }
+      if (!pipe.accept(file, sink)) await sink.abort();
+    } catch (e) {
+      if (e.name !== 'AbortError' && session?.pipe === pipe) text('note', copy('saveError'));
+    } finally {
+      saveInProgress = false;
+      redraw();
+    }
+  };
+  byId('decline').onclick = () => session?.pipe?.decline(session.pipe.incoming);
+  byId('download').onclick = () => {
+    const url = previousDownload;
+    setTimeout(() => {
+      if (url !== previousDownload) return;
+      URL.revokeObjectURL(url);
+      previousDownload = null;
+      byId('download').removeAttribute('href');
+      inSummary = null;
+      redraw();
+    }, 1000);
+  };
+  window.addEventListener('pagehide', () => stop('closed'));
+  render();
+}
+
+if (typeof document !== 'undefined') directShare();

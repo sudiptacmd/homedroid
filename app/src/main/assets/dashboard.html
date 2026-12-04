@@ -1159,6 +1159,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
         <!-- Pipelines live inside each deployment (Deployments, Pipelines tab); a top-level slot stays free: href="#pipelines" data-tab="pipelines" -->
       </div></div>
       <div class="ng" data-group="data"><div class="nav-group" id="ng-data">Files &amp; Data</div><div class="ng-items" role="group" aria-labelledby="ng-data">
+        <a class="nav-ext" id="directShareLink" href="/share/" target="_blank" rel="noopener noreferrer"><svg class="i" aria-hidden="true"><use href="#i-net"/></svg><span class="nav-label"></span></a>
         <a title="Files" href="#files" data-tab="files"><svg class="i"><use href="#i-folder"/></svg><span class="nav-label">Files</span></a>
         <a title="Databases" href="#databases" data-tab="databases"><svg class="i"><use href="#i-db"/></svg><span class="nav-label">Databases</span></a>
         <a title="Documents" href="#documents" data-tab="documents"><svg class="i"><use href="#i-docs"/></svg><span class="nav-label">Documents</span></a>
@@ -5406,6 +5407,11 @@ const moduleSearchCopy = {
 };
 const moduleSearchLocale = /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
 const moduleSearchText = moduleSearchCopy[moduleSearchLocale];
+const directShareLabel = {en: 'Direct Share', 'pt-BR': 'Compartilhamento direto'}[moduleSearchLocale];
+const directShareLink = $('#directShareLink');
+directShareLink.lang = moduleSearchLocale;
+directShareLink.title = directShareLabel;
+$('.nav-label', directShareLink).textContent = directShareLabel;
 $('#modSearch').placeholder = moduleSearchText.label;
 $('#modSearch').setAttribute('aria-label', moduleSearchText.label);
 $('#modSearch').lang = $('#modNoMatches').lang = moduleSearchLocale;

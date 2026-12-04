@@ -209,8 +209,9 @@ interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings and app-lock screens are
 also available in Brazilian Portuguese; choose **Settings → Language** to switch language or follow
-the phone. English is the source catalogue and fallback. The dashboard, widget-generated content,
-app library and in-app help remain English; widget labels and descriptions follow the app language.
+the phone. English is the source catalogue and fallback. Direct Share and module search follow
+the browser language in English and Brazilian Portuguese. The rest of the dashboard,
+widget-generated content, app library and in-app help remain English.
 The website homepage and FAQ have English and PT-BR routes with a
 visible language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
@@ -218,6 +219,20 @@ Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick
 sidebar, rail, top bar, split, focus or kiosk mode; choose a theme and arrange overview widgets.
 Use Ctrl/Cmd+K to jump between pages.
+
+### Direct Share
+
+Open **Files & Data → Direct Share** from the dashboard at a trusted HTTPS address. If you
+already use Tailscale, enable **Tailnet** under **HTTPS address for this dashboard**, then
+open that HTTPS address on both devices. A trusted HTTPS reverse proxy for dashboard port
+8800 also works. Keep both devices on the same network and allow them to reach one another.
+
+Create an invitation and send the one-time link privately to the other device. The recipient
+opens it in a browser, joins and accepts each file. Only the person creating the invitation needs
+the dashboard password. The phone sets up the connection, then WebRTC sends files directly
+between browsers on an encrypted, reliable data channel. If the network blocks peer connections,
+the transfer cannot start. Browsers with a native save picker can stream to disk. Other browsers
+can receive up to 128 MiB per file as a download.
 
 <p>
   <img src="docs/screenshots/dashboard-overview-light.png" width="440" alt="Homedroid web dashboard with top bar layout and light theme">
