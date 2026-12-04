@@ -345,10 +345,13 @@ local discovery uses UDP 21027.
 Install **filex** from Modules to share files from the phone with other people: links with a
 PIN, an expiry and a download limit, file requests for people without an account, and accounts
 of their own with per-folder access. Open its web UI on port 5212 with the login shown on the
-filex card and change that password after the first sign-in. The same files mount over WebDAV
-at `/dav/Files/` (rclone, Cyberduck, or a computer's file manager). Its **Files** folder can be
-moved to an SD card or USB drive. WebDAV sends the password with every request, so use it on a
-trusted network or through an encrypted tunnel.
+filex card and change that password after the first sign-in. Share links are built on filex's
+public address: set the phone's Wi-Fi address or your tunnel's in filex under **Admin →
+Settings → General → Public address**. Until it is set, a link you copy uses the address you
+opened filex at, and links filex sends by email point at `localhost`. The same files mount
+over WebDAV at `/dav/Files/` (rclone, Cyberduck, or a computer's file manager). Its **Files**
+folder can be moved to an SD card or USB drive. WebDAV sends the password with every request,
+so use it on a trusted network or through an encrypted tunnel.
 
 ## Jellyfin, Immich and home automation
 
