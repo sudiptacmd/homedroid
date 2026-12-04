@@ -12,7 +12,17 @@ async function fixture(t) {
     const res = await fetch(base + '/api/' + route, {method, headers: {...(auth ? {Authorization: 'Bearer demo'} : {}), ...(body === undefined ? {} : {'Content-Type': 'application/json'})}, body: body === undefined ? undefined : JSON.stringify(body)});
     return {status: res.status, data: await res.json(), headers: res.headers};
   };
-  return {base, server, request, logs};
+  async function waitFor(route, ready) {
+    const deadline = performance.now() + 5000;
+    do {
+      const {status, data} = await request(route);
+      assert.equal(status, 200, route);
+      if (ready(data)) return data;
+      await sleep(15);
+    } while (performance.now() < deadline);
+    assert.fail(`${route} did not reach the expected state`);
+  }
+  return {base, server, request, logs, waitFor};
 }
 test('mock serves CSP dashboard/vendor assets, login cookies, and explicit unknown-route errors', async t => {
   const f = await fixture(t);
@@ -112,7 +122,7 @@ test('Mosquitto keeps its connection credentials out of polled status', async t 
   assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
   assert.equal((await f.request(route)).status, 404);
   assert.equal((await f.request('modules/mosquitto/install', 'POST')).status, 200);
-  for (let i = 0; i < 40 && (await f.request('job')).data.running; i++) await sleep(5);
+  await f.waitFor('job', data => !data.running);
   const broker = (await f.request('modules')).data.apps.find(a => a.id === 'mosquitto');
   assert.equal(broker.hasConnection, true);
   assert.equal(broker.openable, false);
@@ -127,8 +137,8 @@ test('module update shares the install progress job and rejects overlapping work
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 200);
   const started = (await f.request('job')).data; assert.equal(started.running, true); assert.match(started.title, /Updating Jellyfin/);
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 409);
-  await sleep(40);
-  const finished = (await f.request('job')).data; assert.equal(finished.running, false); assert.ok(finished.log.includes('Done'));
+  const finished = await f.waitFor('job', data => !data.running);
+  assert.ok(finished.log.includes('Done'));
   assert.ok(f.server.state.self.apps.find(a => a.def.id === 'jellyfin').updatedAt);
   assert.equal(f.server.state.self.apps.find(a => a.def.id === 'jellyfin').update.status, 'current');
   assert.equal((await f.request('modules/immich/update', 'POST')).status, 409);
@@ -148,9 +158,7 @@ test('module check-updates and update-all update only eligible outdated apps seq
   assert.deepEqual(batch.data.ids, ['jellyfin', 'adguard']);
   assert.equal((await f.request('modules/update-all', 'POST', {})).status, 409);
   assert.equal((await f.request('modules/check-updates', 'POST')).status, 409);
-  await sleep(80);
-  const after = (await f.request('modules')).data;
-  assert.equal(after.job.running, false);
+  const after = await f.waitFor('modules', data => !data.job.running);
   assert.ok(after.job.log.some(l => l.includes('Updating (1/2): Jellyfin')));
   assert.ok(after.job.log.some(l => l.includes('Updating (2/2): AdGuard Home')));
   assert.equal(after.apps.find(a => a.id === 'jellyfin').update.status, 'current');
@@ -161,9 +169,7 @@ test('module check-updates and update-all update only eligible outdated apps seq
   const check = await f.request('modules/check-updates', 'POST');
   assert.equal(check.status, 200);
   assert.equal(check.data.updateChecking, true);
-  await sleep(40);
-  const rechecked = (await f.request('modules')).data;
-  assert.equal(rechecked.updateChecking, false);
+  const rechecked = await f.waitFor('modules', data => !data.updateChecking);
   assert.equal(rechecked.apps.find(a => a.id === 'homeassistant').update.status, 'outdated');
 });
 test('mock file upload, collision, move, cross-phone transfer, download and delete mutate memory', async t => {
@@ -195,16 +201,7 @@ test('mock camera provides decodable media, state transitions, audio chunks and 
 });
 test('mock network jobs, AI streaming/downloads/routines and deployments complete', async t => {
   const f = await fixture(t);
-  async function waitFor(route, ready) {
-    const deadline = performance.now() + 3000;
-    do {
-      const {status, data} = await f.request(route);
-      assert.equal(status, 200, route);
-      if (ready(data)) return data;
-      await sleep(15);
-    } while (performance.now() < deadline);
-    assert.fail(`${route} did not reach the expected state`);
-  }
+  const {waitFor} = f;
   assert.equal((await f.request('network/run/http', 'POST', {url: 'https://example.com'})).status, 200);
   const http = await waitFor('network', data => data.jobs[0]?.result);
   assert.equal(http.jobs[0].result.Status, 200);
@@ -243,7 +240,7 @@ test('mock includes Vaultwarden and supports installing, running, notice and log
   assert.equal(before.openable, false);
   assert.ok(before.resources?.ram);
   assert.equal((await f.request('modules/vaultwarden/install', 'POST')).status, 200);
-  await sleep(40);
+  await f.waitFor('job', data => !data.running);
   const after = (await f.request('modules')).data.apps.find(a => a.id === 'vaultwarden');
   assert.equal(after.installed, true);
   assert.ok(['starting', 'running'].includes(after.state));
