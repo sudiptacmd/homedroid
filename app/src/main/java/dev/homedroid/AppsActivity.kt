@@ -404,7 +404,8 @@ class AppsActivity : MobileActivity() {
         }
         ModuleResources.of(this, app.id)?.let { resources ->
             s.body.addView(design.text(resources.summary, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
-            if (resources.note.isNotBlank()) s.body.addView(design.text(resources.note, TypeStyle.BodySmall, p.onSurfaceVariant),
+            val note = if (app.id == "mosquitto") getString(R.string.apps_mosquitto_resource_note) else resources.note
+            if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),
                 design.lp(bottom = Space.MD))
         }
         val busy = Jobs.running
