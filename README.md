@@ -30,6 +30,10 @@ mock API data, not hardware benchmarks. Last updated: 4 December 2026.*
 
 ## What’s new
 
+**0.9.8 beta** adds Direct Share for encrypted browser-to-browser transfers, app logos on the
+dashboard’s Modules page, and an Eclipse Mosquitto module for MQTT. Files can also locate more
+USB mounts when Android limits directory listing. See the [release notes](docs/releases/v0.9.8-beta.md).
+
 **0.9.7 beta** adds search to the Android app library and dashboard Modules, corrects CPU
 temperature readings on phones with a battery charge gauge named `soc`, and discovers more USB
 drives on Android 11 and later. See the [release notes](docs/releases/v0.9.7-beta.md).

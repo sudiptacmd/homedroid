@@ -301,6 +301,11 @@ function directShare() {
     text('status', key ? copy(key) : '');
     byId('status').classList.toggle('error', error);
   };
+  const announce = (key, error = false) => {
+    text('note', key ? copy(key) : '');
+    byId('note').classList.toggle('sr-only', !error);
+    byId('note').classList.toggle('error', error);
+  };
   const formatBytes = bytes => {
     let unit = 0;
     while (bytes >= 1024 && unit < 4) { bytes /= 1024; unit++; }
@@ -418,7 +423,7 @@ function directShare() {
                 byId('download').download = file.name;
                 text('download', copy('download', {name: file.name}));
               }
-              text('note', copy(inSummary.state));
+              announce(inSummary.state);
             }
             redraw();
           });
@@ -426,7 +431,7 @@ function directShare() {
         clearTimeout(current.timer);
         show('invitation', false);
         byId('inviteLink').value = '';
-        text('note', '');
+        announce();
         status('connected');
         redraw();
       };
@@ -509,13 +514,13 @@ function directShare() {
     if (!pipe || sendInProgress) return;
     const files = Array.from(byId('files').files);
     sendInProgress = true;
-    text('note', '');
+    announce();
     try {
       for (const source of files) {
         const result = await pipe.send(source);
         if (session?.pipe !== pipe) return;
         outSummary = {file: {name: safeFileName(source.name), size: source.size, bytes: result === 'sent' ? source.size : 0}, state: result};
-        text('note', copy(result));
+        announce(result);
       }
       byId('files').value = '';
     } finally {
@@ -528,7 +533,7 @@ function directShare() {
     const file = pipe?.incoming;
     if (!file || saveInProgress || previousDownload) return;
     saveInProgress = true;
-    text('note', '');
+    announce();
     redraw();
     try {
       let sink;
@@ -542,7 +547,7 @@ function directShare() {
       }
       if (!pipe.accept(file, sink)) await sink.abort();
     } catch (e) {
-      if (e.name !== 'AbortError' && session?.pipe === pipe) text('note', copy('saveError'));
+      if (e.name !== 'AbortError' && session?.pipe === pipe) announce('saveError', true);
     } finally {
       saveInProgress = false;
       redraw();
