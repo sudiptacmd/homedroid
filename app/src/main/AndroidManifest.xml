@@ -48,6 +48,7 @@
          blocked these silently, so on-phone AI never became ready in 0.9.0. -->
     <application
         android:allowBackup="false"
+        android:supportsRtl="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="true"

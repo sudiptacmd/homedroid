@@ -69,6 +69,40 @@ const shareCopy = {
     saveError: 'Não foi possível abrir o arquivo de destino. Escolha outro local e tente novamente.',
     progress: '{bytes} de {total} · {rate}/s',
   },
+  ar: {
+    title: 'المشاركة المباشرة',
+    lead: 'افتح هذه الصفحة على الجهازين، ثم اختر الجهاز الذي تريد الإرسال إليه.',
+    devices: 'الأجهزة المتاحة', thisDevice: 'هذا الجهاز: {name}',
+    looking: 'جارٍ البحث عن أجهزة…', none: 'افتح المشاركة المباشرة على جهاز آخر على هذه الشبكة.',
+    busyPeer: '{name} مشغول', choosePeer: 'الاتصال بـ {name}', peerLeft: 'ذلك الجهاز مشغول أو غادر. حاول مجددًا.',
+    computer: 'حاسوب {code}', phone: 'هاتف {code}', tablet: 'جهاز لوحي {code}', browser: 'متصفح {code}',
+    lanHttp: 'الملفات مشفّرة أثناء النقل. على صفحة HTTP هذه لا يمكن التحقق من هوية الأجهزة. استخدمها على شبكة تثق بها.',
+    lanOnly: 'افتح عنوان المشاركة المباشرة نفسه على الجهازين من الشبكة المحلية.',
+    create: 'إنشاء دعوة', join: 'قبول الدعوة', disconnect: 'قطع الاتصال', dashboard: 'فتح لوحة التحكم',
+    inviteLabel: 'رابط دعوة يُستخدم مرة واحدة', copy: 'نسخ الرابط', copied: 'تم نسخ الدعوة.',
+    copyManually: 'حدّد رابط الدعوة وانسخه.',
+    https: 'افتح هذه الصفحة على عنوان HTTPS موثوق. استخدم وكيل HTTPS العكسي الموجود لديك أو فعّل عنوان HTTPS الخاص بلوحة التحكم عبر Tailscale.',
+    unsupported: 'هذا المتصفح لا يدعم نقل الملفات المباشر. جرّب متصفحًا حديثًا.',
+    signIn: 'سجّل الدخول إلى لوحة التحكم على هذا العنوان، ثم عُد لإنشاء دعوة.',
+    inviteReady: 'أرسل هذا الرابط بشكل خاص إلى الجهاز الآخر. تنتهي صلاحيته بعد خمس دقائق.',
+    inviteReceived: 'اقبل هذه الدعوة للاتصال بالمتصفح الآخر.',
+    expired: 'انتهت صلاحية هذه الدعوة أو سبق استخدامها. اطلب رابطًا جديدًا.',
+    busy: 'هناك دعوات مفتوحة كثيرة. انتظر حتى تنتهي صلاحية إحداها ثم حاول مجددًا.',
+    connecting: 'جارٍ البحث عن مسار مباشر بين الجهازين…',
+    connected: 'الاتصال المباشر المشفّر يعمل.', connectedTo: 'متصل بـ {name}.',
+    noPath: 'تعذّر إنشاء اتصال مباشر. تأكد أن الجهازين على الشبكة نفسها ويستطيع كل منهما الوصول إلى الآخر.',
+    closed: 'أُغلق الاتصال.',
+    offline: 'تعذّر الوصول إلى Homedroid لإكمال الإقران. جرّب دعوة جديدة.',
+    protocol: 'انقطع النقل. أعد الاتصال للمحاولة مجددًا.',
+    sendTitle: 'إرسال ملفات', receiveTitle: 'ملف وارد', choose: 'اختيار ملفات', send: 'إرسال',
+    accept: 'قبول', decline: 'رفض', download: 'تنزيل {name}',
+    awaiting: 'بانتظار قبول الجهاز الآخر…', finishing: 'بانتظار انتهاء الجهاز الآخر من الحفظ…',
+    sent: 'استلمه الجهاز الآخر.', declined: 'رفض الجهاز الآخر هذا الملف.',
+    saved: 'تم حفظ الملف.', ready: 'تم استلام الملف وهو جاهز للتنزيل.', downloadFirst: 'نزّل الملف السابق قبل قبول هذا الملف.',
+    tooLarge: 'هذا المتصفح يستقبل ملفات حتى {limit} لكل ملف. جرّب متصفحًا يستطيع الحفظ مباشرةً على القرص.',
+    saveError: 'تعذّر فتح الملف الوجهة. اختر موقعًا آخر وحاول مجددًا.',
+    progress: '{bytes} من {total} · {rate}/ث',
+  },
 };
 
 const channelName = 'homedroid-direct-share-v1';
@@ -303,9 +337,9 @@ async function signalRequest(action, body = {}, {keepalive = false, signal} = {}
 }
 
 function directShare() {
-  const locale = /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
+  const locale = /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : 'en';
   const copy = (key, values = {}) => shareCopy[locale][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
-  const number = new Intl.NumberFormat(locale, {maximumFractionDigits: 1});
+  const number = new Intl.NumberFormat(locale, {maximumFractionDigits: 1, numberingSystem: 'latn'});
   const byId = id => document.getElementById(id);
   const show = (id, visible) => { byId(id).hidden = !visible; };
   const text = (id, value) => { byId(id).textContent = value; };
@@ -324,6 +358,7 @@ function directShare() {
     return `${number.format(bytes)} ${['B', 'KiB', 'MiB', 'GiB', 'TiB'][unit]}`;
   };
   document.documentElement.lang = locale;
+  document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
   document.title = `${copy('title')} · Homedroid`;
   document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy(node.dataset.copy); });
 

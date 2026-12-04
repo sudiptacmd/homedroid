@@ -1,5 +1,5 @@
-// Localization guards: the English catalogue is the key set; Brazilian Portuguese must
-// translate every key without changing placeholders. Migrated screens must not carry
+// Localization guards: the English catalogue is the key set; Brazilian Portuguese and Arabic
+// must translate every key without changing placeholders. Migrated screens must not carry
 // hardcoded UI text. See docs/i18n.md.
 "use strict";
 const { test } = require("node:test");
@@ -10,6 +10,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const EN = path.join(root, "app/src/main/res/values/strings.xml");
 const PT = path.join(root, "app/src/main/res/values-pt-rBR/strings.xml");
+const AR = path.join(root, "app/src/main/res/values-ar/strings.xml");
 
 function read(file) {
   return fs.readFileSync(file, "utf8");
@@ -91,6 +92,35 @@ test("Portuguese plurals preserve arguments in the forms the locale uses", () =>
   assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(PT)).plurals, "pt-BR");
 });
 
+test("Arabic translates every English string", () => {
+  const en = catalog(read(EN)).strings;
+  const ar = catalog(read(AR)).strings;
+  const missing = [...en.keys()].filter((k) => !ar.has(k));
+  const extra = [...ar.keys()].filter((k) => !en.has(k));
+  assert.deepEqual(missing, [], `missing ar strings: ${missing.join(", ")}`);
+  assert.deepEqual(extra, [], `unknown ar strings: ${extra.join(", ")}`);
+  for (const [key, body] of ar) {
+    assert.ok(body.trim().length > 0, `${key} is empty`);
+    assert.deepEqual(placeholders(body), placeholders(en.get(key)), `${key} changed its placeholders`);
+  }
+});
+
+test("Arabic plurals cover every category the locale uses", () => {
+  const ar = catalog(read(AR)).plurals;
+  assertPluralCatalog(catalog(read(EN)).plurals, ar, "ar");
+  const categories = new Intl.PluralRules("ar").resolvedOptions().pluralCategories.sort();
+  for (const [key, forms] of ar) assert.deepEqual([...forms.keys()].sort(), categories, `${key} needs every Arabic plural form`);
+});
+
+test("Arabic is laid out right to left with digits that can be typed elsewhere", () => {
+  const manifest = read(path.join(root, "app/src/main/AndroidManifest.xml"));
+  const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
+  assert.match(manifest, /android:supportsRtl="true"/);
+  assert.match(core, /const val ARABIC_TAG = "ar-u-nu-latn"/);
+  // Ports, addresses and commands stay in Western digits inside the Arabic copy too.
+  for (const [key, body] of catalog(read(AR)).strings) assert.doesNotMatch(body, /[\u0660-\u0669]/, `${key} uses Arabic-Indic digits`);
+});
+
 test("navigation uses the target activity as the selected tab identity", () => {
   const sourceDir = path.join(root, "app/src/main/java/dev/homedroid");
   assert.match(read(path.join(sourceDir, "MobileUi.kt")), /val on = target == selected/);
@@ -102,10 +132,11 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
+  assert.ok(fs.existsSync(AR), "values-ar/strings.xml is missing");
 });
 
 test("migrated screens carry no hardcoded UI text", () => {
