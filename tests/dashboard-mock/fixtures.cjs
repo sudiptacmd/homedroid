@@ -334,6 +334,7 @@ function modules(p) {
     if (a.installed && a.enabled && def.id === 'adguard') o.notice = 'Web UI login: admin / hd7Tq2Lw · DNS on port 1053; open the setup guide to point your devices at it';
     if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Web UI login: admin / st9Km4Px · show this phone's device ID under Actions → Show ID to pair your other devices";
     if (a.installed && a.enabled && def.id === 'vaultwarden') o.notice = 'HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token';
+    if (a.installed && a.enabled && def.id === 'filex') o.notice = 'Web UI login: admin / k7Pq_m2Xw9Rt+e4Z · change the password under the avatar menu → Account; WebDAV at /dav/Files/';
     o.services = serviceNames(def);
     const ds = o.services.map(n => daemon(p, n));
     if (ds.some(x => !x)) return {...o, state: 'stopped'};
