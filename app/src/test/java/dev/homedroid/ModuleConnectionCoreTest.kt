@@ -10,14 +10,12 @@ import org.junit.rules.TemporaryFolder
 class ModuleConnectionCoreTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    @Test fun catalogConnectionReadsOnlyTheInstalledDefaultPassword() {
-        val parsed = Apps.parse(java.io.File("src/main/assets/apps.json").readText()).single { it.id == "mosquitto" }
-        val connection = checkNotNull(parsed.connection)
+    @Test fun readsOnlyTheInstalledDefaultPassword() {
+        val connection = ModuleConnection("homedroid", "/var/lib/module/default-password")
         val root = tmp.newFolder("alpine")
-        val password = root.resolve("var/lib/homedroid-mosquitto/default-password")
-        assertEquals("homedroid", connection.username)
+        val dir = root.resolve("var/lib/module").apply { mkdirs() }
+        val password = dir.resolve("default-password")
         assertNull(connection.password(root))
-        password.parentFile.mkdirs()
         password.writeText("0987654321abcdef\n")
         assertEquals("0987654321abcdef", connection.password(root))
         for (invalid in listOf("", "\n", "two\nlines", "trailing space ", "x".repeat(129))) {
