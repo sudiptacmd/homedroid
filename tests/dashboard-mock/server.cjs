@@ -360,7 +360,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       }
       if (action === 'create' && !authorized(req)) fail(401, 'Log in first');
       const {body} = await readBody(req);
-      return send(res, directShare(action, body), 200, S.NO_STORE);
+      const scope = S.LOBBY_ACTIONS.has(action) && !req.headers['cf-connecting-ip'] ? req.headers.origin : null;
+      return send(res, directShare(action, body, scope), 200, S.NO_STORE);
     }
     if (!url.pathname.startsWith('/api/')) {
       if (method !== 'GET') fail(404, 'Not found');

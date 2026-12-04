@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -20,12 +21,24 @@ class DirectShareCore(private val clock: () -> Long = { TimeUnit.NANOSECONDS.toM
         var closed = false
     }
 
+    private data class Seat(val room: String, val token: String, val host: Boolean, val peerId: String, val peerKind: String) {
+        fun json() = JSONObject().put("room", room).put("token", token).put("host", host)
+            .put("peer", JSONObject().put("id", peerId).put("kind", peerKind))
+    }
+
+    private class Visitor(val scope: String, val kind: String, val token: String, var until: Long) {
+        var seat: Seat? = null
+    }
+
     private val random = SecureRandom()
     private val rooms = mutableMapOf<String, Room>()
+    private val visitors = mutableMapOf<String, Visitor>()
 
-    @Synchronized fun handle(action: String, body: JSONObject): JSONObject {
+    @Synchronized fun handle(action: String, body: JSONObject, scope: String? = null): JSONObject {
         val now = clock()
         rooms.values.removeAll { it.until <= now }
+        visitors.values.removeAll { it.until <= now }
+        if (action in LOBBY_ACTIONS) return lobby(action, body, scope ?: throw Problem(403, "LAN required"), now)
         if (action == "create") return create(body, now)
 
         val fields = if (action == "signal") setOf("room", "token", "description") else setOf("room", "token")
@@ -34,7 +47,15 @@ class DirectShareCore(private val clock: () -> Long = { TimeUnit.NANOSECONDS.toM
         if (body.keys().asSequence().toSet() != fields || id == null || !ROOM_ID.matches(id) ||
             token == null || !TOKEN.matches(token)) invalid()
 
-        val room = rooms[id] ?: missing()
+        val room = rooms[id]
+        if (room == null) {
+            // The SDP can expire while the browsers are still transferring directly.
+            if (action == "leave" && visitors.values.any { it.seat?.room == id && matches(it.seat?.token, token) }) {
+                close(id, now)
+                return ok()
+            }
+            missing()
+        }
         if (action == "join") {
             if (!matches(room.invite, token)) missing()
             val guest = secret(TOKEN_BYTES)
@@ -49,29 +70,87 @@ class DirectShareCore(private val clock: () -> Long = { TimeUnit.NANOSECONDS.toM
             "poll" -> JSONObject().put("joined", room.guest != null).put("closed", room.closed)
                 .put("description", (if (host) room.answer else room.offer)?.json() ?: JSONObject.NULL)
             "signal" -> signal(room, host, body.optJSONObject("description"))
-            "leave" -> {
-                if (!room.closed) {
-                    room.closed = true
-                    room.until = minOf(room.until, now + CLOSED_MS)
-                    room.invite = null
-                    room.offer = null
-                    room.answer = null
-                }
-                ok()
-            }
+            "leave" -> { close(id, now); ok() }
             else -> missing()
         }
     }
 
     private fun create(body: JSONObject, now: Long): JSONObject {
         if (body.length() != 0) invalid()
+        val (id, room) = newRoom(now, secret(TOKEN_BYTES))
+        return JSONObject().put("room", id).put("token", room.host).put("invite", room.invite)
+    }
+
+    private fun newRoom(now: Long, invite: String?): Pair<String, Room> {
         if (rooms.size >= MAX_ROOMS) throw Problem(429, "Too many share rooms")
+        val id = newId(rooms)
+        val room = Room(secret(TOKEN_BYTES), invite, now + ROOM_MS)
+        rooms[id] = room
+        return id to room
+    }
+
+    private fun lobby(action: String, body: JSONObject, scope: String, now: Long): JSONObject {
+        if (action == "enter") {
+            val kind = body.opt("kind") as? String ?: invalid()
+            if (body.length() != 1 || kind !in DEVICE_KINDS) invalid()
+            if (visitors.size >= MAX_VISITORS) throw Problem(429, "Too many devices")
+            val id = newId(visitors)
+            val visitor = Visitor(scope, kind, secret(TOKEN_BYTES), now + PRESENCE_MS)
+            visitors[id] = visitor
+            return JSONObject().put("device", id).put("key", visitor.token)
+        }
+
+        val fields = if (action == "connect") setOf("device", "key", "peer") else setOf("device", "key")
+        val id = body.opt("device") as? String ?: invalid()
+        val key = body.opt("key") as? String ?: invalid()
+        if (body.keys().asSequence().toSet() != fields || !ROOM_ID.matches(id) || !TOKEN.matches(key)) invalid()
+        val visitor = visitors[id]?.takeIf { it.scope == scope && matches(it.token, key) } ?: missing()
+        visitor.until = now + PRESENCE_MS
+        return when (action) {
+            "devices" -> JSONObject()
+                .put("peers", JSONArray(visitors.filter { (peerId, peer) -> peerId != id && peer.scope == scope }
+                    .map { (peerId, peer) -> JSONObject().put("id", peerId).put("kind", peer.kind).put("busy", peer.seat != null) }))
+                .put("connection", visitor.seat?.json() ?: JSONObject.NULL)
+            "connect" -> connect(id, visitor, body.opt("peer") as? String ?: invalid(), now)
+            "depart" -> {
+                visitor.seat?.let { close(it.room, now) }
+                visitors.remove(id)
+                ok()
+            }
+            else -> missing()
+        }
+    }
+
+    private fun connect(id: String, visitor: Visitor, peerId: String, now: Long): JSONObject {
+        if (!ROOM_ID.matches(peerId) || id == peerId) invalid()
+        visitor.seat?.let { if (it.peerId == peerId) return it.json() else conflict() }
+        val peer = visitors[peerId]?.takeIf { it.scope == visitor.scope } ?: missing()
+        if (peer.seat != null) conflict()
+
+        val (roomId, room) = newRoom(now, null)
+        val guest = secret(TOKEN_BYTES)
+        room.guest = guest
+        peer.seat = Seat(roomId, guest, false, id, visitor.kind)
+        val seat = Seat(roomId, room.host, true, peerId, peer.kind)
+        visitor.seat = seat
+        return seat.json()
+    }
+
+    private fun close(id: String, now: Long) {
+        visitors.values.forEach { if (it.seat?.room == id) it.seat = null }
+        rooms[id]?.takeUnless { it.closed }?.let { room ->
+            room.closed = true
+            room.until = minOf(room.until, now + CLOSED_MS)
+            room.invite = null
+            room.offer = null
+            room.answer = null
+        }
+    }
+
+    private fun newId(entries: Map<String, *>): String {
         var id = secret(ROOM_BYTES)
-        while (id in rooms) id = secret(ROOM_BYTES)
-        val host = secret(TOKEN_BYTES)
-        val invite = secret(TOKEN_BYTES)
-        rooms[id] = Room(host, invite, now + ROOM_MS)
-        return JSONObject().put("room", id).put("token", host).put("invite", invite)
+        while (id in entries) id = secret(ROOM_BYTES)
+        return id
     }
 
     private fun signal(room: Room, host: Boolean, data: JSONObject?): JSONObject {
@@ -93,6 +172,10 @@ class DirectShareCore(private val clock: () -> Long = { TimeUnit.NANOSECONDS.toM
         MessageDigest.isEqual(expected.toByteArray(), given.toByteArray())
 
     companion object {
+        val LOBBY_ACTIONS = setOf("enter", "devices", "connect", "depart")
+        private val DEVICE_KINDS = setOf("computer", "phone", "tablet", "browser")
+        const val MAX_VISITORS = 48
+        const val PRESENCE_MS = 30_000L
         const val MAX_ROOMS = 32
         const val ROOM_MS = 5 * 60_000L
         const val CLOSED_MS = 15_000L

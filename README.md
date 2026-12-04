@@ -30,6 +30,9 @@ mock API data, not hardware benchmarks. Last updated: 4 December 2026.*
 
 ## What’s new
 
+**0.9.8.1 beta** adds a guest device list to Direct Share. Open the same LAN address in both
+browsers, choose a device, and send files directly. See the [release notes](docs/releases/v0.9.8.1-beta.md).
+
 **0.9.8 beta** adds Direct Share for encrypted browser-to-browser transfers, app logos on the
 dashboard’s Modules page, and an Eclipse Mosquitto module for MQTT. Files can also locate more
 USB mounts when Android limits directory listing. See the [release notes](docs/releases/v0.9.8-beta.md).
@@ -228,17 +231,16 @@ Use Ctrl/Cmd+K to jump between pages.
 
 ### Direct Share
 
-Open **Files & Data → Direct Share** from the dashboard at a trusted HTTPS address. If you
-already use Tailscale, enable **Tailnet** under **HTTPS address for this dashboard**, then
-open that HTTPS address on both devices. A trusted HTTPS reverse proxy for dashboard port
-8800 also works. Keep both devices on the same network and allow them to reach one another.
+Open **Files & Data → Direct Share** or go straight to `http://<phone-ip>:8800/share/` on each
+device. The page lists other browsers that have it open on the same LAN. Choose a device, choose
+your files, and let the recipient accept them. The LAN device list needs no dashboard password.
 
-Create an invitation and send the one-time link privately to the other device. The recipient
-opens it in a browser, joins and accepts each file. Only the person creating the invitation needs
-the dashboard password. The phone sets up the connection, then WebRTC sends files directly
-between browsers on an encrypted, reliable data channel. If the network blocks peer connections,
-the transfer cannot start. Browsers with a native save picker can stream to disk. Other browsers
-can receive up to 128 MiB per file as a download.
+The phone exchanges connection setup messages. WebRTC sends file data directly between the
+browsers on an encrypted, reliable channel. On a plain HTTP address, the browser cannot verify
+the sharing page or the other device’s identity. Use HTTP on a network you trust. You can also
+open the page over a trusted HTTPS reverse proxy to protect the page and pairing messages.
+Browsers with a native save picker can stream files to disk. Other browsers can receive up to
+128 MiB per file as a download.
 
 <p>
   <img src="docs/screenshots/dashboard-overview-light.png" width="440" alt="Homedroid web dashboard with top bar layout and light theme">
