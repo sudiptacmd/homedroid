@@ -38,6 +38,7 @@ class Dashboard(private val ctx: Context) {
     private val domains: Domains = Domains(ctx, paths, deploys, apps) { firewall.rules }
     private val ddns = Ddns(ctx)
     private val uiPrefs = UiPrefs(java.io.File(paths.root, "ui-prefs.json"))
+    private val directShare = DirectShare()
 
     fun start() {
         http.start()
@@ -72,13 +73,23 @@ class Dashboard(private val ctx: Context) {
     private fun handle(r: Request): Response {
         // Loopback (the phone itself) is never blocked; see FirewallCore.allows.
         if (!firewall.allows(r)) return Response.error(403, "This address is blocked by the dashboard firewall")
+        if (r.path == DirectShare.API || r.path.startsWith("${DirectShare.API}/")) {
+            return directShare.handle(r) { authorized(r) }
+        }
+        if (r.method == "GET") when (r.path) {
+            "/share", "/share/" -> return Response(200, sharePage, "text/html; charset=utf-8", DirectShare.PAGE_HEADERS)
+            "/share/app.js" -> return Response(200, shareScript, "text/javascript; charset=utf-8", DirectShare.PAGE_HEADERS)
+        }
         if (r.method == "GET" && (r.path == "/" || r.path == "/index.html")) return page(r)
         if (r.method == "GET" && r.path == "/favicon.svg") {
             val svg = ctx.assets.open("favicon.svg").use { it.readBytes() }
             return Response(200, svg, "image/svg+xml", mapOf("Cache-Control" to "max-age=86400"))
         }
         if (r.method == "GET" && r.path.startsWith("/vendor/")) return vendor(r)
-        if (r.method == "GET" && r.path.startsWith("/guides/")) return guideImage(r.path.removePrefix("/guides/"))
+        if (r.method == "GET" && r.path.startsWith("/guides/")) return pngAsset("guides", r.path.removePrefix("/guides/"))
+        if (r.method == "GET" && r.path.startsWith("/module-icons/")) {
+            return pngAsset("module-icons", r.path.removePrefix("/module-icons/"))
+        }
         if (r.path.startsWith("/desktop/v1/")) return DesktopLink.get(ctx).handle(r)
         // MCP clients use their own token, not a dashboard session.
         if (r.path == "/mcp" || r.path.startsWith("/mcp/")) return mcp.handle(r)
@@ -164,11 +175,11 @@ class Dashboard(private val ctx: Context) {
         else Response(200, ctx.assets.open("vendor/$name").use { it.readBytes() }, type, headers)
     }
 
-    /** Screenshots for the setup guides; they change only with the app. */
-    private fun guideImage(name: String): Response {
+    /** Bundled guide screenshots and module logos change only with the app. */
+    private fun pngAsset(directory: String, name: String): Response {
         if (!Regex("[a-z0-9-]+\\.png").matches(name)) return Response.error(404, "not found")
         val bytes = try {
-            ctx.assets.open("guides/$name").use { it.readBytes() }
+            ctx.assets.open("$directory/$name").use { it.readBytes() }
         } catch (_: java.io.IOException) {
             return Response.error(404, "not found")
         }
@@ -176,6 +187,8 @@ class Dashboard(private val ctx: Context) {
     }
 
     private val pageRaw by lazy { ctx.assets.open("dashboard.html").use { it.readBytes() } }
+    private val sharePage by lazy { ctx.assets.open("direct-share.html").use { it.readBytes() } }
+    private val shareScript by lazy { ctx.assets.open("direct-share.js").use { it.readBytes() } }
     private val pageGzip by lazy {
         java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(pageRaw) } }.toByteArray()
     }
@@ -216,6 +229,7 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "check-updates") -> checkModuleUpdates()
             r.method == "POST" && seg == listOf("modules", "update-all") -> updateAllModules(r)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "export" -> exportApp(seg[1], r, peer)
+            r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "connection" -> moduleConnection(seg[1])
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "deploys" && seg[2] == "config" -> {
@@ -358,6 +372,7 @@ class Dashboard(private val ctx: Context) {
                 .put("description", a.description)
                 .put("port", a.port)
                 .put("openable", a.openable)
+                .put("hasConnection", installed && a.connection != null)
                 .put("size", a.size)
                 .put("kind", "app")
                 .put("installed", installed)
@@ -448,6 +463,15 @@ class Dashboard(private val ctx: Context) {
         if (ids.isEmpty()) return Response.error(409, "No apps have updates available")
         ServerService.updateAll(ctx, ids)
         return Response.json(JSONObject().put("ok", true).put("ids", jsonArray(ids)))
+    }
+
+    private fun moduleConnection(id: String): Response {
+        val app = apps.catalog.firstOrNull { it.id == id && it.connection != null && apps.isInstalled(it) }
+            ?: return Response.error(404, "No module connection details")
+        val connection = checkNotNull(app.connection)
+        val password = connection.password(alpine.root) ?: return Response.error(404, "Default credentials are unavailable")
+        return Response.json(JSONObject().put("port", app.port).put("username", connection.username).put("password", password),
+            headers = mapOf("Cache-Control" to "no-store"))
     }
 
     private fun moduleAction(id: String, action: String, r: Request): Response {

@@ -66,6 +66,8 @@ class AppDef(
     val update: UpdateSpec = UpdateSpec(if (images.isNotEmpty()) "oci" else "manual"),
     /** Whether the app can be opened directly via http://<host>:<port>. */
     val openable: Boolean = true,
+    /** Connection credentials for services without their own web UI. */
+    val connection: ModuleConnection? = null,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -158,6 +160,9 @@ class Apps(ctx: Context, private val paths: Paths) {
                     arches = o.optJSONArray("arches")?.strings().orEmpty(),
                     update = updateSpec(o.optJSONObject("update"), images),
                     openable = o.optBoolean("openable", true),
+                    connection = o.optJSONObject("connection")?.let { connection ->
+                        ModuleConnection(connection.getString("username"), connection.getString("passwordFile"))
+                    },
                 )
             }
         }

@@ -215,6 +215,10 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
 .mod { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
 .mod-head { display: flex; align-items: center; gap: 12px; }
 .avatar { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: calc(15px * var(--fs)); color: #fff; flex: none; }
+.module-avatar { background: var(--accent-soft); color: var(--accent); }
+.module-avatar.module-logo { background: #fff; }
+.module-avatar.module-logo-bare { background: transparent; }
+.module-avatar img { width: 28px; height: 28px; object-fit: contain; }
 .mod .title { font-weight: 650; font-size: calc(15px * var(--fs)); line-height: 1.3; margin-bottom: 2px; }
 .mod .desc { color: var(--text-2); font-size: calc(13px * var(--fs)); }
 .mod-res { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: calc(12px * var(--fs)); color: var(--text-2); }
@@ -1159,6 +1163,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
         <!-- Pipelines live inside each deployment (Deployments, Pipelines tab); a top-level slot stays free: href="#pipelines" data-tab="pipelines" -->
       </div></div>
       <div class="ng" data-group="data"><div class="nav-group" id="ng-data">Files &amp; Data</div><div class="ng-items" role="group" aria-labelledby="ng-data">
+        <a class="nav-ext" id="directShareLink" href="/share/" target="_blank" rel="noopener noreferrer"><svg class="i" aria-hidden="true"><use href="#i-net"/></svg><span class="nav-label"></span></a>
         <a title="Files" href="#files" data-tab="files"><svg class="i"><use href="#i-folder"/></svg><span class="nav-label">Files</span></a>
         <a title="Databases" href="#databases" data-tab="databases"><svg class="i"><use href="#i-db"/></svg><span class="nav-label">Databases</span></a>
         <a title="Documents" href="#documents" data-tab="documents"><svg class="i"><use href="#i-docs"/></svg><span class="nav-label">Documents</span></a>
@@ -2313,7 +2318,15 @@ function spark(series, max, cls = ['']) {
 }
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
-const COLORS = {ai: '#9333ea', camera: '#0f766e', ssh: '#475569', web: '#0f766e', tunnel: '#c2410c', tailscale: '#1f2937', jellyfin: '#7c3aed', qbittorrent: '#4f46e5', prowlarr: '#c2410c', radarr: '#b45309', sonarr: '#0369a1', seerr: '#6d28d9', homeassistant: '#0e7490', immich: '#db2777', syncthing: '#0284c7', vaultwarden: '#175ddc'};
+const MODULE_LOGOS = new Set([
+  'adguard', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr', 'qbittorrent',
+  'radarr', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
+]);
+const MODULE_GLYPHS = new Map([
+  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['network', 'net'],
+  ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
+  ['web', 'globe'], ['wol', 'power'],
+]);
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
 const videoGuideLink = id => VIDEO_GUIDES[id] ? `<a class="btn ghost sm" href="https://homedroid.seltiv.com/guides/${VIDEO_GUIDES[id]}/" target="_blank" rel="noopener">Video guide</a>` : '';
 let modules = null, modCheckedNode = Symbol();
@@ -2354,8 +2367,36 @@ function renderModAppsActsMarkup(m) {
   return `<button class="btn sm" data-act="checkModUpdates" ${busy || checking ? 'disabled' : ''}>${checking ? '<span class="spinner" aria-hidden="true"></span>Checking…' : `${icon('sync')}Check for updates`}</button>
     <button class="btn ${outdated.length ? 'primary ' : ''}sm" data-act="updateAllMods" ${busy || !outdated.length ? 'disabled' : ''}>${icon(allIcon)}${allLabel}</button>`;
 }
+function moduleAvatar(id) {
+  if (MODULE_LOGOS.has(id)) {
+    const style = id === 'homeassistant' ? 'module-logo-bare' : 'module-logo';
+    return `<span class="avatar module-avatar ${style}" aria-hidden="true"><img src="/module-icons/${id}.png" alt="" width="28" height="28"></span>`;
+  }
+  return `<span class="avatar module-avatar" aria-hidden="true">${icon(MODULE_GLYPHS.get(id) || 'modules')}</span>`;
+}
+const moduleConnectionCopy = {
+  en: {mosquitto: 'MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.', mosquittoNote: 'Memory use grows with connected devices and queued messages.', connection: 'Connection details', host: 'Host', port: 'Port', user: 'Username', password: 'Default password', failed: 'Connection details are unavailable', close: 'Close'},
+  'pt-BR': {mosquitto: 'Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.', mosquittoNote: 'O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.', connection: 'Dados de conexão', host: 'Servidor', port: 'Porta', user: 'Usuário', password: 'Senha padrão', failed: 'Os dados de conexão não estão disponíveis', close: 'Fechar'},
+};
+function moduleConnectionLocale() {
+  return typeof navigator !== 'undefined' && /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
+}
+async function showModuleConnection(id) {
+  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], host = hostFor();
+  let connection;
+  try { connection = await api(`modules/${encodeURIComponent(id)}/connection`); }
+  catch { toast(copy.failed, true); return; }
+  const details = [[copy.host, host], [copy.port, connection.port], [copy.user, connection.username], [copy.password, connection.password]];
+  const dialog = $('#modal'), form = $('#modalForm');
+  form.innerHTML = `<div lang="${locale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
+    <div class="dlg-body"><dl>${details.map(([label, value]) => `<dt>${esc(label)}</dt><dd class="mono">${esc(value)}</dd>`).join('')}</dl></div>
+    <div class="dlg-foot"><button class="btn primary" value="cancel">${esc(copy.close)}</button></div></div>`;
+  dialog.onclose = () => form.replaceChildren();
+  dialog.showModal();
+}
 function modCard(x) {
   const busy = modules.job.running;
+  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale];
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
   const chips = [];
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
@@ -2364,13 +2405,13 @@ function modCard(x) {
   const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false;
   return `<div class="card mod">
     <div class="mod-head">
-      <div class="avatar" style="background:${COLORS[x.id] || '#64748b'}">${esc(x.name[0])}</div>
+      ${moduleAvatar(x.id)}
       <div class="grow"><div class="title ellipsis">${esc(x.name)}</div>${state}</div>
       ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"></button>` : ''}
     </div>
-    <div class="desc">${esc(x.description)}</div>
+    <div class="desc"${x.id === 'mosquitto' ? ` lang="${locale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : x.description)}</div>
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
-    ${modResources(x.resources)}
+    ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : null)}
     ${x.notice ? `<div class="notice">${icon('alert')}<span>${esc(x.notice)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
@@ -2381,6 +2422,7 @@ function modCard(x) {
       ${x.id === 'wol' && x.enabled ? `<a class="btn sm" href="#wol">${icon('power')}Open</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
+      ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
@@ -2392,12 +2434,12 @@ function modCard(x) {
     </div></div>`;
 }
 // Typical memory and CPU use (assets/resources.json): one quiet line plus what drives it.
-function modResources(r) {
+function modResources(r, note = null) {
   if (!r) return '';
   return `<div class="mod-res" aria-label="Typical use: memory ${esc(r.ram)}, CPU ${esc(r.cpu)}">
     <span>${icon('memory')}Memory <b>${esc(r.ram)}</b></span>
     <span>${icon('cpu')}CPU <b class="lvl ${esc(r.cpu)}">${esc(r.cpu)}</b></span>
-    ${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`;
+    ${note ? `<small lang="${note.locale}">${esc(note.text)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`;
 }
 function drawModuleList() {
   if (!modules) return;
@@ -3922,6 +3964,7 @@ const ACT = {
   restartSvc: b => run(api(`services/${encodeURIComponent(b.dataset.svc)}/restart`, {method: 'POST'}), 'Restarting ' + b.dataset.name),
   toggleJob(b) { const el = b.closest('#jobBox, #depJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
   install(b) { const x = findMod(b.dataset.id); run(api(`modules/${x.id}/install`, {method: 'POST'}), `Installing ${x.name}`); },
+  modConnection: b => showModuleConnection(b.dataset.id),
   async updateMod(b) {
     const x = findMod(b.dataset.id); b.disabled = true;
     try { await run(api(`modules/${x.id}/update`, {method: 'POST'}), `Updating ${x.name}`); }
@@ -5406,6 +5449,11 @@ const moduleSearchCopy = {
 };
 const moduleSearchLocale = /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
 const moduleSearchText = moduleSearchCopy[moduleSearchLocale];
+const directShareLabel = {en: 'Direct Share', 'pt-BR': 'Compartilhamento direto'}[moduleSearchLocale];
+const directShareLink = $('#directShareLink');
+directShareLink.lang = moduleSearchLocale;
+directShareLink.title = directShareLabel;
+$('.nav-label', directShareLink).textContent = directShareLabel;
 $('#modSearch').placeholder = moduleSearchText.label;
 $('#modSearch').setAttribute('aria-label', moduleSearchText.label);
 $('#modSearch').lang = $('#modNoMatches').lang = moduleSearchLocale;

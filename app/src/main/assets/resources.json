@@ -18,6 +18,7 @@
   "sonarr": {"ram": "200–300 MB", "cpu": "low", "note": "Busier while importing downloads or rescanning a large library."},
   "seerr": {"ram": "190–300 MB", "cpu": "low", "note": "Mostly idle; looks up movies and shows when you browse."},
   "homeassistant": {"ram": "300–500 MB", "cpu": "medium", "note": "Depends on your integrations; low for most homes."},
+  "mosquitto": {"ram": "5–15 MB", "cpu": "low", "note": "Memory use grows with connected devices and queued messages."},
   "immich": {"ram": "0.8–1.5 GB", "cpu": "high", "note": "Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off."},
   "adguard": {"ram": "40–100 MB", "cpu": "low", "note": "Bigger blocklists use more memory."},
   "stalwart": {"ram": "80–200 MB", "cpu": "low", "note": "Spam checks add a little for each message."},
