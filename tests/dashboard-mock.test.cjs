@@ -26,6 +26,50 @@ test('mock serves CSP dashboard/vendor assets, login cookies, and explicit unkno
   assert.equal((await f.request('missing')).status, 404); assert.match(f.logs[0], /Unhandled GET \/api\/missing/);
   assert.equal((await fetch(f.base + '/vendor/%2e%2e%2fDashboard.kt')).status, 404);
 });
+test('mock direct share uses one-use invites and exchanges only browser descriptions', async t => {
+  const f = await fixture(t);
+  const request = async (action, body, headers = {}, route = `direct-share/${action}`) => {
+    const res = await fetch(`${f.base}/api/${route}`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Homedroid-Request': '1', ...headers}, body: JSON.stringify(body)});
+    return {status: res.status, data: await res.json(), headers: res.headers};
+  };
+  const admin = {Authorization: 'Bearer demo'};
+  assert.equal((await request('create', {})).status, 401);
+  assert.equal((await request('create', {}, {...admin, Origin: 'https://example.org'})).status, 403);
+  assert.equal((await request('create', {}, {...admin, 'Content-Type': 'text/plain'})).status, 400);
+  assert.equal((await request('create', {}, admin, 'direct-share/create?token=not-accepted')).status, 400);
+  assert.equal((await request('create', {file: 'x'.repeat(65_536)}, admin)).status, 400);
+  const created = await request('create', {}, admin);
+  assert.equal(created.status, 200);
+  assert.equal(created.headers.get('cache-control'), 'no-store');
+  assert.match(created.data.room, /^[a-f0-9]{32}$/);
+  assert.match(created.data.token, /^[a-f0-9]{64}$/);
+  const {room, invite} = created.data;
+  const host = {room, token: created.data.token};
+  const access = {room, token: invite};
+  assert.deepEqual((await request('poll', host)).data, {joined: false, description: null, closed: false});
+  assert.equal((await request('poll', access)).status, 404);
+  assert.equal((await request('join', access, {'X-Homedroid-Request': ''})).status, 403);
+  const joined = await request('join', access);
+  assert.equal(joined.status, 200);
+  assert.notEqual(joined.data.token, invite);
+  const guest = {room, token: joined.data.token};
+  assert.equal((await request('join', access)).status, 404);
+  const sdp = ['v=0', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+    `a=fingerprint:sha-256 ${Array(32).fill('C4').join(':')}`, ''].join('\r\n');
+  const offer = {type: 'offer', sdp}, answer = {type: 'answer', sdp};
+  assert.equal((await request('signal', {...guest, description: answer})).status, 409);
+  assert.equal((await request('signal', {...host, description: offer, file: 'file upload'})).status, 400);
+  assert.equal((await request('signal', {...host, description: offer})).status, 200);
+  assert.deepEqual((await request('poll', guest)).data.description, offer);
+  assert.equal((await request('poll', host)).data.description, null);
+  assert.equal((await request('signal', {...guest, description: answer})).status, 200);
+  assert.deepEqual((await request('poll', host)).data.description, answer);
+  assert.equal((await request('leave', guest)).status, 200);
+  assert.deepEqual((await request('poll', host)).data, {joined: true, description: null, closed: true});
+  const {members} = (await f.request('cluster')).data;
+  assert.equal((await request('poll', host, admin, `nodes/${members[0].id}/direct-share/poll`)).status, 404);
+});
 test('mock reads every dashboard page with Kotlin-shaped fixtures and independent phones', async t => {
   const f = await fixture(t);
   for (const route of ['status', 'overview', 'settings', 'modules', 'deploys', 'services', 'job', 'files', 'files/media', 'files/transfers', 'ssh/keys', 'ssh/sessions', 'ssh/history', 'ai', 'ai/routines', 'ai/briefs', 'network', 'network/enabled', 'camera', 'camera/audio', 'cluster', 'wol', 'update', 'tailscale']) {

@@ -38,6 +38,7 @@ class Dashboard(private val ctx: Context) {
     private val domains: Domains = Domains(ctx, paths, deploys, apps) { firewall.rules }
     private val ddns = Ddns(ctx)
     private val uiPrefs = UiPrefs(java.io.File(paths.root, "ui-prefs.json"))
+    private val directShare = DirectShare()
 
     fun start() {
         http.start()
@@ -72,6 +73,13 @@ class Dashboard(private val ctx: Context) {
     private fun handle(r: Request): Response {
         // Loopback (the phone itself) is never blocked; see FirewallCore.allows.
         if (!firewall.allows(r)) return Response.error(403, "This address is blocked by the dashboard firewall")
+        if (r.path == DirectShare.API || r.path.startsWith("${DirectShare.API}/")) {
+            return directShare.handle(r) { authorized(r) }
+        }
+        if (r.method == "GET") when (r.path) {
+            "/share", "/share/" -> return Response(200, sharePage, "text/html; charset=utf-8", DirectShare.PAGE_HEADERS)
+            "/share/app.js" -> return Response(200, shareScript, "text/javascript; charset=utf-8", DirectShare.PAGE_HEADERS)
+        }
         if (r.method == "GET" && (r.path == "/" || r.path == "/index.html")) return page(r)
         if (r.method == "GET" && r.path == "/favicon.svg") {
             val svg = ctx.assets.open("favicon.svg").use { it.readBytes() }
@@ -176,6 +184,8 @@ class Dashboard(private val ctx: Context) {
     }
 
     private val pageRaw by lazy { ctx.assets.open("dashboard.html").use { it.readBytes() } }
+    private val sharePage by lazy { ctx.assets.open("direct-share.html").use { it.readBytes() } }
+    private val shareScript by lazy { ctx.assets.open("direct-share.js").use { it.readBytes() } }
     private val pageGzip by lazy {
         java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(pageRaw) } }.toByteArray()
     }

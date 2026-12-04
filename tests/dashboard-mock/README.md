@@ -16,6 +16,8 @@ Notable endpoints: settings (`sshPort`, `appsDns` validation), `modules/<id>/upd
 WebSocket, and `GET/PUT/DELETE /api/ui/prefs` (JSON object up to 256 KB; writes need the `X-Homedroid-Request: 1` header and return the saved
 object with `updated`).
 
+Direct Share (`/share/`) uses `/api/direct-share/{create,join,signal,poll,leave}` with the same one-use invites, short room lifetime and SDP exchange as the phone. Browsers running the mock can establish their own WebRTC connection and exchange files directly.
+
 `visual-check.cjs` is optional browser QA (needs a Playwright module and Chrome). `node --test tests/` covers the server shapes.
 
 Console pages (`extras.cjs`): `/api/db` (files, schema, rows, query with 400/408/409 cases), `/api/docs`, `/api/domains` (+ verify, logs), `/api/ddns`, `/api/firewall` (409 on lock-out), `/api/mcp/*` (settings, token, audit, agent with approvals),
