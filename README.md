@@ -13,7 +13,7 @@
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
-**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 0.9.8 beta](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8-beta) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
+**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 0.9.8.1 beta](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8.1-beta) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 That phone in your drawer still has a CPU, a camera, Wi-Fi and storage. It can do more than
 hold a charge badly. **Homedroid turns an old Android phone into a self-hosted home server**:
@@ -65,24 +65,24 @@ release.
 
 ## Download
 
-Homedroid is **0.9.8 beta**. Android 10+ is required. Use ARM64 for most modern phones;
+Homedroid is **0.9.8.1 beta**. Android 10+ is required. Use ARM64 for most modern phones;
 Immich and local llama.cpp need 64-bit. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
 | Phone | APK |
 |---|---|
-| Most phones, 64-bit ARM | [homedroid-0.9.8-beta-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-0.9.8-beta-arm64-v8a.apk) |
-| Older 32-bit ARM phones | [homedroid-0.9.8-beta-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-0.9.8-beta-armeabi-v7a.apk) |
-| x86_64 emulators / compatible Chromebooks | [homedroid-0.9.8-beta-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-0.9.8-beta-x86_64.apk) |
-| Not sure; larger download | [homedroid-0.9.8-beta-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-0.9.8-beta-universal.apk) |
+| Most phones, 64-bit ARM | [homedroid-0.9.8.1-beta-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-arm64-v8a.apk) |
+| Older 32-bit ARM phones | [homedroid-0.9.8.1-beta-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-armeabi-v7a.apk) |
+| x86_64 emulators / compatible Chromebooks | [homedroid-0.9.8.1-beta-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-x86_64.apk) |
+| Not sure; larger download | [homedroid-0.9.8.1-beta-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-universal.apk) |
 
 Open the APK on the phone and allow installation from your browser or file manager, or run:
 
 ```sh
-adb install homedroid-0.9.8-beta-arm64-v8a.apk
+adb install homedroid-0.9.8.1-beta-arm64-v8a.apk
 ```
 
-Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/SHA256SUMS).
+Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/SHA256SUMS).
 Signed releases install over earlier signed releases and keep your apps and data.
 **Updating Homedroid:** dashboard → Settings → App updates. Android may ask for confirmation
 on the phone. **Updating installed server apps:** use their Update button in Apps or Modules.
@@ -95,10 +95,10 @@ it opens a local control page at `http://127.0.0.1:8891`.
 
 | Computer | 0.9.6 beta download |
 |---|---|
-| Linux x86_64 | [homedroid-desktop-v0.9.8-beta-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-desktop-v0.9.8-beta-linux-x86_64.tar.gz) |
-| Linux ARM64 | [homedroid-desktop-v0.9.8-beta-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-desktop-v0.9.8-beta-linux-aarch64.tar.gz) |
-| Windows x86_64 | [homedroid-desktop-v0.9.8-beta-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-desktop-v0.9.8-beta-windows-x86_64.zip) |
-| macOS Intel + Apple Silicon | [homedroid-desktop-v0.9.8-beta-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-desktop-v0.9.8-beta-macos-universal.tar.gz) |
+| Linux x86_64 | [homedroid-desktop-v0.9.8.1-beta-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-linux-x86_64.tar.gz) |
+| Linux ARM64 | [homedroid-desktop-v0.9.8.1-beta-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-linux-aarch64.tar.gz) |
+| Windows x86_64 | [homedroid-desktop-v0.9.8.1-beta-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-windows-x86_64.zip) |
+| macOS Intel + Apple Silicon | [homedroid-desktop-v0.9.8.1-beta-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-macos-universal.tar.gz) |
 
 [All releases](https://github.com/sudiptacmd/homedroid/releases) ·
 [Desktop setup and permissions](desktop/README.md) ·
@@ -544,7 +544,7 @@ adb install app/build/outputs/apk/release/app-arm64-v8a-release.apk
 On Windows, `tools/dev.ps1` selects already-installed project-local tools. Native build scripts accept ABI
 arguments, for example `native/build-ffmpeg.sh arm64-v8a`. To sign with your own key, copy
 `keystore.properties.example` to `keystore.properties`; otherwise local builds use the debug
-key and cannot update an official signed release. CI tags such as `v0.9.8-beta` publish signed
+key and cannot update an official signed release. CI tags such as `v0.9.8.1-beta` publish signed
 APKs and runtime archives; the Desktop workflow publishes the companion archives.
 
 **Releasing:** download links must never point at files that don't exist yet, so the docs move
