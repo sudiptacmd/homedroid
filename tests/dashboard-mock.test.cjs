@@ -70,6 +70,15 @@ test('mock direct share uses one-use invites and exchanges only browser descript
   const {members} = (await f.request('cluster')).data;
   assert.equal((await request('poll', host, admin, `nodes/${members[0].id}/direct-share/poll`)).status, 404);
 });
+test('mock serves bundled module logo PNGs on the dashboard origin', async t => {
+  const f = await fixture(t);
+  const response = await fetch(f.base + '/module-icons/jellyfin.png');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  assert.equal((await fetch(f.base + '/module-icons/missing.png')).status, 404);
+  assert.equal((await fetch(f.base + '/module-icons/%2e%2e%2fapps.json')).status, 404);
+});
 test('mock reads every dashboard page with Kotlin-shaped fixtures and independent phones', async t => {
   const f = await fixture(t);
   for (const route of ['status', 'overview', 'settings', 'modules', 'deploys', 'services', 'job', 'files', 'files/media', 'files/transfers', 'ssh/keys', 'ssh/sessions', 'ssh/history', 'ai', 'ai/routines', 'ai/briefs', 'network', 'network/enabled', 'camera', 'camera/audio', 'cluster', 'wol', 'update', 'tailscale']) {

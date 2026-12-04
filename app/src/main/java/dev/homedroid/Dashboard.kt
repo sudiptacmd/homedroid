@@ -86,7 +86,10 @@ class Dashboard(private val ctx: Context) {
             return Response(200, svg, "image/svg+xml", mapOf("Cache-Control" to "max-age=86400"))
         }
         if (r.method == "GET" && r.path.startsWith("/vendor/")) return vendor(r)
-        if (r.method == "GET" && r.path.startsWith("/guides/")) return guideImage(r.path.removePrefix("/guides/"))
+        if (r.method == "GET" && r.path.startsWith("/guides/")) return pngAsset("guides", r.path.removePrefix("/guides/"))
+        if (r.method == "GET" && r.path.startsWith("/module-icons/")) {
+            return pngAsset("module-icons", r.path.removePrefix("/module-icons/"))
+        }
         if (r.path.startsWith("/desktop/v1/")) return DesktopLink.get(ctx).handle(r)
         // MCP clients use their own token, not a dashboard session.
         if (r.path == "/mcp" || r.path.startsWith("/mcp/")) return mcp.handle(r)
@@ -172,11 +175,11 @@ class Dashboard(private val ctx: Context) {
         else Response(200, ctx.assets.open("vendor/$name").use { it.readBytes() }, type, headers)
     }
 
-    /** Screenshots for the setup guides; they change only with the app. */
-    private fun guideImage(name: String): Response {
+    /** Bundled guide screenshots and module logos change only with the app. */
+    private fun pngAsset(directory: String, name: String): Response {
         if (!Regex("[a-z0-9-]+\\.png").matches(name)) return Response.error(404, "not found")
         val bytes = try {
-            ctx.assets.open("guides/$name").use { it.readBytes() }
+            ctx.assets.open("$directory/$name").use { it.readBytes() }
         } catch (_: java.io.IOException) {
             return Response.error(404, "not found")
         }

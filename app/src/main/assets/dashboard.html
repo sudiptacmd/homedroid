@@ -215,6 +215,10 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
 .mod { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
 .mod-head { display: flex; align-items: center; gap: 12px; }
 .avatar { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: calc(15px * var(--fs)); color: #fff; flex: none; }
+.module-avatar { background: var(--accent-soft); color: var(--accent); }
+.module-avatar.module-logo { background: #fff; }
+.module-avatar.module-logo-bare { background: transparent; }
+.module-avatar img { width: 28px; height: 28px; object-fit: contain; }
 .mod .title { font-weight: 650; font-size: calc(15px * var(--fs)); line-height: 1.3; margin-bottom: 2px; }
 .mod .desc { color: var(--text-2); font-size: calc(13px * var(--fs)); }
 .mod-res { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: calc(12px * var(--fs)); color: var(--text-2); }
@@ -2314,7 +2318,15 @@ function spark(series, max, cls = ['']) {
 }
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
-const COLORS = {ai: '#9333ea', camera: '#0f766e', ssh: '#475569', web: '#0f766e', tunnel: '#c2410c', tailscale: '#1f2937', jellyfin: '#7c3aed', qbittorrent: '#4f46e5', prowlarr: '#c2410c', radarr: '#b45309', sonarr: '#0369a1', seerr: '#6d28d9', homeassistant: '#0e7490', immich: '#db2777', syncthing: '#0284c7', vaultwarden: '#175ddc'};
+const MODULE_LOGOS = new Set([
+  'adguard', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr', 'qbittorrent',
+  'radarr', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
+]);
+const MODULE_GLYPHS = new Map([
+  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['network', 'net'],
+  ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
+  ['web', 'globe'], ['wol', 'power'],
+]);
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
 const videoGuideLink = id => VIDEO_GUIDES[id] ? `<a class="btn ghost sm" href="https://homedroid.seltiv.com/guides/${VIDEO_GUIDES[id]}/" target="_blank" rel="noopener">Video guide</a>` : '';
 let modules = null, modCheckedNode = Symbol();
@@ -2355,6 +2367,13 @@ function renderModAppsActsMarkup(m) {
   return `<button class="btn sm" data-act="checkModUpdates" ${busy || checking ? 'disabled' : ''}>${checking ? '<span class="spinner" aria-hidden="true"></span>Checking…' : `${icon('sync')}Check for updates`}</button>
     <button class="btn ${outdated.length ? 'primary ' : ''}sm" data-act="updateAllMods" ${busy || !outdated.length ? 'disabled' : ''}>${icon(allIcon)}${allLabel}</button>`;
 }
+function moduleAvatar(id) {
+  if (MODULE_LOGOS.has(id)) {
+    const style = id === 'homeassistant' ? 'module-logo-bare' : 'module-logo';
+    return `<span class="avatar module-avatar ${style}" aria-hidden="true"><img src="/module-icons/${id}.png" alt="" width="28" height="28"></span>`;
+  }
+  return `<span class="avatar module-avatar" aria-hidden="true">${icon(MODULE_GLYPHS.get(id) || 'modules')}</span>`;
+}
 function modCard(x) {
   const busy = modules.job.running;
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
@@ -2365,7 +2384,7 @@ function modCard(x) {
   const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false;
   return `<div class="card mod">
     <div class="mod-head">
-      <div class="avatar" style="background:${COLORS[x.id] || '#64748b'}">${esc(x.name[0])}</div>
+      ${moduleAvatar(x.id)}
       <div class="grow"><div class="title ellipsis">${esc(x.name)}</div>${state}</div>
       ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"></button>` : ''}
     </div>

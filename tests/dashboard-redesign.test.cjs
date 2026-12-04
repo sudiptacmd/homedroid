@@ -98,6 +98,22 @@ test('module cards render all five update states and header Update all controls'
   assert.match(actsCur, /All up to date/);
   assert.match(actsCur, /data-act="updateAllMods" disabled>/);
 });
+test('the module catalog uses bundled app logos and meaningful fallback glyphs', () => {
+  const start = script.indexOf('// ---- Modules');
+  const end = script.indexOf('const findMod =', start);
+  const context = vm.createContext({icon: name => `<i-${name}/>`});
+  vm.runInContext(script.slice(start, end) + '\nthis.exports = {moduleAvatar, MODULE_LOGOS};', context);
+  const {moduleAvatar, MODULE_LOGOS} = context.exports;
+  const logoDir = 'app/src/main/assets/module-icons';
+  const apps = JSON.parse(fs.readFileSync('app/src/main/assets/apps.json', 'utf8'));
+  for (const {id} of apps) assert.match(moduleAvatar(id), /<img |<i-[a-z]+\/>/);
+  const bundled = fs.readdirSync(logoDir).filter(name => name.endsWith('.png')).sort();
+  assert.deepEqual(bundled, [...MODULE_LOGOS].map(id => `${id}.png`).sort());
+  assert.match(moduleAvatar('jellyfin'), /src="\/module-icons\/jellyfin\.png" alt=""/);
+  assert.match(moduleAvatar('aria2'), /<i-download\/>/);
+  assert.match(moduleAvatar('ssh'), /<i-terminal\/>/);
+  assert.match(moduleAvatar('"/untrusted'), /<i-modules\/>/);
+});
 test('renderModules triggers ?check=1 once per selected phone and retries after failure', async () => {
   const start = script.indexOf('// ---- Modules');
   const end = script.indexOf('const findMod =', start);

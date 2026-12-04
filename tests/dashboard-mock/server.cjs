@@ -365,7 +365,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     if (!url.pathname.startsWith('/api/')) {
       if (method !== 'GET') fail(404, 'Not found');
       const rel = ['/', '/index.html', '/dashboard.html'].includes(url.pathname) ? 'dashboard.html' : decodeURIComponent(url.pathname.slice(1));
-      if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
+      const moduleIcon = /^module-icons\/[a-z0-9-]+\.png$/.test(rel);
+      if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !moduleIcon && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
       const filename = path.join(F.ASSETS, rel); if (!fs.existsSync(filename)) fail(404, 'Not found');
       const stat = fs.statSync(filename), key = stat.mtimeMs + ':' + stat.size;
       let entry = assets.get(filename);
