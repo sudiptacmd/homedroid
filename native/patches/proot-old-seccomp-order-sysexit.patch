@@ -1,0 +1,28 @@
+Keeps the sysexit stop of a syscall whose sysenter was handled on its seccomp event, on
+kernels that evaluate seccomp before the ptrace sysenter stop (Linux < 4.8, i.e. Android 9
+phones such as the Galaxy S8). The ptrace sysenter stop that follows is skipped, but the
+generic sysexit bookkeeping ran first and cleared sysexit_pending, so a PTRACE_EVENT_CLONE
+before the real sysexit restarted the tracee with PTRACE_CONT. PRoot then aborted with
+`assertion "IS_IN_SYSENTER(tracee)" failed` on the thread's next syscall: every Go program
+(Syncthing, AdGuard Home) died at startup.
+
+--- a/src/tracee/event.c
++++ b/src/tracee/event.c
+@@ -645,6 +645,17 @@
+ 					assert(!seccomp_after_ptrace_enter);
+ 					tracee->seccomp_already_handled_enter = false;
+ 					tracee->restart_how = PTRACE_SYSCALL;
++					/* The block above took this stop for the sysexit one
++					 * and dropped sysexit_pending.  The sysexit is still
++					 * to come: without the flag, a ptrace event reported
++					 * before it (PTRACE_EVENT_CLONE/FORK/VFORK for a
++					 * clone(2)) restarts the tracee with PTRACE_CONT, the
++					 * sysexit stop never happens and the next seccomp
++					 * event finds the tracee still "in" the syscall.
++					 * Seen on Linux < 4.8 (seccomp evaluated before the
++					 * ptrace sysenter stop) as soon as a program creates
++					 * a thread.  */
++					tracee->sysexit_pending = true;
+ 				}
+ 
+ 				/* This syscall has disabled seccomp.  */
