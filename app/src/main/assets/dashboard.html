@@ -2319,8 +2319,8 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr', 'qbittorrent',
-  'radarr', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
+  'adguard', 'filex', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr',
+  'qbittorrent', 'radarr', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
   ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['network', 'net'],
@@ -2374,6 +2374,12 @@ function moduleAvatar(id) {
   }
   return `<span class="avatar module-avatar" aria-hidden="true">${icon(MODULE_GLYPHS.get(id) || 'modules')}</span>`;
 }
+const localizedModules = {
+  filex: {
+    en: {description: 'Share files with links and file requests, manage accounts with per-folder access, and use WebDAV.', note: 'Indexing and thumbnail generation increase CPU use after large uploads.'},
+    'pt-BR': {description: 'Compartilhe arquivos por links e solicitações, gerencie contas com acesso por pasta e use WebDAV.', note: 'A indexação e a criação de miniaturas aumentam o uso da CPU após envios grandes.'},
+  },
+};
 const moduleConnectionCopy = {
   en: {mosquitto: 'MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.', mosquittoNote: 'Memory use grows with connected devices and queued messages.', connection: 'Connection details', host: 'Host', port: 'Port', user: 'Username', password: 'Default password', failed: 'Connection details are unavailable', close: 'Close'},
   'pt-BR': {mosquitto: 'Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.', mosquittoNote: 'O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.', connection: 'Dados de conexão', host: 'Servidor', port: 'Porta', user: 'Usuário', password: 'Senha padrão', failed: 'Os dados de conexão não estão disponíveis', close: 'Fechar'},
@@ -2397,6 +2403,7 @@ async function showModuleConnection(id) {
 function modCard(x) {
   const busy = modules.job.running;
   const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale];
+  const localized = localizedModules[x.id]?.[locale];
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
   const chips = [];
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
@@ -2409,9 +2416,9 @@ function modCard(x) {
       <div class="grow"><div class="title ellipsis">${esc(x.name)}</div>${state}</div>
       ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"></button>` : ''}
     </div>
-    <div class="desc"${x.id === 'mosquitto' ? ` lang="${locale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : x.description)}</div>
+    <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${locale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
-    ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : null)}
+    ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : localized ? {text: localized.note, locale} : null)}
     ${x.notice ? `<div class="notice">${icon('alert')}<span>${esc(x.notice)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}

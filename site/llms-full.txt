@@ -58,6 +58,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - stalwart: memory 80–200 MB, CPU low. Spam checks add a little for each message.
 - syncthing: memory 40–150 MB, CPU medium. Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while.
 - vaultwarden: memory 30–90 MB, CPU low. About 32 MB idle; rises briefly during Argon2 logins or vault sync.
+- filex: memory 70–200 MB, CPU medium. About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while.
 
 ## Installing other Linux software
 Homedroid includes Alpine Linux. In the dashboard, open Terminal, choose Alpine Linux and install packages with apk (for example apk add python3 git); over SSH, run alpine first. Packages persist across restarts and Homedroid updates. Video: https://homedroid.seltiv.com/#packages
@@ -75,6 +76,7 @@ AdGuard Home: UI 3000, DNS 1053. Tailscale maps tailnet port 53 to 1053; capable
 Syncthing: UI 8384 (login shown on its card), sync 22000 (TCP and QUIC), local discovery 21027/udp. Peer-to-peer folder sync; new folders go in the Synced folders storage, which can be moved to an SD card or USB drive. Usage and crash reports are off.
 Mail (Stalwart): SMTP 2525, submission 2587 (STARTTLS) and 4650 (TLS), IMAP 9930, web admin and JMAP 8825 (plain HTTP, keep it on a trusted network).
 Vaultwarden: 8000 on loopback (127.0.0.1:8000; Bitwarden-compatible server; requires HTTPS via Cloudflare Tunnel, Tailscale Serve or a local TLS proxy). Guide: https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/vaultwarden.md
+filex: 5212 (web UI, login shown on its card; WebDAV at /dav/Files/). File sharing with links (PIN, expiry, download limit), file requests and accounts with per-folder access. Its Files folder can be moved to an SD card or USB drive. The first administrator gets a random password on the first start; other accounts see no folder until one is shared with them. Share links use the public address set in filex under Admin > Settings > General > Public address; until it is set, a copied link uses the address filex was opened at.
 Wi-Fi repeater: HTTP/HTTPS proxy 8282, PAC 8283, SOCKS5 8284 on the Wi-Fi Direct network, normally 192.168.49.1.
 Cluster: mutual TLS on 8801. Pair phones, manage services, move apps/data and copy files. No automatic general app failover.
 Homedroid Desktop: local control page 127.0.0.1:8891, MJPEG stream /stream. The computer connects to the phone on 8800.

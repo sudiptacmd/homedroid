@@ -158,6 +158,7 @@ use a trusted network or an encrypted tunnel.
 | Mail (Stalwart) | SMTP, IMAP and JMAP for your own domain; web admin | 2525, 2587, 4650, 9930, 8825 |
 | Syncthing | Peer-to-peer folder sync with your computers and phones, no cloud account | UI 8384, sync 22000, discovery 21027 |
 | Vaultwarden | Self-hosted Bitwarden password manager ([guide](docs/guides/vaultwarden.md)) | 8000 |
+| filex | File sharing with links, file requests and accounts; WebDAV at `/dav/Files/` | 5212 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -198,6 +199,7 @@ each module card, and the phone app on each app.
 | Mail (Stalwart) | 80–200 MB | low | Spam checks add a little for each message. |
 | Syncthing | 40–150 MB | medium | Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while. |
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |
+| filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -339,6 +341,17 @@ on port 8384 with the generated login shown on the Syncthing card and pair devic
 **Actions → Show ID**. New folders default to **Synced folders** (which can be moved to an SD
 card or USB drive, with permissions ignored for FAT32/exFAT); sync traffic uses port 22000 and
 local discovery uses UDP 21027.
+
+Install **filex** from Modules to share files from the phone with other people: links with a
+PIN, an expiry and a download limit, file requests for people without an account, and accounts
+of their own with per-folder access. Open its web UI on port 5212 with the initial login under
+**Connection details** on the dashboard's filex card and change that password after the first sign-in. Share links are built on filex's
+public address: set the phone's Wi-Fi address or your tunnel's in filex under **Admin →
+Settings → General → Public address**. Until it is set, a link you copy uses the address you
+opened filex at, and links filex sends by email point at `localhost`. The same files mount
+over WebDAV at `/dav/Files/` (rclone, Cyberduck, or a computer's file manager). Its **Files**
+folder can be moved to an SD card or USB drive. WebDAV sends the password with every request,
+so use it on a trusted network or through an encrypted tunnel.
 
 ## Jellyfin, Immich and home automation
 
