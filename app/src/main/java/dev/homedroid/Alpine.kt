@@ -80,10 +80,17 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         return "$env " + command(argv).joinToString(" ")
     }
 
+    /** Updates the startup file read by new Terminal and SSH sessions. */
+    fun refreshShellRc() {
+        if (installed) paths.writeShellRc(shellCommand(), shellPrefix())
+        else paths.writeShellRc(null, null)
+    }
+
     /** Downloads and unpacks the minirootfs if needed, then refreshes per-boot config. */
     @Synchronized
     fun ensure(log: (String) -> Unit) {
-        if (!installed) {
+        val firstInstall = !installed
+        if (firstInstall) {
             val arch = arch()
             val base = "https://dl-cdn.alpinelinux.org/alpine/v$BRANCH/releases/$arch/"
             val name = "alpine-minirootfs-$VERSION-$arch.tar.gz"
@@ -110,6 +117,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         // points the base layout ships. delete() leaves them alone once anything is inside.
         for (d in listOf("cdrom", "floppy", "usb")) File(root, "media/$d").delete()
         refresh()
+        // The first module install might fail after Alpine itself was unpacked.
+        if (firstInstall) refreshShellRc()
     }
 
     /**
