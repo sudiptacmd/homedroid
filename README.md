@@ -10,10 +10,10 @@
 [![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
-![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84)
+![Android 9+](https://img.shields.io/badge/Android-9%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
-**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 0.9.8.1 beta](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8.1-beta) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
+**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 0.9.8.2 beta](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8.2-beta) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 That phone in your drawer still has a CPU, a camera, Wi-Fi and storage. It can do more than
 hold a charge badly. **Homedroid turns an old Android phone into a self-hosted home server**:
@@ -26,9 +26,14 @@ deck and a wireless webcam through Homedroid Desktop. Free software, built by Su
 <img src="docs/screenshots/dashboard-overview-dark.png" width="1000" alt="Homedroid 0.9.6 web dashboard: an old Android phone home server, Forest theme, server health and live vitals">
 
 *Phone screenshots are from an emulator. Dashboard screenshots use the actual dashboard with
-mock API data, not hardware benchmarks. Last updated: 4 December 2026.*
+mock API data, not hardware benchmarks. Last updated: 5 December 2026.*
 
 ## What’s new
+
+**0.9.8.2 beta** adds Android 9 support, filex, Minecraft (Paper), and batch transfers in Direct
+Share. Safari can receive large files over trusted HTTPS. This beta also fixes Jellyfin artwork
+dependencies, first login in the Arr apps, and Windows 10 companion startup. See the
+[release notes](docs/releases/v0.9.8.2-beta.md).
 
 **0.9.8.1 beta** adds a guest device list to Direct Share. Open the same LAN address in both
 browsers, choose a device, and send files directly. See the [release notes](docs/releases/v0.9.8.1-beta.md).
@@ -65,24 +70,24 @@ release.
 
 ## Download
 
-Homedroid is **0.9.8.1 beta**. Android 10+ is required. Use ARM64 for most modern phones;
+Homedroid is **0.9.8.2 beta**. Android 9+ is required. Use ARM64 for most modern phones;
 Immich and local llama.cpp need 64-bit. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
 | Phone | APK |
 |---|---|
-| Most phones, 64-bit ARM | [homedroid-0.9.8.1-beta-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-arm64-v8a.apk) |
-| Older 32-bit ARM phones | [homedroid-0.9.8.1-beta-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-armeabi-v7a.apk) |
-| x86_64 emulators / compatible Chromebooks | [homedroid-0.9.8.1-beta-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-x86_64.apk) |
-| Not sure; larger download | [homedroid-0.9.8.1-beta-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-universal.apk) |
+| Most phones, 64-bit ARM | [homedroid-0.9.8.2-beta-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.2-beta/homedroid-0.9.8.2-beta-arm64-v8a.apk) |
+| Older 32-bit ARM phones | [homedroid-0.9.8.2-beta-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.2-beta/homedroid-0.9.8.2-beta-armeabi-v7a.apk) |
+| x86_64 emulators / compatible Chromebooks | [homedroid-0.9.8.2-beta-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.2-beta/homedroid-0.9.8.2-beta-x86_64.apk) |
+| Not sure; larger download | [homedroid-0.9.8.2-beta-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.2-beta/homedroid-0.9.8.2-beta-universal.apk) |
 
 Open the APK on the phone and allow installation from your browser or file manager, or run:
 
 ```sh
-adb install homedroid-0.9.8.1-beta-arm64-v8a.apk
+adb install homedroid-0.9.8.2-beta-arm64-v8a.apk
 ```
 
-Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/SHA256SUMS).
+Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.2-beta/SHA256SUMS).
 Signed releases install over earlier signed releases and keep your apps and data.
 **Updating Homedroid:** dashboard → Settings → App updates. Android may ask for confirmation
 on the phone. **Updating installed server apps:** use their Update button in Apps or Modules.
@@ -95,10 +100,10 @@ it opens a local control page at `http://127.0.0.1:8891`.
 
 | Computer | 0.9.6 beta download |
 |---|---|
-| Linux x86_64 | [homedroid-desktop-v0.9.8.1-beta-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-linux-x86_64.tar.gz) |
-| Linux ARM64 | [homedroid-desktop-v0.9.8.1-beta-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-linux-aarch64.tar.gz) |
-| Windows x86_64 | [homedroid-desktop-v0.9.8.1-beta-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-windows-x86_64.zip) |
-| macOS Intel + Apple Silicon | [homedroid-desktop-v0.9.8.1-beta-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-macos-universal.tar.gz) |
+| Linux x86_64 | [homedroid-desktop-v0.9.8.2-beta-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.2-beta/homedroid-desktop-v0.9.8.2-beta-linux-x86_64.tar.gz) |
+| Linux ARM64 | [homedroid-desktop-v0.9.8.2-beta-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.2-beta/homedroid-desktop-v0.9.8.2-beta-linux-aarch64.tar.gz) |
+| Windows x86_64 | [homedroid-desktop-v0.9.8.2-beta-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.2-beta/homedroid-desktop-v0.9.8.2-beta-windows-x86_64.zip) |
+| macOS Intel + Apple Silicon | [homedroid-desktop-v0.9.8.2-beta-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.2-beta/homedroid-desktop-v0.9.8.2-beta-macos-universal.tar.gz) |
 
 [All releases](https://github.com/sudiptacmd/homedroid/releases) ·
 [Desktop setup and permissions](desktop/README.md) ·
@@ -158,6 +163,8 @@ use a trusted network or an encrypted tunnel.
 | Mail (Stalwart) | SMTP, IMAP and JMAP for your own domain; web admin | 2525, 2587, 4650, 9930, 8825 |
 | Syncthing | Peer-to-peer folder sync with your computers and phones, no cloud account | UI 8384, sync 22000, discovery 21027 |
 | Vaultwarden | Self-hosted Bitwarden password manager ([guide](docs/guides/vaultwarden.md)) | 8000 |
+| filex | File sharing with links, file requests and accounts; WebDAV at `/dav/Files/` | 5212 |
+| Minecraft (Paper) | Minecraft Java Edition server on 64-bit phones | TCP 25565 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -198,6 +205,8 @@ each module card, and the phone app on each app.
 | Mail (Stalwart) | 80–200 MB | low | Spam checks add a little for each message. |
 | Syncthing | 40–150 MB | medium | Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while. |
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |
+| filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
+| Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is limited to 1 GB by default. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -217,10 +226,11 @@ black themes. An idle Overview can become a dim, drifting clock. App lock protec
 interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings and app-lock screens are
-also available in Brazilian Portuguese and Arabic (laid out right to left); choose **Settings → Language** to switch language or follow
-the phone. English is the source catalogue and fallback. Direct Share and module search follow
-the browser language in English, Brazilian Portuguese and Arabic. The rest of the dashboard,
-widget-generated content, app library and in-app help remain English.
+also available in Brazilian Portuguese and Arabic. Arabic uses a right-to-left layout. Choose
+**Settings → Language** to switch languages or follow the phone. English is the source catalogue
+and fallback. Direct Share, module search and module connection details follow the browser language
+in English, Brazilian Portuguese and Arabic. Most of the dashboard, app library, widget content
+and in-app help remain in English.
 The website homepage and FAQ have English and PT-BR routes with a
 visible language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
@@ -233,14 +243,18 @@ Use Ctrl/Cmd+K to jump between pages.
 
 Open **Files & Data → Direct Share** or go straight to `http://<phone-ip>:8800/share/` on each
 device. The page lists other browsers that have it open on the same LAN. Choose a device, choose
-your files, and let the recipient accept them. The LAN device list needs no dashboard password.
+up to 32 files, and let the recipient accept the batch once. The LAN device list needs no
+dashboard password.
 
 The phone exchanges connection setup messages. WebRTC sends file data directly between the
 browsers on an encrypted, reliable channel. On a plain HTTP address, the browser cannot verify
 the sharing page or the other device’s identity. Use HTTP on a network you trust. You can also
-open the page over a trusted HTTPS reverse proxy to protect the page and pairing messages.
-Browsers with a native save picker can stream files to disk. Other browsers can receive up to
-128 MiB per file as a download.
+open the page over a trusted HTTPS reverse proxy or the dashboard's private Tailscale HTTPS
+address. For large transfers on iPhone or iPad, open that HTTPS address in Safari on both devices
+and keep the pages open. Safari receives to temporary browser storage, then offers a download
+for each file. Save your files before clearing the downloads. Safari's storage quota and the
+space available on the device determine the maximum size. Browsers without disk storage can
+receive up to 128 MiB per transfer.
 
 <p>
   <img src="docs/screenshots/dashboard-overview-light.png" width="440" alt="Homedroid web dashboard with top bar layout and light theme">
@@ -339,6 +353,25 @@ on port 8384 with the generated login shown on the Syncthing card and pair devic
 **Actions → Show ID**. New folders default to **Synced folders** (which can be moved to an SD
 card or USB drive, with permissions ignored for FAT32/exFAT); sync traffic uses port 22000 and
 local discovery uses UDP 21027.
+
+Install **filex** from Modules to share files from the phone with other people: links with a
+PIN, an expiry and a download limit, file requests for people without an account, and accounts
+of their own with per-folder access. Open its web UI on port 5212 with the initial login under
+**Connection details** on the dashboard's filex card and change that password after the first sign-in. Share links are built on filex's
+public address: set the phone's Wi-Fi address or your tunnel's in filex under **Admin →
+Settings → General → Public address**. Until it is set, a link you copy uses the address you
+opened filex at, and links filex sends by email point at `localhost`. The same files mount
+over WebDAV at `/dav/Files/` (rclone, Cyberduck, or a computer's file manager). Its **Files**
+folder can be moved to an SD card or USB drive. WebDAV sends the password with every request,
+so use it on a trusted network or through an encrypted tunnel.
+## Minecraft Java Edition
+
+Install **Minecraft (Paper)** on a 64-bit phone for a Java Edition 1.21.4 server. Read
+[Minecraft’s EULA](https://aka.ms/MinecraftEULA), download `eula.txt` from the **Minecraft**
+folder under Files, change it to `eula=true` if you agree, and upload it back. Once the server
+starts, join the phone's address on TCP port 25565 from a Java Edition 1.21.4 client. Worlds
+and `server.properties` stay in that folder. The default Java heap is 1 GB and the server is
+configured for five players with online authentication.
 
 ## Jellyfin, Immich and home automation
 
@@ -478,7 +511,7 @@ every dashboard. General app failover is not automatic.
 
 ## Requirements and limitations
 
-- Android 10+; a 64-bit phone is recommended. Allow space for apps as well as media:
+- Android 9+; a 64-bit phone is recommended. Allow space for apps as well as media:
   Jellyfin roughly 420 MB (2 GB free recommended), Immich roughly 1.6 GB and Home Assistant
   roughly 900 MB. Sizes vary as upstream packages change.
 - Linux apps use proot. System-call-heavy work, such as package installation and databases,
@@ -523,7 +556,10 @@ PIN/biometric app lock protects the phone UI, and Android Keystore encrypts stor
 MCP has its own token and call audit log. Desktop command execution requires local opt-in.
 Pair only computers and cluster phones you trust. Other Android apps can reach localhost;
 qBittorrent’s localhost authentication exception exists for the `torrent` helper and for
-Radarr, Sonarr and Prowlarr. Those three ask for a login on the first visit: set it right away.
+Radarr, Sonarr and Prowlarr. Those three create an initial login only if Forms authentication is
+enabled and the app has no account. Open **Connection details** on the dashboard module card,
+then change the initial password in the app's settings after signing in. Existing logins stay
+in place.
 
 See the [0.8.5 security review](docs/SECURITY-REVIEW-0.8.5.md),
 [0.9.0 security review](docs/SECURITY-REVIEW-0.9.0.md), and [Desktop security notes](desktop/README.md#security-notes).
@@ -544,7 +580,7 @@ adb install app/build/outputs/apk/release/app-arm64-v8a-release.apk
 On Windows, `tools/dev.ps1` selects already-installed project-local tools. Native build scripts accept ABI
 arguments, for example `native/build-ffmpeg.sh arm64-v8a`. To sign with your own key, copy
 `keystore.properties.example` to `keystore.properties`; otherwise local builds use the debug
-key and cannot update an official signed release. CI tags such as `v0.9.8.1-beta` publish signed
+key and cannot update an official signed release. CI tags such as `v0.9.8.2-beta` publish signed
 APKs and runtime archives; the Desktop workflow publishes the companion archives.
 
 **Releasing:** download links must never point at files that don't exist yet, so the docs move

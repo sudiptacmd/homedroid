@@ -152,8 +152,12 @@ class AppsActivity : MobileActivity() {
         head.addView(pill.view, design.lp(-2, -2, start = Space.SM))
         box.addView(head)
 
-        val description = if (app.id == "mosquitto") getString(R.string.apps_mosquitto_description)
-        else app.description.substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
+        val description = when (app.id) {
+            "mosquitto" -> getString(R.string.apps_mosquitto_description)
+            "filex" -> getString(R.string.apps_filex_description)
+            "minecraft" -> getString(R.string.apps_minecraft_description, app.update.target.orEmpty().substringBeforeLast('-'))
+            else -> app.description.substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
+        }
         box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
             design.lp(top = Space.SM))
         ModuleResources.of(this, app.id)?.let { resources ->
@@ -404,7 +408,12 @@ class AppsActivity : MobileActivity() {
         }
         ModuleResources.of(this, app.id)?.let { resources ->
             s.body.addView(design.text(resources.summary, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
-            val note = if (app.id == "mosquitto") getString(R.string.apps_mosquitto_resource_note) else resources.note
+            val note = when (app.id) {
+                "mosquitto" -> getString(R.string.apps_mosquitto_resource_note)
+                "filex" -> getString(R.string.apps_filex_resource_note)
+                "minecraft" -> getString(R.string.apps_minecraft_resource_note)
+                else -> resources.note
+            }
             if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),
                 design.lp(bottom = Space.MD))
         }

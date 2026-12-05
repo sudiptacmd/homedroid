@@ -8,6 +8,8 @@ on:
   # to a release once it is complete. A release created with GITHUB_TOKEN doesn't trigger
   # workflows, so "on: release" would never run.
   workflow_dispatch:
+  schedule:
+    - cron: "23 */6 * * *"
 
 permissions:
   contents: read
@@ -34,8 +36,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" > "$RUNNER_TEMP/releases.json"
-          node tools/release-docs.mjs --releases "$RUNNER_TEMP/releases.json" --any
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq 'add // []' > "$RUNNER_TEMP/releases.json"
+          node tools/release-docs.mjs --releases "$RUNNER_TEMP/releases.json" --any --downloads
       - name: Validate website content and links
         run: node tools/marketing/check-site.mjs
       - uses: actions/configure-pages@v6

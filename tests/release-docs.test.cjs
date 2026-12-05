@@ -56,6 +56,20 @@ test('versions parse with or without the tag prefix and codes follow the times-t
   assert.equal(newer('0.9.6.5', '0.9.6.5'), false);
 });
 
+test('the download total includes published APKs and Desktop packages across releases', async () => {
+  const {releaseDownloads} = await load();
+  const android = {name: 'homedroid-0.9.8-beta-arm64-v8a.apk', download_count: 12};
+  const desktop = {name: 'homedroid-desktop-v0.9.8-beta-linux-x86_64.tar.gz', download_count: 3};
+  const runtime = {name: 'llama-runtime-x86_64.tar.gz', download_count: 10};
+  const published_at = '2026-12-04T14:57:50Z';
+  assert.equal(releaseDownloads([
+    {published_at, prerelease: true, assets: [android, desktop, runtime]},
+    {published_at, assets: [{...android, download_count: 4}]},
+    {published_at, draft: true, assets: [android]},
+    {assets: [android]},
+  ]), 19);
+});
+
 test('links, labels and dates move to the new release; history stays', async t => {
   const {release} = await load();
   const f = fixture(t);

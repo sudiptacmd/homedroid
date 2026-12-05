@@ -332,5 +332,11 @@
     <string name="apps_no_matches">Nenhum app encontrado</string>
     <string name="apps_mosquitto_description">Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.</string>
     <string name="apps_mosquitto_resource_note">O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.</string>
+    <string name="apps_minecraft_description">Hospede um servidor de Minecraft Java Edition %1$s com Paper. Leia o EULA do Minecraft e defina eula=true na pasta Minecraft em Arquivos.</string>
+    <string name="apps_minecraft_resource_note">A geração do mundo aumenta o uso da CPU. Por padrão, o heap do Java é limitado a 1 GB.</string>
     <string name="apps_connection_details">Porta %1$d\nUsuário %2$s\nSenha padrão %3$s</string>
+    <string name="apps_filex_description">Compartilhe arquivos por links e solicitações, gerencie contas com acesso por pasta e use WebDAV.</string>
+    <string name="apps_filex_resource_note">A indexação e a criação de miniaturas aumentam o uso da CPU após envios grandes.</string>
+    <string name="settings_repeater_unsupported">Este celular não oferece o Wi-Fi Direct necessário para o repetidor</string>
+    <string name="settings_repeater_error">Não foi possível criar a rede Wi-Fi. Consulte o log do serviço para ver os detalhes.</string>
 </resources>

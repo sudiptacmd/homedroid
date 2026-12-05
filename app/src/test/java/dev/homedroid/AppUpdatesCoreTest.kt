@@ -110,6 +110,10 @@ class AppUpdatesCoreTest {
         val ag = AppUpdatesCore.checkApk(listOf("adguardhome"), installed, upgradable, 77)
         assertEquals(AppUpdatesCore.STATUS_CURRENT, ag.status)
         assertEquals("0.107.56-r0", ag.installedVersion)
+
+        val missingDependency = AppUpdatesCore.checkApk(listOf("jellyfin", "font-dejavu"), installed, emptyMap(), 77)
+        assertEquals(AppUpdatesCore.STATUS_UNKNOWN, missingDependency.status)
+        assertEquals(installed["jellyfin"], missingDependency.installedVersion)
     }
 
     @Test fun pypiRespectsRequiresPythonAndSkipsPreReleasesAndYanked() {

@@ -355,4 +355,10 @@
     <string name="apps_mosquitto_description">وسيط MQTT لأنظمة Home Assistant وZigbee2MQTT وأجهزة المنزل الذكي الأخرى.</string>
     <string name="apps_mosquitto_resource_note">يزداد استخدام الذاكرة مع عدد الأجهزة المتصلة والرسائل في قائمة الانتظار.</string>
     <string name="apps_connection_details">المنفذ %1$d\nاسم المستخدم %2$s\nكلمة المرور الافتراضية %3$s</string>
+    <string name="settings_repeater_unsupported">لا يدعم هذا الهاتف ميزة Wi-Fi Direct التي يحتاج إليها المكرّر</string>
+    <string name="settings_repeater_error">تعذّر إنشاء شبكة Wi-Fi. راجع سجل الخدمة لمعرفة التفاصيل.</string>
+    <string name="apps_minecraft_description">استضف خادم Minecraft Java Edition بإصدار %1$s باستخدام Paper. راجع اتفاقية ترخيص Minecraft واضبط eula=true في مجلد Minecraft ضمن «الملفات».</string>
+    <string name="apps_minecraft_resource_note">يزداد استخدام المعالج عند إنشاء العوالم. الحد الافتراضي لذاكرة كومة Java هو 1 GB.</string>
+    <string name="apps_filex_description">شارك الملفات عبر الروابط والطلبات، وأدر الحسابات بصلاحيات لكل مجلد، واستخدم WebDAV.</string>
+    <string name="apps_filex_resource_note">تزداد حمولة المعالج أثناء الفهرسة وإنشاء الصور المصغّرة بعد رفع ملفات كبيرة.</string>
 </resources>

@@ -25,9 +25,9 @@
   "@type": "FAQPage",
   "inLanguage": "pt-BR",
   "mainEntity": [
-    {"@type":"Question","name":"Quais celulares podem rodar o Homedroid?","acceptedAnswer":{"@type":"Answer","text":"O Homedroid precisa do Android 10 ou mais recente. Um celular de 64 bits é recomendado; o Immich e modelos locais de IA precisam de 64 bits."}},
+    {"@type":"Question","name":"Quais celulares podem rodar o Homedroid?","acceptedAnswer":{"@type":"Answer","text":"O Homedroid precisa do Android 9 ou mais recente. Um celular de 64 bits é recomendado; o Immich e modelos locais de IA precisam de 64 bits."}},
     {"@type":"Question","name":"Preciso de root ou Termux?","acceptedAnswer":{"@type":"Answer","text":"Não. O Homedroid é um app Android comum, inclui as ferramentas necessárias e usa proot para serviços Linux. Você não precisa de root nem do Termux."}},
-    {"@type":"Question","name":"Que serviços posso rodar?","acceptedAnswer":{"@type":"Answer","text":"O catálogo inclui Jellyfin, armazenamento de arquivos, hospedagem web, ferramentas de rede, automação de mídia e outros serviços. Você instala só o que pretende usar."}},
+    {"@type":"Question","name":"Que serviços posso rodar?","acceptedAnswer":{"@type":"Answer","text":"O catálogo inclui Jellyfin, filex com WebDAV na porta 5212, hospedagem web, ferramentas de rede e automação de mídia. Você instala só o que pretende usar."}},
     {"@type":"Question","name":"Como abro o painel web?","acceptedAnswer":{"@type":"Answer","text":"Inicie o servidor no app e abra o endereço local mostrado na tela, na porta 8800, em um navegador conectado à mesma rede."}},
     {"@type":"Question","name":"O Homedroid envia meus dados?","acceptedAnswer":{"@type":"Answer","text":"O Homedroid não tem contas, analytics nem telemetria. Ele só acessa serviços externos para recursos que você configurar e usar."}},
     {"@type":"Question","name":"Posso acessar o servidor fora de casa?","acceptedAnswer":{"@type":"Answer","text":"Sim. Você pode configurar acesso privado com Tailscale ou publicar serviços usando um Cloudflare Tunnel. Essas conexões são opcionais. O acesso direto ao painel pela rede local usa HTTP sem criptografia. Use-o apenas em uma rede confiável."}},
@@ -56,13 +56,13 @@
 <main id="main">
 <article class="wrap article">
 <nav class="breadcrumb" aria-label="Navegação estrutural"><a href="/pt-br/">Homedroid</a><span>/</span>Perguntas frequentes</nav>
-<span class="eyebrow">HOMEDROID / 0.9.8.1 BETA</span>
+<span class="eyebrow">HOMEDROID / 0.9.8.2 BETA</span>
 <h1>Perguntas frequentes sobre o Homedroid.</h1>
 <p class="lead">Requisitos, instalação, painel local, acesso remoto e privacidade do servidor doméstico no Android.</p>
 <h2>Comece pelo celular que você tem.</h2>
-<details><summary>Quais celulares podem rodar o Homedroid?</summary><p>É necessário Android 10 ou mais recente. Um celular de 64 bits é recomendado; o Immich e modelos locais de llama.cpp precisam de 64 bits. Reserve espaço para os apps e arquivos que instalar.</p></details>
+<details><summary>Quais celulares podem rodar o Homedroid?</summary><p>É necessário Android 9 ou mais recente. Um celular de 64 bits é recomendado; o Immich e modelos locais de llama.cpp precisam de 64 bits. Reserve espaço para os apps e arquivos que instalar.</p></details>
 <details><summary>Preciso de root ou Termux?</summary><p>Não. O Homedroid é um app Android comum. Ele inclui as ferramentas necessárias e usa proot para serviços que precisam do Alpine Linux. Não é necessário root, Termux nem trocar a ROM do celular.</p></details>
-<details><summary>Que serviços posso rodar?</summary><p>O catálogo inclui Jellyfin, armazenamento de arquivos, hospedagem web, ferramentas de rede, automação de mídia e outros serviços. Você instala só o que pretende usar.</p></details>
+<details><summary>Que serviços posso rodar?</summary><p>O catálogo inclui Jellyfin, filex com WebDAV na porta 5212, hospedagem web, ferramentas de rede e automação de mídia. Você instala só o que pretende usar.</p></details>
 <details><summary>Como abro o painel web?</summary><p>Inicie o servidor no app e abra em um navegador o endereço local mostrado na tela. O painel usa a porta 8800 e precisa estar na mesma rede do celular.</p></details>
 <details><summary>O Homedroid envia meus dados?</summary><p>O Homedroid não tem contas, analytics, rastreamento nem telemetria. Serviços externos só são usados para recursos que você configurar, como baixar apps ou modelos, Tailscale ou DNS dinâmico.</p></details>
 <details><summary>Posso acessar o servidor fora de casa?</summary><p>Sim. Configure acesso privado com Tailscale ou publique serviços usando um Cloudflare Tunnel. Você controla quais opções habilitar; não é preciso abrir portas no roteador para usar Tailscale. O acesso direto ao painel pela rede local usa HTTP sem criptografia. Use-o apenas em uma rede confiável.</p></details>
@@ -71,6 +71,6 @@
 <aside class="article-cta"><h2>Quer começar agora?</h2><a class="button primary" href="/pt-br/#baixar">Baixar Homedroid</a><a href="/pt-br/">Voltar à página inicial</a><p class="fine">Outros idiomas e páginas localizadas podem ser adicionados por catálogo; o inglês continua disponível no seletor acima.</p></aside>
 </article>
 </main>
-<footer class="wrap"><div class="footer-top"><a class="brand" href="/pt-br/"><img src="/img/homedroid-mark.svg" width="28" height="28" alt="">Homedroid</a><p>Feito por <a href="https://github.com/sudiptacmd">Sudipta Goswami</a>.</p></div><nav aria-label="Rodapé"><a href="/pt-br/">Início</a><a href="/faq/" lang="en">English FAQ</a><a href="https://github.com/sudiptacmd/homedroid">Código-fonte</a></nav><p class="fine">Português (Brasil) · 0.9.8.1-beta</p></footer>
+<footer class="wrap"><div class="footer-top"><a class="brand" href="/pt-br/"><img src="/img/homedroid-mark.svg" width="28" height="28" alt="">Homedroid</a><p>Feito por <a href="https://github.com/sudiptacmd">Sudipta Goswami</a>.</p></div><nav aria-label="Rodapé"><a href="/pt-br/">Início</a><a href="/faq/" lang="en">English FAQ</a><a href="https://github.com/sudiptacmd/homedroid">Código-fonte</a></nav><p class="fine">Português (Brasil) · 0.9.8.2-beta</p></footer>
 </body>
 </html>

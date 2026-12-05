@@ -26,12 +26,14 @@ const shareCopy = {
     closed: 'Connection closed.',
     offline: 'Could not reach Homedroid to finish pairing. Try a new invitation.',
     protocol: 'The transfer was interrupted. Reconnect to try again.',
-    sendTitle: 'Send files', receiveTitle: 'Incoming file', choose: 'Choose files', send: 'Send',
+    sendTitle: 'Send files', receiveTitle: 'Incoming transfer', choose: 'Choose files', send: 'Send',
+    batchName: '{count} files', selectionLimit: 'Choose up to {limit} files per transfer.',
     accept: 'Accept', decline: 'Decline', download: 'Download {name}',
     awaiting: 'Waiting for the other device to accept…', finishing: 'Waiting for the other device to finish saving…',
-    sent: 'Received by the other device.', declined: 'The other device declined this file.',
-    saved: 'File saved.', ready: 'File received and ready to download.', downloadFirst: 'Download the previous file before accepting this one.',
-    tooLarge: 'This browser can receive files up to {limit} each. Try a browser that can save directly to disk.',
+    sent: 'Received by the other device.', declined: 'The other device declined the transfer.',
+    saved: 'Transfer saved.', ready: 'Transfer received and ready to download.', clearDownloads: 'Clear downloads',
+    downloadFirst: 'Clear the previous downloads when you are done saving them.',
+    tooLarge: 'To receive more than {limit}, open Direct Share at a trusted HTTPS address in a browser with disk storage.',
     saveError: 'Could not open the destination file. Choose another location and try again.',
     progress: '{bytes} of {total} · {rate}/s',
   },
@@ -60,12 +62,14 @@ const shareCopy = {
     closed: 'Conexão encerrada.',
     offline: 'Não foi possível acessar o Homedroid para concluir o pareamento. Tente um novo convite.',
     protocol: 'A transferência foi interrompida. Reconecte para tentar novamente.',
-    sendTitle: 'Enviar arquivos', receiveTitle: 'Arquivo a receber', choose: 'Escolher arquivos', send: 'Enviar',
+    sendTitle: 'Enviar arquivos', receiveTitle: 'Transferência a receber', choose: 'Escolher arquivos', send: 'Enviar',
+    batchName: '{count} arquivos', selectionLimit: 'Escolha até {limit} arquivos por transferência.',
     accept: 'Aceitar', decline: 'Recusar', download: 'Baixar {name}',
     awaiting: 'Aguardando a confirmação do outro dispositivo…', finishing: 'Aguardando o outro dispositivo terminar de salvar…',
-    sent: 'Recebido pelo outro dispositivo.', declined: 'O outro dispositivo recusou este arquivo.',
-    saved: 'Arquivo salvo.', ready: 'Arquivo recebido e pronto para baixar.', downloadFirst: 'Baixe o arquivo anterior antes de aceitar este.',
-    tooLarge: 'Este navegador recebe arquivos de até {limit} cada. Experimente um navegador que possa salvar diretamente no disco.',
+    sent: 'Recebido pelo outro dispositivo.', declined: 'O outro dispositivo recusou a transferência.',
+    saved: 'Transferência salva.', ready: 'Transferência recebida e pronta para baixar.', clearDownloads: 'Limpar downloads',
+    downloadFirst: 'Limpe os downloads anteriores quando terminar de salvá-los.',
+    tooLarge: 'Para receber mais de {limit}, abra o compartilhamento direto em um endereço HTTPS confiável, em um navegador com armazenamento em disco.',
     saveError: 'Não foi possível abrir o arquivo de destino. Escolha outro local e tente novamente.',
     progress: '{bytes} de {total} · {rate}/s',
   },
@@ -94,12 +98,14 @@ const shareCopy = {
     closed: 'أُغلق الاتصال.',
     offline: 'تعذّر الوصول إلى Homedroid لإكمال الإقران. جرّب دعوة جديدة.',
     protocol: 'انقطع النقل. أعد الاتصال للمحاولة مجددًا.',
-    sendTitle: 'إرسال ملفات', receiveTitle: 'ملف وارد', choose: 'اختيار ملفات', send: 'إرسال',
+    sendTitle: 'إرسال ملفات', receiveTitle: 'نقل وارد', choose: 'اختيار ملفات', send: 'إرسال',
+    batchName: 'عدد الملفات: {count}', selectionLimit: 'اختر ما يصل إلى {limit} ملفًا لكل عملية نقل.',
     accept: 'قبول', decline: 'رفض', download: 'تنزيل {name}',
     awaiting: 'بانتظار قبول الجهاز الآخر…', finishing: 'بانتظار انتهاء الجهاز الآخر من الحفظ…',
-    sent: 'استلمه الجهاز الآخر.', declined: 'رفض الجهاز الآخر هذا الملف.',
-    saved: 'تم حفظ الملف.', ready: 'تم استلام الملف وهو جاهز للتنزيل.', downloadFirst: 'نزّل الملف السابق قبل قبول هذا الملف.',
-    tooLarge: 'هذا المتصفح يستقبل ملفات حتى {limit} لكل ملف. جرّب متصفحًا يستطيع الحفظ مباشرةً على القرص.',
+    sent: 'اكتمل الاستلام على الجهاز الآخر.', declined: 'رفض الجهاز الآخر عملية النقل.',
+    saved: 'تم الحفظ.', ready: 'المحتوى المستلَم جاهز للتنزيل.', clearDownloads: 'مسح قائمة التنزيلات',
+    downloadFirst: 'امسح قائمة التنزيلات السابقة بعد الانتهاء من الحفظ.',
+    tooLarge: 'لاستقبال أكثر من {limit}، افتح المشاركة المباشرة عبر عنوان HTTPS موثوق في متصفح يتيح التخزين على القرص.',
     saveError: 'تعذّر فتح الملف الوجهة. اختر موقعًا آخر وحاول مجددًا.',
     progress: '{bytes} من {total} · {rate}/ث',
   },
@@ -111,6 +117,7 @@ const queueBytes = 2 * 1024 * 1024;
 const creditStep = 1024 * 1024;
 const creditWindow = 4 * creditStep;
 const memoryLimit = 128 * 1024 * 1024;
+const maxFiles = 32;
 const invitationPattern = /^#join=([a-f0-9]{32})\.([a-f0-9]{64})$/;
 
 function safeFileName(name) {
@@ -119,7 +126,7 @@ function safeFileName(name) {
 }
 
 function validFileOffer(message) {
-  return typeof message.name === 'string' && message.name.length > 0 && message.name.length <= 240 &&
+  return message && typeof message.name === 'string' && message.name.length > 0 && message.name.length <= 240 &&
     Number.isSafeInteger(message.size) && message.size >= 0;
 }
 
@@ -129,6 +136,105 @@ function memorySink() {
     write: part => parts.push(part),
     finish: () => new Blob(parts, {type: 'application/octet-stream'}),
     abort: () => { parts.length = 0; },
+  };
+}
+
+// Open and commit one destination at a time. Parts of an empty file never reach write().
+function batchSink(entries, open, remove = async () => {}) {
+  const files = [];
+  let writer;
+  async function advance(index) {
+    while (files.length < index) {
+      writer ||= await open(files.length);
+      files.push(await writer.finish());
+      writer = null;
+    }
+  }
+  return {
+    async write(part, index) {
+      await advance(index);
+      writer ||= await open(index);
+      await writer.write(part);
+    },
+    async finish() {
+      await advance(entries.length);
+      return {files, remove};
+    },
+    async abort() {
+      try { await writer?.abort(); } finally { await remove(); }
+    },
+  };
+}
+
+// Older Safari versions provide a disk writer through a worker's synchronous access handle.
+async function workerWriter(directory, name) {
+  const worker = new Worker('/share/app.js');
+  let pending;
+  const call = (type, fields = {}, transfer = []) => new Promise((resolve, reject) => {
+    pending = {resolve, reject};
+    worker.postMessage({type, ...fields}, transfer);
+  });
+  worker.onmessage = ({data}) => data ? pending.reject(new Error(data)) : pending.resolve();
+  worker.onerror = () => pending.reject(new Error('Storage worker failed'));
+  try { await call('open', {directory, name}); }
+  catch (e) { worker.terminate(); throw e; }
+  return {
+    write: data => call('write', {data}, [data]),
+    async close() { try { await call('close'); } finally { worker.terminate(); } },
+    abort: () => worker.terminate(),
+  };
+}
+
+async function diskSink(entries) {
+  const root = await navigator.storage.getDirectory();
+  const area = await root.getDirectoryHandle('homedroid-direct-share', {create: true});
+  const now = Date.now();
+  for await (const name of area.keys()) {
+    if (/^\d+-/.test(name) && now - Number(name.split('-')[0]) > 7 * 24 * 3600_000) {
+      await area.removeEntry(name, {recursive: true}).catch(() => {});
+    }
+  }
+  const dirName = `${now}-${crypto.randomUUID()}`;
+  const directory = await area.getDirectoryHandle(dirName, {create: true});
+  const remove = () => area.removeEntry(dirName, {recursive: true}).catch(() => {});
+  return batchSink(entries, async index => {
+    const name = String(index);
+    const handle = await directory.getFileHandle(name, {create: true});
+    const writer = handle.createWritable
+      ? await handle.createWritable()
+      : await workerWriter(dirName, name);
+    return {
+      write: data => writer.write(data),
+      async finish() {
+        await writer.close();
+        return handle.getFile();
+      },
+      abort: () => writer.abort(),
+    };
+  }, remove);
+}
+
+function storageWorker() {
+  let handle;
+  let offset = 0;
+  self.onmessage = async ({data: {type, directory, name, data}}) => {
+    try {
+      if (type === 'open') {
+        const root = await navigator.storage.getDirectory();
+        const area = await root.getDirectoryHandle('homedroid-direct-share');
+        const dir = await area.getDirectoryHandle(directory);
+        const file = await dir.getFileHandle(name);
+        handle = await file.createSyncAccessHandle();
+      } else if (type === 'write') {
+        const written = handle.write(data, {at: offset});
+        if (written !== data.byteLength) throw new Error('Incomplete disk write');
+        offset += written;
+      } else if (type === 'close') {
+        await handle.flush();
+        await handle.close();
+      }
+      self.postMessage(null);
+    } catch (e) { self.postMessage(e.name || 'StorageError'); }
   };
 }
 
@@ -177,11 +283,19 @@ class FilePipe {
   async receive(data) {
     const incoming = this.incoming;
     if (data instanceof ArrayBuffer) {
-      if (!incoming?.sink || !data.byteLength || data.byteLength > chunkBytes || incoming.bytes + data.byteLength > incoming.size ||
-          incoming.bytes + data.byteLength > incoming.credit + creditWindow) throw new Error('Invalid file data');
-      await incoming.sink.write(data);
+      const bytes = data.byteLength;
+      if (!incoming?.sink || !bytes || bytes > chunkBytes ||
+          incoming.bytes + bytes > incoming.credit + creditWindow) throw new Error('Invalid file data');
+      while (incoming.entries[incoming.index]?.size === incoming.entryBytes) {
+        incoming.index++;
+        incoming.entryBytes = 0;
+      }
+      const entry = incoming.entries[incoming.index];
+      if (!entry || incoming.entryBytes + bytes > entry.size) throw new Error('Invalid file data');
+      await incoming.sink.write(data, incoming.index);
       if (this.closed) return;
-      incoming.bytes += data.byteLength;
+      incoming.bytes += bytes;
+      incoming.entryBytes += bytes;
       if (incoming.bytes - incoming.credit >= creditStep) {
         incoming.credit = incoming.bytes;
         this.control('flow', incoming, {bytes: incoming.credit});
@@ -189,12 +303,19 @@ class FilePipe {
       this.notify('progress');
       return;
     }
-    if (typeof data !== 'string' || data.length > 2048) throw new Error('Invalid file control');
+    if (typeof data !== 'string' || data.length > 64 * 1024) throw new Error('Invalid file control');
     const message = JSON.parse(data);
     const outgoing = this.outgoing;
-    if (message?.type === 'file' && !incoming && message.id === this.lastIncomingId + 1 && validFileOffer(message)) {
+    if (['file', 'batch'].includes(message?.type) && !incoming && message.id === this.lastIncomingId + 1) {
+      const offered = message.type === 'file' ? [message] : message.entries;
+      if (!Array.isArray(offered) || !offered.length || offered.length > maxFiles || !offered.every(validFileOffer)) {
+        throw new Error('Invalid file offer');
+      }
+      const entries = offered.map(({name, size}) => ({name: safeFileName(name), size}));
+      const size = entries.reduce((total, entry) => total + entry.size, 0);
+      if (!Number.isSafeInteger(size)) throw new Error('Invalid transfer size');
       this.lastIncomingId = message.id;
-      this.incoming = {id: message.id, name: safeFileName(message.name), size: message.size, bytes: 0, credit: 0};
+      this.incoming = {id: message.id, entries, name: entries[0].name, size, bytes: 0, credit: 0, index: 0, entryBytes: 0};
       this.notify('offer', this.incoming);
     } else if (message?.type === 'done' && incoming?.sink && message.id === incoming.id && incoming.bytes === incoming.size) {
       const blob = await incoming.sink.finish();
@@ -233,12 +354,17 @@ class FilePipe {
     throw new Error('Unexpected file reply');
   }
 
-  send(source) {
+  send(selected) {
     if (this.closed || this.outgoing) return Promise.resolve('protocol');
-    const file = this.outgoing = {id: ++this.nextId, source, name: safeFileName(source.name), size: source.size, bytes: 0, credit: 0, state: 'awaiting'};
+    const sources = Array.isArray(selected) ? selected : [selected];
+    const entries = sources.map(source => ({name: safeFileName(source.name), size: source.size}));
+    const size = entries.reduce((total, entry) => total + entry.size, 0);
+    if (!entries.length || entries.length > maxFiles || !Number.isSafeInteger(size)) return Promise.resolve('protocol');
+    const file = this.outgoing = {id: ++this.nextId, sources, entries, name: entries[0].name, size, bytes: 0, credit: 0, state: 'awaiting'};
     const done = new Promise(resolve => { file.resolve = resolve; });
     try {
-      this.control('file', file, {name: file.name, size: file.size});
+      if (entries.length === 1) this.control('file', file, entries[0]);
+      else this.control('batch', file, {entries});
       this.notify('progress');
     } catch (e) {
       this.close('protocol');
@@ -247,19 +373,24 @@ class FilePipe {
   }
 
   async pump(file) {
-    while (!this.closed && file.bytes < file.size) {
-      const end = Math.min(file.bytes + this.chunkSize, file.size);
-      if (this.channel.bufferedAmount > queueBytes || end > file.credit + creditWindow) {
-        await new Promise(resolve => { this.wake = resolve; });
-        this.wake = null;
-        continue;
+    for (const source of file.sources) {
+      let offset = 0;
+      while (!this.closed && offset < source.size) {
+        const end = Math.min(offset + this.chunkSize, source.size);
+        const bytes = end - offset;
+        if (this.channel.bufferedAmount > queueBytes || file.bytes + bytes > file.credit + creditWindow) {
+          await new Promise(resolve => { this.wake = resolve; });
+          this.wake = null;
+          continue;
+        }
+        const data = await source.slice(offset, end).arrayBuffer();
+        if (this.closed) return;
+        if (data.byteLength !== bytes) throw new Error('File changed during transfer');
+        this.channel.send(data);
+        offset = end;
+        file.bytes += bytes;
+        this.notify('progress');
       }
-      const data = await file.source.slice(file.bytes, end).arrayBuffer();
-      if (this.closed) return;
-      if (data.byteLength !== end - file.bytes) throw new Error('File changed during transfer');
-      this.channel.send(data);
-      file.bytes = end;
-      this.notify('progress');
     }
     if (this.closed) return;
     file.state = 'finishing';
@@ -347,8 +478,8 @@ function directShare() {
     text('status', key ? copy(key) : '');
     byId('status').classList.toggle('error', error);
   };
-  const announce = (key, error = false) => {
-    text('note', key ? copy(key) : '');
+  const announce = (key, error = false, values) => {
+    text('note', key ? copy(key, values) : '');
     byId('note').classList.toggle('sr-only', !error);
     byId('note').classList.toggle('error', error);
   };
@@ -385,16 +516,22 @@ function directShare() {
   let session;
   let saveInProgress = false;
   let sendInProgress = false;
-  let previousDownload;
+  let downloads;
   let scheduled = false;
   let outSummary;
   let inSummary;
+  const savePicker = window.showSaveFilePicker;
+  const diskAvailable = Boolean(navigator.storage?.getDirectory);
+  // A directory picker is optional. Saving a batch to private storage avoids overwriting
+  // existing user files or prompting for an individual destination for each file.
+  const canSave = file => diskAvailable || (file.entries.length === 1 && savePicker) || file.size <= memoryLimit;
+  const transferName = file => file.entries.length === 1 ? file.name : copy('batchName', {count: file.entries.length});
 
   const setMeter = (barId, detailId, file, state) => {
     const bar = byId(barId);
     bar.max = Math.max(1, file.size);
     bar.value = file.size ? file.bytes : Number(state === 'sent' || state === 'ready' || state === 'saved');
-    bar.setAttribute('aria-label', file.name);
+    bar.setAttribute('aria-label', transferName(file));
     const rate = file.start ? file.bytes / Math.max(.1, (performance.now() - file.start) / 1000) : 0;
     text(detailId, state ? copy(state) : copy('progress', {bytes: formatBytes(file.bytes), total: formatBytes(file.size), rate: formatBytes(rate)}));
   };
@@ -409,28 +546,30 @@ function directShare() {
     });
     const incoming = pipe?.incoming;
     const outgoing = pipe?.outgoing;
-    show('transfers', Boolean(pipe || previousDownload));
+    show('transfers', Boolean(pipe || downloads));
     show('sendPanel', Boolean(pipe));
-    show('incoming', Boolean(incoming || inSummary && (pipe || previousDownload)));
+    show('incoming', Boolean(incoming || inSummary && (pipe || downloads)));
     show('outgoing', Boolean(outgoing || outSummary));
-    show('downloadBlock', Boolean(previousDownload));
+    show('downloadBlock', Boolean(downloads));
     byId('files').disabled = sendInProgress;
-    byId('send').disabled = sendInProgress || !byId('files').files.length;
+    const selectedCount = byId('files').files.length;
+    byId('send').disabled = sendInProgress || !selectedCount || selectedCount > maxFiles;
     if (outgoing || outSummary) {
       const file = outgoing || outSummary.file;
-      text('outName', file.name);
+      text('outName', transferName(file));
       setMeter('outProgress', 'outDetail', file, outgoing ? (outgoing.state === 'sending' ? null : outgoing.state) : outSummary.state);
     }
     if (incoming || inSummary) {
       const file = incoming || inSummary.file;
-      text('inName', file.name);
+      text('inName', transferName(file));
       const offered = incoming && !incoming.sink;
       show('inProgress', !offered);
       show('respond', Boolean(offered));
-      const tooLarge = !window.showSaveFilePicker && file.size > memoryLimit;
-      byId('accept').disabled = saveInProgress || Boolean(previousDownload) || tooLarge;
+      show('inFiles', Boolean(offered && file.entries.length > 1));
+      const tooLarge = !canSave(file);
+      byId('accept').disabled = saveInProgress || Boolean(downloads) || tooLarge;
       byId('decline').disabled = saveInProgress;
-      if (offered) text('inDetail', tooLarge ? copy('tooLarge', {limit: formatBytes(memoryLimit)}) : previousDownload ? copy('downloadFirst') : formatBytes(file.size));
+      if (offered) text('inDetail', tooLarge ? copy('tooLarge', {limit: formatBytes(memoryLimit)}) : downloads ? copy('downloadFirst') : formatBytes(file.size));
       else setMeter('inProgress', 'inDetail', file, incoming ? null : inSummary.state);
     }
   }
@@ -478,17 +617,31 @@ function directShare() {
       const open = () => {
         if (session !== current) return;
         try {
-          current.pipe = new FilePipe(channel, peer.sctp?.maxMessageSize, (event, file, blob) => {
+          current.pipe = new FilePipe(channel, peer.sctp?.maxMessageSize, (event, file, result) => {
             if (session !== current) return;
             if (event === 'closed') return stop(file);
-            if (event === 'offer') inSummary = null;
+            if (event === 'offer') {
+              inSummary = null;
+              byId('inFiles').replaceChildren(...file.entries.map(entry => {
+                const item = document.createElement('li');
+                item.textContent = `${entry.name} · ${formatBytes(entry.size)}`;
+                return item;
+              }));
+            }
             if (event === 'received') {
-              inSummary = {file, state: blob ? 'ready' : 'saved'};
-              if (blob) {
-                previousDownload = URL.createObjectURL(blob);
-                byId('download').href = previousDownload;
-                byId('download').download = file.name;
-                text('download', copy('download', {name: file.name}));
+              inSummary = {file, state: result ? 'ready' : 'saved'};
+              if (result) {
+                const urls = result.files.map(blob => URL.createObjectURL(blob));
+                downloads = {urls, remove: result.remove};
+                byId('downloadList').replaceChildren(...urls.map((url, index) => {
+                  const name = file.entries[index].name;
+                  const link = document.createElement('a');
+                  link.className = 'button primary';
+                  link.href = url;
+                  link.download = name;
+                  link.textContent = copy('download', {name});
+                  return link;
+                }));
               }
               announce(inSummary.state);
             }
@@ -650,20 +803,24 @@ function directShare() {
     try { await navigator.clipboard.writeText(field.value); status('copied'); }
     catch (e) { field.focus(); field.select(); status('copyManually'); }
   };
-  byId('files').onchange = redraw;
+  byId('files').onchange = () => {
+    announce(byId('files').files.length > maxFiles ? 'selectionLimit' : undefined, true, {limit: maxFiles});
+    redraw();
+  };
   byId('send').onclick = async () => {
     const pipe = session?.pipe;
     if (!pipe || sendInProgress) return;
     const files = Array.from(byId('files').files);
+    if (!files.length || files.length > maxFiles) return;
     sendInProgress = true;
     announce();
     try {
-      for (const source of files) {
-        const result = await pipe.send(source);
-        if (session?.pipe !== pipe) return;
-        outSummary = {file: {name: safeFileName(source.name), size: source.size, bytes: result === 'sent' ? source.size : 0}, state: result};
-        announce(result);
-      }
+      const done = pipe.send(files);
+      const transfer = pipe.outgoing;
+      const result = await done;
+      if (session?.pipe !== pipe || !transfer) return;
+      outSummary = {file: {entries: transfer.entries, name: transfer.name, size: transfer.size, bytes: transfer.bytes}, state: result};
+      announce(result);
       byId('files').value = '';
     } finally {
       sendInProgress = false;
@@ -673,19 +830,20 @@ function directShare() {
   byId('accept').onclick = async () => {
     const pipe = session?.pipe;
     const file = pipe?.incoming;
-    if (!file || saveInProgress || previousDownload) return;
+    if (!file || file.sink || saveInProgress || downloads || !canSave(file)) return;
     saveInProgress = true;
     announce();
     redraw();
     try {
       let sink;
-      if (window.showSaveFilePicker) {
+      if (savePicker && file.entries.length === 1) {
         const handle = await window.showSaveFilePicker({suggestedName: file.name});
         const writer = await handle.createWritable();
         sink = {write: data => writer.write(data), finish: () => writer.close(), abort: () => writer.abort()};
+      } else if (file.size > memoryLimit) {
+        sink = await diskSink(file.entries);
       } else {
-        if (file.size > memoryLimit) return;
-        sink = memorySink();
+        sink = batchSink(file.entries, memorySink);
       }
       if (!pipe.accept(file, sink)) await sink.abort();
     } catch (e) {
@@ -696,17 +854,16 @@ function directShare() {
     }
   };
   byId('decline').onclick = () => session?.pipe?.decline(session.pipe.incoming);
-  byId('download').onclick = () => {
-    const url = previousDownload;
-    setTimeout(() => {
-      if (url !== previousDownload) return;
-      URL.revokeObjectURL(url);
-      previousDownload = null;
-      byId('download').removeAttribute('href');
-      inSummary = null;
-      redraw();
-    }, 1000);
-  };
+  function clearDownloads() {
+    if (!downloads) return;
+    downloads.urls.forEach(url => URL.revokeObjectURL(url));
+    downloads.remove();
+    downloads = null;
+    byId('downloadList').replaceChildren();
+    inSummary = null;
+    redraw();
+  }
+  byId('clearDownloads').onclick = clearDownloads;
   const startLobby = () => {
     lobbyStopped = false;
     if (!useLobby || lobbyDenied) return;
@@ -715,6 +872,7 @@ function directShare() {
     refreshLobby();
   };
   window.addEventListener('pagehide', () => {
+    clearDownloads();
     lobbyStopped = true;
     clearTimeout(lobbyTimer);
     stop('closed');
@@ -727,3 +885,4 @@ function directShare() {
 }
 
 if (typeof document !== 'undefined') directShare();
+else if (typeof self !== 'undefined') storageWorker();

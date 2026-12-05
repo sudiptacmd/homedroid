@@ -9,6 +9,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
+import org.json.JSONObject
 import java.io.File
 import java.util.Locale
 
@@ -216,11 +217,7 @@ class SettingsActivity : MobileActivity() {
         tailscale.set(cfg.tailscaleEnabled, animate = false)
         val rep = WifiRepeater.get(this).json()
         repeater.set(cfg.repeaterEnabled, animate = false)
-        repeater.row.setSupporting(when (rep.getString("state")) {
-            "running" -> getString(R.string.settings_repeater_on, rep.getJSONObject("network").getString("name"), rep.getJSONObject("clients").getInt("count"))
-            "off" -> getString(R.string.settings_repeater_off_body)
-            else -> rep.getString("message").ifEmpty { getString(R.string.settings_starting) }
-        })
+        repeater.row.setSupporting(repeaterStatus(rep))
         repeaterInfo.setVisible(cfg.repeaterEnabled)
         tunnel.setValue(if (cfg.tunnelToken.isNotEmpty()) getString(R.string.settings_tunnel_connected) else getString(R.string.settings_tunnel_off))
         dns.setValue(cfg.appsDns.ifEmpty { getString(R.string.settings_automatic) })
@@ -285,9 +282,21 @@ class SettingsActivity : MobileActivity() {
         applyRepeater(on)
     }
 
+    private fun repeaterStatus(rep: JSONObject): String = when (rep.getString("state")) {
+        "running" -> getString(R.string.settings_repeater_on, rep.getJSONObject("network").getString("name"), rep.getJSONObject("clients").getInt("count"))
+        "off" -> getString(if (cfg.repeaterEnabled) R.string.settings_repeater_on_snackbar else R.string.settings_repeater_off_body)
+        "waiting" -> getString(R.string.settings_repeater_on_snackbar)
+        "unsupported" -> getString(R.string.settings_repeater_unsupported)
+        "needs_permission" -> getString(R.string.settings_repeater_permission)
+        "starting" -> getString(R.string.settings_repeater_creating)
+        "error" -> getString(R.string.settings_repeater_error)
+        else -> getString(R.string.settings_starting)
+    }
+
     private fun applyRepeater(on: Boolean) {
-        val problem = WifiRepeater.get(this).setEnabled(on)
-        if (problem != null) design.snackbar(problem)
+        val repeater = WifiRepeater.get(this)
+        val problem = repeater.setEnabled(on)
+        if (problem != null) design.snackbar(repeaterStatus(repeater.json()))
         else if (on) design.snackbar(if (ServerService.active) getString(R.string.settings_repeater_creating) else getString(R.string.settings_repeater_on_snackbar))
         ui.postDelayed({ bind() }, 1500)
         bind()

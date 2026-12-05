@@ -5,7 +5,7 @@
     "description": "Stream your movies, shows and music to any device. Uses the phone's hardware video encoder.",
     "port": 8096,
     "size": "≈ 420 MB",
-    "install": "apk add --no-cache jellyfin jellyfin-web\n# Hardware encoding: Jellyfin's V4L2 option is routed to Android's MediaCodec by the\n# ffmpeg shim. Only on first install, so a user's own choice is kept.\nmkdir -p /var/lib/jellyfin/config\n[ -e /var/lib/jellyfin/config/encoding.xml ] || cat > /var/lib/jellyfin/config/encoding.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<EncodingOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <HardwareAccelerationType>v4l2m2m</HardwareAccelerationType>\n  <EnableHardwareEncoding>true</EnableHardwareEncoding>\n</EncodingOptions>\nXML\n# Torrent downloads show up in Jellyfin: a \"Downloads\" library (mixed movies and shows,\n# watched for new files) once Jellyfin and a torrent client are installed. Only once, so a user who\n# removes the library in Jellyfin keeps it removed.\nif [ -x /usr/bin/jellyfin ] && { [ -x /usr/bin/qbittorrent-nox ] || [ -x /usr/bin/aria2c ]; } && [ ! -e /var/lib/jellyfin/.downloads-library ]; then\n  mkdir -p /media/Downloads /var/lib/jellyfin/root/default/Downloads\n  cd /var/lib/jellyfin/root/default/Downloads\n  printf /media/Downloads > Downloads.mblink\n  cat > options.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LibraryOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <Enabled>true</Enabled>\n  <EnablePhotos>true</EnablePhotos>\n  <EnableRealtimeMonitor>true</EnableRealtimeMonitor>\n  <EnableLUFSScan>false</EnableLUFSScan>\n  <EnableChapterImageExtraction>false</EnableChapterImageExtraction>\n  <ExtractChapterImagesDuringLibraryScan>false</ExtractChapterImagesDuringLibraryScan>\n  <EnableTrickplayImageExtraction>false</EnableTrickplayImageExtraction>\n  <ExtractTrickplayImagesDuringLibraryScan>false</ExtractTrickplayImagesDuringLibraryScan>\n  <PathInfos>\n    <MediaPathInfo>\n      <Path>/media/Downloads</Path>\n    </MediaPathInfo>\n  </PathInfos>\n  <SaveLocalMetadata>false</SaveLocalMetadata>\n  <EnableAutomaticSeriesGrouping>true</EnableAutomaticSeriesGrouping>\n  <EnableEmbeddedTitles>false</EnableEmbeddedTitles>\n  <EnableEmbeddedExtrasTitles>false</EnableEmbeddedExtrasTitles>\n  <EnableEmbeddedEpisodeInfos>false</EnableEmbeddedEpisodeInfos>\n  <AutomaticRefreshIntervalDays>0</AutomaticRefreshIntervalDays>\n  <SeasonZeroDisplayName>Specials</SeasonZeroDisplayName>\n  <DisabledLocalMetadataReaders />\n  <DisabledSubtitleFetchers />\n  <SubtitleFetcherOrder />\n  <DisabledMediaSegmentProviders />\n  <MediaSegmentProviderOrder />\n  <SkipSubtitlesIfEmbeddedSubtitlesPresent>false</SkipSubtitlesIfEmbeddedSubtitlesPresent>\n  <SkipSubtitlesIfAudioTrackMatches>true</SkipSubtitlesIfAudioTrackMatches>\n  <RequirePerfectSubtitleMatch>true</RequirePerfectSubtitleMatch>\n  <SaveSubtitlesWithMedia>true</SaveSubtitlesWithMedia>\n  <DisabledLyricFetchers />\n  <LyricFetcherOrder />\n  <CustomTagDelimiters>\n    <string>/</string>\n    <string>|</string>\n    <string>;</string>\n    <string>\\</string>\n  </CustomTagDelimiters>\n  <DelimiterWhitelist />\n  <AutomaticallyAddToCollection>false</AutomaticallyAddToCollection>\n  <AllowEmbeddedSubtitles>AllowAll</AllowEmbeddedSubtitles>\n  <TypeOptions />\n</LibraryOptions>\nXML\n  touch /var/lib/jellyfin/.downloads-library\nfi\n# Movies and Shows libraries when Radarr or Sonarr is installed (see media-stack).\n[ ! -x /usr/local/lib/homedroid/media-stack ] || /usr/local/lib/homedroid/media-stack libraries",
+    "install": "apk add --no-cache jellyfin jellyfin-web fontconfig font-dejavu harfbuzz\n# SkiaSharp.HarfBuzz looks for this filename. Keep the native library if Alpine ships one.\nhb=/usr/lib/jellyfin/libHarfBuzzSharp.so\n[ -e \"$hb\" ] || ln -sfn /usr/lib/libharfbuzz.so.0 \"$hb\"\nfc-cache -f\n# Hardware encoding: Jellyfin's V4L2 option is routed to Android's MediaCodec by the\n# ffmpeg shim. Only on first install, so a user's own choice is kept.\nmkdir -p /var/lib/jellyfin/config\n[ -e /var/lib/jellyfin/config/encoding.xml ] || cat > /var/lib/jellyfin/config/encoding.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<EncodingOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <HardwareAccelerationType>v4l2m2m</HardwareAccelerationType>\n  <EnableHardwareEncoding>true</EnableHardwareEncoding>\n</EncodingOptions>\nXML\n# Torrent downloads show up in Jellyfin: a \"Downloads\" library (mixed movies and shows,\n# watched for new files) once Jellyfin and a torrent client are installed. Only once, so a user who\n# removes the library in Jellyfin keeps it removed.\nif [ -x /usr/bin/jellyfin ] && { [ -x /usr/bin/qbittorrent-nox ] || [ -x /usr/bin/aria2c ]; } && [ ! -e /var/lib/jellyfin/.downloads-library ]; then\n  mkdir -p /media/Downloads /var/lib/jellyfin/root/default/Downloads\n  cd /var/lib/jellyfin/root/default/Downloads\n  printf /media/Downloads > Downloads.mblink\n  cat > options.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LibraryOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <Enabled>true</Enabled>\n  <EnablePhotos>true</EnablePhotos>\n  <EnableRealtimeMonitor>true</EnableRealtimeMonitor>\n  <EnableLUFSScan>false</EnableLUFSScan>\n  <EnableChapterImageExtraction>false</EnableChapterImageExtraction>\n  <ExtractChapterImagesDuringLibraryScan>false</ExtractChapterImagesDuringLibraryScan>\n  <EnableTrickplayImageExtraction>false</EnableTrickplayImageExtraction>\n  <ExtractTrickplayImagesDuringLibraryScan>false</ExtractTrickplayImagesDuringLibraryScan>\n  <PathInfos>\n    <MediaPathInfo>\n      <Path>/media/Downloads</Path>\n    </MediaPathInfo>\n  </PathInfos>\n  <SaveLocalMetadata>false</SaveLocalMetadata>\n  <EnableAutomaticSeriesGrouping>true</EnableAutomaticSeriesGrouping>\n  <EnableEmbeddedTitles>false</EnableEmbeddedTitles>\n  <EnableEmbeddedExtrasTitles>false</EnableEmbeddedExtrasTitles>\n  <EnableEmbeddedEpisodeInfos>false</EnableEmbeddedEpisodeInfos>\n  <AutomaticRefreshIntervalDays>0</AutomaticRefreshIntervalDays>\n  <SeasonZeroDisplayName>Specials</SeasonZeroDisplayName>\n  <DisabledLocalMetadataReaders />\n  <DisabledSubtitleFetchers />\n  <SubtitleFetcherOrder />\n  <DisabledMediaSegmentProviders />\n  <MediaSegmentProviderOrder />\n  <SkipSubtitlesIfEmbeddedSubtitlesPresent>false</SkipSubtitlesIfEmbeddedSubtitlesPresent>\n  <SkipSubtitlesIfAudioTrackMatches>true</SkipSubtitlesIfAudioTrackMatches>\n  <RequirePerfectSubtitleMatch>true</RequirePerfectSubtitleMatch>\n  <SaveSubtitlesWithMedia>true</SaveSubtitlesWithMedia>\n  <DisabledLyricFetchers />\n  <LyricFetcherOrder />\n  <CustomTagDelimiters>\n    <string>/</string>\n    <string>|</string>\n    <string>;</string>\n    <string>\\</string>\n  </CustomTagDelimiters>\n  <DelimiterWhitelist />\n  <AutomaticallyAddToCollection>false</AutomaticallyAddToCollection>\n  <AllowEmbeddedSubtitles>AllowAll</AllowEmbeddedSubtitles>\n  <TypeOptions />\n</LibraryOptions>\nXML\n  touch /var/lib/jellyfin/.downloads-library\nfi\n# Movies and Shows libraries when Radarr or Sonarr is installed (see media-stack).\n[ ! -x /usr/local/lib/homedroid/media-stack ] || /usr/local/lib/homedroid/media-stack libraries",
     "uninstall": "apk del jellyfin jellyfin-web",
     "data": [
       "/var/lib/jellyfin",
@@ -36,7 +36,10 @@
       "packages": [
         "jellyfin",
         "jellyfin-web",
-        "jellyfin-ffmpeg"
+        "jellyfin-ffmpeg",
+        "fontconfig",
+        "font-dejavu",
+        "harfbuzz"
       ]
     }
   },
@@ -138,6 +141,10 @@
       "kind": "stamp",
       "file": "/opt/Prowlarr/.homedroid-build",
       "source": "media-stack"
+    },
+    "connection": {
+      "username": "homedroid",
+      "passwordFile": "/var/lib/prowlarr/.homedroid-password"
     }
   },
   {
@@ -174,6 +181,10 @@
       "kind": "stamp",
       "file": "/opt/Radarr/.homedroid-build",
       "source": "media-stack"
+    },
+    "connection": {
+      "username": "homedroid",
+      "passwordFile": "/var/lib/radarr/.homedroid-password"
     }
   },
   {
@@ -214,6 +225,10 @@
       "kind": "stamp",
       "file": "/opt/Sonarr/.homedroid-build",
       "source": "media-stack"
+    },
+    "connection": {
+      "username": "homedroid",
+      "passwordFile": "/var/lib/sonarr/.homedroid-password"
     }
   },
   {
@@ -531,6 +546,79 @@
         "vaultwarden",
         "vaultwarden-web-vault"
       ]
+    }
+  },
+  {
+    "id": "minecraft",
+    "name": "Minecraft (Paper)",
+    "description": "Host a Minecraft Java Edition 1.21.4 server with Paper. Review the Minecraft EULA, set eula=true in the Minecraft folder under Files, and join the phone on port 25565.",
+    "port": 25565,
+    "openable": false,
+    "size": "≈ 350 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "# Keep the pinned jar and world on separate paths.\napk add --no-cache openjdk21-jre-headless ca-certificates\nVER=1.21.4-232\nSUM=5ee4f542f628a14c644410b08c94ea42e772ef4d29fe92973636b6813d4eaffc\ndir=/opt/homedroid-paper\nmkdir -p \"$dir\" /srv/minecraft\nif [ ! -f /srv/minecraft/eula.txt ]; then\n  printf '%s\\n' '# https://aka.ms/MinecraftEULA' 'eula=false' > /srv/minecraft/eula.txt\nfi\nif [ \"$(cat \"$dir/.version\" 2>/dev/null)\" != \"$VER\" ] || [ ! -s \"$dir/paper.jar\" ]; then\n  tmp=$(mktemp -d \"$dir/.download.XXXXXX\")\n  trap 'rm -rf \"$tmp\"' EXIT\n  url=\"https://fill-data.papermc.io/v1/objects/$SUM/paper-$VER.jar\"\n  wget -q -O \"$tmp/paper.jar\" \"$url\"\n  printf '%s  %s\\n' \"$SUM\" \"$tmp/paper.jar\" | sha256sum -c -\n  mv \"$tmp/paper.jar\" \"$dir/paper.jar\"\n  printf '%s' \"$VER\" > \"$dir/.version.new\"\n  rm -rf \"$tmp\"\n  trap - EXIT\n  mv \"$dir/.version.new\" \"$dir/.version\"\nfi",
+    "uninstall": "rm -f /opt/homedroid-paper/paper.jar /opt/homedroid-paper/.version",
+    "data": [],
+    "run": [
+      "/bin/sh",
+      "-ec",
+      "cd /srv/minecraft\n[ -f eula.txt ] || printf '%s\\n' '# https://aka.ms/MinecraftEULA' 'eula=false' > eula.txt\ngrep -q '^eula=true$' eula.txt || { echo 'Review https://aka.ms/MinecraftEULA and set eula=true in the Minecraft folder.'; exit 1; }\n[ -f server.properties ] || printf '%s\\n' 'online-mode=true' 'enable-rcon=false' 'max-players=5' 'view-distance=6' 'simulation-distance=4' > server.properties\nexec java -XX:-UseContainerSupport -XX:-UsePerfData -Xms256M -Xmx1G -jar /opt/homedroid-paper/paper.jar --nogui"
+    ],
+    "env": {},
+    "storage": {
+      "path": "/srv/minecraft",
+      "label": "Minecraft"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/opt/homedroid-paper/.version",
+      "target": "1.21.4-232"
+    }
+  },
+  {
+    "id": "filex",
+    "name": "filex",
+    "description": "File manager and sharing in your browser. Share files and folders with links (PIN, expiry, download limit) and file requests, give people their own accounts with per-folder access, and mount the same files over WebDAV at /dav/Files/. Trash, version history and full-text search included.",
+    "port": 5212,
+    "size": "≈ 230 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "# filex's static Linux builds from GitHub, pinned and checked against their SHA-256 (Alpine\n# has no filex package). It is one Go binary with SQLite built in, so nothing else is needed.\nVER=0.64.0\napk add --no-cache ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=linux_arm64; SUM=da61ce910466637312d2192b9edd7dbf45385425d235ccf93ee26cc450cb86eb ;;\n  x86_64)  T=linux_x86_64; SUM=146589896b4196462fc6e7f33ef931db22151062aaa46447107c834ff9cda81b ;;\n  *) echo \"filex has no build for this CPU\"; exit 1 ;;\nesac\nmkdir -p /var/lib/filex /srv/filex /usr/local/bin /usr/local/share\nchmod 700 /var/lib/filex\nif [ ! -s /var/lib/filex/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#password}\" -eq 32 ]\n   printf '%s\\n' \"$password\" > /var/lib/filex/.homedroid-password.new\n   mv /var/lib/filex/.homedroid-password.new /var/lib/filex/.homedroid-password)\nfi\nif [ \"$(cat /usr/local/share/filex.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/BRF-Tech/filex/releases/download/v$VER/filex_${VER}_$T.tar.gz\"\n  rm -rf /tmp/filex-dl\n  mkdir -p /tmp/filex-dl /usr/local/bin /usr/local/share\n  cd /tmp/filex-dl\n  wget -q -O filex.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  filex.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf filex.tgz filex || { echo \"Could not unpack $URL\"; exit 1; }\n  chmod 755 filex\n  mv filex /usr/local/bin/filex.new\n  mv /usr/local/bin/filex.new /usr/local/bin/filex\n  cd /\n  rm -rf /tmp/filex-dl\n  printf '%s' \"$VER\" > /usr/local/share/filex.version.new\n  mv /usr/local/share/filex.version.new /usr/local/share/filex.version\nfi",
+    "uninstall": "rm -f /usr/local/bin/filex /usr/local/share/filex.version",
+    "data": [
+      "/var/lib/filex"
+    ],
+    "run": [
+      "/bin/sh",
+      "-ec",
+      "FILEX_ADMIN_PASSWORD=$(cat /var/lib/filex/.homedroid-password); [ -n \"$FILEX_ADMIN_PASSWORD\" ]; export FILEX_ADMIN_PASSWORD; exec /usr/local/bin/filex serve"
+    ],
+    "env": {
+      "FILEX_DATA_DIR": "/var/lib/filex",
+      "FILEX_LISTEN": "0.0.0.0:5212",
+      "FILEX_DEFAULT_STORAGE_DRIVER": "local",
+      "FILEX_DEFAULT_STORAGE_PATH": "/srv/filex",
+      "FILEX_DEFAULT_STORAGE_NAME": "Files",
+      "FILEX_UPDATE_CHECK": "0",
+      "FILEX_ADMIN_EMAIL": "admin@local"
+    },
+    "storage": {
+      "path": "/srv/filex",
+      "label": "filex"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/filex.version",
+      "target": "0.64.0"
+    },
+    "connection": {
+      "username": "admin",
+      "passwordFile": "/var/lib/filex/.homedroid-password"
     }
   }
 ]
