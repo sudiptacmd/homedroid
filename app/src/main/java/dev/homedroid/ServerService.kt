@@ -238,8 +238,7 @@ class ServerService : Service() {
                 apps.imageDir(app, key).takeIf { it.isDirectory }?.let(alpine::prepareRootfs)
             }
         }
-        if (alpine.installed) paths.writeShellRc(alpine.shellCommand(), alpine.shellPrefix())
-        else paths.writeShellRc(null, null)
+        alpine.refreshShellRc()
         val cfg = Config(this)
         val next = Supervisor(paths, Services.enabled(this, paths, cfg))
         if (stopping) return
