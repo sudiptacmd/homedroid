@@ -50,10 +50,8 @@ class AppsTest {
         assertEquals(listOf("/var/lib/filex"), filex.data)
         assertEquals("/var/lib/filex", filex.env["FILEX_DATA_DIR"])
         assertEquals("/srv/filex", filex.env["FILEX_DEFAULT_STORAGE_PATH"])
-        // The banner line of filex's first start, and the line the launcher prints from
-        // .first-run.txt on every later start.
-        assertEquals("aB3_x+9!", filex.noticePattern!!.find("    Password:  aB3_x+9!")!!.groupValues[1])
-        assertEquals("aB3_x+9!", filex.noticePattern!!.find("filex login: admin / aB3_x+9!")!!.groupValues[1])
+        assertEquals("admin", filex.connection?.username)
+        assertNull(filex.noticePattern)
 
         assertEquals("oci", byId.getValue("seerr").update.kind)
         assertEquals("oci", byId.getValue("immich").update.kind)

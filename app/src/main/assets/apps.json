@@ -543,15 +543,15 @@
       "arm64",
       "amd64"
     ],
-    "install": "# filex's static Linux builds from GitHub, pinned and checked against their SHA-256 (Alpine\n# has no filex package). It is one Go binary with SQLite built in, so nothing else is needed.\nVER=0.64.0\napk add --no-cache ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=linux_arm64; SUM=da61ce910466637312d2192b9edd7dbf45385425d235ccf93ee26cc450cb86eb ;;\n  x86_64)  T=linux_x86_64; SUM=146589896b4196462fc6e7f33ef931db22151062aaa46447107c834ff9cda81b ;;\n  *) echo \"filex has no build for this CPU\"; exit 1 ;;\nesac\nif [ \"$(cat /usr/local/share/filex.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/BRF-Tech/filex/releases/download/v$VER/filex_${VER}_$T.tar.gz\"\n  rm -rf /tmp/filex-dl\n  mkdir -p /tmp/filex-dl /usr/local/bin /usr/local/share\n  cd /tmp/filex-dl\n  wget -q -O filex.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  filex.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf filex.tgz filex || { echo \"Could not unpack $URL\"; exit 1; }\n  chmod 755 filex\n  mv filex /usr/local/bin/filex.new\n  mv /usr/local/bin/filex.new /usr/local/bin/filex\n  printf '%s' \"$VER\" > /usr/local/share/filex.version\n  cd /\n  rm -rf /tmp/filex-dl\nfi\n# Settings, the database and the first administrator's password stay in /var/lib/filex,\n# readable by the app only. The first start creates that administrator (see \"run\").\nmkdir -p /var/lib/filex /srv/filex\nchmod 700 /var/lib/filex",
+    "install": "# filex's static Linux builds from GitHub, pinned and checked against their SHA-256 (Alpine\n# has no filex package). It is one Go binary with SQLite built in, so nothing else is needed.\nVER=0.64.0\napk add --no-cache ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=linux_arm64; SUM=da61ce910466637312d2192b9edd7dbf45385425d235ccf93ee26cc450cb86eb ;;\n  x86_64)  T=linux_x86_64; SUM=146589896b4196462fc6e7f33ef931db22151062aaa46447107c834ff9cda81b ;;\n  *) echo \"filex has no build for this CPU\"; exit 1 ;;\nesac\nmkdir -p /var/lib/filex /srv/filex /usr/local/bin /usr/local/share\nchmod 700 /var/lib/filex\nif [ ! -s /var/lib/filex/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#password}\" -eq 32 ]\n   printf '%s\\n' \"$password\" > /var/lib/filex/.homedroid-password.new\n   mv /var/lib/filex/.homedroid-password.new /var/lib/filex/.homedroid-password)\nfi\nif [ \"$(cat /usr/local/share/filex.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/BRF-Tech/filex/releases/download/v$VER/filex_${VER}_$T.tar.gz\"\n  rm -rf /tmp/filex-dl\n  mkdir -p /tmp/filex-dl /usr/local/bin /usr/local/share\n  cd /tmp/filex-dl\n  wget -q -O filex.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  filex.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf filex.tgz filex || { echo \"Could not unpack $URL\"; exit 1; }\n  chmod 755 filex\n  mv filex /usr/local/bin/filex.new\n  mv /usr/local/bin/filex.new /usr/local/bin/filex\n  cd /\n  rm -rf /tmp/filex-dl\n  printf '%s' \"$VER\" > /usr/local/share/filex.version.new\n  mv /usr/local/share/filex.version.new /usr/local/share/filex.version\nfi",
     "uninstall": "rm -f /usr/local/bin/filex /usr/local/share/filex.version",
     "data": [
       "/var/lib/filex"
     ],
     "run": [
       "/bin/sh",
-      "-c",
-      "f=/var/lib/filex/.first-run.txt; [ -e $f ] && echo \"filex login: admin / $(sed -n 's/^Password: //p' $f)\"; exec /usr/local/bin/filex serve"
+      "-ec",
+      "FILEX_ADMIN_PASSWORD=$(cat /var/lib/filex/.homedroid-password); [ -n \"$FILEX_ADMIN_PASSWORD\" ]; export FILEX_ADMIN_PASSWORD; exec /usr/local/bin/filex serve"
     ],
     "env": {
       "FILEX_DATA_DIR": "/var/lib/filex",
@@ -559,20 +559,21 @@
       "FILEX_DEFAULT_STORAGE_DRIVER": "local",
       "FILEX_DEFAULT_STORAGE_PATH": "/srv/filex",
       "FILEX_DEFAULT_STORAGE_NAME": "Files",
-      "FILEX_UPDATE_CHECK": "0"
+      "FILEX_UPDATE_CHECK": "0",
+      "FILEX_ADMIN_EMAIL": "admin@local"
     },
     "storage": {
       "path": "/srv/filex",
-      "label": "Files"
-    },
-    "notice": {
-      "pattern": "(?:filex login: admin / |^ +Password: +)(\\S+)",
-      "text": "Web UI login: admin / $1 · change the password under the avatar menu → Account; WebDAV at /dav/Files/"
+      "label": "filex"
     },
     "update": {
       "kind": "stamp",
       "file": "/usr/local/share/filex.version",
       "target": "0.64.0"
+    },
+    "connection": {
+      "username": "admin",
+      "passwordFile": "/var/lib/filex/.homedroid-password"
     }
   }
 ]
