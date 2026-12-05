@@ -2,6 +2,7 @@ package dev.homedroid
 
 import android.content.Context
 import android.net.TrafficStats
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 import android.system.Os
@@ -91,7 +92,8 @@ object Metrics {
         })
     }
 
-    private fun thermalStatus(ctx: Context) = when (ctx.getSystemService(PowerManager::class.java).currentThermalStatus) {
+    // The thermal status API arrived in Android 10; Android 9 reports "unknown".
+    private fun thermalStatus(ctx: Context) = if (Build.VERSION.SDK_INT < 29) "unknown" else when (ctx.getSystemService(PowerManager::class.java).currentThermalStatus) {
         PowerManager.THERMAL_STATUS_NONE -> "normal"
         PowerManager.THERMAL_STATUS_LIGHT -> "warm"
         PowerManager.THERMAL_STATUS_MODERATE -> "hot"

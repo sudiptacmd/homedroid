@@ -55,9 +55,9 @@ foreach ($src in $sources) {
         }
         foreach ($abi in $Abis) {
             $triple = switch ($abi) {
-                'arm64-v8a' { $env:GOARCH='arm64'; 'aarch64-linux-android29' }
-                'armeabi-v7a' { $env:GOARCH='arm'; $env:GOARM='7'; 'armv7a-linux-androideabi29' }
-                'x86_64' { $env:GOARCH='amd64'; 'x86_64-linux-android29' }
+                'arm64-v8a' { $env:GOARCH='arm64'; 'aarch64-linux-android28' }
+                'armeabi-v7a' { $env:GOARCH='arm'; $env:GOARM='7'; 'armv7a-linux-androideabi28' }
+                'x86_64' { $env:GOARCH='amd64'; 'x86_64-linux-android28' }
                 default { throw "Unsupported ABI: $abi" }
             }
             $env:GOOS='android'; $env:CGO_ENABLED='1'
