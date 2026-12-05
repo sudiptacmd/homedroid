@@ -160,6 +160,9 @@ object AppUpdatesCore {
             )
         }
         if (instPrimary != null) {
+            // A catalog update can add a dependency before a new package version is published.
+            // Keep the manual update available until the complete package set is installed.
+            if (!installed.keys.containsAll(packages)) return UpdateInfo(STATUS_UNKNOWN, instPrimary, checkedAt = nowSec)
             return UpdateInfo(STATUS_CURRENT, instPrimary, instPrimary, checkedAt = nowSec)
         }
         return UpdateInfo(STATUS_UNKNOWN, checkedAt = nowSec)

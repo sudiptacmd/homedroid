@@ -159,6 +159,7 @@ use a trusted network or an encrypted tunnel.
 | Syncthing | Peer-to-peer folder sync with your computers and phones, no cloud account | UI 8384, sync 22000, discovery 21027 |
 | Vaultwarden | Self-hosted Bitwarden password manager ([guide](docs/guides/vaultwarden.md)) | 8000 |
 | filex | File sharing with links, file requests and accounts; WebDAV at `/dav/Files/` | 5212 |
+| Minecraft (Paper) | Minecraft Java Edition server on 64-bit phones | TCP 25565 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -200,6 +201,7 @@ each module card, and the phone app on each app.
 | Syncthing | 40–150 MB | medium | Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while. |
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |
 | filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
+| Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is limited to 1 GB by default. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -235,14 +237,18 @@ Use Ctrl/Cmd+K to jump between pages.
 
 Open **Files & Data → Direct Share** or go straight to `http://<phone-ip>:8800/share/` on each
 device. The page lists other browsers that have it open on the same LAN. Choose a device, choose
-your files, and let the recipient accept them. The LAN device list needs no dashboard password.
+up to 32 files, and let the recipient accept the batch once. The LAN device list needs no
+dashboard password.
 
 The phone exchanges connection setup messages. WebRTC sends file data directly between the
 browsers on an encrypted, reliable channel. On a plain HTTP address, the browser cannot verify
 the sharing page or the other device’s identity. Use HTTP on a network you trust. You can also
-open the page over a trusted HTTPS reverse proxy to protect the page and pairing messages.
-Browsers with a native save picker can stream files to disk. Other browsers can receive up to
-128 MiB per file as a download.
+open the page over a trusted HTTPS reverse proxy or the dashboard's private Tailscale HTTPS
+address. For large transfers on iPhone or iPad, open that HTTPS address in Safari on both devices
+and keep the pages open. Safari receives to temporary browser storage, then offers a download
+for each file. Save your files before clearing the downloads. Safari's storage quota and the
+space available on the device determine the maximum size. Browsers without disk storage can
+receive up to 128 MiB per transfer.
 
 <p>
   <img src="docs/screenshots/dashboard-overview-light.png" width="440" alt="Homedroid web dashboard with top bar layout and light theme">
@@ -352,6 +358,14 @@ opened filex at, and links filex sends by email point at `localhost`. The same f
 over WebDAV at `/dav/Files/` (rclone, Cyberduck, or a computer's file manager). Its **Files**
 folder can be moved to an SD card or USB drive. WebDAV sends the password with every request,
 so use it on a trusted network or through an encrypted tunnel.
+## Minecraft Java Edition
+
+Install **Minecraft (Paper)** on a 64-bit phone for a Java Edition 1.21.4 server. Read
+[Minecraft’s EULA](https://aka.ms/MinecraftEULA), download `eula.txt` from the **Minecraft**
+folder under Files, change it to `eula=true` if you agree, and upload it back. Once the server
+starts, join the phone's address on TCP port 25565 from a Java Edition 1.21.4 client. Worlds
+and `server.properties` stay in that folder. The default Java heap is 1 GB and the server is
+configured for five players with online authentication.
 
 ## Jellyfin, Immich and home automation
 
@@ -536,7 +550,10 @@ PIN/biometric app lock protects the phone UI, and Android Keystore encrypts stor
 MCP has its own token and call audit log. Desktop command execution requires local opt-in.
 Pair only computers and cluster phones you trust. Other Android apps can reach localhost;
 qBittorrent’s localhost authentication exception exists for the `torrent` helper and for
-Radarr, Sonarr and Prowlarr. Those three ask for a login on the first visit: set it right away.
+Radarr, Sonarr and Prowlarr. Those three create an initial login only if Forms authentication is
+enabled and the app has no account. Open **Connection details** on the dashboard module card,
+then change the initial password in the app's settings after signing in. Existing logins stay
+in place.
 
 See the [0.8.5 security review](docs/SECURITY-REVIEW-0.8.5.md),
 [0.9.0 security review](docs/SECURITY-REVIEW-0.9.0.md), and [Desktop security notes](desktop/README.md#security-notes).

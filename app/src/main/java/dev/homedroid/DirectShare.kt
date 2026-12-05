@@ -41,7 +41,7 @@ class DirectShare(
         private val ACTIONS = setOf("create", "join", "signal", "poll", "leave") + DirectShareCore.LOBBY_ACTIONS
         private val NO_STORE = mapOf("Cache-Control" to "no-store", "Referrer-Policy" to "no-referrer")
         val PAGE_HEADERS = NO_STORE + mapOf(
-            "Content-Security-Policy" to "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            "Content-Security-Policy" to "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
             "X-Frame-Options" to "DENY",
         )
     }

@@ -76,8 +76,8 @@ install_app() {
     rm -rf "$tmp" "$R/opt/$name.old"
   fi
   mkdir -p "$R/var/lib/$app"
-  # First settings only on first install, so the user's own are kept. Logins use a form; the
-  # app asks for a username and password on the first visit. Updates come with Homedroid.
+  # First settings only on first install. Keep Forms active while the initial account is
+  # created through the app's API key. Updates come with Homedroid.
   if [ ! -s "$R/var/lib/$app/config.xml" ]; then
     # It holds the API key: readable by its owner only, and in place only once complete.
     ( umask 077; cat > "$R/var/lib/$app/config.xml.new" ) <<XML
@@ -161,6 +161,25 @@ call() { # app method path [json]
 }
 up() { installed "$1" && call "$1" GET /system/status >/dev/null 2>&1; }
 wait_up() { i=0; until up "$1"; do i=$((i + 1)); [ $i -gt 120 ] && return 1; sleep 5; done; }
+
+# Fresh installs and affected existing installs have Forms enabled but no user. Use the
+# authenticated host settings API while Forms remains enabled, preserving all other settings.
+initial_login() (
+  login="$R/var/lib/$1/.homedroid-password"
+  host=$(call "$1" GET /config/host/1 2>/dev/null) || return 1
+  printf '%s' "$host" | jq -e '.id == 1 and .username == "" and .authenticationMethod == "forms" and .authenticationRequired == "enabled"' >/dev/null || return 0
+  umask 077
+  if [ ! -s "$login" ]; then
+    password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+    [ "${#password}" -eq 32 ] || return 1
+    printf '%s\n' "$password" > "$login.new" && mv "$login.new" "$login" || return 1
+  fi
+  # Pass the credential over stdin so the curl command line and logs do not contain it.
+  printf '%s' "$host" | jq -ce --rawfile password "$login" '
+    .username = "homedroid" | .password = ($password | rtrimstr("\n")) | .passwordConfirmation = .password
+  ' | curl -fsS -m 30 -X PUT -H "X-Api-Key: $(key "$1")" -H 'Content-Type: application/json' \
+    --data-binary @- "http://127.0.0.1:$(port "$1")/api/$(api "$1")/config/host/1" >/dev/null 2>&1
+)
 flare_up() { curl -fsS -m 5 -o /dev/null "$FLARE/health" 2>/dev/null; } # the Cloudflare solver module, inside the app
 qbt_up() { [ -x "$R/usr/bin/qbittorrent-nox" ] && curl -fsS -m 5 -o /dev/null "$QBT/api/v2/app/version" 2>/dev/null; }
 aria2_secret() { sed -n 's/^rpc-secret=//p' "$R/var/lib/aria2/aria2.conf" 2>/dev/null; }
@@ -307,10 +326,13 @@ link_now() {
 run_app() {
   app=$1 name=$(title "$1")
   installed "$app" || { echo "$name is not installed"; exit 1; }
-  echo "Homedroid media stack: set your username and password on the first visit. Homedroid connects $name to the other media apps for you."
   # Connect once the app answers, then look again every few minutes: for apps installed or
   # started later, and to retry anything that failed. Done connections cost one status check.
-  ( wait_up "$app" && while :; do link; sleep 300; done ) &
+  ( wait_up "$app" && while :; do
+    initial_login "$app" || log "$name could not prepare its initial login; will retry"
+    link
+    sleep 300
+  done ) &
   # Prowlarr also looks for new indexers every few seconds; the check is two small requests.
   if [ "$app" = prowlarr ]; then ( wait_up "$app" && while :; do tag_pass; sleep 15; done ) & fi
   exec "$R/opt/$name/$name" -nobrowser -data="$R/var/lib/$app"
@@ -382,6 +404,7 @@ install) install_app "$2" ;;
 run) run_app "$2" ;;
 link) link ;;
 tag) tag_pass ;;
+initial-login) initial_login "$2" ;;
 libraries) jellyfin_libraries ;;
 seerr-link) seerr_link ;;
 keys) keys ;;
