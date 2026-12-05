@@ -8,13 +8,20 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(14, catalog.size)
+        assertEquals(15, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
         assertEquals(listOf("jellyfin", "jellyfin-web", "jellyfin-ffmpeg"), byId.getValue("jellyfin").update.packages)
         assertEquals("apk", byId.getValue("qbittorrent").update.kind)
         assertEquals("apk", byId.getValue("adguard").update.kind)
+
+        val mosquitto = byId.getValue("mosquitto")
+        assertEquals(18830, mosquitto.port)
+        assertFalse(mosquitto.openable)
+        assertEquals("apk", mosquitto.update.kind)
+        assertEquals(listOf("mosquitto", "mosquitto-clients"), mosquitto.update.packages)
+        assertEquals("homedroid", mosquitto.connection?.username)
 
         val syncthing = byId.getValue("syncthing")
         assertEquals("apk", syncthing.update.kind)

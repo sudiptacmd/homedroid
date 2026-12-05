@@ -36,7 +36,8 @@ object Storage {
     fun volumes(ctx: Context): List<Volume> {
         val sm = ctx.getSystemService(StorageManager::class.java)
         val appDirs = ctx.getExternalFilesDirs(null).filterNotNull()
-        val declared = sm.storageVolumes.mapNotNull { v ->
+        val systemVolumes = sm.storageVolumes
+        val declared = systemVolumes.mapNotNull { v ->
             if (!StorageCore.isUsableState(v.state)) return@mapNotNull null
             val root = when {
                 Build.VERSION.SDK_INT >= 30 -> v.directory
@@ -49,7 +50,10 @@ object Storage {
         }
         val scanned = try { StorageCore.scanStorage(File("/storage")) } catch (_: Exception) { emptyList() }
         val rawMounts = if (Build.VERSION.SDK_INT >= 30 && hasAccess(ctx)) {
-            StorageCore.scanMediaRw(File("/mnt/media_rw"))
+            val uuids = systemVolumes.filter { !it.isPrimary && it.isRemovable }.mapNotNull { it.uuid }
+            StorageCore.scanMediaRw(File("/mnt/media_rw"), uuids) {
+                runCatching { File("/proc/self/mountinfo").useLines { StorageCore.rawMountNames(it) } }.getOrDefault(emptyList())
+            }
         } else emptyList()
         return StorageCore.merge(declared, scanned, rawMounts).mapNotNull { c ->
             val appDir = appDirs.firstOrNull { it.path.startsWith(c.root.path + "/") }

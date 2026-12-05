@@ -3,6 +3,25 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 0.9.8.1 beta
+
+- **Direct Share:** browsers with the sharing page open can discover one another on the LAN
+  and transfer files without a dashboard login. Plain HTTP works on a trusted LAN, with
+  file data encrypted by WebRTC and a notice about device identity.
+
+See the [0.9.8.1 release notes](docs/releases/v0.9.8.1-beta.md).
+
+## 0.9.8 beta
+
+- **Direct Share:** pair browsers with a one-time invitation and send files over an encrypted,
+  direct WebRTC connection on the local network.
+- **Modules:** the dashboard displays bundled app logos. Eclipse Mosquitto is available with a
+  unique default password for MQTT clients. Requested in [#46](https://github.com/sudiptacmd/homedroid/issues/46).
+- **USB storage:** Files can probe known removable mount paths when Android prevents listing
+  `/mnt/media_rw`. This follows up on [#42](https://github.com/sudiptacmd/homedroid/issues/42).
+
+See the [0.9.8 release notes](docs/releases/v0.9.8-beta.md).
+
 ## 0.9.7 beta
 
 - **Apps and Modules:** Search by name or ID. The Android app library and web dashboard sort their

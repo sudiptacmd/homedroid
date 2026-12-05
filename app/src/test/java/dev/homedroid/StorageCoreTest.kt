@@ -105,4 +105,30 @@ class StorageCoreTest {
         assertEquals(listOf(missingRaw, visible, ntfs), merged.map { it.root })
         assertEquals("USB drive (Samsung HDD)", StorageCore.label(merged.first().description, merged.first().usb))
     }
+
+    @Test fun mountInfoOnlyNamesDirectRawStorageMounts() {
+        val lines = sequenceOf(
+            "24 19 8:1 / /mnt/media_rw/0032-C5D5 rw,nosuid - exfat /dev/block/vold/public:8,1 rw",
+            "25 19 8:2 / /mnt/media_rw/0123456789ABCDEF rw - ntfs /dev/block/vold/public:8,2 rw",
+            "26 24 8:3 / /mnt/media_rw/0032-C5D5/nested rw - exfat /dev/other rw",
+            "27 19 8:3 / /storage/EEEE-FFFF rw - fuse /dev/fuse rw",
+            "28 19 8:4 / /mnt/media_rw/0032-C5D5 rw - exfat /dev/duplicate rw",
+            "short line",
+        )
+        assertEquals(listOf("0032-C5D5", "0123456789ABCDEF"), StorageCore.rawMountNames(lines))
+    }
+
+    @Test fun rawMountScanProbesKnownVolumesWhenItCannotListTheParent() {
+        val raw = tmp.newFolder("media_rw")
+        val known = tmp.newFolder("media_rw", "0032-C5D5")
+        val fromMountInfo = tmp.newFolder("media_rw", "0123456789ABCDEF")
+        try {
+            assertTrue(raw.setReadable(false, false))
+            val names = listOf(known.name, "missing", "BBBB-0002", "../outside")
+            val discovered = StorageCore.scanMediaRw(raw, names) { listOf(fromMountInfo.name) }
+            assertEquals(listOf(known.canonicalFile, fromMountInfo.canonicalFile).sortedBy { it.name }, discovered)
+        } finally {
+            raw.setReadable(true, true)
+        }
+    }
 }

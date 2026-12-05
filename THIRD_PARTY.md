@@ -18,6 +18,30 @@ are the patch files in `native/patches/`.
 | xterm.js and its fit addon (web terminal, in `app/src/main/assets/vendor`) | 6.0.0 / 0.11.0 | MIT | https://github.com/xtermjs/xterm.js |
 | JetBrains Mono (bundled terminal font) | 2.304 | OFL-1.1 | https://github.com/JetBrains/JetBrainsMono |
 
+## Dashboard module artwork
+
+The marks in `app/src/main/assets/module-icons` identify the corresponding upstream projects.
+They belong to their respective owners. The SVG sources linked below were rasterized to PNG
+at their original aspect ratios for the dashboard. Their license texts are also bundled in
+[`module-icons/LICENSES.txt`](app/src/main/assets/module-icons/LICENSES.txt).
+
+| Local asset | Upstream artwork | Upstream license |
+|-------------|------------------|------------------|
+| adguard.png | [AdguardTeam/AdGuardHome/client_v2/public/assets/favicon.svg](https://github.com/AdguardTeam/AdGuardHome/blob/9b0e2cc755c3bcb9aa88a4ee2ee228bdb2407d49/client_v2/public/assets/favicon.svg) | GPL-3.0 |
+| homeassistant.png | [home-assistant/frontend/public/static/icons/favicon-192x192.png](https://github.com/home-assistant/frontend/blob/fb36af8945d972744bc14c6b3c16bcd2e4e81995/public/static/icons/favicon-192x192.png) | Apache-2.0 |
+| immich.png | [immich-app/immich/design/immich-logo.svg](https://github.com/immich-app/immich/blob/97d81caa805c5ef512d7a4b838cf9abee49b3f05/design/immich-logo.svg) | AGPL-3.0 |
+| jellyfin.png | [jellyfin/jellyfin-ux/branding/SVG/icon-transparent.svg](https://github.com/jellyfin/jellyfin-ux/blob/69a2b7b1237732a134dd501ff55b9404cf2d1601/branding/SVG/icon-transparent.svg) | CC BY-SA 4.0 |
+| mosquitto.png | [eclipse-mosquitto/mosquitto/logo/mosquitto-logo-only.svg](https://github.com/eclipse-mosquitto/mosquitto/blob/6e68a2bd405bd8c87313e865ada9c954ded7ca32/logo/mosquitto-logo-only.svg) | EPL-2.0 or BSD-3-Clause |
+| prowlarr.png | [Prowlarr/Prowlarr/Logo/64.png](https://github.com/Prowlarr/Prowlarr/blob/a5cc0a70c5560b4ff1b5c4857dcab765fb8b27c2/Logo/64.png) | GPL-3.0 |
+| qbittorrent.png | [qbittorrent/qBittorrent/dist/unix/menuicons/64x64/apps/qbittorrent.png](https://github.com/qbittorrent/qBittorrent/blob/7502f6cfa6d62579a8ec372d068bde0b947a28c8/dist/unix/menuicons/64x64/apps/qbittorrent.png) | GPL-3.0-or-later |
+| radarr.png | [Radarr/Radarr/Logo/64.png](https://github.com/Radarr/Radarr/blob/33b361f3b2dffe73535387a6798c43c20e48147e/Logo/64.png) | GPL-3.0 |
+| seerr.png | [seerr-team/seerr/public/os_icon.svg](https://github.com/seerr-team/seerr/blob/e460211e0f6e0bd43e2a5cd429d46267321a216f/public/os_icon.svg) | MIT |
+| sonarr.png | [Sonarr/Sonarr/Logo/64.png](https://github.com/Sonarr/Sonarr/blob/03f822c78293981e6e1459fbce59d11476b2107f/Logo/64.png) | GPL-3.0 |
+| stalwart.png | [stalwartlabs/webadmin/src/assets/favicon-32x32.png](https://github.com/stalwartlabs/webadmin/blob/200e34e2484d06ffc9f4a3e87a3804554f8f0024/src/assets/favicon-32x32.png) | AGPL-3.0-only |
+| syncthing.png | [syncthing/syncthing/assets/logo-64.png](https://github.com/syncthing/syncthing/blob/76540b6d21c800b81bfd464459ee464b986a3bf3/assets/logo-64.png) | MPL-2.0 |
+| tailscale.png | [tailscale/tailscale/client/web/src/assets/icons/tailscale-icon.svg](https://github.com/tailscale/tailscale/blob/82ba6c3623618654160b6bd5d1832e9e57fa8235/client/web/src/assets/icons/tailscale-icon.svg) | BSD-3-Clause |
+| vaultwarden.png | [dani-garcia/vaultwarden/resources/vaultwarden-icon.svg](https://github.com/dani-garcia/vaultwarden/blob/e8ad85f774ee5c89350f70ec7cd525f9b60b3da4/resources/vaultwarden-icon.svg) | AGPL-3.0 |
+
 ## Downloaded at run time
 
 These are not part of Homedroid. They are downloaded from their official sources when the

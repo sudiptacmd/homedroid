@@ -329,6 +329,9 @@
     <string name="settings_keys_saved">Chaves SSH salvas</string>
     <string name="apps_search">Buscar apps</string>
     <string name="apps_no_matches">Nenhum app encontrado</string>
+    <string name="apps_mosquitto_description">Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.</string>
+    <string name="apps_mosquitto_resource_note">O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.</string>
+    <string name="apps_connection_details">Porta %1$d\nUsuário %2$s\nSenha padrão %3$s</string>
     <string name="module_audiobookshelf_description">Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.</string>
     <string name="module_audiobookshelf_library">Biblioteca de audiolivros</string>
     <string name="module_audiobookshelf_resources">A reprodução direta usa pouca CPU. A análise da biblioteca e a conversão de áudio podem usar mais.</string>

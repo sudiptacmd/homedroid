@@ -73,6 +73,8 @@ class AppDef(
     /** Whether the app can be opened directly via http://<host>:<port>. */
     val openable: Boolean = true,
     val authSetup: AuthSetupSpec? = null,
+    /** Connection credentials for services without their own web UI. */
+    val connection: ModuleConnection? = null,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -166,6 +168,9 @@ class Apps(ctx: Context, private val paths: Paths) {
                     update = updateSpec(o.optJSONObject("update"), images),
                     openable = o.optBoolean("openable", true),
                     authSetup = authSetupSpec(o.optJSONObject("authSetup")),
+                    connection = o.optJSONObject("connection")?.let { connection ->
+                        ModuleConnection(connection.getString("username"), connection.getString("passwordFile"))
+                    },
                 )
             }
         }

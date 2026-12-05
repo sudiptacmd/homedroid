@@ -47,12 +47,20 @@ object StorageCore {
         storageDir.listFiles()?.filter { isVolumeDirName(it.name) && it.isDirectory && it.canRead() }
             ?.sortedBy { it.name } ?: emptyList()
 
-    /** Raw mount fallback for devices with no public alias. Only accept direct, traversable mounts. */
-    fun scanMediaRw(mediaRwDir: File): List<File> = try {
+    /** Extracts only direct raw-storage UUIDs from Linux /proc/self/mountinfo. */
+    fun rawMountNames(lines: Sequence<String>): List<String> = lines.mapNotNull { line ->
+        line.split(' ', limit = 6).getOrNull(4)?.takeIf { it.startsWith("/mnt/media_rw/") }
+            ?.removePrefix("/mnt/media_rw/")?.takeIf(::isVolumeDirName)
+    }.distinct().toList()
+
+    /** A known UUID can be probed even if the parent grants search but not directory listing. */
+    fun scanMediaRw(mediaRwDir: File, knownNames: List<String> = emptyList(), mountNames: () -> List<String> = { emptyList() }): List<File> = try {
         val parent = mediaRwDir.canonicalFile
-        scanStorage(parent).filter { dir ->
-            dir.canExecute() && try { dir.canonicalFile == dir } catch (_: IOException) { false }
-        }
+        val listed = parent.list()
+        (listed?.toList() ?: mountNames()).plus(knownNames).asSequence()
+            .filter(::isVolumeDirName).distinct().sorted().map { File(parent, it) }.filter { dir ->
+                dir.isDirectory && dir.canRead() && dir.canExecute() && try { dir.canonicalFile == dir } catch (_: IOException) { false }
+            }.toList()
     } catch (_: IOException) {
         emptyList()
     }

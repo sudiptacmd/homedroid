@@ -10,6 +10,7 @@ const net = require('node:net');
 const zlib = require('node:zlib');
 const F = require('./fixtures.cjs');
 const X = require('./extras.cjs');
+const S = require('./direct-share.cjs');
 const CSP = "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.wav': 'audio/wav', '.webm': 'video/webm'};
 const fail = (code, message) => { throw Object.assign(new Error(message), {code}); };
@@ -25,7 +26,7 @@ async function readBody(req) {
   const parts = []; let bytes = 0;
   for await (const part of req) { bytes += part.length; if (bytes > 32 * 1024 * 1024) fail(413, 'Mock uploads are limited to 32 MB'); parts.push(part); }
   const raw = Buffer.concat(parts);
-  if (!(req.headers['content-type'] || '').includes('application/json')) return {raw, body: {}};
+  if (!(req.headers['content-type'] || '').toLowerCase().includes('application/json')) return {raw, body: {}};
   try { return {raw, body: raw.length ? JSON.parse(raw) : {}}; } catch { fail(400, 'Invalid JSON'); }
 }
 function zip(entries) {
@@ -54,6 +55,7 @@ function download(req, res, url, name, data, type) {
 }
 function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} = {}) {
   const cluster = F.createCluster(), timers = new Set(), extras = X.createExtras();
+  const directShare = S.createDirectShare();
   const later = (fn, ms = delayMs) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
   const phones = () => [cluster.self, ...cluster.members];
   const phoneById = id => need(phones().find(p => p.id === id), 'No such phone');
@@ -372,10 +374,29 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
   }
   async function route(req, res) {
     const url = new URL(req.url, 'http://localhost'), method = req.method;
+    const shareAsset = S.ASSETS[url.pathname];
+    if (shareAsset && method === 'GET') {
+      const body = fs.readFileSync(path.join(F.ASSETS, shareAsset));
+      return send(res, body, 200, {...S.PAGE_HEADERS, 'Content-Type': MIME[path.extname(shareAsset)]});
+    }
+    if (url.pathname === S.API || url.pathname.startsWith(`${S.API}/`)) {
+      const action = url.pathname.slice(S.API.length + 1);
+      if (method !== 'POST' || !S.ACTIONS.has(action)) fail(404, 'No such share endpoint');
+      if (!S.browserAllowed(req.headers)) fail(403, 'Use the share page from its own address');
+      const length = +req.headers['content-length'];
+      if (url.search || !(length >= 2 && length <= 64 * 1024) || req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+        fail(400, 'Expected a small JSON share request');
+      }
+      if (action === 'create' && !authorized(req)) fail(401, 'Log in first');
+      const {body} = await readBody(req);
+      const scope = S.LOBBY_ACTIONS.has(action) && !req.headers['cf-connecting-ip'] ? req.headers.origin : null;
+      return send(res, directShare(action, body, scope), 200, S.NO_STORE);
+    }
     if (!url.pathname.startsWith('/api/')) {
       if (method !== 'GET') fail(404, 'Not found');
       const rel = ['/', '/index.html', '/dashboard.html'].includes(url.pathname) ? 'dashboard.html' : decodeURIComponent(url.pathname.slice(1));
-      if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
+      const moduleIcon = /^module-icons\/[a-z0-9-]+\.png$/.test(rel);
+      if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !moduleIcon && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
       const filename = path.join(F.ASSETS, rel); if (!fs.existsSync(filename)) fail(404, 'Not found');
       const stat = fs.statSync(filename), key = stat.mtimeMs + ':' + stat.size;
       let entry = assets.get(filename);
@@ -460,6 +481,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       }, lines);
       return send(res, {ok: true, ids: targets.map(a => a.def.id)});
     }
+    if (method === 'GET' && s[0] === 'modules' && s.length === 3 && s[2] === 'connection') {
+      const a = need(p.apps.find(a => a.def.id === s[1] && a.installed && a.def.connection), 'No module connection details');
+      return send(res, {port: a.def.port, username: a.def.connection.username, password: 'mock-default-password'});
+    }
     if (method === 'POST' && s[0] === 'modules' && s.length === 3) return send(res, moduleAction(p, s[1], s[2], b));
     if (s[0] === 'services' && s.length === 3 && s[1] === 'solver' && s[2] === 'logs' && method === 'GET') {
       return send(res, {name: 'solver', lines: p.solverEnabled ? ['04:12:01 Listening on 127.0.0.1:8191', '04:12:09 GET example.org (up to 60s)', '04:12:09   page: challenge', '04:12:13   page: clear', '04:12:13   page ready, 2 cookies (cf_clearance included)', '04:12:13 example.org: answered in 4120 ms'] : []});
@@ -534,7 +559,9 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
   function unknown(req, res) { log(`[dashboard-mock] Unhandled ${req.method} ${req.url}`); send(res, {error: 'No such mock endpoint'}, 404); }
   const server = http.createServer((req, res) => route(req, res).catch(e => {
     if (!e.code || typeof e.code !== 'number') log(e.stack);
-    if (!res.headersSent) send(res, {error: e.message || 'Mock server error'}, typeof e.code === 'number' ? e.code : 500); else res.end();
+    if (!res.headersSent) send(res, {error: e.message || 'Mock server error'}, typeof e.code === 'number' ? e.code : 500,
+      req.url.startsWith(S.API) ? S.NO_STORE : undefined);
+    else res.end();
   }));
   // Minimal RFC 6455 terminal simulation. No PTY or host shell is ever opened.
   server.on('upgrade', (req, socket, head) => {

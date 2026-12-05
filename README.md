@@ -13,7 +13,7 @@
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
-**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 0.9.7 beta](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.7-beta) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
+**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 0.9.8.1 beta](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8.1-beta) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 That phone in your drawer still has a CPU, a camera, Wi-Fi and storage. It can do more than
 hold a charge badly. **Homedroid turns an old Android phone into a self-hosted home server**:
@@ -29,6 +29,13 @@ deck and a wireless webcam through Homedroid Desktop. Free software, built by Su
 mock API data, not hardware benchmarks. Last updated: 4 December 2026.*
 
 ## What’s new
+
+**0.9.8.1 beta** adds a guest device list to Direct Share. Open the same LAN address in both
+browsers, choose a device, and send files directly. See the [release notes](docs/releases/v0.9.8.1-beta.md).
+
+**0.9.8 beta** adds Direct Share for encrypted browser-to-browser transfers, app logos on the
+dashboard’s Modules page, and an Eclipse Mosquitto module for MQTT. Files can also locate more
+USB mounts when Android limits directory listing. See the [release notes](docs/releases/v0.9.8-beta.md).
 
 **0.9.7 beta** adds search to the Android app library and dashboard Modules, corrects CPU
 temperature readings on phones with a battery charge gauge named `soc`, and discovers more USB
@@ -58,24 +65,24 @@ release.
 
 ## Download
 
-Homedroid is **0.9.7 beta**. Android 10+ is required. Use ARM64 for most modern phones;
+Homedroid is **0.9.8.1 beta**. Android 10+ is required. Use ARM64 for most modern phones;
 Immich and local llama.cpp need 64-bit. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
 | Phone | APK |
 |---|---|
-| Most phones, 64-bit ARM | [homedroid-0.9.7-beta-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.7-beta/homedroid-0.9.7-beta-arm64-v8a.apk) |
-| Older 32-bit ARM phones | [homedroid-0.9.7-beta-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.7-beta/homedroid-0.9.7-beta-armeabi-v7a.apk) |
-| x86_64 emulators / compatible Chromebooks | [homedroid-0.9.7-beta-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.7-beta/homedroid-0.9.7-beta-x86_64.apk) |
-| Not sure; larger download | [homedroid-0.9.7-beta-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.7-beta/homedroid-0.9.7-beta-universal.apk) |
+| Most phones, 64-bit ARM | [homedroid-0.9.8.1-beta-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-arm64-v8a.apk) |
+| Older 32-bit ARM phones | [homedroid-0.9.8.1-beta-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-armeabi-v7a.apk) |
+| x86_64 emulators / compatible Chromebooks | [homedroid-0.9.8.1-beta-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-x86_64.apk) |
+| Not sure; larger download | [homedroid-0.9.8.1-beta-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-universal.apk) |
 
 Open the APK on the phone and allow installation from your browser or file manager, or run:
 
 ```sh
-adb install homedroid-0.9.7-beta-arm64-v8a.apk
+adb install homedroid-0.9.8.1-beta-arm64-v8a.apk
 ```
 
-Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.7-beta/SHA256SUMS).
+Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/SHA256SUMS).
 Signed releases install over earlier signed releases and keep your apps and data.
 **Updating Homedroid:** dashboard → Settings → App updates. Android may ask for confirmation
 on the phone. **Updating installed server apps:** use their Update button in Apps or Modules.
@@ -88,10 +95,10 @@ it opens a local control page at `http://127.0.0.1:8891`.
 
 | Computer | 0.9.6 beta download |
 |---|---|
-| Linux x86_64 | [homedroid-desktop-v0.9.7-beta-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.7-beta/homedroid-desktop-v0.9.7-beta-linux-x86_64.tar.gz) |
-| Linux ARM64 | [homedroid-desktop-v0.9.7-beta-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.7-beta/homedroid-desktop-v0.9.7-beta-linux-aarch64.tar.gz) |
-| Windows x86_64 | [homedroid-desktop-v0.9.7-beta-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.7-beta/homedroid-desktop-v0.9.7-beta-windows-x86_64.zip) |
-| macOS Intel + Apple Silicon | [homedroid-desktop-v0.9.7-beta-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.7-beta/homedroid-desktop-v0.9.7-beta-macos-universal.tar.gz) |
+| Linux x86_64 | [homedroid-desktop-v0.9.8.1-beta-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-linux-x86_64.tar.gz) |
+| Linux ARM64 | [homedroid-desktop-v0.9.8.1-beta-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-linux-aarch64.tar.gz) |
+| Windows x86_64 | [homedroid-desktop-v0.9.8.1-beta-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-windows-x86_64.zip) |
+| macOS Intel + Apple Silicon | [homedroid-desktop-v0.9.8.1-beta-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-macos-universal.tar.gz) |
 
 [All releases](https://github.com/sudiptacmd/homedroid/releases) ·
 [Desktop setup and permissions](desktop/README.md) ·
@@ -144,6 +151,7 @@ use a trusted network or an encrypted tunnel.
 | IPCam | Live camera, photos, motion clips, microphone and spoken announcements | 8800 |
 | Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
 | AdGuard Home | DNS filtering, blocklists and query logs | UI 3000, DNS 1053 |
+| Eclipse Mosquitto | Password-protected MQTT broker for Home Assistant and other smart home devices | 18830 |
 | Network tools | Discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, speed tests | 8800 |
 | Wake on LAN | Magic packets for saved computers | 8800 |
 | Cluster | Paired phones, service management and file/app moves over mutual TLS | 8801 |
@@ -188,6 +196,7 @@ each module card, and the phone app on each app.
 | Home Assistant | 300–500 MB | medium | Depends on your integrations; low for most homes. |
 | Immich | 0.8–1.5 GB | high | Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off. |
 | AdGuard Home | 40–100 MB | low | Bigger blocklists use more memory. |
+| Eclipse Mosquitto | 5–15 MB (estimate) | low | Depends on connected devices and queued messages. |
 | Mail (Stalwart) | 80–200 MB | low | Spam checks add a little for each message. |
 | Syncthing | 40–150 MB | medium | Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while. |
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |
@@ -211,8 +220,9 @@ interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings and app-lock screens are
 also available in Brazilian Portuguese; choose **Settings → Language** to switch language or follow
-the phone. English is the source catalogue and fallback. The dashboard, widget-generated content,
-app library and in-app help remain English; widget labels and descriptions follow the app language.
+the phone. English is the source catalogue and fallback. Direct Share and module search follow
+the browser language in English and Brazilian Portuguese. The rest of the dashboard,
+widget-generated content, app library and in-app help remain English.
 The website homepage and FAQ have English and PT-BR routes with a
 visible language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
@@ -220,6 +230,19 @@ Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick
 sidebar, rail, top bar, split, focus or kiosk mode; choose a theme and arrange overview widgets.
 Use Ctrl/Cmd+K to jump between pages.
+
+### Direct Share
+
+Open **Files & Data → Direct Share** or go straight to `http://<phone-ip>:8800/share/` on each
+device. The page lists other browsers that have it open on the same LAN. Choose a device, choose
+your files, and let the recipient accept them. The LAN device list needs no dashboard password.
+
+The phone exchanges connection setup messages. WebRTC sends file data directly between the
+browsers on an encrypted, reliable channel. On a plain HTTP address, the browser cannot verify
+the sharing page or the other device’s identity. Use HTTP on a network you trust. You can also
+open the page over a trusted HTTPS reverse proxy to protect the page and pairing messages.
+Browsers with a native save picker can stream files to disk. Other browsers can receive up to
+128 MiB per file as a download.
 
 <p>
   <img src="docs/screenshots/dashboard-overview-light.png" width="440" alt="Homedroid web dashboard with top bar layout and light theme">
@@ -347,6 +370,12 @@ Immich backs up photos and videos, with machine learning (faces and smart search
 Home Assistant supports network and cloud integrations; the Linux app cannot access USB
 Zigbee/Z-Wave radios or Bluetooth. IPCam offers live view, captures and motion-triggered clips.
 Camera/microphone access must be enabled from the phone, including again after a reboot.
+
+Install **Eclipse Mosquitto** from Modules for smart home messaging. Open **Connection details**
+on its card or **Manage** in the phone app to get the username and generated password. In Home
+Assistant's MQTT integration or another MQTT client, use the phone's LAN or Tailscale address and
+port `18830`. The broker requires authentication and keeps retained messages across restarts.
+The default MQTT listener uses plain TCP, so use it on your trusted LAN or encrypted tailnet.
 
 ### Indexers behind a Cloudflare check
 
@@ -528,7 +557,7 @@ adb install app/build/outputs/apk/release/app-arm64-v8a-release.apk
 On Windows, `tools/dev.ps1` selects already-installed project-local tools. Native build scripts accept ABI
 arguments, for example `native/build-ffmpeg.sh arm64-v8a`. To sign with your own key, copy
 `keystore.properties.example` to `keystore.properties`; otherwise local builds use the debug
-key and cannot update an official signed release. CI tags such as `v0.9.7-beta` publish signed
+key and cannot update an official signed release. CI tags such as `v0.9.8.1-beta` publish signed
 APKs and runtime archives; the Desktop workflow publishes the companion archives.
 
 **Releasing:** download links must never point at files that don't exist yet, so the docs move
