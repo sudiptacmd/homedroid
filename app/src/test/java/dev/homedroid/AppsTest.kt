@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(15, catalog.size)
+        assertEquals(16, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -49,6 +49,17 @@ class AppsTest {
         assertEquals("stamp", stalwart.kind)
         assertEquals("/usr/local/share/stalwart.version", stalwart.file)
         assertFalse(stalwart.target.isNullOrEmpty())
+
+        val filex = byId.getValue("filex")
+        assertEquals("stamp", filex.update.kind)
+        assertEquals("/usr/local/share/filex.version", filex.update.file)
+        assertEquals(listOf("arm64", "amd64"), filex.arches)
+        assertEquals("/srv/filex", filex.storagePath)
+        assertEquals(listOf("/var/lib/filex"), filex.data)
+        assertEquals("/var/lib/filex", filex.env["FILEX_DATA_DIR"])
+        assertEquals("/srv/filex", filex.env["FILEX_DEFAULT_STORAGE_PATH"])
+        assertEquals("admin", filex.connection?.username)
+        assertNull(filex.noticePattern)
 
         assertEquals("oci", byId.getValue("seerr").update.kind)
         assertEquals("oci", byId.getValue("immich").update.kind)

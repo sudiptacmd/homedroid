@@ -154,6 +154,7 @@ class AppsActivity : MobileActivity() {
 
         val description = when (app.id) {
             "mosquitto" -> getString(R.string.apps_mosquitto_description)
+            "filex" -> getString(R.string.apps_filex_description)
             "minecraft" -> getString(R.string.apps_minecraft_description, app.update.target.orEmpty().substringBeforeLast('-'))
             else -> app.description.substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }
@@ -409,6 +410,7 @@ class AppsActivity : MobileActivity() {
             s.body.addView(design.text(resources.summary, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
             val note = when (app.id) {
                 "mosquitto" -> getString(R.string.apps_mosquitto_resource_note)
+                "filex" -> getString(R.string.apps_filex_resource_note)
                 "minecraft" -> getString(R.string.apps_minecraft_resource_note)
                 else -> resources.note
             }

@@ -6,6 +6,7 @@ What changed in each Homedroid release, newest first. Each release also has full
 ## 0.9.8.2 beta
 
 - Direct Share sends a batch with one acceptance and can receive large files in Safari over HTTPS.
+- Support Android 9 and add filex for share links, file requests and WebDAV.
 - Add a Minecraft Java Edition 1.21.4 server with Paper for 64-bit phones.
 - Repair Jellyfin artwork dependencies and first login for Radarr, Sonarr and Prowlarr.
 - Keep Android responsive during server shutdown and restore Windows 10 Desktop startup.

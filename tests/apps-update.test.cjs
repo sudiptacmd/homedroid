@@ -56,6 +56,16 @@ test('stamp apps match their single source of truth', () => {
         assert.equal(app.update.target, `${ver}/${cli}`, 'stalwart update.target must match VER/CLI_VER in install script');
         assert.ok(app.install.includes(app.update.file), 'stalwart install script must write update.file');
       }
+      if (app.id === 'filex') {
+        const ver = /^VER=(\S+)$/m.exec(app.install)?.[1];
+        assert.equal(app.update.target, ver, 'filex update.target must match VER in install script');
+        assert.ok(app.install.includes(app.update.file), 'filex install script must write update.file');
+        assert.ok(app.arches?.length, 'filex lists the CPUs it has builds for');
+        for (const a of app.arches) {
+          const line = new RegExp(`^\\s+${archMap[a]}\\)\\s.*\\bSUM=([0-9a-f]{64})\\b`, 'm');
+          assert.ok(line.test(app.install), `filex install script pins a SHA-256 for ${a}`);
+        }
+      }
     }
   }
 });

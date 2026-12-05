@@ -334,4 +334,6 @@
     <string name="apps_minecraft_description">Hospede um servidor de Minecraft Java Edition %1$s com Paper. Leia o EULA do Minecraft e defina eula=true na pasta Minecraft em Arquivos.</string>
     <string name="apps_minecraft_resource_note">A geração do mundo aumenta o uso da CPU. Por padrão, o heap do Java é limitado a 1 GB.</string>
     <string name="apps_connection_details">Porta %1$d\nUsuário %2$s\nSenha padrão %3$s</string>
+    <string name="apps_filex_description">Compartilhe arquivos por links e solicitações, gerencie contas com acesso por pasta e use WebDAV.</string>
+    <string name="apps_filex_resource_note">A indexação e a criação de miniaturas aumentam o uso da CPU após envios grandes.</string>
 </resources>
