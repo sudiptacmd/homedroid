@@ -44,6 +44,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - camera: memory 50–120 MB, CPU medium. Only while streaming or recording. Uses more battery and warms the phone.
 - ai: memory model size + 0.3–1 GB, CPU high. Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB.
 - wol: memory under 1 MB, CPU low. Runs only while sending a wake-up packet.
+- battery: memory under 1 MB, CPU low. Checks the battery once a minute and sends one request when the plug has to switch.
 - repeater: memory 10–30 MB, CPU medium. Grows with the traffic of the devices on its network.
 - network: memory about 5 MB, CPU low. Scans and speed tests run only when you start them.
 - jellyfin: memory 200–450 MB, CPU high. Light when your devices play files as they are. Converting video decodes it in software and can use every core.

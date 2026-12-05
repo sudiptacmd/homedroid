@@ -1182,6 +1182,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
         <a title="All cameras" href="#cameras" data-tab="cameras" data-wall-nav class="hidden"><svg class="i"><use href="#i-eye"/></svg><span class="nav-label">All cameras</span></a>
         <a title="Cluster" href="#cluster" data-tab="cluster"><svg class="i"><use href="#i-cluster"/></svg><span class="nav-label">Cluster</span><span class="count hidden" data-pairdot title="A phone asks to join"></span></a>
         <a title="Desktop & MacroPads" href="#desktop" data-tab="desktop"><svg class="i"><use href="#i-desktop"/></svg><span class="nav-label">Desktop &amp; MacroPads</span></a>
+        <a title="Battery guard" href="#battery" data-tab="battery"><svg class="i"><use href="#i-battery"/></svg><span class="nav-label">Battery guard</span></a>
       </div></div>
       <div class="ng" data-group="intelligence"><div class="nav-group" id="ng-intelligence">Intelligence</div><div class="ng-items" role="group" aria-labelledby="ng-intelligence">
         <a title="AI" href="#ai" data-tab="ai"><svg class="i"><use href="#i-sparkle"/></svg><span class="nav-label">AI</span></a>
@@ -1650,6 +1651,12 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       <div class="stack"><div id="rpHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
         <div class="rpgrid"><div class="stack"><div id="rpNet"></div><div id="rpProxy"></div></div><div class="stack"><div id="rpQr"></div><div id="rpClients"></div></div></div>
         <div id="rpHow"></div><div id="rpLimits"></div></div>
+    </section>
+
+    <section data-view="battery" class="hidden">
+      <div class="page-head"><div class="grow"><h1>Battery guard</h1><div class="sub">For a phone that stays plugged in: a smart plug switches the charger so the battery stays between two levels instead of sitting at 100%.</div></div></div>
+      <div class="stack"><div id="bgHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
+        <div id="bgPlug"></div><div id="bgHow"></div></div>
     </section>
   </main>
 
@@ -2420,6 +2427,7 @@ function modCard(x) {
       ${x.id === 'camera' && x.enabled ? `<a class="btn sm" href="#camera">${icon('camera')}Open IPCam</a>` : ''}
       ${x.id === 'ai' && x.enabled ? `<a class="btn sm" href="#ai">${icon('sparkle')}Open AI</a>` : ''}
       ${x.id === 'wol' && x.enabled ? `<a class="btn sm" href="#wol">${icon('power')}Open</a>` : ''}
+      ${x.id === 'battery' ? `<a class="btn sm" href="#battery">${icon('battery')}${x.enabled ? 'Open' : 'Set up'}</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
@@ -7447,6 +7455,91 @@ Object.assign(ACT, {
 });
 INP.rpName = t => { const el = $('#rpNamePrev .mono'); if (el) el.textContent = repeaterName(t.value); };
 registerPage('repeater', renderRepeater, 3000);
+
+// ---- Battery guard helpers -------------------------------------------------------------
+// Pure logic for the Battery guard page (no DOM); the checks mirror BatteryGuardCore.kt.
+// tests/battery-guard.test.cjs runs this section on its own.
+const BG_MIN_GAP = 10;
+/** How each state of GET /api/battery-guard is shown: a badge class and its label. */
+const BG_STATES = {
+  off: {badge: '', label: 'Off'}, needs_setup: {badge: 'failed', label: 'Needs setup'}, charging: {badge: 'running', label: 'Charging'},
+  holding: {badge: 'running', label: 'On battery'}, waiting: {badge: 'starting', label: 'Switching'},
+};
+/** What the guard is doing right now, in one sentence. */
+function bgSummary(s) {
+  const b = s.battery, lvl = b.level + '%';
+  switch (s.state) {
+    case 'needs_setup': return 'Add the two addresses of your smart plug below to start.';
+    case 'charging': return `Charging, at ${lvl}. The plug is switched off at ${s.high}%.`;
+    case 'holding': return `Running on battery, at ${lvl}. The plug is switched back on at ${s.low}%.`;
+    case 'waiting': return b.charging ? `Charging, at ${lvl}: asking the plug to switch off.` : `On battery, at ${lvl}: asking the plug to switch on.`;
+    default: return `Off. The battery is at ${lvl}${b.charging ? ' and charging' : ''}; nothing is switched.`;
+  }
+}
+const bgUrlOk = u => typeof u === 'string' && u.length <= 2000 && /^https?:\/\/[^\s\/?#]+\S*$/i.test(u);
+/** The form's values as a request body. Throws an Error that says what to fix. */
+function bgBody(v) {
+  const low = Number(v.low), high = Number(v.high), onUrl = String(v.onUrl ?? '').trim(), offUrl = String(v.offUrl ?? '').trim();
+  if (!Number.isInteger(low) || low < 5 || low > 90) throw new Error('Start charging between 5% and 90%.');
+  if (!Number.isInteger(high) || high < 20 || high > 100) throw new Error('Stop charging between 20% and 100%.');
+  if (high - low < BG_MIN_GAP) throw new Error(`Leave at least ${BG_MIN_GAP}% between the two levels, so the plug isn't switched every few minutes.`);
+  for (const [u, what] of [[onUrl, 'on'], [offUrl, 'off']]) if (u && !bgUrlOk(u)) throw new Error(`The "${what}" address should be a web address, like http://192.168.1.50/relay/0?turn=${what}`);
+  return {low, high, method: v.method === 'POST' ? 'POST' : 'GET', onUrl, offUrl};
+}
+// ---- End battery guard helpers ---------------------------------------------------------
+
+// ---- Battery guard ---------------------------------------------------------------------
+// Switches a smart plug so a phone that stays on its charger cycles between two levels. Polls while open for the level.
+const bg = {s: null};
+async function renderBattery() { bg.s = await api('battery-guard'); drawBattery(); }
+function drawBattery() {
+  const s = bg.s, st = BG_STATES[s.state] || BG_STATES.off, l = s.last, set = !!(s.onUrl && s.offUrl);
+  setHTML($('#bgHead'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="avatar" style="background:var(--accent-soft);color:var(--accent)">${icon('battery')}</div>
+    <div class="grow" style="flex:1 1 180px"><div class="title" style="font-size:var(--text-lg);font-weight:650">Keep the battery between ${s.low}% and ${s.high}%</div>
+      <div class="hint">${esc(bgSummary(s))}</div></div>
+    <span class="badge ${st.badge}">${esc(st.label)}</span>${switchBtn('bgToggle', s.enabled, 'Battery guard on')}</div>
+    ${l ? notice(l.ok ? 'info' : 'bad', `Last request: switch ${esc(l.action)}, ${ago(Math.max(0, Math.floor(Date.now() / 1000) - l.time))} ago. ${esc(l.detail)}.`) : ''}</div>`);
+  const addr = (label, url) => `<div class="row" style="gap:12px"><span class="hint" style="flex:0 0 90px">${label}</span><span class="mono ellipsis grow" style="min-width:0">${url ? esc(url) : '<span class="hint">Not set</span>'}</span></div>`;
+  setHTML($('#bgPlug'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="grow" style="flex:1 1 180px"><h3 style="margin:0 0 2px">The smart plug</h3>
+      <div class="hint">The two web addresses that switch the plug your charger is in. The phone sends a ${esc(s.method)} request to them.</div></div>
+      <button class="btn" data-act="bgEdit">${icon('edit')}${set ? 'Change' : 'Set up'}</button></div>
+    ${addr('Switch on', s.onUrl)}${addr('Switch off', s.offUrl)}
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="bgTest" data-v="on" ${s.onUrl ? '' : 'disabled'}>${icon('power')}Test “on”</button>
+      <button class="btn sm" data-act="bgTest" data-v="off" ${s.offUrl ? '' : 'disabled'}>${icon('power')}Test “off”</button></div></div>`);
+  setHTML($('#bgHow'), `<div class="card pad"><h3 style="margin:0 0 6px">How it works</h3>${mailBullets([
+    'Android can’t stop charging by itself without root, so the charger goes into a smart plug and the phone asks the plug to switch.',
+    'While the server runs, the phone checks its battery once a minute. Charging and at the upper level: it asks the plug to switch off. On battery and down to the lower level: it asks it to switch on.',
+    'Any plug with a local web address works. Shelly: <span class="mono">http://&lt;plug&gt;/relay/0?turn=on</span> and <span class="mono">turn=off</span>. Tasmota: <span class="mono">http://&lt;plug&gt;/cm?cmnd=Power%20On</span> and <span class="mono">Power%20Off</span>. Home Assistant: two webhook automations, with POST.',
+    'If the plug doesn’t react, the phone asks again every two minutes. A plug that stays unreachable while it is off lets the battery run down, so prefer a plug on your own network to one that needs the internet.',
+    'Nothing but the two addresses you enter is contacted.',
+  ])}</div>`);
+}
+async function bgPost(body, done) {
+  try { bg.s = await api('battery-guard', {method: 'POST', body}); if (done) toast(done); } catch (e) { toast(e.message, true); }
+  refresh();
+}
+Object.assign(ACT, {
+  bgToggle(b) { const on = !isOn(b); setSwitch(b, on); bgPost({enabled: on}, on ? 'Battery guard on' : 'Battery guard off'); },
+  async bgTest(b) {
+    const action = b.dataset.v;
+    if (action === 'off' && !(await ask({title: 'Switch the plug off now?', text: 'The charger loses power and the phone runs on its battery until the plug is switched on again.', confirm: 'Switch off'}))) return;
+    try { bg.s = await api('battery-guard/test', {method: 'POST', body: {action}}); toast(`The plug accepted “${action}”`); } catch (e) { toast(e.message, true); }
+    refresh();
+  },
+  bgEdit() {
+    const s = bg.s;
+    formDialog({title: 'Smart plug and levels', confirm: 'Save',
+      body: `<label class="field">Address that switches the plug on<input name="onUrl" value="${esc(s.onUrl)}" class="mono" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="http://192.168.1.50/relay/0?turn=on"></label>
+        <label class="field">Address that switches the plug off<input name="offUrl" value="${esc(s.offUrl)}" class="mono" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="http://192.168.1.50/relay/0?turn=off"></label>
+        <label class="field">Request<select name="method"><option value="GET" ${s.method === 'GET' ? 'selected' : ''}>GET (Shelly, Tasmota)</option><option value="POST" ${s.method === 'POST' ? 'selected' : ''}>POST (Home Assistant webhooks)</option></select></label>
+        <label class="field">Start charging at (%)<input name="low" type="number" min="5" max="90" step="1" required value="${s.low}"></label>
+        <label class="field">Stop charging at (%)<input name="high" type="number" min="20" max="100" step="1" required value="${s.high}"><span class="hint">30 and 80 suit a phone that is always plugged in.</span></label>`,
+      submit: async form => {
+        bg.s = await api('battery-guard', {method: 'POST', body: bgBody(Object.fromEntries(new FormData(form)))}); toast('Saved'); refresh();
+      }});
+  },
+});
+registerPage('battery', renderBattery, 5000);
 
 
 // ---- IPCam and settings ----------------------------------------------------------------
