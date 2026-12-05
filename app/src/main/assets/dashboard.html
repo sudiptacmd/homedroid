@@ -2378,18 +2378,22 @@ const localizedModules = {
   filex: {
     en: {description: 'Share files with links and file requests, manage accounts with per-folder access, and use WebDAV.', note: 'Indexing and thumbnail generation increase CPU use after large uploads.'},
     'pt-BR': {description: 'Compartilhe arquivos por links e solicitações, gerencie contas com acesso por pasta e use WebDAV.', note: 'A indexação e a criação de miniaturas aumentam o uso da CPU após envios grandes.'},
+    ar: {description: 'شارك الملفات عبر الروابط والطلبات، وأدر الحسابات بصلاحيات لكل مجلد، واستخدم WebDAV.', note: 'تزداد حمولة المعالج أثناء الفهرسة وإنشاء الصور المصغّرة بعد رفع ملفات كبيرة.'},
   },
   minecraft: {
     en: {description: 'Host a Minecraft Java Edition server with Paper. Review the Minecraft EULA and set eula=true in the Minecraft folder under Files.', note: 'World generation raises CPU use. The Java heap is limited to 1 GB by default.'},
     'pt-BR': {description: 'Hospede um servidor de Minecraft Java Edition com Paper. Leia o EULA do Minecraft e defina eula=true na pasta Minecraft em Arquivos.', note: 'A geração do mundo aumenta o uso da CPU. Por padrão, o heap do Java é limitado a 1 GB.'},
+    ar: {description: 'استضف خادم Minecraft Java Edition باستخدام Paper. راجع اتفاقية ترخيص Minecraft واضبط eula=true في مجلد Minecraft ضمن «الملفات».', note: 'يزداد استخدام المعالج عند إنشاء العوالم. الحد الافتراضي لذاكرة كومة Java هو 1 GB.'},
   },
 };
 const moduleConnectionCopy = {
   en: {mosquitto: 'MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.', mosquittoNote: 'Memory use grows with connected devices and queued messages.', connection: 'Connection details', host: 'Host', port: 'Port', user: 'Username', password: 'Default password', failed: 'Connection details are unavailable', close: 'Close'},
   'pt-BR': {mosquitto: 'Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.', mosquittoNote: 'O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.', connection: 'Dados de conexão', host: 'Servidor', port: 'Porta', user: 'Usuário', password: 'Senha padrão', failed: 'Os dados de conexão não estão disponíveis', close: 'Fechar'},
+  ar: {mosquitto: 'وسيط MQTT لأنظمة Home Assistant وZigbee2MQTT وأجهزة المنزل الذكي الأخرى.', mosquittoNote: 'يزداد استخدام الذاكرة مع عدد الأجهزة المتصلة والرسائل في قائمة الانتظار.', connection: 'بيانات الاتصال', host: 'الخادم', port: 'المنفذ', user: 'اسم المستخدم', password: 'كلمة المرور الافتراضية', failed: 'بيانات الاتصال غير متاحة', close: 'إغلاق'},
 };
 function moduleConnectionLocale() {
-  return typeof navigator !== 'undefined' && /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
+  const language = typeof navigator !== 'undefined' ? navigator.language : '';
+  return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : 'en';
 }
 async function showModuleConnection(id) {
   const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], host = hostFor();
@@ -5457,10 +5461,11 @@ const CHG = {}, INP = {};
 const moduleSearchCopy = {
   en: {label: 'Search modules', empty: 'No matching modules'},
   'pt-BR': {label: 'Buscar módulos', empty: 'Nenhum módulo encontrado'},
+  ar: {label: 'البحث في الوحدات', empty: 'لا توجد وحدات مطابقة'},
 };
-const moduleSearchLocale = /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : 'en';
+const moduleSearchLocale = moduleConnectionLocale();
 const moduleSearchText = moduleSearchCopy[moduleSearchLocale];
-const directShareLabel = {en: 'Direct Share', 'pt-BR': 'Compartilhamento direto'}[moduleSearchLocale];
+const directShareLabel = {en: 'Direct Share', 'pt-BR': 'Compartilhamento direto', ar: 'المشاركة المباشرة'}[moduleSearchLocale];
 const directShareLink = $('#directShareLink');
 directShareLink.lang = moduleSearchLocale;
 directShareLink.title = directShareLabel;
