@@ -80,6 +80,30 @@ test('mock direct share uses one-use invites and exchanges only browser descript
   const {members} = (await f.request('cluster')).data;
   assert.equal((await request('poll', host, admin, `nodes/${members[0].id}/direct-share/poll`)).status, 404);
 });
+test('mock guest devices only discover active browsers on the sharing origin', async t => {
+  const f = await fixture(t);
+  async function call(action, body, headers = {}) {
+    const response = await fetch(f.base + '/api/direct-share/' + action, {
+      method: 'POST', headers: {Origin: f.base, 'Content-Type': 'application/json', 'X-Homedroid-Request': '1', ...headers},
+      body: JSON.stringify(body),
+    });
+    return {status: response.status, data: await response.json()};
+  }
+  assert.equal((await call('enter', {kind: 'computer'}, {Origin: 'http://alien.test'})).status, 403);
+  const first = (await call('enter', {kind: 'computer'})).data;
+  const second = (await call('enter', {kind: 'phone'})).data;
+  const observed = await call('devices', first);
+  assert.deepEqual(observed.data.peers, [{id: second.device, kind: 'phone', busy: false}]);
+  const host = (await call('connect', {...first, peer: second.device})).data;
+  const guest = (await call('devices', second)).data.connection;
+  assert.equal(host.host, true);
+  assert.equal(guest.host, false);
+  assert.equal(guest.room, host.room);
+  assert.notEqual(guest.token, host.token);
+  assert.equal((await call('depart', first)).status, 200);
+  assert.deepEqual((await call('devices', second)).data, {peers: [], connection: null});
+});
+
 test('mock serves bundled module logo PNGs on the dashboard origin', async t => {
   const f = await fixture(t);
   const response = await fetch(f.base + '/module-icons/jellyfin.png');

@@ -136,6 +136,78 @@ class DirectShareCoreTest {
         assertEquals("no-referrer", joined.headers["Referrer-Policy"])
     }
 
+    @Test fun lanGuestsDiscoverAndPairWithoutDashboardCredentials() {
+        val first = core.handle("enter", JSONObject().put("kind", "computer"), "lan")
+        val second = core.handle("enter", JSONObject().put("kind", "phone"), "lan")
+        val elsewhere = core.handle("enter", JSONObject().put("kind", "tablet"), "another")
+        val peers = core.handle("devices", first, "lan").getJSONArray("peers")
+        assertEquals(1, peers.length())
+        val firstPeer = peers.getJSONObject(0)
+        assertEquals(second.getString("device"), firstPeer.getString("id"))
+        assertEquals("phone", firstPeer.getString("kind"))
+        assertFalse(firstPeer.getBoolean("busy"))
+        assertFalse(firstPeer.has("key"))
+        problem(404) { core.handle("devices", first, "another") }
+        problem(404) { core.handle("connect", withPeer(first, elsewhere), "lan") }
+        problem(400) { core.handle("connect", withPeer(first, first), "lan") }
+
+        val host = core.handle("connect", withPeer(first, second), "lan")
+        val guest = core.handle("devices", second, "lan").getJSONObject("connection")
+        assertTrue(host.getBoolean("host"))
+        assertFalse(guest.getBoolean("host"))
+        assertEquals(guest.getString("room"), host.getString("room"))
+        assertNotEquals(guest.getString("token"), host.getString("token"))
+        assertEquals(guest.toString(), core.handle("connect", withPeer(second, first), "lan").toString())
+        core.handle("signal", signal(credentials(host), "offer"))
+        assertEquals(sdp, core.handle("poll", credentials(guest)).getJSONObject("description").getString("sdp"))
+        core.handle("leave", credentials(guest))
+        assertTrue(core.handle("devices", first, "lan").isNull("connection"))
+        assertTrue(core.handle("poll", credentials(host)).getBoolean("closed"))
+    }
+
+    @Test fun lobbyExpiresInactiveBrowsersAndAllowsAnEstablishedPairToLeaveAfterSignalingExpires() {
+        var now = 0L
+        val share = DirectShareCore(clock = { now })
+        val first = share.handle("enter", JSONObject().put("kind", "browser"), "lan")
+        val second = share.handle("enter", JSONObject().put("kind", "computer"), "lan")
+        val stale = share.handle("enter", JSONObject().put("kind", "phone"), "lan")
+        val seat = share.handle("connect", withPeer(first, second), "lan")
+        while (now <= DirectShareCore.ROOM_MS) {
+            now += DirectShareCore.PRESENCE_MS / 2
+            share.handle("devices", first, "lan")
+            share.handle("devices", second, "lan")
+        }
+        problem(404) { share.handle("devices", stale, "lan") }
+        problem(404) { share.handle("poll", credentials(seat)) }
+        share.handle("leave", credentials(seat))
+        assertTrue(share.handle("devices", second, "lan").isNull("connection"))
+        share.handle("depart", first, "lan")
+        assertEquals(0, share.handle("devices", second, "lan").getJSONArray("peers").length())
+    }
+
+    @Test fun discoveryUsesTheActualLanSubnetAndRejectsPublicOrSpoofedClients() {
+        val lan = listOf(FirewallCore.parseCidr("192.168.10.12/24")!!)
+        val http = mapOf("origin" to "http://192.168.10.12:8800", "host" to "192.168.10.12:8800", "x-homedroid-request" to "1")
+        assertEquals("http://192.168.10.12:8800@192.168.10.0/24", DirectShareNetworkCore.scope("192.168.10.120", http, lan))
+        assertNull(DirectShareNetworkCore.scope("192.168.11.120", http, lan))
+        assertNull(DirectShareNetworkCore.scope("8.8.8.8", http + ("x-forwarded-for" to "192.168.10.120"), lan))
+        assertNull(DirectShareNetworkCore.scope("192.168.10.120", http + ("origin" to "https://other.test"), lan))
+        assertNull(DirectShareNetworkCore.scope("192.168.10.120", http + mapOf(
+            "origin" to "http://rebound.test", "host" to "rebound.test",
+        ), lan))
+        assertNull(DirectShareNetworkCore.scope("192.168.10.120", http + mapOf(
+            "origin" to "http://192.168.11.12", "host" to "192.168.11.12",
+        ), lan))
+        val forwarded = http + mapOf("origin" to "https://share.test", "host" to "share.test",
+            "x-forwarded-proto" to "https", "x-forwarded-for" to "192.168.10.120")
+        assertNotNull(DirectShareNetworkCore.scope("127.0.0.1", forwarded, lan))
+        assertNull(DirectShareNetworkCore.scope("127.0.0.1", forwarded + ("x-forwarded-for" to "192.168.10.120, 8.8.8.8"), lan))
+        assertNull(DirectShareNetworkCore.scope("127.0.0.1", forwarded + ("cf-connecting-ip" to "8.8.8.8"), lan))
+        assertNull(DirectShareNetworkCore.scope("127.0.0.1", http, lan))
+    }
+
+    private fun withPeer(guest: JSONObject, peer: JSONObject) = JSONObject(guest.toString()).put("peer", peer.getString("device"))
+
     private fun credentials(room: JSONObject, field: String = "token") = JSONObject()
         .put("room", room.getString("room")).put("token", room.getString(field))
 

@@ -3,6 +3,14 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 0.9.8.1 beta
+
+- **Direct Share:** browsers with the sharing page open can discover one another on the LAN
+  and transfer files without a dashboard login. Plain HTTP works on a trusted LAN, with
+  file data encrypted by WebRTC and a notice about device identity.
+
+See the [0.9.8.1 release notes](docs/releases/v0.9.8.1-beta.md).
+
 ## 0.9.8 beta
 
 - **Direct Share:** pair browsers with a one-time invitation and send files over an encrypted,

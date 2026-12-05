@@ -13,7 +13,7 @@
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
-**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 0.9.8 beta](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8-beta) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
+**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 0.9.8.1 beta](https://github.com/sudiptacmd/homedroid/releases/tag/v0.9.8.1-beta) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 That phone in your drawer still has a CPU, a camera, Wi-Fi and storage. It can do more than
 hold a charge badly. **Homedroid turns an old Android phone into a self-hosted home server**:
@@ -29,6 +29,9 @@ deck and a wireless webcam through Homedroid Desktop. Free software, built by Su
 mock API data, not hardware benchmarks. Last updated: 4 December 2026.*
 
 ## What’s new
+
+**0.9.8.1 beta** adds a guest device list to Direct Share. Open the same LAN address in both
+browsers, choose a device, and send files directly. See the [release notes](docs/releases/v0.9.8.1-beta.md).
 
 **0.9.8 beta** adds Direct Share for encrypted browser-to-browser transfers, app logos on the
 dashboard’s Modules page, and an Eclipse Mosquitto module for MQTT. Files can also locate more
@@ -62,24 +65,24 @@ release.
 
 ## Download
 
-Homedroid is **0.9.8 beta**. Android 10+ is required. Use ARM64 for most modern phones;
+Homedroid is **0.9.8.1 beta**. Android 10+ is required. Use ARM64 for most modern phones;
 Immich and local llama.cpp need 64-bit. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
 | Phone | APK |
 |---|---|
-| Most phones, 64-bit ARM | [homedroid-0.9.8-beta-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-0.9.8-beta-arm64-v8a.apk) |
-| Older 32-bit ARM phones | [homedroid-0.9.8-beta-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-0.9.8-beta-armeabi-v7a.apk) |
-| x86_64 emulators / compatible Chromebooks | [homedroid-0.9.8-beta-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-0.9.8-beta-x86_64.apk) |
-| Not sure; larger download | [homedroid-0.9.8-beta-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-0.9.8-beta-universal.apk) |
+| Most phones, 64-bit ARM | [homedroid-0.9.8.1-beta-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-arm64-v8a.apk) |
+| Older 32-bit ARM phones | [homedroid-0.9.8.1-beta-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-armeabi-v7a.apk) |
+| x86_64 emulators / compatible Chromebooks | [homedroid-0.9.8.1-beta-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-x86_64.apk) |
+| Not sure; larger download | [homedroid-0.9.8.1-beta-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-universal.apk) |
 
 Open the APK on the phone and allow installation from your browser or file manager, or run:
 
 ```sh
-adb install homedroid-0.9.8-beta-arm64-v8a.apk
+adb install homedroid-0.9.8.1-beta-arm64-v8a.apk
 ```
 
-Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/SHA256SUMS).
+Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/SHA256SUMS).
 Signed releases install over earlier signed releases and keep your apps and data.
 **Updating Homedroid:** dashboard → Settings → App updates. Android may ask for confirmation
 on the phone. **Updating installed server apps:** use their Update button in Apps or Modules.
@@ -92,10 +95,10 @@ it opens a local control page at `http://127.0.0.1:8891`.
 
 | Computer | 0.9.6 beta download |
 |---|---|
-| Linux x86_64 | [homedroid-desktop-v0.9.8-beta-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-desktop-v0.9.8-beta-linux-x86_64.tar.gz) |
-| Linux ARM64 | [homedroid-desktop-v0.9.8-beta-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-desktop-v0.9.8-beta-linux-aarch64.tar.gz) |
-| Windows x86_64 | [homedroid-desktop-v0.9.8-beta-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-desktop-v0.9.8-beta-windows-x86_64.zip) |
-| macOS Intel + Apple Silicon | [homedroid-desktop-v0.9.8-beta-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8-beta/homedroid-desktop-v0.9.8-beta-macos-universal.tar.gz) |
+| Linux x86_64 | [homedroid-desktop-v0.9.8.1-beta-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-linux-x86_64.tar.gz) |
+| Linux ARM64 | [homedroid-desktop-v0.9.8.1-beta-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-linux-aarch64.tar.gz) |
+| Windows x86_64 | [homedroid-desktop-v0.9.8.1-beta-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-windows-x86_64.zip) |
+| macOS Intel + Apple Silicon | [homedroid-desktop-v0.9.8.1-beta-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-desktop-v0.9.8.1-beta-macos-universal.tar.gz) |
 
 [All releases](https://github.com/sudiptacmd/homedroid/releases) ·
 [Desktop setup and permissions](desktop/README.md) ·
@@ -228,17 +231,16 @@ Use Ctrl/Cmd+K to jump between pages.
 
 ### Direct Share
 
-Open **Files & Data → Direct Share** from the dashboard at a trusted HTTPS address. If you
-already use Tailscale, enable **Tailnet** under **HTTPS address for this dashboard**, then
-open that HTTPS address on both devices. A trusted HTTPS reverse proxy for dashboard port
-8800 also works. Keep both devices on the same network and allow them to reach one another.
+Open **Files & Data → Direct Share** or go straight to `http://<phone-ip>:8800/share/` on each
+device. The page lists other browsers that have it open on the same LAN. Choose a device, choose
+your files, and let the recipient accept them. The LAN device list needs no dashboard password.
 
-Create an invitation and send the one-time link privately to the other device. The recipient
-opens it in a browser, joins and accepts each file. Only the person creating the invitation needs
-the dashboard password. The phone sets up the connection, then WebRTC sends files directly
-between browsers on an encrypted, reliable data channel. If the network blocks peer connections,
-the transfer cannot start. Browsers with a native save picker can stream to disk. Other browsers
-can receive up to 128 MiB per file as a download.
+The phone exchanges connection setup messages. WebRTC sends file data directly between the
+browsers on an encrypted, reliable channel. On a plain HTTP address, the browser cannot verify
+the sharing page or the other device’s identity. Use HTTP on a network you trust. You can also
+open the page over a trusted HTTPS reverse proxy to protect the page and pairing messages.
+Browsers with a native save picker can stream files to disk. Other browsers can receive up to
+128 MiB per file as a download.
 
 <p>
   <img src="docs/screenshots/dashboard-overview-light.png" width="440" alt="Homedroid web dashboard with top bar layout and light theme">
@@ -542,7 +544,7 @@ adb install app/build/outputs/apk/release/app-arm64-v8a-release.apk
 On Windows, `tools/dev.ps1` selects already-installed project-local tools. Native build scripts accept ABI
 arguments, for example `native/build-ffmpeg.sh arm64-v8a`. To sign with your own key, copy
 `keystore.properties.example` to `keystore.properties`; otherwise local builds use the debug
-key and cannot update an official signed release. CI tags such as `v0.9.8-beta` publish signed
+key and cannot update an official signed release. CI tags such as `v0.9.8.1-beta` publish signed
 APKs and runtime archives; the Desktop workflow publishes the companion archives.
 
 **Releasing:** download links must never point at files that don't exist yet, so the docs move
