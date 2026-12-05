@@ -474,7 +474,8 @@
 <span class="eyebrow">02 / YOUR FILES</span>
 <h3>A NAS for USB drives and SD cards</h3>
 <p>Browse, upload and stream files in the dashboard, mount storage over SFTP, or sync folders across your devices with Syncthing. Choose storage per app; databases stay on internal storage.</p>
-<p>Open Direct Share on both devices and choose who to send to. Files travel directly between browsers over an encrypted connection on your network. Browser guests can use the LAN address without signing in.</p>
+<p>Choose who to send to in Direct Share, select your files, and let the recipient accept once. Files travel directly between browsers over an encrypted connection. Use a trusted HTTPS address when receiving large files in Safari.</p>
+<p>Host a Minecraft Java Edition 1.21.4 server with Paper on a 64-bit phone. Review the Minecraft EULA, then set <code>eula=true</code> in the Minecraft folder under Files. Connect from Minecraft on port 25565.</p>
 <span class="feature-meta">USB OTG · microSD · SFTP · Syncthing</span>
 </article>
 <article class="feature">
@@ -699,6 +700,12 @@
 <td>30–90 MB</td>
 <td><span class="cpu low">low</span></td>
 <td>About 32 MB idle; rises briefly during Argon2 logins or vault sync.</td>
+</tr>
+<tr>
+<th scope="row">Minecraft (Paper)</th>
+<td>up to 1 GB heap + Java overhead</td>
+<td><span class="cpu high">high</span></td>
+<td>World generation raises CPU use. The Java heap is limited to 1 GB by default.</td>
 </tr>
 </tbody>
 </table>
@@ -1127,6 +1134,7 @@
 <a class="button star-button" href="https://github.com/sudiptacmd/homedroid">★ Star on GitHub<span class="star-count" data-stars hidden></span>
 </a>
 </div>
+<p class="fine" data-release-downloads hidden><strong></strong> total app downloads on GitHub</p>
 <div class="apk-alternatives">
 <a href="https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-armeabi-v7a.apk">32-bit ARM</a>
 <a href="https://github.com/sudiptacmd/homedroid/releases/download/v0.9.8.1-beta/homedroid-0.9.8.1-beta-x86_64.apk">x86_64 / emulators</a>

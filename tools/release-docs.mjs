@@ -87,6 +87,29 @@ export function pickRelease(releases) {
   return best && {tag: best.tag, date: best.date};
 }
 
+/** Count published Android and Desktop packages across every release, including betas. */
+export function releaseDownloads(releases) {
+  let total = 0;
+  for (const release of releases) {
+    if (release.draft || !release.published_at) continue;
+    for (const {name, download_count} of release.assets || []) {
+      if (!/^homedroid-(?:desktop-v.+\.(?:zip|tar\.gz)|\d.+\.apk)$/.test(name)) continue;
+      if (Number.isSafeInteger(download_count) && download_count >= 0) total += download_count;
+    }
+  }
+  return total;
+}
+
+function putReleaseDownloads(root, total) {
+  for (const [page, locale] of [['index.html', 'en-US'], ['pt-br/index.html', 'pt-BR']]) {
+    const file = path.join(root, 'site', page);
+    const text = fs.readFileSync(file, 'utf8');
+    const slot = 'data-release-downloads hidden><strong></strong>';
+    if (!text.includes(slot)) throw new Error(`missing download total in ${page}`);
+    fs.writeFileSync(file, text.replace(slot, `data-release-downloads><strong>${total.toLocaleString(locale)}</strong>`));
+  }
+}
+
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Every standalone mention of version number [from] (not 0.9.6.50 or 10.9.6.5). */
@@ -182,12 +205,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   try {
     if (releases) {
-      const picked = pickRelease(JSON.parse(fs.readFileSync(releases, 'utf8')));
+      const published = JSON.parse(fs.readFileSync(releases, 'utf8'));
+      if (args.includes('--downloads')) putReleaseDownloads(root, releaseDownloads(published));
+      const picked = pickRelease(published);
       if (!picked) { console.log('no published release with all its files: the docs stay as they are'); process.exit(0); }
       version = picked.tag; date ||= picked.date;
     }
     if (!version) {
-      console.error('usage: node tools/release-docs.mjs <version> --app | <version> [--no-verify] [--repo owner/name] | --releases <file> [--any] [--date YYYY-MM-DD] [--check]');
+      console.error('usage: node tools/release-docs.mjs <version> --app | <version> [--no-verify] [--repo owner/name] | --releases <file> [--any] [--downloads] [--date YYYY-MM-DD] [--check]');
       process.exit(2);
     }
     const v = parseVersion(version);

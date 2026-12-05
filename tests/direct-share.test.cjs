@@ -8,8 +8,8 @@ const vm = require('node:vm');
 
 const assets = join(__dirname, '../app/src/main/assets');
 const implementation = readFileSync(join(assets, 'direct-share.js'), 'utf8');
-const {FilePipe, channelName, creditWindow, memorySink, shareCopy, safeFileName, validFileOffer, invitationPattern} = vm.runInNewContext(
-  implementation + '\n({FilePipe, channelName, creditWindow, memorySink, shareCopy, safeFileName, validFileOffer, invitationPattern})',
+const {FilePipe, channelName, creditWindow, memorySink, batchSink, shareCopy, safeFileName, validFileOffer, invitationPattern} = vm.runInNewContext(
+  implementation + '\n({FilePipe, channelName, creditWindow, memorySink, batchSink, shareCopy, safeFileName, validFileOffer, invitationPattern})',
   {ArrayBuffer, Blob, performance},
 );
 
@@ -105,6 +105,39 @@ test('receiver byte credits stop a sender when writes are slow', {timeout: 5000}
   assert.equal(receiver.incoming.bytes, 0);
   resume();
   assert.equal(await transfer, 'sent');
+});
+
+test('one acceptance receives the entire batch, including empty files and duplicate names', {timeout: 5000}, async () => {
+  let offer, result, offerCount = 0;
+  const {sender, receiver, senderChannel} = connect((event, file, value) => {
+    if (event === 'offer') { offer = file; offerCount++; }
+    if (event === 'received') result = value;
+  });
+  const bytes = Buffer.alloc(creditWindow + 23, 42);
+  const transfer = sender.send([namedFile(''), namedFile(bytes), namedFile('last'), namedFile('')]);
+  await nextTurn();
+  assert.equal(offer.entries.length, 4);
+  assert.equal(offer.size, bytes.length + 4);
+  assert.equal(senderChannel.sentBytes, 0);
+  receiver.accept(offer, batchSink(offer.entries, memorySink));
+  assert.equal(await transfer, 'sent');
+  assert.equal(offerCount, 1);
+  assert.deepEqual(Array.from(result.files, file => file.size), [0, bytes.length, 4, 0]);
+  assert.deepEqual(Buffer.from(await result.files[1].arrayBuffer()), bytes);
+  assert.equal(await result.files[2].text(), 'last');
+});
+
+test('binary data cannot cross an accepted file boundary in a batch', {timeout: 5000}, async () => {
+  let writes = 0;
+  const {receiver, senderChannel} = connect((event, file) => {
+    if (event === 'offer') receiver.accept(file, {write() { writes++; }, abort() {}});
+  });
+  senderChannel.send(JSON.stringify({type: 'batch', id: 1, entries: [{name: 'one', size: 1}, {name: 'two', size: 2}]}));
+  await nextTurn();
+  senderChannel.send(new ArrayBuffer(2));
+  await nextTurn();
+  assert.equal(receiver.closed, true);
+  assert.equal(writes, 0);
 });
 
 test('declined files send no bytes, and a subsequent empty file can finish', {timeout: 5000}, async () => {

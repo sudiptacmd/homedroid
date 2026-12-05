@@ -41,6 +41,14 @@ function arr(app, ver, category, store) {
     if (req.headers['x-api-key'] !== KEYS[app]) return [401, {}];
     const p = req.url.replace(`/api/${ver}`, '');
     const list = p.split('?')[0];
+    if (list === '/config/host/1') {
+      if (req.method === 'PUT') {
+        store.host = body;
+        store.hostWrites = (store.hostWrites || 0) + 1;
+        return [202, {}];
+      }
+      return [200, store.host || {}];
+    }
     if (p === '/system/status') return [200, {version: '1'}];
     if (p === '/downloadclient/schema') return [200, SCHEMAS.qbt(category)];
     if (p === '/applications/schema') return [200, SCHEMAS.apps];
@@ -408,4 +416,23 @@ test('the Cloudflare solver is an in-app module on the port the helper connects 
   assert.match(dashboard, /if \(name == "solver"\) return Response\.json/, 'the Logs button has something to show');
   assert.match(solver, /note\("\$\{job\.method\} \$\{hostOf\(job\.url\)\}/, 'every request is logged, not only errors');
   assert.ok(!catalog.some(a => a.port === 8191), 'no app uses the solver port');
+});
+
+test('first login repairs an empty Forms account and preserves existing accounts and settings', async () => {
+  const config = {id: 1, username: '', authenticationMethod: 'forms', authenticationRequired: 'enabled', instanceName: 'My Radarr'};
+  stores.radarr.host = config;
+  const first = await run(['initial-login', 'radarr']);
+  assert.equal(first.code, 0, first.out);
+  const passwordFile = path.join(root, 'var/lib/radarr/.homedroid-password');
+  const password = fs.readFileSync(passwordFile, 'utf8').trim();
+  assert.match(password, /^[0-9a-f]{32}$/);
+  assert.equal(fs.statSync(passwordFile).mode & 0o777, 0o600);
+  assert.equal(first.out.includes(password), false);
+  assert.deepEqual(stores.radarr.host, {...config, username: 'homedroid', password, passwordConfirmation: password});
+  assert.equal((await run(['initial-login', 'radarr'])).code, 0);
+  assert.equal(stores.radarr.hostWrites, 1);
+  stores.radarr.host = {...config, username: 'existing-user'};
+  assert.equal((await run(['initial-login', 'radarr'])).code, 0);
+  assert.equal(stores.radarr.hostWrites, 1);
+  assert.equal(stores.radarr.host.username, 'existing-user');
 });

@@ -8,11 +8,11 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(14, catalog.size)
+        assertEquals(15, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
-        assertEquals(listOf("jellyfin", "jellyfin-web", "jellyfin-ffmpeg"), byId.getValue("jellyfin").update.packages)
+        assertEquals(listOf("jellyfin", "jellyfin-web", "jellyfin-ffmpeg", "fontconfig", "font-dejavu", "harfbuzz"), byId.getValue("jellyfin").update.packages)
         assertEquals("apk", byId.getValue("qbittorrent").update.kind)
         assertEquals("apk", byId.getValue("adguard").update.kind)
 
@@ -23,6 +23,13 @@ class AppsTest {
         assertEquals(listOf("mosquitto", "mosquitto-clients"), mosquitto.update.packages)
         assertEquals("homedroid", mosquitto.connection?.username)
 
+        val minecraft = byId.getValue("minecraft")
+        assertEquals(25565, minecraft.port)
+        assertFalse(minecraft.openable)
+        assertEquals(setOf("arm64", "amd64"), minecraft.arches.toSet())
+        assertEquals("/srv/minecraft", minecraft.storagePath)
+        assertEquals("stamp", minecraft.update.kind)
+
         val syncthing = byId.getValue("syncthing")
         assertEquals("apk", syncthing.update.kind)
         assertEquals(listOf("syncthing"), syncthing.update.packages)
@@ -32,6 +39,7 @@ class AppsTest {
 
         for (id in listOf("prowlarr", "radarr", "sonarr")) {
             val u = byId.getValue(id).update
+            assertEquals("homedroid", byId.getValue(id).connection?.username)
             assertEquals("stamp", u.kind)
             assertEquals("media-stack", u.source)
             assertTrue(u.file!!.startsWith("/opt/"))

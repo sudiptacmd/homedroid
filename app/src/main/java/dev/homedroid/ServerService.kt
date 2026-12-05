@@ -41,6 +41,8 @@ class ServerService : Service() {
         private const val AUTO_DEPLOY_MINUTES = 5L
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
+        // Keep stop/start ordered even if Android creates a new service while the old one stops.
+        private val worker = Executors.newSingleThreadExecutor()
 
         @Volatile
         var supervisor: Supervisor? = null
@@ -126,8 +128,8 @@ class ServerService : Service() {
         }
     }
 
-    // All supervisor start/stop work is serialized here, off the main thread.
-    private val worker = Executors.newSingleThreadExecutor()
+    @Volatile private var stopping = false
+    private var ownedSupervisor: Supervisor? = null
 
     // App installs can take many minutes; they run beside the supervisor, one at a time.
     private val installer = Executors.newSingleThreadExecutor()
@@ -201,15 +203,12 @@ class ServerService : Service() {
 
     override fun onDestroy() {
         DockLauncher.unregister(this)
+        stopping = true
         active = false
         if (current === this) current = null
-        try {
-            worker.submit(::shutdown).get(10, TimeUnit.SECONDS)
-        } catch (_: Exception) {
-        }
-        worker.shutdown()
         installer.shutdownNow()
         scheduler.shutdownNow()
+        worker.execute(::shutdown)
         CameraService.stop(this)
         dashboard?.stop()
         val app = applicationContext
@@ -220,6 +219,16 @@ class ServerService : Service() {
     }
 
     private fun launch() {
+        if (stopping) return
+        try {
+            startSupervisor()
+        } catch (e: Exception) {
+            Jobs.line("Server startup failed: ${e.message ?: e.javaClass.simpleName}")
+            stopSelf()
+        }
+    }
+
+    private fun startSupervisor() {
         val paths = Paths(this).also { it.ensure() }
         val alpine = Alpine(this, paths)
         if (alpine.installed) {
@@ -232,7 +241,11 @@ class ServerService : Service() {
         if (alpine.installed) paths.writeShellRc(alpine.shellCommand(), alpine.shellPrefix())
         else paths.writeShellRc(null, null)
         val cfg = Config(this)
-        supervisor = Supervisor(paths, Services.enabled(this, paths, cfg)).also { it.start() }
+        val next = Supervisor(paths, Services.enabled(this, paths, cfg))
+        if (stopping) return
+        ownedSupervisor = next
+        supervisor = next
+        next.start()
         // tailscaled keeps its own state, but settings changed while it was off still need applying.
         if (cfg.tailscaleEnabled) Thread({ Tailscale(paths, cfg).apply() }, "tailscale-up").apply { isDaemon = true; start() }
     }
@@ -579,8 +592,13 @@ class ServerService : Service() {
     }
 
     private fun shutdown() {
-        supervisor?.stop()
-        supervisor = null
+        val owned = ownedSupervisor ?: return
+        try {
+            owned.stop()
+        } finally {
+            ownedSupervisor = null
+            if (supervisor === owned) supervisor = null
+        }
     }
 
     private fun startInForeground() {

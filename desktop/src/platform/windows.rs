@@ -2,13 +2,14 @@ use crate::{
     actions::{Input, Key},
     http::invalid,
 };
-use std::io;
+use std::{io, sync::OnceLock};
 use windows::{
-    core::{w, PCWSTR},
+    core::{s, w, Interface, GUID, HRESULT, PCWSTR},
     Win32::{
         Foundation::*,
         Media::MediaFoundation::*,
         System::Com::*,
+        System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32},
         UI::{
             Input::KeyboardAndMouse::*, Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL,
         },
@@ -227,39 +228,84 @@ impl Input for WinInput {
 #[allow(dead_code)]
 #[path = "../../vcam-win/src/ring.rs"]
 mod ring;
+type CreateVirtualCamera = unsafe extern "system" fn(
+    MFVirtualCameraType,
+    MFVirtualCameraLifetime,
+    MFVirtualCameraAccess,
+    PCWSTR,
+    PCWSTR,
+    *const GUID,
+    u32,
+    *mut *mut std::ffi::c_void,
+) -> HRESULT;
+
+fn virtual_camera_factory() -> io::Result<CreateVirtualCamera> {
+    // Keep the system DLL loaded for the lifetime of any COM objects it creates.
+    static FACTORY: OnceLock<Option<CreateVirtualCamera>> = OnceLock::new();
+    FACTORY
+        .get_or_init(|| unsafe {
+            let dll =
+                LoadLibraryExW(w!("mfsensorgroup.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+            GetProcAddress(dll, s!("MFCreateVirtualCamera"))
+                .map(|proc| std::mem::transmute::<_, CreateVirtualCamera>(proc))
+        })
+        .ok_or_else(|| {
+            invalid("The Homedroid virtual camera requires Windows 11 with Media Foundation")
+        })
+}
+
 pub struct CameraSink {
     ring: ring::Ring,
-    _camera: IMFVirtualCamera,
+    camera: Option<IMFVirtualCamera>,
 }
 impl CameraSink {
     pub fn describe(&self) -> String {
         "Homedroid Camera (Windows 11 virtual camera)".into()
     }
     pub fn new(_: &crate::camera::Options) -> io::Result<Self> {
+        let create = virtual_camera_factory()?;
         unsafe {
             CoInitializeEx(None, COINIT_MULTITHREADED)
                 .ok()
                 .map_err(err)?;
-            MFStartup(MF_VERSION, MFSTARTUP_FULL).map_err(err)?;
-            let camera = MFCreateVirtualCamera(
-                MFVirtualCameraType_SoftwareCameraSource,
-                MFVirtualCameraLifetime_Session,
-                MFVirtualCameraAccess_CurrentUser,
-                w!("Homedroid Camera"),
-                w!("{6F3A82F0-5436-4C16-A591-888B064632A1}"),
-                None,
-            )
-            .map_err(|e| {
-                invalid(format!(
-                    "Windows 11 camera: {e}; run install-camera once as administrator"
-                ))
-            })?;
-            let ring = ring::Ring::create().map_err(err)?;
-            camera.Start(None).map_err(err)?;
-            Ok(Self {
-                ring,
-                _camera: camera,
-            })
+            if let Err(e) = MFStartup(MF_VERSION, MFSTARTUP_FULL) {
+                CoUninitialize();
+                return Err(err(e));
+            }
+            let result = (|| {
+                let mut camera = std::ptr::null_mut();
+                create(
+                    MFVirtualCameraType_SoftwareCameraSource,
+                    MFVirtualCameraLifetime_Session,
+                    MFVirtualCameraAccess_CurrentUser,
+                    w!("Homedroid Camera"),
+                    w!("{6F3A82F0-5436-4C16-A591-888B064632A1}"),
+                    std::ptr::null(),
+                    0,
+                    &mut camera,
+                )
+                .ok()
+                .map_err(|e| {
+                    invalid(format!(
+                        "Windows 11 camera: {e}; run install-camera once as administrator"
+                    ))
+                })?;
+                if camera.is_null() {
+                    return Err(invalid("Media Foundation returned no virtual camera"));
+                }
+                let camera = IMFVirtualCamera::from_raw(camera);
+                let ring = ring::Ring::create().map_err(err)?;
+                camera.Start(None).map_err(err)?;
+                Ok(Self {
+                    ring,
+                    camera: Some(camera),
+                })
+            })();
+            if result.is_err() {
+                let _ = MFShutdown();
+                CoUninitialize();
+            }
+            result
         }
     }
     pub fn write(&mut self, rgb: &[u8], w: usize, h: usize) -> io::Result<()> {
@@ -269,7 +315,9 @@ impl CameraSink {
 impl Drop for CameraSink {
     fn drop(&mut self) {
         unsafe {
-            let _ = self._camera.Stop();
+            if let Some(camera) = self.camera.take() {
+                let _ = camera.Stop();
+            }
             let _ = MFShutdown();
             CoUninitialize();
         }

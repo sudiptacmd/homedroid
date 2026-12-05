@@ -340,5 +340,7 @@
     <string name="apps_no_matches">No matching apps</string>
     <string name="apps_mosquitto_description">MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.</string>
     <string name="apps_mosquitto_resource_note">Memory use grows with connected devices and queued messages.</string>
+    <string name="apps_minecraft_description">Host a Minecraft Java Edition %1$s server with Paper. Review the Minecraft EULA and set eula=true in the Minecraft folder under Files.</string>
+    <string name="apps_minecraft_resource_note">World generation raises CPU use. The Java heap is limited to 1 GB by default.</string>
     <string name="apps_connection_details">Port %1$d\nUsername %2$s\nDefault password %3$s</string>
 </resources>

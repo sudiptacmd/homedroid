@@ -3,6 +3,16 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 0.9.8.2 beta
+
+- Direct Share sends a batch with one acceptance and can receive large files in Safari over HTTPS.
+- Add a Minecraft Java Edition 1.21.4 server with Paper for 64-bit phones.
+- Repair Jellyfin artwork dependencies and first login for Radarr, Sonarr and Prowlarr.
+- Keep Android responsive during server shutdown and restore Windows 10 Desktop startup.
+- Show the total GitHub app downloads on the website.
+
+See the [0.9.8.2 release notes](docs/releases/v0.9.8.2-beta.md).
+
 ## 0.9.8.1 beta
 
 - **Direct Share:** browsers with the sharing page open can discover one another on the LAN
