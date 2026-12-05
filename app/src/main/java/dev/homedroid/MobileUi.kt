@@ -63,11 +63,12 @@ enum class Trailing { None, Chevron, External }
 /**
  * Per-app language without AppCompat: a screen is built on a context whose configuration
  * carries the chosen locale, so every `getString` and layout inflation uses it.
- * "Follow the phone" returns the base context untouched.
+ * "Follow the phone" returns the base context untouched, except on an Arabic phone, which
+ * gets Western digits (see [LocaleCore.followed]).
  */
 object AppLocale {
     fun wrap(base: Context, pref: String): Context {
-        val tag = LocaleCore.tag(pref) ?: return base
+        val tag = LocaleCore.tag(pref) ?: LocaleCore.followed(Locale.getDefault()) ?: return base
         val locale = Locale.forLanguageTag(tag)
         val config = Configuration()
         config.setLocale(locale)
@@ -143,6 +144,11 @@ class MobileUi(val activity: Activity) {
         }
     }
 
+    /** True when the screen is laid out right to left (Arabic). */
+    val rtl: Boolean get() = activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    /** Turns the "chevron right" icon into one that points back: left in LTR, right in RTL. */
+    val backRotation: Float get() = if (rtl) 0f else 180f
+
     fun column() = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
     fun row() = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; isBaselineAligned = false }
 
@@ -151,8 +157,23 @@ class MobileUi(val activity: Activity) {
         lineHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, s.line, resources.displayMetrics).toInt()
     }
 
-    fun text(value: CharSequence, style: TypeStyle = TypeStyle.BodyMedium, color: Int = p.onSurface) = TextView(activity).apply {
+    fun text(value: CharSequence, style: TypeStyle = TypeStyle.BodyMedium, color: Int = p.onSurface) : TextView = UiText(activity, rtl).apply {
         text = value; style(style); setTextColor(color)
+    }
+
+    /**
+     * Text that, on a right-to-left screen, aligns by the screen and not by its own content:
+     * "2.5 GB" or an address would otherwise sit at the left edge among Arabic labels. A view
+     * given a horizontal gravity of its own (centred, end) keeps it.
+     */
+    private class UiText(context: Context, private val rtl: Boolean) : TextView(context) {
+        init { align() }
+        override fun setGravity(gravity: Int) { super.setGravity(gravity); align() }
+        private fun align() {
+            if (!rtl) return
+            val horizontal = gravity and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK
+            textAlignment = if (horizontal == Gravity.START) View.TEXT_ALIGNMENT_VIEW_START else View.TEXT_ALIGNMENT_GRAVITY
+        }
     }
 
     fun icon(icon: Icon, color: Int = p.onSurfaceVariant, sizeDp: Int = 24) = IconView(activity, icon, color).apply {
@@ -288,7 +309,7 @@ class MobileUi(val activity: Activity) {
         val small: TextView? = title?.let { text(it, TypeStyle.TitleLarge) }
         if (title != null && small != null) {
             val bar = row().apply { minimumHeight = dp(56); setPadding(dp(4), 0, dp(4), 0) }
-            if (back) bar.addView(iconButton(Icon.ChevronRight, activity.getString(R.string.common_back)) { activity.finish() }.apply { rotation = 180f })
+            if (back) bar.addView(iconButton(Icon.ChevronRight, activity.getString(R.string.common_back)) { activity.finish() }.apply { rotation = backRotation })
             else bar.addView(View(activity), LinearLayout.LayoutParams(dp(12), 1))
             small.apply { isAccessibilityHeading = true; setPadding(0, dp(Space.SM), 0, dp(Space.SM)) }
             bar.addView(small, lp(0, -2, 1f, start = 4))
@@ -471,7 +492,7 @@ class MobileUi(val activity: Activity) {
         }
         end.addView(valueText, lp(-2, -2, start = Space.SM))
         when (trailing) {
-            Trailing.Chevron -> end.addView(icon(Icon.ChevronRight, p.onSurfaceVariant, 20), lp(dp(20), dp(20), start = Space.XS))
+            Trailing.Chevron -> end.addView(icon(Icon.ChevronRight, p.onSurfaceVariant, 20).apply { if (rtl) rotation = 180f }, lp(dp(20), dp(20), start = Space.XS))
             Trailing.External -> end.addView(icon(Icon.OpenExternal, p.onSurfaceVariant, 18), lp(dp(18), dp(18), start = Space.SM))
             Trailing.None -> {}
         }
@@ -505,7 +526,7 @@ class MobileUi(val activity: Activity) {
     /** A row whose whole area toggles an M3 switch; announced as a switch with its state. */
     fun switchRow(icon: Icon?, title: String, supporting: String?, checked: Boolean, changed: (Boolean) -> Unit): SwitchRow {
         val r = listRow(icon, title, supporting, Trailing.None)
-        r.view.setPadding(r.view.paddingLeft, r.view.paddingTop, dp(Space.LG), r.view.paddingBottom)
+        r.view.setPaddingRelative(r.view.paddingStart, r.view.paddingTop, dp(Space.LG), r.view.paddingBottom)
         val toggle = M3Switch(activity, p)
         r.end.addView(toggle, lp(-2, -2, start = Space.MD))
         val sw = SwitchRow(r, toggle, changed)
@@ -564,8 +585,9 @@ class MobileUi(val activity: Activity) {
 
     private fun paintSegment(t: TextView, i: Int, n: Int, on: Boolean) {
         val r = Shape.FULL
-        val left = if (i == 0) r else 0
-        val right = if (i == n - 1) r else 0
+        // The first segment sits at the start edge, which is the right one in RTL.
+        val left = if (i == (if (rtl) n - 1 else 0)) r else 0
+        val right = if (i == (if (rtl) 0 else n - 1)) r else 0
         fun seg(color: Int) = GradientDrawable().apply {
             setColor(color)
             val l = dpf(left.toFloat()); val rr = dpf(right.toFloat())
@@ -603,7 +625,7 @@ class MobileUi(val activity: Activity) {
     /** An assist chip: 32 dp tall inside a 48 dp touch target. */
     fun chip(label: String, icon: Icon? = null, action: () -> Unit): TextView = TextView(activity).apply {
         text = label; style(TypeStyle.LabelLarge); setTextColor(p.onSurface); gravity = Gravity.CENTER_VERTICAL
-        minHeight = dp(48); setPadding(dp(if (icon != null) 8 else 16), 0, dp(16), 0)
+        minHeight = dp(48); setPaddingRelative(dp(if (icon != null) 8 else 16), 0, dp(16), 0)
         val inset = dp(8)
         background = RippleDrawable(ColorStateList.valueOf(p.alpha(p.onSurface, 0.12f)),
             InsetDrawable(shape(Color.TRANSPARENT, Shape.SM, p.outlineVariant), 0, inset, 0, inset),
@@ -652,7 +674,7 @@ class MobileUi(val activity: Activity) {
     fun pill(value: String = "", tone: Tone = Tone.Neutral): Pill {
         val bg = shape(containerOf(tone), Shape.FULL)
         val dot = oval(accentOf(tone))
-        val v = row().apply { background = bg; setPadding(dp(10), dp(4), dp(12), dp(4)) }
+        val v = row().apply { background = bg; setPaddingRelative(dp(10), dp(4), dp(12), dp(4)) }
         v.addView(View(activity).apply { background = dot; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, lp(dp(8), dp(8), end = 6))
         val label = text(value, TypeStyle.LabelMedium, onContainerOf(tone)).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         v.addView(label)
@@ -815,7 +837,7 @@ class MobileUi(val activity: Activity) {
             setText(value); style(TypeStyle.BodyLarge); setTextColor(p.onSurface); setHintTextColor(p.alpha(p.onSurfaceVariant, 0.7f))
             if (hint != null) this.hint = hint
             background = fieldBackground(false)
-            setPadding(dp(Space.LG), dp(14), dp(if (secret) 52 else Space.LG), dp(14))
+            setPaddingRelative(dp(Space.LG), dp(14), dp(if (secret) 52 else Space.LG), dp(14))
             minHeight = dp(56)
             highlightColor = p.alpha(p.primary, 0.3f)
             // Android 9 keeps the theme's cursor: it can only be set from XML there.
@@ -1052,7 +1074,7 @@ class MobileUi(val activity: Activity) {
             s.body.addView(CheckBox(activity).apply {
                 text = label; style(TypeStyle.BodyLarge); setTextColor(p.onSurface)
                 buttonTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(p.primary, p.onSurfaceVariant))
-                minHeight = dp(48); setPadding(dp(Space.SM), dp(Space.SM), 0, dp(Space.SM))
+                minHeight = dp(48); setPaddingRelative(dp(Space.SM), dp(Space.SM), 0, dp(Space.SM))
                 setOnCheckedChangeListener { _, on -> state[i] = on }
             }, lp(top = Space.SM))
         }
@@ -1072,7 +1094,7 @@ class MobileUi(val activity: Activity) {
             background = shape(p.inverseSurface, Shape.MD)
             elevation = dpf(6f)
             minimumHeight = dp(48)
-            setPadding(dp(Space.LG), dp(Space.XS), dp(if (actionLabel != null) Space.XS else Space.LG), dp(Space.XS))
+            setPaddingRelative(dp(Space.LG), dp(Space.XS), dp(if (actionLabel != null) Space.XS else Space.LG), dp(Space.XS))
             addView(text(message, TypeStyle.BodyMedium, p.inverseOnSurface).apply {
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
                 setPadding(0, dp(10), 0, dp(10))
@@ -1132,7 +1154,7 @@ class UiButton(ctx: Context, private val ui: MobileUi, private val large: Boolea
         background = RippleDrawable(ColorStateList.valueOf(ui.p.alpha(fg, 0.14f)), content, mask)
         setTextColor(fg)
         val padH = ui.dp(if (compact) 8 else if (large) 28 else if (bg == Color.TRANSPARENT && stroke == null) 12 else 24)
-        setPadding(if (icon != null && !compact) padH - ui.dp(6) else padH, ui.dp(if (large) 14 else 10), padH, ui.dp(if (large) 14 else 10))
+        setPaddingRelative(if (icon != null && !compact) padH - ui.dp(6) else padH, ui.dp(if (large) 14 else 10), padH, ui.dp(if (large) 14 else 10))
         applyIcon()
     }
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_status_label">حالة Homedroid</string>
+    <string name="widget_clock_label">ساعة Dock</string>
+    <string name="widget_clock_description">ساعة مع حالة خادمك. انقر لفتح وضع Dock.</string>
+    <string name="dock_dream_label">Homedroid Dock</string>
+</resources>

@@ -16,6 +16,11 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.ENGLISH, LocaleCore.normalize("en-US"))
         assertEquals(LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.normalize("pt-BR"))
         assertEquals(LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.normalize(" Português "))
+        assertEquals(LocaleCore.ARABIC, LocaleCore.normalize("ar"))
+        assertEquals(LocaleCore.ARABIC, LocaleCore.normalize("ar_SA"))
+        assertEquals(LocaleCore.ARABIC, LocaleCore.normalize("AR-eg"))
+        assertEquals(LocaleCore.ARABIC, LocaleCore.normalize(" العربية "))
+        assertEquals(LocaleCore.SYSTEM, LocaleCore.normalize("arm"))
     }
 
     @Test fun systemFollowsThePhone() {
@@ -24,6 +29,7 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.ENGLISH, LocaleCore.effective(LocaleCore.SYSTEM, Locale.ENGLISH))
         assertEquals(LocaleCore.ENGLISH, LocaleCore.effective(LocaleCore.SYSTEM, Locale.GERMAN))
         assertEquals(LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("pt-PT")))
+        assertEquals(LocaleCore.ARABIC, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("ar-SA")))
     }
 
     @Test fun pinnedLanguagesWin() {
@@ -34,6 +40,10 @@ class LocaleCoreTest {
         val pt = LocaleCore.locale(LocaleCore.tag(LocaleCore.PORTUGUESE_BRAZIL))!!
         assertEquals("pt", pt.language)
         assertEquals("BR", pt.country)
+        assertEquals("ar-u-nu-latn", LocaleCore.tag(LocaleCore.ARABIC))
+        assertTrue(LocaleCore.pinned(LocaleCore.ARABIC))
+        assertEquals(LocaleCore.ARABIC, LocaleCore.effective(LocaleCore.ARABIC, Locale.ENGLISH))
+        assertEquals("ar", LocaleCore.locale(LocaleCore.tag(LocaleCore.ARABIC))!!.language)
         assertNull(LocaleCore.locale(null))
     }
 
@@ -42,18 +52,32 @@ class LocaleCoreTest {
         assertTrue(LocaleCore.supported("en-GB"))
         assertTrue(LocaleCore.supported("pt"))
         assertTrue(LocaleCore.supported("pt-BR"))
+        assertTrue(LocaleCore.supported("ar"))
+        assertTrue(LocaleCore.supported("ar-SA"))
         assertFalse(LocaleCore.supported("fr"))
         assertFalse(LocaleCore.supported(null))
     }
 
+    @Test fun arabicKeepsWesternDigits() {
+        val pinned = LocaleCore.locale(LocaleCore.tag(LocaleCore.ARABIC))!!
+        assertEquals("http://192.168.1.5:8800/mcp", String.format(pinned, "http://%1\$s:%2\$d/mcp", "192.168.1.5", 8800))
+        assertNull(LocaleCore.followed(Locale.ENGLISH))
+        assertNull(LocaleCore.followed(Locale.forLanguageTag("pt-BR")))
+        val followed = Locale.forLanguageTag(LocaleCore.followed(Locale.forLanguageTag("ar-SA"))!!)
+        assertEquals("ar", followed.language)
+        assertEquals("SA", followed.country)
+        assertEquals("8022", String.format(followed, "%1\$d", 8022))
+    }
+
     @Test fun offeredKeepsAStableOrder() {
-        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL), LocaleCore.offered)
+        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC), LocaleCore.offered)
     }
 
     @Test fun englishIsTheDefaultAndPortugueseBrazilRemainsSelectable() {
         assertEquals(LocaleCore.ENGLISH, LocaleCore.DEFAULT)
         assertEquals("en", LocaleCore.tag(LocaleCore.DEFAULT))
         assertTrue(LocaleCore.offered.contains(LocaleCore.PORTUGUESE_BRAZIL))
+        assertTrue(LocaleCore.offered.contains(LocaleCore.ARABIC))
         assertTrue(LocaleCore.offered.contains(LocaleCore.SYSTEM))
     }
 }

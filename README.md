@@ -229,10 +229,11 @@ black themes. An idle Overview can become a dim, drifting clock. App lock protec
 interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings and app-lock screens are
-also available in Brazilian Portuguese; choose **Settings → Language** to switch language or follow
-the phone. English is the source catalogue and fallback. Direct Share and module search follow
-the browser language in English and Brazilian Portuguese. The rest of the dashboard,
-widget-generated content, app library and in-app help remain English.
+also available in Brazilian Portuguese and Arabic. Arabic uses a right-to-left layout. Choose
+**Settings → Language** to switch languages or follow the phone. English is the source catalogue
+and fallback. Direct Share, module search and module connection details follow the browser language
+in English, Brazilian Portuguese and Arabic. Most of the dashboard, app library, widget content
+and in-app help remain in English.
 The website homepage and FAQ have English and PT-BR routes with a
 visible language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).

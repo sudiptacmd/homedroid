@@ -45,11 +45,14 @@ function namedFile(bytes, name = 'transfer.bin') {
 }
 
 test('direct share catalogues match, including interpolation and page labels', () => {
-  const {en, 'pt-BR': pt} = shareCopy;
-  assert.deepEqual(Object.keys(pt).sort(), Object.keys(en).sort());
-  for (const key of Object.keys(en)) {
-    assert.ok(pt[key].trim());
-    assert.deepEqual(pt[key].match(/\{\w+\}/g)?.sort(), en[key].match(/\{\w+\}/g)?.sort());
+  const {en, ...translations} = shareCopy;
+  assert.deepEqual(Object.keys(translations).sort(), ['ar', 'pt-BR']);
+  for (const copy of Object.values(translations)) {
+    assert.deepEqual(Object.keys(copy).sort(), Object.keys(en).sort());
+    for (const key of Object.keys(en)) {
+      assert.ok(copy[key].trim());
+      assert.deepEqual(copy[key].match(/\{\w+\}/g)?.sort(), en[key].match(/\{\w+\}/g)?.sort());
+    }
   }
   const html = readFileSync(join(assets, 'direct-share.html'), 'utf8');
   for (const [, key] of html.matchAll(/data-copy="([^"]+)"/g)) assert.ok(en[key], key);
