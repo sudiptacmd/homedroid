@@ -28,7 +28,8 @@ class AppsTest {
         assertFalse(minecraft.openable)
         assertEquals(setOf("arm64", "amd64"), minecraft.arches.toSet())
         assertEquals("/srv/minecraft", minecraft.storagePath)
-        assertEquals("stamp", minecraft.update.kind)
+        assertEquals("manual", minecraft.update.kind)
+        assertNotNull(minecraft.noticePattern!!.find("Review https://aka.ms/MinecraftEULA and set eula=true in the Minecraft folder."))
 
         val syncthing = byId.getValue("syncthing")
         assertEquals("apk", syncthing.update.kind)
