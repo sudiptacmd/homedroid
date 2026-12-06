@@ -160,7 +160,7 @@ test('the Portuguese routes offer the APKs tracked by release automation', async
     .map(asset => `v${name}/${asset}`).sort();
   assert.deepEqual(apkLinks(homepage), expectedLinks(version.name));
   const rewritten = rewrite('site/pt-br/index.html', homepage, version.number, '1.2.3', '2026-12-02');
-  assert.deepEqual(apkLinks(rewritten), expectedLinks('1.2.3-beta'));
+  assert.deepEqual(apkLinks(rewritten), expectedLinks('1.2.3'));
 });
 
 test('the newest complete release is picked by version, skipping drafts, odd tags and unfinished uploads', async () => {
