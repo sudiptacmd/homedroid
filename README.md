@@ -23,6 +23,12 @@ automation. Install one APK, start the server, open the web dashboard. **No root
 In **0.9.6 beta**, it also earns its place on the desk: a standby clock, a MacroPads button
 deck and a wireless webcam through Homedroid Desktop. Free software, built by Sudipta Goswami.
 
+## Who Homedroid is for
+
+- **A personal file server without a PC running 24/7.** Turn an old Android phone into a home NAS for documents, photos, and backups. Access your files on your home network without paying to keep a desktop PC powered on around the clock.
+- **A second life for spare Android phones.** Give the phone collecting dust in a drawer a new job as a home server for file sharing, Jellyfin, or photo backups.
+- **Self-hosted tools for small teams.** Run lightweight internal web apps, team dashboards, and intranet pages for your small business on a spare Android phone. Your team can open them in a browser on the office network.
+
 <img src="docs/screenshots/dashboard-overview-dark.png" width="1000" alt="Homedroid 0.9.6 web dashboard: an old Android phone home server, Forest theme, server health and live vitals">
 
 *Phone screenshots are from an emulator. Dashboard screenshots use the actual dashboard with
