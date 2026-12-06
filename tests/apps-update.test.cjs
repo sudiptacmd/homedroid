@@ -56,6 +56,14 @@ test('stamp apps match their single source of truth', () => {
         assert.equal(app.update.target, `${ver}/${cli}`, 'stalwart update.target must match VER/CLI_VER in install script');
         assert.ok(app.install.includes(app.update.file), 'stalwart install script must write update.file');
       }
+      if (app.id === 'minecraft') {
+        const ver = /^VER=(\S+)$/m.exec(app.install)?.[1];
+        assert.equal(app.update.target, ver, 'minecraft update.target must match VER in install script');
+        const dir = /^dir=(\S+)$/m.exec(app.install)?.[1];
+        assert.ok(dir && app.update.file === `${dir}/.version`, "minecraft stamp file must be the .version beside the pinned jar");
+        assert.ok(/^SUM=([0-9a-f]{64})$/m.test(app.install), 'minecraft install script pins a SHA-256');
+        assert.ok(/^apk add --no-cache openjdk25-jre-headless/m.test(app.install), 'minecraft installs Java 25 for current Paper');
+      }
       if (app.id === 'filex') {
         const ver = /^VER=(\S+)$/m.exec(app.install)?.[1];
         assert.equal(app.update.target, ver, 'filex update.target must match VER in install script');
