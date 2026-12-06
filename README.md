@@ -20,7 +20,7 @@ hold a charge badly. **Homedroid turns an old Android phone into a self-hosted h
 Jellyfin, a NAS for USB drives and microSD cards, photo backup, web apps, local AI and home
 automation. Install one APK, start the server, open the web dashboard. **No root or Termux.**
 
-In **0.9.6 beta**, it also earns its place on the desk: a standby clock, a MacroPads button
+Since **0.9.6**, it also earns its place on the desk: a standby clock, a MacroPads button
 deck and a wireless webcam through Homedroid Desktop. Free software, built by Sudipta Goswami.
 
 ## Who Homedroid is for
@@ -109,7 +109,7 @@ The companion is a small Rust binary, about 1 MB on Linux, with no separate lang
 Unpack it and run `homedroid-desktop` (`homedroid-desktop.exe` on Windows). With no arguments,
 it opens a local control page at `http://127.0.0.1:8891`.
 
-| Computer | 0.9.6 beta download |
+| Computer | 0.9.6 or newer download |
 |---|---|
 | Linux x86_64 | [homedroid-desktop-v1.0.0-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-desktop-v1.0.0-linux-x86_64.tar.gz) |
 | Linux ARM64 | [homedroid-desktop-v1.0.0-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-desktop-v1.0.0-linux-aarch64.tar.gz) |
@@ -601,18 +601,18 @@ APKs and runtime archives; the Desktop workflow publishes the companion archives
 **Releasing:** download links must never point at files that don't exist yet, so the docs move
 to a release only after it is complete (four APKs, `SHA256SUMS` and the four desktop archives).
 
-1. In the release PR, run `node tools/release-docs.mjs 0.9.6.6-beta --app`. It changes only the
-   app version, not a single download link. Write `docs/releases/v0.9.6.6-beta.md`, the
+1. In the release PR, run `node tools/release-docs.mjs 1.0.1 --app`. It changes only the
+   app version, not a single download link. Write `docs/releases/v1.0.1.md`, the
    changelog entry and the README's "What's new" (the README's download section still shows the
-   previous release). Merge, then push the tag `v0.9.6.6-beta`.
+   previous release). Merge, then push the tag `v1.0.1`.
 2. The Release and Desktop workflows build and upload the files. Each starts the Website and
    Release docs workflows when it is done; the website then links to the newest release that
    has all its files (`release-docs.mjs --releases ... --any` on the copy it deploys, nothing
    committed), and stays on the previous release until then.
-3. When the last file is uploaded, Release docs pushes the branch `docs/release-v0.9.6.6-beta`
+3. When the last file is uploaded, Release docs pushes the branch `docs/release-v1.0.1`
    and prints a link to open its pull request (see the run's summary). Review and merge it: it
    moves the README's and the website's links, labels and dates. A workflow can't open that pull
-   request or push to `main` itself. Locally, `node tools/release-docs.mjs 0.9.6.6-beta` does the
+   request or push to `main` itself. Locally, `node tools/release-docs.mjs 1.0.1` does the
    same; it refuses (exit code 3) and changes nothing while GitHub's release is incomplete.
 
 ```sh
