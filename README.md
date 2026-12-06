@@ -7,6 +7,8 @@
 
 # Homedroid: turn an old Android phone into a home server
 
+[繁體中文（台灣）](README.zh-TW.md) · English
+
 [![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
@@ -239,12 +241,14 @@ The phone app follows your wallpaper colours on Android 12+, or uses light, dark
 black themes. An idle Overview can become a dim, drifting clock. App lock protects the phone
 interface with a PIN or biometrics.
 
-**Languages.** The phone app starts in English. Its Overview, Settings and app-lock screens are
-also available in Brazilian Portuguese and Arabic. Arabic uses a right-to-left layout. Choose
-**Settings → Language** to switch languages or follow the phone. English is the source catalogue
-and fallback. Direct Share, module search and module connection details follow the browser language
-in English, Brazilian Portuguese and Arabic. Most of the dashboard, app library, widget content
-and in-app help remain in English.
+**Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
+screens are also available in Brazilian Portuguese, Arabic and Traditional Chinese (Taiwan).
+Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
+the phone. English is the source catalogue and fallback. Direct Share, module search and selected
+module dialogs follow the browser language in English, Brazilian Portuguese and Arabic. Most of
+the dashboard, app library, widget content and in-app help remain in English. The website has
+English and Brazilian Portuguese routes; the [Traditional Chinese README](README.zh-TW.md) covers
+the shipped phone-app translation and its current limits.
 The website homepage, FAQ, and community gallery are available in English and
 Brazilian Portuguese through the language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
