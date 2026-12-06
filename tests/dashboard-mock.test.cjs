@@ -140,6 +140,44 @@ test('mock validates and persists SSH/DNS settings, including server errors and 
   const changed = await f.request('settings', 'POST', {password: 'new-demo-password', currentPassword: 'demo'}); assert.equal(changed.status, 200); assert.ok(changed.headers.get('set-cookie'));
   assert.equal((await f.request('status')).status, 401);
 });
+test('the Paper server settings follow the Minecraft module', async t => {
+  const f = await fixture(t);
+  // While the EULA is unaccepted the run script exits, so the card shows the crash loop.
+  let mc = (await f.request('modules')).data.apps.find(a => a.id === 'minecraft');
+  assert.equal(mc.state, 'backoff');
+  assert.equal(mc.server.eula, false);
+  assert.ok(mc.notice.includes('EULA'));
+  assert.equal((await f.request('modules/minecraft/server')).data.memoryMb, 1024);
+  // Out-of-range and wrong-typed values are refused, like MinecraftCore.parsePatch/apply.
+  assert.equal((await f.request('modules/minecraft/server', 'POST', {memoryMb: 4096})).status, 400);
+  assert.equal((await f.request('modules/minecraft/server', 'POST', {memoryMb: '1024'})).status, 400);
+  assert.equal((await f.request('modules/minecraft/server', 'POST', {players: 0})).status, 400);
+  assert.equal((await f.request('modules/minecraft/server', 'POST', {players: 5.5})).status, 400);
+  assert.equal((await f.request('modules/minecraft/server', 'POST', {acceptEula: 'yes'})).status, 400);
+  assert.equal((await f.request('modules/minecraft/server', 'POST', {motd: 'x'.repeat(60)})).status, 400);
+  // Accepting only the EULA does not ask for a restart; the supervisor starts the server on its own.
+  const accepted = await f.request('modules/minecraft/server', 'POST', {acceptEula: true});
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.data.eula, true);
+  assert.equal(accepted.data.restart, false);
+  // Saving settings while running reports a needed restart.
+  const saved = await f.request('modules/minecraft/server', 'POST', {memoryMb: 1536, players: 12, onlineMode: false, motd: '  A12 world  '});
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.eula, true);
+  assert.equal(saved.data.memoryMb, 1536);
+  assert.equal(saved.data.players, 12);
+  assert.equal(saved.data.onlineMode, false);
+  assert.equal(saved.data.motd, 'A12 world');
+  assert.equal(saved.data.restart, true);
+  mc = (await f.request('modules')).data.apps.find(a => a.id === 'minecraft');
+  assert.equal(mc.state, 'running');
+  assert.equal(mc.server.eula, true);
+  assert.equal(mc.notice, undefined);
+  // Without the module there is nothing to configure; removal finishes as a job.
+  await f.request('modules/minecraft/remove', 'POST', {deleteData: true});
+  await f.waitFor('modules', d => !d.apps.find(a => a.id === 'minecraft')?.installed);
+  assert.equal((await f.request('modules/minecraft/server')).status, 404);
+});
 test('Mosquitto keeps its connection credentials out of polled status', async t => {
   const f = await fixture(t);
   const route = 'modules/mosquitto/connection';

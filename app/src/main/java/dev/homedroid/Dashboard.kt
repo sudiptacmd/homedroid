@@ -244,6 +244,8 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "update-all") -> updateAllModules(r)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "export" -> exportApp(seg[1], r, peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "connection" -> moduleConnection(seg[1])
+            r.method == "GET" && seg == listOf("modules", "minecraft", "server") -> minecraftServer()
+            r.method == "POST" && seg == listOf("modules", "minecraft", "server") -> minecraftServer(r)
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "deploys" && seg[2] == "config" -> {
@@ -394,13 +396,20 @@ class Dashboard(private val ctx: Context) {
                 .put("storageLabel", a.storageLabel ?: JSONObject.NULL)
                 .put("storageDir", cfg.storageDir(a) ?: JSONObject.NULL)
                 .put("sharedWith", jsonArray(apps.sharing(a).map { it.name }))
+            var mcState: MinecraftCore.State? = null
             if (installed) {
                 AppUpdates.statusFor(ctx, apps, alpine, a)?.let { o.put("update", it.toJson()) }
+                if (a.id == "minecraft") {
+                    mcState = MinecraftCore.state(alpine.root, cfg.storageDir(a))
+                    o.put("server", mcState.toJson())
+                }
             }
-            a.serviceNames.mapNotNull(::daemon).lastOrNull()?.let { d ->
-                a.noticePattern?.let { p ->
-                    d.log.tail(400).asReversed().firstNotNullOfOrNull { l -> p.find(l) }?.let { m ->
-                        o.put("notice", a.noticeText.orEmpty().replace("$1", m.groupValues.getOrElse(1) { "" }))
+            if (!(a.id == "minecraft" && mcState?.eula == true)) {
+                a.serviceNames.mapNotNull(::daemon).lastOrNull()?.let { d ->
+                    a.noticePattern?.let { p ->
+                        d.log.tail(400).asReversed().firstNotNullOfOrNull { l -> p.find(l) }?.let { m ->
+                            o.put("notice", a.noticeText.orEmpty().replace("$1", m.groupValues.getOrElse(1) { "" }))
+                        }
                     }
                 }
             }
@@ -478,6 +487,35 @@ class Dashboard(private val ctx: Context) {
         ServerService.updateAll(ctx, ids)
         return Response.json(JSONObject().put("ok", true).put("ids", jsonArray(ids)))
     }
+
+    /** The Paper server's settings in the Minecraft folder, for the module card's server dialog. */
+    private fun minecraftServer(): Response = minecraftApp()?.let {
+        Response.json(MinecraftCore.state(alpine.root, cfg.storageDir(it)).toJson())
+    } ?: Response.error(404, "Minecraft is not installed")
+
+    private fun minecraftServer(r: Request): Response {
+        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        val body = r.json()
+        return try {
+            val patch = MinecraftCore.parsePatch(body)
+            val state = MinecraftCore.apply(
+                alpine.root,
+                cfg.storageDir(app),
+                acceptEula = patch.acceptEula,
+                memoryMb = patch.memoryMb,
+                players = patch.players,
+                onlineMode = patch.onlineMode,
+                motd = patch.motd,
+            )
+            // Settings apply on the next start, so the dialog offers to restart a running server.
+            val running = patch.hasSettingsChange && app.serviceNames.mapNotNull(::daemon).any { it.state == Supervisor.State.RUNNING }
+            Response.json(state.toJson().put("restart", running))
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid setting")
+        }
+    }
+
+    private fun minecraftApp() = apps.catalog.firstOrNull { it.id == "minecraft" && apps.isInstalled(it) }
 
     private fun moduleConnection(id: String): Response {
         val app = apps.catalog.firstOrNull { it.id == id && it.connection != null && apps.isInstalled(it) }
