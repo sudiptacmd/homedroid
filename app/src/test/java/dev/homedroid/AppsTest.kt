@@ -62,7 +62,19 @@ class AppsTest {
         assertNull(filex.noticePattern)
 
         assertEquals("oci", byId.getValue("seerr").update.kind)
-        assertEquals("oci", byId.getValue("immich").update.kind)
+        val immich = byId.getValue("immich")
+        assertEquals("oci", immich.update.kind)
+        val valkey = immich.services.single { it.name == "valkey" }
+        assertEquals(listOf("/bin/sh", "-ec"), valkey.run!!.take(2))
+        val valkeyScript = valkey.run[2]
+        assertTrue(valkeyScript.contains("mkdir -p /var/lib/valkey"))
+        assertTrue(valkeyScript.contains("rm -f /var/lib/valkey/dump.rdb"))
+        assertTrue(valkeyScript.contains("exec valkey-server"))
+        assertTrue(valkeyScript.contains("--save ''"))
+        assertTrue(valkeyScript.contains("--appendonly no"))
+        assertTrue(valkeyScript.contains("--ignore-warnings ARM64-COW-BUG"))
+        assertFalse(valkeyScript.contains("--save 60 1"))
+        assertFalse(valkeyScript.contains("--save \"60 1\""))
 
         val ha = byId.getValue("homeassistant").update
         assertEquals("pypi", ha.kind)

@@ -379,15 +379,9 @@
       {
         "name": "valkey",
         "run": [
-          "valkey-server",
-          "--bind",
-          "127.0.0.1",
-          "--port",
-          "6379",
-          "--dir",
-          "/var/lib/valkey",
-          "--save",
-          "60 1"
+          "/bin/sh",
+          "-ec",
+          "mkdir -p /var/lib/valkey\nrm -f /var/lib/valkey/dump.rdb\nexec valkey-server --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --ignore-warnings ARM64-COW-BUG"
         ]
       },
       {
