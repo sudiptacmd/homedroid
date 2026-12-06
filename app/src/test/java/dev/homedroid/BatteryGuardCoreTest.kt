@@ -105,4 +105,80 @@ class BatteryGuardCoreTest {
         assertEquals(Action.ON, Action.of("on")); assertEquals(Action.OFF, Action.of("off"))
         assertNull(Action.of("ON")); assertNull(Action.of("")); assertNull(Action.of("toggle"))
     }
+
+    @Test fun rejectedFormsCarryACodeTheDashboardCanTranslate() {
+        fun code(o: JSONObject) = (BatteryGuardCore.settings(o, saved).exceptionOrNull() as? BatteryGuardCore.Invalid)?.code
+        assertEquals("low_range", code(JSONObject().put("low", 4)))
+        assertEquals("high_range", code(JSONObject().put("high", 101)))
+        assertEquals("gap", code(JSONObject().put("low", 75)))
+        assertEquals("method", code(JSONObject().put("method", "DELETE")))
+        assertEquals("on_url", code(JSONObject().put("onUrl", "plug.lan/on")))
+        assertEquals("off_url", code(JSONObject().put("offUrl", "ftp://plug.lan/off")))
+    }
+
+    @Test fun aNullAddressKeepsTheSavedOne() {
+        val s = BatteryGuardCore.settings(JSONObject().put("onUrl", JSONObject.NULL).put("low", 35), saved).getOrThrow()
+        assertEquals(on, s.onUrl); assertEquals(off, s.offUrl); assertEquals(35, s.low)
+    }
+
+    @Test fun aSavedAddressLeavesThePhoneAsItsHostOnly() {
+        assertEquals("", BatteryGuardCore.mask(""))
+        assertEquals("http://192.168.1.50/…", BatteryGuardCore.mask(on))
+        assertEquals("https://ha.example.org:8123/…", BatteryGuardCore.mask("https://ha.example.org:8123/api/webhook/abc-123"))
+        assertEquals("http://plug.lan/…", BatteryGuardCore.mask("HTTP://admin:hunter2@plug.lan/cm?user=admin&password=hunter2&cmnd=Power%20On"))
+        assertEquals("http://plug.lan/…", BatteryGuardCore.mask("http://admin:hunter2@plug.lan"))
+        assertEquals("http://plug.lan", BatteryGuardCore.mask("http://plug.lan/"))
+        assertEquals("http://[fe80::1]:8080", BatteryGuardCore.mask("http://[fe80::1]:8080"))
+        assertEquals("…", BatteryGuardCore.mask("not a url"))
+        for (secret in listOf("https://ha.example.org/api/webhook/abc-123", "http://u:hunter2@plug.lan/x?token=abc-123#abc-123"))
+            for (part in listOf("abc-123", "hunter2", "webhook")) assertFalse(BatteryGuardCore.mask(secret).contains(part))
+    }
+
+    @Test fun onlyA2xxAnswerCountsAsSwitched() {
+        for (status in listOf(200, 204, 299)) { val o = BatteryGuardCore.outcome(status); assertTrue(o.ok); assertEquals("answered", o.code); assertEquals(status, o.status) }
+        for (status in listOf(301, 302, 307, 399)) { val o = BatteryGuardCore.outcome(status); assertFalse(o.ok); assertEquals("redirect", o.code) }
+        for (status in listOf(100, 400, 401, 404, 500, 503)) { val o = BatteryGuardCore.outcome(status); assertFalse(o.ok); assertEquals("refused", o.code) }
+    }
+
+    @Test fun aFailedRequestIsNamedByKindAndNeverQuotesTheAddress() {
+        val secret = "https://ha.example.org/api/webhook/abc-123"
+        val timeout = BatteryGuardCore.failure(java.net.SocketTimeoutException("timeout talking to $secret"))
+        val tls = BatteryGuardCore.failure(javax.net.ssl.SSLHandshakeException("bad certificate for $secret"))
+        val gone = BatteryGuardCore.failure(java.io.FileNotFoundException(secret))
+        assertEquals(listOf("timeout", "tls", "unreachable"), listOf(timeout.code, tls.code, gone.code))
+        for (o in listOf(timeout, tls, gone)) { assertFalse(o.ok); assertEquals(0, o.status); assertFalse(o.text.contains("abc-123")); assertFalse(o.text.contains("ha.example.org")) }
+        assertEquals("unreachable", BatteryGuardCore.failure(java.net.UnknownHostException("ha.example.org")).code)
+    }
+
+    /**
+     * The case that must not strand the phone: the plug is off, the battery falls to the lower
+     * level and the plug can't be reached. Walks the clock a minute at a time the way
+     * BatteryGuard.tick does and checks "on" keeps being asked until the plug answers.
+     */
+    @Test fun aPlugOutOfReachWhileOffIsAskedAgainUntilItAnswers() {
+        val minute = 60_000L
+        var now = 1_000_000L
+        var level = 34
+        var charging = false
+        var lastAction: Action? = Action.OFF
+        var lastAt = now - 3_600_000L
+        val asked = mutableListOf<Long>()
+        val backAt = now + 45 * minute
+        repeat(70) {
+            now += minute
+            if (!charging && it % 6 == 0 && level > 0) level--
+            val action = BatteryGuardCore.decide(level, charging, 30, 80)
+            if (action != null && BatteryGuardCore.due(action, lastAction, lastAt, now)) {
+                assertEquals(Action.ON, action)
+                asked += now
+                lastAction = action; lastAt = now
+                if (now >= backAt) charging = true
+            }
+        }
+        assertTrue("the plug was switched on once it could be reached", charging)
+        assertTrue("it was asked while out of reach", asked.count { it < backAt } >= 5)
+        assertTrue("never more often than the retry delay", asked.zipWithNext().all { (a, b) -> b - a >= BatteryGuardCore.RETRY_MS })
+        assertTrue("and not much later than the plug came back", asked.last() - backAt <= BatteryGuardCore.RETRY_MS)
+        assertEquals("nothing more is sent once it charges again", asked.last(), asked.filter { it >= backAt }.single())
+    }
 }

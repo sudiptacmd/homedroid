@@ -1,7 +1,9 @@
 package dev.homedroid
 
 import org.json.JSONObject
+import java.net.SocketTimeoutException
 import java.net.URI
+import javax.net.ssl.SSLException
 
 /** Decisions and validation for [BatteryGuard], kept free of Android so they can be tested. */
 object BatteryGuardCore {
@@ -21,7 +23,42 @@ object BatteryGuardCore {
 
     class Settings(val low: Int, val high: Int, val method: String, val onUrl: String, val offUrl: String) {
         val configured get() = onUrl.isNotEmpty() && offUrl.isNotEmpty()
+        fun url(action: Action) = if (action == Action.ON) onUrl else offUrl
     }
+
+    /** A rejected form. [code] is what the dashboard translates; the message is the English fallback. */
+    class Invalid(val code: String, message: String) : IllegalArgumentException(message)
+
+    /**
+     * How a request to the plug went. [code] is one of answered, refused, redirect, timeout, tls,
+     * unreachable; [status] is the HTTP status, or 0 when there was no answer. An outcome never
+     * holds the address or an exception's text: both can carry the token in a webhook address.
+     */
+    class Outcome(val ok: Boolean, val code: String, val status: Int = 0) {
+        /** English, for the activity log and as the API's fallback text. */
+        val text get() = when (code) {
+            "answered" -> "The plug answered HTTP $status"
+            "refused" -> "The plug answered HTTP $status, so it did not switch"
+            "redirect" -> "The plug answered with a redirect (HTTP $status), which is not followed"
+            "timeout" -> "The plug did not answer in time"
+            "tls" -> "The secure connection to the plug failed"
+            else -> "Couldn't reach the plug"
+        }
+    }
+
+    /** Only 2xx counts as switched. A redirect is never followed: it could send the token somewhere else. */
+    fun outcome(status: Int) = when (status) {
+        in 200..299 -> Outcome(true, "answered", status)
+        in 300..399 -> Outcome(false, "redirect", status)
+        else -> Outcome(false, "refused", status)
+    }
+
+    /** A request that got no answer, named by its kind only. */
+    fun failure(e: Throwable) = Outcome(false, when (e) {
+        is SocketTimeoutException -> "timeout"
+        is SSLException -> "tls"
+        else -> "unreachable"
+    })
 
     /**
      * What the charger should do now, or null to leave it alone. Power is cut once a charging
@@ -35,7 +72,12 @@ object BatteryGuardCore {
         else -> null
     }
 
-    /** Whether to send [action] now: at once when it is new, otherwise only after [RETRY_MS]. */
+    /**
+     * Whether to send [action] now: at once when it is new, otherwise only after [RETRY_MS].
+     * A request that failed, or that the battery didn't react to, is therefore repeated every
+     * [RETRY_MS] for as long as the battery still calls for it; there is no limit on attempts,
+     * so a plug that was out of reach while it was off is switched on once it answers again.
+     */
     fun due(action: Action, last: Action?, lastAt: Long, now: Long) =
         action != last || now - lastAt >= RETRY_MS || now < lastAt
 
@@ -48,22 +90,39 @@ object BatteryGuardCore {
         return url
     }
 
-    /** The settings from a dashboard form laid over [current], or an error message. Absent fields keep their value. */
+    /**
+     * The form of a saved address that may leave the phone: scheme, host and port only. The
+     * path, the query and any user:password part can hold a token, so they become "…".
+     */
+    fun mask(url: String): String {
+        if (url.isEmpty()) return ""
+        val uri = try { URI(url) } catch (_: Exception) { return "…" }
+        val host = uri.host ?: return "…"
+        val origin = uri.scheme.lowercase() + "://" + host + (if (uri.port >= 0) ":${uri.port}" else "")
+        val rest = !uri.rawPath.isNullOrEmpty() && uri.rawPath != "/" || uri.rawQuery != null || uri.rawFragment != null || uri.rawUserInfo != null
+        return if (rest) "$origin/…" else origin
+    }
+
+    /**
+     * The settings from a dashboard form laid over [current], or an [Invalid]. Absent fields keep
+     * their value (the dashboard never has the saved addresses, so it sends one only when it was
+     * retyped); an empty address clears it.
+     */
     fun settings(o: JSONObject, current: Settings): Result<Settings> {
-        fun bad(message: String) = Result.failure<Settings>(IllegalArgumentException(message))
+        fun bad(code: String, message: String) = Result.failure<Settings>(Invalid(code, message))
         val low = if (o.has("low")) o.optInt("low", -1) else current.low
         val high = if (o.has("high")) o.optInt("high", -1) else current.high
-        if (low !in 5..90) return bad("Start charging between 5% and 90%")
-        if (high !in 20..100) return bad("Stop charging between 20% and 100%")
-        if (high - low < MIN_GAP) return bad("Leave at least $MIN_GAP% between the two levels, so the plug isn't switched every few minutes")
+        if (low !in 5..90) return bad("low_range", "Start charging between 5% and 90%")
+        if (high !in 20..100) return bad("high_range", "Stop charging between 20% and 100%")
+        if (high - low < MIN_GAP) return bad("gap", "Leave at least $MIN_GAP% between the two levels, so the plug isn't switched every few minutes")
         val method = if (o.has("method")) o.optString("method").uppercase() else current.method
-        if (method !in METHODS) return bad("The request method must be GET or POST")
+        if (method !in METHODS) return bad("method", "The request method must be GET or POST")
         fun url(key: String, old: String, what: String): Result<String> {
-            if (!o.has(key)) return Result.success(old)
+            if (!o.has(key) || o.isNull(key)) return Result.success(old)
             val raw = o.optString(key).trim()
             if (raw.isEmpty()) return Result.success("")
             return cleanUrl(raw)?.let { Result.success(it) }
-                ?: Result.failure(IllegalArgumentException("The \"$what\" address should be a web address, like http://192.168.1.50/relay/0?turn=$what"))
+                ?: Result.failure(Invalid("${what}_url", "The \"$what\" address should be a web address, like http://192.168.1.50/relay/0?turn=$what"))
         }
         val onUrl = url("onUrl", current.onUrl, "on").getOrElse { return Result.failure(it) }
         val offUrl = url("offUrl", current.offUrl, "off").getOrElse { return Result.failure(it) }

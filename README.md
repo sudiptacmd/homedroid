@@ -244,7 +244,7 @@ interface with a PIN or biometrics.
 **Languages.** The phone app starts in English. Its Overview, Settings and app-lock screens are
 also available in Brazilian Portuguese and Arabic. Arabic uses a right-to-left layout. Choose
 **Settings → Language** to switch languages or follow the phone. English is the source catalogue
-and fallback. Direct Share, module search and module connection details follow the browser language
+and fallback. Direct Share, module search, module connection details and the Battery guard page follow the browser language
 in English, Brazilian Portuguese and Arabic. Most of the dashboard, app library, widget content
 and in-app help remain in English.
 The website homepage, FAQ, and community gallery are available in English and
@@ -519,9 +519,12 @@ port. AdGuard’s UI is on 3000.
 swells batteries. Android can't stop charging without root, so plug the charger into a smart
 plug and give Homedroid the two web addresses that switch it (Shelly, Tasmota, a Home Assistant
 webhook). While the server runs, the phone asks the plug to switch off at the upper level
-(80% by default) and on again at the lower one (30%). Only those two addresses are contacted.
-A plug that can't be reached while it is off lets the battery run down, so prefer one on your
-own network.
+(80% by default) and on again at the lower one (30%). Only those two addresses are contacted,
+and redirects are not followed. The addresses can hold a token, so they stay on the phone: the
+dashboard shows only the host, and to change one you type it again. A request the plug doesn't
+answer is repeated every two minutes for as long as it takes. A plug that can't be reached
+while it is off still lets the battery run down, so prefer one on your own network. The page
+follows the browser language (English, Brazilian Portuguese, Arabic).
 
 **Wake on LAN** sends magic packets to saved computers from wherever you can reach the
 dashboard. **Network tools** run on the phone: discovery, ping, traceroute, DNS, nmap, HTTP
