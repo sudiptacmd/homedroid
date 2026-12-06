@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(16, catalog.size)
+        assertEquals(17, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -73,6 +73,30 @@ class AppsTest {
         assertTrue(valkeyScript.contains("grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'"))
         assertTrue(valkeyScript.contains("exec valkey-server --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG"))
         assertTrue(valkeyScript.contains("exec valkey-server --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"))
+
+        val abs = byId.getValue("audiobookshelf")
+        assertEquals("oci", abs.update.kind)
+        assertTrue(abs.openable)
+        assertEquals(listOf("arm64", "amd64"), abs.arches)
+        assertEquals("/media", abs.storagePath)
+        assertNull(abs.storageShared)
+        assertEquals("audiobookshelf", abs.authSetup?.kind)
+        assertEquals("config", abs.authSetup?.dataDir)
+        assertEquals("msg", abs.noticePattern!!.find("Homedroid audiobookshelf: msg")!!.groupValues[1])
+        assertEquals("$1", abs.noticeText)
+        val server = abs.services.single()
+        assertEquals(abs.port.toString(), server.env["PORT"])
+        assertTrue(abs.images.containsKey(server.image))
+        assertTrue(server.run!!.any { "audiobookshelf-bootstrap.cjs" in it })
+        assertEquals(
+            mapOf(
+                "@data/config" to "/config",
+                "@data/metadata" to "/metadata",
+                "@storage" to "/media",
+                "@helpers" to "/usr/local/lib/homedroid",
+            ),
+            server.binds.toMap(),
+        )
 
         val ha = byId.getValue("homeassistant").update
         assertEquals("pypi", ha.kind)

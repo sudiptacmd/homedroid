@@ -132,6 +132,15 @@ class ServerService : Service() {
             )
         }
 
+        fun syncAuthGates() {
+            current?.dashboard?.syncDomainsAsync()
+        }
+
+        fun restartAppServices(app: AppDef) {
+            val daemons = supervisor?.daemons ?: return
+            app.serviceNames.mapNotNull { name -> daemons.firstOrNull { it.spec.name == name } }.lastOrNull()?.restart()
+        }
+
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, ServerService::class.java))
         }
@@ -162,7 +171,6 @@ class ServerService : Service() {
         wifiLock = getSystemService(WifiManager::class.java)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "homedroid:server")
             .apply { setReferenceCounted(false); acquire() }
-        worker.execute(::launch)
         dashboard = Dashboard(this).also {
             try {
                 it.start()
@@ -171,6 +179,7 @@ class ServerService : Service() {
             }
         }
         current = this
+        worker.execute(::launch)
         scheduler.scheduleWithFixedDelay(::checkAutoDeploys, AUTO_DEPLOY_MINUTES, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Phones joining or leaving change the balancer's upstreams.
         scheduler.scheduleWithFixedDelay({ runCatching { DeployOps(this, Paths(this)).refreshBalancer() } }, 1, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
@@ -253,7 +262,23 @@ class ServerService : Service() {
         }
         alpine.refreshShellRc()
         val cfg = Config(this)
-        val next = Supervisor(paths, Services.enabled(this, paths, cfg))
+        val domainError = try {
+            dashboard?.syncDomainsNow()
+        } catch (e: Exception) {
+            e.message ?: e.javaClass.simpleName
+        }
+        val gated = if (domainError != null && alpine.installed) {
+            val apps = Apps(this, paths)
+            val blocked = apps.installed()
+                .filter { !cfg.isDisabled(it.id) && it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
+                .map { it.id }
+                .toSet()
+            if (blocked.isNotEmpty()) {
+                Jobs.line("Skipping unconfigured apps while domain gate failed: $domainError")
+            }
+            blocked
+        } else emptySet()
+        val next = Supervisor(paths, Services.enabled(this, paths, cfg, skipAppIds = gated))
         if (stopping) return
         ownedSupervisor = next
         supervisor = next

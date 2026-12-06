@@ -356,3 +356,191 @@ test('Vaultwarden setup guide renders all steps and module card shows Setup guid
   assert.doesNotMatch(card, />.*Open</);
   assert.match(modCtx.exports.modCard(jfApp), />.*Open</);
 });
+test('pending loginSetup shows Set up login, hides Open on both LAN and loopback, localizes copy, and submits setup-login', async () => {
+  const modSlice = script.slice(script.indexOf('// ---- Modules'), script.indexOf('const findMod ='));
+  const servicesSlice = script.slice(script.indexOf('function paintServices('), script.indexOf('function metricOf('));
+  let hostBase = 'http://192.168.1.50';
+  const makeCtx = (lang = 'en-US') => {
+    const htmlCalls = new Map();
+    const ctx = vm.createContext({
+      esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])),
+      icon: name => `<i-${name}/>`,
+      badge: st => `<badge>${st}</badge>`,
+      appUrl: p => `${hostBase}:${p}`,
+      GUIDES: {},
+      tailscaleInfo: () => '',
+      setHTML(el, markup) { htmlCalls.set(el, markup); },
+      renderJob() {},
+      $: selector => selector,
+      api: async () => ({}),
+      node: null,
+      navigator: {language: lang},
+    });
+    vm.runInContext(
+      modSlice + '\n' + servicesSlice + '\nthis.exports = {modCard, paintServices, setModules: m => { modules = m; }};',
+      ctx,
+    );
+    ctx.exports.htmlCalls = htmlCalls;
+    return ctx;
+  };
+  const ctx = makeCtx('en-US');
+  const absPending = {
+    id: 'audiobookshelf', name: 'Audiobookshelf', description: 'desc', port: 13378, openable: true,
+    kind: 'app', installed: true, enabled: true, state: 'running', services: ['audiobookshelf-server'],
+    notice: 'First-run setup required — port 13378 stays closed until you set up the admin login in Homedroid.',
+    resources: {ram: '115–125 MB', cpu: 'low', note: 'Direct playback uses little CPU.'},
+    loginSetup: {pending: true, localOnly: true}, update: {status: 'current'},
+  };
+  ctx.exports.setModules({job: {running: false}, core: [], apps: [absPending]});
+
+  // Remote LAN URL: Set up login shown, Open hidden in both Modules and Overview Services
+  const remoteCard = ctx.exports.modCard(absPending);
+  assert.match(remoteCard, /data-act="setupAppLogin" data-id="audiobookshelf"/);
+  assert.match(remoteCard, /Set up login/);
+  assert.doesNotMatch(remoteCard, /target="_blank"[^>]*>.*Open<\/a>/);
+  ctx.exports.paintServices('#ov', {
+    modules: {core: [], apps: [absPending]},
+    deploys: [],
+    services: [{name: 'audiobookshelf-server', state: 'running', restarts: 0}],
+  });
+  assert.doesNotMatch(ctx.exports.htmlCalls.get('#ovServices'), /192\.168\.1\.50:13378/);
+
+  // Local loopback URL: Open STILL hidden because TCP port stays closed on 127.0.0.1 too
+  hostBase = 'http://127.0.0.1';
+  const localCard = ctx.exports.modCard(absPending);
+  assert.match(localCard, /data-act="setupAppLogin" data-id="audiobookshelf"/);
+  assert.doesNotMatch(localCard, /http:\/\/127\.0\.0\.1:13378/);
+  assert.doesNotMatch(localCard, /target="_blank"[^>]*>.*Open<\/a>/);
+  ctx.exports.paintServices('#ov', {
+    modules: {core: [], apps: [absPending]},
+    deploys: [],
+    services: [{name: 'audiobookshelf-server', state: 'running', restarts: 0}],
+  });
+  assert.doesNotMatch(ctx.exports.htmlCalls.get('#ovServices'), /127\.0\.0\.1:13378/);
+
+  // Configured (no loginSetup): Open restored on LAN and Overview Services, Set up login hidden
+  hostBase = 'http://192.168.1.50';
+  const absConfigured = {...absPending, loginSetup: null};
+  ctx.exports.setModules({job: {running: false}, core: [], apps: [absConfigured]});
+  const lanCard = ctx.exports.modCard(absConfigured);
+  assert.doesNotMatch(lanCard, /data-act="setupAppLogin"/);
+  assert.match(lanCard, /http:\/\/192\.168\.1\.50:13378/);
+  assert.match(lanCard, /Open<\/a>/);
+  ctx.exports.paintServices('#ov', {
+    modules: {core: [], apps: [absConfigured]},
+    deploys: [],
+    services: [{name: 'audiobookshelf-server', state: 'running', restarts: 0}],
+  });
+  assert.match(ctx.exports.htmlCalls.get('#ovServices'), /http:\/\/192\.168\.1\.50:13378/);
+
+  // PT-BR card & appLoginDialog copy + cleanup
+  const ptCtx = makeCtx('pt-BR');
+  ptCtx.exports.setModules({job: {running: false}, core: [], apps: [absPending]});
+  const ptCard = ptCtx.exports.modCard(absPending);
+  assert.match(ptCard, /Ouça audiolivros e podcasts/);
+  assert.match(ptCard, /A reprodução direta usa pouca CPU/);
+  assert.match(ptCard, /a porta 13378 fica fechada/);
+  assert.match(ptCard, /Configurar login/);
+
+  const dlgSlice = script.slice(script.indexOf('function appLoginDialog(x)'), script.indexOf('async function setupAppLogin(b)'));
+  const form = {
+    innerHTML: '',
+    elements: {
+      username: {value: '  admin  ', focus() { this.focused = true; }},
+      password: {value: 'correct-horse'},
+      confirmPassword: {value: 'correct-horse'},
+    },
+    replaceChildren() { this.innerHTML = ''; },
+  };
+  const dialog = {returnValue: '', showModal() { this.open = true; }};
+  const dlgCtx = vm.createContext({
+    esc: s => String(s ?? ''),
+    navigator: {language: 'pt-BR'},
+    $: selector => selector === '#modal' ? dialog : form,
+  });
+  vm.runInContext(modSlice + '\n' + dlgSlice + '\nthis.appLoginDialog = appLoginDialog;', dlgCtx);
+  const dlgPromise = dlgCtx.appLoginDialog(absPending);
+  assert.equal(dialog.open, true);
+  assert.match(form.innerHTML, /Configurar login do Audiobookshelf/);
+  assert.match(form.innerHTML, /A porta 13378 fica fechada/);
+  assert.match(form.innerHTML, /Usuário/);
+  assert.match(form.innerHTML, /Confirmar senha/);
+  assert.match(form.innerHTML, /Criar login/);
+  dialog.returnValue = 'ok';
+  dialog.onclose();
+  assert.deepEqual(JSON.parse(JSON.stringify(await dlgPromise)), {
+    username: 'admin',
+    password: 'correct-horse',
+    confirmPassword: 'correct-horse',
+  });
+  assert.equal(form.innerHTML, '', 'modal DOM must be cleared after dialog closes');
+
+  // Action handler setupAppLogin validates, pins target node, posts to setup-login, and distinguishes readiness
+  const fnStart = script.indexOf('async function setupAppLogin(b)');
+  const fnEnd = script.indexOf('// ---- Tailscale', fnStart);
+  const setupSlice = script.slice(fnStart, fnEnd);
+  const calls = [], toasts = [];
+  let dialogAnswer = null, failApi = false, refreshed = 0, apiReply = {ok: true, configured: true, exposedToLan: true, ready: true};
+  const actCtx = vm.createContext({
+    esc: s => String(s ?? ''),
+    icon: name => `<i-${name}/>`,
+    badge: st => `<badge>${st}</badge>`,
+    appUrl: p => `http://host:${p}`,
+    GUIDES: {},
+    tailscaleInfo: () => '',
+    setHTML() {},
+    renderJob() {},
+    $: () => ({}),
+    navigator: {language: 'en-US'},
+    node: 'peer-1',
+    findMod: id => id === 'audiobookshelf' ? absPending : null,
+    toast: (msg, bad) => toasts.push({msg, bad: !!bad}),
+    refresh: () => { refreshed++; },
+    api: async (path, options) => {
+      calls.push({path, options});
+      if (failApi) throw new Error('Setup failed');
+      return apiReply;
+    },
+  });
+  vm.runInContext(
+    modSlice + '\n' + setupSlice + '\nthis.setupAppLogin = setupAppLogin;',
+    actCtx,
+  );
+  actCtx.appLoginDialog = async () => {
+    // Simulate cluster polling switching selected phone back to local while modal is open.
+    actCtx.node = null;
+    return dialogAnswer;
+  };
+
+  const btn = {dataset: {id: 'audiobookshelf'}, disabled: false};
+  dialogAnswer = {username: 'admin', password: 'pw1', confirmPassword: 'pw2'};
+  await actCtx.setupAppLogin(btn);
+  assert.equal(calls.length, 0);
+  assert.equal(toasts[0].bad, true);
+
+  actCtx.node = 'peer-1';
+  dialogAnswer = {username: 'admin', password: 'correct-horse', confirmPassword: 'correct-horse'};
+  await actCtx.setupAppLogin(btn);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, 'modules/audiobookshelf/setup-login');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.at, 'peer-1', 'must submit to the peer that opened the dialog');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].options.body)), dialogAnswer);
+  assert.equal(btn.disabled, false);
+  assert.equal(refreshed, 1);
+  assert.equal(toasts[1].bad, false);
+  assert.match(toasts[1].msg, /opening on your network/);
+
+  // When LAN readiness is not confirmed yet, toast does not claim network opening
+  apiReply = {ok: true, configured: false, exposedToLan: false, ready: false};
+  await actCtx.setupAppLogin(btn);
+  assert.equal(calls[1].options.at, null);
+  assert.equal(toasts[2].bad, false);
+  assert.match(toasts[2].msg, /waiting for network restart/);
+
+  failApi = true;
+  await actCtx.setupAppLogin(btn);
+  assert.equal(btn.disabled, false);
+  assert.equal(refreshed, 3);
+  assert.equal(toasts[3].bad, true);
+});

@@ -894,6 +894,8 @@ class MobileUi(val activity: Activity) {
         val body = column()
         private val inner = column()
         private var closing = false
+        /** Set false while an in-flight mutation must complete before closing or re-opening the sheet. */
+        var dismissible = true
         /** Space under the sheet's content (navigation bar or keyboard), for its snackbars. */
         val bottomOffset get() = panel.paddingBottom
         var onClosed: (() -> Unit)? = null
@@ -963,8 +965,9 @@ class MobileUi(val activity: Activity) {
             var moved = false
             handle.setOnTouchListener { v, e ->
                 when (e.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> { startY = e.rawY; moved = false; true }
+                    MotionEvent.ACTION_DOWN -> { if (!dismissible) return@setOnTouchListener false; startY = e.rawY; moved = false; true }
                     MotionEvent.ACTION_MOVE -> {
+                        if (!dismissible) return@setOnTouchListener false
                         val dy = (e.rawY - startY).coerceAtLeast(0f)
                         if (dy > dp(4)) moved = true
                         panel.translationY = dy
@@ -973,7 +976,7 @@ class MobileUi(val activity: Activity) {
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         if (!moved && e.actionMasked == MotionEvent.ACTION_UP) v.performClick()
-                        else if (panel.translationY > panel.height * 0.25f) close()
+                        else if (dismissible && panel.translationY > panel.height * 0.25f) close()
                         else { panel.animate().translationY(0f).setDuration(Motion.MEDIUM).setInterpolator(Motion.emphasized).start(); scrim.animate().alpha(1f).start() }
                         true
                     }
@@ -1017,7 +1020,7 @@ class MobileUi(val activity: Activity) {
         }
 
         fun close() {
-            if (closing) return
+            if (closing || !dismissible) return
             closing = true
             if (!Motion.enabled()) { dialog.dismiss(); return }
             scrim.animate().alpha(0f).setDuration(Motion.MEDIUM).start()

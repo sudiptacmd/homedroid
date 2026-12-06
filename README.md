@@ -158,6 +158,7 @@ use a trusted network or an encrypted tunnel.
 | SSH & SFTP | Public-key login, file transfer and SSH port forwarding | 8022, configurable |
 | Caddy | Serves `~/www` and hosted sites | 8080 |
 | Jellyfin | Media library with phone hardware encoding through MediaCodec | 8096 |
+| Audiobookshelf | Audiobook and podcast libraries with listening progress across devices | 13378 |
 | Immich | Photo/video backup; machine learning disabled | 2283 |
 | qBittorrent | Downloads into Jellyfin’s shared Media folder | 8081 |
 | aria2 | Lightweight torrent client for the same folder, driven by Radarr/Sonarr over RPC | 6800 |
@@ -205,6 +206,7 @@ each module card, and the phone app on each app.
 | Wi-Fi repeater | 10–30 MB | medium | Grows with the traffic of the devices on its network. |
 | Network tools | about 5 MB | low | Scans and speed tests run only when you start them. |
 | Jellyfin | 200–450 MB | high | Light when your devices play files as they are. Converting video decodes it in software and can use every core. |
+| Audiobookshelf | 115–125 MB | low | Direct playback uses little CPU. Scans and audio conversion can use more. |
 | qBittorrent | 40–150 MB | medium | Grows with the number of active torrents. Checking a finished download is busy for a moment. |
 | aria2 | 10–30 MB | low | Grows with the number of active torrents; no web page of its own to keep in memory. |
 | Prowlarr | 150–200 MB | low | Busy for a few seconds during each search. |
@@ -396,6 +398,17 @@ Downloads library. Add **Prowlarr, Radarr, Sonarr and Jellyseerr** and the phone
 or Shows library in Jellyfin. Homedroid connects the apps to each other and to qBittorrent and
 Jellyfin for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
 that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
+
+For audiobooks and podcasts, install **Audiobookshelf** from Modules on a 64-bit device. Port
+**13378** stays closed—and custom domains stay gated—until you create the initial administrator
+account using **Set up login** on the Audiobookshelf card in the Homedroid dashboard or phone app,
+after which Audiobookshelf opens on port **13378** on your network. In the Homedroid dashboard,
+open **Files → Audiobook library** and upload your books to `Audiobooks`, with one folder per
+book. In Audiobookshelf, create an audiobook library pointing at `/media/Audiobooks` and a podcast
+library pointing at `/media/Podcasts` if you need one. Add or import podcast feeds from the
+Audiobookshelf dashboard. Account settings, listening progress and metadata stay with the module
+across restarts and updates. See the
+[Audiobookshelf documentation](https://www.audiobookshelf.org/docs/) for library setup and mobile clients.
 
 **Hardware transcoding is encode-side:** H.264 and HEVC use the phone’s
 MediaCodec encoder where supported. Decoding, scaling, subtitle burn-in and HDR tone mapping

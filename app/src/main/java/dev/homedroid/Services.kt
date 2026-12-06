@@ -31,6 +31,7 @@ object Services {
         val binds = svc.binds.map { (host, guest) ->
             val path = when {
                 host == "@storage" -> storageDir ?: File(apps.dataDir(app), "storage").path
+                host == "@helpers" -> alpine.helpersDir.path
                 host.startsWith("@data/") -> File(apps.dataDir(app), host.removePrefix("@data/")).path
                 else -> host
             }
@@ -48,7 +49,7 @@ object Services {
         return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), procEnv)
     }
 
-    fun enabled(ctx: Context, p: Paths, c: Config): List<Spec> = buildList {
+    fun enabled(ctx: Context, p: Paths, c: Config, skipAppIds: Set<String> = emptySet()): List<Spec> = buildList {
         // sshd also serves the dashboard's terminal, so it runs even with SSH off: then it only
         // listens on loopback, on a port picked by the system.
         add(
@@ -89,7 +90,7 @@ object Services {
             for (d in deploys.all()) deploys.spec(d, alpine)?.let(::add)
             val procEnv = alpine.processEnv()
             val apps = Apps(ctx, p)
-            for (app in apps.installed().filterNot { c.isDisabled(it.id) }) {
+            for (app in apps.installed().filterNot { c.isDisabled(it.id) || it.id in skipAppIds }) {
                 val dir = app.storagePath?.let { c.storageDir(app) }
                 if (app.services.isEmpty()) {
                     val binds = if (dir != null) listOf(dir to app.storagePath!!) else emptyList()
