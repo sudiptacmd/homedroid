@@ -122,7 +122,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       routes: '', tags: '', serve: 'tailnet', proxy: false},
     apps: apps.map(a => ({
       def: a,
-      installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant'].includes(a.id) : a.id === 'adguard',
+      installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant', 'minecraft'].includes(a.id) : a.id === 'adguard',
       enabled: true,
       storageDir: a.storage?.label === 'Media library' && self ? '/storage/7A1B-22F0/Homedroid/Media' : null,
       update: !self ? (a.id === 'adguard' ? {status: 'current', installedVersion: '0.107.56-r0', availableVersion: '0.107.56-r0', error: null, checkedAt: Math.floor(now() / 1000) - 300} : null)
@@ -132,6 +132,8 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
         : a.id === 'homeassistant' ? {status: 'error', installedVersion: '2026.10.4', availableVersion: null, error: 'PyPI request timed out', checkedAt: Math.floor(now() / 1000) - 300}
         : null,
     })),
+    // The Paper server's settings and runtime version, matching MinecraftCore.
+    minecraft: {eula: false, memoryMb: 1024, players: 5, onlineMode: true, motd: '', version: '26.3-273', javaMajor: 25, hasWorld: false},
     updateChecking: false,
     // Per-service runtime state: {state, restarts, startingUntil}
     svc: {},
@@ -297,6 +299,29 @@ function daemon(p, name) {
 }
 const services = p => serviceList(p).map(n => daemon(p, n));
 
+const PAPER_VERSIONS = ['26.3', '26.2', '26.1.2', '1.21.11', '1.21.8', '1.21.4', '1.20.6', '1.20.4', '1.19.4', '1.18.2', '1.17.1'];
+
+function paperJavaForVersion(v) {
+  const parts = String(v).split('.').map(Number);
+  if (parts[0] >= 26) return 25;
+  if (parts[0] === 1 && (parts[1] > 20 || (parts[1] === 20 && (parts[2] || 0) >= 5))) return 21;
+  return 17;
+}
+
+/** The Paper server's settings, the shape MinecraftCore.State.toJson returns. */
+function minecraftServer(p) {
+  const m = p.minecraft;
+  return {eula: m.eula, version: m.version, javaMajor: m.javaMajor, hasWorld: !!m.hasWorld,
+    memoryMb: m.memoryMb, players: m.players, onlineMode: m.onlineMode,
+    motd: m.motd || null, memoryMin: 512, memoryMax: 2048};
+}
+
+function minecraftVersions(p) {
+  const m = p.minecraft;
+  const currentVersion = m.version ? String(m.version).split('-')[0] : null;
+  return {current: m.version || null, currentVersion, javaMajor: m.javaMajor, hasWorld: !!m.hasWorld, versions: PAPER_VERSIONS};
+}
+
 function tailscaleJson(p) {
   const t = p.tailscale;
   return {enabled: p.core.tailscale, hostname: t.hostname, hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
@@ -334,7 +359,15 @@ function modules(p) {
     if (a.installed && a.enabled && def.id === 'adguard') o.notice = 'Web UI login: admin / hd7Tq2Lw · DNS on port 1053; open the setup guide to point your devices at it';
     if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Web UI login: admin / st9Km4Px · show this phone's device ID under Actions → Show ID to pair your other devices";
     if (a.installed && a.enabled && def.id === 'vaultwarden') o.notice = 'HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token';
+    if (a.installed && a.enabled && def.id === 'minecraft') {
+      o.server = minecraftServer(p);
+      if (!p.minecraft.eula) o.notice = 'The Minecraft EULA has to be accepted before the server can start. Accept it from this card, or set eula=true in the Minecraft folder under Files.';
+    }
     o.services = serviceNames(def);
+    if (a.installed && a.enabled && def.id === 'minecraft' && !p.minecraft.eula) {
+      // The run script exits on the EULA gate, so the supervisor reports a crash loop.
+      return {...o, state: 'backoff', restarts: 3};
+    }
     const ds = o.services.map(n => daemon(p, n));
     if (ds.some(x => !x)) return {...o, state: 'stopped'};
     const order = ['running', 'starting', 'stopped', 'backoff'];
@@ -558,7 +591,7 @@ module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, bump, walk, treeSize,
-  status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson,
+  status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson, minecraftServer, minecraftVersions, PAPER_VERSIONS, paperJavaForVersion,
   aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, networkJson, cameraJson, cameraState, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };

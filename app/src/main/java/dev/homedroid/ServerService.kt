@@ -30,8 +30,10 @@ class ServerService : Service() {
         private const val ACTION_UPDATE_ALL = "dev.homedroid.UPDATE_ALL"
         private const val ACTION_DEPLOY = "dev.homedroid.DEPLOY"
         private const val ACTION_UNDEPLOY = "dev.homedroid.UNDEPLOY"
+        private const val ACTION_MINECRAFT_VERSION = "dev.homedroid.MINECRAFT_VERSION"
         private const val EXTRA_APP = "app"
         private const val EXTRA_APPS = "apps"
+        private const val EXTRA_VERSION = "version"
         private const val EXTRA_DELETE_DATA = "deleteData"
         private const val EXTRA_DELETE_LIBRARY = "deleteLibrary"
         private const val EXTRA_DEPLOY = "deploy"
@@ -117,6 +119,13 @@ class ServerService : Service() {
 
         fun undeploy(ctx: Context, id: String) = startDeployJob(ctx, ACTION_UNDEPLOY, id)
 
+        /** Installs Paper [version] with its required Java runtime and restarts Minecraft if enabled. */
+        fun switchMinecraftVersion(ctx: Context, version: String) {
+            ctx.startForegroundService(
+                Intent(ctx, ServerService::class.java).setAction(ACTION_MINECRAFT_VERSION).putExtra(EXTRA_VERSION, version)
+            )
+        }
+
         private fun startDeployJob(ctx: Context, action: String, id: String) {
             ctx.startForegroundService(
                 Intent(ctx, ServerService::class.java).setAction(action).putExtra(EXTRA_DEPLOY, id)
@@ -196,6 +205,10 @@ class ServerService : Service() {
                 val id = intent.getStringExtra(EXTRA_DEPLOY)
                 val deploy = intent.action == ACTION_DEPLOY
                 installer.execute { runDeployJob(id, deploy) }
+            }
+            ACTION_MINECRAFT_VERSION -> {
+                val version = intent.getStringExtra(EXTRA_VERSION) ?: return START_STICKY
+                installer.execute { runMinecraftVersionJob(version) }
             }
         }
         return START_STICKY
@@ -365,6 +378,31 @@ class ServerService : Service() {
                 AppUpdates.maybeCheckAsync(this, force = true)
             }
             ACTION_INSTALL, ACTION_UNINSTALL, ACTION_CLEAR -> AppUpdates.invalidate(app.id)
+        }
+    }
+
+    private fun runMinecraftVersionJob(version: String) {
+        val paths = Paths(this)
+        val apps = Apps(this, paths)
+        val app = apps.catalog.firstOrNull { it.id == "minecraft" } ?: return
+        val alpine = Alpine(this, paths)
+        Jobs.begin("Switching Minecraft to Paper $version")
+        val error = try {
+            if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
+            Jobs.step("Resolving Paper $version")
+            val build = MinecraftPaper.resolveLatestBuild(version)
+            Jobs.line("Resolved Paper ${build.stamp} (Java ${build.javaMajor})")
+            Jobs.step("Installing Java ${build.javaMajor} and Paper ${build.stamp}")
+            alpine.ensure(Jobs::line)
+            val rc = alpine.run(MinecraftCore.installBuildScript(build), Jobs::line)
+            if (rc != 0) throw java.io.IOException("Paper install exited with $rc")
+            null
+        } catch (e: Exception) {
+            e.message ?: e.toString()
+        }
+        Jobs.finish(error)
+        if (error == null && apps.isInstalled(app) && !Config(this).isDisabled(app.id)) {
+            supervisor?.daemons?.filter { it.spec.name in app.serviceNames }?.forEach { it.restart() }
         }
     }
 
