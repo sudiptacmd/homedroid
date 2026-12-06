@@ -240,8 +240,8 @@ also available in Brazilian Portuguese and Arabic. Arabic uses a right-to-left l
 and fallback. Direct Share, module search and module connection details follow the browser language
 in English, Brazilian Portuguese and Arabic. Most of the dashboard, app library, widget content
 and in-app help remain in English.
-The website homepage and FAQ have English and PT-BR routes with a
-visible language selector.
+The website homepage, FAQ, and community gallery are available in English and
+Brazilian Portuguese through the language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick

@@ -30,7 +30,11 @@ for (const gallery of document.querySelectorAll('[data-gallery]')) {
   // A linked screenshot must remain reachable after enhancement, including Back.
   function selectFragment() {
     const index = panels.findIndex(panel => `#${panel.id}` === location.hash);
-    if (index >= 0) select(index);
+    if (index >= 0) {
+      select(index);
+      const disclosure = gallery.closest('.homepage-details');
+      if (disclosure) disclosure.open = true;
+    }
     return index;
   }
   select(0);
