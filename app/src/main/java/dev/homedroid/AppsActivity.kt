@@ -55,6 +55,7 @@ class AppsActivity : MobileActivity() {
         val storage: TextView?,
         val install: UiButton,
         val open: UiButton,
+        val setupLogin: UiButton,
         val turnOn: UiButton,
         val update: UiButton,
         val manage: UiButton,
@@ -193,14 +194,17 @@ class AppsActivity : MobileActivity() {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:${app.port}"))) }
                 .onFailure { design.snackbar("Install a browser to open ${app.name}") }
         }
+        val setupLogin = design.button(getString(R.string.apps_setup_login), ButtonKind.Filled, compact = true) {
+            setupLoginSheet(app)
+        }
         val turnOn = design.button("Turn on", ButtonKind.Filled, compact = true) { setDisabled(app, false) }
         val update = design.button("Update", ButtonKind.Tonal, compact = true) { confirmUpdate(app) }
         val manage = design.button("Manage", ButtonKind.Outlined, compact = true) { manageSheet(app) }
-        for (b in listOf(install, open, turnOn, update, manage)) {
+        for (b in listOf(install, open, setupLogin, turnOn, update, manage)) {
             actions.addView(b, design.lp(0, -2, 1f, start = Space.XXS, end = Space.XXS))
         }
         box.addView(actions, design.lp(top = Space.SM))
-        cards += Card(app, box, pill, notice, progress, storageRow, storage, install, open, turnOn, update, manage)
+        cards += Card(app, box, pill, notice, progress, storageRow, storage, install, open, setupLogin, turnOn, update, manage)
         return box
     }
 
@@ -264,13 +268,16 @@ class AppsActivity : MobileActivity() {
             c.storageRow?.setVisibleIfChanged(installed)
             c.storage?.setTextIfChanged("${storageLabel(app)}: " + (cfg.storageDir(app) ?: "inside the app"))
 
+            val loginPending = installed && !off && d?.state == Supervisor.State.RUNNING &&
+                AppAuth.statusFor(apps, app)?.pending == true
             c.install.setVisibleIfChanged(!installed)
-            c.open.setVisibleIfChanged(installed && !off && d?.state == Supervisor.State.RUNNING && app.openable)
+            c.open.setVisibleIfChanged(installed && !off && d?.state == Supervisor.State.RUNNING && app.openable && !loginPending)
+            c.setupLogin.setVisibleIfChanged(loginPending)
             c.turnOn.setVisibleIfChanged(installed && off)
             c.update.setVisibleIfChanged(installed)
             c.manage.setVisibleIfChanged(installed)
             if (installed) applyUpdateButton(c, app, upd, busy)
-            for (b in listOf(c.install, c.turnOn, c.manage)) if (b.isEnabled == busy) b.isEnabled = !busy
+            for (b in listOf(c.install, c.setupLogin, c.turnOn, c.manage)) if (b.isEnabled == busy) b.isEnabled = !busy
             c.installed = installed
         }
         applyFilter()
@@ -391,6 +398,111 @@ class AppsActivity : MobileActivity() {
 
     private fun storageLabel(app: AppDef): String? =
         if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_library) else app.storageLabel
+
+    private fun setupLoginSheet(app: AppDef) {
+        val s = design.sheet(
+            getString(R.string.apps_setup_login_title, app.name),
+            getString(R.string.apps_setup_login_hint, app.name, app.port),
+        )
+        val userField = design.field(s.body, getString(R.string.apps_setup_login_username), "", hint = "root")
+        val passField = design.field(s.body, getString(R.string.apps_setup_login_password), "", secret = true)
+        val confirmField = design.field(s.body, getString(R.string.apps_setup_login_confirm_password), "", secret = true)
+        var closed = false
+        var submitting = false
+        s.onClosed = {
+            closed = true
+            passField.edit.setText("")
+            confirmField.edit.setText("")
+        }
+        val cancelBtn = design.button(getString(R.string.common_cancel), ButtonKind.Text) {
+            if (!submitting) s.close()
+        }
+        lateinit var submitBtn: UiButton
+        submitBtn = design.button(getString(R.string.apps_setup_login_submit), ButtonKind.Filled) {
+            if (submitting) return@button
+            userField.error(null); passField.error(null); confirmField.error(null)
+            val rawUser = userField.value
+            val password = passField.value
+            val confirm = confirmField.value
+            if (rawUser.any { it.code < 0x20 || it.code == 0x7f }) {
+                userField.error(getString(R.string.apps_setup_login_err_username_chars)); return@button
+            }
+            val username = rawUser.trim()
+            if (username.isEmpty()) {
+                userField.error(getString(R.string.apps_setup_login_err_username)); return@button
+            }
+            if (username.length > 64) {
+                userField.error(getString(R.string.apps_setup_login_err_username_long)); return@button
+            }
+            if (password.length < 8) {
+                passField.error(getString(R.string.apps_setup_login_err_password_short)); return@button
+            }
+            if (password.length > 128) {
+                passField.error(getString(R.string.apps_setup_login_err_password_long)); return@button
+            }
+            if (password.any { it.code < 0x20 || it.code == 0x7f }) {
+                passField.error(getString(R.string.apps_setup_login_err_password_chars)); return@button
+            }
+            if (password != confirm) {
+                confirmField.error(getString(R.string.apps_setup_login_err_mismatch)); return@button
+            }
+
+            submitting = true
+            s.dismissible = false
+            submitBtn.isEnabled = false
+            cancelBtn.isEnabled = false
+            submitBtn.setTextIfChanged(getString(R.string.apps_setup_login_saving))
+            s.dialog.setCancelable(false)
+            Thread({
+                val res = AppAuth.setupLogin(
+                    apps = apps,
+                    app = app,
+                    username = username,
+                    password = password,
+                    confirmPassword = confirm,
+                    onRestartFallback = { ServerService.restartAppServices(app) },
+                )
+                if (res.status == 200) ServerService.syncAuthGates()
+                ui.post {
+                    if (isFinishing || isDestroyed) return@post
+                    submitting = false
+                    s.dismissible = true
+                    s.dialog.setCancelable(true)
+                    submitBtn.isEnabled = true
+                    cancelBtn.isEnabled = true
+                    submitBtn.setTextIfChanged(getString(R.string.apps_setup_login_submit))
+                    if (res.status == 200) {
+                        val ready = res.body.optBoolean("ready", false)
+                        val msg = getString(
+                            if (ready) R.string.apps_setup_login_ready else R.string.apps_setup_login_restarting,
+                            app.name,
+                        )
+                        if (!closed) s.close()
+                        design.snackbar(msg, long = true)
+                        refresh()
+                    } else {
+                        val msg = setupLoginError(app, res)
+                        if (!closed) s.snackbar(msg) else design.snackbar(msg, long = true)
+                        if (res.errorKey == AppAuthCore.ERR_ALREADY_CONFIGURED) refresh()
+                    }
+                }
+            }, "app-setup-login").apply { isDaemon = true; start() }
+        }
+        val row = design.row().apply { gravity = Gravity.END }
+        row.addView(cancelBtn, design.lp(0, -2, 1f, end = Space.SM))
+        row.addView(submitBtn, design.lp(0, -2, 1f))
+        s.body.addView(row, design.lp(top = Space.XXL))
+        s.show()
+    }
+
+    private fun setupLoginError(app: AppDef, res: AppAuth.SetupResult): String = when (res.errorKey) {
+        AppAuthCore.ERR_ALREADY_CONFIGURED -> getString(R.string.apps_setup_login_err_already_configured, app.name)
+        AppAuthCore.ERR_UNREACHABLE -> getString(R.string.apps_setup_login_err_unreachable, app.name)
+        AppAuthCore.ERR_UNEXPECTED -> getString(R.string.apps_setup_login_err_unexpected, app.name)
+        AppAuthCore.ERR_REJECTED, AppAuthCore.ERR_VALIDATION -> getString(R.string.apps_setup_login_err_rejected, app.name)
+        AppAuthCore.ERR_UNSUPPORTED -> getString(R.string.apps_setup_login_err_unsupported, app.name)
+        else -> getString(R.string.common_something_wrong)
+    }
 
     private fun confirmUpdate(app: AppDef) {
         design.confirm("Update ${app.name}?", "Downloads the newest version. Its settings and data are kept; it restarts when the update is done.",
@@ -577,7 +689,7 @@ class AppsActivity : MobileActivity() {
         val captured = match.groupValues.getOrElse(1) { "" }
         if (app.id == "audiobookshelf") {
             return when {
-                "First-run setup stays on this phone" in captured ->
+                "First-run setup" in captured ->
                     getString(R.string.module_audiobookshelf_notice_local_setup)
                 "Admin account created" in captured ->
                     getString(R.string.module_audiobookshelf_notice_lan_ready)

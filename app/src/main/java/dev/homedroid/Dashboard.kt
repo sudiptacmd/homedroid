@@ -860,6 +860,9 @@ class Dashboard(private val ctx: Context) {
     /** Synchronously applies custom-domain auth gates before services start. */
     fun syncDomainsNow(): String? = domains.syncGatesNow()
 
+    /** Reconciles custom-domain auth gates in the background after login setup completes. */
+    fun syncDomainsAsync() = domains.syncAuthGatesAsync(force = true)
+
     private class Core(val id: String, val name: String, val description: String, val port: Int, val service: String)
 
     companion object {

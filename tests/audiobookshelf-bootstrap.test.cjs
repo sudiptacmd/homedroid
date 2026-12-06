@@ -28,6 +28,7 @@ const port = Number(process.env.PORT || 13378);
 const host = process.env.HOST || undefined;
 const failStart = process.env.FAKE_FAIL_START === '1';
 const ignoreFirstSigint = process.env.FAKE_IGNORE_FIRST_SIGINT === '1';
+const unixSock = host && host.startsWith('unix/') ? host.slice(5) : null;
 
 function appendLog(entry) {
   fs.appendFileSync(logPath, JSON.stringify({ ...entry, pid: process.pid, at: Date.now() }) + '\\n');
@@ -43,7 +44,7 @@ function hasRoot() {
   return Boolean(row);
 }
 
-appendLog({ event: 'start', host: host ?? null, port, hasRoot: hasRoot() });
+appendLog({ event: 'start', host: host ?? null, port: unixSock ? null : port, hasRoot: hasRoot() });
 
 if (failStart) {
   appendLog({ event: 'fail-start' });
@@ -102,18 +103,32 @@ process.on('SIGINT', () => {
     return;
   }
   server.close(() => {
+    if (unixSock) {
+      try { fs.rmSync(unixSock, { force: true }); } catch {}
+    }
     try { db.close(); } catch {}
     process.exit(0);
   });
   if (sigintCount >= 2) {
+    if (unixSock) {
+      try { fs.rmSync(unixSock, { force: true }); } catch {}
+    }
     try { db.close(); } catch {}
     process.exit(0);
   }
 });
 
-server.listen(port, host, () => {
-  appendLog({ event: 'listening', host: host ?? null, address: server.address() });
-});
+if (unixSock) {
+  server.listen(unixSock, () => {
+    // Upstream Audiobookshelf chmods the socket 0666 inside its listen callback.
+    try { fs.chmodSync(unixSock, 0o666); } catch {}
+    appendLog({ event: 'listening', host, address: unixSock });
+  });
+} else {
+  server.listen(port, host, () => {
+    appendLog({ event: 'listening', host: host ?? null, address: server.address() });
+  });
+}
 `;
 
 function reservePort() {
@@ -128,16 +143,17 @@ function reservePort() {
   });
 }
 
-function httpRequest({ host = '127.0.0.1', port, method = 'GET', reqPath = '/status', body = null }) {
+function httpRequest({ host = '127.0.0.1', port, socketPath = null, method = 'GET', reqPath = '/status', body = null }) {
   return new Promise((resolve, reject) => {
     const payload = body == null ? null : Buffer.from(JSON.stringify(body), 'utf8');
+    const transport = socketPath ? { socketPath } : { host, port };
     const req = http.request(
       {
-        host,
-        port,
+        ...transport,
         method,
         path: reqPath,
         headers: {
+          Host: 'localhost',
           Connection: 'close',
           Accept: 'application/json',
           ...(payload
@@ -165,6 +181,14 @@ function httpRequest({ host = '127.0.0.1', port, method = 'GET', reqPath = '/sta
   });
 }
 
+async function assertTcpRefused(port) {
+  await assert.rejects(
+    () => httpRequest({ port, reqPath: '/status' }),
+    (err) => err && err.code === 'ECONNREFUSED',
+    `TCP 127.0.0.1:${port} must stay closed during first-run setup`
+  );
+}
+
 function readJsonLines(filePath) {
   if (!fs.existsSync(filePath)) return [];
   return fs
@@ -187,6 +211,8 @@ async function waitFor(predicate, timeoutMs = 8000, label = 'condition') {
 async function setupEnv(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'abs-bootstrap-'));
   const configDir = path.join(dir, 'config');
+  const setupDir = path.join(configDir, '.setup');
+  const sockPath = path.join(setupDir, 's.sock');
   const mediaDir = path.join(dir, 'media');
   const fakeServer = path.join(dir, 'fake-abs-server.cjs');
   const logFile = path.join(dir, 'fake-abs.log');
@@ -221,7 +247,7 @@ async function setupEnv(t) {
       detached: true,
       env: {
         ...process.env,
-        HOST: '0.0.0.0', // intentionally pre-set to verify script enforces 127.0.0.1 first and unsets HOST for LAN
+        HOST: '0.0.0.0', // intentionally pre-set to verify script enforces unix socket first and unsets HOST for LAN
         PORT: String(port),
         CONFIG_PATH: configDir,
         MEDIA_PATH: mediaDir,
@@ -261,32 +287,39 @@ async function setupEnv(t) {
     };
   }
 
-  return { dir, configDir, mediaDir, logFile, port, noticeRe, launchCatalogCommand };
+  return { dir, configDir, setupDir, sockPath, mediaDir, logFile, port, noticeRe, launchCatalogCommand };
 }
 
-test('fresh setup binds locally on 127.0.0.1 first, promotes to LAN after /init, and keeps notice format', async (t) => {
+test('fresh setup binds private Unix socket with closed TCP port, promotes to LAN after /init, and keeps notice format', async (t) => {
   const ctx = await setupEnv(t);
+  // Pre-seed a stale socket file and permissive dir mode to verify cleanup + 0700 confinement.
+  fs.mkdirSync(ctx.setupDir, { recursive: true, mode: 0o755 });
+  fs.writeFileSync(ctx.sockPath, 'stale');
+
   const proc = ctx.launchCatalogCommand();
 
   const firstListening = await waitFor(
     () => readJsonLines(ctx.logFile).filter((e) => e.event === 'listening')[0],
     8000,
-    'local-only listening'
+    'private socket listening'
   );
   const firstStart = readJsonLines(ctx.logFile).find((e) => e.event === 'start');
-  assert.equal(firstStart.host, '127.0.0.1');
-  assert.equal(firstListening.address.address, '127.0.0.1');
-  assert.equal(firstListening.address.port, ctx.port);
+  assert.equal(firstStart.host, `unix/${ctx.sockPath}`);
+  assert.equal(firstStart.port, null);
+  assert.equal(firstListening.address, ctx.sockPath);
+  assert.equal(fs.statSync(ctx.setupDir).mode & 0o777, 0o700, '.setup directory must stay 0700');
   assert.equal(fs.readFileSync(path.join(ctx.configDir, '.homedroid-auth-state'), 'utf8').trim(), 'pending');
   assert.match(proc.getOutput(), ctx.noticeRe);
-  assert.match(proc.getOutput(), /First-run setup stays on this phone \(127\.0\.0\.1\)/);
+  assert.match(proc.getOutput(), /First-run setup required — port 13378 stays closed/);
 
-  const beforeInit = await httpRequest({ port: ctx.port, reqPath: '/status' });
+  await assertTcpRefused(ctx.port);
+
+  const beforeInit = await httpRequest({ socketPath: ctx.sockPath, reqPath: '/status' });
   assert.equal(beforeInit.status, 200);
   assert.equal(JSON.parse(beforeInit.text).isInit, false);
 
   const initReply = await httpRequest({
-    port: ctx.port,
+    socketPath: ctx.sockPath,
     method: 'POST',
     reqPath: '/init',
     body: { newRoot: { username: 'librarian', password: 'correct-horse-battery' } },
@@ -302,6 +335,8 @@ test('fresh setup binds locally on 127.0.0.1 first, promotes to LAN after /init,
   assert.equal(starts.length, 2);
   assert.equal(starts[1].host, null, 'HOST must be unset for normal LAN bind after init');
   assert.notEqual(secondListening.address.address, '127.0.0.1');
+  assert.equal(secondListening.address.port, ctx.port);
+  assert.equal(fs.existsSync(ctx.setupDir), false, '.setup directory and socket must be removed after promotion');
   assert.equal(fs.readFileSync(path.join(ctx.configDir, '.homedroid-auth-state'), 'utf8').trim(), 'configured');
   assert.match(proc.getOutput(), /Admin account created; Audiobookshelf is now reachable on your network\./);
 
@@ -322,13 +357,16 @@ test('fresh setup binds locally on 127.0.0.1 first, promotes to LAN after /init,
   await proc.stop();
 });
 
-test('normal LAN access starts directly without local-only bootstrap when root admin already exists', async (t) => {
+test('normal LAN access starts directly without setup socket when root admin already exists', async (t) => {
   const ctx = await setupEnv(t);
   const dbPath = path.join(ctx.configDir, 'absdatabase.sqlite');
   const db = new DatabaseSync(dbPath);
   db.exec("CREATE TABLE users (id TEXT PRIMARY KEY, type TEXT NOT NULL, username TEXT NOT NULL, pash TEXT NOT NULL)");
   db.prepare("INSERT INTO users (id, type, username, pash) VALUES ('root-1', 'root', 'admin', 'hashed')").run();
   db.close();
+  // Verify check mode cleans up any leftover setup socket directory from an earlier crash.
+  fs.mkdirSync(ctx.setupDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(ctx.sockPath, 'leftover');
 
   const proc = ctx.launchCatalogCommand();
   const listening = await waitFor(
@@ -341,8 +379,9 @@ test('normal LAN access starts directly without local-only bootstrap when root a
   assert.equal(starts[0].host, null);
   assert.equal(starts[0].hasRoot, true);
   assert.notEqual(listening.address.address, '127.0.0.1');
+  assert.equal(fs.existsSync(ctx.setupDir), false);
   assert.equal(fs.readFileSync(path.join(ctx.configDir, '.homedroid-auth-state'), 'utf8').trim(), 'configured');
-  assert.doesNotMatch(proc.getOutput(), /First-run setup stays on this phone/);
+  assert.doesNotMatch(proc.getOutput(), /First-run setup required/);
 
   const statusReply = await httpRequest({ port: ctx.port, reqPath: '/status' });
   assert.equal(statusReply.status, 200);
@@ -375,7 +414,7 @@ test('bootstrap fails closed for non-root users, child crash, and SIGTERM before
     assert.equal(fs.readFileSync(path.join(dir, '.homedroid-auth-state'), 'utf8').trim(), 'pending');
   }
 
-  // 2. Child exiting before init aborts without ever launching a LAN listener
+  // 2. Child exiting before init aborts without ever launching a LAN listener and cleans setup socket
   {
     const ctx = await setupEnv(t);
     const proc = ctx.launchCatalogCommand({ FAKE_FAIL_START: '1' });
@@ -383,19 +422,21 @@ test('bootstrap fails closed for non-root users, child crash, and SIGTERM before
     assert.notEqual(exitCode, 0);
     const starts = readJsonLines(ctx.logFile).filter((e) => e.event === 'start');
     assert.equal(starts.length, 1);
-    assert.equal(starts[0].host, '127.0.0.1');
+    assert.equal(starts[0].host, `unix/${ctx.sockPath}`);
+    assert.equal(fs.existsSync(ctx.setupDir), false);
     assert.equal(fs.readFileSync(path.join(ctx.configDir, '.homedroid-auth-state'), 'utf8').trim(), 'pending');
   }
 
-  // 3. SIGTERM during bootstrap stops the local child and never promotes to LAN
+  // 3. SIGTERM during bootstrap stops the socket child, cleans .setup, and never promotes to LAN
   {
     const ctx = await setupEnv(t);
     const proc = ctx.launchCatalogCommand();
     await waitFor(
       () => readJsonLines(ctx.logFile).find((e) => e.event === 'listening'),
       8000,
-      'local listening before SIGTERM'
+      'socket listening before SIGTERM'
     );
+    await assertTcpRefused(ctx.port);
     const exited = new Promise((resolve) => proc.child.once('exit', (code, signal) => resolve({ code, signal })));
     try {
       process.kill(-proc.child.pid, 'SIGTERM');
@@ -404,9 +445,10 @@ test('bootstrap fails closed for non-root users, child crash, and SIGTERM before
     }
     const outcome = await exited;
     assert.ok(outcome.signal === 'SIGTERM' || outcome.code !== 0);
+    await waitFor(() => !fs.existsSync(ctx.setupDir), 2000, 'setup directory cleanup after SIGTERM');
     const starts = readJsonLines(ctx.logFile).filter((e) => e.event === 'start');
     assert.equal(starts.length, 1);
-    assert.equal(starts[0].host, '127.0.0.1');
+    assert.equal(starts[0].host, `unix/${ctx.sockPath}`);
     assert.equal(fs.readFileSync(path.join(ctx.configDir, '.homedroid-auth-state'), 'utf8').trim(), 'pending');
   }
 });
@@ -423,12 +465,13 @@ test('dashboard promote-now marker bypasses grace delay and second SIGINT recove
   await waitFor(
     () => readJsonLines(ctx.logFile).find((e) => e.event === 'listening'),
     8000,
-    'initial local listening'
+    'initial socket listening'
   );
+  await assertTcpRefused(ctx.port);
 
   const startedAt = Date.now();
   const initReply = await httpRequest({
-    port: ctx.port,
+    socketPath: ctx.sockPath,
     method: 'POST',
     reqPath: '/init',
     body: { newRoot: { username: 'admin', password: 'correct-horse-battery' } },
@@ -444,8 +487,10 @@ test('dashboard promote-now marker bypasses grace delay and second SIGINT recove
   const elapsedMs = Date.now() - startedAt;
   assert.ok(elapsedMs < 3500, `expected immediate promotion well below 10s grace delay, took ${elapsedMs}ms`);
   assert.notEqual(secondListening.address.address, '127.0.0.1');
+  assert.equal(secondListening.address.port, ctx.port);
   const sigints = readJsonLines(ctx.logFile).filter((e) => e.event === 'sigint');
   assert.ok(sigints.length >= 2, 'expected second SIGINT fallback after ignored first SIGINT');
+  assert.equal(fs.existsSync(ctx.setupDir), false);
   assert.equal(fs.readFileSync(path.join(ctx.configDir, '.homedroid-auth-state'), 'utf8').trim(), 'configured');
   assert.equal(fs.existsSync(path.join(ctx.configDir, '.homedroid-promote-now')), false);
 

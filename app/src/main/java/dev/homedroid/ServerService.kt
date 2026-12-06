@@ -121,6 +121,15 @@ class ServerService : Service() {
             )
         }
 
+        fun syncAuthGates() {
+            current?.dashboard?.syncDomainsAsync()
+        }
+
+        fun restartAppServices(app: AppDef) {
+            val daemons = supervisor?.daemons ?: return
+            app.serviceNames.mapNotNull { name -> daemons.firstOrNull { it.spec.name == name } }.lastOrNull()?.restart()
+        }
+
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, ServerService::class.java))
         }

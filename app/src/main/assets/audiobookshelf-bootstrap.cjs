@@ -7,6 +7,8 @@ const { spawn } = require('node:child_process');
 
 const STATE_FILE = '.homedroid-auth-state';
 const PROMOTE_FILE = '.homedroid-promote-now';
+const SETUP_DIR = '.setup';
+const SETUP_SOCKET = 's.sock';
 const DB_FILE = 'absdatabase.sqlite';
 const STATE_PENDING = 'pending';
 const STATE_CONFIGURED = 'configured';
@@ -16,6 +18,32 @@ function writeFileAtomic(filePath, content) {
   const tmp = `${filePath}.tmp.${process.pid}.${Date.now()}`;
   fs.writeFileSync(tmp, content, 'utf8');
   fs.renameSync(tmp, filePath);
+}
+
+function resolveSetupSocket(configDir) {
+  return path.join(path.resolve(configDir), SETUP_DIR, SETUP_SOCKET);
+}
+
+function prepareSetupSocket(configDir) {
+  const sockPath = resolveSetupSocket(configDir);
+  const setupDir = path.dirname(sockPath);
+  try {
+    const stat = fs.lstatSync(setupDir);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) {
+      fs.rmSync(setupDir, { recursive: true, force: true });
+    }
+  } catch {}
+  fs.mkdirSync(setupDir, { recursive: true, mode: 0o700 });
+  fs.chmodSync(setupDir, 0o700);
+  fs.rmSync(sockPath, { force: true });
+  return sockPath;
+}
+
+function cleanupSetupSocket(configDir) {
+  const setupDir = path.dirname(resolveSetupSocket(configDir));
+  try {
+    fs.rmSync(setupDir, { recursive: true, force: true });
+  } catch {}
 }
 
 async function hasRootUserWithNodeSqlite(dbPath) {
@@ -75,7 +103,7 @@ async function hasRootUser(dbPath) {
   }
 }
 
-function fetchStatus(port, timeoutMs = 2000) {
+function fetchStatus(target, timeoutMs = 2000) {
   return new Promise((resolve) => {
     let settled = false;
     const finish = (value) => {
@@ -84,13 +112,22 @@ function fetchStatus(port, timeoutMs = 2000) {
         resolve(value);
       }
     };
+    const transport =
+      typeof target === 'string'
+        ? { socketPath: target }
+        : target && typeof target === 'object' && target.socketPath
+          ? { socketPath: target.socketPath }
+          : {
+              host: (target && target.host) || '127.0.0.1',
+              port: Number(target && typeof target === 'object' ? target.port : target),
+            };
     const req = http.request(
       {
-        host: '127.0.0.1',
-        port: Number(port),
+        ...transport,
         path: '/status',
         method: 'GET',
         headers: {
+          Host: 'localhost',
           Connection: 'close',
           Accept: 'application/json',
         },
@@ -177,6 +214,7 @@ async function runCheck({ configDir }) {
   if (await hasRootUser(dbPath)) {
     writeFileAtomic(statePath, `${STATE_CONFIGURED}\n`);
     fs.rmSync(promotePath, { force: true });
+    cleanupSetupSocket(configDir);
     return 0;
   }
   writeFileAtomic(statePath, `${STATE_PENDING}\n`);
@@ -189,29 +227,30 @@ function delay(ms) {
 
 function runBootstrap({
   configDir,
-  port,
   serverEntry,
-  pollMs = 500,
-  promoteDelayMs = 800,
+  pollMs = 300,
+  promoteDelayMs = 200,
   stopTimeoutMs = 2500,
 }) {
   const dbPath = path.join(configDir, DB_FILE);
   const statePath = path.join(configDir, STATE_FILE);
   const promotePath = path.join(configDir, PROMOTE_FILE);
-  const pollInterval = Math.max(25, Number(pollMs) || 500);
+  const pollInterval = Math.max(25, Number(pollMs) || 300);
   const graceMs = Math.max(0, Number(promoteDelayMs) || 0);
   const stopWaitMs = Math.max(50, Number(stopTimeoutMs) || 2500);
 
+  const sockPath = prepareSetupSocket(configDir);
   writeFileAtomic(statePath, `${STATE_PENDING}\n`);
   fs.rmSync(promotePath, { force: true });
-  console.log('Homedroid audiobookshelf: First-run setup stays on this phone (127.0.0.1) until you create the admin account.');
+  console.log('Homedroid audiobookshelf: First-run setup required — port 13378 stays closed until you set up the admin login in Homedroid.');
 
+  // Upstream Audiobookshelf binds only a Unix domain socket when HOST starts with "unix/",
+  // leaving TCP PORT closed so direct/proxied/tunnelled loopback routes cannot reach /init.
   const child = spawn(process.execPath, [serverEntry], {
     stdio: 'inherit',
     env: {
       ...process.env,
-      HOST: '127.0.0.1',
-      PORT: String(port),
+      HOST: `unix/${sockPath}`,
     },
   });
 
@@ -244,7 +283,9 @@ function runBootstrap({
       shuttingDown = true;
       signalExitCode = code;
       clearPoll();
+      try { fs.rmSync(sockPath, { force: true }); } catch {}
       await stopChild(child, Math.min(stopWaitMs, 1000));
+      cleanupSetupSocket(configDir);
       finish(signalExitCode);
     };
 
@@ -260,12 +301,14 @@ function runBootstrap({
 
     child.on('error', () => {
       if (!promoting && !shuttingDown) {
+        cleanupSetupSocket(configDir);
         finish(1);
       }
     });
 
     child.on('exit', (code) => {
       if (!promoting && !shuttingDown) {
+        cleanupSetupSocket(configDir);
         finish(code && code !== 0 ? code : 1);
       }
     });
@@ -281,7 +324,7 @@ function runBootstrap({
       if (settled || shuttingDown || promoting || pollInFlight) return;
       pollInFlight = true;
       try {
-        const status = await fetchStatus(port);
+        const status = await fetchStatus(sockPath);
         if (settled || shuttingDown || promoting) return;
         if (status && status.isInit === true && (await hasRootUser(dbPath))) {
           promoting = true;
@@ -295,6 +338,8 @@ function runBootstrap({
 
           await stopChild(child, stopWaitMs);
           if (shuttingDown) return;
+
+          cleanupSetupSocket(configDir);
 
           if (!(await hasRootUser(dbPath))) {
             finish(1);
@@ -320,12 +365,11 @@ function runBootstrap({
 async function main() {
   const mode = process.argv[2];
   const configDir = process.env.CONFIG_PATH || '/config';
-  const port = process.env.PORT || '13378';
   const serverEntry = process.env.ABS_SERVER_ENTRY || 'dist-server/index.js';
-  const pollMs = process.env.ABS_BOOTSTRAP_POLL_MS ? Number(process.env.ABS_BOOTSTRAP_POLL_MS) : 500;
+  const pollMs = process.env.ABS_BOOTSTRAP_POLL_MS ? Number(process.env.ABS_BOOTSTRAP_POLL_MS) : 300;
   const promoteDelayMs = process.env.ABS_BOOTSTRAP_PROMOTE_DELAY_MS
     ? Number(process.env.ABS_BOOTSTRAP_PROMOTE_DELAY_MS)
-    : 800;
+    : 200;
   const stopTimeoutMs = process.env.ABS_BOOTSTRAP_STOP_TIMEOUT_MS
     ? Number(process.env.ABS_BOOTSTRAP_STOP_TIMEOUT_MS)
     : 2500;
@@ -337,7 +381,6 @@ async function main() {
     process.exit(
       await runBootstrap({
         configDir,
-        port,
         serverEntry,
         pollMs,
         promoteDelayMs,
@@ -359,10 +402,15 @@ if (require.main === module) {
 module.exports = {
   STATE_FILE,
   PROMOTE_FILE,
+  SETUP_DIR,
+  SETUP_SOCKET,
   DB_FILE,
   STATE_PENDING,
   STATE_CONFIGURED,
   writeFileAtomic,
+  resolveSetupSocket,
+  prepareSetupSocket,
+  cleanupSetupSocket,
   hasRootUser,
   fetchStatus,
   stopChild,

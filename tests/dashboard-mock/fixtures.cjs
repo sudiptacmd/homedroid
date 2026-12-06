@@ -335,7 +335,7 @@ function modules(p) {
     if (a.installed) o.update = a.update || {status: 'unknown', installedVersion: null, availableVersion: null, error: null, checkedAt: Math.floor(now() / 1000)};
     if (a.installed && a.enabled && def.authSetup && a.loginPending) {
       o.loginSetup = {pending: true, localOnly: true};
-      o.notice = a.notice || 'First-run setup stays on this phone (127.0.0.1) until you create the admin account.';
+      o.notice = a.notice || 'First-run setup required — port 13378 stays closed until you set up the admin login in Homedroid.';
     } else if (a.installed && a.enabled && a.notice) {
       o.notice = a.notice;
     }

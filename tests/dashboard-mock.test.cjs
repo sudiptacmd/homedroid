@@ -294,7 +294,7 @@ test('Audiobookshelf protects first-run setup until login is created via setup-l
   assert.equal((await f.request('files/audiobookshelf')).status, 200);
   assert.ok(['starting', 'running'].includes(pending.state));
   assert.deepEqual(pending.loginSetup, {pending: true, localOnly: true});
-  assert.match(pending.notice, /127\.0\.0\.1/);
+  assert.match(pending.notice, /port 13378 stays closed/);
 
   // Unauthenticated request to setup-login must be rejected
   const unauth = await fetch(`${f.base}/api/modules/audiobookshelf/setup-login`, {

@@ -132,9 +132,11 @@ When changing `apps.json`, `media-stack.sh`, or module endpoints:
    catalog's services, env and binds. Keep durable configuration and databases in `@data` and
    use `@storage` for a library that users can move to another volume.
 2. **Wire up the existing surfaces.** Add the module to `resources.json`, the dashboard mock and
-   relevant catalog tests. Update the README service and resource tables and describe first-run
-   setup, media paths and access requirements. Keep the English and PT-BR homepage copy in sync
-   and follow `docs/i18n.md` for any Android or dashboard strings.
+   relevant catalog tests. Bundle its dashboard logo under `app/src/main/assets/module-icons/<id>.png`
+   (and list it in `MODULE_LOGOS` in `dashboard.html`, `THIRD_PARTY.md`, and `app/src/main/assets/module-icons/LICENSES.txt`).
+   Update the README service and resource tables and describe first-run setup, media paths and
+   access requirements. Keep the English and PT-BR homepage copy in sync and follow `docs/i18n.md`
+   for any Android or dashboard strings.
 3. **Exercise the shipped install path.** Use `tools/setup-dev.sh --emulator` if needed, then
    `source tools/dev.sh && ./gradlew assembleDebug`. Install the debug APK on a test emulator,
    start Homedroid, and use `adb forward tcp:8800 tcp:8800` to reach the web dashboard. Install

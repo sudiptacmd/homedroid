@@ -3,29 +3,35 @@ package dev.homedroid
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.Files
 
 /**
- * Local file status inspection and authenticated loopback setup for apps with an [AuthSetupSpec].
- * Never logs or echoes user-supplied credentials.
+ * Local file status inspection and private Unix-socket authenticated setup for apps with an
+ * [AuthSetupSpec]. Never logs or echoes user-supplied credentials.
  */
 object AppAuth {
     data class SetupResult(
         val status: Int,
         val body: JSONObject,
+        val errorKey: String? = null,
     )
 
-    private data class HttpReply(
-        val code: Int,
-        val body: String,
-    )
+    fun interface HttpTransport {
+        @Throws(IOException::class)
+        fun request(method: String, path: String, jsonBody: String?): AppAuthCore.RawHttpReply
+    }
 
     private const val CONNECT_TIMEOUT_MS = 5_000
     private const val READ_TIMEOUT_MS = 10_000
+    private const val MAX_SOCKET_REPLY_BYTES = 64 * 1024
     private const val DEFAULT_PROMOTE_TIMEOUT_MS = 10_000L
     private const val DEFAULT_POLL_INTERVAL_MS = 200L
 
@@ -34,6 +40,10 @@ object AppAuth {
     /** Resolves the persistent data subfolder configured by [app]'s `authSetup`. */
     fun configDir(apps: Apps, app: AppDef): File? =
         app.authSetup?.dataDir?.takeIf { it.isNotEmpty() }?.let { File(apps.dataDir(app), it) }
+
+    /** Resolves the private Unix socket path used during first-run setup. */
+    fun setupSocketFile(configDir: File): File =
+        File(File(configDir, AppAuthCore.SETUP_DIR), AppAuthCore.SETUP_SOCKET)
 
     /**
      * Reads [app]'s local database / bootstrap marker without network I/O or `proot` spawns.
@@ -82,7 +92,7 @@ object AppAuth {
         return statusFor(configDir, app, dbHasRootUser) == null
     }
 
-    /** Creates the initial admin account for [app] over loopback. */
+    /** Creates the initial admin account for [app] over its private setup transport. */
     fun setupLogin(
         apps: Apps,
         app: AppDef,
@@ -92,7 +102,7 @@ object AppAuth {
         onRestartFallback: () -> Unit = {},
     ): SetupResult {
         val dir = configDir(apps, app)
-            ?: return error(400, "${app.name} does not support dashboard login setup")
+            ?: return error(400, "${app.name} does not support dashboard login setup", AppAuthCore.ERR_UNSUPPORTED)
         return setupAudiobookshelfLogin(
             configDir = dir,
             app = app,
@@ -104,8 +114,9 @@ object AppAuth {
     }
 
     /**
-     * Executes the authenticated loopback `/init` handoff against Audiobookshelf, triggers
-     * immediate LAN promotion, and waits until the LAN-bound listener is serving `/status`.
+     * Executes the authenticated `/init` handoff against Audiobookshelf over [setupTransport]
+     * (the private Unix socket by default), triggers immediate LAN promotion, and waits until the
+     * post-promotion listener responds on [lanReadyTransport].
      */
     fun setupAudiobookshelfLogin(
         configDir: File,
@@ -113,60 +124,71 @@ object AppAuth {
         username: String,
         password: String,
         confirmPassword: String?,
-        host: String = "127.0.0.1",
-        port: Int = app.port,
+        setupTransport: HttpTransport = unixSocketTransport(configDir),
+        lanReadyTransport: HttpTransport = tcpTransport("127.0.0.1", app.port),
         promoteTimeoutMs: Long = DEFAULT_PROMOTE_TIMEOUT_MS,
         pollIntervalMs: Long = DEFAULT_POLL_INTERVAL_MS,
         onRestartFallback: () -> Unit = {},
     ): SetupResult {
         if (app.authSetup?.kind != AppAuthCore.KIND_AUDIOBOOKSHELF) {
-            return error(400, "${app.name} does not support dashboard login setup")
+            return error(400, "${app.name} does not support dashboard login setup", AppAuthCore.ERR_UNSUPPORTED)
         }
         AppAuthCore.validateCredentials(username, password, confirmPassword)?.let {
-            return error(400, it)
+            return error(400, it, AppAuthCore.ERR_VALIDATION)
         }
 
         synchronized(setupLock) {
-            val base = "http://$host:$port"
             val initialReply = try {
-                request("GET", "$base/status")
+                setupTransport.request("GET", "/status", null)
             } catch (_: IOException) {
-                return error(503, "Couldn't reach ${app.name}; wait until it is running and try again")
+                if (isAlreadyConfigured(configDir, lanReadyTransport)) {
+                    return error(409, "${app.name} login is already configured", AppAuthCore.ERR_ALREADY_CONFIGURED)
+                }
+                return error(
+                    503,
+                    "Couldn't reach ${app.name}; wait until it is running and try again",
+                    AppAuthCore.ERR_UNREACHABLE,
+                )
             }
             if (initialReply.code !in 200..299) {
-                return error(503, "Couldn't reach ${app.name} (HTTP ${initialReply.code})")
+                return error(503, "Couldn't reach ${app.name} (HTTP ${initialReply.code})", AppAuthCore.ERR_UNREACHABLE)
             }
             val initialStatus = AppAuthCore.parseAudiobookshelfStatus(initialReply.body)
-                ?: return error(502, "Received an unexpected response from ${app.name}")
+                ?: return error(502, "Received an unexpected response from ${app.name}", AppAuthCore.ERR_UNEXPECTED)
             if (initialStatus.isInit) {
-                return error(409, "${app.name} login is already configured")
+                return error(409, "${app.name} login is already configured", AppAuthCore.ERR_ALREADY_CONFIGURED)
             }
 
             val payload = AppAuthCore.buildAudiobookshelfInitPayload(username, password).toString()
             val initReply = try {
-                request("POST", "$base/init", payload)
+                setupTransport.request("POST", "/init", payload)
             } catch (_: IOException) {
-                return error(503, "Couldn't reach ${app.name} to create the admin account")
+                return error(503, "Couldn't reach ${app.name} to create the admin account", AppAuthCore.ERR_UNREACHABLE)
             }
 
             if (initReply.code in 400..499) {
-                return error(400, AppAuthCore.sanitizeError(initReply.body) ?: "${app.name} rejected the login settings")
+                return error(
+                    400,
+                    AppAuthCore.sanitizeError(initReply.body) ?: "${app.name} rejected the login settings",
+                    AppAuthCore.ERR_REJECTED,
+                )
             }
             if (initReply.code !in 200..299) {
-                val recheck = runCatching { request("GET", "$base/status") }.getOrNull()
+                val recheck = runCatching { setupTransport.request("GET", "/status", null) }.getOrNull()
                     ?.takeIf { it.code in 200..299 }
                     ?.let { AppAuthCore.parseAudiobookshelfStatus(it.body) }
                 if (recheck?.isInit == true) {
-                    return error(409, "${app.name} login is already configured")
+                    return error(409, "${app.name} login is already configured", AppAuthCore.ERR_ALREADY_CONFIGURED)
                 }
                 return error(
                     502,
                     AppAuthCore.sanitizeError(initReply.body)
                         ?: "${app.name} couldn't save login settings (HTTP ${initReply.code})",
+                    AppAuthCore.ERR_UNEXPECTED,
                 )
             }
 
-            // Signal the bootstrap helper to skip any local browser-reload grace delay.
+            // Signal the bootstrap helper to skip any promotion grace delay.
             try {
                 configDir.mkdirs()
                 File(configDir, AppAuthCore.PROMOTE_FILE).writeText("1\n")
@@ -192,7 +214,7 @@ object AppAuth {
                 onRestartFallback()
             } else {
                 while (true) {
-                    val status = runCatching { request("GET", "$base/status") }.getOrNull()
+                    val status = runCatching { lanReadyTransport.request("GET", "/status", null) }.getOrNull()
                         ?.takeIf { it.code in 200..299 }
                         ?.let { AppAuthCore.parseAudiobookshelfStatus(it.body) }
                     if (status?.isInit == true) {
@@ -217,6 +239,78 @@ object AppAuth {
                     .put("exposedToLan", ready)
                     .put("ready", ready),
             )
+        }
+    }
+
+    private fun isAlreadyConfigured(configDir: File, lanReadyTransport: HttpTransport): Boolean {
+        if (readState(configDir) == AppAuthCore.STATE_CONFIGURED &&
+            File(configDir, AppAuthCore.AUDIOBOOKSHELF_DB).isFile
+        ) {
+            return true
+        }
+        val lanStatus = runCatching { lanReadyTransport.request("GET", "/status", null) }.getOrNull()
+            ?.takeIf { it.code in 200..299 }
+            ?.let { AppAuthCore.parseAudiobookshelfStatus(it.body) }
+        return lanStatus?.isInit == true
+    }
+
+    private fun unixSocketTransport(configDir: File): HttpTransport = HttpTransport { method, path, jsonBody ->
+        val setupDir = File(configDir, AppAuthCore.SETUP_DIR)
+        val sockFile = File(setupDir, AppAuthCore.SETUP_SOCKET)
+        if (Files.isSymbolicLink(configDir.toPath()) || !setupDir.exists() || !sockFile.exists() ||
+            Files.isSymbolicLink(setupDir.toPath()) || Files.isSymbolicLink(sockFile.toPath()) ||
+            Files.isDirectory(sockFile.toPath())
+        ) {
+            throw IOException("Setup socket unavailable")
+        }
+        val reqBytes = AppAuthCore.formatSocketHttpRequest(method, path, jsonBody)
+        LocalSocket().use { socket ->
+            socket.connect(LocalSocketAddress(sockFile.path, LocalSocketAddress.Namespace.FILESYSTEM))
+            socket.soTimeout = READ_TIMEOUT_MS
+            socket.outputStream.apply {
+                write(reqBytes)
+                flush()
+            }
+            val input = socket.inputStream
+            val buffer = ByteArray(4096)
+            val baos = ByteArrayOutputStream()
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                if (baos.size() + n > MAX_SOCKET_REPLY_BYTES) {
+                    throw IOException("Setup socket response too large")
+                }
+                baos.write(buffer, 0, n)
+            }
+            AppAuthCore.parseSocketHttpReply(baos.toByteArray())
+                ?: throw IOException("Malformed HTTP reply from setup socket")
+        }
+    }
+
+    private fun tcpTransport(host: String, port: Int): HttpTransport = HttpTransport { method, path, jsonBody ->
+        val url = "http://$host:$port$path"
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            instanceFollowRedirects = false
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Connection", "close")
+            setRequestProperty("Accept", "application/json")
+            if (jsonBody != null) {
+                val bytes = jsonBody.toByteArray(Charsets.UTF_8)
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setFixedLengthStreamingMode(bytes.size)
+                outputStream.use { it.write(bytes) }
+            }
+        }
+        try {
+            val code = conn.responseCode
+            val stream = if (code >= 400) conn.errorStream else conn.inputStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            AppAuthCore.RawHttpReply(code, text)
+        } finally {
+            conn.disconnect()
         }
     }
 
@@ -262,32 +356,6 @@ object AppAuth {
         }
     }
 
-    private fun request(method: String, url: String, jsonBody: String? = null): HttpReply {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            instanceFollowRedirects = false
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Connection", "close")
-            setRequestProperty("Accept", "application/json")
-            if (jsonBody != null) {
-                val bytes = jsonBody.toByteArray(Charsets.UTF_8)
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                setFixedLengthStreamingMode(bytes.size)
-                outputStream.use { it.write(bytes) }
-            }
-        }
-        return try {
-            val code = conn.responseCode
-            val stream = if (code >= 400) conn.errorStream else conn.inputStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            HttpReply(code, text)
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun error(status: Int, message: String) =
-        SetupResult(status, JSONObject().put("error", message))
+    private fun error(status: Int, message: String, errorKey: String? = null) =
+        SetupResult(status, JSONObject().put("error", message), errorKey)
 }

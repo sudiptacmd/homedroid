@@ -6,8 +6,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.URL
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -36,6 +39,28 @@ class AppAuthCoreTest {
         arches = emptyList(),
         authSetup = AuthSetupSpec(kind = "audiobookshelf", dataDir = "config"),
     )
+
+    private fun httpServerTransport(port: Int) = AppAuth.HttpTransport { method, path, jsonBody ->
+        val conn = (URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            setRequestProperty("Connection", "close")
+            if (jsonBody != null) {
+                val bytes = jsonBody.toByteArray(Charsets.UTF_8)
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setFixedLengthStreamingMode(bytes.size)
+                outputStream.use { it.write(bytes) }
+            }
+        }
+        try {
+            val code = conn.responseCode
+            val stream = if (code >= 400) conn.errorStream else conn.inputStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            AppAuthCore.RawHttpReply(code, text)
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     @Test fun statusFailsClosedWithoutDbOrRootUser() {
         val missingNoMarker = AppAuthCore.status(dbExists = false, stateMarker = null)
@@ -75,6 +100,55 @@ class AppAuthCoreTest {
         val newRoot = payload.getJSONObject("newRoot")
         assertEquals("admin", newRoot.getString("username"))
         assertEquals("pa\$\$word123", newRoot.getString("password"))
+    }
+
+    @Test fun formatsAndParsesSocketHttpMessages() {
+        val getReq = String(AppAuthCore.formatSocketHttpRequest("GET", "/status"), Charsets.ISO_8859_1)
+        assertTrue(getReq.startsWith("GET /status HTTP/1.1\r\n"))
+        assertTrue("Host: localhost\r\n" in getReq)
+        assertTrue("Connection: close\r\n" in getReq)
+        assertTrue(getReq.endsWith("\r\n\r\n"))
+
+        val json = """{"note":"olá"}"""
+        val jsonBytes = json.toByteArray(Charsets.UTF_8)
+        val postReq = String(AppAuthCore.formatSocketHttpRequest("POST", "/init", json), Charsets.UTF_8)
+        assertTrue(postReq.startsWith("POST /init HTTP/1.1\r\n"))
+        assertTrue("Content-Length: ${jsonBytes.size}\r\n" in postReq)
+        assertTrue(postReq.endsWith("\r\n\r\n$json"))
+
+        // Content-Length response
+        val clReply = AppAuthCore.parseSocketHttpReply(
+            ("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${jsonBytes.size}\r\n\r\n" + json)
+                .toByteArray(Charsets.UTF_8),
+        )!!
+        assertEquals(200, clReply.code)
+        assertEquals(json, clReply.body)
+
+        // Chunked response
+        val chunked = AppAuthCore.parseSocketHttpReply(
+            ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" +
+                "7\r\n{\"isIn\"\r\n" +
+                "9\r\nit:false}\r\n" +
+                "0\r\n\r\n").toByteArray(Charsets.UTF_8),
+        )!!
+        assertEquals(200, chunked.code)
+        assertEquals("{\"isIn\"it:false}", chunked.body)
+
+        // HTTP/1.0 EOF-delimited 500 error
+        val errReply = AppAuthCore.parseSocketHttpReply(
+            "HTTP/1.0 500 Internal Server Error\r\nConnection: close\r\n\r\nAlready initialized".toByteArray(Charsets.UTF_8),
+        )!!
+        assertEquals(500, errReply.code)
+        assertEquals("Already initialized", errReply.body)
+
+        // Truncated, malformed, or overflowing replies fail closed (null)
+        assertNull(AppAuthCore.parseSocketHttpReply("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc".toByteArray()))
+        assertNull(AppAuthCore.parseSocketHttpReply("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nabc".toByteArray()))
+        assertNull(AppAuthCore.parseSocketHttpReply("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n7fffffff\r\nabc".toByteArray()))
+        assertNull(AppAuthCore.parseSocketHttpReply("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffff\r\nabc".toByteArray()))
+        assertNull(AppAuthCore.parseSocketHttpReply("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n-1\r\nabc".toByteArray()))
+        assertNull(AppAuthCore.parseSocketHttpReply("not-http".toByteArray()))
+        assertNull(AppAuthCore.parseSocketHttpReply("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n".toByteArray()))
     }
 
     @Test fun parsesStatusAndSanitizesErrors() {
@@ -125,18 +199,24 @@ class AppAuthCoreTest {
         assertTrue(AppAuth.isLoginConfigured(dir, app) { true })
     }
 
-    @Test fun setupAudiobookshelfLoginCompletesHandoffAndTriggersPromote() {
+    @Test fun setupAudiobookshelfLoginUsesSetupTransportBeforePromoteAndLanTransportAfter() {
         val configDir = tmp.newFolder("abs-handoff")
+        val setupOpen = AtomicBoolean(true)
+        val lanOpen = AtomicBoolean(false)
         val isInit = AtomicBoolean(false)
         val initBodies = CopyOnWriteArrayList<String>()
-        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
-        server.createContext("/status") { ex ->
+        val setupCalls = CopyOnWriteArrayList<String>()
+        val lanCalls = CopyOnWriteArrayList<String>()
+
+        val setupServer = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        setupServer.createContext("/status") { ex ->
+            setupCalls.add("GET /status")
             val body = """{"app":"audiobookshelf","serverVersion":"2.38.0","isInit":${isInit.get()}}""".toByteArray()
-            ex.responseHeaders.add("Content-Type", "application/json")
             ex.sendResponseHeaders(200, body.size.toLong())
             ex.responseBody.use { it.write(body) }
         }
-        server.createContext("/init") { ex ->
+        setupServer.createContext("/init") { ex ->
+            setupCalls.add("POST /init")
             val reqBody = ex.requestBody.bufferedReader().use { it.readText() }
             initBodies.add(reqBody)
             isInit.set(true)
@@ -144,7 +224,28 @@ class AppAuthCoreTest {
             ex.sendResponseHeaders(200, body.size.toLong())
             ex.responseBody.use { it.write(body) }
         }
-        server.start()
+        setupServer.start()
+
+        val lanServer = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        lanServer.createContext("/status") { ex ->
+            lanCalls.add("GET /status")
+            val body = """{"app":"audiobookshelf","serverVersion":"2.38.0","isInit":${isInit.get()}}""".toByteArray()
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        lanServer.start()
+
+        val setupDelegate = httpServerTransport(setupServer.address.port)
+        val lanDelegate = httpServerTransport(lanServer.address.port)
+        val setupTransport = AppAuth.HttpTransport { method, path, jsonBody ->
+            if (!setupOpen.get()) throw IOException("Setup socket closed")
+            setupDelegate.request(method, path, jsonBody)
+        }
+        val lanTransport = AppAuth.HttpTransport { method, path, jsonBody ->
+            if (!lanOpen.get()) throw IOException("TCP port closed during setup")
+            lanDelegate.request(method, path, jsonBody)
+        }
+
         val promoter = Thread {
             val promote = File(configDir, AppAuthCore.PROMOTE_FILE)
             val deadline = System.currentTimeMillis() + 5000
@@ -152,19 +253,24 @@ class AppAuthCoreTest {
                 Thread.sleep(20)
             }
             if (promote.exists()) {
+                assertTrue("LAN transport must not be called before promotion", lanCalls.isEmpty())
+                setupOpen.set(false)
                 File(configDir, AppAuthCore.STATE_FILE).writeText("configured\n")
+                lanOpen.set(true)
             }
         }.apply { isDaemon = true; start() }
 
         try {
             val fallbackCalled = AtomicBoolean(false)
-            val app = absApp(port = server.address.port)
+            val app = absApp(port = lanServer.address.port)
             val res = AppAuth.setupAudiobookshelfLogin(
                 configDir = configDir,
                 app = app,
                 username = "  admin  ",
                 password = "correct-horse",
                 confirmPassword = "correct-horse",
+                setupTransport = setupTransport,
+                lanReadyTransport = lanTransport,
                 promoteTimeoutMs = 3000,
                 pollIntervalMs = 25,
                 onRestartFallback = { fallbackCalled.set(true) },
@@ -175,40 +281,71 @@ class AppAuthCoreTest {
             assertTrue(res.body.getBoolean("exposedToLan"))
             assertTrue(res.body.getBoolean("ready"))
             assertFalse(fallbackCalled.get())
+            assertEquals(listOf("GET /status", "POST /init"), setupCalls)
+            assertTrue(lanCalls.isNotEmpty())
             assertEquals(1, initBodies.size)
             assertTrue(initBodies[0].contains("\"username\":\"admin\""))
             assertTrue(File(configDir, AppAuthCore.PROMOTE_FILE).exists())
+
+            // Duplicate submission after socket cleanup and promotion returns 409 (already configured).
+            val dup = AppAuth.setupAudiobookshelfLogin(
+                configDir = configDir,
+                app = app,
+                username = "other",
+                password = "correct-horse",
+                confirmPassword = "correct-horse",
+                setupTransport = setupTransport,
+                lanReadyTransport = lanTransport,
+            )
+            assertEquals(409, dup.status)
         } finally {
             promoter.join(500)
-            server.stop(0)
+            setupServer.stop(0)
+            lanServer.stop(0)
         }
     }
 
     @Test fun setupAudiobookshelfLoginRejectsInitializedRaceAndErrors() {
         val configDir = tmp.newFolder("abs-errors")
-        val app = absApp(port = 1) // unreachable port
+        val app = absApp(port = 13378)
+        val closedTransport = AppAuth.HttpTransport { _, _, _ -> throw IOException("unreachable") }
 
         // Unsupported app -> 400
         val plainApp = AppDef("plain", "Plain", "d", 8001, "1 MB", "true", "true", emptyList(), emptyList(), emptyMap(), null, null, null, null, null, emptyMap(), emptyList(), emptyList())
-        assertEquals(400, AppAuth.setupAudiobookshelfLogin(configDir, plainApp, "admin", "password123", "password123").status)
+        val unsupported = AppAuth.setupAudiobookshelfLogin(configDir, plainApp, "admin", "password123", "password123", closedTransport, closedTransport)
+        assertEquals(400, unsupported.status)
+        assertEquals(AppAuthCore.ERR_UNSUPPORTED, unsupported.errorKey)
 
         // Invalid credentials -> 400
-        assertEquals(400, AppAuth.setupAudiobookshelfLogin(configDir, app, "", "password123", "password123").status)
+        val invalid = AppAuth.setupAudiobookshelfLogin(configDir, app, "", "password123", "password123", closedTransport, closedTransport)
+        assertEquals(400, invalid.status)
+        assertEquals(AppAuthCore.ERR_VALIDATION, invalid.errorKey)
 
-        // Unreachable loopback -> 503
-        assertEquals(503, AppAuth.setupAudiobookshelfLogin(configDir, app, "admin", "password123", "password123").status)
+        // Unreachable setup socket and unconfigured LAN -> 503
+        val unreachable = AppAuth.setupAudiobookshelfLogin(configDir, app, "admin", "password123", "password123", closedTransport, closedTransport)
+        assertEquals(503, unreachable.status)
+        assertEquals(AppAuthCore.ERR_UNREACHABLE, unreachable.errorKey)
+
+        // State=configured + DB file present returns 409 even if LAN probe is momentarily unreachable
+        File(configDir, AppAuthCore.STATE_FILE).writeText("configured\n")
+        File(configDir, AppAuthCore.AUDIOBOOKSHELF_DB).writeText("stub")
+        val staleConfigured = AppAuth.setupAudiobookshelfLogin(configDir, app, "admin", "password123", "password123", closedTransport, closedTransport)
+        assertEquals(409, staleConfigured.status)
+        assertEquals(AppAuthCore.ERR_ALREADY_CONFIGURED, staleConfigured.errorKey)
+        File(configDir, AppAuthCore.STATE_FILE).delete()
+        File(configDir, AppAuthCore.AUDIOBOOKSHELF_DB).delete()
 
         // Already initialized -> 409 without POST /init
         val initCalls = AtomicInteger(0)
         val statusInit = AtomicBoolean(true)
         val failInitWith500 = AtomicBoolean(false)
-        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
-        server.createContext("/status") { ex ->
+        val setupServer = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        setupServer.createContext("/status") { ex ->
             val body = """{"app":"audiobookshelf","isInit":${statusInit.get()}}""".toByteArray()
             ex.sendResponseHeaders(200, body.size.toLong())
             ex.responseBody.use { it.write(body) }
         }
-        server.createContext("/init") { ex ->
+        setupServer.createContext("/init") { ex ->
             initCalls.incrementAndGet()
             if (failInitWith500.get()) {
                 statusInit.set(true)
@@ -221,19 +358,19 @@ class AppAuthCoreTest {
                 ex.responseBody.use { it.write(body) }
             }
         }
-        server.start()
+        setupServer.start()
         try {
-            val liveApp = absApp(port = server.address.port)
+            val setupTransport = httpServerTransport(setupServer.address.port)
 
             // 1. Already initialized -> 409, no POST /init
-            val already = AppAuth.setupAudiobookshelfLogin(configDir, liveApp, "admin", "password123", "password123")
+            val already = AppAuth.setupAudiobookshelfLogin(configDir, app, "admin", "password123", "password123", setupTransport, closedTransport)
             assertEquals(409, already.status)
             assertEquals(0, initCalls.get())
 
             // 2. Concurrent /init race (500 from /init then /status reports isInit=true) -> 409
             statusInit.set(false)
             failInitWith500.set(true)
-            val raced = AppAuth.setupAudiobookshelfLogin(configDir, liveApp, "admin", "password123", "password123")
+            val raced = AppAuth.setupAudiobookshelfLogin(configDir, app, "admin", "password123", "password123", setupTransport, closedTransport)
             assertEquals(409, raced.status)
             assertEquals(1, initCalls.get())
 
@@ -243,10 +380,12 @@ class AppAuthCoreTest {
             val fallbackCalled = AtomicBoolean(false)
             val timeoutRes = AppAuth.setupAudiobookshelfLogin(
                 configDir = configDir,
-                app = liveApp,
+                app = app,
                 username = "admin",
                 password = "password123",
                 confirmPassword = "password123",
+                setupTransport = setupTransport,
+                lanReadyTransport = closedTransport,
                 promoteTimeoutMs = 40,
                 pollIntervalMs = 15,
                 onRestartFallback = { fallbackCalled.set(true) },
@@ -258,7 +397,7 @@ class AppAuthCoreTest {
             assertFalse(timeoutRes.body.getBoolean("exposedToLan"))
             assertFalse(timeoutRes.body.getBoolean("ready"))
         } finally {
-            server.stop(0)
+            setupServer.stop(0)
         }
     }
 }

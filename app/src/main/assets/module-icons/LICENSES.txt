@@ -4,8 +4,8 @@ Artwork from upstream projects. The source files and project attribution are
 listed in THIRD_PARTY.md in the Homedroid source repository.
 https://github.com/sudiptacmd/homedroid/blob/main/THIRD_PARTY.md
 
-AdGuard Home, Prowlarr, qBittorrent, Radarr, Sonarr
-===================================================
+AdGuard Home, Audiobookshelf, Prowlarr, qBittorrent, Radarr, Sonarr
+===================================================================
 
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
