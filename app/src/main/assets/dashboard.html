@@ -2714,7 +2714,7 @@ function modCard(x) {
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
       ${videoGuideLink(x.id)}
       ${x.kind === 'app' && x.installed ? `
-        ${modUpdateBtn(x, busy)}
+        ${x.id === 'minecraft' ? '' : modUpdateBtn(x, busy)}
         <button class="btn ghost sm" style="margin-left:auto" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
         <button class="btn ghost sm danger" data-act="removeMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('trash')}Remove</button>` : ''}
     </div></div>`;

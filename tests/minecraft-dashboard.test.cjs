@@ -96,7 +96,7 @@ function setup(overrides = {}) {
     badge: st => `<span>${st}</span>`,
     appUrl: port => `http://192.168.1.42:${port}`,
     moduleAvatar: id => `<span>${id}</span>`,
-    modUpdateBtn: () => '',
+    modUpdateBtn: () => '<button data-act="updateMod">Update</button>',
     videoGuideLink: () => '',
     hostFor: () => overrides.host || '192.168.1.42',
     nodeFor: () => null,
@@ -139,6 +139,7 @@ test('modCard shows Paper+Java chip, EULA button only when needed, and Server se
   assert.match(gated, /Paper 26\.3-273 · Java 25/);
   assert.match(gated, /data-act="mcEula"/);
   assert.match(gated, /data-act="mcSettings"/);
+  assert.doesNotMatch(gated, /updateMod/);
 
   const accepted = M.modCard({...MOD_MINECRAFT, server: {...MOD_MINECRAFT.server, eula: true}});
   assert.doesNotMatch(accepted, /data-act="mcEula"/);
