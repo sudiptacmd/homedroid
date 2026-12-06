@@ -209,7 +209,7 @@ each module card, and the phone app on each app.
 | Syncthing | 40–150 MB | medium | Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while. |
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |
 | filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
-| Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is limited to 1 GB by default. |
+| Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -369,12 +369,12 @@ folder can be moved to an SD card or USB drive. WebDAV sends the password with e
 so use it on a trusted network or through an encrypted tunnel.
 ## Minecraft Java Edition
 
-Install **Minecraft (Paper)** on a 64-bit phone for a Java Edition 1.21.4 server. Read
-[Minecraft’s EULA](https://aka.ms/MinecraftEULA), download `eula.txt` from the **Minecraft**
-folder under Files, change it to `eula=true` if you agree, and upload it back. Once the server
-starts, join the phone's address on TCP port 25565 from a Java Edition 1.21.4 client. Worlds
-and `server.properties` stay in that folder. The default Java heap is 1 GB and the server is
-configured for five players with online authentication.
+Install **Minecraft (Paper)** on a 64-bit phone for a Java Edition server. Read
+[Minecraft’s EULA](https://aka.ms/MinecraftEULA) and accept it from the module card (or set
+`eula=true` in the **Minecraft** folder under Files); the server starts on its own. Join the
+phone's address on TCP port 25565 from a Java Edition client of the same version. Worlds and
+`server.properties` stay in that folder. Memory, the player count, online authentication and
+the server name are settings on the module card; the Java heap is 1 GB by default.
 
 ## Jellyfin, Immich and home automation
 
