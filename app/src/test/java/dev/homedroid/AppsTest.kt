@@ -62,7 +62,16 @@ class AppsTest {
         assertNull(filex.noticePattern)
 
         assertEquals("oci", byId.getValue("seerr").update.kind)
-        assertEquals("oci", byId.getValue("immich").update.kind)
+        val immich = byId.getValue("immich")
+        assertEquals("oci", immich.update.kind)
+        val valkey = immich.services.single { it.name == "valkey" }
+        assertEquals(listOf("/bin/sh", "-ec"), valkey.run!!.take(2))
+        val valkeyScript = valkey.run[2]
+        assertTrue(valkeyScript.contains("mkdir -p /var/lib/valkey"))
+        assertTrue(valkeyScript.contains("valkey-server --check-system"))
+        assertTrue(valkeyScript.contains("grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'"))
+        assertTrue(valkeyScript.contains("exec valkey-server --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG"))
+        assertTrue(valkeyScript.contains("exec valkey-server --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"))
 
         val ha = byId.getValue("homeassistant").update
         assertEquals("pypi", ha.kind)
