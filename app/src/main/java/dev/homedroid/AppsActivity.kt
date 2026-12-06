@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputFilter
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -243,11 +244,13 @@ class AppsActivity : MobileActivity() {
             }
             c.progress.setVisibleIfChanged(mine)
             // A crash loop is useless without its reason; some apps print something worth showing (a first password).
+            val storageDir = cfg.storageDir(app)
+            val suppressEulaNotice = app.id == "minecraft" && installed && MinecraftCore.isEulaAccepted(alpine.root, storageDir)
             val problem = if (installed && !off && d?.state == Supervisor.State.BACKOFF) lastError(d) else ""
             val updateWarn = if (installed && upd?.status == AppUpdatesCore.STATUS_ERROR) {
                 "Couldn't check for updates: ${upd.error ?: "check failed"}"
             } else ""
-            val note = if (installed && d != null) notice(app, d) else ""
+            val note = if (installed && d != null && !suppressEulaNotice) notice(app, d) else ""
             val message = listOf(problem, updateWarn, note).filter { it.isNotEmpty() }.joinToString("\n")
             c.notice.setVisibleIfChanged(message.isNotEmpty())
             if (message.isNotEmpty()) {
@@ -423,6 +426,30 @@ class AppsActivity : MobileActivity() {
             setDisabled(app, !on)
         }
         g.item(run.view)
+        if (app.id == "minecraft") {
+            val storageDir = cfg.storageDir(app)
+            val paper = MinecraftCore.state(alpine.root, storageDir)
+            if (!paper.eula) {
+                g.item(design.listRow(Icon.Shield, getString(R.string.minecraft_eula_row),
+                    getString(R.string.minecraft_eula_row_supporting, MinecraftCore.EULA_URL)) {
+                    design.confirm(
+                        getString(R.string.minecraft_eula_confirm_title),
+                        getString(R.string.minecraft_eula_confirm_message, MinecraftCore.EULA_URL),
+                        getString(R.string.minecraft_eula_confirm_action),
+                    ) {
+                        MinecraftCore.apply(alpine.root, storageDir, acceptEula = true)
+                        s.close()
+                        design.snackbar(getString(R.string.minecraft_eula_accepted))
+                        refresh()
+                    }
+                }.view)
+            }
+            g.item(design.listRow(Icon.Server, getString(R.string.minecraft_settings_row),
+                getString(R.string.minecraft_settings_row_supporting)) {
+                s.close()
+                minecraftSettings(app, storageDir, paper)
+            }.view)
+        }
         val upd = AppUpdates.statusFor(this, apps, alpine, app)
         val (updTitle, updSub, updEnabled) = when (upd?.status) {
             AppUpdatesCore.STATUS_OUTDATED -> Triple(
@@ -456,6 +483,105 @@ class AppsActivity : MobileActivity() {
         }.view)
         s.done()
         s.show()
+    }
+
+    /**
+     * The Paper server's settings, so nobody has to hand-edit server.properties or homedroid.txt.
+     * Only what changed is written, and only a running Minecraft daemon is restarted so it picks
+     * the change up without interrupting other services on the phone.
+     */
+    private fun minecraftSettings(app: AppDef, storageDir: String?, paper: MinecraftCore.State) {
+        val address = Device.localIps().firstOrNull() ?: getString(R.string.minecraft_settings_address_unknown)
+        val sheet = design.sheet(
+            getString(R.string.minecraft_settings_title),
+            getString(R.string.minecraft_settings_join, address, app.port),
+        )
+        paper.version?.let { version ->
+            sheet.body.addView(
+                design.text(getString(R.string.minecraft_settings_version, version), TypeStyle.BodySmall, p.onSurfaceVariant),
+                design.lp(bottom = Space.MD),
+            )
+        }
+        val steps = (MinecraftCore.MEMORY_MIN_MB..MinecraftCore.MEMORY_MAX_MB step 256).toList()
+        var memory = paper.memoryMb
+        val group = design.group(sheet.body)
+        lateinit var memoryRow: MobileUi.ListRow
+        memoryRow = design.listRow(
+            Icon.Memory,
+            getString(R.string.minecraft_settings_memory),
+            getString(R.string.minecraft_settings_memory_supporting, MinecraftCore.MEMORY_MIN_MB, MinecraftCore.MEMORY_MAX_MB),
+            value = getString(R.string.minecraft_settings_memory_value, memory),
+        ) {
+            design.choose(
+                getString(R.string.minecraft_settings_memory),
+                steps.map { getString(R.string.minecraft_settings_memory_value, it) to null },
+                steps.indexOfFirst { it >= memory }.coerceAtLeast(0),
+                getString(R.string.minecraft_settings_memory_help),
+            ) { i ->
+                memory = steps[i]
+                memoryRow.setValue(getString(R.string.minecraft_settings_memory_value, memory))
+            }
+        }
+        group.item(memoryRow.view)
+        val online = design.switchRow(
+            Icon.Key,
+            getString(R.string.minecraft_settings_online),
+            getString(R.string.minecraft_settings_online_supporting),
+            paper.onlineMode,
+        ) {}
+        group.item(online.view)
+        val name = design.field(
+            sheet.body,
+            getString(R.string.minecraft_settings_motd),
+            paper.motd.orEmpty(),
+            supporting = getString(R.string.minecraft_settings_motd_supporting, MinecraftCore.MOTD_MAX),
+        )
+        name.edit.filters = arrayOf(InputFilter.LengthFilter(MinecraftCore.MOTD_MAX))
+        val playersField = design.field(
+            sheet.body,
+            getString(R.string.minecraft_settings_players),
+            paper.players.toString(),
+            numeric = true,
+            supporting = getString(R.string.minecraft_settings_players_supporting, MinecraftCore.PLAYERS_MAX),
+        )
+        sheet.actions(getString(R.string.minecraft_settings_save)) {
+            val players = playersField.value.trim().toIntOrNull()
+            if (players == null || players !in 1..MinecraftCore.PLAYERS_MAX) {
+                playersField.error(getString(R.string.minecraft_settings_players_error, 1, MinecraftCore.PLAYERS_MAX))
+                return@actions false
+            }
+            val memoryDelta = memory.takeIf { it != paper.memoryMb }
+            val playersDelta = players.takeIf { it != paper.players }
+            val onlineDelta = online.checked.takeIf { it != paper.onlineMode }
+            val motdDelta = name.value.takeIf { it.trim() != paper.motd.orEmpty() }
+            if (memoryDelta == null && playersDelta == null && onlineDelta == null && motdDelta == null) {
+                sheet.close()
+                design.snackbar(getString(R.string.minecraft_settings_unchanged))
+                return@actions true
+            }
+            try {
+                MinecraftCore.apply(
+                    alpine.root,
+                    storageDir,
+                    memoryMb = memoryDelta,
+                    players = playersDelta,
+                    onlineMode = onlineDelta,
+                    motd = motdDelta,
+                )
+            } catch (e: IllegalArgumentException) {
+                sheet.snackbar(e.message ?: getString(R.string.minecraft_settings_invalid))
+                return@actions false
+            }
+            val runningDaemons = ServerService.supervisor?.daemons.orEmpty().filter {
+                it.spec.name in app.serviceNames && it.state == Supervisor.State.RUNNING
+            }
+            runningDaemons.forEach { it.restart() }
+            sheet.close()
+            design.snackbar(getString(if (runningDaemons.isNotEmpty()) R.string.minecraft_settings_saved_restart else R.string.minecraft_settings_saved))
+            refresh()
+            true
+        }
+        sheet.show()
     }
 
     private fun activitySheet() {
