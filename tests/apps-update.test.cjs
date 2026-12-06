@@ -78,3 +78,13 @@ test('pypi apps declare package and venv matching install script', () => {
     assert.ok(app.install.includes(app.update.package), `${app.id} install script must install ${app.update.package}`);
   }
 });
+
+test('minecraft pins default Paper install and routes upgrades through the version picker', () => {
+  const minecraft = catalog.find(a => a.id === 'minecraft');
+  assert.ok(minecraft, 'minecraft catalog entry missing');
+  assert.equal(minecraft.update.kind, 'manual', 'minecraft uses user-selected versions instead of forced stamp updates');
+  assert.ok(/^VER=(\S+)$/m.test(minecraft.install), 'minecraft install script pins a default VER');
+  assert.ok(/^SUM=([0-9a-f]{64})$/m.test(minecraft.install), 'minecraft install script pins a SHA-256');
+  assert.ok(/^apk add --no-cache openjdk25-jre-headless/m.test(minecraft.install), 'minecraft default install uses Java 25');
+  assert.ok(minecraft.run.join(' ').includes('/opt/homedroid-paper/.java'), 'minecraft run selects Java via .java');
+});
