@@ -24,6 +24,6 @@
   "stalwart": {"ram": "80–200 MB", "cpu": "low", "note": "Spam checks add a little for each message."},
   "syncthing": {"ram": "40–150 MB", "cpu": "medium", "note": "Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while."},
   "vaultwarden": {"ram": "30–90 MB", "cpu": "low", "note": "About 32 MB idle; rises briefly during Argon2 logins or vault sync."},
-  "minecraft": {"ram": "up to 1 GB heap + Java overhead", "cpu": "high", "note": "World generation raises CPU use. The Java heap is limited to 1 GB by default."},
+  "minecraft": {"ram": "up to 1 GB heap + Java overhead", "cpu": "high", "note": "World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings."},
   "filex": {"ram": "70–200 MB", "cpu": "medium", "note": "About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while."}
 }
