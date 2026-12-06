@@ -452,6 +452,60 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       }, lines);
       return send(res, {ok: true, ids: targets.map(a => a.def.id)});
     }
+    // The Paper server's settings and version picker, matching Dashboard.kt.
+    if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'server' && (method === 'GET' || method === 'POST')) {
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
+      if (method === 'GET') return send(res, F.minecraftServer(p));
+      const m = p.minecraft;
+      if (b.acceptEula != null && typeof b.acceptEula !== 'boolean') fail(400, 'acceptEula must be true or false');
+      if (b.onlineMode != null && typeof b.onlineMode !== 'boolean') fail(400, 'onlineMode must be true or false');
+      if (b.memoryMb != null && !Number.isInteger(b.memoryMb)) fail(400, 'memoryMb must be a whole number');
+      if (b.players != null && !Number.isInteger(b.players)) fail(400, 'players must be a whole number');
+      if (b.motd !== undefined && b.motd !== null && typeof b.motd !== 'string') fail(400, 'Server name must be text');
+      if (b.memoryMb != null && (b.memoryMb < 512 || b.memoryMb > 2048)) fail(400, 'Memory must be between 512 and 2048 MB');
+      if (b.players != null && (b.players < 1 || b.players > 100)) fail(400, 'Players must be between 1 and 100');
+      let cleanMotd;
+      if (b.motd !== undefined) {
+        cleanMotd = b.motd === null ? '' : String(b.motd).trim().replace(/[\r\n]+/g, ' ');
+        if (cleanMotd.length > 59) fail(400, 'The server name must be 59 characters or fewer');
+      }
+      if (b.acceptEula === true) m.eula = true;
+      if (b.memoryMb != null) m.memoryMb = b.memoryMb;
+      if (b.players != null) m.players = b.players;
+      if (b.onlineMode != null) m.onlineMode = b.onlineMode;
+      if (cleanMotd !== undefined) m.motd = cleanMotd;
+      const hasSettingsChange = b.memoryMb != null || b.players != null || b.onlineMode != null || b.motd !== undefined;
+      const d = F.daemon(p, 'minecraft');
+      return send(res, {...F.minecraftServer(p), restart: !!(hasSettingsChange && d && d.state === 'running')});
+    }
+    if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'versions' && method === 'GET') {
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
+      if (p.paperOffline) fail(502, 'Could not reach PaperMC');
+      return send(res, F.minecraftVersions(p));
+    }
+    if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'version' && method === 'POST') {
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
+      if (p.job && p.job.running) fail(409, 'Another job is already running');
+      if (typeof b.version !== 'string') fail(400, 'version must be text');
+      const v = b.version.trim();
+      const parts = v.split('.').map(Number);
+      const supported = /^\d+\.\d+(?:\.\d+)?$/.test(v) && (parts[0] > 1 || (parts[0] === 1 && (parts[1] > 17 || (parts[1] === 17 && (parts[2] || 0) >= 1))));
+      if (!supported) fail(400, 'Choose a supported Paper release version (1.17.1 or newer)');
+      const j = F.paperJavaForVersion(v);
+      const stamp = `${v}-100`;
+      job(p, `Switching Minecraft to Paper ${v}`, () => {
+        p.minecraft.version = stamp;
+        p.minecraft.javaMajor = j;
+        if (p.svc.minecraft) p.svc.minecraft = {state: 'running', restarts: 0};
+      }, [
+        `── Resolving Paper ${v}`,
+        `Resolved Paper ${stamp} (Java ${j})`,
+        `── Installing Java ${j} and Paper ${stamp}`,
+        `OK: openjdk${j}-jre-headless`,
+        `paper.jar: OK`,
+      ]);
+      return send(res, {ok: true, version: v, job: true});
+    }
     if (method === 'GET' && s[0] === 'modules' && s.length === 3 && s[2] === 'connection') {
       const a = need(p.apps.find(a => a.def.id === s[1] && a.installed && a.def.connection), 'No module connection details');
       return send(res, {port: a.def.port, username: a.def.connection.username, password: 'mock-default-password'});
