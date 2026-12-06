@@ -3,6 +3,16 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 1.0.0
+
+- First stable release: everything from the 0.9 betas.
+- Minecraft: choose the Paper version, with the matching Java 17, 21 or 25 runtime, and accept the EULA from the module card.
+- Fix Immich's Valkey crash-loop on ARM64 kernels with the copy-on-write bug.
+- Fix Syncthing's web UI hanging on Android.
+- Add Arabic to the phone app, Direct Share and module search.
+
+See the [1.0.0 release notes](docs/releases/v1.0.0.md).
+
 ## 0.9.8.2 beta
 
 - Direct Share sends a batch with one acceptance and can receive large files in Safari over HTTPS.

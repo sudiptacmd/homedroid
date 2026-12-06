@@ -22,7 +22,6 @@ strong{color:var(--text);font-weight:600}
 .header{position:sticky;top:0;z-index:20;background:#0a100ff2;border-bottom:1px solid var(--line);backdrop-filter:blur(15px)}
 .nav{min-height:82px;display:flex;align-items:center;justify-content:space-between;gap:24px}
 .brand{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;letter-spacing:-.04em;color:var(--text);text-decoration:none}
-.beta{font:9px/1 ui-monospace,monospace;letter-spacing:.1em;border:1px solid #49604d;color:var(--green);padding:5px;border-radius:4px;margin-left:3px}
 .nav nav{display:flex;align-items:center;gap:30px}
 .nav nav a{color:var(--muted);font-size:13px;text-decoration:none}
 .nav nav a:hover{color:var(--green)}
@@ -359,7 +358,7 @@ table{min-width:560px}
 .tour-group figcaption p{max-width:850px;margin-bottom:10px}
 .tour-group figcaption a{font-size:14px}
 @media(max-width:1050px){.nav nav{gap:18px}.nav nav .nav-download{padding-left:18px}.guide-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:850px) and (min-width:721px){.nav .beta{display:none}.nav nav{gap:12px}.nav nav .nav-download{padding-left:12px}}
+@media(max-width:850px) and (min-width:721px){.nav nav{gap:12px}.nav nav .nav-download{padding-left:12px}}
 @media(max-width:720px){
 .nav nav{gap:8px;flex-wrap:wrap;justify-content:space-between}
 .nav nav a[href="/#features"],.nav nav a[href="#features"],.nav nav a[href="/desktop/"]{display:none}
