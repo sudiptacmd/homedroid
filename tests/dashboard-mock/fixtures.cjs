@@ -359,9 +359,9 @@ function modules(p) {
     if (a.installed && a.enabled && def.id === 'adguard') o.notice = 'Web UI login: admin / hd7Tq2Lw · DNS on port 1053; open the setup guide to point your devices at it';
     if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Web UI login: admin / st9Km4Px · show this phone's device ID under Actions → Show ID to pair your other devices";
     if (a.installed && a.enabled && def.id === 'vaultwarden') o.notice = 'HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token';
-    if (a.installed && a.enabled && def.id === 'minecraft') {
+    if (a.installed && def.id === 'minecraft') {
       o.server = minecraftServer(p);
-      if (!p.minecraft.eula) o.notice = 'The Minecraft EULA has to be accepted before the server can start. Accept it from this card, or set eula=true in the Minecraft folder under Files.';
+      if (a.enabled && !p.minecraft.eula) o.notice = 'The Minecraft EULA has to be accepted before the server can start. Accept it from this card, or set eula=true in the Minecraft folder under Files.';
     }
     o.services = serviceNames(def);
     if (a.installed && a.enabled && def.id === 'minecraft' && !p.minecraft.eula) {

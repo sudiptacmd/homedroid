@@ -1775,9 +1775,10 @@ async function run(promise, done) {
 
 // ---- Dialogs and menus -----------------------------------------------------------------
 /** A modal with optional checkboxes and one text field; resolves {checks, value}, or null if cancelled. */
-function ask({title, text = '', html = '', confirm = 'OK', danger = false, checks = [], input = null}) {
+function ask({title, text = '', html = '', confirm = 'OK', cancel = 'Cancel', locale = null, danger = false, checks = [], input = null}) {
   const dlg = $('#modal'), form = $('#modalForm');
-  form.innerHTML = `
+  const langAttr = locale ? ` lang="${esc(locale)}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}"` : '';
+  form.innerHTML = `<div${langAttr}>
     <div class="dlg-head"><h3 id="modalTitle">${esc(title)}</h3></div>
     <div class="dlg-body">
       ${text ? `<div>${esc(text)}</div>` : ''}${html}
@@ -1786,8 +1787,8 @@ function ask({title, text = '', html = '', confirm = 'OK', danger = false, check
     </div>
     <div class="dlg-foot">
       <button class="btn ${danger ? 'danger solid' : 'primary'}" value="ok">${esc(confirm)}</button>
-      <button class="btn" value="cancel" formnovalidate>Cancel</button>
-    </div>`;
+      <button class="btn" value="cancel" formnovalidate>${esc(cancel)}</button>
+    </div></div>`;
   return new Promise(resolve => {
     dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
       checks: checks.map((_, i) => form.elements['c' + i].checked),
@@ -2381,9 +2382,9 @@ const localizedModules = {
     ar: {description: 'شارك الملفات عبر الروابط والطلبات، وأدر الحسابات بصلاحيات لكل مجلد، واستخدم WebDAV.', note: 'تزداد حمولة المعالج أثناء الفهرسة وإنشاء الصور المصغّرة بعد رفع ملفات كبيرة.'},
   },
   minecraft: {
-    en: {description: 'Host a Minecraft Java Edition server with Paper. Review the Minecraft EULA and set eula=true in the Minecraft folder under Files.', note: 'World generation raises CPU use. The Java heap is limited to 1 GB by default.'},
-    'pt-BR': {description: 'Hospede um servidor de Minecraft Java Edition com Paper. Leia o EULA do Minecraft e defina eula=true na pasta Minecraft em Arquivos.', note: 'A geração do mundo aumenta o uso da CPU. Por padrão, o heap do Java é limitado a 1 GB.'},
-    ar: {description: 'استضف خادم Minecraft Java Edition باستخدام Paper. راجع اتفاقية ترخيص Minecraft واضبط eula=true في مجلد Minecraft ضمن «الملفات».', note: 'يزداد استخدام المعالج عند إنشاء العوالم. الحد الافتراضي لذاكرة كومة Java هو 1 GB.'},
+    en: {description: 'Host a Minecraft Java Edition server with Paper. Pick a Paper version, accept the Minecraft EULA from the module card, turn it on, and join this phone on TCP port 25565 with a matching Java Edition client.', note: 'World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings.'},
+    'pt-BR': {description: 'Hospede um servidor de Minecraft Java Edition com Paper. Escolha a versão do Paper, aceite o EULA do Minecraft no cartão do módulo, ligue-o e conecte-se a este telefone na porta TCP 25565 com um cliente Java Edition compatível.', note: 'A geração do mundo aumenta o uso da CPU. Por padrão, o heap do Java é de 1 GB; mude nas configurações do servidor.'},
+    ar: {description: 'استضف خادم Minecraft Java Edition باستخدام Paper. اختر إصدار Paper، واقبل اتفاقية ترخيص Minecraft من بطاقة الوحدة، شغّله، واتصل بهذا الهاتف عبر منفذ TCP 25565 باستخدام عميل Java Edition متوافق.', note: 'يزداد استخدام المعالج عند إنشاء العوالم. ذاكرة كومة Java هي 1 GB افتراضيًا؛ ويمكن تغييرها من إعدادات الخادم.'},
   },
 };
 const moduleConnectionCopy = {
@@ -2408,13 +2409,281 @@ async function showModuleConnection(id) {
   dialog.onclose = () => form.replaceChildren();
   dialog.showModal();
 }
+// One-tap Paper setup: accepts the EULA gate, edits settings, and switches Paper release versions
+// with automatic Java 17/21/25 installation. Only settings changes prompt to restart a running server.
+const MINECRAFT_EULA_URL = 'https://aka.ms/MinecraftEULA';
+const minecraftServerCopy = {
+  en: {
+    eula: 'Review and accept EULA', settings: 'Server settings',
+    eulaTitle: 'Accept the Minecraft EULA',
+    eulaIntro: 'Paper runs as your own Minecraft server, so Mojang asks you to accept the Minecraft EULA first. It covers what you may run and how your server data is used.',
+    eulaLink: 'Read the Minecraft EULA', eulaAgree: 'I have read and agree to the Minecraft EULA',
+    eulaTick: 'Tick the box to accept the Minecraft EULA first', eulaConfirm: 'Accept EULA',
+    eulaDone: 'EULA accepted: the server starts on its own',
+    settingsTitle: 'Minecraft server settings', joinTitle: 'How to join',
+    joinHint: 'In Minecraft: Java Edition open Multiplayer, then Add server. Everyone plays over your network or Tailscale.',
+    host: 'Host', port: 'Port', edition: 'Java Edition',
+    versionLabel: 'Paper version', installedTag: 'installed', switchBtn: 'Switch version',
+    versionLoading: 'Loading Paper releases from PaperMC…',
+    versionHint: 'Select any Paper release (1.17.1+); matching Java 17/21/25 installs automatically while world and settings stay.',
+    versionFailed: 'Offline: could not load Paper releases from PaperMC.',
+    switchTitle: 'Switch Paper version?',
+    switchText: 'Homedroid will download Paper %1 and its required Java runtime while keeping your existing world and settings.',
+    downgradeTitle: 'Downgrade Paper version?',
+    downgradeText: 'An existing world was found in your Minecraft folder. Worlds saved on %1 may not load cleanly after downgrading to %2.',
+    switchConfirm: 'Switch version',
+    switching: 'Switching Minecraft server to Paper %1…',
+    memory: 'Memory for the server', memoryHint: 'The Java heap Paper may use. More memory helps with many players and large worlds.',
+    players: 'Maximum players', onlineMode: 'Online mode',
+    onlineHint: 'Only players signed in with a genuine Microsoft account can join. Turn it off only on a network you trust.',
+    name: 'Server name', nameHint: 'Shown in the multiplayer list. 59 characters at most.',
+    save: 'Save', cancel: 'Cancel', saved: 'Server settings saved', unchanged: 'Nothing changed',
+    failed: "Couldn't read the server settings",
+    restartTitle: 'Restart the server now?',
+    restartText: 'The running server keeps the old memory, player limit and name until it restarts. Players can join again a few seconds later.',
+    restartNow: 'Restart now', restarting: 'Restarting the Minecraft server',
+  },
+  'pt-BR': {
+    eula: 'Rever e aceitar o EULA', settings: 'Configurações do servidor',
+    eulaTitle: 'Aceitar o EULA do Minecraft',
+    eulaIntro: 'O Paper roda como o seu próprio servidor de Minecraft, então a Mojang pede que você aceite o EULA do Minecraft antes. Ele define o que você pode rodar e como os dados do servidor são usados.',
+    eulaLink: 'Ler o EULA do Minecraft', eulaAgree: 'Li e aceito o EULA do Minecraft',
+    eulaTick: 'Marque a caixa para aceitar o EULA do Minecraft', eulaConfirm: 'Aceitar EULA',
+    eulaDone: 'EULA aceito: o servidor inicia sozinho',
+    settingsTitle: 'Configurações do servidor de Minecraft', joinTitle: 'Como entrar',
+    joinHint: 'No Minecraft: Java Edition abra Multijogador e depois Adicionar servidor. Todos jogam pela sua rede ou pelo Tailscale.',
+    host: 'Servidor', port: 'Porta', edition: 'Java Edition',
+    versionLabel: 'Versão do Paper', installedTag: 'instalado', switchBtn: 'Trocar versão',
+    versionLoading: 'Carregando versões do Paper no PaperMC…',
+    versionHint: 'Escolha qualquer versão do Paper (1.17.1+); o Java 17/21/25 certo é instalado mantendo seu mundo e ajustes.',
+    versionFailed: 'Offline: não foi possível carregar as versões do Paper.',
+    switchTitle: 'Trocar versão do Paper?',
+    switchText: 'O Homedroid vai baixar o Paper %1 e o Java necessário mantendo seu mundo e suas configurações.',
+    downgradeTitle: 'Rebaixar versão do Paper?',
+    downgradeText: 'Já existe um mundo na pasta do Minecraft. Mundos salvos em %1 podem não abrir corretamente após voltar para %2.',
+    switchConfirm: 'Trocar versão',
+    switching: 'Mudando o servidor de Minecraft para Paper %1…',
+    memory: 'Memória para o servidor', memoryHint: 'O heap do Java que o Paper pode usar. Mais memória ajuda com muitos jogadores e mundos grandes.',
+    players: 'Máximo de jogadores', onlineMode: 'Modo online',
+    onlineHint: 'Só entram jogadores conectados com uma conta Microsoft original. Desligue apenas em uma rede de confiança.',
+    name: 'Nome do servidor', nameHint: 'Aparece na lista de multijogador. No máximo 59 caracteres.',
+    save: 'Salvar', cancel: 'Cancelar', saved: 'Configurações do servidor salvas', unchanged: 'Nada mudou',
+    failed: 'Não foi possível ler as configurações do servidor',
+    restartTitle: 'Reiniciar o servidor agora?',
+    restartText: 'O servidor em execução mantém a memória, o limite de jogadores e o nome antigos até reiniciar. Os jogadores entram de novo em alguns segundos.',
+    restartNow: 'Reiniciar agora', restarting: 'Reiniciando o servidor de Minecraft',
+  },
+  ar: {
+    eula: 'مراجعة وقبول EULA', settings: 'إعدادات الخادم',
+    eulaTitle: 'قبول اتفاقية ترخيص Minecraft',
+    eulaIntro: 'يعمل Paper كخادم Minecraft خاص بك، لذا تطلب Mojang قبول اتفاقية ترخيص Minecraft أولًا. وتوضّح ما يمكنك تشغيله وكيفية استخدام بيانات خادمك.',
+    eulaLink: 'قراءة اتفاقية ترخيص Minecraft', eulaAgree: 'قرأتُ اتفاقية ترخيص Minecraft وأوافق عليها',
+    eulaTick: 'حدّد المربع لقبول اتفاقية ترخيص Minecraft أولًا', eulaConfirm: 'قبول EULA',
+    eulaDone: 'تم قبول الاتفاقية: سيبدأ الخادم تلقائيًا',
+    settingsTitle: 'إعدادات خادم Minecraft', joinTitle: 'كيفية الانضمام',
+    joinHint: 'في Minecraft: Java Edition افتح Multiplayer ثم Add server. يلعب الجميع عبر شبكتك المحلية أو Tailscale.',
+    host: 'الخادم', port: 'المنفذ', edition: 'Java Edition',
+    versionLabel: 'إصدار Paper', installedTag: 'مثبّت', switchBtn: 'تبديل الإصدار',
+    versionLoading: 'جاري تحميل إصدارات Paper من PaperMC…',
+    versionHint: 'اختر أي إصدار Paper (1.17.1+)؛ يُثبّت Java 17 أو 21 أو 25 تلقائيًا مع بقاء العالم والإعدادات.',
+    versionFailed: 'غير متصل: تعذّر تحميل إصدارات Paper من PaperMC.',
+    switchTitle: 'تبديل إصدار Paper؟',
+    switchText: 'سيُنزّل Homedroid إصدار Paper %1 وبيئة Java المطلوبة مع الحفاظ على العالم والإعدادات الحالية.',
+    downgradeTitle: 'الرجوع إلى إصدار أقدم من Paper؟',
+    downgradeText: 'تم العثور على عالم حالي في مجلد Minecraft. العوالم المحفوظة على %1 قد لا تُحمّل بشكل سليم بعد الرجوع إلى %2.',
+    switchConfirm: 'تبديل الإصدار',
+    switching: 'جاري تبديل خادم Minecraft إلى Paper %1…',
+    memory: 'ذاكرة الخادم', memoryHint: 'ذاكرة كومة Java المسموح لـ Paper باستخدامها. الذاكرة الأكبر تساعد مع تعدد اللاعبين والعوالم الكبيرة.',
+    players: 'الحد الأقصى للاعبين', onlineMode: 'الوضع المتصل',
+    onlineHint: 'يُسمح فقط للاعبين المسجلين بحساب Microsoft أصلي بالانضمام. عطّله فقط على شبكة تثق بها.',
+    name: 'اسم الخادم', nameHint: 'يظهر في قائمة اللعب الجماعي. 59 حرفًا كحد أقصى.',
+    save: 'حفظ', cancel: 'إلغاء', saved: 'تم حفظ إعدادات الخادم', unchanged: 'لم يتغير شيء',
+    failed: 'تعذرت قراءة إعدادات الخادم',
+    restartTitle: 'هل تريد إعادة تشغيل الخادم الآن؟',
+    restartText: 'يحتفظ الخادم قيد التشغيل بالذاكرة وحد اللاعبين والاسم السابقين حتى يُعاد تشغيله. يمكن للاعبين الانضمام مجددًا بعد بضع ثوانٍ.',
+    restartNow: 'إعادة التشغيل الآن', restarting: 'جاري إعادة تشغيل خادم Minecraft',
+  },
+};
+function minecraftBaseVersion(stamp) {
+  return stamp ? String(stamp).split('-')[0] : '';
+}
+function minecraftIsDowngrade(fromStamp, toVer) {
+  const a = minecraftBaseVersion(fromStamp), b = String(toVer || '').trim();
+  if (!a || !b) return false;
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const va = pa[i] || 0, vb = pb[i] || 0;
+    if (va !== vb) return vb < va;
+  }
+  return false;
+}
+/** What to type into a Java Edition client: address, port and the Paper/Java runtime. */
+function minecraftJoinMarkup(server, copy, locale) {
+  const ver = server.version ? `${copy.edition} ${server.version} · Java ${server.javaMajor ?? 25}` : copy.edition;
+  return `<div class="chips" lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">
+    <span class="chip mono" title="${esc(copy.host)}">${esc(hostFor())}</span>
+    <span class="chip">${icon('port')}${esc(copy.port)} 25565</span>
+    <span class="chip">${icon('sparkle')}${esc(ver)}</span></div>`;
+}
+/** The settings form; hosts both settings fields and the live Paper version switcher. */
+function minecraftSettingsMarkup(server, copy, locale) {
+  const min = server.memoryMin ?? 512, max = server.memoryMax ?? 2048, steps = [];
+  for (let mb = min; mb <= max; mb += 256) steps.push(mb);
+  if (!steps.includes(server.memoryMb)) steps.push(server.memoryMb);
+  steps.sort((a, b) => a - b);
+  const options = steps.map(mb => `<option value="${mb}"${mb === server.memoryMb ? ' selected' : ''}>${mb} MB</option>`).join('');
+  const currentMc = minecraftBaseVersion(server.version);
+  const initialVerOpt = currentMc
+    ? `<option value="${esc(currentMc)}" selected>Paper ${esc(currentMc)} (${esc(copy.installedTag)})</option>`
+    : `<option value="" selected>${esc(copy.versionLoading)}</option>`;
+  return `<div lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">
+    <div class="dlg-head"><h3 id="modalTitle">${esc(copy.settingsTitle)}</h3></div>
+    <div class="dlg-body">
+      <div class="field" style="gap:6px"><span>${esc(copy.joinTitle)}</span>${minecraftJoinMarkup(server, copy, locale)}
+        <span class="hint">${esc(copy.joinHint)}</span></div>
+      <div class="field" data-mc-version-box><span>${esc(copy.versionLabel)}</span>
+        <div class="row" style="gap:8px;align-items:center">
+          <select name="mcVersion" data-mc-version disabled style="flex:1;min-width:0">${initialVerOpt}</select>
+          <button type="button" class="btn sm" data-mc-switch disabled>${esc(copy.switchBtn)}</button>
+        </div>
+        <span class="hint" data-mc-version-hint>${esc(copy.versionLoading)}</span>
+      </div>
+      <label class="field">${esc(copy.memory)}<select name="memoryMb">${options}</select>
+        <span class="hint" style="font-weight:400">${esc(copy.memoryHint)}</span></label>
+      <label class="field">${esc(copy.players)}<input name="players" type="number" min="1" max="100" step="1" value="${esc(server.players)}" required></label>
+      <div class="row" style="justify-content:space-between;gap:12px">
+        <span style="font-size:calc(12.5px * var(--fs));font-weight:550;color:var(--text-2)">${esc(copy.onlineMode)}</span>
+        <button type="button" class="switch" role="switch" aria-checked="${!!server.onlineMode}" aria-label="${esc(copy.onlineMode)}" data-mc-online></button></div>
+      <span class="hint">${esc(copy.onlineHint)}</span>
+      <label class="field">${esc(copy.name)}<input name="motd" maxlength="59" value="${esc(server.motd || '')}" spellcheck="false" autocomplete="off">
+        <span class="hint" style="font-weight:400">${esc(copy.nameHint)}</span></label>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">${esc(copy.save)}</button>
+      <button class="btn" value="cancel" formnovalidate>${esc(copy.cancel)}</button>
+    </div></div>`;
+}
+/** Only the fields the form changed, as POST /api/modules/minecraft/server expects them. */
+function minecraftSettingsBody(server, values) {
+  const body = {}, memoryMb = Number(values.memoryMb), players = Number(values.players);
+  const motd = String(values.motd ?? '').trim();
+  if (Number.isFinite(memoryMb) && memoryMb !== server.memoryMb) body.memoryMb = memoryMb;
+  if (Number.isFinite(players) && players !== server.players) body.players = players;
+  if (!!values.onlineMode !== !!server.onlineMode) body.onlineMode = !!values.onlineMode;
+  if (motd !== (server.motd || '')) body.motd = motd;
+  return body;
+}
+/** Saves changed settings and prompts to restart only when a running server needs it. */
+async function minecraftSaveServer(server, values) {
+  const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale], body = minecraftSettingsBody(server, values);
+  if (!Object.keys(body).length) { toast(copy.unchanged); return null; }
+  let saved;
+  try { saved = await api('modules/minecraft/server', {method: 'POST', body}); }
+  catch (e) { toast(e.message, true); return null; }
+  toast(copy.saved); refresh();
+  if (saved.restart) {
+    const r = await ask({title: copy.restartTitle, text: copy.restartText, confirm: copy.restartNow, cancel: copy.cancel, locale});
+    if (r) run(api('services/minecraft/restart', {method: 'POST'}), copy.restarting);
+  }
+  return saved;
+}
+/** Switches Paper releases via PaperMC Fill v3, warning first if world data already exists. */
+async function minecraftSwitchVersion(server, targetVersion) {
+  const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale];
+  const currentMc = minecraftBaseVersion(server.version);
+  if (!targetVersion || targetVersion === currentMc) { toast(copy.unchanged); return null; }
+  if (server.hasWorld) {
+    const downgrade = minecraftIsDowngrade(server.version, targetVersion);
+    const title = downgrade ? copy.downgradeTitle : copy.switchTitle;
+    const text = downgrade
+      ? copy.downgradeText.replace('%1', currentMc || server.version || '').replace('%2', targetVersion)
+      : copy.switchText.replace('%1', targetVersion);
+    const ok = await ask({title, text, confirm: copy.switchConfirm, danger: downgrade, cancel: copy.cancel, locale});
+    if (!ok) return null;
+  }
+  try {
+    const res = await api('modules/minecraft/version', {method: 'POST', body: {version: targetVersion}});
+    toast(copy.switching.replace('%1', targetVersion)); refresh();
+    return res;
+  } catch (e) { toast(e.message, true); return null; }
+}
+/** Asks for the EULA checkbox, then lets the supervisor start the server. */
+async function minecraftEula() {
+  const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale];
+  const r = await ask({
+    title: copy.eulaTitle,
+    html: `<div class="hint" lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">${esc(copy.eulaIntro)} <a href="${MINECRAFT_EULA_URL}" target="_blank" rel="noopener">${esc(copy.eulaLink)}</a></div>`,
+    checks: [{label: copy.eulaAgree}],
+    confirm: copy.eulaConfirm,
+    cancel: copy.cancel,
+    locale,
+  });
+  if (!r) return;
+  if (!r.checks[0]) { toast(copy.eulaTick, true); return; }
+  try {
+    await api('modules/minecraft/server', {method: 'POST', body: {acceptEula: true}});
+    toast(copy.eulaDone); refresh();
+  } catch (e) { toast(e.message, true); }
+}
+/** Opens server settings immediately while populating Paper releases from Fill v3 asynchronously. */
+async function minecraftSettings() {
+  const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale], dlg = $('#modal'), form = $('#modalForm');
+  let server;
+  try { server = await api('modules/minecraft/server'); }
+  catch { toast(copy.failed, true); return; }
+  form.innerHTML = minecraftSettingsMarkup(server, copy, locale);
+  const f = form.elements, online = $('[data-mc-online]', form);
+  const versionSel = $('[data-mc-version]', form), switchBtn = $('[data-mc-switch]', form), versionHint = $('[data-mc-version-hint]', form);
+  online.onclick = () => online.setAttribute('aria-checked', String(online.getAttribute('aria-checked') !== 'true'));
+  let pendingSwitch = null;
+  switchBtn.onclick = () => {
+    pendingSwitch = versionSel.value;
+    dlg.close('switch');
+  };
+  api('modules/minecraft/versions').then(vdata => {
+    if (!versionSel.isConnected) return;
+    const list = Array.isArray(vdata.versions) ? vdata.versions : [];
+    if (!list.length) return;
+    const cur = vdata.currentVersion || minecraftBaseVersion(server.version);
+    versionSel.innerHTML = list.map(v =>
+      `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>Paper ${esc(v)}${v === cur ? ` (${esc(copy.installedTag)})` : ''}</option>`
+    ).join('');
+    versionSel.disabled = false;
+    switchBtn.disabled = false;
+    versionHint.textContent = copy.versionHint;
+  }).catch(() => {
+    if (!versionHint.isConnected) return;
+    versionHint.textContent = copy.versionFailed;
+  });
+  const outcome = await new Promise(resolve => {
+    dlg.onclose = () => {
+      let res = null;
+      if (dlg.returnValue === 'switch' && pendingSwitch) {
+        res = {action: 'switch', version: pendingSwitch};
+      } else if (dlg.returnValue === 'ok') {
+        res = {action: 'save', values: {
+          memoryMb: f.memoryMb.value, players: f.players.value,
+          onlineMode: online.getAttribute('aria-checked') === 'true', motd: f.motd.value,
+        }};
+      }
+      form.replaceChildren();
+      resolve(res);
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+  if (!outcome) return;
+  if (outcome.action === 'switch') await minecraftSwitchVersion(server, outcome.version);
+  else await minecraftSaveServer(server, outcome.values);
+}
 function modCard(x) {
   const busy = modules.job.running;
-  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale];
+  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], mcCopy = minecraftServerCopy[locale];
   const localized = localizedModules[x.id]?.[locale];
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
   const chips = [];
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
+  if (x.id === 'minecraft' && x.installed && x.server?.version) chips.push(`<span class="chip">${icon('sparkle')}Paper ${esc(x.server.version)} · Java ${esc(x.server.javaMajor ?? 25)}</span>`);
   if (x.size) chips.push(`<span class="chip">${icon('download')}${esc(x.size)}</span>`);
   if (x.storageLabel) chips.push(`<span class="chip" title="${esc(x.storageDir || 'Inside the app')}">${icon('disk')}<span class="ellipsis">${esc(x.storageLabel)}: ${esc(x.storageDir || 'inside the app')}</span></span>`);
   const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false;
@@ -2438,6 +2707,8 @@ function modCard(x) {
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
+      ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
+      ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
@@ -4012,6 +4283,8 @@ const ACT = {
   toggleMod,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
+  mcEula: () => minecraftEula(),
+  mcSettings: () => minecraftSettings(),
   newDeploy: () => newDeploy(),
   redeploy: b => run(api(`deploys/${b.dataset.id}/redeploy`, {method: 'POST'}), 'Redeploying ' + b.dataset.name),
   wolEdit: b => wolForm(wolDevices.find(d => d.id === b.dataset.id)),
