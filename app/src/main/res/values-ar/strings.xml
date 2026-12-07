@@ -404,4 +404,6 @@
     <string name="minecraft_version_confirm_action">تبديل الإصدار</string>
     <string name="apps_filex_description">شارك الملفات عبر الروابط والطلبات، وأدر الحسابات بصلاحيات لكل مجلد، واستخدم WebDAV.</string>
     <string name="apps_filex_resource_note">تزداد حمولة المعالج أثناء الفهرسة وإنشاء الصور المصغّرة بعد رفع ملفات كبيرة.</string>
+    <string name="apps_n8n_description">منصة بصرية لأتمتة سير العمل. اربط التطبيقات والـ webhooks وواجهات API والجداول الزمنية عبر محرر السحب والإفلات. سجّل الدخول أول مرة بالبيانات الظاهرة في بيانات الاتصال وغيّر كلمة المرور بعدها.</string>
+    <string name="apps_n8n_resource_note">نحو 400 MB في وضع الخمول؛ ويرتفع أثناء تشغيل التدفقات وعُقد البرمجة.</string>
 </resources>

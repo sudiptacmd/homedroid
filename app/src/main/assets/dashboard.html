@@ -2324,7 +2324,7 @@ const MODULE_LOGOS = new Set([
   'qbittorrent', 'radarr', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
-  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['network', 'net'],
+  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['network', 'net'],
   ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
   ['web', 'globe'], ['wol', 'power'],
 ]);
@@ -2385,6 +2385,11 @@ const localizedModules = {
     en: {description: 'Host a Minecraft Java Edition server with Paper. Pick a Paper version, accept the Minecraft EULA from the module card, turn it on, and join this phone on TCP port 25565 with a matching Java Edition client.', note: 'World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings.'},
     'pt-BR': {description: 'Hospede um servidor de Minecraft Java Edition com Paper. Escolha a versão do Paper, aceite o EULA do Minecraft no cartão do módulo, ligue-o e conecte-se a este telefone na porta TCP 25565 com um cliente Java Edition compatível.', note: 'A geração do mundo aumenta o uso da CPU. Por padrão, o heap do Java é de 1 GB; mude nas configurações do servidor.'},
     ar: {description: 'استضف خادم Minecraft Java Edition باستخدام Paper. اختر إصدار Paper، واقبل اتفاقية ترخيص Minecraft من بطاقة الوحدة، شغّله، واتصل بهذا الهاتف عبر منفذ TCP 25565 باستخدام عميل Java Edition متوافق.', note: 'يزداد استخدام المعالج عند إنشاء العوالم. ذاكرة كومة Java هي 1 GB افتراضيًا؛ ويمكن تغييرها من إعدادات الخادم.'},
+  },
+  n8n: {
+    en: {description: 'Visual workflow automation platform. Connect apps, webhooks, APIs and schedules with a drag-and-drop editor. Open with the initial login under Connection details and change that password after first sign-in.', note: 'About 400 MB idle; rises while running workflows and code nodes.'},
+    'pt-BR': {description: 'Plataforma visual de automação de fluxos. Conecte apps, webhooks, APIs e agendamentos em um editor visual. Entre com o login inicial em Dados de conexão e troque a senha após o primeiro acesso.', note: 'Cerca de 400 MB ocioso; sobe ao executar fluxos e nós de código.'},
+    ar: {description: 'منصة بصرية لأتمتة سير العمل. اربط التطبيقات والـ webhooks وواجهات API والجداول الزمنية عبر محرر السحب والإفلات. سجّل الدخول أول مرة بالبيانات الظاهرة في بيانات الاتصال وغيّر كلمة المرور بعدها.', note: 'نحو 400 MB في وضع الخمول؛ ويرتفع أثناء تشغيل التدفقات وعُقد البرمجة.'},
   },
 };
 const moduleConnectionCopy = {
