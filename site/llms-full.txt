@@ -50,6 +50,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - repeater: memory 10–30 MB, CPU medium. Grows with the traffic of the devices on its network.
 - network: memory about 5 MB, CPU low. Scans and speed tests run only when you start them.
 - jellyfin: memory 200–450 MB, CPU high. Light when your devices play files as they are. Converting video decodes it in software and can use every core.
+- audiobookshelf: memory 115–125 MB, CPU low. Direct playback uses little CPU. Scans and audio conversion can use more.
 - qbittorrent: memory 40–150 MB, CPU medium. Grows with the number of active torrents. Checking a finished download is busy for a moment.
 - prowlarr: memory 150–200 MB, CPU low. Busy for a few seconds during each search.
 - radarr: memory 180–300 MB, CPU low. Busier while importing downloads or rescanning a large library.
@@ -72,6 +73,7 @@ Dashboard, IPCam and MCP: 8800 (MCP at /mcp).
 SSH and SFTP: 8022 by default, configurable; public-key authentication.
 Caddy hosting: 8080.
 Jellyfin: 8096. Android MediaCodec for H.264/HEVC encoding where supported; decode, scale, subtitles and HDR tone mapping are software.
+Audiobookshelf: 13378 (closed during first-run setup until the administrator login is created in Homedroid). Audiobook and podcast libraries with synced listening progress; its Audiobook library folder can be moved to an SD card or USB drive.
 Immich: 2283. Photo and video backup; machine learning disabled.
 qBittorrent: 8081. Shared Media folder with Jellyfin.
 Home Assistant: 8123. Network/cloud integrations; no USB Zigbee/Z-Wave radios or Bluetooth access from the Linux app.

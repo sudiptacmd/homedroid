@@ -2320,7 +2320,7 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'filex', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr',
+  'adguard', 'audiobookshelf', 'filex', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr',
   'qbittorrent', 'radarr', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
@@ -2376,6 +2376,26 @@ function moduleAvatar(id) {
   return `<span class="avatar module-avatar" aria-hidden="true">${icon(MODULE_GLYPHS.get(id) || 'modules')}</span>`;
 }
 const localizedModules = {
+  audiobookshelf: {
+    en: {
+      description: 'Stream audiobooks and podcasts and sync your listening progress across devices.',
+      note: 'Direct playback uses little CPU. Scans and audio conversion can use more.',
+      noticeSetup: 'First-run setup required — port 13378 stays closed until you set up the admin login in Homedroid.',
+      noticeReady: 'Admin account created; Audiobookshelf is now reachable on your network.',
+    },
+    'pt-BR': {
+      description: 'Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.',
+      note: 'A reprodução direta usa pouca CPU. A análise da biblioteca e a conversão de áudio podem usar mais.',
+      noticeSetup: 'Configuração inicial pendente — a porta 13378 fica fechada até você criar o login de administrador no Homedroid.',
+      noticeReady: 'Conta de administrador criada; o Audiobookshelf já está acessível na sua rede.',
+    },
+    ar: {
+      description: 'استمع إلى الكتب الصوتية والبودكاست وزامن تقدّم الاستماع عبر أجهزتك.',
+      note: 'يستخدم التشغيل المباشر قدرًا قليلًا من المعالج. قد يستهلك الفحص وتحويل الصوت المزيد.',
+      noticeSetup: 'الإعداد الأولي مطلوب — يبقى المنفذ 13378 مغلقًا حتى تُعدّ تسجيل دخول المسؤول في Homedroid.',
+      noticeReady: 'تم إنشاء حساب المسؤول؛ أصبح Audiobookshelf متاحًا الآن على شبكتك.',
+    },
+  },
   filex: {
     en: {description: 'Share files with links and file requests, manage accounts with per-folder access, and use WebDAV.', note: 'Indexing and thumbnail generation increase CPU use after large uploads.'},
     'pt-BR': {description: 'Compartilhe arquivos por links e solicitações, gerencie contas com acesso por pasta e use WebDAV.', note: 'A indexação e a criação de miniaturas aumentam o uso da CPU após envios grandes.'},
@@ -2392,6 +2412,56 @@ const localizedModules = {
     ar: {description: 'منصة بصرية لأتمتة سير العمل. اربط التطبيقات والـ webhooks وواجهات API والجداول الزمنية عبر محرر السحب والإفلات. سجّل الدخول أول مرة بالبيانات الظاهرة في بيانات الاتصال وغيّر كلمة المرور بعدها.', note: 'نحو 400 MB في وضع الخمول؛ ويرتفع أثناء تشغيل التدفقات وعُقد البرمجة.'},
   },
 };
+const APP_LOGIN_COPY = {
+  en: {
+    button: 'Set up login',
+    title: name => `Set up ${name} login`,
+    hintPort: (name, port) => `Port ${port} stays closed until a login is set. Create the admin username and password here and Homedroid will open ${name} on your network automatically.`,
+    hintPlain: name => `Create the initial username and password for ${name}.`,
+    username: 'Username',
+    password: 'Password',
+    confirm: 'Confirm password',
+    submit: 'Create login',
+    cancel: 'Cancel',
+    errUser: 'Enter a username',
+    errPassLen: 'Use a password of at least 8 characters',
+    errMismatch: 'Passwords do not match',
+    savedReady: name => `${name} login saved — opening on your network`,
+    savedRestart: name => `${name} login saved; waiting for network restart`,
+  },
+  'pt-BR': {
+    button: 'Configurar login',
+    title: name => `Configurar login do ${name}`,
+    hintPort: (name, port) => `A porta ${port} fica fechada até você definir um login. Crie o usuário e a senha de administrador aqui e o Homedroid abrirá o ${name} na sua rede automaticamente.`,
+    hintPlain: name => `Crie o usuário e a senha iniciais para ${name}.`,
+    username: 'Usuário',
+    password: 'Senha',
+    confirm: 'Confirmar senha',
+    submit: 'Criar login',
+    cancel: 'Cancelar',
+    errUser: 'Informe um nome de usuário',
+    errPassLen: 'Use uma senha com pelo menos 8 caracteres',
+    errMismatch: 'As senhas não coincidem',
+    savedReady: name => `Login do ${name} salvo — abrindo na sua rede`,
+    savedRestart: name => `Login do ${name} salvo; aguardando reinicialização na rede`,
+  },
+  ar: {
+    button: 'إعداد تسجيل الدخول',
+    title: name => `إعداد تسجيل دخول ${name}`,
+    hintPort: (name, port) => `يبقى المنفذ ${port} مغلقًا حتى يتم تعيين تسجيل الدخول. أنشئ اسم المستخدم وكلمة المرور للمسؤول هنا وسيفتح Homedroid تطبيق ${name} على شبكتك تلقائيًا.`,
+    hintPlain: name => `أنشئ اسم المستخدم وكلمة المرور الأوليين لـ ${name}.`,
+    username: 'اسم المستخدم',
+    password: 'كلمة المرور',
+    confirm: 'تأكيد كلمة المرور',
+    submit: 'إنشاء تسجيل الدخول',
+    cancel: 'إلغاء',
+    errUser: 'أدخل اسم مستخدم',
+    errPassLen: 'استخدم كلمة مرور من 8 أحرف على الأقل',
+    errMismatch: 'كلمتا المرور غير متطابقتين',
+    savedReady: name => `تم حفظ تسجيل دخول ${name} — جاري الفتح على شبكتك`,
+    savedRestart: name => `تم حفظ تسجيل دخول ${name}؛ بانتظار إعادة التشغيل على الشبكة`,
+  },
+};
 const moduleConnectionCopy = {
   en: {mosquitto: 'MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.', mosquittoNote: 'Memory use grows with connected devices and queued messages.', connection: 'Connection details', host: 'Host', port: 'Port', user: 'Username', password: 'Default password', failed: 'Connection details are unavailable', close: 'Close'},
   'pt-BR': {mosquitto: 'Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.', mosquittoNote: 'O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.', connection: 'Dados de conexão', host: 'Servidor', port: 'Porta', user: 'Usuário', password: 'Senha padrão', failed: 'Os dados de conexão não estão disponíveis', close: 'Fechar'},
@@ -2400,6 +2470,20 @@ const moduleConnectionCopy = {
 function moduleConnectionLocale() {
   const language = typeof navigator !== 'undefined' ? navigator.language : '';
   return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : 'en';
+}
+function appLoginText() {
+  const locale = moduleConnectionLocale();
+  return {locale: APP_LOGIN_COPY[locale] ? locale : 'en', copy: APP_LOGIN_COPY[locale] || APP_LOGIN_COPY.en};
+}
+function localizeModuleNotice(x, locale) {
+  if (!x.notice) return null;
+  if (x.id === 'audiobookshelf') {
+    const loc = localizedModules.audiobookshelf[locale] || localizedModules.audiobookshelf.en;
+    const noticeLocale = localizedModules.audiobookshelf[locale] ? locale : 'en';
+    if (x.notice.includes('First-run setup')) return {text: loc.noticeSetup, locale: noticeLocale};
+    if (x.notice.includes('Admin account created')) return {text: loc.noticeReady, locale: noticeLocale};
+  }
+  return {text: x.notice, locale: null};
 }
 async function showModuleConnection(id) {
   const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], host = hostFor();
@@ -2685,13 +2769,16 @@ function modCard(x) {
   const busy = modules.job.running;
   const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], mcCopy = minecraftServerCopy[locale];
   const localized = localizedModules[x.id]?.[locale];
+  const loginCopy = APP_LOGIN_COPY[locale] || APP_LOGIN_COPY.en;
+  const notice = localizeModuleNotice(x, locale);
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
   const chips = [];
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
   if (x.id === 'minecraft' && x.installed && x.server?.version) chips.push(`<span class="chip">${icon('sparkle')}Paper ${esc(x.server.version)} · Java ${esc(x.server.javaMajor ?? 25)}</span>`);
   if (x.size) chips.push(`<span class="chip">${icon('download')}${esc(x.size)}</span>`);
   if (x.storageLabel) chips.push(`<span class="chip" title="${esc(x.storageDir || 'Inside the app')}">${icon('disk')}<span class="ellipsis">${esc(x.storageLabel)}: ${esc(x.storageDir || 'inside the app')}</span></span>`);
-  const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false;
+  const needsLogin = x.installed && x.enabled && x.state === 'running' && !!x.loginSetup?.pending;
+  const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false && !needsLogin;
   return `<div class="card mod">
     <div class="mod-head">
       ${moduleAvatar(x.id)}
@@ -2701,7 +2788,7 @@ function modCard(x) {
     <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${locale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
     ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : localized ? {text: localized.note, locale} : null)}
-    ${x.notice ? `<div class="notice">${icon('alert')}<span>${esc(x.notice)}</span></div>` : ''}
+    ${notice ? `<div class="notice"${notice.locale ? ` lang="${notice.locale}"` : ''}>${icon('alert')}<span>${esc(notice.text)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
@@ -2710,6 +2797,7 @@ function modCard(x) {
       ${x.id === 'ai' && x.enabled ? `<a class="btn sm" href="#ai">${icon('sparkle')}Open AI</a>` : ''}
       ${x.id === 'wol' && x.enabled ? `<a class="btn sm" href="#wol">${icon('power')}Open</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
+      ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
@@ -2819,6 +2907,60 @@ async function toggleMod(b) {
   }
   b.setAttribute('aria-checked', on); b.disabled = true;
   run(api(`modules/${x.id}/${on ? 'enable' : 'disable'}`, {method: 'POST', body}), `Turning ${on ? 'on' : 'off'} ${x.name}`);
+}
+function appLoginDialog(x) {
+  const {locale, copy} = appLoginText();
+  const dlg = $('#modal'), form = $('#modalForm');
+  form.onsubmit = null;
+  form.innerHTML = `<div lang="${locale}">
+    <div class="dlg-head"><h3 id="modalTitle">${esc(copy.title(x.name))}</h3></div>
+    <div class="dlg-body">
+      <div class="hint">${esc(x.loginSetup?.pending && x.port ? copy.hintPort(x.name, x.port) : copy.hintPlain(x.name))}</div>
+      <label class="field">${esc(copy.username)}<input name="username" required maxlength="64" placeholder="root" autocomplete="username" spellcheck="false"></label>
+      <label class="field">${esc(copy.password)}<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+      <label class="field">${esc(copy.confirm)}<input name="confirmPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">${esc(copy.submit)}</button>
+      <button class="btn" value="cancel" formnovalidate>${esc(copy.cancel)}</button>
+    </div></div>`;
+  const f = form.elements;
+  return new Promise(resolve => {
+    dlg.onclose = () => {
+      const result = dlg.returnValue !== 'ok' ? null : {
+        username: f.username.value.trim(),
+        password: f.password.value,
+        confirmPassword: f.confirmPassword.value,
+      };
+      form.replaceChildren();
+      resolve(result);
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+    f.username.focus();
+  });
+}
+async function setupAppLogin(b) {
+  const targetNode = node;
+  const x = findMod(b.dataset.id);
+  if (!x) return;
+  const {copy} = appLoginText();
+  const creds = await appLoginDialog(x);
+  if (!creds) return;
+  if (!creds.username) { toast(copy.errUser, true); return; }
+  if (creds.password.length < 8) { toast(copy.errPassLen, true); return; }
+  if (creds.password !== creds.confirmPassword) { toast(copy.errMismatch, true); return; }
+  b.disabled = true;
+  try {
+    const res = await api(`modules/${x.id}/setup-login`, {method: 'POST', body: creds, at: targetNode});
+    toast(res?.ready ? copy.savedReady(x.name) : copy.savedRestart(x.name));
+    refresh();
+  } catch (e) {
+    toast(e.message, true);
+    refresh();
+  } finally {
+    b.disabled = false;
+  }
 }
 
 // ---- Tailscale -------------------------------------------------------------------------
@@ -4286,6 +4428,7 @@ const ACT = {
     finally { b.disabled = false; }
   },
   toggleMod,
+  setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
   mcEula: () => minecraftEula(),
@@ -4870,8 +5013,10 @@ function paintServices(el, d) {
   // Name each process after the module or deployment it belongs to.
   const owner = {};
   m.core.forEach(x => owner[{ssh: 'sshd', web: 'caddy', tunnel: 'cloudflared', tailscale: 'tailscaled'}[x.id]] = {name: x.name, port: x.id === 'web' ? x.port : 0});
-  m.apps.forEach(x => (x.services || [x.id]).forEach((svc, i, all) =>
-    owner[svc] = {name: all.length > 1 ? `${x.name} · ${svc.slice(x.id.length + 1)}` : x.name, port: i === all.length - 1 && x.openable !== false ? x.port : 0}));
+  m.apps.forEach(x => (x.services || [x.id]).forEach((svc, i, all) => {
+    const locked = !!x.loginSetup?.pending;
+    owner[svc] = {name: all.length > 1 ? `${x.name} · ${svc.slice(x.id.length + 1)}` : x.name, port: i === all.length - 1 && x.openable !== false && !locked ? x.port : 0};
+  }));
   deploys.forEach(x => owner['deploy-' + x.id] = {name: x.name, port: x.port});
   owner['ai-llama'] = {name: 'AI · model on this phone', port: 0};
   setHTML($('#ovServices', el), services.map(v => {
