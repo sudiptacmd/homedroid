@@ -165,6 +165,8 @@ class ServerService : Service() {
     override fun onCreate() {
         super.onCreate()
         active = true
+        // Install and update output survives the app being killed or updated.
+        Jobs.log.persistTo(java.io.File(Paths(this).logs, "jobs.log"))
         startInForeground()
         // Dock mode's "open when charging" listens for the charger while the server runs.
         DockLauncher.register(this)
@@ -282,7 +284,7 @@ class ServerService : Service() {
             }
             blocked
         } else emptySet()
-        val next = Supervisor(paths, Services.enabled(this, paths, cfg, skipAppIds = gated))
+        val next = Supervisor(paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()))
         if (stopping) return
         ownedSupervisor = next
         supervisor = next
@@ -363,26 +365,24 @@ class ServerService : Service() {
         val error = try {
             if (action == ACTION_CLEAR) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
-                apps.markInstalled(app, false)
-                worker.submit { shutdown(); launch() }.get()
-                wipe(app, apps, alpine, deleteLibrary)
-                // Recreates the default settings the install script writes.
-                val rc = alpine.run(app.install, Jobs::line)
-                apps.markInstalled(app, true)
-                if (rc == 0) null else "install script exited with $rc"
+                PausedApps.during(listOf(app.id)) {
+                    worker.submit { shutdown(); launch() }.get()
+                    wipe(app, apps, alpine, deleteLibrary)
+                    // Recreates the default settings the install script writes.
+                    val rc = alpine.run(app.install, Jobs::line)
+                    if (rc == 0) null else "install script exited with $rc"
+                }
             } else if (action == ACTION_UPDATE) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
-                // Stop it first: packages and images are replaced under it.
-                apps.markInstalled(app, false)
-                worker.submit { shutdown(); launch() }.get()
-                try {
+                // Stop it first: packages and images are replaced under it. It stays installed
+                // throughout, even if the update fails half way or Android kills the app.
+                PausedApps.during(listOf(app.id)) {
+                    worker.submit { shutdown(); launch() }.get()
+                    alpine.ensure(Jobs::line)
                     Jobs.line("Upgrading Alpine packages")
                     val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
                     if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
                     installApp(app, apps, alpine, paths)
-                } finally {
-                    // An app that was installed stays installed, even if the update failed half way.
-                    apps.markInstalled(app, true)
                 }
             } else if (install) {
                 installApp(app, apps, alpine, paths)
@@ -446,48 +446,48 @@ class ServerService : Service() {
         Jobs.begin("Updating ${targets.size} app${if (targets.size == 1) "" else "s"}")
         val succeeded = mutableListOf<String>()
         val failed = mutableListOf<Pair<String, String>>()
-        for (app in targets) apps.markInstalled(app, false)
-        try {
-            worker.submit { shutdown(); launch() }.get()
-            var apkUpgradeError: String? = null
-            if (targets.any { it.update.kind == "apk" }) {
-                Jobs.line("Upgrading Alpine packages")
-                try {
-                    alpine.ensure(Jobs::line)
-                    val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
-                    if (rc != 0) apkUpgradeError = "apk upgrade exited with $rc"
-                } catch (e: Exception) {
-                    apkUpgradeError = e.message ?: e.toString()
-                }
-            }
-            targets.forEachIndexed { index, app ->
-                Jobs.step("Updating (${index + 1}/${targets.size}): ${app.name}")
-                val err = if (app.update.kind == "apk" && apkUpgradeError != null) {
-                    Jobs.line("Skipped ${app.name}: $apkUpgradeError")
-                    apkUpgradeError
-                } else {
+        // They stay installed throughout; only their services are held stopped.
+        PausedApps.during(targets.map { it.id }) {
+            try {
+                worker.submit { shutdown(); launch() }.get()
+                var apkUpgradeError: String? = null
+                if (targets.any { it.update.kind == "apk" }) {
+                    Jobs.line("Upgrading Alpine packages")
                     try {
-                        installApp(app, apps, alpine, paths)
+                        alpine.ensure(Jobs::line)
+                        val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
+                        if (rc != 0) apkUpgradeError = "apk upgrade exited with $rc"
                     } catch (e: Exception) {
-                        e.message ?: e.toString()
+                        apkUpgradeError = e.message ?: e.toString()
                     }
                 }
-                if (err == null) {
-                    succeeded += app.name
-                } else {
-                    Jobs.line("${app.name} failed: $err")
-                    failed += app.name to err
+                targets.forEachIndexed { index, app ->
+                    Jobs.step("Updating (${index + 1}/${targets.size}): ${app.name}")
+                    val err = if (app.update.kind == "apk" && apkUpgradeError != null) {
+                        Jobs.line("Skipped ${app.name}: $apkUpgradeError")
+                        apkUpgradeError
+                    } else {
+                        try {
+                            installApp(app, apps, alpine, paths)
+                        } catch (e: Exception) {
+                            e.message ?: e.toString()
+                        }
+                    }
+                    if (err == null) {
+                        succeeded += app.name
+                    } else {
+                        Jobs.line("${app.name} failed: $err")
+                        failed += app.name to err
+                    }
+                }
+            } catch (e: Exception) {
+                val msg = e.message ?: e.toString()
+                for (app in targets) {
+                    if (app.name !in succeeded && failed.none { it.first == app.name }) {
+                        failed += app.name to msg
+                    }
                 }
             }
-        } catch (e: Exception) {
-            val msg = e.message ?: e.toString()
-            for (app in targets) {
-                if (app.name !in succeeded && failed.none { it.first == app.name }) {
-                    failed += app.name to msg
-                }
-            }
-        } finally {
-            for (app in targets) apps.markInstalled(app, true)
         }
         Jobs.finish(AppUpdatesCore.formatBatchSummary(targets.size, succeeded, failed))
         worker.execute { shutdown(); launch() }

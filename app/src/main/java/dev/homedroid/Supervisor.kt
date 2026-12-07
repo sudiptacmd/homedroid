@@ -31,7 +31,8 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
     inner class Daemon(val spec: Spec) {
         @Volatile var state = State.STARTING; private set
         @Volatile var restarts = 0; private set
-        val log = LogRing(200)
+        /** Starts with the end of the output file, so a restart (or an app update) keeps what came before. */
+        val log = LogRing(200).apply { seed(File(paths.logs, "${spec.name}.log")) }
 
         @Volatile private var process: Process? = null
         @Volatile private var pgid = 0
@@ -155,18 +156,4 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
         private const val GRACE_MS = 3_000L
         private const val MAX_LOG_BYTES = 512 * 1024L
     }
-}
-
-/** Fixed-size in-memory tail of a daemon's output, for the UI. */
-class LogRing(private val capacity: Int) {
-    private val lines = ArrayDeque<String>(capacity)
-
-    @Synchronized
-    fun add(line: String) {
-        if (lines.size == capacity) lines.removeFirst()
-        lines.addLast(line)
-    }
-
-    @Synchronized
-    fun tail(n: Int): List<String> = lines.takeLast(n)
 }
