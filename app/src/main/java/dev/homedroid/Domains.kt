@@ -8,6 +8,7 @@ import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.SecureRandom
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Where a domain (or one of its paths) sends requests, once its target is looked up. */
@@ -121,6 +122,19 @@ object DomainsCore {
     /** The route prefix that serves [path]: the longest one equal to it or followed by "/". */
     fun matchRoute(prefixes: Collection<String>, path: String): String? =
         prefixes.filter { path == it || path.startsWith("$it/") }.maxByOrNull { it.length }
+
+    /** Blocks proxying a domain/route target while a backing app still needs first-run login setup. */
+    fun pendingLoginBlock(target: JSONObject, blockedApps: List<AppDef>): Upstream.Missing? {
+        val blocked = when (target.optString("type")) {
+            "app" -> blockedApps.firstOrNull { it.id == target.optString("id") }
+            "port" -> {
+                val port = target.optInt("port", 0)
+                blockedApps.firstOrNull { it.port == port }
+            }
+            else -> null
+        } ?: return null
+        return Upstream.Missing("${blocked.name} login is not set up yet")
+    }
 
     /** A Caddyfile string token. Values are validated to contain no quotes or backslashes. */
     fun quote(s: String) = "\"" + s.replace("\"", "") + "\""
@@ -302,6 +316,12 @@ class Domains(
     private val managed = File(paths.etc, "Caddyfile.d/homedroid-domains.caddy")
     val accessLog = File(paths.logs, "caddy-access.log")
     private val rnd = SecureRandom()
+    private val authGateLock = Any()
+    private val gateScheduler = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "domains-auth-gate-poll").apply { isDaemon = true }
+    }
+    private var lastAuthGateKey: String? = null
+    private var pendingAuthGateKey: String? = null
     @Volatile private var applyError: String? = null
 
     @Synchronized private fun load(): MutableList<JSONObject> = try {
@@ -404,12 +424,41 @@ class Domains(
         }
     } catch (_: Exception) { emptyList() }
 
-    private fun resolve(t: JSONObject): Upstream = when (t.optString("type")) {
-        "deploy" -> deploys.get(t.optString("id"))?.let { Upstream.Proxy(it.port) } ?: Upstream.Missing("The deployment ${t.optString("id")} no longer exists")
-        "app" -> apps.catalog.firstOrNull { it.id == t.optString("id") }?.let { Upstream.Proxy(it.port) } ?: Upstream.Missing("Unknown app")
-        "static" -> Upstream.Static(File(paths.www, t.optString("path")).path)
-        "port" -> Upstream.Proxy(t.optInt("port"))
-        else -> Upstream.Missing("No target")
+    private fun unconfiguredApps(): List<AppDef> =
+        apps.installed().filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
+
+    private fun resolve(t: JSONObject, blockedApps: List<AppDef>): Upstream {
+        DomainsCore.pendingLoginBlock(t, blockedApps)?.let { return it }
+        return when (t.optString("type")) {
+            "deploy" -> deploys.get(t.optString("id"))?.let { Upstream.Proxy(it.port) } ?: Upstream.Missing("The deployment ${t.optString("id")} no longer exists")
+            "app" -> apps.catalog.firstOrNull { it.id == t.optString("id") }?.let { Upstream.Proxy(it.port) } ?: Upstream.Missing("Unknown app")
+            "static" -> Upstream.Static(File(paths.www, t.optString("path")).path)
+            "port" -> Upstream.Proxy(t.optInt("port"))
+            else -> Upstream.Missing("No target")
+        }
+    }
+
+    /**
+     * Reloads Caddy in the background when any installed app enters or leaves pending login setup
+     * so managed domains never proxy unauthenticated first-run setup. Non-blocking.
+     */
+    fun syncAuthGatesAsync(force: Boolean = false) {
+        if (!file.exists() && !managed.exists()) return
+        val key = unconfiguredApps().joinToString(",") { it.id }
+        synchronized(authGateLock) {
+            if (!force && (key == lastAuthGateKey || key == pendingAuthGateKey)) return
+            pendingAuthGateKey = key
+        }
+        Thread({
+            try {
+                apply()
+            } catch (_: Exception) {
+            } finally {
+                synchronized(authGateLock) {
+                    if (pendingAuthGateKey == key) pendingAuthGateKey = null
+                }
+            }
+        }, "domains-auth-gate").apply { isDaemon = true; start() }
     }
 
     /**
@@ -418,27 +467,34 @@ class Domains(
      * changed, so it is cheap to call at startup. Called by [Firewall] for web rules too.
      */
     @Synchronized fun apply(): String? {
+        val blocked = unconfiguredApps()
+        val authGateKey = blocked.joinToString(",") { it.id }
         val sites = load().map { d ->
             val h = d.optJSONObject("headers") ?: JSONObject()
             val rs = d.optJSONArray("routes") ?: JSONArray()
             Site(
                 d.getString("host"), d.getString("token"),
                 h.keys().asSequence().associateWith { h.getString(it) },
-                (0 until rs.length()).map { rs.getJSONObject(it) }.map { Triple(it.getString("path"), it.optBoolean("strip"), resolve(it.getJSONObject("target"))) },
-                resolve(d.getJSONObject("target")),
+                (0 until rs.length()).map { rs.getJSONObject(it) }.map { Triple(it.getString("path"), it.optBoolean("strip"), resolve(it.getJSONObject("target"), blocked)) },
+                resolve(d.getJSONObject("target"), blocked),
             )
         }
         val config = DomainsCore.caddyConfig(sites, FirewallCore.caddyRules(firewall()), accessLog.path)
         val oldConfig = managed.takeIf { it.exists() }?.readText()
         val oldCaddyfile = paths.caddyfile.takeIf { it.exists() }?.readText() ?: return "There's no Caddyfile yet"
         val caddyfile = DomainsCore.ensureCaddyfile(oldCaddyfile)
-        if (config == oldConfig && caddyfile == oldCaddyfile) return null
+        if (config == oldConfig && caddyfile == oldCaddyfile) {
+            synchronized(authGateLock) { lastAuthGateKey = authGateKey }
+            return null
+        }
         managed.parentFile?.mkdirs()
         if (!writeDurably(managed, config.toByteArray()) || !writeDurably(paths.caddyfile, caddyfile.toByteArray())) return "Couldn't write the Caddy config"
         val error = loadIntoCaddy(caddyfile != oldCaddyfile)
         if (error != null) {
             if (oldConfig != null) writeDurably(managed, oldConfig.toByteArray()) else managed.delete()
             writeDurably(paths.caddyfile, oldCaddyfile.toByteArray())
+        } else {
+            synchronized(authGateLock) { lastAuthGateKey = authGateKey }
         }
         applyError = error
         return error
@@ -476,10 +532,31 @@ class Domains(
         }
     } catch (e: Exception) { e.message ?: "Couldn't run caddy" }
 
-    /** Refreshes the managed config in the background, if the feature has been used. */
+    /** Synchronously applies domain auth gates when managed domains are in use; null on success or unused. */
+    fun syncGatesNow(): String? {
+        if (!managed.exists() && !file.exists()) return null
+        return apply()
+    }
+
+    /** Reconciles domain auth gates in the background when app login state changes outside dashboard API calls. */
+    private fun syncAuthGatesIfChanged() {
+        if (!file.exists() && !managed.exists()) return
+        val key = unconfiguredApps().joinToString(",") { it.id }
+        val changed = synchronized(authGateLock) { key != lastAuthGateKey && key != pendingAuthGateKey }
+        if (changed) apply()
+    }
+
+    /** Refreshes the managed config in the background and reconciles login gates periodically. */
     fun start() {
+        gateScheduler.scheduleWithFixedDelay({
+            runCatching { syncAuthGatesIfChanged() }
+        }, 5, 5, TimeUnit.SECONDS)
         if (!managed.exists() && !file.exists()) return
         Thread({ runCatching { apply() } }, "domains-apply").apply { isDaemon = true; start() }
+    }
+
+    fun stop() {
+        gateScheduler.shutdownNow()
     }
 
     private fun hex(n: Int) = ByteArray(n).also(rnd::nextBytes).joinToString("") { "%02x".format(it) }
