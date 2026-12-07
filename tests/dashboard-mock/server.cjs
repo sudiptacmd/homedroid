@@ -99,12 +99,13 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       return job(p, `Moving ${to.def.name}`, () => { to.installed = to.enabled = true; from.enabled = false; if (b.removeSource) from.installed = false; });
     }
     const core = F.CORE.find(c => c.id === id);
-    if (core || ['ai', 'camera', 'wol', 'solver', 'network'].includes(id)) {
+    if (core || ['ai', 'camera', 'wol', 'battery', 'solver', 'network'].includes(id)) {
       if (!['enable', 'disable'].includes(action)) fail(400, 'Built-in modules can only be enabled or disabled');
       const on = action === 'enable';
       if (core) { p.core[id] = on; if (id === 'tailscale') Object.assign(p.tailscale, b); if (id === 'tunnel' && b.token) p.tunnelToken = b.token; }
       else if (id === 'camera') p.cameraEnabled = on;
       else if (id === 'wol') p.wolEnabled = on;
+      else if (id === 'battery') p.batteryGuard.enabled = on;
       else if (id === 'solver') p.solverEnabled = on;
       else p[id].enabled = on;
       return ok;
@@ -587,6 +588,41 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       else if (s[1] === 'logout') p.tailscale.loggedOut = true;
       else return unknown(req, res); return send(res, ok);
     }
+    if (s[0] === 'battery-guard') {
+      // Errors carry the same codes as BatteryGuard.kt, so the page can show them in its own language.
+      const g = p.batteryGuard, urlOk = u => u.length <= 2000 && /^https?:\/\/[^\s\/?#]+\S*$/i.test(u);
+      const bad = (status, slug, error) => { throw Object.assign(new Error(error), {code: status, slug}); };
+      if (method === 'GET' && s.length === 1) return send(res, F.batteryGuardJson(p));
+      if (method === 'POST' && s.length === 1) {
+        const low = 'low' in b ? b.low : g.low, high = 'high' in b ? b.high : g.high, m = 'method' in b ? String(b.method).toUpperCase() : g.method;
+        if (!Number.isInteger(low) || low < 5 || low > 90) bad(400, 'low_range', 'Start charging between 5% and 90%');
+        if (!Number.isInteger(high) || high < 20 || high > 100) bad(400, 'high_range', 'Stop charging between 20% and 100%');
+        if (high - low < 10) bad(400, 'gap', 'Leave at least 10% between the two levels, so the plug isn\'t switched every few minutes');
+        if (!['GET', 'POST'].includes(m)) bad(400, 'method', 'The request method must be GET or POST');
+        const urls = {};
+        for (const [k, what] of [['onUrl', 'on'], ['offUrl', 'off']]) {
+          urls[k] = k in b && b[k] !== null ? String(b[k]).trim() : g[k];
+          if (urls[k] && !urlOk(urls[k])) bad(400, what + '_url', `The "${what}" address should be a web address, like http://192.168.1.50/relay/0?turn=${what}`);
+        }
+        Object.assign(g, {low, high, method: m, ...urls, last: null}); if ('enabled' in b) g.enabled = !!b.enabled;
+        return send(res, F.batteryGuardJson(p));
+      }
+      if (method === 'POST' && s[1] === 'test' && s.length === 2) {
+        if (!['on', 'off'].includes(b.action)) bad(400, 'action', 'Test "on" or "off"');
+        const url = b.action === 'on' ? g.onUrl : g.offUrl;
+        if (!url) bad(409, `no_${b.action}_url`, `Save the "${b.action}" address first`);
+        // The demo plug answers. Stand-ins for the failures: a host on .invalid can't be reached, and a path
+        // with /redirect or /denied answers 302 or 401. No result ever quotes the address.
+        const outcome = /\.invalid([:\/]|$)/i.test(url) ? {ok: false, code: 'unreachable', status: 0, text: 'Couldn\'t reach the plug'}
+          : /\/redirect/.test(url) ? {ok: false, code: 'redirect', status: 302, text: 'The plug answered with a redirect (HTTP 302), which is not followed'}
+          : /\/denied/.test(url) ? {ok: false, code: 'refused', status: 401, text: 'The plug answered HTTP 401, so it did not switch'}
+          : {ok: true, code: 'answered', status: 200};
+        g.last = {action: b.action, time: Math.floor(Date.now() / 1000), ok: outcome.ok, code: outcome.code, status: outcome.status};
+        if (outcome.ok) p.charging = b.action === 'on';
+        return outcome.ok ? send(res, F.batteryGuardJson(p)) : send(res, {...F.batteryGuardJson(p), error: outcome.text, code: outcome.code}, 502);
+      }
+      bad(404, 'not_found', 'No such battery guard endpoint');
+    }
     if (s[0] === 'wol') {
       if (!p.wolEnabled) fail(409, 'Enable Wake on LAN first');
       if (method === 'GET' && s.length === 1) return send(res, F.wolJson(p));
@@ -613,7 +649,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
   function unknown(req, res) { log(`[dashboard-mock] Unhandled ${req.method} ${req.url}`); send(res, {error: 'No such mock endpoint'}, 404); }
   const server = http.createServer((req, res) => route(req, res).catch(e => {
     if (!e.code || typeof e.code !== 'number') log(e.stack);
-    if (!res.headersSent) send(res, {error: e.message || 'Mock server error'}, typeof e.code === 'number' ? e.code : 500,
+    if (!res.headersSent) send(res, {error: e.message || 'Mock server error', ...(e.slug ? {code: e.slug} : {})}, typeof e.code === 'number' ? e.code : 500,
       req.url.startsWith(S.API) ? S.NO_STORE : undefined);
     else res.end();
   }));
