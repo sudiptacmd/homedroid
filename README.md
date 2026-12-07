@@ -13,6 +13,8 @@
 ![Android 9+](https://img.shields.io/badge/Android-9%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
+**[English](README.md) | [العربية](README.ar.md)**
+
 **[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 1.0.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.0.0) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 That phone in your drawer still has a CPU, a camera, Wi-Fi and storage. It can do more than
