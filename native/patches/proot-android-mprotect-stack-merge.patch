@@ -1,0 +1,320 @@
+Works around false Android SELinux execstack denials (-EACCES) when a newly mapped
+anonymous rw-p page merges via Linux vma_merge() into an adjacent stack VMA (typically a
+musl pthread_create() stack created without a bottom guard page, e.g. HotSpot's
+JavaMain calling os::init()/check_pax() on OpenJDK 21 and 25). Because
+selinux_file_mprotect() evaluates vma_is_stack_for_current() before mprotect_fixup()
+splits the VMA, Linux checks PROCESS__EXECSTACK (neverallowed on Android) instead of
+PROCESS__EXECMEM. When an executable mprotect() on a strict non-SP subrange of such an
+anonymous rw-p VMA fails with -EACCES, PRoot splits the target range into its own
+standalone VMA via PROT_READ (preserving page contents) and retries the original call.
+diff --git a/src/syscall/enter.c b/src/syscall/enter.c
+index baa72d5..5b196c9 100644
+--- a/src/syscall/enter.c
++++ b/src/syscall/enter.c
+@@ -45,6 +45,9 @@
+ #include <netpacket/packet.h> /* struct sockaddr_ll (AF_PACKET) */
+ #include <sys/ioctl.h>   /* ioctl(2): SIOCGIFMTU / SIOCGIFHWADDR */
+ #include <sys/time.h>    /* struct timeval, for SO_RCVTIMEO */
++#ifdef __ANDROID__
++#include <sys/mman.h>    /* PROT_EXEC, */
++#endif
+ #include "syscall/pipe_shadow.h"
+ 
+ /* ABI-stable rtnetlink constants we synthesise for the loopback reply.
+@@ -2991,6 +2994,21 @@ int translate_syscall_enter(Tracee *tracee)
+ 		break;
+ 	}
+ 
++#ifdef __ANDROID__
++	case PR_mprotect: {
++		word_t prot = peek_reg(tracee, CURRENT, SYSARG_3);
++
++		/* Only intercept the exit stage when PROT_EXEC is requested so
++		 * regular mprotect() calls keep the seccomp PTRACE_CONT fast path.  */
++		if ((prot & PROT_EXEC) != 0) {
++			tracee->sysexit_pending = true;
++			tracee->restart_how = PTRACE_SYSCALL;
++		}
++		status = 0;
++		break;
++	}
++#endif
++
+ 	}
+ 
+ 
+diff --git a/src/syscall/exit.c b/src/syscall/exit.c
+index 64c74b6..def1621 100644
+--- a/src/syscall/exit.c
++++ b/src/syscall/exit.c
+@@ -28,6 +28,12 @@
+ #include <linux/prctl.h> /* PR_GET_AUXV, */
+ #include <string.h>      /* strlen(3), */
+ #include <unistd.h>      /* readlink(2), */
++#ifdef __ANDROID__
++#include <stdbool.h>     /* bool, true, false */
++#include <stdint.h>      /* uint64_t, UINT64_MAX */
++#include <sys/mman.h>    /* PROT_READ, PROT_EXEC, PROT_GROWS*, */
++#include <talloc.h>      /* TALLOC_FREE, */
++#endif
+ 
+ #include "cli/note.h"
+ #include "syscall/syscall.h"
+@@ -49,6 +55,165 @@
+ #include "extension/extension.h"
+ #include "arch.h"
+ 
++#ifdef __ANDROID__
++/**
++ * Work around false Android SELinux execstack denials (-EACCES) when a
++ * freshly mapped anonymous page is merged into an adjacent stack VMA.
++ *
++ * A musl pthread_create() stack can lack a bottom guard page, so a
++ * subsequent mmap(..., PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS)
++ * placed right below it merges into the stack VMA via vma_merge().  A
++ * later mprotect(addr, len, ...|PROT_EXEC) (such as OpenJDK 21/25's
++ * check_pax()) then runs selinux_file_mprotect() before the VMA is
++ * split; Linux sees the current stack pointer (or "[stack]") inside the
++ * merged VMA and checks PROCESS__EXECSTACK (neverallowed on Android)
++ * instead of PROCESS__EXECMEM.
++ *
++ * When a strict subrange of such an anonymous private rw-p VMA not
++ * containing SP fails with -EACCES, split it into its own standalone
++ * VMA with PROT_READ (preserving all page contents) and replay the
++ * original mprotect().
++ */
++static void handle_mprotect_exit(Tracee *tracee)
++{
++	static uint64_t page_size = 0;
++	word_t addr;
++	word_t len_arg;
++	word_t prot;
++	uint64_t start;
++	uint64_t len;
++	uint64_t aligned_len;
++	uint64_t end;
++	uint64_t sp;
++	char maps_path[64];
++	char line[512];
++	FILE *fp;
++	bool should_split = false;
++
++	if (tracee->chain.syscalls != NULL)
++		return;
++
++	if ((int) peek_reg(tracee, CURRENT, SYSARG_RESULT) != -EACCES)
++		return;
++
++	addr = peek_reg(tracee, ORIGINAL, SYSARG_1);
++	len_arg = peek_reg(tracee, ORIGINAL, SYSARG_2);
++	prot = peek_reg(tracee, ORIGINAL, SYSARG_3);
++
++	if ((prot & PROT_EXEC) == 0 || len_arg == 0)
++		return;
++
++#ifdef PROT_GROWSDOWN
++	if ((prot & PROT_GROWSDOWN) != 0)
++		return;
++#endif
++#ifdef PROT_GROWSUP
++	if ((prot & PROT_GROWSUP) != 0)
++		return;
++#endif
++
++	if (page_size == 0) {
++		long ps = sysconf(_SC_PAGESIZE);
++		if (ps <= 0 || ((uint64_t) ps & ((uint64_t) ps - 1)) != 0)
++			page_size = 4096;
++		else
++			page_size = (uint64_t) ps;
++	}
++
++	start = (uint64_t) addr;
++	len = (uint64_t) len_arg;
++	if ((start & (page_size - 1)) != 0)
++		return;
++	if (len > UINT64_MAX - (page_size - 1))
++		return;
++	aligned_len = (len + (page_size - 1)) & ~(page_size - 1);
++	if (aligned_len == 0 || start > UINT64_MAX - aligned_len)
++		return;
++	end = start + aligned_len;
++
++	sp = (uint64_t) peek_reg(tracee, ORIGINAL, STACK_POINTER);
++	if (sp >= start && sp < end)
++		return;
++
++	snprintf(maps_path, sizeof(maps_path), "/proc/%d/maps", (int) tracee->pid);
++	fp = fopen(maps_path, "r");
++	if (fp == NULL)
++		return;
++
++	while (fgets(line, sizeof(line), fp) != NULL) {
++		size_t line_len = strlen(line);
++		unsigned long long vma_lo, vma_hi, inode;
++		unsigned int dev_maj, dev_min;
++		char perms[5];
++		int pos = 0;
++
++		if (line_len > 0 && line[line_len - 1] != '\n' && !feof(fp)) {
++			int ch;
++			while ((ch = fgetc(fp)) != EOF && ch != '\n')
++				;
++		}
++
++		if (sscanf(line, "%llx-%llx %4s %*llx %x:%x %llu%n",
++			   &vma_lo, &vma_hi, perms,
++			   &dev_maj, &dev_min, &inode, &pos) != 6)
++			continue;
++
++		if ((uint64_t) vma_lo > start)
++			break;
++		if (start >= (uint64_t) vma_hi)
++			continue;
++
++		/* Unique VMA containing start; inspect and stop scanning.  */
++		{
++			const char *name = line + pos;
++			size_t name_len;
++			bool is_main_stack;
++			bool is_thread_stack;
++			bool contains_sp;
++
++			while (*name == ' ' || *name == '\t')
++				name++;
++			name_len = strlen(name);
++			while (name_len > 0) {
++				char c = name[name_len - 1];
++				if (c == '\n' || c == '\r' || c == ' ' || c == '\t')
++					name_len--;
++				else
++					break;
++			}
++
++			is_main_stack = (name_len == 7 && memcmp(name, "[stack]", 7) == 0);
++			is_thread_stack = (name_len > 8 && memcmp(name, "[stack:", 7) == 0 && name[name_len - 1] == ']');
++			contains_sp = (sp >= (uint64_t) vma_lo && sp < (uint64_t) vma_hi);
++
++			if (   end <= (uint64_t) vma_hi
++			    && ((uint64_t) vma_lo < start || end < (uint64_t) vma_hi)
++			    && strcmp(perms, "rw-p") == 0
++			    && dev_maj == 0 && dev_min == 0 && inode == 0
++			    && (name_len == 0 || is_main_stack || is_thread_stack)
++			    && (contains_sp || is_main_stack))
++				should_split = true;
++		}
++		break;
++	}
++	fclose(fp);
++
++	if (!should_split)
++		return;
++
++	/* Split [start, end) into its own VMA without altering its bytes,
++	 * then retry the tracee's original mprotect().  */
++	if (register_chained_syscall(tracee, PR_mprotect,
++				     addr, len_arg, PROT_READ, 0, 0, 0) < 0)
++		return;
++	if (restart_original_syscall(tracee) < 0) {
++		TALLOC_FREE(tracee->chain.syscalls);
++		return;
++	}
++	tracee->chain.mprotect_split_state = MPROTECT_SPLIT_PENDING;
++}
++#endif /* __ANDROID__ */
++
+ /**
+  * Translate the output arguments of the current @tracee's syscall in
+  * the @tracee->pid process area. This function sets the result of
+@@ -732,6 +897,12 @@ void translate_syscall_exit(Tracee *tracee)
+ 		status = handle_statx_syscall(tracee, false);
+ 		break;
+ 
++#ifdef __ANDROID__
++	case PR_mprotect:
++		handle_mprotect_exit(tracee);
++		goto end;
++#endif
++
+ 	case PR_ioctl:
+ 		if (peek_reg(tracee, ORIGINAL, SYSARG_2) == _IOW(0x94, 9, int) /* FICLONE */ &&
+ 				(int) peek_reg(tracee, CURRENT, SYSARG_RESULT) == -EACCES) {
+diff --git a/src/syscall/seccomp.c b/src/syscall/seccomp.c
+index 198a2d1..e82347b 100644
+--- a/src/syscall/seccomp.c
++++ b/src/syscall/seccomp.c
+@@ -386,6 +386,9 @@ static FilteredSysnum proot_sysnums[] = {
+ 	{ PR_mknod,		0 },
+ 	{ PR_mknodat,		0 },
+ 	{ PR_mount,		FILTER_SYSEXIT },
++#ifdef __ANDROID__
++	{ PR_mprotect,		0 },
++#endif
+ 	{ PR_name_to_handle_at,	0 },
+ 	{ PR_newfstatat,	0 },
+ 	{ PR_oldlstat,		0 },
+diff --git a/src/syscall/syscall.c b/src/syscall/syscall.c
+index f4c2f50..98eaaa8 100644
+--- a/src/syscall/syscall.c
++++ b/src/syscall/syscall.c
+@@ -24,6 +24,9 @@
+ #include <limits.h>      /* PATH_MAX, */
+ #include <string.h>      /* strlen(3), */
+ #include <errno.h>       /* errno(3), E* */
++#ifdef __ANDROID__
++#include <sys/mman.h>    /* PROT_READ, PROT_WRITE, */
++#endif
+ 
+ #include "syscall/syscall.h"
+ #include "syscall/chain.h"
+@@ -269,8 +272,31 @@ void translate_syscall(Tracee *tracee)
+ 		else if (tracee->chain.sysnum_workaround_state == SYSNUM_WORKAROUND_PROCESS_FAULTY_CALL) {
+ 			tracee->chain.sysnum_workaround_state = SYSNUM_WORKAROUND_PROCESS_REPLACED_CALL;
+ 		}
+-		else
++		else {
++#ifdef __ANDROID__
++			if (tracee->chain.mprotect_split_state == MPROTECT_SPLIT_PENDING) {
++				if ((int) peek_reg(tracee, CURRENT, SYSARG_RESULT) == 0)
++					tracee->chain.mprotect_split_state = MPROTECT_SPLIT_RETRYING;
++				else
++					tracee->chain.mprotect_split_state = MPROTECT_SPLIT_NONE;
++			}
++			else if (tracee->chain.mprotect_split_state == MPROTECT_SPLIT_RETRYING) {
++				int retry_result = (int) peek_reg(tracee, CURRENT, SYSARG_RESULT);
++
++				tracee->chain.mprotect_split_state = MPROTECT_SPLIT_NONE;
++				if (retry_result < 0) {
++					/* The standalone VMA was still denied (e.g. execmem
++					 * forbidden); restore rw-p before returning the error.  */
++					if (register_chained_syscall(tracee, PR_mprotect,
++								     peek_reg(tracee, ORIGINAL, SYSARG_1),
++								     peek_reg(tracee, ORIGINAL, SYSARG_2),
++								     PROT_READ | PROT_WRITE, 0, 0, 0) == 0)
++						force_chain_final_result(tracee, (word_t) retry_result);
++				}
++			}
++#endif
+ 			(void) notify_extensions(tracee, SYSCALL_CHAINED_EXIT, 0, 0);
++		}
+ 
+ 		/* Reset the tracee's status. */
+ 		tracee->status = 0;
+diff --git a/src/tracee/tracee.h b/src/tracee/tracee.h
+index eaf8625..80d574b 100644
+--- a/src/tracee/tracee.h
++++ b/src/tracee/tracee.h
+@@ -280,6 +280,13 @@ typedef struct tracee {
+ 			SYSNUM_WORKAROUND_PROCESS_REPLACED_CALL
+ 		} sysnum_workaround_state;
+ 		int suppressed_signal;
++#ifdef __ANDROID__
++		enum {
++			MPROTECT_SPLIT_NONE = 0,
++			MPROTECT_SPLIT_PENDING,
++			MPROTECT_SPLIT_RETRYING,
++		} mprotect_split_state;
++#endif
+ 	} chain;
+ 
+ 	/* Load info generated during execve sysenter and used during
