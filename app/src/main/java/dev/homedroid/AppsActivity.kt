@@ -56,6 +56,7 @@ class AppsActivity : MobileActivity() {
         val storage: TextView?,
         val install: UiButton,
         val open: UiButton,
+        val setupLogin: UiButton,
         val turnOn: UiButton,
         val update: UiButton,
         val manage: UiButton,
@@ -157,7 +158,8 @@ class AppsActivity : MobileActivity() {
             "mosquitto" -> getString(R.string.apps_mosquitto_description)
             "filex" -> getString(R.string.apps_filex_description)
             "minecraft" -> getString(R.string.apps_minecraft_description)
-            else -> app.description.substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
+            "n8n" -> getString(R.string.apps_n8n_description)
+            else -> appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }
         box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
             design.lp(top = Space.SM))
@@ -181,7 +183,7 @@ class AppsActivity : MobileActivity() {
             val r = design.row().apply { minimumHeight = design.dp(48) }
             r.addView(design.icon(Icon.Folder, p.onSurfaceVariant, 18), design.lp(design.dp(18), design.dp(18), end = Space.SM))
             storage = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).also { r.addView(it, design.lp(0, -2, 1f)) }
-            r.addView(design.button("Change", ButtonKind.Text) { chooseStorage(app) }.apply { contentDescription = "Change where ${app.name} keeps its ${app.storageLabel?.lowercase()}" })
+            r.addView(design.button("Change", ButtonKind.Text) { chooseStorage(app) }.apply { contentDescription = "Change where ${app.name} keeps its ${storageLabel(app)?.lowercase()}" })
             storageRow = r
             box.addView(r, design.lp(top = Space.XS))
         }
@@ -196,14 +198,17 @@ class AppsActivity : MobileActivity() {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:${app.port}"))) }
                 .onFailure { design.snackbar("Install a browser to open ${app.name}") }
         }
+        val setupLogin = design.button(getString(R.string.apps_setup_login), ButtonKind.Filled, compact = true) {
+            setupLoginSheet(app)
+        }
         val turnOn = design.button("Turn on", ButtonKind.Filled, compact = true) { setDisabled(app, false) }
         val update = design.button("Update", ButtonKind.Tonal, compact = true) { confirmUpdate(app) }
         val manage = design.button("Manage", ButtonKind.Outlined, compact = true) { manageSheet(app) }
-        for (b in listOf(install, open, turnOn, update, manage)) {
+        for (b in listOf(install, open, setupLogin, turnOn, update, manage)) {
             actions.addView(b, design.lp(0, -2, 1f, start = Space.XXS, end = Space.XXS))
         }
         box.addView(actions, design.lp(top = Space.SM))
-        cards += Card(app, box, pill, notice, progress, storageRow, storage, install, open, turnOn, update, manage)
+        cards += Card(app, box, pill, notice, progress, storageRow, storage, install, open, setupLogin, turnOn, update, manage)
         return box
     }
 
@@ -267,15 +272,18 @@ class AppsActivity : MobileActivity() {
                 }
             }
             c.storageRow?.setVisibleIfChanged(installed)
-            c.storage?.setTextIfChanged("${app.storageLabel}: " + (cfg.storageDir(app) ?: "inside the app"))
+            c.storage?.setTextIfChanged("${storageLabel(app)}: " + (cfg.storageDir(app) ?: "inside the app"))
 
+            val loginPending = installed && !off && d?.state == Supervisor.State.RUNNING &&
+                AppAuth.statusFor(apps, app)?.pending == true
             c.install.setVisibleIfChanged(!installed)
-            c.open.setVisibleIfChanged(installed && !off && d?.state == Supervisor.State.RUNNING && app.openable)
+            c.open.setVisibleIfChanged(installed && !off && d?.state == Supervisor.State.RUNNING && app.openable && !loginPending)
+            c.setupLogin.setVisibleIfChanged(loginPending)
             c.turnOn.setVisibleIfChanged(installed && off)
             c.update.setVisibleIfChanged(installed)
             c.manage.setVisibleIfChanged(installed)
             if (installed) applyUpdateButton(c, app, upd, busy)
-            for (b in listOf(c.install, c.turnOn, c.manage)) if (b.isEnabled == busy) b.isEnabled = !busy
+            for (b in listOf(c.install, c.setupLogin, c.turnOn, c.manage)) if (b.isEnabled == busy) b.isEnabled = !busy
             c.installed = installed
         }
         applyFilter()
@@ -391,6 +399,117 @@ class AppsActivity : MobileActivity() {
         }
     }
 
+    private fun appDescription(app: AppDef): String =
+        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_description) else app.description
+
+    private fun storageLabel(app: AppDef): String? =
+        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_library) else app.storageLabel
+
+    private fun setupLoginSheet(app: AppDef) {
+        val s = design.sheet(
+            getString(R.string.apps_setup_login_title, app.name),
+            getString(R.string.apps_setup_login_hint, app.name, app.port),
+        )
+        val userField = design.field(s.body, getString(R.string.apps_setup_login_username), "", hint = "root")
+        val passField = design.field(s.body, getString(R.string.apps_setup_login_password), "", secret = true)
+        val confirmField = design.field(s.body, getString(R.string.apps_setup_login_confirm_password), "", secret = true)
+        var closed = false
+        var submitting = false
+        s.onClosed = {
+            closed = true
+            passField.edit.setText("")
+            confirmField.edit.setText("")
+        }
+        val cancelBtn = design.button(getString(R.string.common_cancel), ButtonKind.Text) {
+            if (!submitting) s.close()
+        }
+        lateinit var submitBtn: UiButton
+        submitBtn = design.button(getString(R.string.apps_setup_login_submit), ButtonKind.Filled) {
+            if (submitting) return@button
+            userField.error(null); passField.error(null); confirmField.error(null)
+            val rawUser = userField.value
+            val password = passField.value
+            val confirm = confirmField.value
+            if (rawUser.any { it.code < 0x20 || it.code == 0x7f }) {
+                userField.error(getString(R.string.apps_setup_login_err_username_chars)); return@button
+            }
+            val username = rawUser.trim()
+            if (username.isEmpty()) {
+                userField.error(getString(R.string.apps_setup_login_err_username)); return@button
+            }
+            if (username.length > 64) {
+                userField.error(getString(R.string.apps_setup_login_err_username_long)); return@button
+            }
+            if (password.length < 8) {
+                passField.error(getString(R.string.apps_setup_login_err_password_short)); return@button
+            }
+            if (password.length > 128) {
+                passField.error(getString(R.string.apps_setup_login_err_password_long)); return@button
+            }
+            if (password.any { it.code < 0x20 || it.code == 0x7f }) {
+                passField.error(getString(R.string.apps_setup_login_err_password_chars)); return@button
+            }
+            if (password != confirm) {
+                confirmField.error(getString(R.string.apps_setup_login_err_mismatch)); return@button
+            }
+
+            submitting = true
+            s.dismissible = false
+            submitBtn.isEnabled = false
+            cancelBtn.isEnabled = false
+            submitBtn.setTextIfChanged(getString(R.string.apps_setup_login_saving))
+            s.dialog.setCancelable(false)
+            Thread({
+                val res = AppAuth.setupLogin(
+                    apps = apps,
+                    app = app,
+                    username = username,
+                    password = password,
+                    confirmPassword = confirm,
+                    onRestartFallback = { ServerService.restartAppServices(app) },
+                )
+                if (res.status == 200) ServerService.syncAuthGates()
+                ui.post {
+                    if (isFinishing || isDestroyed) return@post
+                    submitting = false
+                    s.dismissible = true
+                    s.dialog.setCancelable(true)
+                    submitBtn.isEnabled = true
+                    cancelBtn.isEnabled = true
+                    submitBtn.setTextIfChanged(getString(R.string.apps_setup_login_submit))
+                    if (res.status == 200) {
+                        val ready = res.body.optBoolean("ready", false)
+                        val msg = getString(
+                            if (ready) R.string.apps_setup_login_ready else R.string.apps_setup_login_restarting,
+                            app.name,
+                        )
+                        if (!closed) s.close()
+                        design.snackbar(msg, long = true)
+                        refresh()
+                    } else {
+                        val msg = setupLoginError(app, res)
+                        if (!closed) s.snackbar(msg) else design.snackbar(msg, long = true)
+                        if (res.errorKey == AppAuthCore.ERR_ALREADY_CONFIGURED) refresh()
+                    }
+                }
+            }, "app-setup-login").apply { isDaemon = true; start() }
+        }
+        val row = design.row().apply { gravity = Gravity.END }
+        row.addView(cancelBtn, design.lp(0, -2, 1f, end = Space.SM))
+        row.addView(submitBtn, design.lp(0, -2, 1f))
+        s.body.addView(row, design.lp(top = Space.XXL))
+        s.show()
+    }
+
+    private fun setupLoginError(app: AppDef, res: AppAuth.SetupResult): String = when (res.errorKey) {
+        AppAuthCore.ERR_ALREADY_CONFIGURED -> getString(R.string.apps_setup_login_err_already_configured, app.name)
+        AppAuthCore.ERR_UNREACHABLE -> getString(R.string.apps_setup_login_err_unreachable, app.name)
+        AppAuthCore.ERR_UNEXPECTED -> getString(R.string.apps_setup_login_err_unexpected, app.name)
+        AppAuthCore.ERR_REJECTED, AppAuthCore.ERR_VALIDATION -> getString(R.string.apps_setup_login_err_rejected, app.name)
+        AppAuthCore.ERR_UNSUPPORTED -> getString(R.string.apps_setup_login_err_unsupported, app.name)
+        else -> getString(R.string.common_something_wrong)
+    }
+
     private fun confirmUpdate(app: AppDef) {
         design.confirm("Update ${app.name}?", "Downloads the newest version. Its settings and data are kept; it restarts when the update is done.",
             "Update") {
@@ -403,7 +522,7 @@ class AppsActivity : MobileActivity() {
     private fun manageSheet(app: AppDef) {
         val s = design.sheet(app.name, "Port ${app.port} · ${app.size}")
         app.connection?.let { connection ->
-            connection.password(alpine.root)?.let { password ->
+            connection.password(alpine.root, apps.dataDir(app))?.let { password ->
                 s.body.addView(design.text(getString(R.string.apps_connection_details, app.port, connection.username, password), TypeStyle.BodyMedium).apply {
                     setTextIsSelectable(true)
                 }, design.lp(bottom = Space.MD))
@@ -412,9 +531,11 @@ class AppsActivity : MobileActivity() {
         ModuleResources.of(this, app.id)?.let { resources ->
             s.body.addView(design.text(resources.summary, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
             val note = when (app.id) {
+                "audiobookshelf" -> getString(R.string.module_audiobookshelf_resources)
                 "mosquitto" -> getString(R.string.apps_mosquitto_resource_note)
                 "filex" -> getString(R.string.apps_filex_resource_note)
                 "minecraft" -> getString(R.string.apps_minecraft_resource_note)
+                "n8n" -> getString(R.string.apps_n8n_resource_note)
                 else -> resources.note
             }
             if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),
@@ -480,7 +601,7 @@ class AppsActivity : MobileActivity() {
             }
             g.item(design.listRow(Icon.Refresh, updTitle, updSub) { s.close(); confirmUpdate(app) }.also { it.setEnabled(updEnabled) }.view)
         }
-        if (app.storagePath != null) g.item(design.listRow(Icon.Folder, "${app.storageLabel} location", cfg.storageDir(app) ?: "Inside the app") {
+        if (app.storagePath != null) g.item(design.listRow(Icon.Folder, "${storageLabel(app)} location", cfg.storageDir(app) ?: "Inside the app") {
             s.close(); chooseStorage(app)
         }.view)
         val danger = design.group(s.body)
@@ -673,7 +794,7 @@ class AppsActivity : MobileActivity() {
         val options = listOf<Pair<String, String?>>("Inside the app" to "Default · no permission needed") +
             volumes.map { it.label to "${formatSize(it.free)} free" + if (it.appDirOnly) " · deleted if Homedroid is uninstalled" else "" }
         val selected = if (current == null) 0 else volumes.indexOfFirst { Storage.folderOn(it, app).path == current }.let { if (it < 0) -1 else it + 1 }
-        design.choose("${app.storageLabel} location", options, selected, "Where ${app.name} keeps its ${app.storageLabel?.lowercase()}. Existing files are not moved.") { i ->
+        design.choose("${storageLabel(app)} location", options, selected, "Where ${app.name} keeps its ${storageLabel(app)?.lowercase()}. Existing files are not moved.") { i ->
             if (i == 0) { setStorage(app, null); return@choose }
             val volume = volumes[i - 1]
             val dir = Storage.folderOn(volume, app)
@@ -736,7 +857,7 @@ class AppsActivity : MobileActivity() {
      * shared by other apps, so the user types [LibraryDeleteCore.PHRASE] to go ahead.
      */
     private fun confirmLibraryDelete(app: AppDef, confirmLabel: String, go: () -> Unit) {
-        val label = app.storageLabel ?: "Library"
+        val label = storageLabel(app) ?: "Library"
         val s = design.sheet("Delete the ${label.lowercase()}?")
         s.body.addView(design.text(LibraryDeleteCore.warning(label, cfg.storageDir(app), apps.sharing(app).map { it.name }),
             TypeStyle.BodyLarge, p.onSurfaceVariant), design.lp(top = Space.XS))
@@ -750,7 +871,7 @@ class AppsActivity : MobileActivity() {
 
     /** The checkbox label for deleting [app]'s library, naming apps that share it; null if it has none. */
     private fun libraryOption(app: AppDef): String? {
-        val label = app.storageLabel?.lowercase() ?: return null
+        val label = storageLabel(app)?.lowercase() ?: return null
         val sharing = apps.sharing(app).joinToString { it.name }
         return "Also delete everything in the $label" + if (sharing.isEmpty()) "" else " (also used by $sharing)"
     }
@@ -766,7 +887,17 @@ class AppsActivity : MobileActivity() {
     private fun notice(app: AppDef, d: Supervisor.Daemon): String {
         val pattern = app.noticePattern ?: return ""
         val match = d.log.tail(400).asReversed().firstNotNullOfOrNull { pattern.find(it) } ?: return ""
-        return app.noticeText.orEmpty().replace("$1", match.groupValues.getOrElse(1) { "" })
+        val captured = match.groupValues.getOrElse(1) { "" }
+        if (app.id == "audiobookshelf") {
+            return when {
+                "First-run setup" in captured ->
+                    getString(R.string.module_audiobookshelf_notice_local_setup)
+                "Admin account created" in captured ->
+                    getString(R.string.module_audiobookshelf_notice_lan_ready)
+                else -> app.noticeText.orEmpty().replace("$1", captured)
+            }
+        }
+        return app.noticeText.orEmpty().replace("$1", captured)
     }
 
     /** The most telling recent log line of a crash-looping daemon. */

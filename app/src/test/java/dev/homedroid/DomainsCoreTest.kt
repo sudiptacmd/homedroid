@@ -196,4 +196,29 @@ class DomainsCoreTest {
         assertEquals(listOf(3000L), DomainsCore.filterLogs(lines, "a.com", "5", 100).map { it.getLong("time") })
         assertEquals(listOf(5000L, 2000L), DomainsCore.filterLogs(lines, "", "404", 100).map { it.getLong("time") })
     }
+
+    @Test fun pendingLoginBlockGatesAppAndPortTargetsUntilConfigured() {
+        val abs = AppDef(
+            id = "audiobookshelf", name = "Audiobookshelf", description = "d", port = 13378, size = "430 MB",
+            install = "true", uninstall = "true", data = emptyList(), run = emptyList(), env = emptyMap(),
+            storagePath = "/media", storageLabel = "Audiobook library", storageShared = null,
+            noticePattern = null, noticeText = null, images = emptyMap(), services = emptyList(), arches = emptyList(),
+            authSetup = AuthSetupSpec("audiobookshelf", "config"),
+        )
+        val blocked = listOf(abs)
+
+        val byApp = DomainsCore.pendingLoginBlock(JSONObject().put("type", "app").put("id", "audiobookshelf"), blocked)
+        assertNotNull(byApp)
+        assertEquals("Audiobookshelf login is not set up yet", byApp!!.why)
+
+        val byPort = DomainsCore.pendingLoginBlock(JSONObject().put("type", "port").put("port", 13378), blocked)
+        assertNotNull(byPort)
+        assertEquals("Audiobookshelf login is not set up yet", byPort!!.why)
+
+        assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "app").put("id", "jellyfin"), blocked))
+        assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "port").put("port", 8096), blocked))
+        assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "static").put("path", ""), blocked))
+        assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "app").put("id", "audiobookshelf"), emptyList()))
+        assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "port").put("port", 13378), emptyList()))
+    }
 }
