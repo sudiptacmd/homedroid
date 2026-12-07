@@ -1008,10 +1008,6 @@ class Dashboard(private val ctx: Context) {
 
     // --- Kiri ---------------------------------------------------------------------------
 
-    private val kiriRuntime by lazy { KiriRuntimeManager(ctx) }
-    private val kiriEngine by lazy { KiriEngineAdapter(ctx) }
-    private val kiriDetector by lazy { KiriCapabilityDetector(ctx) }
-
     private fun kiriContainers(): JSONObject {
         val containers = kiriEngine.listContainers()
         return JSONObject().put("containers", jsonArray(containers.map { c ->
