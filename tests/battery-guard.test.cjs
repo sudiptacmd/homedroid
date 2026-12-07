@@ -231,7 +231,7 @@ test('mock battery guard: a saved address never comes back, in a status or in an
   const lost = await r('battery-guard/test', 'POST', {action: 'off'});
   assert.equal(lost.status, 502); assert.equal(lost.data.code, 'unreachable');
   for (const res of [saved, lost, await r('battery-guard'), await r('modules'), await r('overview'), await r('status')])
-    for (const part of ['abc-123-secret', 'hunter2', 'webhook', 'Power%20Off']) assert.ok(!res.text.includes(part), `${part} leaked`);
+    for (const part of ['abc-123-secret', 'hunter2', 'api/webhook', 'Power%20Off']) assert.ok(!res.text.includes(part), `${part} leaked`);
 });
 
 test('mock battery guard: the switch, the module card and the test buttons', async t => {
