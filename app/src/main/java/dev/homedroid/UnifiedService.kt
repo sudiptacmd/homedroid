@@ -29,6 +29,7 @@ fun ServiceHealth.displayName(): String = when (this) {
     UNKNOWN -> "Unknown"
     STARTING -> "Starting"
     STOPPING -> "Stopping"
+    else -> "Unknown"
 }
 
 /**

@@ -32,8 +32,8 @@ class SecurityManager(private val ctx: Context) {
         private const val SALT_LENGTH = 16
     }
 
-    private val secretsFile by lazy { File(ctx.getFilesDir, SECRETS_FILE) }
-    private val auditFile by lazy { File(ctx.getFilesDir, AUDIT_FILE) }
+    private val secretsFile by lazy { File(ctx.filesDir, SECRETS_FILE) }
+    private val auditFile by lazy { File(ctx.filesDir, AUDIT_FILE) }
     private val secrets = ConcurrentHashMap<String, String>()
     private val auditLog = ConcurrentHashMap<String, MutableList<AuditEntry>>()
     private val masterKey: SecretKey? by lazy { initMasterKey() }
@@ -50,7 +50,7 @@ class SecurityManager(private val ctx: Context) {
         try {
             // In production, use Android Keystore
             // For now, derive from a stored key or generate
-            val keyFile = File(ctx.getFilesDir, ".master_key")
+            val keyFile = File(ctx.filesDir, ".master_key")
             return if (keyFile.exists()) {
                 val encoded = keyFile.readBytes()
                 SecretKeySpec(encoded, "AES")
@@ -144,7 +144,7 @@ class SecurityManager(private val ctx: Context) {
             val generator = KeyGenerator.getInstance("AES")
             generator.init(AES_KEY_SIZE, SecureRandom())
             val newKey = generator.generateKey()
-            val keyFile = File(ctx.getFilesDir, ".master_key")
+            val keyFile = File(ctx.filesDir, ".master_key")
             keyFile.writeBytes(newKey.encoded)
 
             // Re-encrypt all secrets
@@ -164,9 +164,9 @@ class SecurityManager(private val ctx: Context) {
     }
 
     private fun loadSecrets() {
-        if (!File(ctx.getFilesDir, SECRETS_FILE).exists()) return
+        if (!File(ctx.filesDir, SECRETS_FILE).exists()) return
         try {
-            val json = org.json.JSONObject(File(ctx.getFilesDir, SECRETS_FILE).readText())
+            val json = org.json.JSONObject(File(ctx.filesDir, SECRETS_FILE).readText())
             val keys = json.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
@@ -180,7 +180,7 @@ class SecurityManager(private val ctx: Context) {
     private fun saveSecrets() {
         try {
             val json = org.json.JSONObject(secrets)
-            File(ctx.getFilesDir, SECRETS_FILE).writeText(json.toString(2))
+            File(ctx.filesDir, SECRETS_FILE).writeText(json.toString(2))
         } catch (e: Exception) {
             Log.w(TAG, "Failed to save secrets: ${e.message}")
         }
@@ -250,7 +250,10 @@ class SecurityManager(private val ctx: Context) {
         val list = auditLog.getOrPut(serviceId) { mutableListOf() }
         list.add(entry)
         // Keep last 10000 entries per service
-        if (list.size > 10000) list.removeRange(0, list.size - 10000)
+        if (list.size > 10000) {
+            val toRemove = list.size - 10000
+            list.subList(0, toRemove).clear()
+        }
         // Persist periodically (every 100 entries)
         if (list.size % 100 == 0) saveAuditLog()
     }
@@ -335,7 +338,7 @@ class SecurityManager(private val ctx: Context) {
             .put("masterKeyExists", masterKey != null)
             .put("encryptionEnabled", masterKey != null)
             .put("auditLogSize", auditFile.length())
-            .put("secretsFileSize", File(ctx.getFilesDir, SECRETS_FILE).length())
+            .put("secretsFileSize", File(ctx.filesDir, SECRETS_FILE).length())
     }
 
     // ============ Password Policy ============

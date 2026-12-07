@@ -33,7 +33,7 @@ class ServiceRegistry(private val ctx: Context) {
     private val nextPort = AtomicLong(PORT_RANGE_START)
 
     // Persistence
-    private val stateFile by lazy { File(ctx.getFilesDir, STATE_FILE) }
+    private val stateFile by lazy { File(ctx.filesDir, STATE_FILE) }
     private val lock = ReentrantReadWriteLock()
 
     // Callbacks
