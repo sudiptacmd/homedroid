@@ -1158,6 +1158,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       </div></div>
       <div class="ng" data-group="apps"><div class="nav-group" id="ng-apps">Apps &amp; Services</div><div class="ng-items" role="group" aria-labelledby="ng-apps">
         <a title="Modules" href="#modules" data-tab="modules"><svg class="i"><use href="#i-modules"/></svg><span class="nav-label">Modules</span><span class="count hidden" data-jobdot title="A job is running"></span></a>
+        <a title="Kiri" href="#kiri" data-tab="kiri"><svg class="i"><use href="#i-container"/></svg><span class="nav-label">Kiri</span></a>
         <a title="Deployments" href="#deploys" data-tab="deploys"><svg class="i"><use href="#i-deploy"/></svg><span class="nav-label">Deployments</span></a>
         <a title="Mail" href="#mail" data-tab="mail"><svg class="i"><use href="#i-mail"/></svg><span class="nav-label">Mail</span></a>
         <!-- Pipelines live inside each deployment (Deployments, Pipelines tab); a top-level slot stays free: href="#pipelines" data-tab="pipelines" -->
@@ -1388,6 +1389,20 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
         <div class="acts" id="modAppsActs"></div>
       </div>
       <div class="grid" id="modApps"></div>
+    </section>
+
+    <section data-view="kiri" class="hidden">
+      <div class="page-head"><div><h1>Kiri</h1><div class="sub">Container runtime for running Docker-compatible containers on the phone. Requires compatible kernel features; check capabilities below.</div></div></div>
+      <div id="kiriStatusBox"></div>
+      <div id="kiriCapabilitiesBox"></div>
+      <div class="section-head"><h2>Containers</h2><div class="acts"><button class="btn primary" data-act="kiriCreateContainer">${icon('plus')}Create container</button></div></div>
+      <div class="grid" id="kiriContainers"></div>
+      <h2>Images</h2>
+      <div class="acts" style="margin-bottom:12px"><button class="btn primary" data-act="kiriPullImage">${icon('download')}Pull image</button></div>
+      <div class="grid" id="kiriImages"></div>
+      <h2>Compose</h2>
+      <div class="acts" style="margin-bottom:12px"><button class="btn primary" data-act="kiriImportCompose">${icon('file-code')}Import compose</button></div>
+      <div class="grid" id="kiriCompose"></div>
     </section>
 
     <section data-view="settings" class="hidden">
@@ -2202,7 +2217,7 @@ setSidebar(false, false);
 // ---- Routing and polling ---------------------------------------------------------------
 // The tab (and the open folder) live in the URL hash, so reloads and the back button work.
 // Only the visible tab polls, never while the page is hidden, faster only while a job runs.
-const POLL = {overview: 5000, modules: 5000, deploys: 6000, files: 0, ssh: 10000, camera: 3000, settings: 0, cluster: 4000, cameras: 5000, ai: 4000, wol: 5000};
+const POLL = {overview: 5000, modules: 5000, deploys: 6000, files: 0, ssh: 10000, camera: 3000, settings: 0, cluster: 4000, cameras: 5000, ai: 4000, wol: 5000, kiri: 5000};
 const pageLoaders = {};
 function registerPage(id, loader, interval = 0) { pageLoaders[id] = loader; POLL[id] = interval; }
 let tab = 'overview', authed = false, pollTimer = 0, seq = 0, busyJob = false;
@@ -2324,9 +2339,9 @@ const MODULE_LOGOS = new Set([
   'qbittorrent', 'radarr', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
-  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['network', 'net'],
-  ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
-  ['web', 'globe'], ['wol', 'power'],
+  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['kiri', 'container'],
+  ['network', 'net'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'],
+  ['tunnel', 'cloud'], ['web', 'globe'], ['wol', 'power'],
 ]);
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
 const videoGuideLink = id => VIDEO_GUIDES[id] ? `<a class="btn ghost sm" href="https://homedroid.seltiv.com/guides/${VIDEO_GUIDES[id]}/" target="_blank" rel="noopener">Video guide</a>` : '';
@@ -2747,6 +2762,228 @@ async function renderModules() {
   modCheckedNode = targetNode;
   renderJob(modules.job, $('#jobBox'));
   drawModuleList();
+}
+
+// ---- Kiri ---------------------------------------------------------------------------
+async function renderKiri() {
+  try {
+    const status = await api('kiri/status');
+    const caps = await api('kiri/capabilities');
+    const containers = await api('kiri/containers');
+    const images = await api('kiri/images');
+    renderKiriStatus(status);
+    renderKiriCapabilities(caps);
+    renderKiriContainers(containers);
+    renderKiriImages(images);
+  } catch (e) {
+    $('#kiriStatusBox').innerHTML = `<div class="notice">${icon('alert')}<span>Failed to load Kiri data: ${esc(e.message)}</span></div>`;
+  }
+}
+
+function renderKiriStatus(s) {
+  const available = s.available === true;
+  const running = s.running === true;
+  const state = available ? (running ? 'running' : 'stopped') : 'unavailable';
+  const stateLabel = available ? (running ? 'Running' : 'Stopped') : 'Unavailable';
+  const stateClass = available ? (running ? 'ok' : 'warn') : 'bad';
+  $('#kiriStatusBox').innerHTML = `
+    <div class="card pad">
+      <div class="row">
+        <div class="grow"><div style="font-weight:600">Kiri Runtime</div><div class="hint">Docker-compatible container runtime</div></div>
+        <span class="badge ${stateClass}">${esc(stateLabel)}</span>
+      </div>
+      <div class="chips" style="margin-top:12px">
+        ${available ? `
+          <span class="chip">${icon('pulse')}${running ? 'Running' : 'Stopped'}</span>
+          ${s.version ? `<span class="chip mono">v${esc(s.version)}</span>` : ''}
+          ${s.containerCount > 0 ? `<span class="chip">${icon('container')}${s.containerCount} container${s.containerCount > 1 ? 's' : ''} (${s.runningCount} running)</span>` : ''}
+          ${s.memoryUsageMb > 0 ? `<span class="chip">${icon('memory')}${s.memoryUsageMb.toFixed(1)} MB</span>` : ''}
+        ` : `
+          <span class="chip">${icon('alert')}Kiri binary not found</span>
+          <span class="chip">${icon('download')}Place kiri binary in app files or /data/local/kiri</span>
+        `}
+      </div>
+      ${!available ? `<div class="hint" style="margin-top:12px">Kiri requires kernel features (clone3, namespaces, cgroups) that are restricted on standard Android. On rooted devices, place the kiri ARM64 binary in the app's files directory or /data/local/kiri.</div>` : ''}
+      <div class="row" style="margin-top:16px">
+        ${!running && available ? `<button class="btn primary" data-act="kiriStart">${icon('play')}Start Kiri</button>` : ''}
+        ${running ? `<button class="btn danger" data-act="kiriStop">${icon('stop')}Stop Kiri</button>` : ''}
+        ${available ? `<button class="btn ghost" data-act="kiriRestart">${icon('sync')}Restart</button>` : ''}
+        <button class="btn ghost" data-act="kiriRefresh">${icon('sync')}Refresh</button>
+      </div>
+      ${s.error ? `<div class="notice" style="margin-top:12px">${icon('alert')}<span>${esc(s.error)}</span></div>` : ''}
+    </div>`;
+}
+
+function renderKiriCapabilities(c) {
+  const items = [
+    {key: 'clone3', label: 'clone3 syscall', desc: 'Required for container process creation'},
+    {key: 'userNamespaces', label: 'User namespaces', desc: 'Process UID isolation'},
+    {key: 'pidNamespaces', label: 'PID namespaces', desc: 'Process ID isolation'},
+    {key: 'mountNamespaces', label: 'Mount namespaces', desc: 'Filesystem isolation'},
+    {key: 'networkNamespaces', label: 'Network namespaces', desc: 'Network stack isolation'},
+    {key: 'cgroupV2', label: 'CGroup v2', desc: 'Resource limiting (CPU, memory)'},
+    {key: 'overlayFs', label: 'OverlayFS', desc: 'Layered container filesystem'},
+    {key: 'seccomp', label: 'SECCOMP', desc: 'System call filtering'},
+  ];
+  $('#kiriCapabilitiesBox').innerHTML = `
+    <h2>Capabilities</h2>
+    <div class="card pad">
+      <div class="hint">Kernel: ${esc(c.kernelVersion || 'unknown')}</div>
+      <div class="chips" style="margin-top:8px; flex-wrap:wrap">
+        ${items.map(i => {
+          const ok = c[i.key] === true;
+          return `<span class="chip ${ok ? '' : 'warn'}">${icon(ok ? 'check' : 'alert')}${esc(i.label)}</span>`;
+        }).join('')}
+      </div>
+      <div class="hint" style="margin-top:12px">${c.restrictions?.length ? c.restrictions.map(r => `<div>${icon('alert')}${esc(r)}</div>`).join('') : 'No restrictions reported.'}</div>
+    </div>`;
+}
+
+function renderKiriContainers(containers) {
+  const list = containers.containers || [];
+  $('#kiriContainers').innerHTML = list.length ? list.map(c => `
+    <div class="card mod">
+      <div class="mod-head">
+        <span class="avatar module-avatar" aria-hidden="true">${icon('container')}</span>
+        <div class="grow"><div class="title ellipsis">${esc(c.name)}</div>${badge(c.status)}</div>
+      </div>
+      ${c.image ? `<div class="chips"><span class="chip">${icon('download')}${esc(c.image)}</span></div>` : ''}
+      ${c.ports && c.ports.length ? `<div class="chips">${c.ports.map(p => `<span class="chip">${icon('port')}${p.protocol}/${p.privatePort} → ${p.publicPort ?? 'auto'}</span>`).join('')}</div>` : ''}
+      <div class="mod-foot">
+        ${c.status === 'RUNNING' ? `<button class="btn danger sm" data-act="kiriStopContainer" data-id="${esc(c.id)}">${icon('stop')}Stop</button>` : `<button class="btn primary sm" data-act="kiriStartContainer" data-id="${esc(c.id)}">${icon('play')}Start</button>`}
+        <button class="btn ghost sm" data-act="kiriContainerLogs" data-id="${esc(c.id)}">${icon('logs')}Logs</button>
+        <button class="btn ghost sm danger" data-act="kiriRemoveContainer" data-id="${esc(c.id)}">${icon('trash')}Remove</button>
+      </div>
+    </div>
+  `).join('') : `<div class="empty">${icon('container')}<div>No containers yet</div><button class="btn primary" data-act="kiriCreateContainer">${icon('plus')}Create container</button></div>`;
+}
+
+function renderKiriImages(images) {
+  const list = images.images || [];
+  $('#kiriImages').innerHTML = list.length ? list.map(img => `
+    <div class="card mod">
+      <div class="mod-head">
+        <span class="avatar module-avatar" aria-hidden="true">${icon('download')}</span>
+        <div class="grow"><div class="title ellipsis">${esc(img.name)}</div><span class="badge plain">${esc(img.status)}</div></span>
+      </div>
+      <div class="chips">
+        ${img.architecture ? `<span class="chip mono">${esc(img.architecture)}</span>` : ''}
+        ${img.size ? `<span class="chip">${icon('download')}${(img.size / 1024 / 1024).toFixed(1)} MB</span>` : ''}
+      </div>
+      <div class="mod-foot">
+        <button class="btn ghost sm danger" data-act="kiriRemoveImage" data-id="${esc(img.name)}">${icon('trash')}Remove</button>
+      </div>
+    </div>
+  `).join('') : `<div class="empty">${icon('download')}<div>No images yet</div><button class="btn primary" data-act="kiriPullImage">${icon('download')}Pull image</button></div>`;
+}
+
+function renderKiriImagePullDialog() {
+  const dlg = $('#modal'), form = $('#modalForm');
+  form.innerHTML = `
+    <div class="dlg-head"><h3 id="modalTitle">Pull Image</h3></div>
+    <div class="dlg-body">
+      <label class="field">Image reference<input name="ref" required placeholder="nginx:latest or ghcr.io/user/app:tag" spellcheck="false" autocomplete="off"></label>
+      <div class="hint">Use full image reference. Only trusted registries are allowed.</div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">Pull</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  form.elements.ref.focus();
+  return new Promise(resolve => {
+    dlg.onclose = () => resolve(dlg.returnValue === 'ok' ? form.elements.ref.value.trim() : null);
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+
+function renderKiriCreateContainerDialog() {
+  const dlg = $('#modal'), form = $('#modalForm');
+  form.innerHTML = `
+    <div class="dlg-head"><h3 id="modalTitle">Create Container</h3></div>
+    <div class="dlg-body">
+      <label class="field">Name<input name="name" required placeholder="my-container" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Image<input name="image" required placeholder="nginx:latest" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Command (optional)<input name="cmd" placeholder="nginx -g 'daemon off;'" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Port mapping (optional)<input name="ports" placeholder="80:8080 (container:host)" spellcheck="false" autocomplete="off">
+        <span class="hint">Format: internal:external, comma-separated. Leave empty for no port mapping.</span></label>
+      <label class="check"><input name="start" type="checkbox" checked><span>Start after creation</span></label>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">Create</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  return new Promise(resolve => {
+    dlg.onclose = () => {
+      if (dlg.returnValue !== 'ok') return resolve(null);
+      const ports = {};
+      const portsStr = form.elements.ports.value.trim();
+      if (portsStr) portsStr.split(',').forEach(p => {
+        const [internal, external] = p.split(':').map(s => s.trim());
+        if (internal && external) ports[Number(internal)] = Number(external);
+      });
+      resolve({
+        name: form.elements.name.value.trim(),
+        image: form.elements.image.value.trim(),
+        cmd: form.elements.cmd.value.trim().split(/\s+/).filter(Boolean),
+        ports,
+        start: form.elements.start.checked
+      });
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+
+// Wire up Kiri actions
+{
+  // Status actions
+  INP.kiriStart = async () => run(api('kiri/start', {method: 'POST'}), 'Starting Kiri');
+  INP.kiriStop = async () => run(api('kiri/stop', {method: 'POST'}), 'Stopping Kiri');
+  INP.kiriRestart = async () => run(api('kiri/restart', {method: 'POST'}), 'Restarting Kiri');
+  INP.kiriRefresh = async () => { await renderKiri(); toast('Refreshed'); };
+
+  // Container actions
+  INP.kiriCreateContainer = async () => {
+    const spec = await renderKiriCreateContainerDialog();
+    if (!spec) return;
+    run(api('kiri/container/create', {method: 'POST', body: spec}), 'Creating container');
+  };
+  INP.kiriStartContainer = async b => run(api(`kiri/container/start`, {method: 'POST', body: {id: b.dataset.id}}), 'Starting container');
+  INP.kiriStopContainer = async b => run(api(`kiri/container/stop`, {method: 'POST', body: {id: b.dataset.id}}), 'Stopping container');
+  INP.kiriRemoveContainer = async b => {
+    const r = await ask({title: 'Remove container?', confirm: 'Remove', danger: true, text: 'This will stop and delete the container. Data inside will be lost unless it uses a volume.'});
+    if (r) run(api(`kiri/container/remove`, {method: 'POST', body: {id: b.dataset.id}}), 'Removing container');
+  };
+  INP.kiriContainerLogs = async b => {
+    const dlg = $('#modal'), form = $('#modalForm');
+    form.innerHTML = `
+      <div class="dlg-head"><h3 id="modalTitle">Container Logs</h3></div>
+      <div class="dlg-body"><pre class="mono" id="kiriLogOutput" style="max-height:400px;overflow:auto"></pre></div>
+      <div class="dlg-foot"><button class="btn" value="ok">Close</button></div>`;
+    dlg.showModal();
+    const out = $('#kiriLogOutput');
+    const load = async () => {
+      try { const r = await api(`kiri/container/${b.dataset.id}/logs?tail=200`); out.textContent = r.logs?.join('\n') || 'No logs'; }
+      catch (e) { out.textContent = 'Error: ' + e.message; }
+    };
+    await load();
+    setInterval(load, 3000);
+    form.onsubmit = e => { e.preventDefault(); dlg.close(); };
+  };
+
+  // Image actions
+  INP.kiriPullImage = async () => {
+    const ref = await renderKiriImagePullDialog();
+    if (ref) run(api('kiri/image/pull', {method: 'POST', body: {ref}}), 'Pulling image');
+  };
+  INP.kiriRemoveImage = async b => {
+    const r = await ask({title: 'Remove image?', confirm: 'Remove', danger: true, text: 'This will delete the image from local storage.'});
+    if (r) run(api(`kiri/image/remove`, {method: 'POST', body: {name: b.dataset.id}}), 'Removing image');
+  };
+
+  // Compose import (placeholder)
+  INP.kiriImportCompose = async () => toast('Compose import not yet implemented', true);
 }
 const findMod = id => [...modules.core, ...modules.apps].find(x => x.id === id);
 function libraryCheck(x) {
@@ -7736,6 +7973,7 @@ Object.assign(ACT, {
 });
 INP.rpName = t => { const el = $('#rpNamePrev .mono'); if (el) el.textContent = repeaterName(t.value); };
 registerPage('repeater', renderRepeater, 3000);
+registerPage('kiri', renderKiri, 5000);
 
 
 // ---- IPCam and settings ----------------------------------------------------------------
