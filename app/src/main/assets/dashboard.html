@@ -1182,6 +1182,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
         <a title="All cameras" href="#cameras" data-tab="cameras" data-wall-nav class="hidden"><svg class="i"><use href="#i-eye"/></svg><span class="nav-label">All cameras</span></a>
         <a title="Cluster" href="#cluster" data-tab="cluster"><svg class="i"><use href="#i-cluster"/></svg><span class="nav-label">Cluster</span><span class="count hidden" data-pairdot title="A phone asks to join"></span></a>
         <a title="Desktop & MacroPads" href="#desktop" data-tab="desktop"><svg class="i"><use href="#i-desktop"/></svg><span class="nav-label">Desktop &amp; MacroPads</span></a>
+        <a title="Battery guard" href="#battery" data-tab="battery"><svg class="i"><use href="#i-battery"/></svg><span class="nav-label">Battery guard</span></a>
       </div></div>
       <div class="ng" data-group="intelligence"><div class="nav-group" id="ng-intelligence">Intelligence</div><div class="ng-items" role="group" aria-labelledby="ng-intelligence">
         <a title="AI" href="#ai" data-tab="ai"><svg class="i"><use href="#i-sparkle"/></svg><span class="nav-label">AI</span></a>
@@ -1651,6 +1652,12 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
         <div class="rpgrid"><div class="stack"><div id="rpNet"></div><div id="rpProxy"></div></div><div class="stack"><div id="rpQr"></div><div id="rpClients"></div></div></div>
         <div id="rpHow"></div><div id="rpLimits"></div></div>
     </section>
+
+    <section data-view="battery" class="hidden">
+      <div class="page-head"><div class="grow"><h1 id="bgTitle">Battery guard</h1><div class="sub" id="bgSub">For a phone that stays plugged in: a smart plug switches the charger so the battery stays between two levels instead of sitting at 100%.</div></div></div>
+      <div class="stack"><div id="bgHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
+        <div id="bgPlug"></div><div id="bgHow"></div></div>
+    </section>
   </main>
 
 </div>
@@ -1759,7 +1766,7 @@ async function api(path, {method = 'GET', body, local = false, at} = {}) {
   });
   if (res.status === 401 && path !== 'login') { showLogin(); throw new Error('Log in first'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), {status: res.status});
+  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), {status: res.status, code: data.code, data});
   return data;
 }
 function toast(msg, bad = false) {
@@ -2376,6 +2383,11 @@ function moduleAvatar(id) {
   return `<span class="avatar module-avatar" aria-hidden="true">${icon(MODULE_GLYPHS.get(id) || 'modules')}</span>`;
 }
 const localizedModules = {
+  battery: {
+    en: {name: 'Battery guard', description: 'For a phone that stays plugged in: switches a smart plug so the battery stays between two levels instead of sitting at 100%.', note: 'Checks the battery once a minute and sends one request when the plug has to switch.', open: 'Open', setUp: 'Set up'},
+    'pt-BR': {name: 'Proteção da bateria', description: 'Para um telefone que fica sempre na tomada: liga e desliga uma tomada inteligente para a bateria ficar entre dois níveis, em vez de parada em 100%.', note: 'Verifica a bateria uma vez por minuto e envia uma requisição quando a tomada precisa alternar.', open: 'Abrir', setUp: 'Configurar'},
+    ar: {name: 'حماية البطارية', description: 'لهاتف يبقى موصولًا بالشاحن دائمًا: تشغّل مقبسًا ذكيًا وتطفئه لتبقى البطارية بين مستويين بدل أن تبقى عند 100%.', note: 'تفحص البطارية مرة كل دقيقة وترسل طلبًا واحدًا عندما يجب أن يبدّل المقبس حالته.', open: 'فتح', setUp: 'إعداد'},
+  },
   audiobookshelf: {
     en: {
       description: 'Stream audiobooks and podcasts and sync your listening progress across devices.',
@@ -2782,7 +2794,7 @@ function modCard(x) {
   return `<div class="card mod">
     <div class="mod-head">
       ${moduleAvatar(x.id)}
-      <div class="grow"><div class="title ellipsis">${esc(x.name)}</div>${state}</div>
+      <div class="grow"><div class="title ellipsis"${localized?.name ? ` lang="${locale}"` : ''}>${esc(localized?.name || x.name)}</div>${state}</div>
       ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"></button>` : ''}
     </div>
     <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${locale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
@@ -2796,6 +2808,7 @@ function modCard(x) {
       ${x.id === 'camera' && x.enabled ? `<a class="btn sm" href="#camera">${icon('camera')}Open IPCam</a>` : ''}
       ${x.id === 'ai' && x.enabled ? `<a class="btn sm" href="#ai">${icon('sparkle')}Open AI</a>` : ''}
       ${x.id === 'wol' && x.enabled ? `<a class="btn sm" href="#wol">${icon('power')}Open</a>` : ''}
+      ${x.id === 'battery' ? `<a class="btn sm" lang="${locale}" href="#battery">${icon('battery')}${esc(x.enabled ? localized.open : localized.setUp)}</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
@@ -5924,11 +5937,12 @@ const isOn = b => b.getAttribute('aria-checked') === 'true';
  * A modal form that stays open while [submit] runs, shows a failure inside itself and closes on success
  * (so a 409 from the phone is read in context, with everything typed still there). [submit] may return false to stay open.
  */
-function formDialog({title, body, confirm = 'Save', wide = false, danger = false, setup, submit, extraFoot = ''}) {
+function formDialog({title, body, confirm = 'Save', cancel = 'Cancel', locale = null, wide = false, danger = false, setup, submit, extraFoot = ''}) {
   const dlg = $('#modal'), form = $('#modalForm');
+  if (locale) { form.lang = locale; form.dir = locale === 'ar' ? 'rtl' : 'ltr'; }
   form.innerHTML = `<div class="dlg-head"><h3 id="modalTitle">${esc(title)}</h3></div>
     <div class="dlg-body">${body}<div class="notice bad hidden" role="alert" id="dlgError"></div></div>
-    <div class="dlg-foot"><button class="btn ${danger ? 'danger solid' : 'primary'}" value="ok">${esc(confirm)}</button><button class="btn" type="button" data-act="dlgCancel">Cancel</button>${extraFoot}</div>`;
+    <div class="dlg-foot"><button class="btn ${danger ? 'danger solid' : 'primary'}" value="ok">${esc(confirm)}</button><button class="btn" type="button" data-act="dlgCancel">${esc(cancel)}</button>${extraFoot}</div>`;
   dlg.classList.toggle('wide', wide);
   const err = $('#dlgError', form);
   const showError = m => { err.innerHTML = icon('alert') + '<span></span>'; $('span', err).textContent = m; err.classList.remove('hidden'); err.scrollIntoView({block: 'nearest'}); };
@@ -5940,7 +5954,7 @@ function formDialog({title, body, confirm = 'Save', wide = false, danger = false
     catch (x) { showError(x.message || String(x)); }
     finally { btn.disabled = false; }
   };
-  dlg.onclose = () => { form.onsubmit = null; dlg.classList.remove('wide'); };
+  dlg.onclose = () => { form.onsubmit = null; dlg.classList.remove('wide'); form.removeAttribute('lang'); form.removeAttribute('dir'); };
   dlg.returnValue = ''; dlg.showModal();
   if (setup) setup(form);
   const first = form.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=color]):not([type=file]), textarea, select');
@@ -7886,6 +7900,257 @@ Object.assign(ACT, {
 });
 INP.rpName = t => { const el = $('#rpNamePrev .mono'); if (el) el.textContent = repeaterName(t.value); };
 registerPage('repeater', renderRepeater, 3000);
+
+// ---- Battery guard helpers -------------------------------------------------------------
+// Pure logic and the language catalogue for the Battery guard page (no DOM); the checks mirror
+// BatteryGuardCore.kt. tests/battery-guard.test.cjs runs this section on its own.
+const BG_MIN_GAP = 10;
+const BG_EXAMPLE = {on: 'http://192.168.1.50/relay/0?turn=on', off: 'http://192.168.1.50/relay/0?turn=off'};
+/** Every sentence of the page, per browser language. Keys and {placeholders} match in all three. */
+const batteryGuardCopy = {
+  en: {
+    nav: 'Battery guard', title: 'Battery guard',
+    sub: 'For a phone that stays plugged in: a smart plug switches the charger so the battery stays between two levels instead of sitting at 100%.',
+    stOff: 'Off', stNeedsSetup: 'Needs setup', stCharging: 'Charging', stHolding: 'On battery', stWaiting: 'Switching',
+    headline: 'Keep the battery between {low}% and {high}%', switchLabel: 'Battery guard on',
+    sumNeedsSetup: 'Add the two addresses of your smart plug below to start.',
+    sumCharging: 'Charging, at {level}%. The plug is switched off at {high}%.',
+    sumHolding: 'Running on battery, at {level}%. The plug is switched back on at {low}%.',
+    sumWaitingOff: 'Charging, at {level}%: asking the plug to switch off.',
+    sumWaitingOn: 'On battery, at {level}%: asking the plug to switch on.',
+    sumOff: 'Off. The battery is at {level}%; nothing is switched.',
+    sumOffCharging: 'Off. The battery is at {level}% and charging; nothing is switched.',
+    lastOn: 'Last request: switch on, at {time}. {result}', lastOff: 'Last request: switch off, at {time}. {result}',
+    outAnswered: 'The plug answered HTTP {status}.', outRefused: 'The plug answered HTTP {status}, so it did not switch.',
+    outRedirect: 'The plug answered with a redirect (HTTP {status}), which is not followed. Enter the final address.',
+    outTimeout: 'The plug did not answer in time.', outTls: 'The secure connection to the plug failed.', outUnreachable: 'Couldn’t reach the plug.',
+    plugTitle: 'The smart plug', plugHint: 'The two web addresses that switch the plug your charger is in. The phone sends a {method} request to them.',
+    addrOn: 'Switch on', addrOff: 'Switch off', notSet: 'Not set',
+    addrHidden: 'Only the start of a saved address is shown. The rest can hold a token, so it stays on the phone.',
+    setUp: 'Set up', change: 'Change', remove: 'Remove', testOn: 'Test “on”', testOff: 'Test “off”',
+    howTitle: 'How it works',
+    how1: 'Android can’t stop charging by itself without root, so the charger goes into a smart plug and the phone asks the plug to switch.',
+    how2: 'While the server runs, the phone checks its battery once a minute. Charging and at the upper level: it asks the plug to switch off. On battery and down to the lower level: it asks it to switch on.',
+    how3: 'Any plug with a local web address works. Examples:', howHa: 'two webhook automations, with POST',
+    how4: 'If the plug doesn’t react, the phone asks again every two minutes, for as long as it takes. A plug that stays unreachable while it is off lets the battery run down, so prefer a plug on your own network to one that needs the internet.',
+    how5: 'Redirects are not followed, and nothing but the two addresses you enter is contacted.',
+    toastOn: 'Battery guard on', toastOff: 'Battery guard off', toastSaved: 'Saved', toastRemoved: 'Addresses removed',
+    toastTestOn: 'The plug accepted “on”', toastTestOff: 'The plug accepted “off”',
+    askOffTitle: 'Switch the plug off now?', askOffText: 'The charger loses power and the phone runs on its battery until the plug is switched on again.', askOffConfirm: 'Switch off',
+    removeTitle: 'Remove the plug’s addresses?', removeText: 'Battery guard is turned off and both addresses are deleted from the phone.',
+    cancel: 'Cancel', save: 'Save',
+    dlgTitle: 'Smart plug and levels', fOn: 'Address that switches the plug on', fOff: 'Address that switches the plug off',
+    fKeep: 'Leave empty to keep the saved address ({masked}).',
+    fMethod: 'Request', mGet: 'GET (Shelly, Tasmota)', mPost: 'POST (Home Assistant webhooks)',
+    fLow: 'Start charging at (%)', fHigh: 'Stop charging at (%)', fHint: '30 and 80 suit a phone that is always plugged in.',
+    errLow: 'Start charging between 5% and 90%.', errHigh: 'Stop charging between 20% and 100%.',
+    errGap: 'Leave at least {gap}% between the two levels, so the plug isn’t switched every few minutes.',
+    errMethod: 'The request method must be GET or POST.',
+    errOnUrl: 'The “on” address should be a web address, like {example}', errOffUrl: 'The “off” address should be a web address, like {example}',
+    errAction: 'Test “on” or “off”.', errNoOn: 'Save the “on” address first.', errNoOff: 'Save the “off” address first.',
+    errBusy: 'The plug is still answering an earlier request. Try again in a moment.', errStopped: 'Battery guard isn’t running. Start the server first.',
+  },
+  'pt-BR': {
+    nav: 'Proteção da bateria', title: 'Proteção da bateria',
+    sub: 'Para um telefone que fica sempre na tomada: uma tomada inteligente liga e desliga o carregador para a bateria ficar entre dois níveis, em vez de parada em 100%.',
+    stOff: 'Desligada', stNeedsSetup: 'Falta configurar', stCharging: 'Carregando', stHolding: 'Na bateria', stWaiting: 'Alternando',
+    headline: 'Manter a bateria entre {low}% e {high}%', switchLabel: 'Proteção da bateria ligada',
+    sumNeedsSetup: 'Adicione abaixo os dois endereços da sua tomada inteligente para começar.',
+    sumCharging: 'Carregando, em {level}%. A tomada é desligada em {high}%.',
+    sumHolding: 'Funcionando na bateria, em {level}%. A tomada é religada em {low}%.',
+    sumWaitingOff: 'Carregando, em {level}%: pedindo para a tomada desligar.',
+    sumWaitingOn: 'Na bateria, em {level}%: pedindo para a tomada ligar.',
+    sumOff: 'Desligada. A bateria está em {level}%; nada é alternado.',
+    sumOffCharging: 'Desligada. A bateria está em {level}% e carregando; nada é alternado.',
+    lastOn: 'Último pedido: ligar, às {time}. {result}', lastOff: 'Último pedido: desligar, às {time}. {result}',
+    outAnswered: 'A tomada respondeu HTTP {status}.', outRefused: 'A tomada respondeu HTTP {status}, então não alternou.',
+    outRedirect: 'A tomada respondeu com um redirecionamento (HTTP {status}), que não é seguido. Informe o endereço final.',
+    outTimeout: 'A tomada não respondeu a tempo.', outTls: 'A conexão segura com a tomada falhou.', outUnreachable: 'Não foi possível alcançar a tomada.',
+    plugTitle: 'A tomada inteligente', plugHint: 'Os dois endereços web que ligam e desligam a tomada onde está o carregador. O telefone envia a eles uma requisição {method}.',
+    addrOn: 'Ligar', addrOff: 'Desligar', notSet: 'Não definido',
+    addrHidden: 'Só o início de um endereço salvo é mostrado. O restante pode conter um token, por isso fica no telefone.',
+    setUp: 'Configurar', change: 'Alterar', remove: 'Remover', testOn: 'Testar “ligar”', testOff: 'Testar “desligar”',
+    howTitle: 'Como funciona',
+    how1: 'O Android não consegue parar o carregamento sozinho sem root, então o carregador vai em uma tomada inteligente e o telefone pede para a tomada alternar.',
+    how2: 'Enquanto o servidor está em execução, o telefone verifica a bateria uma vez por minuto. Carregando e no nível superior: pede para a tomada desligar. Na bateria e no nível inferior: pede para ela ligar.',
+    how3: 'Qualquer tomada com um endereço web local funciona. Exemplos:', howHa: 'duas automações por webhook, com POST',
+    how4: 'Se a tomada não reagir, o telefone pede de novo a cada dois minutos, pelo tempo que for preciso. Uma tomada que fica inacessível enquanto está desligada deixa a bateria descarregar, então prefira uma tomada na sua própria rede a uma que dependa da internet.',
+    how5: 'Redirecionamentos não são seguidos, e nada além dos dois endereços informados é contatado.',
+    toastOn: 'Proteção da bateria ligada', toastOff: 'Proteção da bateria desligada', toastSaved: 'Salvo', toastRemoved: 'Endereços removidos',
+    toastTestOn: 'A tomada aceitou “ligar”', toastTestOff: 'A tomada aceitou “desligar”',
+    askOffTitle: 'Desligar a tomada agora?', askOffText: 'O carregador fica sem energia e o telefone funciona na bateria até a tomada ser ligada de novo.', askOffConfirm: 'Desligar',
+    removeTitle: 'Remover os endereços da tomada?', removeText: 'A proteção da bateria é desligada e os dois endereços são apagados do telefone.',
+    cancel: 'Cancelar', save: 'Salvar',
+    dlgTitle: 'Tomada inteligente e níveis', fOn: 'Endereço que liga a tomada', fOff: 'Endereço que desliga a tomada',
+    fKeep: 'Deixe em branco para manter o endereço salvo ({masked}).',
+    fMethod: 'Requisição', mGet: 'GET (Shelly, Tasmota)', mPost: 'POST (webhooks do Home Assistant)',
+    fLow: 'Começar a carregar em (%)', fHigh: 'Parar de carregar em (%)', fHint: '30 e 80 servem bem para um telefone que fica sempre na tomada.',
+    errLow: 'Comece a carregar entre 5% e 90%.', errHigh: 'Pare de carregar entre 20% e 100%.',
+    errGap: 'Deixe pelo menos {gap}% entre os dois níveis, para a tomada não alternar a cada poucos minutos.',
+    errMethod: 'O método da requisição deve ser GET ou POST.',
+    errOnUrl: 'O endereço de “ligar” deve ser um endereço web, como {example}', errOffUrl: 'O endereço de “desligar” deve ser um endereço web, como {example}',
+    errAction: 'Teste “ligar” ou “desligar”.', errNoOn: 'Salve primeiro o endereço de “ligar”.', errNoOff: 'Salve primeiro o endereço de “desligar”.',
+    errBusy: 'A tomada ainda está respondendo a um pedido anterior. Tente de novo em instantes.', errStopped: 'A proteção da bateria não está em execução. Inicie o servidor primeiro.',
+  },
+  ar: {
+    nav: 'حماية البطارية', title: 'حماية البطارية',
+    sub: 'لهاتف يبقى موصولًا بالشاحن دائمًا: مقبس ذكي يشغّل الشاحن ويطفئه لتبقى البطارية بين مستويين بدل أن تبقى عند 100%.',
+    stOff: 'متوقفة', stNeedsSetup: 'تحتاج إلى إعداد', stCharging: 'جارٍ الشحن', stHolding: 'على البطارية', stWaiting: 'جارٍ التبديل',
+    headline: 'إبقاء البطارية بين {low}% و{high}%', switchLabel: 'تشغيل حماية البطارية',
+    sumNeedsSetup: 'أضف عنوانَي المقبس الذكي في الأسفل للبدء.',
+    sumCharging: 'جارٍ الشحن، عند {level}%. يُطفأ المقبس عند {high}%.',
+    sumHolding: 'يعمل على البطارية، عند {level}%. يُعاد تشغيل المقبس عند {low}%.',
+    sumWaitingOff: 'جارٍ الشحن، عند {level}%: يُطلب من المقبس أن ينطفئ.',
+    sumWaitingOn: 'على البطارية، عند {level}%: يُطلب من المقبس أن يعمل.',
+    sumOff: 'متوقفة. البطارية عند {level}%؛ لا يُبدَّل شيء.',
+    sumOffCharging: 'متوقفة. البطارية عند {level}% وتُشحن؛ لا يُبدَّل شيء.',
+    lastOn: 'آخر طلب: تشغيل، الساعة {time}. {result}', lastOff: 'آخر طلب: إطفاء، الساعة {time}. {result}',
+    outAnswered: 'ردّ المقبس بـ HTTP {status}.', outRefused: 'ردّ المقبس بـ HTTP {status}، لذلك لم يبدّل حالته.',
+    outRedirect: 'ردّ المقبس بإعادة توجيه (HTTP {status})، وهي لا تُتّبع. أدخل العنوان النهائي.',
+    outTimeout: 'لم يردّ المقبس في الوقت المحدد.', outTls: 'فشل الاتصال الآمن بالمقبس.', outUnreachable: 'تعذّر الوصول إلى المقبس.',
+    plugTitle: 'المقبس الذكي', plugHint: 'عنوانا الويب اللذان يشغّلان ويطفئان المقبس الموصول به الشاحن. يرسل الهاتف إليهما طلب {method}.',
+    addrOn: 'تشغيل', addrOff: 'إطفاء', notSet: 'غير محدد',
+    addrHidden: 'يظهر أول العنوان المحفوظ فقط. قد يحتوي باقيه على رمز سري، لذلك يبقى على الهاتف.',
+    setUp: 'إعداد', change: 'تغيير', remove: 'إزالة', testOn: 'اختبار «تشغيل»', testOff: 'اختبار «إطفاء»',
+    howTitle: 'كيف تعمل',
+    how1: 'لا يستطيع أندرويد إيقاف الشحن بنفسه دون صلاحيات الروت، لذلك يوصَل الشاحن بمقبس ذكي ويطلب الهاتف من المقبس أن يبدّل حالته.',
+    how2: 'ما دام الخادم يعمل، يفحص الهاتف بطاريته مرة كل دقيقة. إذا كان يُشحن وبلغ المستوى الأعلى طلب من المقبس أن ينطفئ. وإذا كان على البطارية ونزل إلى المستوى الأدنى طلب منه أن يعمل.',
+    how3: 'يصلح أي مقبس له عنوان ويب محلي. أمثلة:', howHa: 'أتمتتان عبر webhook، بطلب POST',
+    how4: 'إذا لم يستجب المقبس، يكرر الهاتف الطلب كل دقيقتين مهما طال الوقت. المقبس الذي يتعذّر الوصول إليه وهو مطفأ يترك البطارية تفرغ، لذلك يُفضَّل مقبس على شبكتك المحلية على مقبس يحتاج إلى الإنترنت.',
+    how5: 'لا تُتّبع إعادات التوجيه، ولا يُتّصل بشيء سوى العنوانين اللذين تدخلهما.',
+    toastOn: 'حماية البطارية تعمل', toastOff: 'حماية البطارية متوقفة', toastSaved: 'تم الحفظ', toastRemoved: 'أُزيل العنوانان',
+    toastTestOn: 'قبِل المقبس طلب «تشغيل»', toastTestOff: 'قبِل المقبس طلب «إطفاء»',
+    askOffTitle: 'إطفاء المقبس الآن؟', askOffText: 'ينقطع التيار عن الشاحن ويعمل الهاتف على بطاريته إلى أن يُعاد تشغيل المقبس.', askOffConfirm: 'إطفاء',
+    removeTitle: 'إزالة عنوانَي المقبس؟', removeText: 'تتوقف حماية البطارية ويُحذف العنوانان من الهاتف.',
+    cancel: 'إلغاء', save: 'حفظ',
+    dlgTitle: 'المقبس الذكي والمستويان', fOn: 'العنوان الذي يشغّل المقبس', fOff: 'العنوان الذي يطفئ المقبس',
+    fKeep: 'اتركه فارغًا للإبقاء على العنوان المحفوظ ({masked}).',
+    fMethod: 'الطلب', mGet: 'GET (Shelly، Tasmota)', mPost: 'POST (webhooks في Home Assistant)',
+    fLow: 'بدء الشحن عند (%)', fHigh: 'إيقاف الشحن عند (%)', fHint: '30 و80 مناسبان لهاتف موصول بالشاحن دائمًا.',
+    errLow: 'اجعل بدء الشحن بين 5% و90%.', errHigh: 'اجعل إيقاف الشحن بين 20% و100%.',
+    errGap: 'اترك {gap}% على الأقل بين المستويين، حتى لا يبدّل المقبس حالته كل بضع دقائق.',
+    errMethod: 'يجب أن يكون نوع الطلب GET أو POST.',
+    errOnUrl: 'يجب أن يكون عنوان «تشغيل» عنوان ويب، مثل {example}', errOffUrl: 'يجب أن يكون عنوان «إطفاء» عنوان ويب، مثل {example}',
+    errAction: 'اختبر «تشغيل» أو «إطفاء».', errNoOn: 'احفظ عنوان «تشغيل» أولًا.', errNoOff: 'احفظ عنوان «إطفاء» أولًا.',
+    errBusy: 'ما زال المقبس يردّ على طلب سابق. حاول مجددًا بعد لحظات.', errStopped: 'حماية البطارية لا تعمل. شغّل الخادم أولًا.',
+  },
+};
+/** Puts {name} values into a catalogue sentence. */
+const bgFill = (text, values = {}) => String(text).replace(/\{(\w+)\}/g, (m, k) => k in values ? String(values[k]) : m);
+/** How each state of GET /api/battery-guard is shown: a badge class and its catalogue key. */
+const BG_STATES = {
+  off: {badge: '', label: 'stOff'}, needs_setup: {badge: 'failed', label: 'stNeedsSetup'}, charging: {badge: 'running', label: 'stCharging'},
+  holding: {badge: 'running', label: 'stHolding'}, waiting: {badge: 'starting', label: 'stWaiting'},
+};
+/** The API's error and result codes (BatteryGuardCore.Invalid, BatteryGuardCore.Outcome) and their catalogue keys. */
+const BG_ERRORS = {low_range: 'errLow', high_range: 'errHigh', gap: 'errGap', method: 'errMethod', on_url: 'errOnUrl', off_url: 'errOffUrl',
+  action: 'errAction', no_on_url: 'errNoOn', no_off_url: 'errNoOff', busy: 'errBusy', stopped: 'errStopped'};
+const BG_OUTCOMES = {answered: 'outAnswered', refused: 'outRefused', redirect: 'outRedirect', timeout: 'outTimeout', tls: 'outTls', unreachable: 'outUnreachable'};
+/** What the guard is doing right now, in one sentence. */
+function bgSummary(s, copy) {
+  const b = s.battery, v = {level: b.level, low: s.low, high: s.high};
+  switch (s.state) {
+    case 'needs_setup': return copy.sumNeedsSetup;
+    case 'charging': return bgFill(copy.sumCharging, v);
+    case 'holding': return bgFill(copy.sumHolding, v);
+    case 'waiting': return bgFill(b.charging ? copy.sumWaitingOff : copy.sumWaitingOn, v);
+    default: return bgFill(b.charging ? copy.sumOffCharging : copy.sumOff, v);
+  }
+}
+/** How the last request went. An unknown code reads as "couldn't reach", never as success. */
+const bgOutcome = (l, copy) => bgFill(copy[BG_OUTCOMES[l.code]] || copy.outUnreachable, {status: l.status});
+/** A failed API call in the page's language; an error without a known code keeps the phone's own text. */
+function bgError(e, copy) {
+  if (BG_OUTCOMES[e.code]) return bgOutcome({code: e.code, status: e.data?.last?.status ?? 0}, copy);
+  const key = BG_ERRORS[e.code];
+  return key ? bgFill(copy[key], {gap: BG_MIN_GAP, example: BG_EXAMPLE[e.code === 'off_url' ? 'off' : 'on']}) : e.message;
+}
+const bgUrlOk = u => typeof u === 'string' && u.length <= 2000 && /^https?:\/\/[^\s\/?#]+\S*$/i.test(u);
+/**
+ * The form's values as a request body. Throws an Error that says what to fix. The page never
+ * has the saved addresses, so an address left empty is left out and the phone keeps its own.
+ */
+function bgBody(v, copy) {
+  const low = Number(v.low), high = Number(v.high), onUrl = String(v.onUrl ?? '').trim(), offUrl = String(v.offUrl ?? '').trim();
+  if (!Number.isInteger(low) || low < 5 || low > 90) throw new Error(copy.errLow);
+  if (!Number.isInteger(high) || high < 20 || high > 100) throw new Error(copy.errHigh);
+  if (high - low < BG_MIN_GAP) throw new Error(bgFill(copy.errGap, {gap: BG_MIN_GAP}));
+  if (onUrl && !bgUrlOk(onUrl)) throw new Error(bgFill(copy.errOnUrl, {example: BG_EXAMPLE.on}));
+  if (offUrl && !bgUrlOk(offUrl)) throw new Error(bgFill(copy.errOffUrl, {example: BG_EXAMPLE.off}));
+  return {low, high, method: v.method === 'POST' ? 'POST' : 'GET', ...(onUrl ? {onUrl} : {}), ...(offUrl ? {offUrl} : {})};
+}
+// ---- End battery guard helpers ---------------------------------------------------------
+
+// ---- Battery guard ---------------------------------------------------------------------
+// Switches a smart plug so a phone that stays on its charger cycles between two levels. Polls while open for the level.
+// The page follows the browser language (batteryGuardCopy); the saved addresses arrive masked and are never shown in full.
+const bg = {s: null};
+const bgLocale = moduleConnectionLocale(), bgCopy = batteryGuardCopy[bgLocale];
+function bgChrome() {
+  const view = $('section[data-view="battery"]'), nav = $('a[data-tab="battery"]');
+  view.lang = nav.lang = bgLocale; view.dir = bgLocale === 'ar' ? 'rtl' : 'ltr';
+  nav.title = bgCopy.nav; $('.nav-label', nav).textContent = bgCopy.nav;
+  $('#bgTitle').textContent = bgCopy.title; $('#bgSub').textContent = bgCopy.sub;
+}
+bgChrome();
+/** Digits stay Western in Arabic, like the levels and addresses beside them. */
+const bgTime = sec => new Intl.DateTimeFormat(bgLocale, {hour: '2-digit', minute: '2-digit', numberingSystem: 'latn'}).format(new Date(sec * 1000));
+async function renderBattery() { bg.s = await api('battery-guard'); drawBattery(); }
+function drawBattery() {
+  const s = bg.s, c = bgCopy, st = BG_STATES[s.state] || BG_STATES.off, l = s.last, set = !!(s.onUrl && s.offUrl);
+  const last = l ? bgFill(l.action === 'off' ? c.lastOff : c.lastOn, {time: bgTime(l.time), result: bgOutcome(l, c)}) : '';
+  setHTML($('#bgHead'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="avatar" style="background:var(--accent-soft);color:var(--accent)">${icon('battery')}</div>
+    <div class="grow" style="flex:1 1 180px"><div class="title" style="font-size:var(--text-lg);font-weight:650">${esc(bgFill(c.headline, {low: s.low, high: s.high}))}</div>
+      <div class="hint">${esc(bgSummary(s, c))}</div></div>
+    <span class="badge ${st.badge}">${esc(c[st.label])}</span>${switchBtn('bgToggle', s.enabled, c.switchLabel)}</div>
+    ${l ? notice(l.ok ? 'info' : 'bad', esc(last)) : ''}</div>`);
+  const addr = (label, url) => `<div class="row" style="gap:12px"><span class="hint" style="flex:0 0 90px">${esc(label)}</span><span class="grow ellipsis" style="min-width:0">${url ? `<bdi class="mono" dir="ltr">${esc(url)}</bdi>` : `<span class="hint">${esc(c.notSet)}</span>`}</span></div>`;
+  setHTML($('#bgPlug'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="grow" style="flex:1 1 180px"><h3 style="margin:0 0 2px">${esc(c.plugTitle)}</h3>
+      <div class="hint">${esc(bgFill(c.plugHint, {method: s.method}))}</div></div>
+      <button class="btn" data-act="bgEdit">${icon('edit')}${esc(set ? c.change : c.setUp)}</button></div>
+    ${addr(c.addrOn, s.onUrl)}${addr(c.addrOff, s.offUrl)}
+    ${s.onUrl || s.offUrl ? `<div class="hint">${esc(c.addrHidden)}</div>` : ''}
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="bgTest" data-v="on" ${s.onUrl ? '' : 'disabled'}>${icon('power')}${esc(c.testOn)}</button>
+      <button class="btn sm" data-act="bgTest" data-v="off" ${s.offUrl ? '' : 'disabled'}>${icon('power')}${esc(c.testOff)}</button>
+      ${s.onUrl || s.offUrl ? `<button class="btn ghost sm" data-act="bgRemove">${icon('trash')}${esc(c.remove)}</button>` : ''}</div></div>`);
+  const example = (name, on, off) => `<li>${esc(name)}: <bdi class="mono" dir="ltr">${esc(on)}</bdi>${off ? ` · <bdi class="mono" dir="ltr">${esc(off)}</bdi>` : ''}</li>`;
+  setHTML($('#bgHow'), `<div class="card pad"><h3 style="margin:0 0 6px">${esc(c.howTitle)}</h3>${mailBullets([esc(c.how1), esc(c.how2),
+    `${esc(c.how3)}<ul class="plainlist">${example('Shelly', 'http://<plug>/relay/0?turn=on', 'turn=off')}${example('Tasmota', 'http://<plug>/cm?cmnd=Power%20On', 'Power%20Off')}<li>Home Assistant: ${esc(c.howHa)}</li></ul>`,
+    esc(c.how4), esc(c.how5)])}</div>`);
+}
+async function bgPost(body, done) {
+  try { bg.s = await api('battery-guard', {method: 'POST', body}); if (done) toast(done); } catch (e) { toast(bgError(e, bgCopy), true); }
+  refresh();
+}
+Object.assign(ACT, {
+  bgToggle(b) { const on = !isOn(b); setSwitch(b, on); bgPost({enabled: on}, on ? bgCopy.toastOn : bgCopy.toastOff); },
+  async bgTest(b) {
+    const action = b.dataset.v === 'off' ? 'off' : 'on', c = bgCopy;
+    if (action === 'off' && !(await ask({title: c.askOffTitle, text: c.askOffText, confirm: c.askOffConfirm, cancel: c.cancel, locale: bgLocale}))) return;
+    try { bg.s = await api('battery-guard/test', {method: 'POST', body: {action}}); toast(action === 'off' ? c.toastTestOff : c.toastTestOn); } catch (e) { toast(bgError(e, c), true); }
+    refresh();
+  },
+  async bgRemove() {
+    const c = bgCopy;
+    if (!(await ask({title: c.removeTitle, text: c.removeText, confirm: c.remove, cancel: c.cancel, locale: bgLocale, danger: true}))) return;
+    bgPost({enabled: false, onUrl: '', offUrl: ''}, c.toastRemoved);
+  },
+  bgEdit() {
+    const s = bg.s, c = bgCopy;
+    const address = (name, label, saved, example) => `<label class="field">${esc(label)}<input name="${name}" value="" class="mono" dir="ltr" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="${esc(example)}">${saved ? `<span class="hint">${esc(bgFill(c.fKeep, {masked: '⁨' + saved + '⁩'}))}</span>` : ''}</label>`;
+    formDialog({title: c.dlgTitle, confirm: c.save, cancel: c.cancel, locale: bgLocale,
+      body: `${address('onUrl', c.fOn, s.onUrl, BG_EXAMPLE.on)}${address('offUrl', c.fOff, s.offUrl, BG_EXAMPLE.off)}
+        <label class="field">${esc(c.fMethod)}<select name="method"><option value="GET" ${s.method === 'GET' ? 'selected' : ''}>${esc(c.mGet)}</option><option value="POST" ${s.method === 'POST' ? 'selected' : ''}>${esc(c.mPost)}</option></select></label>
+        <label class="field">${esc(c.fLow)}<input name="low" type="number" min="5" max="90" step="1" required value="${s.low}"></label>
+        <label class="field">${esc(c.fHigh)}<input name="high" type="number" min="20" max="100" step="1" required value="${s.high}"><span class="hint">${esc(c.fHint)}</span></label>`,
+      submit: async form => {
+        try { bg.s = await api('battery-guard', {method: 'POST', body: bgBody(Object.fromEntries(new FormData(form)), c)}); }
+        catch (e) { throw new Error(bgError(e, c)); }
+        toast(c.toastSaved); refresh();
+      }});
+  },
+});
+registerPage('battery', renderBattery, 5000);
 
 
 // ---- IPCam and settings ----------------------------------------------------------------
