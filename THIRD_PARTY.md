@@ -51,3 +51,4 @@ user installs the corresponding app, and remain under their own licenses:
 - Alpine Linux and its packages (Jellyfin, qBittorrent, Valkey, Python, …): https://alpinelinux.org
 - Home Assistant and its Python dependencies: https://www.home-assistant.io
 - Immich server and database container images: https://immich.app
+- n8n container image (Sustainable Use License / enterprise terms): https://n8n.io

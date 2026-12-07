@@ -170,12 +170,13 @@
     <string name="lock_use_pin">Use PIN</string>
 
     <string name="settings_language">Language</string>
-    <string name="settings_language_body">Language for the phone app. English is selected by default; Português (Brasil) and العربية are available in Settings. The dashboard and help pages are still in English.</string>
+    <string name="settings_language_body">Language for the main phone app screens. English is selected by default; Português (Brasil), العربية and 繁體中文（台灣） are also available. The dashboard and help pages are still in English, and some phone screens are not translated yet.</string>
     <string name="settings_language_follows">System default follows the phone (%1$s).</string>
     <string name="settings_language_system">System default</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
     <string name="settings_language_arabic">العربية</string>
+    <string name="settings_language_chinese">繁體中文（台灣）</string>
     <string name="settings_display">Display</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_body">OLED black saves power and is gentlest on OLED screens</string>
@@ -388,6 +389,8 @@
     <string name="apps_connection_details">Port %1$d\nUsername %2$s\nDefault password %3$s</string>
     <string name="apps_filex_description">Share files with links and file requests, manage accounts with per-folder access, and use WebDAV.</string>
     <string name="apps_filex_resource_note">Indexing and thumbnail generation increase CPU use after large uploads.</string>
+    <string name="apps_n8n_description">Visual workflow automation platform. Connect apps, webhooks, APIs and schedules with a drag-and-drop editor. Open with the initial login under Connection details and change that password after first sign-in.</string>
+    <string name="apps_n8n_resource_note">About 400 MB idle; rises while running workflows and code nodes.</string>
     <string name="settings_repeater_unsupported">This phone does not support the Wi-Fi Direct feature the repeater needs</string>
     <string name="settings_repeater_error">Could not create the Wi-Fi network. See the service log for details.</string>
 </resources>

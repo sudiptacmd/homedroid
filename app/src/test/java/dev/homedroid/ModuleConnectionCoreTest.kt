@@ -35,4 +35,24 @@ class ModuleConnectionCoreTest {
         Files.createSymbolicLink(path.toPath(), outside.toPath())
         assertNull(ModuleConnection("homedroid", "/password").password(root))
     }
+
+    @Test fun readsDataDirPasswordsAndRejectsEscapes() {
+        val alpine = tmp.newFolder("alpine")
+        val appData = tmp.newFolder("appdata")
+        val outside = tmp.newFile("outside-data").apply { writeText("secret") }
+        val connection = ModuleConnection("admin@homedroid.local", "@data/n8n/.homedroid-password")
+
+        assertNull(connection.password(alpine))
+        assertNull(connection.password(alpine, appData))
+
+        val n8nDir = appData.resolve("n8n").apply { mkdirs() }
+        val pwFile = n8nDir.resolve(".homedroid-password")
+        pwFile.writeText("Hd1Abcdef123456\n")
+        assertEquals("Hd1Abcdef123456", connection.password(alpine, appData))
+
+        assertNull(ModuleConnection("admin@homedroid.local", "@data/../outside-data").password(alpine, appData))
+        val link = n8nDir.resolve("link")
+        Files.createSymbolicLink(link.toPath(), outside.toPath())
+        assertNull(ModuleConnection("admin@homedroid.local", "@data/n8n/link").password(alpine, appData))
+    }
 }

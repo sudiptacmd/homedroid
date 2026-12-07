@@ -13,8 +13,12 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import java.io.File
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Foreground service that owns the [Supervisor]. It holds a partial wakelock and a Wi-Fi lock
@@ -478,13 +482,70 @@ class ServerService : Service() {
             if (Oci.isUpToDate(dir, ref)) {
                 Jobs.line("$ref already up to date")
             } else {
-                Oci(arch).pull(ref, dir, Jobs::line)
+                Oci(arch, zstd = { input -> alpineZstdStream(alpine, input) }).pull(ref, dir, Jobs::line)
             }
             alpine.prepareRootfs(dir)
         }
         val rc = alpine.run(app.install, Jobs::line)
         if (rc == 0) apps.markInstalled(app, true)
         return if (rc == 0) null else "install script exited with $rc"
+    }
+
+    /** Streams a zstd-compressed layer through Alpine's `zstd -dc` without closing [input]. */
+    private fun alpineZstdStream(alpine: Alpine, input: InputStream): InputStream {
+        if (!File(alpine.root, "usr/bin/zstd").exists()) {
+            val rc = alpine.run("apk add --no-cache zstd", Jobs::line)
+            if (rc != 0) throw IOException("apk add zstd exited with $rc")
+        }
+        val pb = ProcessBuilder(alpine.command(listOf("/usr/bin/zstd", "-dc")))
+            .directory(alpine.root)
+        pb.environment().putAll(alpine.processEnv())
+        val process = pb.start()
+        val pumpError = AtomicReference<IOException?>(null)
+        val pump = Thread({
+            try {
+                val buf = ByteArray(1 shl 16)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    process.outputStream.write(buf, 0, n)
+                }
+            } catch (e: IOException) {
+                pumpError.set(e)
+            } finally {
+                runCatching { process.outputStream.close() }
+            }
+        }, "oci-zstd-in").apply { isDaemon = true; start() }
+        val stderr = StringBuilder()
+        val errReader = Thread({
+            runCatching {
+                val buf = ByteArray(1024)
+                while (true) {
+                    val n = process.errorStream.read(buf)
+                    if (n < 0) break
+                    if (stderr.length < 8192) stderr.append(String(buf, 0, n, Charsets.UTF_8))
+                }
+            }
+        }, "oci-zstd-err").apply { isDaemon = true; start() }
+        return object : FilterInputStream(process.inputStream) {
+            private var closed = false
+            override fun close() {
+                if (closed) return
+                closed = true
+                // Drain trailing tar padding so zstd exits cleanly rather than hitting SIGPIPE.
+                val discard = ByteArray(1 shl 14)
+                runCatching { while (`in`.read(discard) >= 0) Unit }
+                runCatching { super.close() }
+                pump.join()
+                errReader.join()
+                val rc = process.waitFor()
+                if (rc != 0) {
+                    val detail = stderr.toString().trim()
+                    throw IOException(if (detail.isEmpty()) "zstd exited with $rc" else "zstd exited with $rc: $detail")
+                }
+                pumpError.get()?.let { throw it }
+            }
+        }
     }
 
     private fun restartNow() = worker.submit { shutdown(); launch() }.get()

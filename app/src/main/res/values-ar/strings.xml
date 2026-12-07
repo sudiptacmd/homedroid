@@ -179,12 +179,13 @@
     <string name="lock_use_pin">استخدام رمز PIN</string>
 
     <string name="settings_language">اللغة</string>
-    <string name="settings_language_body">لغة تطبيق الهاتف. الإنجليزية هي الافتراضية، ويمكن اختيار Português (Brasil) أو العربية من الإعدادات. لوحة التحكم على الويب وصفحات المساعدة ما زالت بالإنجليزية.</string>
+    <string name="settings_language_body">لغة الشاشات الرئيسية في تطبيق الهاتف. الإنجليزية هي الافتراضية، ويمكن أيضًا اختيار Português (Brasil) أو العربية أو 繁體中文（台灣）. لوحة التحكم على الويب وصفحات المساعدة ما زالت بالإنجليزية، ولم تُترجم بعض شاشات الهاتف بعد.</string>
     <string name="settings_language_follows">«الافتراضي للنظام» يتبع لغة الهاتف (%1$s).</string>
     <string name="settings_language_system">الافتراضي للنظام</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
     <string name="settings_language_arabic">العربية</string>
+    <string name="settings_language_chinese">繁體中文（台灣）</string>
     <string name="settings_display">العرض</string>
     <string name="settings_theme">المظهر</string>
     <string name="settings_theme_body">الأسود الكامل (OLED) يوفّر الطاقة وهو الألطف على شاشات OLED</string>
@@ -403,4 +404,6 @@
     <string name="minecraft_version_confirm_action">تبديل الإصدار</string>
     <string name="apps_filex_description">شارك الملفات عبر الروابط والطلبات، وأدر الحسابات بصلاحيات لكل مجلد، واستخدم WebDAV.</string>
     <string name="apps_filex_resource_note">تزداد حمولة المعالج أثناء الفهرسة وإنشاء الصور المصغّرة بعد رفع ملفات كبيرة.</string>
+    <string name="apps_n8n_description">منصة بصرية لأتمتة سير العمل. اربط التطبيقات والـ webhooks وواجهات API والجداول الزمنية عبر محرر السحب والإفلات. سجّل الدخول أول مرة بالبيانات الظاهرة في بيانات الاتصال وغيّر كلمة المرور بعدها.</string>
+    <string name="apps_n8n_resource_note">نحو 400 MB في وضع الخمول؛ ويرتفع أثناء تشغيل التدفقات وعُقد البرمجة.</string>
 </resources>

@@ -161,12 +161,13 @@
     <string name="lock_use_pin">Usar PIN</string>
 
     <string name="settings_language">Idioma</string>
-    <string name="settings_language_body">Idioma do app no celular. Inglês é o padrão; Português (Brasil) e العربية estão disponíveis em Configurações. O painel da web e as páginas de ajuda ainda estão em inglês.</string>
+    <string name="settings_language_body">Idioma das principais telas do app no celular. Inglês é o padrão; Português (Brasil), العربية e 繁體中文（台灣） também estão disponíveis. O painel da web e as páginas de ajuda continuam em inglês, e algumas telas do celular ainda não foram traduzidas.</string>
     <string name="settings_language_follows">O padrão do sistema segue o celular (%1$s).</string>
     <string name="settings_language_system">Padrão do sistema</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
     <string name="settings_language_arabic">العربية</string>
+    <string name="settings_language_chinese">繁體中文（台灣）</string>
     <string name="settings_display">Tela</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_body">Preto OLED economiza energia e é mais suave em telas OLED</string>
@@ -379,6 +380,8 @@
     <string name="apps_connection_details">Porta %1$d\nUsuário %2$s\nSenha padrão %3$s</string>
     <string name="apps_filex_description">Compartilhe arquivos por links e solicitações, gerencie contas com acesso por pasta e use WebDAV.</string>
     <string name="apps_filex_resource_note">A indexação e a criação de miniaturas aumentam o uso da CPU após envios grandes.</string>
+    <string name="apps_n8n_description">Plataforma visual de automação de fluxos. Conecte apps, webhooks, APIs e agendamentos em um editor visual. Entre com o login inicial em Dados de conexão e troque a senha após o primeiro acesso.</string>
+    <string name="apps_n8n_resource_note">Cerca de 400 MB ocioso; sobe ao executar fluxos e nós de código.</string>
     <string name="settings_repeater_unsupported">Este celular não oferece o Wi-Fi Direct necessário para o repetidor</string>
     <string name="settings_repeater_error">Não foi possível criar a rede Wi-Fi. Consulte o log do serviço para ver os detalhes.</string>
 </resources>
