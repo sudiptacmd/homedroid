@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(17, catalog.size)
+        assertEquals(18, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -117,6 +117,22 @@ class AppsTest {
         assertEquals(listOf("vaultwarden", "vaultwarden-web-vault"), vw.update.packages)
         assertNotNull(vw.noticePattern!!.find("[2026-12-02][start][INFO] Rocket has launched from http://127.0.0.1:8000"))
         assertFalse(vw.run.any { ".admin-token" in it })
+
+        val n8n = byId.getValue("n8n")
+        assertEquals(5678, n8n.port)
+        assertTrue(n8n.openable)
+        assertEquals(listOf("arm64", "amd64"), n8n.arches)
+        assertEquals("n8nio/n8n:3.4.5", n8n.images["server"])
+        assertEquals("oci", n8n.update.kind)
+        assertEquals("admin@homedroid.local", n8n.connection?.username)
+        assertEquals("@data/n8n/.homedroid-password", n8n.connection?.passwordPath)
+        assertNull(n8n.noticePattern)
+        val n8nSvc = n8n.services.single { it.name == "server" }
+        assertEquals("false", n8nSvc.env["N8N_DIAGNOSTICS_ENABLED"])
+        assertEquals("false", n8nSvc.env["N8N_SECURE_COOKIE"])
+        assertEquals("0.0.0.0", n8nSvc.env["N8N_LISTEN_ADDRESS"])
+        assertEquals("{{secret}}", n8nSvc.env["N8N_ENCRYPTION_KEY"])
+        assertEquals(listOf("@data/n8n" to "/home/node/.n8n"), n8nSvc.binds)
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {

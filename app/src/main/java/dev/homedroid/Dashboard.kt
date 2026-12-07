@@ -553,7 +553,8 @@ class Dashboard(private val ctx: Context) {
         val app = apps.catalog.firstOrNull { it.id == id && it.connection != null && apps.isInstalled(it) }
             ?: return Response.error(404, "No module connection details")
         val connection = checkNotNull(app.connection)
-        val password = connection.password(alpine.root) ?: return Response.error(404, "Default credentials are unavailable")
+        val password = connection.password(alpine.root, apps.dataDir(app))
+            ?: return Response.error(404, "Default credentials are unavailable")
         return Response.json(JSONObject().put("port", app.port).put("username", connection.username).put("password", password),
             headers = mapOf("Cache-Control" to "no-store"))
     }

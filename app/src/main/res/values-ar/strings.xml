@@ -430,4 +430,6 @@
     <string name="apps_setup_login_err_unsupported">لا يدعم %1$s إعداد تسجيل الدخول من هنا</string>
     <string name="apps_setup_login_ready">تم حفظ تسجيل دخول %1$s — متاح الآن على شبكتك</string>
     <string name="apps_setup_login_restarting">تم حفظ تسجيل دخول %1$s؛ جاري إكمال التشغيل على الشبكة</string>
+    <string name="apps_n8n_description">منصة بصرية لأتمتة سير العمل. اربط التطبيقات والـ webhooks وواجهات API والجداول الزمنية عبر محرر السحب والإفلات. سجّل الدخول أول مرة بالبيانات الظاهرة في بيانات الاتصال وغيّر كلمة المرور بعدها.</string>
+    <string name="apps_n8n_resource_note">نحو 400 MB في وضع الخمول؛ ويرتفع أثناء تشغيل التدفقات وعُقد البرمجة.</string>
 </resources>
