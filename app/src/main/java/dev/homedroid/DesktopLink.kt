@@ -115,8 +115,11 @@ class DesktopLink private constructor(private val ctx: Context) {
         }
     }
     @Synchronized private fun events(id: String): Response {
-        if (streams.containsKey(id)) return Response.error(409, "This computer already has an events stream")
         if (!paired(id)) return Response.error(401, "Pair again")
+        // A restarted computer may leave a half-open stream behind (a firewall in stealth mode
+        // drops the reset, so it lingers for minutes). The token proves it is the same
+        // computer, so the newer stream wins; the old loop ends at its next poll.
+        streams[id]?.active = false
         val stream = Stream(); streams[id] = stream
         fun valid() = stream.active && paired(id)
         return Response(200, byteArrayOf(), "application/x-ndjson", chunked = true, streamAuthorized = ::valid,
@@ -132,8 +135,7 @@ class DesktopLink private constructor(private val ctx: Context) {
             }, onClose = {
                 synchronized(this) {
                     stream.active = false
-                    if (streams[id] === stream) streams.remove(id)
-                    acknowledgements.disconnect(id)
+                    if (streams[id] === stream) { streams.remove(id); acknowledgements.disconnect(id) }
                     runCatching { save() }.onFailure { Jobs.line("Could not save desktop last-seen time: ${it.message}") }
                 }
             })

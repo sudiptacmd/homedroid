@@ -42,7 +42,8 @@ can mean some computers already performed the action.
 The starter profile includes media keys, volume, microphone mute, screenshot, lock,
 browser, copy/paste and undo/redo. Shortcuts vary by operating system and application:
 for example, microphone mute is initially Ctrl+Shift+M and lock is Meta+L. Edit these
-for your computer. The Home Assistant webhook example is **disabled** until you
+for your computer. On a Mac, Homedroid Desktop translates PC shortcuts (Ctrl+C becomes
+Cmd+C, Meta+L locks the screen), so the same deck works on Windows, Linux and macOS. The Home Assistant webhook example is **disabled** until you
 replace its URL and explicitly enable the button.
 
 - **Long-press a key** to open the editor. Choose a label, one of the built-in line
