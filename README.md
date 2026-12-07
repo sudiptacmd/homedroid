@@ -13,6 +13,8 @@
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
+**[English](README.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md)**
+
 **[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 1.0.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.0.0) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 That phone in your drawer still has a CPU, a camera, Wi-Fi and storage. It can do more than
@@ -158,6 +160,7 @@ use a trusted network or an encrypted tunnel.
 | SSH & SFTP | Public-key login, file transfer and SSH port forwarding | 8022, configurable |
 | Caddy | Serves `~/www` and hosted sites | 8080 |
 | Jellyfin | Media library with phone hardware encoding through MediaCodec | 8096 |
+| Audiobookshelf | Audiobook and podcast libraries with listening progress across devices | 13378 |
 | Immich | Photo/video backup; machine learning disabled | 2283 |
 | qBittorrent | Downloads into Jellyfin’s shared Media folder | 8081 |
 | aria2 | Lightweight torrent client for the same folder, driven by Radarr/Sonarr over RPC | 6800 |
@@ -179,6 +182,7 @@ use a trusted network or an encrypted tunnel.
 | Vaultwarden | Self-hosted Bitwarden password manager ([guide](docs/guides/vaultwarden.md)) | 8000 |
 | filex | File sharing with links, file requests and accounts; WebDAV at `/dav/Files/` | 5212 |
 | Minecraft (Paper) | Minecraft Java Edition server on 64-bit phones | TCP 25565 |
+| n8n | Visual workflow automation with webhooks, schedules and API integrations | 5678 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -205,6 +209,7 @@ each module card, and the phone app on each app.
 | Wi-Fi repeater | 10–30 MB | medium | Grows with the traffic of the devices on its network. |
 | Network tools | about 5 MB | low | Scans and speed tests run only when you start them. |
 | Jellyfin | 200–450 MB | high | Light when your devices play files as they are. Converting video decodes it in software and can use every core. |
+| Audiobookshelf | 115–125 MB | low | Direct playback uses little CPU. Scans and audio conversion can use more. |
 | qBittorrent | 40–150 MB | medium | Grows with the number of active torrents. Checking a finished download is busy for a moment. |
 | aria2 | 10–30 MB | low | Grows with the number of active torrents; no web page of its own to keep in memory. |
 | Prowlarr | 150–200 MB | low | Busy for a few seconds during each search. |
@@ -221,6 +226,7 @@ each module card, and the phone app on each app.
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |
 | filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
 | Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings. |
+| n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -239,12 +245,14 @@ The phone app follows your wallpaper colours on Android 12+, or uses light, dark
 black themes. An idle Overview can become a dim, drifting clock. App lock protects the phone
 interface with a PIN or biometrics.
 
-**Languages.** The phone app starts in English. Its Overview, Settings and app-lock screens are
-also available in Brazilian Portuguese and Arabic. Arabic uses a right-to-left layout. Choose
-**Settings → Language** to switch languages or follow the phone. English is the source catalogue
-and fallback. Direct Share, module search and module connection details follow the browser language
-in English, Brazilian Portuguese and Arabic. Most of the dashboard, app library, widget content
-and in-app help remain in English.
+**Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
+screens are also available in Brazilian Portuguese, Arabic and Traditional Chinese (Taiwan).
+Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
+the phone. English is the source catalogue and fallback. Direct Share, module search and selected
+module dialogs follow the browser language in English, Brazilian Portuguese and Arabic. Most of
+the dashboard, app library, widget content and in-app help remain in English. The website has
+English and Brazilian Portuguese routes; the [Traditional Chinese README](README.zh-TW.md) covers
+the shipped phone-app translation and its current limits.
 The website homepage, FAQ, and community gallery are available in English and
 Brazilian Portuguese through the language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
@@ -388,6 +396,14 @@ Java Edition client. Worlds and `server.properties` stay intact across version c
 player limit, online authentication and server name are settings on the module card; the default
 Java heap is 1 GB.
 
+## Workflow automation (n8n)
+
+Install **n8n** on a 64-bit phone to build visual workflows connecting webhooks, APIs and schedules.
+Homedroid seeds the owner account before opening port 5678: get the initial login (`admin@homedroid.local`
+and the generated password) from **Connection details** on the n8n card (or **Manage** in the phone
+app) and change it under **Settings → Personal** after signing in. Use n8n on a trusted network,
+or expose it over HTTPS via **Domains** or a tunnel for public webhooks and OAuth callbacks.
+
 ## Jellyfin, Immich and home automation
 
 Jellyfin and qBittorrent share the Media folder. Completed downloads appear in Jellyfin’s
@@ -396,6 +412,17 @@ Downloads library. Add **Prowlarr, Radarr, Sonarr and Jellyseerr** and the phone
 or Shows library in Jellyfin. Homedroid connects the apps to each other and to qBittorrent and
 Jellyfin for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
 that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
+
+For audiobooks and podcasts, install **Audiobookshelf** from Modules on a 64-bit device. Port
+**13378** stays closed—and custom domains stay gated—until you create the initial administrator
+account using **Set up login** on the Audiobookshelf card in the Homedroid dashboard or phone app,
+after which Audiobookshelf opens on port **13378** on your network. In the Homedroid dashboard,
+open **Files → Audiobook library** and upload your books to `Audiobooks`, with one folder per
+book. In Audiobookshelf, create an audiobook library pointing at `/media/Audiobooks` and a podcast
+library pointing at `/media/Podcasts` if you need one. Add or import podcast feeds from the
+Audiobookshelf dashboard. Account settings, listening progress and metadata stay with the module
+across restarts and updates. See the
+[Audiobookshelf documentation](https://www.audiobookshelf.org/docs/) for library setup and mobile clients.
 
 **Hardware transcoding is encode-side:** H.264 and HEVC use the phone’s
 MediaCodec encoder where supported. Decoding, scaling, subtitle burn-in and HDR tone mapping

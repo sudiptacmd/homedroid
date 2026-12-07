@@ -44,6 +44,71 @@
     }
   },
   {
+    "id": "audiobookshelf",
+    "name": "Audiobookshelf",
+    "description": "Stream audiobooks and podcasts and sync your listening progress across devices.",
+    "port": 13378,
+    "size": "≈ 430 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/advplyr/audiobookshelf:2.38.0"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p \"${MEDIA_PATH:-/media}/Audiobooks\" \"${MEDIA_PATH:-/media}/Podcasts\"\nif ! node --no-warnings \"${HOMEDROID_HELPERS:-/usr/local/lib/homedroid}/audiobookshelf-bootstrap.cjs\" check; then\n  node --no-warnings \"${HOMEDROID_HELPERS:-/usr/local/lib/homedroid}/audiobookshelf-bootstrap.cjs\" bootstrap\n  node --no-warnings \"${HOMEDROID_HELPERS:-/usr/local/lib/homedroid}/audiobookshelf-bootstrap.cjs\" check\nfi\nunset HOST\nexec node \"${ABS_SERVER_ENTRY:-dist-server/index.js}\""
+        ],
+        "env": {
+          "PORT": "13378"
+        },
+        "binds": [
+          [
+            "@data/config",
+            "/config"
+          ],
+          [
+            "@data/metadata",
+            "/metadata"
+          ],
+          [
+            "@storage",
+            "/media"
+          ],
+          [
+            "@helpers",
+            "/usr/local/lib/homedroid"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/media",
+      "label": "Audiobook library"
+    },
+    "notice": {
+      "pattern": "^Homedroid audiobookshelf: (.+)$",
+      "text": "$1"
+    },
+    "authSetup": {
+      "kind": "audiobookshelf",
+      "dataDir": "config"
+    },
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
     "id": "qbittorrent",
     "name": "qBittorrent",
     "description": "Torrent client. Downloads go to the media library's Downloads folder, in order (stream while downloading), and keep seeding. Add from SSH: torrent 'magnet:?…'",
@@ -615,6 +680,68 @@
     "connection": {
       "username": "admin",
       "passwordFile": "/var/lib/filex/.homedroid-password"
+    }
+  },
+  {
+    "id": "n8n",
+    "name": "n8n",
+    "description": "Visual workflow automation platform. Connect apps, webhooks, APIs and schedules with a drag-and-drop editor. Open with the initial login under Connection details and change that password after first sign-in.",
+    "port": 5678,
+    "size": "≈ 1.5 GB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "n8nio/n8n:3.4.5"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p /home/node/.n8n && chmod 700 /home/node/.n8n\n# The owner seed below relies on n8n internals (node:sqlite, the user table and roleSlug, bcryptjs):\n# re-check it on a fresh install whenever the pinned n8n image is bumped.\nif [ ! -f /home/node/.n8n/.homedroid-owner-seeded ]; then\n  /usr/local/bin/node -e '\nconst fs = require(\"node:fs\");\nconst crypto = require(\"node:crypto\");\nconst pwPath = \"/home/node/.n8n/.homedroid-password\";\nif (!fs.existsSync(pwPath) || fs.statSync(pwPath).size === 0) {\n  const pw = \"Hd1\" + crypto.randomBytes(12).toString(\"hex\");\n  fs.writeFileSync(pwPath + \".new\", pw + \"\\n\", { mode: 0o600 });\n  fs.renameSync(pwPath + \".new\", pwPath);\n}\n'\n  /usr/local/bin/node /usr/local/lib/node_modules/n8n/bin/n8n list:workflow >/dev/null\n  /usr/local/bin/node -e '\nconst fs = require(\"node:fs\");\nconst { createRequire } = require(\"node:module\");\nconst { DatabaseSync } = require(\"node:sqlite\");\nconst req = createRequire(\"/usr/local/lib/node_modules/n8n/package.json\");\nconst bcrypt = req(\"bcryptjs\");\nconst pw = fs.readFileSync(\"/home/node/.n8n/.homedroid-password\", \"utf8\").trim();\nif (!pw) throw new Error(\"missing password\");\nconst db = new DatabaseSync(\"/home/node/.n8n/database.sqlite\");\ndb.exec(\"BEGIN IMMEDIATE\");\ntry {\n  const owner = db.prepare(\"SELECT id, email, password FROM \\\"user\\\" WHERE roleSlug = ? LIMIT 1\").get(\"global:owner\");\n  if (!owner) throw new Error(\"global:owner row not found\");\n  if (!owner.email && !owner.password) {\n    const hash = bcrypt.hashSync(pw, 10);\n    const today = new Date().toISOString().slice(0, 10);\n    db.prepare(\"UPDATE \\\"user\\\" SET email = ?, firstName = ?, lastName = ?, password = ?, lastActiveAt = ? WHERE id = ?\")\n      .run(\"admin@homedroid.local\", \"Admin\", \"Homedroid\", hash, today, owner.id);\n    db.prepare(\"INSERT INTO \\\"settings\\\" (key, value, loadOnStartup) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET value = excluded.value, loadOnStartup = 1\")\n      .run(\"userManagement.isInstanceOwnerSetUp\", \"true\");\n  }\n  db.exec(\"COMMIT\");\n} catch (err) {\n  db.exec(\"ROLLBACK\");\n  throw err;\n} finally {\n  db.close();\n}\nfs.writeFileSync(\"/home/node/.n8n/.homedroid-owner-seeded.new\", \"1\\n\", { mode: 0o600 });\nfs.renameSync(\"/home/node/.n8n/.homedroid-owner-seeded.new\", \"/home/node/.n8n/.homedroid-owner-seeded\");\n'\nfi\nexec /usr/local/bin/node /usr/local/lib/node_modules/n8n/bin/n8n start"
+        ],
+        "env": {
+          "HOME": "/home/node",
+          "N8N_USER_FOLDER": "/home/node",
+          "N8N_LISTEN_ADDRESS": "0.0.0.0",
+          "N8N_PORT": "5678",
+          "N8N_SECURE_COOKIE": "false",
+          "N8N_ENCRYPTION_KEY": "{{secret}}",
+          "N8N_DIAGNOSTICS_ENABLED": "false",
+          "N8N_VERSION_NOTIFICATIONS_ENABLED": "false",
+          "N8N_HIRING_BANNER_ENABLED": "false",
+          "N8N_PERSONALIZATION_ENABLED": "false",
+          "N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS": "false",
+          "DB_SQLITE_POOL_SIZE": "2",
+          "EXECUTIONS_DATA_PRUNE": "true",
+          "EXECUTIONS_DATA_MAX_AGE": "168",
+          "NODE_OPTIONS": "--max-old-space-size=512",
+          "N8N_RUNNERS_MAX_OLD_SPACE_SIZE": "192",
+          "N8N_RUNNERS_GRANT_TOKEN_TTL": "60",
+          "N8N_RUNNERS_TASK_ACCEPT_TIMEOUT": "10"
+        },
+        "binds": [
+          [
+            "@data/n8n",
+            "/home/node/.n8n"
+          ]
+        ]
+      }
+    ],
+    "update": {
+      "kind": "oci"
+    },
+    "connection": {
+      "username": "admin@homedroid.local",
+      "passwordFile": "@data/n8n/.homedroid-password"
     }
   }
 ]
