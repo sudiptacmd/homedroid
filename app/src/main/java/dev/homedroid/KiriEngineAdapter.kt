@@ -16,6 +16,10 @@ class KiriEngineAdapter(private val ctx: Context) {
   private val runtime = KiriRuntimeManager(ctx)
   private val authSecurity = AuthSecurity(ctx)
 
+  companion object {
+    private const val TAG = "KiriEngine"
+  }
+
   /** Base URL for Kiri daemon (Unix socket or HTTP). */
   private val baseUrl by lazy {
     // Prefer Unix socket; fall back to HTTP on 127.0.0.1
@@ -114,4 +118,117 @@ class KiriEngineAdapter(private val ctx: Context) {
     val response = authenticatedCall("containers/$id/json")
     return Result.error("Not yet implemented")
   }
+
+  /** List images. */
+  fun listImages(): List<KiriImage> {
+    return emptyList()
+  }
+}
+
+/** Container specification for creation. */
+data class KiriContainerSpec(
+    val name: String,
+    val image: String,
+    val command: List<String> = emptyList(),
+    val args: List<String> = emptyList(),
+    val env: Map<String, String> = emptyMap(),
+    val ports: Map<Int, Int> = emptyMap(),  // internal -> external
+    val volumes: Map<String, String> = emptyMap(),  // host -> container
+    val labels: Map<String, String> = emptyMap(),
+    val cpuLimit: Long = KiriRuntimeManager.DEFAULT_CPU_LIMIT_MILLICORES,
+    val memoryLimit: Long = KiriRuntimeManager.DEFAULT_MEMORY_LIMIT_MB * 1024 * 1024,
+    val restartPolicy: String = "no"
+)
+
+/** Container status from Kiri engine. */
+data class KiriContainer(
+    val id: String,
+    val name: String,
+    val image: String,
+    val status: KiriContainer.Status,
+    val ports: List<KiriPort>,
+    val created: Long,
+    val labels: Map<String, String>,
+    val state: Map<String, String>
+) {
+    enum class Status { CREATED, RUNNING, PAUSED, STOPPED, REMOVING, ERROR }
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("image", image)
+        .put("status", status.name)
+        .put("ports", jsonArray(ports.map { p ->
+            JSONObject().put("privatePort", p.privatePort).put("publicPort", p.publicPort).put("protocol", p.protocol)
+        }))
+        .put("created", created)
+        .put("labels", JSONObject(labels))
+        .put("state", JSONObject(state))
+}
+
+/** Container port mapping. */
+data class KiriPort(
+    val privatePort: Int,
+    val publicPort: Int? = null,
+    val protocol: String = "tcp"
+)
+
+/** Exec result from container. */
+data class ExecResult(
+    val exitCode: Int,
+    val output: String,
+    val error: String? = null
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("exitCode", exitCode)
+        .put("output", output)
+        .put("error", error ?: JSONObject.NULL)
+}
+
+/** Image info from Kiri engine. */
+data class KiriImage(
+    val name: String,
+    val id: String,
+    val repo: String,
+    val tag: String,
+    val architecture: String,
+    val size: Long? = null,
+    val created: Long? = null,
+    val status: Status
+) {
+    enum class Status { PULLED, EXISTS, FAILED, UNKNOWN }
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("name", name)
+        .put("id", id)
+        .put("repo", repo)
+        .put("tag", tag)
+        .put("architecture", architecture)
+        .put("size", size ?: JSONObject.NULL)
+        .put("created", created ?: JSONObject.NULL)
+        .put("status", status.name)
+}
+
+/** Convert KiriContainerSpec to JSON for API call. */
+fun KiriContainerSpecToJson(spec: KiriContainerSpec): JSONObject {
+    val json = JSONObject()
+    json.put("Image", spec.image)
+    json.put("Cmd", spec.command + spec.args)
+    json.put("Env", spec.env.entries.map { "${it.key}=${it.value}" }.toList())
+    json.put("Labels", spec.labels)
+    val hostConfig = JSONObject()
+    val portBindings = JSONObject()
+    spec.ports.forEach { (internal, external) ->
+        val binding = JSONObject().put("HostPort", external.toString())
+        portBindings.put("$internal/tcp", listOf(binding))
+    }
+    hostConfig.put("PortBindings", portBindings)
+    val binds = spec.volumes.entries.map { "${it.key}:${it.value}" }.toList()
+    hostConfig.put("Binds", binds)
+    hostConfig.put("CpuPeriod", 100000)
+    hostConfig.put("CpuQuota", spec.cpuLimit)
+    hostConfig.put("Memory", spec.memoryLimit)
+    hostConfig.put("RestartPolicy", JSONObject().put("Name", spec.restartPolicy))
+    json.put("HostConfig", hostConfig)
+    return json
 }

@@ -282,6 +282,24 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("update", "upload") ->
                 Updater.installUpload(ctx, r)?.let { Response.error(409, it) }
                     ?: Updater.error?.let { Response.error(400, it) } ?: Response.ok()
+            // --- Kiri endpoints ---
+            r.method == "GET" && seg == listOf("kiri", "status") -> Response.json(kiriStatus())
+            r.method == "GET" && seg == listOf("kiri", "capabilities") -> Response.json(kiriCapabilities())
+            r.method == "POST" && seg == listOf("kiri", "start") -> kiriStart()
+            r.method == "POST" && seg == listOf("kiri", "stop") -> kiriStop()
+            r.method == "POST" && seg == listOf("kiri", "restart") -> kiriRestart()
+            r.method == "GET" && seg == listOf("kiri", "containers") -> Response.json(kiriContainers())
+            r.method == "POST" && seg == listOf("kiri", "container", "create") -> createContainer(r)
+            r.method == "POST" && seg == listOf("kiri", "container", "start") -> startContainer(r)
+            r.method == "POST" && seg == listOf("kiri", "container", "stop") -> stopContainer(r)
+            r.method == "POST" && seg == listOf("kiri", "container", "remove") -> removeContainer(r)
+            r.method == "POST" && seg == listOf("kiri", "container", "exec") -> execContainer(r)
+            r.method == "GET" && seg.size == 3 && seg[0] == "kiri" && seg[1] == "container" && seg[2] == "logs" -> containerLogs(seg[1]?.toIntOrNull() ?: return Response.error(400, "missing container id"))
+            r.method == "GET" && seg.size == 3 && seg[0] == "kiri" && seg[1] == "container" && seg[2] == "inspect" -> containerInspect(seg[1]?.toIntOrNull() ?: return Response.error(400, "missing container id"))
+            r.method == "GET" && seg == listOf("kiri", "images") -> Response.json(kiriImages())
+            r.method == "POST" && seg == listOf("kiri", "image", "pull") -> pullImage(r)
+            r.method == "POST" && seg == listOf("kiri", "image", "remove") -> removeImage(r)
+            r.method == "POST" && seg == listOf("kiri", "compose", "import") -> importCompose(r)
             else -> Response.error(404, "no such endpoint")
         }
     }
@@ -623,6 +641,161 @@ class Dashboard(private val ctx: Context) {
             else -> return Response.error(400, "unknown action $action")
         }
         return Response.ok()
+    }
+
+    // --- Kiri ---------------------------------------------------------------------------
+
+    private val kiriRuntime by lazy { KiriRuntimeManager(ctx) }
+    private val kiriEngine by lazy { KiriEngineAdapter(ctx) }
+    private val kiriDetector by lazy { KiriCapabilityDetector(ctx) }
+
+    private fun kiriStatus(): JSONObject {
+        return kiriRuntime.getStatus().let { s ->
+            JSONObject()
+                .put("available", s.available)
+                .put("running", s.running)
+                .put("version", s.version ?: JSONObject.NULL)
+                .put("uptimeMillis", s.uptimeMillis)
+                .put("memoryUsageMb", s.memoryUsageMb)
+                .put("containerCount", s.containerCount)
+                .put("runningCount", s.runningCount)
+                .put("error", s.error ?: JSONObject.NULL)
+        }
+    }
+
+    private fun kiriCapabilities(): JSONObject {
+        val result = kiriDetector.detect()
+        return JSONObject()
+            .put("clone3", result.clone3)
+            .put("userNamespaces", result.userNamespaces)
+            .put("pidNamespaces", result.pidNamespaces)
+            .put("mountNamespaces", result.mountNamespaces)
+            .put("networkNamespaces", result.networkNamespaces)
+            .put("cgroupV2", result.cgroupV2)
+            .put("overlayFs", result.overlayFs)
+            .put("seccomp", result.seccomp)
+            .put("kernelVersion", result.kernelVersion)
+            .put("restrictions", jsonArray(result.restrictions))
+    }
+
+    private fun kiriStart(): Response {
+        if (kiriRuntime.start()) Response.ok() else Response.error(500, kiriRuntime.getStatus().error ?: "Failed to start Kiri")
+    }
+
+    private fun kiriStop(): Response {
+        if (kiriRuntime.stop()) Response.ok() else Response.error(500, kiriRuntime.getStatus().error ?: "Failed to stop Kiri")
+    }
+
+    private fun kiriRestart(): Response {
+        if (kiriRuntime.restart()) Response.ok() else Response.error(500, kiriRuntime.getStatus().error ?: "Failed to restart Kiri")
+    }
+
+    private fun kiriContainers(): JSONObject {
+        val containers = kiriEngine.listContainers()
+        return JSONObject().put("containers", jsonArray(containers.map { c ->
+            JSONObject()
+                .put("id", c.id)
+                .put("name", c.name)
+                .put("image", c.image)
+                .put("status", c.status.name)
+                .put("ports", jsonArray(c.ports.map { p ->
+                    JSONObject().put("privatePort", p.privatePort).put("publicPort", p.publicPort).put("protocol", p.protocol)
+                }))
+                .put("created", c.created)
+                .put("labels", JSONObject(c.labels))
+                .put("state", JSONObject(c.state))
+        }))
+    }
+
+    private fun createContainer(r: Request): Response {
+        val body = r.json()
+        // Parse body into KiriContainerSpec
+        // For now, return not implemented
+        Response.error(501, "Not yet implemented")
+    }
+
+    private fun startContainer(r: Request): Response {
+        val body = r.json()
+        val id = body.optString("id")
+        if (id.isEmpty()) return Response.error(400, "missing container id")
+        if (kiriEngine.startContainer(id)) Response.ok() else Response.error(500, "Failed to start container")
+    }
+
+    private fun stopContainer(r: Request): Response {
+        val body = r.json()
+        val id = body.optString("id")
+        if (id.isEmpty()) return Response.error(400, "missing container id")
+        if (kiriEngine.stopContainer(id)) Response.ok() else Response.error(500, "Failed to stop container")
+    }
+
+    private fun removeContainer(r: Request): Response {
+        val body = r.json()
+        val id = body.optString("id")
+        val force = body.optBoolean("force", true)
+        if (id.isEmpty()) return Response.error(400, "missing container id")
+        if (kiriEngine.removeContainer(id, force)) Response.ok() else Response.error(500, "Failed to remove container")
+    }
+
+    private fun execContainer(r: Request): Response {
+        val body = r.json()
+        val id = body.optString("id")
+        val cmd = body.optJSONArray("cmd")?.let { arr ->
+            (0 until arr.length()).map { arr.getString(it) }
+        } ?: return Response.error(400, "missing command")
+        if (id.isEmpty()) return Response.error(400, "missing container id")
+        val result = kiriEngine.execContainer(id, cmd)
+        if (result.isSuccess) Response.json(JSONObject().put("output", result.getOrNull()))
+        else Response.error(500, result.error ?: "Exec failed")
+    }
+
+    private fun containerLogs(id: String): Response {
+        val logs = kiriEngine.getLogs(id)
+        return Response.json(JSONObject().put("logs", jsonArray(logs)))
+    }
+
+    private fun containerInspect(id: String): Response {
+        val result = kiriEngine.inspectContainer(id)
+        if (result.isSuccess) Response.json(result.getOrNull()!!.toJson())
+        else Response.error(404, result.error ?: "Container not found")
+    }
+
+    private fun kiriImages(): JSONObject {
+        val images = kiriEngine.listImages()
+        return JSONObject().put("images", jsonArray(images.map { img ->
+            JSONObject()
+                .put("name", img.name)
+                .put("id", img.id)
+                .put("repo", img.repo)
+                .put("tag", img.tag)
+                .put("architecture", img.architecture)
+                .put("size", img.size ?: JSONObject.NULL)
+                .put("created", img.created ?: JSONObject.NULL)
+                .put("status", img.status.name)
+        }))
+    }
+
+    private fun pullImage(r: Request): Response {
+        val body = r.json()
+        val ref = body.optString("ref")
+        if (ref.isEmpty()) return Response.error(400, "missing image reference")
+        // Note: pullImage is async in real implementation
+        if (kiriEngine.pullImage(ref, { Log.d("Kiri", "pull: $it") })) Response.ok() else Response.error(500, "Failed to pull image")
+    }
+
+    private fun removeImage(r: Request): Response {
+        val body = r.json()
+        val name = body.optString("name")
+        if (name.isEmpty()) return Response.error(400, "missing image name")
+        // Not implemented in engine yet
+        Response.error(501, "Not yet implemented")
+    }
+
+    private fun importCompose(r: Request): Response {
+        val body = r.json()
+        val yaml = body.optString("yaml")
+        if (yaml.isEmpty()) return Response.error(400, "missing compose YAML")
+        // Not implemented in engine yet
+        Response.error(501, "Not yet implemented")
     }
 
     // --- moving apps between phones ----------------------------------------------------------
