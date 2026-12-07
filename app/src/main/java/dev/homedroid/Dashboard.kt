@@ -42,6 +42,7 @@ class Dashboard(private val ctx: Context) {
     private val uiPrefs = UiPrefs(java.io.File(paths.root, "ui-prefs.json"))
     private val directShare = DirectShare(lanNetworks = ::shareNetworks)
     private val serviceRegistry = ServiceRegistry(ctx)
+    private val kiriInstaller = KiriInstaller(ctx)
 
     fun start() {
         http.start()
@@ -301,6 +302,12 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("kiri", "image", "pull") -> pullImage(r)
             r.method == "POST" && seg == listOf("kiri", "image", "remove") -> removeImage(r)
             r.method == "POST" && seg == listOf("kiri", "compose", "import") -> importCompose(r)
+
+            // --- Kiri Installer endpoints ---
+            r.method == "GET" && seg == listOf("kiri", "install", "status") -> Response.json(kiriInstallStatus())
+            r.method == "POST" && seg == listOf("kiri", "install", "check") -> kiriInstallCheck()
+            r.method == "POST" && seg == listOf("kiri", "install", "run") -> kiriInstallRun()
+            r.method == "POST" && seg == listOf("kiri", "install", "uninstall") -> kiriInstallUninstall()
 
             // --- Service Registry endpoints ---
             r.method == "GET" && seg == listOf("services", "registry") -> Response.json(serviceRegistry())
@@ -695,6 +702,35 @@ class Dashboard(private val ctx: Context) {
             .put("seccomp", result.seccomp)
             .put("kernelVersion", result.kernelVersion)
             .put("restrictions", jsonArray(result.restrictions))
+    }
+
+    // --- Kiri Installer ---------------------------------------------------------------------------
+
+    private val kiriInstaller by lazy { KiriInstaller(ctx) }
+
+    private fun kiriInstallStatus(): JSONObject {
+        return kiriInstaller.getStatus()
+    }
+
+    private fun kiriInstallCheck(): Response {
+        val result = kiriInstaller.checkCompatibility()
+        return Response.json(result.toJson())
+    }
+
+    private fun kiriInstallRun(): Response {
+        if (kiriInstaller.install()) {
+            Response.ok()
+        } else {
+            Response.error(500, "Installation failed")
+        }
+    }
+
+    private fun kiriInstallUninstall(): Response {
+        if (kiriInstaller.uninstall()) {
+            Response.ok()
+        } else {
+            Response.error(500, "Uninstall failed")
+        }
     }
 
     // --- Service Registry ---------------------------------------------------------------------------

@@ -1419,6 +1419,16 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       <div class="grid" id="svcRegDeps"></div>
     </section>
 
+    <section data-view="kiri-installer" class="hidden">
+      <div class="page-head"><div><h1>Kiri Installer</h1><div class="sub">Install and configure Kiri container runtime. Checks device compatibility, downloads binary, and sets up the daemon.</div></div></div>
+      <div id="kiriInstallStatus"></div>
+      <div id="kiriInstallProgress"></div>
+      <div class="section-head"><h2>Compatibility</h2><div class="acts"><button class="btn primary" data-act="kiriInstallCheck">${icon('sync')}Check Compatibility</button></div></div>
+      <div id="kiriInstallCompat"></div>
+      <div class="section-head" style="margin-top:24px"><h2>Installation</h2><div class="acts"><button class="btn primary" data-act="kiriInstallRun">${icon('download')}Install Kiri</button><button class="btn danger" data-act="kiriInstallUninstall">${icon('trash')}Uninstall</button></div></div>
+      <div id="kiriInstallLog"></div>
+    </section>
+
     <section data-view="settings" class="hidden">
       <div class="page-head"><div><h1>Settings</h1><div class="sub">Connection preferences, startup and dashboard access.</div></div></div>
       <form class="card pad ipcam-stack" id="settingsForm">
@@ -3199,12 +3209,28 @@ function renderSvcRegCreateDialog() {
 
   // Port allocation
   INP.svcRegAllocatePort = async () => run(api('services/registry/port/allocate', {method: 'GET'}), 'Allocating port');
-
-  // Refresh
-  INP.svcRegRefresh = async () => { await renderServiceRegistry(); toast('Refreshed'); };
 }
-  // Status actions
-  INP.kiriStart = async () => run(api('kiri/start', {method: 'POST'}), 'Starting Kiri');
+
+// Kiri Installer actions
+{
+  INP.kiriInstallCheck = async () => {
+    const result = await api('kiri/install/check', {method: 'POST'});
+    renderKiriInstallCompat(result);
+  };
+
+  INP.kiriInstallRun = async () => {
+    run(api('kiri/install/run', {method: 'POST'}), 'Installing Kiri');
+  };
+
+  INP.kiriInstallUninstall = async () => {
+    const r = await ask({title: 'Uninstall Kiri?', confirm: 'Uninstall', danger: true, text: 'This will remove the Kiri binary and configuration.'});
+    if (r) run(api('kiri/install/uninstall', {method: 'POST'}), 'Uninstalling Kiri');
+  };
+
+  INP.kiriInstallRefresh = async () => { await renderKiriInstaller(); toast('Refreshed'); };
+}
+// Status actions
+INP.kiriStart = async () => run(api('kiri/start', {method: 'POST'}), 'Starting Kiri');
   INP.kiriStop = async () => run(api('kiri/stop', {method: 'POST'}), 'Stopping Kiri');
   INP.kiriRestart = async () => run(api('kiri/restart', {method: 'POST'}), 'Restarting Kiri');
   INP.kiriRefresh = async () => { await renderKiri(); toast('Refreshed'); };
@@ -3250,6 +3276,26 @@ function renderSvcRegCreateDialog() {
 
   // Compose import (placeholder)
   INP.kiriImportCompose = async () => toast('Compose import not yet implemented', true);
+}
+
+// Kiri Installer actions
+{
+  INP.kiriInstallCheck = async () => {
+    const result = await api('kiri/install/check', {method: 'POST'});
+    renderKiriInstallCompat(result);
+  };
+
+  INP.kiriInstallRun = async () => {
+    run(api('kiri/install/run', {method: 'POST'}), 'Installing Kiri');
+  };
+
+  INP.kiriInstallUninstall = async () => {
+    const r = await ask({title: 'Uninstall Kiri?', confirm: 'Uninstall', danger: true, text: 'This will remove the Kiri binary and configuration.'});
+    if (r) run(api('kiri/install/uninstall', {method: 'POST'}), 'Uninstalling Kiri');
+  };
+
+  INP.kiriInstallRefresh = async () => { await renderKiriInstaller(); toast('Refreshed'); };
+}
 }
 const findMod = id => [...modules.core, ...modules.apps].find(x => x.id === id);
 function libraryCheck(x) {
@@ -8241,6 +8287,7 @@ INP.rpName = t => { const el = $('#rpNamePrev .mono'); if (el) el.textContent = 
 registerPage('repeater', renderRepeater, 3000);
 registerPage('kiri', renderKiri, 5000);
 registerPage('services-registry', renderServiceRegistry, 5000);
+registerPage('kiri-installer', renderKiriInstaller, 0);
 
 
 // ---- IPCam and settings ----------------------------------------------------------------
