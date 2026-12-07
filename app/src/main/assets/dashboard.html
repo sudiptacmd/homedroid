@@ -1158,6 +1158,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       </div></div>
       <div class="ng" data-group="apps"><div class="nav-group" id="ng-apps">Apps &amp; Services</div><div class="ng-items" role="group" aria-labelledby="ng-apps">
         <a title="Modules" href="#modules" data-tab="modules"><svg class="i"><use href="#i-modules"/></svg><span class="nav-label">Modules</span><span class="count hidden" data-jobdot title="A job is running"></span></a>
+        <a title="Service Registry" href="#services-registry" data-tab="services-registry"><svg class="i"><use href="#i-database"/></svg><span class="nav-label">Service Registry</span></a>
         <a title="Kiri" href="#kiri" data-tab="kiri"><svg class="i"><use href="#i-container"/></svg><span class="nav-label">Kiri</span></a>
         <a title="Deployments" href="#deploys" data-tab="deploys"><svg class="i"><use href="#i-deploy"/></svg><span class="nav-label">Deployments</span></a>
         <a title="Mail" href="#mail" data-tab="mail"><svg class="i"><use href="#i-mail"/></svg><span class="nav-label">Mail</span></a>
@@ -1403,6 +1404,19 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       <h2>Compose</h2>
       <div class="acts" style="margin-bottom:12px"><button class="btn primary" data-act="kiriImportCompose">${icon('file-code')}Import compose</button></div>
       <div class="grid" id="kiriCompose"></div>
+    </section>
+
+    <section data-view="services-registry" class="hidden">
+      <div class="page-head"><div><h1>Service Registry</h1><div class="sub">Unified registry for all services across all runtimes (Native Android, PRoot+Alpine, Kiri Container, Linux VM).</div></div></div>
+      <div id="svcRegStatus"></div>
+      <div id="svcRegCapabilities"></div>
+      <div class="section-head"><h2>Services</h2><div class="acts"><button class="btn primary" data-act="svcRegCreate">${icon('plus')}Register Service</button></div></div>
+      <div class="grid" id="svcRegServices"></div>
+      <h2>Port Management</h2>
+      <div class="acts" style="margin-bottom:12px"><button class="btn primary" data-act="svcRegAllocatePort">${icon('plus')}Allocate Port</button></div>
+      <div class="grid" id="svcRegPorts"></div>
+      <h2>Dependency Check</h2>
+      <div class="grid" id="svcRegDeps"></div>
     </section>
 
     <section data-view="settings" class="hidden">
@@ -2935,8 +2949,260 @@ function renderKiriCreateContainerDialog() {
   });
 }
 
-// Wire up Kiri actions
+// ---- Service Registry ---------------------------------------------------------------------------
+async function renderServiceRegistry() {
+  try {
+    const [registry, byRuntime, byOwner, states] = await Promise.all([
+      api('services/registry'),
+      api('services/registry/by-runtime'),
+      api('services/registry/by-owner'),
+      api('services/registry/states')
+    ]);
+    renderSvcRegStatus(registry);
+    renderSvcRegByRuntime(byRuntime);
+    renderSvcRegByOwner(byOwner);
+    renderSvcRegStates(states);
+  } catch (e) {
+    $('#svcRegStatus').innerHTML = `<div class="notice">${icon('alert')}<span>Failed to load registry: ${esc(e.message)}</span></div>`;
+  }
+}
+
+function renderSvcRegStatus(registry) {
+  const services = registry.services || [];
+  const total = registry.total || services.length;
+  const byRuntime = registry.byRuntime || {};
+  const byOwner = registry.byOwner || {};
+
+  $('#svcRegStatus').innerHTML = `
+    <div class="card pad">
+      <div class="row">
+        <div class="grow"><div style="font-weight:600">Service Registry</div><div class="hint">Unified registry for all services</div></div>
+        <span class="badge ok">${total} services</span>
+      </div>
+      <div class="chips" style="margin-top:12px">
+        ${Object.entries(byRuntime).map(([rt, count]) => `<span class="chip">${icon('database')}${esc(rt)}: ${count}</span>`).join('')}
+        ${Object.entries(byOwner).map(([owner, count]) => `<span class="chip">${icon('user')}${esc(owner)}: ${count}</span>`).join('')}
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn primary" data-act="svcRegCreate">${icon('plus')}Register Service</button>
+        <button class="btn ghost" data-act="svcRegRefresh">${icon('sync')}Refresh</button>
+      </div>
+    </div>`;
+
+  // Render services table
+  const services = registry.services || [];
+  $('#svcRegServices').innerHTML = services.length ? services.map(s => `
+    <div class="card mod">
+      <div class="mod-head">
+        <span class="avatar module-avatar" aria-hidden="true">${icon(s.runtime === 'KIRI_CONTAINER' ? 'container' : s.runtime === 'PROOT_ALPINE' ? 'database' : 'terminal')}</span>
+        <div class="grow"><div class="title ellipsis">${esc(s.name)}</div><span class="badge plain">${esc(s.id)}</span></div>
+        <span class="badge ${s.runtime === 'KIRI_CONTAINER' ? 'ok' : s.runtime === 'PROOT_ALPINE' ? 'warn' : 'ok'}">${esc(s.runtime)}</span>
+      </div>
+      <div class="desc">${esc(s.description)}</div>
+      ${s.ports && s.ports.length ? `<div class="chips">${s.ports.map(p => `<span class="chip">${icon('port')}${p.protocol}/${p.internalPort} → ${p.externalPort ?? 'auto'}</span>`).join('')}</div>` : ''}
+      <div class="mod-foot">
+        <button class="btn ghost sm" data-act="svcRegView" data-id="${esc(s.id)}">${icon('eye')}View</button>
+        <button class="btn ghost sm" data-act="svcRegEdit" data-id="${esc(s.id)}">${icon('edit')}Edit</button>
+        <button class="btn ghost sm danger" data-act="svcRegDelete" data-id="${esc(s.id)}">${icon('trash')}Delete</button>
+      </div>
+    </div>
+  `).join('') : `<div class="empty">${icon('database')}<div>No services registered</div><button class="btn primary" data-act="svcRegCreate">${icon('plus')}Register Service</button></div>`;
+}
+
+function renderSvcRegByRuntime(byRuntime) {
+  const runtimeOrder = ['NATIVE_ANDROID', 'PROOT_ALPINE', 'KIRI_CONTAINER', 'LINUX_VM'];
+  const items = runtimeOrder.map(rt => {
+    const data = byRuntime[rt] || {count: 0, services: []};
+    return `
+      <div class="card pad" style="margin-bottom:12px">
+        <div class="row"><div class="grow" style="font-weight:600">${icon('database')}${esc(rt)}</div><span class="badge">${data.count} services</span></div>
+        ${data.services && data.services.length ? data.services.map(s => `
+          <div class="row" style="margin-top:8px;padding:8px;background:var(--surface-2);border-radius:var(--r-sm)">
+            <span class="avatar module-avatar" aria-hidden="true">${icon('container')}</span>
+            <div class="grow"><div class="title ellipsis">${esc(s.name)}</div><div class="hint">${esc(s.id)}</div></div>
+            <span class="badge plain">${s.ports?.map(p => `${p.internalPort}→${p.externalPort??'auto'}`).join(', ') || 'no ports'}</span>
+          </div>
+        `).join('') : `<div class="hint" style="margin-top:8px">No services</div>`}
+      </div>
+    `;
+  }).join('');
+
+  $('#svcRegServices').innerHTML = `
+    <h2>Services by Runtime</h2>
+    ${runtimeOrder.map(rt => {
+      const data = byRuntime[rt] || {count: 0, services: []};
+      return `
+        <details class="card pad" style="margin-bottom:12px" open>
+          <summary class="row"><div class="grow" style="font-weight:600">${icon('database')}${esc(rt)}</summary><span class="badge">${data.count} services</span></summary>
+          ${data.services && data.services.length ? data.services.map(s => `
+            <div class="row" style="margin-top:8px;padding:8px;background:var(--surface-2);border-radius:var(--r-sm)">
+              <span class="avatar module-avatar" aria-hidden="true">${icon('container')}</span>
+              <div class="grow"><div class="title ellipsis">${esc(s.name)}</div><div class="hint">${esc(s.id)}</div></div>
+              <span class="badge plain">${s.ports?.map(p => `${p.internalPort}→${p.externalPort??'auto'}`).join(', ') || 'no ports'}</span>
+            </div>
+          `).join('') : `<div class="hint" style="margin-top:8px">No services</div>`}
+        </details>
+      `;
+    }).join('')}
+  `;
+}
+
+function renderSvcRegByOwner(byOwner) {
+  $('#svcRegServices').innerHTML += `
+    <h2 style="margin-top:24px">Services by Owner</h2>
+    ${Object.entries(byOwner).map(([owner, data]) => `
+      <details class="card pad" style="margin-bottom:12px" open>
+        <summary class="row"><div class="grow" style="font-weight:600">${icon('user')}${esc(owner)}</summary><span class="badge">${data.count} services</span></summary>
+        ${data.services && data.services.length ? data.services.map(s => `
+          <div class="row" style="margin-top:8px;padding:8px;background:var(--surface-2);border-radius:var(--r-sm)">
+            <span class="avatar module-avatar" aria-hidden="true">${icon('user')}</span>
+            <div class="grow"><div class="title ellipsis">${esc(s.name)}</div><div class="hint">${esc(s.id)}</div></div>
+            <span class="badge ${s.runtime === 'KIRI_CONTAINER' ? 'ok' : s.runtime === 'PROOT_ALPINE' ? 'warn' : 'ok'}">${esc(s.runtime)}</span>
+          </div>
+        `).join('') : `<div class="hint" style="margin-top:8px">No services</div>`}
+      </details>
+    `).join('')}
+  `;
+}
+
+function renderSvcRegStates(states) {
+  const statesList = states.states || [];
+  const summary = states.summary || {};
+
+  $('#svcRegStatus').innerHTML += `
+    <h2 style="margin-top:24px">Health Status</h2>
+    <div class="card pad">
+      <div class="chips" style="margin-bottom:12px">
+        ${Object.entries(summary).map(([health, count]) => `
+          <span class="chip ${health === 'HEALTHY' ? 'ok' : health === 'UNHEALTHY' ? 'bad' : health === 'DEGRADED' ? 'warn' : 'warn'}">${icon(health === 'HEALTHY' ? 'check' : health === 'UNHEALTHY' ? 'alert' : 'pulse')}${esc(health)}: ${count}</span>
+        `).join('')}
+      </div>
+      <div class="grid" style="margin-top:12px">
+        ${statesList.map(st => `
+          <div class="card pad">
+            <div class="row"><div class="grow"><div class="title ellipsis">${esc(st.serviceId)}</div><div class="hint">PID: ${st.pid || 'N/A'} · Restarts: ${st.restartCount}</div></div>
+            <span class="badge ${st.health === 'HEALTHY' ? 'ok' : st.health === 'UNHEALTHY' ? 'bad' : st.health === 'DEGRADED' ? 'warn' : 'warn'}">${esc(st.health)}</span>
+            </div>
+            ${st.lastError ? `<div class="notice" style="margin-top:8px">${icon('alert')}<span>${esc(st.lastError)}</span></div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
+}
+
+// Register service dialog
+function renderSvcRegCreateDialog() {
+  const dlg = $('#modal'), form = $('#modalForm');
+  form.innerHTML = `
+    <div class="dlg-head"><h3 id="modalTitle">Register Service</h3></div>
+    <div class="dlg-body">
+      <label class="field">Service ID<input name="id" required placeholder="my-service" spellcheck="false" autocomplete="off" pattern="[a-z0-9-]{1,64}"></label>
+      <label class="field">Name<input name="name" required placeholder="My Service" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Description<textarea name="description" rows="2" placeholder="Service description"></textarea></label>
+      <label class="field">Runtime<select name="runtime" required>
+        <option value="NATIVE_ANDROID">Native Android</option>
+        <option value="PROOT_ALPINE">PRoot + Alpine</option>
+        <option value="KIRI_CONTAINER">Kiri Container</option>
+        <option value="LINUX_VM">Linux VM</option>
+      </select></label>
+      <label class="field">Runtime Owner<select name="runtimeOwner" required>
+        <option value="system">System</option>
+        <option value="user">User</option>
+        <option value="kiri">Kiri</option>
+      </select></label>
+      <label class="field">Version (optional)<input name="version" placeholder="1.0.0" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Runtime Version (optional)<input name="runtimeVersion" placeholder="kiri-0.1.0" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Ports (optional)<input name="ports" placeholder="80:8080,443:8443 (internal:external, comma-separated)" spellcheck="false" autocomplete="off">
+        <span class="hint">Format: internal:external, comma-separated. Leave empty for auto-assign.</span></label>
+      <label class="field">Data Dir (optional)<input name="dataDir" placeholder="/data/myapp" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Config Dir (optional)<input name="configDir" placeholder="/config" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Startup Policy<select name="startupPolicy">
+        <option value="MANUAL">Manual</option>
+        <option value="AUTO">Auto</option>
+        <option value="ON_DEMAND">On Demand</option>
+        <option value="DISABLED">Disabled</option>
+      </select></label>
+      <label class="field">Health Check (optional)<input name="healthCheck" placeholder="http://localhost:8080/health" spellcheck="false" autocomplete="off"></label>
+      <label class="field">Dependencies (optional)<input name="dependencies" placeholder="postgres,redis (comma-separated service IDs)" spellcheck="false" autocomplete="off">
+        <span class="hint">Comma-separated service IDs. All are required by default.</span></label>
+      <label class="field">Resource Limits (optional)<input name="cpuMillis" type="number" placeholder="CPU millicores (e.g., 50000)" min="0">
+        <span class="hint">CPU limit in millicores (1000 = 1 core). Leave empty for unlimited.</span></label>
+      <label class="field"><input name="memoryBytes" type="number" placeholder="Memory bytes (e.g., 536870912)" min="0">
+        <span class="hint">Memory limit in bytes. Leave empty for unlimited.</span></label>
+      <label class="field"><input name="storageBytes" type="number" placeholder="Storage bytes (e.g., 2147483648)" min="0">
+        <span class="hint">Storage limit in bytes. Leave empty for unlimited.</span></label>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">Register</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  form.elements.id.focus();
+  return new Promise(resolve => {
+    dlg.onclose = () => {
+      if (dlg.returnValue !== 'ok') return resolve(null);
+      const ports = {};
+      const portsStr = form.elements.ports.value.trim();
+      if (portsStr) portsStr.split(',').forEach(p => {
+        const [internal, external] = p.split(':').map(s => s.trim());
+        if (internal && external) ports[Number(internal)] = Number(external);
+      });
+      const deps = [];
+      const depsStr = form.elements.dependencies.value.trim();
+      if (depsStr) depsStr.split(',').forEach(d => {
+        deps.push({serviceId: d.trim(), required: true, condition: 'healthy'});
+      });
+      resolve({
+        id: form.elements.id.value.trim(),
+        name: form.elements.name.value.trim(),
+        description: form.elements.description.value.trim(),
+        runtime: form.elements.runtime.value,
+        runtimeOwner: form.elements.runtimeOwner.value,
+        version: form.elements.version.value.trim() || '',
+        runtimeVersion: form.elements.runtimeVersion.value.trim() || '',
+        ports: Object.entries(ports).map(([internal, external]) => ({internalPort: Number(internal), externalPort: Number(external)})),
+        volumes: [],
+        dataDir: form.elements.dataDir.value.trim() || '',
+        configDir: form.elements.configDir.value.trim() || '',
+        startupPolicy: form.elements.startupPolicy.value,
+        dependencies: deps,
+        healthCheck: form.elements.healthCheck.value.trim() || '',
+        resourceLimits: {
+          cpuMillis: Number(form.elements.cpuMillis.value) || 0,
+          memoryBytes: Number(form.elements.memoryBytes.value) || 0,
+          storageBytes: Number(form.elements.storageBytes.value) || 0,
+          maxOpenFiles: 0,
+          networkBandwidthKbps: 0
+        },
+        labels: {},
+        annotations: {}
+      });
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+
+// Wire up Service Registry actions
 {
+  INP.svcRegCreate = async () => {
+    const service = await renderSvcRegCreateDialog();
+    if (!service) return;
+    run(api('services/registry/register', {method: 'POST', body: service}), 'Registering service');
+  };
+
+  INP.svcRegDelete = async b => {
+    const r = await ask({title: 'Delete service?', confirm: 'Delete', danger: true, text: 'This will permanently remove the service from the registry.'});
+    if (r) run(api(`services/registry/service/${b.dataset.id}/unregister`, {method: 'POST'}), 'Deleting service');
+  };
+
+  INP.svcRegRefresh = async () => { await renderServiceRegistry(); toast('Refreshed'); };
+
+  // Port allocation
+  INP.svcRegAllocatePort = async () => run(api('services/registry/port/allocate', {method: 'GET'}), 'Allocating port');
+
+  // Refresh
+  INP.svcRegRefresh = async () => { await renderServiceRegistry(); toast('Refreshed'); };
+}
   // Status actions
   INP.kiriStart = async () => run(api('kiri/start', {method: 'POST'}), 'Starting Kiri');
   INP.kiriStop = async () => run(api('kiri/stop', {method: 'POST'}), 'Stopping Kiri');
@@ -7974,6 +8240,7 @@ Object.assign(ACT, {
 INP.rpName = t => { const el = $('#rpNamePrev .mono'); if (el) el.textContent = repeaterName(t.value); };
 registerPage('repeater', renderRepeater, 3000);
 registerPage('kiri', renderKiri, 5000);
+registerPage('services-registry', renderServiceRegistry, 5000);
 
 
 // ---- IPCam and settings ----------------------------------------------------------------
