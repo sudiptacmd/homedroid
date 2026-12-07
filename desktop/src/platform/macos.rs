@@ -208,7 +208,10 @@ pub(crate) fn mac_chord(keys: &[Key]) -> Vec<Key> {
         return vec![Meta, Char('q')];
     }
     if is(&[Alt, Tab]) || is(&[Alt, Shift, Tab]) {
-        return keys.iter().map(|&k| if k == Alt { Meta } else { k }).collect();
+        return keys
+            .iter()
+            .map(|&k| if k == Alt { Meta } else { k })
+            .collect();
     }
     if !has(Ctrl) || has(Meta) || has(Tab) {
         return keys.to_vec(); // Ctrl+Tab switches tabs on the Mac too
@@ -237,7 +240,17 @@ fn script(source: &str) -> io::Result<()> {
 /// and the volume HUD shows, like the keys on a Mac keyboard.
 fn media_key(nx: i64) -> io::Result<()> {
     type NewEvent = unsafe extern "C" fn(
-        *mut c_void, *mut c_void, u64, CGPoint, u64, f64, i64, *mut c_void, i16, i64, i64,
+        *mut c_void,
+        *mut c_void,
+        u64,
+        CGPoint,
+        u64,
+        f64,
+        i64,
+        *mut c_void,
+        i16,
+        i64,
+        i64,
     ) -> *mut c_void;
     type GetEvent = unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void;
     unsafe {
@@ -447,7 +460,11 @@ mod tests {
 
     #[test]
     fn every_mapped_chord_has_key_codes() {
-        for pc in [[PrintScreen].as_slice(), &[Meta, Char('l')], &[Ctrl, Char('?')]] {
+        for pc in [
+            [PrintScreen].as_slice(),
+            &[Meta, Char('l')],
+            &[Ctrl, Char('?')],
+        ] {
             for k in mac_chord(pc) {
                 assert!(code(k).is_ok(), "{k:?}");
             }
