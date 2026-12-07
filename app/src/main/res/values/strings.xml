@@ -388,7 +388,7 @@
     <string name="apps_connection_details">Port %1$d\nUsername %2$s\nDefault password %3$s</string>
     <string name="apps_filex_description">Share files with links and file requests, manage accounts with per-folder access, and use WebDAV.</string>
     <string name="apps_filex_resource_note">Indexing and thumbnail generation increase CPU use after large uploads.</string>
-    <string name="apps_n8n_description">Visual workflow automation platform. Connect apps, webhooks, APIs and schedules with a drag-and-drop editor.</string>
+    <string name="apps_n8n_description">Visual workflow automation platform. Connect apps, webhooks, APIs and schedules with a drag-and-drop editor. Open with the initial login under Connection details and change that password after first sign-in.</string>
     <string name="apps_n8n_resource_note">About 400 MB idle; rises while running workflows and code nodes.</string>
     <string name="settings_repeater_unsupported">This phone does not support the Wi-Fi Direct feature the repeater needs</string>
     <string name="settings_repeater_error">Could not create the Wi-Fi network. See the service log for details.</string>
