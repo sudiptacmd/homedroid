@@ -181,6 +181,7 @@ use a trusted network or an encrypted tunnel.
 | Vaultwarden | Self-hosted Bitwarden password manager ([guide](docs/guides/vaultwarden.md)) | 8000 |
 | filex | File sharing with links, file requests and accounts; WebDAV at `/dav/Files/` | 5212 |
 | Minecraft (Paper) | Minecraft Java Edition server on 64-bit phones | TCP 25565 |
+| n8n | Visual workflow automation with webhooks, schedules and API integrations | 5678 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -223,6 +224,7 @@ each module card, and the phone app on each app.
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |
 | filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
 | Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings. |
+| n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -389,6 +391,14 @@ release (`1.17.1` or newer; Homedroid installs Java 17, 21 or 25 automatically),
 Java Edition client. Worlds and `server.properties` stay intact across version changes. Memory,
 player limit, online authentication and server name are settings on the module card; the default
 Java heap is 1 GB.
+
+## Workflow automation (n8n)
+
+Install **n8n** on a 64-bit phone to build visual workflows connecting webhooks, APIs and schedules.
+Homedroid seeds the owner account before opening port 5678: get the initial login (`admin@homedroid.local`
+and the generated password) from **Connection details** on the n8n card (or **Manage** in the phone
+app) and change it under **Settings → Personal** after signing in. Use n8n on a trusted network,
+or expose it over HTTPS via **Domains** or a tunnel for public webhooks and OAuth callbacks.
 
 ## Jellyfin, Immich and home automation
 

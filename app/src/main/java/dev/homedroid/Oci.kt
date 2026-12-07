@@ -31,10 +31,13 @@ class ImageConfig(
 
 /**
  * Pulls container images (Docker Hub, ghcr.io, any registry with anonymous pulls) into a
- * directory, without a container runtime: layers are streamed through gunzip into [Tar],
- * which applies whiteouts and stays inside the rootfs. Each layer's digest is verified.
+ * directory, without a container runtime: layers are streamed through gunzip (or [zstd]) into
+ * [Tar], which applies whiteouts and stays inside the rootfs. Each layer's digest is verified.
  */
-class Oci(private val arch: String) {
+class Oci(
+    private val arch: String,
+    private val zstd: ((InputStream) -> InputStream)? = null,
+) {
     /** Pulls [ref] (like ghcr.io/org/app:tag) into [dest], replacing what is there. */
     fun pull(ref: String, dest: File, log: (String) -> Unit) {
         val image = parse(ref)
@@ -63,18 +66,10 @@ class Oci(private val arch: String) {
             val layer = layers.getJSONObject(i)
             val digest = layer.getString("digest")
             val type = layer.optString("mediaType")
-            if (!type.endsWith("gzip") && !type.endsWith(".tar")) throw IOException("unsupported layer type $type")
+            if (!supportsLayer(type)) throw IOException("unsupported layer type $type")
             log("  layer ${i + 1}/${layers.length()}: ${layer.optLong("size") shr 20} MB")
             open(image, "blobs/$digest", "*/*").use { raw ->
-                val md = MessageDigest.getInstance("SHA-256")
-                val counted = DigestInputStream(raw.buffered(1 shl 16), md)
-                val input: InputStream = if (type.endsWith("gzip")) GZIPInputStream(counted, 1 shl 16) else counted
-                tar.extract(input)
-                // Finish reading so the digest covers the whole blob.
-                val buf = ByteArray(1 shl 16)
-                while (counted.read(buf) >= 0) Unit
-                val actual = "sha256:" + md.digest().joinToString("") { "%02x".format(it) }
-                if (actual != digest) throw IOException("layer $digest is corrupt")
+                extractLayer(raw, type, digest, tar::extract, zstd)
             }
         }
         File(partial, CONFIG_FILE).writeText(config.getJSONObject("config").toString())
@@ -189,6 +184,42 @@ class Oci(private val arch: String) {
         /** True when [dir] already holds [expectedRef] with an intact image config. */
         fun isUpToDate(dir: File, expectedRef: String): Boolean =
             File(dir, CONFIG_FILE).exists() && installedRef(dir) == expectedRef
+
+        internal fun supportsLayer(mediaType: String): Boolean =
+            mediaType.endsWith("gzip") || mediaType.endsWith("zstd") || mediaType.endsWith(".tar")
+
+        /** Decompresses (when needed) a single OCI layer blob into [extractTar] and checks [expectedDigest]. */
+        internal fun extractLayer(
+            raw: InputStream,
+            mediaType: String,
+            expectedDigest: String,
+            extractTar: (InputStream) -> Unit,
+            zstd: ((InputStream) -> InputStream)? = null,
+        ) {
+            if (!supportsLayer(mediaType)) throw IOException("unsupported layer type $mediaType")
+            val md = MessageDigest.getInstance("SHA-256")
+            val counted = DigestInputStream(raw.buffered(1 shl 16), md)
+            if (mediaType.endsWith("zstd")) {
+                val decompressor = zstd ?: throw IOException("zstd layer requires a zstd decompressor")
+                val decoded = decompressor(counted)
+                try {
+                    extractTar(decoded)
+                } catch (t: Throwable) {
+                    runCatching { counted.close() }
+                    runCatching { decoded.close() }
+                    throw t
+                }
+                decoded.close()
+            } else {
+                val input: InputStream = if (mediaType.endsWith("gzip")) GZIPInputStream(counted, 1 shl 16) else counted
+                extractTar(input)
+            }
+            // Finish reading so the digest covers the whole blob.
+            val buf = ByteArray(1 shl 16)
+            while (counted.read(buf) >= 0) Unit
+            val actual = "sha256:" + md.digest().joinToString("") { "%02x".format(it) }
+            if (actual != expectedDigest) throw IOException("layer $expectedDigest is corrupt")
+        }
 
         private val MANIFEST_TYPES = listOf(
             "application/vnd.oci.image.index.v1+json",
