@@ -718,7 +718,7 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun kiriInstallRun(): Response {
-        if (kiriInstaller.install()) {
+        return if (kiriInstaller.install()) {
             Response.ok()
         } else {
             Response.error(500, "Installation failed")
@@ -726,7 +726,7 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun kiriInstallUninstall(): Response {
-        if (kiriInstaller.uninstall()) {
+        return if (kiriInstaller.uninstall()) {
             Response.ok()
         } else {
             Response.error(500, "Uninstall failed")
@@ -807,7 +807,7 @@ class Dashboard(private val ctx: Context) {
     private fun registerService(r: Request): Response {
         val registry = serviceRegistry
         val body = r.json()
-        try {
+        return try {
             val service = parseServiceFromJson(body)
             if (registry.register(service)) {
                 Response.json(service.toJson().put("registered", true))
@@ -823,7 +823,7 @@ class Dashboard(private val ctx: Context) {
 
     private fun unregisterService(serviceId: String): Response {
         val registry = serviceRegistry
-        if (registry.unregister(serviceId)) {
+        return if (registry.unregister(serviceId)) {
             Response.json(JSONObject().put("unregistered", true).put("serviceId", serviceId))
         } else {
             Response.error(404, "Service not found: $serviceId")
@@ -833,7 +833,7 @@ class Dashboard(private val ctx: Context) {
     private fun updateService(r: Request): Response {
         val registry = serviceRegistry
         val body = r.json()
-        try {
+        return try {
             val service = parseServiceFromJson(body)
             if (registry.update(service)) {
                 Response.json(service.toJson().put("updated", true))
@@ -868,7 +868,7 @@ class Dashboard(private val ctx: Context) {
             metadata = body.optJSONObject("metadata")?.let { parseStringMap(it) } ?: emptyMap()
         )
 
-        if (registry.updateState(state)) {
+        return if (registry.updateState(state)) {
             Response.json(state.toJson().put("updated", true))
         } else {
             Response.error(404, "Service not found: $serviceId")
@@ -877,7 +877,7 @@ class Dashboard(private val ctx: Context) {
 
     private fun allocatePort(): Response {
         val registry = serviceRegistry
-        try {
+        return try {
             val port = registry.allocatePort()
             Response.json(JSONObject().put("port", port).put("allocated", true))
         } catch (e: Exception) {
@@ -891,7 +891,7 @@ class Dashboard(private val ctx: Context) {
         val port = body.optInt("port", 0)
         if (port == 0) return Response.error(400, "Missing port")
         registry.releasePort(port)
-        Response.json(JSONObject().put("released", true).put("port", port))
+        return Response.json(JSONObject().put("released", true).put("port", port))
     }
 
     private fun portConflicts(serviceId: String): Response {
