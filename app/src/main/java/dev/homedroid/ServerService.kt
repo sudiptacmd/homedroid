@@ -31,6 +31,8 @@ class ServerService : Service() {
         private const val ACTION_DEPLOY = "dev.homedroid.DEPLOY"
         private const val ACTION_UNDEPLOY = "dev.homedroid.UNDEPLOY"
         private const val ACTION_MINECRAFT_VERSION = "dev.homedroid.MINECRAFT_VERSION"
+        private const val ACTION_KIRI_START = "dev.homedroid.KIRI_START"
+        private const val ACTION_KIRI_STOP = "dev.homedroid.KIRI_STOP"
         private const val EXTRA_APP = "app"
         private const val EXTRA_APPS = "apps"
         private const val EXTRA_VERSION = "version"
@@ -176,6 +178,11 @@ class ServerService : Service() {
         scheduler.scheduleWithFixedDelay({ runCatching { DeployOps(this, Paths(this)).refreshBalancer() } }, 1, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Home-screen widgets, if any are placed. A failure must not cancel the schedule.
         scheduler.scheduleWithFixedDelay({ runCatching { StatusWidget.refresh(this) } }, 5, 60, TimeUnit.SECONDS)
+        // Kiri status refresh
+        scheduler.scheduleWithFixedDelay({ runCatching {
+            val kiri = KiriRuntimeManager(this)
+            if (kiri.isAvailable()) kiri.refreshStatusFromDaemon()
+        } }, 30, 30, TimeUnit.SECONDS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -209,6 +216,14 @@ class ServerService : Service() {
             ACTION_MINECRAFT_VERSION -> {
                 val version = intent.getStringExtra(EXTRA_VERSION) ?: return START_STICKY
                 installer.execute { runMinecraftVersionJob(version) }
+            }
+            ACTION_KIRI_START -> {
+                val kiri = KiriRuntimeManager(this)
+                worker.execute { kiri.handleIntent(ACTION_KIRI_START) }
+            }
+            ACTION_KIRI_STOP -> {
+                val kiri = KiriRuntimeManager(this)
+                worker.execute { kiri.handleIntent(ACTION_KIRI_STOP) }
             }
         }
         return START_STICKY
