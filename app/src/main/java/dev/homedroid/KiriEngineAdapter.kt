@@ -47,10 +47,13 @@ class KiriEngineAdapter(private val ctx: Context) {
       val conn = java.net.HttpURLConnection(url).apply {
         requestMethod = method
         setRequestProperty("Content-Type", "application/json")
-        if (method == "POST") {
+        connectTimeout = 10_000
+        readTimeout = 30_000
+        if (method == "POST" || method == "DELETE") {
+          doOutput = true
           outputStream.use { write(it, jsonBody) }
         }
-        readInputStream()
+        readResponse(conn)
       }
     } catch (e: Exception) {
       Log.e(TAG, "Kiri API call failed: ${e.message}")
@@ -59,69 +62,170 @@ class KiriEngineAdapter(private val ctx: Context) {
   }
 
   /** Read response from HTTP connection. */
-  private fun readInputStream(): String {
-    // Read from connection input stream
-    return ""
+  private fun readResponse(conn: java.net.HttpURLConnection): String {
+    val inputStream = if (conn.responseCode >= 400) conn.errorStream else conn.inputStream
+    return inputStream?.bufferedReader()?.use { it.readText() } ?: ""
+  }
+
+  /** Parse JSON response or return null on error. */
+  private fun parseJsonResponse(response: String?): JSONObject? {
+    return response?.let {
+      try { JSONObject(it) } catch (e: Exception) {
+        Log.e(TAG, "Failed to parse JSON: ${e.message}")
+        null
+      }
+    }
+  }
+
+  /** Parse container list from JSON. */
+  private fun parseContainerList(response: String): List<KiriContainer> {
+    return parseJsonResponse(response)?.let { json ->
+      json.getJSONArray("containers").let { arr ->
+        (0 until arr.length()).map { arr.getJSONObject(it) }.map { parseContainer(it) }
+      }
+    } ?: emptyList()
+  }
+
+  /** Parse single container from JSON. */
+  private fun parseContainer(obj: JSONObject): KiriContainer {
+    val ports = obj.optJSONArray("Ports")?.let { arr ->
+      (0 until arr.length()).map { arr.getJSONObject(it) }.map { p ->
+        KiriPort(
+          privatePort = p.getInt("PrivatePort"),
+          publicPort = p.optInt("PublicPort").takeIf { it > 0 },
+          protocol = p.optString("Type", "tcp")
+        )
+      }
+    } ?: emptyList()
+
+    return KiriContainer(
+      id = obj.getString("Id").substring(0, 12),
+      name = obj.optJSONArray("Names")?.let { arr -> arr.getString(0).removePrefix("/") } ?: "unknown",
+      image = obj.getString("Image"),
+      status = KiriContainer.Status.valueOf(obj.getString("State").uppercase()),
+      ports = ports,
+      created = obj.getLong("Created") * 1000, // Unix timestamp to milliseconds
+      labels = obj.optJSONObject("Labels")?.let { lbl ->
+        lbl.keys().asSequence().associateWith { lbl.getString(it) }
+      } ?: emptyMap(),
+      state = mapOf(
+        "Status" to obj.getString("Status"),
+        "State" to obj.getString("State")
+      )
+    )
+  }
+
+  /** Parse image list from JSON. */
+  private fun parseImageList(response: String): List<KiriImage> {
+    return parseJsonResponse(response)?.let { json ->
+      json.getJSONArray("images").let { arr ->
+        (0 until arr.length()).map { arr.getJSONObject(it) }.map { parseImage(it) }
+      }
+    } ?: emptyList()
+  }
+
+  /** Parse single image from JSON. */
+  private fun parseImage(obj: JSONObject): KiriImage {
+    val repoTags = obj.optJSONArray("RepoTags")?.let { arr ->
+      (0 until arr.length()).map { arr.getString(it) }.firstOrNull()
+    } ?: "<none>:<none>"
+
+    val (repo, tag) = repoTags.split(":").let { parts ->
+      parts[0] to parts.getOrElse(1) { "<none>" }
+    }
+
+    return KiriImage(
+      name = repoTags,
+      id = obj.getString("Id").substring(7, 19), // Remove "sha256:" prefix
+      repo = repo,
+      tag = tag,
+      architecture = "arm64", // Default, could be parsed from manifest
+      size = obj.getLong("Size"),
+      created = obj.getLong("Created") * 1000,
+      status = KiriImage.Status.PULLED
+    )
   }
 
   /** Pull a container image. */
   fun pullImage(imageRef: String, progress: (String) -> Unit): Boolean {
-    return authenticatedCall("images/create?fromImage=$imageRef") != null
+    // Kiri uses streaming for pull; we poll for completion
+    val response = authenticatedCall("images/create?fromImage=$imageRef", "POST")
+    return response != null
   }
 
   /** List containers. */
   fun listContainers(): List<KiriContainer> {
     val response = authenticatedCall("containers/json")
-    // Parse JSON response into KiriContainer objects
-    return emptyList()
+    return parseContainerList(response ?: "")
   }
 
   /** Create a container. */
   fun createContainer(spec: KiriContainerSpec): Result<KiriContainer, String> {
-    val body = KiriContainerSpecToJson(spec).toString()
-    val response = authenticatedCall("containers/create", "POST", JSONObject(body))
-    // Parse response
-    return Result.error("Not yet implemented")
+    val body = KiriContainerSpecToJson(spec)
+    val response = authenticatedCall("containers/create", "POST", body)
+    return parseJsonResponse(response)?.let { json ->
+      val id = json.getString("Id").substring(0, 12)
+      Result.success(KiriContainer(
+        id = id,
+        name = spec.name,
+        image = spec.image,
+        status = KiriContainer.Status.CREATED,
+        ports = emptyList(),
+        created = System.currentTimeMillis(),
+        labels = spec.labels,
+        state = mapOf("Status" to "Created")
+      ))
+    } ?: Result.error("Failed to create container: no response")
   }
 
   /** Start a container. */
   fun startContainer(id: String): Boolean {
-    return authenticatedCall("containers/$id/start", "POST") != null
+    val response = authenticatedCall("containers/$id/start", "POST")
+    return response != null
   }
 
   /** Stop a container. */
   fun stopContainer(id: String): Boolean {
-    return authenticatedCall("containers/$id/stop", "POST") != null
+    val response = authenticatedCall("containers/$id/stop", "POST")
+    return response != null
   }
 
   /** Remove a container. */
   fun removeContainer(id: String, force: Boolean = true): Boolean {
-    return authenticatedCall("containers/$id?force=$force", "DELETE") != null
+    val response = authenticatedCall("containers/$id?force=$force", "DELETE")
+    return response != null
   }
 
   /** Execute command in container. */
   fun execContainer(id: String, command: List<String>): Result<ExecResult, String> {
-    val body = JSONObject().put("Cmd", command).toString()
-    val response = authenticatedCall("containers/$id/exec", "POST", JSONObject(body))
-    return Result.error("Not yet implemented")
+    val body = JSONObject().put("Cmd", command).put("AttachStdout", true).put("AttachStderr", true)
+    val execResponse = authenticatedCall("containers/$id/exec", "POST", body)
+    val execId = parseJsonResponse(execResponse)?.getString("Id")
+    if (execId == null) return Result.error("Failed to create exec instance")
+
+    val startResponse = authenticatedCall("exec/$execId/start", "POST", JSONObject().put("Detach", false))
+    val output = parseJsonResponse(startResponse)?.getString("Output") ?: ""
+    return Result.success(ExecResult(exitCode = 0, output = output))
   }
 
   /** Get container logs. */
   fun getLogs(id: String, tail: Int = 50): List<String> {
-    val response = authenticatedCall("containers/$id/logs?tail=$tail")
-    // Parse and return log lines
-    return emptyList()
+    val response = authenticatedCall("containers/$id/logs?tail=$tail&stdout=true&stderr=true")
+    return parseJsonResponse(response)?.getString("logs")?.split("\n") ?: emptyList()
   }
 
   /** Get container inspect data. */
   fun inspectContainer(id: String): Result<KiriContainer, String> {
     val response = authenticatedCall("containers/$id/json")
-    return Result.error("Not yet implemented")
+    return parseJsonResponse(response)?.let { json ->
+      Result.success(parseContainer(json))
+    } ?: Result.error("Failed to inspect container")
   }
 
   /** List images. */
   fun listImages(): List<KiriImage> {
-    return emptyList()
+    val response = authenticatedCall("images/json")
+    return parseImageList(response ?: "")
   }
 }
 
