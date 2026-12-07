@@ -1,0 +1,319 @@
+name: Build on Self-hosted Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      build-type:
+        description: 'Build type'
+        required: true
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release
+      abi:
+        description: 'Target ABI'
+        required: true
+        default: 'arm64-v8a'
+        type: choice
+        options:
+          - arm64-v8a
+          - armeabi-v7a
+          - x86_64
+          - universal
+      sign:
+        description: 'Sign APK (requires keystore.properties)'
+        required: false
+        default: false
+        type: boolean
+
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'native/**'
+      - 'tools/**'
+      - '.github/workflows/build-selfhosted.yml'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'native/**'
+      - 'tools/**'
+      - '.github/workflows/build-selfhosted.yml'
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: "-Xmx4g -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true"
+
+jobs:
+  # التحقق من بيئة الـ runner
+  check-runner:
+    name: Check Runner Environment
+    runs-on: self-hosted
+    timeout-minutes: 10
+    outputs:
+      android-home: ${{ steps.android-home.outputs.value }}
+      ndk-version: ${{ steps.ndk-version.outputs.value }}
+      java-version: ${{ steps.java-version.outputs.value }}
+    steps:
+      - name: Check OS and Architecture
+        run: |
+          echo "OS: $(uname -s)"
+          echo "Arch: $(uname -m)"
+          echo "CPU cores: $(nproc)"
+          echo "Memory: $(free -h | awk '/^Mem:/ {print $2}')"
+          echo "Disk: $(df -h / | awk 'NR==2 {print $4}')"
+
+      - name: Check Java
+        id: java-version
+        run: |
+          java -version 2>&1 | head -1
+          echo "value=$(java -version 2>&1 | head -1 | cut -d'"' -f2)" >> $GITHUB_OUTPUT
+
+      - name: Check Android SDK
+        id: android-home
+        run: |
+          if [ -z "$ANDROID_HOME" ]; then
+            echo "ANDROID_HOME not set"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" 2>/dev/null | head -5
+          echo "value=$ANDROID_HOME" >> $GITHUB_OUTPUT
+
+      - name: Check NDK
+        id: ndk-version
+        run: |
+          if [ -z "$ANDROID_NDK_HOME" ] && [ -d "$ANDROID_HOME/ndk" ]; then
+            export ANDROID_NDK_HOME=$(ls -d $ANDROID_HOME/ndk/* | tail -1)
+          fi
+          if [ -z "$ANDROID_NDK_HOME" ]; then
+            echo "NDK not found"
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-*/bin/clang --version | head -1
+          echo "value=$ANDROID_NDK_HOME" >> $GITHUB_OUTPUT
+
+      - name: Check Gradle
+        run: |
+          ./gradlew --version | head -3
+
+      - name: Check adb
+        run: |
+          which adb
+          adb version
+
+  # بناء APK
+  build-apk:
+    name: Build APK (${{ matrix.abi }})
+    needs: check-runner
+    runs-on: self-hosted
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+        include:
+          - abi: arm64-v8a
+          - abi: armeabi-v7a
+          - abi: x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 34
+          ndk-version: r27c
+          caches: gradle
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Make scripts executable
+        run: |
+          chmod +x tools/*.sh native/*.sh
+
+      - name: Build native libraries
+        run: |
+          source tools/dev.sh
+          native/build-all.sh ${{ matrix.abi }}
+
+      - name: Build APK
+        run: |
+          source tools/dev.sh
+          if [ "${{ github.event.inputs.build-type }}" = "release" ]; then
+            ./gradlew assembleRelease -Pabi=${{ matrix.abi }}
+          else
+            ./gradlew assembleDebug -Pabi=${{ matrix.abi }}
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.abi }}-${{ github.event.inputs.build-type || 'debug' }}
+          path: app/build/outputs/apk/**/*.apk
+          retention-days: 30
+
+      - name: Show APK info
+        run: |
+          find app/build/outputs/apk -name "*.apk" -exec ls -lh {} \;
+          find app/build/outputs/apk -name "*.apk" -exec sh -c 'echo "SHA256: $(sha256sum {} | cut -d\" \" -f1)"' \;
+
+  # بناء APK عالمي (Universal)
+  build-universal:
+    name: Build Universal APK
+    needs: check-runner
+    runs-on: self-hosted
+    timeout-minutes: 60
+    if: github.event.inputs.abi == 'universal' || github.event_name != 'workflow_dispatch'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 34
+          ndk-version: r27c
+          caches: gradle
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+
+      - name: Make scripts executable
+        run: chmod +x tools/*.sh native/*.sh
+
+      - name: Build native libraries (all ABIs)
+        run: |
+          source tools/dev.sh
+          native/build-all.sh
+
+      - name: Build Universal APK
+        run: |
+          source tools/dev.sh
+          if [ "${{ github.event.inputs.build-type }}" = "release" ]; then
+            ./gradlew assembleRelease
+          else
+            ./gradlew assembleDebug
+          fi
+
+      - name: Upload Universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-universal-${{ github.event.inputs.build-type || 'debug' }}
+          path: app/build/outputs/apk/**/*universal*.apk
+          retention-days: 30
+
+  # تشغيل الاختبارات
+  test:
+    name: Run Tests
+    needs: check-runner
+    runs-on: self-hosted
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: gradle
+
+      - name: Run JVM Unit Tests
+        run: |
+          source tools/dev.sh
+          ./gradlew testDebugUnitTest
+
+      - name: Run Node Tests
+        run: |
+          node --test tests/*.test.cjs
+
+      - name: Build Desktop (Cargo test)
+        run: |
+          cd desktop
+          cargo test
+
+  # إنشاء ملخص البناء
+  summary:
+    name: Build Summary
+    needs: [build-apk, build-universal, test]
+    runs-on: self-hosted
+    if: always()
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Generate summary
+        run: |
+          echo "# Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Artifact | Size | SHA256 |" >> $GITHUB_STEP_SUMMARY
+          echo "|----------|------|--------|" >> $GITHUB_STEP_SUMMARY
+          for f in artifacts/**/*.apk; do
+            if [ -f "$f" ]; then
+              size=$(ls -lh "$f" | awk '{print $5}')
+              sha=$(sha256sum "$f" | cut -d' ' -f1)
+              echo "| $(basename "$f") | $size | ${sha:0:16}... |" >> $GITHUB_STEP_SUMMARY
+            fi
+          done
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Build completed at $(date)" >> $GITHUB_STEP_SUMMARY
+
+  # تنظيف التخزين المؤقت (اختياري)
+  cleanup:
+    name: Cleanup
+    needs: summary
+    runs-on: self-hosted
+    if: always()
+    steps:
+      - name: Clean Gradle cache (keep last 5)
+        run: |
+          cd ~/.gradle/caches
+          ls -dt */ | tail -n +6 | xargs rm -rf 2>/dev/null || true
+      - name: Clean build directories
+        run: |
+          cd ${{ github.workspace }}
+          ./gradlew clean 2>/dev/null || true
