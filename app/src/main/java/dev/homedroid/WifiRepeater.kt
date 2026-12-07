@@ -217,7 +217,7 @@ class WifiRepeater private constructor(private val app: Context) {
         val ch = channel
         if (m != null && ch != null) {
             try { await<Boolean>(5) { done -> m.removeGroup(ch, listener({ done(true) }, { done(false) })) } } catch (_: Exception) { }
-            try { ch.close() } catch (_: Exception) { }
+            if (Build.VERSION.SDK_INT >= 27) try { ch.close() } catch (_: Exception) { }
         }
         channel = null
     }

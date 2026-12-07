@@ -77,8 +77,15 @@ class DockActivity : Activity(), DockScreen.Host {
     private fun enter(intent: Intent) {
         DockLauncher.cancelNotification(this)
         val charger = intent.getBooleanExtra(EXTRA_CHARGER, false)
-        setShowWhenLocked(charger)
-        setTurnScreenOn(charger)
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(charger)
+            setTurnScreenOn(charger)
+        } else {
+            // Android 8.0 has only the window flags for this.
+            @Suppress("DEPRECATION")
+            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (charger) window.addFlags(flags) else window.clearFlags(flags)
+        }
         if (charger && unplugged == null) {
             unplugged = object : BroadcastReceiver() {
                 override fun onReceive(c: Context, i: Intent) = finish()

@@ -152,9 +152,8 @@ class MacroPadActivity : MobileActivity() {
         }
         root.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(dots) })
         root.setOnApplyWindowInsetsListener { _, insets ->
-            val cutout = insets.displayCutout
-            root.setPadding(ui.dp(10) + (cutout?.safeInsetLeft ?: 0), cutout?.safeInsetTop ?: 0,
-                ui.dp(10) + (cutout?.safeInsetRight ?: 0), ui.dp(6) + (cutout?.safeInsetBottom ?: 0)); insets
+            val c = cutoutInsets(insets)
+            root.setPadding(ui.dp(10) + c[0], c[1], ui.dp(10) + c[2], ui.dp(6) + c[3]); insets
         }
         setContentView(root); immersive(); updateConnections()
     }
@@ -192,7 +191,8 @@ class MacroPadActivity : MobileActivity() {
             if (lift > 0f) {
                 elevation = ui.dpf(lift)
                 val tone = if (look.glow > 0) look.borderColor ?: Palette.mix(color, Color.WHITE, 0.5f) else Color.BLACK
-                outlineSpotShadowColor = tone; outlineAmbientShadowColor = tone
+                // Android 8 draws shadows black only.
+                if (Build.VERSION.SDK_INT >= 28) { outlineSpotShadowColor = tone; outlineAmbientShadowColor = tone }
             }
             alpha = if (button?.optBoolean("disabled") == true) 0.45f else 1f
             contentDescription = label + if (button?.optBoolean("disabled") == true) ", disabled until configured" else ""

@@ -50,7 +50,7 @@ object Updater {
         val l = latest
         return JSONObject()
             .put("version", current.versionName)
-            .put("versionCode", current.longVersionCode)
+            .put("versionCode", versionCode(current))
             .put("latest", l ?: JSONObject.NULL)
             .put("available", l != null && newer(l.getString("version"), current.versionName ?: ""))
             .put("checkError", checkError ?: JSONObject.NULL)
@@ -157,12 +157,16 @@ object Updater {
             ?: throw IOException("That file isn't an Android app")
         if (info.packageName != ctx.packageName) throw IOException("That APK is ${info.packageName}, not Homedroid")
         val mine = installed(ctx)
-        if (info.longVersionCode < mine.longVersionCode) {
+        if (versionCode(info) < versionCode(mine)) {
             throw IOException("That APK is an older version (${info.versionName}); Android won't downgrade")
         }
+        // Android 8 has no signingInfo; GET_SIGNATURES (see installed()) gives the signers there.
         @Suppress("DEPRECATION")
-        val theirs = (info.signingInfo?.apkContentsSigners ?: info.signatures).orEmpty().map { it.toCharsString() }.toSet()
-        val ours = mine.signingInfo?.apkContentsSigners.orEmpty().map { it.toCharsString() }.toSet()
+        val theirs = (if (Build.VERSION.SDK_INT >= 28) info.signingInfo?.apkContentsSigners ?: info.signatures else info.signatures)
+            .orEmpty().map { it.toCharsString() }.toSet()
+        @Suppress("DEPRECATION")
+        val ours = (if (Build.VERSION.SDK_INT >= 28) mine.signingInfo?.apkContentsSigners else mine.signatures)
+            .orEmpty().map { it.toCharsString() }.toSet()
         if (theirs != ours) throw IOException("That APK is signed with a different key (a debug build?), so it can't update this install")
 
         val installer = pm.packageInstaller
@@ -188,8 +192,14 @@ object Updater {
         apk.delete()
     }
 
-    private fun installed(ctx: Context): PackageInfo =
-        ctx.packageManager.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+    // Android 8 has no signingInfo: GET_SIGNATURES gives the same signers there.
+    @Suppress("DEPRECATION")
+    private fun installed(ctx: Context): PackageInfo = ctx.packageManager.getPackageInfo(ctx.packageName,
+        if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES)
+
+    @Suppress("DEPRECATION")
+    private fun versionCode(info: PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
 
     private fun open(url: String, ctx: Context): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
