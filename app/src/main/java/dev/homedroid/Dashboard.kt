@@ -575,7 +575,7 @@ class Dashboard(private val ctx: Context) {
         }
         if (id == "battery") {
             if (action !in setOf("enable", "disable")) return Response.error(400, "Battery guard can only be turned on or off")
-            cfg.batteryGuardEnabled = action == "enable"
+            batteryGuard.setEnabled(action == "enable")
             return Response.ok()
         }
         if (id == "wol") {

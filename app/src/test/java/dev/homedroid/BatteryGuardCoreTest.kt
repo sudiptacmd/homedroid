@@ -181,4 +181,18 @@ class BatteryGuardCoreTest {
         assertTrue("and not much later than the plug came back", asked.last() - backAt <= BatteryGuardCore.RETRY_MS)
         assertEquals("nothing more is sent once it charges again", asked.last(), asked.filter { it >= backAt }.single())
     }
+
+    @Test fun switchesThePlugBackOnWhenTheGuardLetsGo() {
+        val cleared = Settings(30, 80, "GET", "", "")
+        val moved = Settings(30, 80, "GET", "http://192.168.1.51/relay/0?turn=on", off)
+        // Turned off, cleared, or pointed at another plug: the old plug must not stay off.
+        assertEquals(on, BatteryGuardCore.releaseUrl(true, false, saved, saved))
+        assertEquals(on, BatteryGuardCore.releaseUrl(true, true, saved, cleared))
+        assertEquals(on, BatteryGuardCore.releaseUrl(true, true, saved, moved))
+        // Still in charge of the same plug, never in charge, or no "on" address to call.
+        assertNull(BatteryGuardCore.releaseUrl(true, true, saved, saved))
+        assertNull(BatteryGuardCore.releaseUrl(true, true, saved, Settings(20, 90, "POST", on, off)))
+        assertNull(BatteryGuardCore.releaseUrl(false, false, saved, saved))
+        assertNull(BatteryGuardCore.releaseUrl(true, false, cleared, cleared))
+    }
 }

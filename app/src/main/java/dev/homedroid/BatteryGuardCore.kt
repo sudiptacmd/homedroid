@@ -130,6 +130,17 @@ object BatteryGuardCore {
     }
 
     /** One word for the status card: off, needs_setup, charging, holding or waiting. */
+    /**
+     * The "on" address to call when the guard stops looking after the plug, or null. Turning the
+     * guard off, or clearing or replacing its "on" address, could otherwise leave the charger cut
+     * and the phone draining until it dies; switching on an outlet that is already on is harmless.
+     */
+    fun releaseUrl(wasEnabled: Boolean, isEnabled: Boolean, before: Settings, after: Settings): String? = when {
+        !wasEnabled || before.onUrl.isEmpty() -> null
+        !isEnabled || after.onUrl != before.onUrl -> before.onUrl
+        else -> null
+    }
+
     fun state(enabled: Boolean, configured: Boolean, level: Int, charging: Boolean, low: Int, high: Int): String = when {
         !enabled -> "off"
         !configured -> "needs_setup"
