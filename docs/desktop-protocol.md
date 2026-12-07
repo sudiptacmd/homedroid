@@ -121,7 +121,9 @@ POST /desktop/v1/ack {"id": "a-17", "ok": true}  or  {"id": "a-17", "ok": false,
 ```
 
 Actions not acknowledged within 10 s show as failed on the deck. When the events request
-drops, the desktop app reconnects with backoff (1 s, 2 s, 5 s, then every 10 s).
+drops, the desktop app reconnects with backoff (1 s, 2 s, 5 s, then every 10 s). A new events request
+replaces an older one from the same computer, so a restarted desktop app is not locked out by
+a half-open stream the phone has not noticed yet.
 
 ### Action objects
 
