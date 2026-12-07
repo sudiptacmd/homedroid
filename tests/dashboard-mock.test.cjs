@@ -217,6 +217,23 @@ test('Mosquitto keeps its connection credentials out of polled status', async t 
   assert.equal(connection.headers.get('cache-control'), 'no-store');
   assert.deepEqual(connection.data, {port: 18830, username: 'homedroid', password: 'mock-default-password'});
 });
+
+test('n8n keeps its connection credentials out of polled status and serves them with no-store', async t => {
+  const f = await fixture(t);
+  const route = 'modules/n8n/connection';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  assert.equal((await f.request(route)).status, 404);
+  assert.equal((await f.request('modules/n8n/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'n8n');
+  assert.equal(mod.hasConnection, true);
+  assert.equal(mod.openable, true);
+  assert.equal(mod.password, undefined);
+  const connection = await f.request(route);
+  assert.equal(connection.status, 200);
+  assert.equal(connection.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(connection.data, {port: 5678, username: 'admin@homedroid.local', password: 'mock-default-password'});
+});
 test('module update shares the install progress job and rejects overlapping work', async t => {
   const f = await fixture(t);
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 200);
