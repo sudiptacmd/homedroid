@@ -412,7 +412,7 @@ class AppsActivity : MobileActivity() {
             getString(R.string.apps_setup_login_title, app.name),
             getString(R.string.apps_setup_login_hint, app.name, app.port),
         )
-        val userField = design.field(s.body, getString(R.string.apps_setup_login_username), "", hint = "root")
+        val userField = design.field(s.body, getString(R.string.apps_setup_login_username), "root")
         val passField = design.field(s.body, getString(R.string.apps_setup_login_password), "", secret = true)
         val confirmField = design.field(s.body, getString(R.string.apps_setup_login_confirm_password), "", secret = true)
         var closed = false

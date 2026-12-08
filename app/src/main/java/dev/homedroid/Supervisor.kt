@@ -18,14 +18,37 @@ import java.io.FileWriter
 class Supervisor(private val paths: Paths, specs: List<Spec>) {
     enum class State { STARTING, RUNNING, BACKOFF, STOPPED }
 
-    val daemons = specs.map { Daemon(it) }
+    @Volatile var daemons: List<Daemon> = specs.map { Daemon(it) }; private set
+    private var stopped = false
 
     fun start() = daemons.forEach { it.start() }
 
     /** Sends SIGTERM to everything, then SIGKILLs whatever is still alive after a grace period. */
-    fun stop() {
-        daemons.forEach { it.signalStop() }
-        daemons.forEach { it.awaitStop(GRACE_MS) }
+    @Synchronized fun stop() {
+        stopped = true
+        halt(daemons)
+    }
+
+    /** Stops and drops the daemons named [names]; every other daemon keeps running. */
+    @Synchronized fun remove(names: Collection<String>) {
+        val gone = daemons.filter { it.spec.name in names }
+        if (gone.isEmpty()) return
+        daemons = daemons - gone.toSet()
+        halt(gone)
+    }
+
+    /** Starts a daemon for each of [specs], replacing any running under the same name. */
+    @Synchronized fun add(specs: List<Spec>) {
+        if (stopped || specs.isEmpty()) return
+        remove(specs.map { it.name })
+        val fresh = specs.map { Daemon(it) }
+        daemons = daemons + fresh
+        fresh.forEach { it.start() }
+    }
+
+    private fun halt(list: List<Daemon>) {
+        list.forEach { it.signalStop() }
+        list.forEach { it.awaitStop(GRACE_MS) }
     }
 
     inner class Daemon(val spec: Spec) {
