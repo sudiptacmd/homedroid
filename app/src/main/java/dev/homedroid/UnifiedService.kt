@@ -172,33 +172,6 @@ data class UnifiedService(
         .put("resourceLimits", resourceLimits.toJson())
         .put("labels", labels)
         .put("annotations", annotations)
-
-    /** Create a copy with updated fields. */
-    fun copy(
-        id: String = this.id,
-        name: String = this.name,
-        description: String = this.description,
-        runtime: ServiceRuntime = this.runtime,
-        runtimeOwner: String = this.runtimeOwner,
-        version: String = this.version,
-        runtimeVersion: String = this.runtimeVersion,
-        ports: List<PortAllocation> = this.ports,
-        volumes: List<VolumeMount> = this.volumes,
-        dataDir: String = this.dataDir,
-        configDir: String = this.configDir,
-        startupPolicy: StartupPolicy = this.startupPolicy,
-        dependencies: List<ServiceDependency> = this.dependencies,
-        healthCheck: String = this.healthCheck,
-        resourceLimits: ResourceLimits = this.resourceLimits,
-        labels: Map<String, String> = this.labels,
-        annotations: Map<String, String> = this.annotations
-    ) = UnifiedService(
-        id = id, name = name, description = description, runtime = runtime,
-        runtimeOwner = runtimeOwner, version = version, runtimeVersion = runtimeVersion,
-        ports = ports, volumes = volumes, dataDir = dataDir, configDir = configDir,
-        startupPolicy = startupPolicy, dependencies = dependencies, healthCheck = healthCheck,
-        resourceLimits = resourceLimits, labels = labels, annotations = annotations
-    )
 }
 
 /**

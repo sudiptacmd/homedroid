@@ -22,23 +22,23 @@ enum class ServiceRuntime {
  * Extension functions for ServiceRuntime.
  */
 fun ServiceRuntime.displayName(): String = when (this) {
-    NATIVE_ANDROID -> "Native Android"
-    PROOT_ALPINE -> "PRoot + Alpine"
-    KIRI_CONTAINER -> "Kiri Container"
-    LINUX_VM -> "Linux VM"
+    ServiceRuntime.NATIVE_ANDROID -> "Native Android"
+    ServiceRuntime.PROOT_ALPINE -> "PRoot + Alpine"
+    ServiceRuntime.KIRI_CONTAINER -> "Kiri Container"
+    ServiceRuntime.LINUX_VM -> "Linux VM"
 }
 
 fun ServiceRuntime.requiresRoot(): Boolean = when (this) {
-    NATIVE_ANDROID -> false
-    PROOT_ALPINE -> false
-    KIRI_CONTAINER -> true // Full features need root; limited mode works without
-    LINUX_VM -> false // AVF doesn't require root
+    ServiceRuntime.NATIVE_ANDROID -> false
+    ServiceRuntime.PROOT_ALPINE -> false
+    ServiceRuntime.KIRI_CONTAINER -> true // Full features need root; limited mode works without
+    ServiceRuntime.LINUX_VM -> false // AVF doesn't require root
 }
 
 fun ServiceRuntime.isAvailableOnStandardAndroid(): Boolean = when (this) {
-    NATIVE_ANDROID -> true
-    PROOT_ALPINE -> true
-    KIRI_CONTAINER -> false // Limited mode only
-    LINUX_VM -> false // Requires AVF support
+    ServiceRuntime.NATIVE_ANDROID -> true
+    ServiceRuntime.PROOT_ALPINE -> true
+    ServiceRuntime.KIRI_CONTAINER -> false // Limited mode only
+    ServiceRuntime.LINUX_VM -> false // Requires AVF support
     else -> false
 }
