@@ -909,8 +909,12 @@ class Dashboard(private val ctx: Context) {
                 cfg.tailscaleEnabled = on
             }
             "netbird" -> {
-                if (on) saveNetBird(r.json())?.let { return it }
-                if (on && cfg.netbirdSetupKey.isEmpty()) return Response.error(400, "a setup key is needed")
+                if (on) {
+                    val body = r.json()
+                    // Checked first so a refused request saves nothing.
+                    if (cfg.netbirdSetupKey.isEmpty() && body.optString("setupKey").isBlank()) return Response.error(400, "a setup key is needed")
+                    saveNetBird(body)?.let { return it }
+                }
                 cfg.netbirdEnabled = on
             }
         }
