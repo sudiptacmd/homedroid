@@ -154,7 +154,10 @@ class MobileUi(val activity: Activity) {
 
     fun TextView.style(s: TypeStyle) {
         textSize = s.size; typeface = s.typeface; letterSpacing = s.tracking
-        lineHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, s.line, resources.displayMetrics).toInt()
+        val lh = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, s.line, resources.displayMetrics).toInt()
+        // Android 8 has no setLineHeight; it does the same thing with extra line spacing.
+        if (Build.VERSION.SDK_INT >= 28) lineHeight = lh
+        else paint.getFontMetricsInt(null).let { if (lh != it) setLineSpacing((lh - it).toFloat(), 1f) }
     }
 
     fun text(value: CharSequence, style: TypeStyle = TypeStyle.BodyMedium, color: Int = p.onSurface) : TextView = UiText(activity, rtl).apply {
@@ -311,7 +314,7 @@ class MobileUi(val activity: Activity) {
             val bar = row().apply { minimumHeight = dp(56); setPadding(dp(4), 0, dp(4), 0) }
             if (back) bar.addView(iconButton(Icon.ChevronRight, activity.getString(R.string.common_back)) { activity.finish() }.apply { rotation = backRotation })
             else bar.addView(View(activity), LinearLayout.LayoutParams(dp(12), 1))
-            small.apply { isAccessibilityHeading = true; setPadding(0, dp(Space.SM), 0, dp(Space.SM)) }
+            small.apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true; setPadding(0, dp(Space.SM), 0, dp(Space.SM)) }
             bar.addView(small, lp(0, -2, 1f, start = 4))
             topActions = row().also { bar.addView(it) }
             topBar = bar
@@ -351,7 +354,7 @@ class MobileUi(val activity: Activity) {
                         pill.animate().scaleX(1f).setDuration(Motion.LONG).setInterpolator(Motion.emphasized).start()
                     }
                     addView(text(name, TypeStyle.LabelMedium, if (on) p.onSurface else p.onSurfaceVariant).apply {
-                        gravity = Gravity.CENTER; if (on) typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, 700, false)
+                        gravity = Gravity.CENTER; if (on) typeface = weighted(android.graphics.Typeface.SANS_SERIF, 700)
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                     }, lp(-2, -2, top = 4))
                     contentDescription = name; isSelected = on; isFocusable = true; isClickable = true
@@ -397,7 +400,7 @@ class MobileUi(val activity: Activity) {
     /** A list section title, aligned with the rows' content. */
     fun header(title: String, supporting: String? = null): LinearLayout = column().apply {
         setPadding(dp(Space.MD), dp(Space.MD), dp(Space.MD), dp(Space.XS))
-        addView(text(title, TypeStyle.TitleSmall, p.primary).apply { isAccessibilityHeading = true })
+        addView(text(title, TypeStyle.TitleSmall, p.primary).apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
         if (supporting != null) addView(text(supporting, TypeStyle.BodySmall, p.onSurfaceVariant), lp(top = 2))
     }
 
@@ -919,7 +922,7 @@ class MobileUi(val activity: Activity) {
             dragToClose(handleZone)
             panel.addView(handleZone, lp(-1, dp(36)))
             inner.setPadding(dp(Space.XXL), 0, dp(Space.XXL), dp(Space.XL))
-            if (title != null) inner.addView(text(title, TypeStyle.HeadlineSmall).apply { isAccessibilityHeading = true }, lp(top = Space.XS))
+            if (title != null) inner.addView(text(title, TypeStyle.HeadlineSmall).apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }, lp(top = Space.XS))
             if (subtitle != null) inner.addView(text(subtitle, TypeStyle.BodyMedium, p.onSurfaceVariant), lp(top = Space.SM))
             inner.addView(body, lp(top = if (title != null || subtitle != null) Space.SM else 0))
             panel.addView(ScrollView(activity).apply { addView(inner); isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS }, lp())

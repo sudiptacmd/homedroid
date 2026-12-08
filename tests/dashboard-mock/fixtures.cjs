@@ -117,6 +117,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     metrics: {cpu: 6, cpuTemp: 41, batteryTemp: 33.5, rx: 42_000, tx: 9_000, cores: 8},
     autostart: true, sshPort: 8022, appsDns: '',
     cameraEnabled: true, wolEnabled: self, solverEnabled: false,
+    batteryGuard: {enabled: self, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
     tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, exitNode: false,
@@ -348,6 +349,8 @@ function modules(p) {
     port: 8090, kind: 'core', installed: true, enabled: p.ai.enabled, state: p.ai.enabled ? 'running' : 'stopped'});
   core.push({id: 'wol', name: 'Wake on LAN', description: 'Wake computers at home from anywhere: the phone sends the magic packet on your network.',
     port: 0, kind: 'core', installed: true, enabled: p.wolEnabled, state: p.wolEnabled ? 'ready' : 'stopped'});
+  core.push({id: 'battery', name: 'Battery guard', description: 'For a phone that stays plugged in: switches a smart plug so the battery stays between two levels instead of sitting at 100%.',
+    port: 0, kind: 'core', installed: true, enabled: p.batteryGuard.enabled, state: p.batteryGuard.enabled ? 'ready' : 'stopped'});
   core.push({id: 'solver', name: 'Cloudflare solver', description: "Passes Cloudflare's browser checks for Prowlarr with this phone's own WebView, so indexers behind them work. A FlareSolverr stand-in that only this phone can reach; Prowlarr and its indexers are connected to it for you.",
     port: 0, kind: 'core', installed: true, enabled: p.solverEnabled, state: p.solverEnabled ? 'running' : 'stopped'});
   core.push({id: 'network', name: 'Network tools', description: 'Phone network, device discovery, DNS, TCP scans and speed tests.',
@@ -474,6 +477,21 @@ function nextRun(s) {
   return t.getTime();
 }
 
+/** GET /api/battery-guard, with the state worked out as BatteryGuardCore.state does. */
+function batteryGuardJson(p) {
+  const g = p.batteryGuard, level = p.battery, charging = p.charging, configured = !!(g.onUrl && g.offUrl);
+  const due = (charging && level >= g.high) || (!charging && level <= g.low);
+  const state = !g.enabled ? 'off' : !configured ? 'needs_setup' : due ? 'waiting' : charging ? 'charging' : 'holding';
+  // Like the phone, the mock keeps the addresses to itself and answers with their masked form.
+  return {enabled: g.enabled, state, battery: {level, charging, tempC: p.metrics.batteryTemp}, low: g.low, high: g.high, method: g.method, onUrl: maskUrl(g.onUrl), offUrl: maskUrl(g.offUrl), last: g.last};
+}
+/** BatteryGuardCore.mask: scheme, host and port; anything after them becomes "…". */
+function maskUrl(url) {
+  if (!url) return '';
+  let u; try { u = new URL(url); } catch { return '…'; }
+  const rest = (u.pathname && u.pathname !== '/') || u.search || u.hash || u.username || u.password;
+  return u.protocol + '//' + u.host + (rest ? '/…' : '');
+}
 function wolJson(p) {
   return {devices: p.wol.map(x => ({...x, ...(x.host ? {online: x.host.endsWith('.40') ? Math.random() < 0.9 : x.host.endsWith('.10')} : {})})),
     broadcasts: ['192.168.1.255']};
@@ -601,6 +619,6 @@ module.exports = {
   ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, bump, walk, treeSize,
   status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson, minecraftServer, minecraftVersions, PAPER_VERSIONS, paperJavaForVersion,
-  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, networkJson, cameraJson, cameraState, updateJson,
+  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };

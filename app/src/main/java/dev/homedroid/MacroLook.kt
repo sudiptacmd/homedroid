@@ -36,7 +36,7 @@ internal class MacroLook(private val ctx: Context, private val assets: MacroAsse
                 "custom" -> look.customFont?.let { assets.file(it) }?.let { runCatching { Typeface.createFromFile(it) }.getOrNull() } ?: Typeface.DEFAULT
                 else -> Typeface.DEFAULT
             }
-            Typeface.create(base, look.weight, false)
+            weighted(base, look.weight)
         }
     }
 

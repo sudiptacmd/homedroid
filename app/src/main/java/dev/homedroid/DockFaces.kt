@@ -149,8 +149,8 @@ object DockFaces {
     }
 
     private val weights = HashMap<Int, Typeface>()
-    fun sans(weight: Int): Typeface = weights.getOrPut(weight) { Typeface.create(Typeface.SANS_SERIF, weight, false) }
-    fun mono(weight: Int): Typeface = weights.getOrPut(-weight) { Typeface.create(Typeface.MONOSPACE, weight, false) }
+    fun sans(weight: Int): Typeface = weights.getOrPut(weight) { weighted(Typeface.SANS_SERIF, weight) }
+    fun mono(weight: Int): Typeface = weights.getOrPut(-weight) { weighted(Typeface.MONOSPACE, weight) }
 
     /** Height of lining digits relative to the text size (Roboto and most system fonts). */
     private const val CAP = 0.72f

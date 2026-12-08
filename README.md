@@ -10,7 +10,7 @@
 [![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
-![Android 9+](https://img.shields.io/badge/Android-9%2B-3ddc84)
+![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
 **[English](README.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md)**
@@ -83,7 +83,7 @@ release.
 
 ## Download
 
-Homedroid is **1.0.0**. Android 9+ is required. Use ARM64 for most modern phones;
+Homedroid is **1.0.0**. Android 8.0+ is required. Use ARM64 for most modern phones;
 Immich and local llama.cpp need 64-bit. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
@@ -175,6 +175,7 @@ use a trusted network or an encrypted tunnel.
 | Eclipse Mosquitto | Password-protected MQTT broker for Home Assistant and other smart home devices | 18830 |
 | Network tools | Discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, speed tests | 8800 |
 | Wake on LAN | Magic packets for saved computers | 8800 |
+| Battery guard | Switches a smart plug so a plugged-in phone's battery stays between two levels | 8800 |
 | Cluster | Paired phones, service management and file/app moves over mutual TLS | 8801 |
 | MCP server | Assistant tools, separate token, off by default | 8800, `/mcp` |
 | Mail (Stalwart) | SMTP, IMAP and JMAP for your own domain; web admin | 2525, 2587, 4650, 9930, 8825 |
@@ -206,6 +207,7 @@ each module card, and the phone app on each app.
 | IPCam | 50–120 MB | medium | Only while streaming or recording. Uses more battery and warms the phone. |
 | Local AI (llama.cpp) | model size + 0.3–1 GB | high | Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB. |
 | Wake on LAN | under 1 MB | low | Runs only while sending a wake-up packet. |
+| Battery guard | under 1 MB | low | Checks the battery once a minute and sends one request when the plug has to switch. |
 | Wi-Fi repeater | 10–30 MB | medium | Grows with the traffic of the devices on its network. |
 | Network tools | about 5 MB | low | Scans and speed tests run only when you start them. |
 | Jellyfin | 200–450 MB | high | Light when your devices play files as they are. Converting video decodes it in software and can use every core. |
@@ -248,8 +250,8 @@ interface with a PIN or biometrics.
 **Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
 screens are also available in Brazilian Portuguese, Arabic and Traditional Chinese (Taiwan).
 Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
-the phone. English is the source catalogue and fallback. Direct Share, module search and selected
-module dialogs follow the browser language in English, Brazilian Portuguese and Arabic. Most of
+the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
+Battery guard page follow the browser language in English, Brazilian Portuguese and Arabic. Most of
 the dashboard, app library, widget content and in-app help remain in English. The website has
 English and Brazilian Portuguese routes; the [Traditional Chinese README](README.zh-TW.md) covers
 the shipped phone-app translation and its current limits.
@@ -540,6 +542,17 @@ Homedroid’s Tailscale forwards tailnet DNS port 53 to it. Set the phone as a c
 and enable Override DNS servers in Tailscale, or use a router that supports an upstream DNS
 port. AdGuard’s UI is on 3000.
 
+**Battery guard** is for a phone that never leaves its charger, which is what wears out and
+swells batteries. Android can't stop charging without root, so plug the charger into a smart
+plug and give Homedroid the two web addresses that switch it (Shelly, Tasmota, a Home Assistant
+webhook). While the server runs, the phone asks the plug to switch off at the upper level
+(80% by default) and on again at the lower one (30%). Only those two addresses are contacted,
+and redirects are not followed. The addresses can hold a token, so they stay on the phone: the
+dashboard shows only the host, and to change one you type it again. A request the plug doesn't
+answer is repeated every two minutes for as long as it takes. A plug that can't be reached
+while it is off still lets the battery run down, so prefer one on your own network. The page
+follows the browser language (English, Brazilian Portuguese, Arabic).
+
 **Wake on LAN** sends magic packets to saved computers from wherever you can reach the
 dashboard. **Network tools** run on the phone: discovery, ping, traceroute, DNS, nmap, HTTP
 checks, whois and iperf3/internet speed tests. Packet capture needs root and is not included.
@@ -553,7 +566,7 @@ every dashboard. General app failover is not automatic.
 
 ## Requirements and limitations
 
-- Android 9+; a 64-bit phone is recommended. Allow space for apps as well as media:
+- Android 8.0+; a 64-bit phone is recommended. Allow space for apps as well as media:
   Jellyfin roughly 420 MB (2 GB free recommended), Immich roughly 1.6 GB and Home Assistant
   roughly 900 MB. Sizes vary as upstream packages change.
 - Linux apps use proot. System-call-heavy work, such as package installation and databases,
