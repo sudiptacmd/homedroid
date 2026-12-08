@@ -2483,7 +2483,7 @@ const MODULE_LOGOS = new Set([
   'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
-  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['netbird', 'net'], ['network', 'net'],
+  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['netbird', 'cluster'], ['network', 'net'],
   ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
   ['web', 'globe'], ['wol', 'power'],
 ]);
@@ -5786,10 +5786,13 @@ function paintVitals(el, d) {
 function paintReach(el, d) {
   const s = d.status, ts = d.modules.core.find(x => x.id === 'tailscale')?.tailscale?.status;
   const tsAddrs = ts?.state === 'Running' ? [ts.dnsName?.split('.')[0], ...(ts.ips || []).filter(ip => !ip.includes(':'))].filter(Boolean) : [];
-  setHTML($('#ovReach', el), s.ips.length || tsAddrs.length
+  const nb = d.modules.core.find(x => x.id === 'netbird')?.netbird?.status;
+  const nbAddrs = nb?.state === 'Running' ? [nb.fqdn, nb.ip].filter(Boolean) : [];
+  setHTML($('#ovReach', el), s.ips.length || tsAddrs.length || nbAddrs.length
     ? s.ips.map(ip => `<span class="mono">${esc(ip.includes(':') ? `[${ip}]` : ip)}</span>`).join('')
       + tsAddrs.map(a => `<span class="mono" title="Tailscale">${esc(a)}</span>`).join('')
-      + `<span class="hint" style="margin-left:4px">Dashboard on port 8800, SSH and SFTP on ${sshPort()}${tsAddrs.length ? ' · Tailscale names work from your tailnet' : ''}</span>`
+      + nbAddrs.map(a => `<span class="mono" title="NetBird">${esc(a)}</span>`).join('')
+      + `<span class="hint" style="margin-left:4px">Dashboard on port 8800, SSH and SFTP on ${sshPort()}${tsAddrs.length ? ' · Tailscale names work from your tailnet' : ''}${nbAddrs.length ? ' · NetBird names work from your NetBird network' : ''}</span>`
     : '<span class="muted">No network connection</span>');
 }
 function paintServices(el, d) {
