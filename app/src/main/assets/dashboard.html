@@ -2978,8 +2978,33 @@ async function setupAppLogin(b) {
 
 // ---- Tailscale -------------------------------------------------------------------------
 const TS_STATE = {Running: 'Connected', NeedsLogin: 'Needs login', NeedsMachineAuth: 'Waiting for approval', Starting: 'Connecting', NoState: 'Starting', Stopped: 'Starting'};
+// Per-app Serve/Funnel routes (issue #120): the settings section and the card's route chips.
+const tailscaleServeCopy = {
+  en: {
+    appRoutes: 'App HTTPS addresses',
+    appRoutesHint: 'Tailnet keeps an app private on your tailnet at https://<host>:<port>; Public publishes it on the internet with Funnel on port 8443 or 10000. Homedroid restores these routes after every restart and update.',
+    optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)',
+    publicChip: 'Public', tailnetChip: 'Tailnet',
+    conflict: 'Two routes share one address: %1. Give each app its own address.',
+  },
+  'pt-BR': {
+    appRoutes: 'Endereços HTTPS dos apps',
+    appRoutesHint: 'Tailnet mantém o app privado na sua tailnet em https://<host>:<porta>; Público publica o app na internet pelo Funnel, na porta 8443 ou 10000. O Homedroid restaura essas rotas após cada reinício e atualização.',
+    optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)',
+    publicChip: 'Público', tailnetChip: 'Tailnet',
+    conflict: 'Duas rotas usam o mesmo endereço: %1. Dê a cada app um endereço próprio.',
+  },
+  ar: {
+    appRoutes: 'عناوين HTTPS للتطبيقات',
+    appRoutesHint: 'يُبقي Tailnet التطبيق خاصًا داخل شبكتك على https://<host>:<port>؛ و«عام» ينشر التطبيق على الإنترنت عبر Funnel على المنفذ 8443 أو 10000. يعيد Homedroid إنشاء هذه المسارات بعد كل إعادة تشغيل أو تحديث.',
+    optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)',
+    publicChip: 'عام', tailnetChip: 'Tailnet',
+    conflict: 'مساران يستخدمان العنوان نفسه: %1. امنح كل تطبيق عنوانًا خاصًا به.',
+  },
+};
 function tailscaleInfo(t) {
   const st = t?.status || {}, parts = [];
+  const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
   if (st.state === 'NeedsLogin') {
     parts.push(st.authUrl
       ? `<div class="notice info">${icon('key')}<span>Log in to add this phone to your tailnet.</span><a class="btn primary sm" href="${esc(st.authUrl)}" target="_blank" rel="noopener">Log in to Tailscale</a></div>`
@@ -2993,14 +3018,26 @@ function tailscaleInfo(t) {
     if (st.dnsName) chips.push(`<span class="chip mono" title="MagicDNS name">${esc(st.dnsName)}</span>`);
     chips.push(`<span class="chip">${st.peersOnline} of ${st.peers} device${st.peers === 1 ? '' : 's'} online</span>`);
     if (st.serveUrl) chips.push(`<a class="chip" href="${esc(st.serveUrl)}" target="_blank" rel="noopener">${icon('external')}${t.serve === 'funnel' ? 'Public' : 'Tailnet'} HTTPS</a>`);
+    // One chip per saved app route, linking straight at the app's own https address.
+    if (st.dnsName) (st.routes || []).forEach(r => chips.push(`<a class="chip" href="https://${esc(st.dnsName)}:${r.listen}" target="_blank" rel="noopener" title="https://${esc(st.dnsName)}:${r.listen}">${icon('external')}${esc((findMod(r.app) || {}).name || r.app)} ${esc(r.mode === 'funnel' ? copy.publicChip : copy.tailnetChip)}</a>`));
     if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
+  if ((st.serveWarnings || []).length) parts.push(`<div class="notice" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc(copy.conflict.replace('%1', st.serveWarnings.join('; ')))}</span></div>`);
   return `<div class="chips">${chips.join('')}</div>${parts.join('')}`;
 }
 /** The settings form; resolves the body to send, or null if cancelled. */
 function tailscaleDialog(turnOn) {
   const t = findMod('tailscale').tailscale, dlg = $('#modal'), form = $('#modalForm');
+  // Every installed app with a port of its own can get an https address (issue #120).
+  const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
+  const routeApps = (modules?.apps || []).filter(a => a.installed && a.port);
+  const routeMode = a => (t.appRoutes || {})[a.id] || 'off';
+  const routeRow = a => {
+    const mode = routeMode(a), opt = (value, label) => `<option value="${value}"${mode === value ? ' selected' : ''}>${esc(label)}</option>`;
+    return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--text-sm)"><span>${esc(a.name)}</span>
+      <select name="route_${esc(a.id)}">${opt('off', copy.optOff)}${opt('tailnet', copy.optTailnet)}${opt('funnel', copy.optFunnel)}</select></label>`;
+  };
   form.innerHTML = `
     <div class="dlg-head"><h3 id="modalTitle">${turnOn ? 'Turn on Tailscale' : 'Tailscale settings'}</h3><button type="button" class="btn ghost sm" data-act="guide" data-id="tailscale">${icon('book')}Setup guide</button></div>
     <div class="dlg-body">
@@ -3013,6 +3050,11 @@ function tailscaleDialog(turnOn) {
         <option value="tailnet">Tailnet only (Tailscale Serve)</option>
         <option value="funnel">Public internet (Tailscale Funnel)</option></select>
         <span class="hint" style="font-weight:400">Gives the dashboard an https://…ts.net address. Funnel makes it reachable by anyone who knows the address; the password still protects it.</span></label>
+      ${routeApps.length ? `<div lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''} style="display:flex;flex-direction:column;gap:8px">
+        <span style="font-size:var(--text-sm);font-weight:550;color:var(--text-2)">${esc(copy.appRoutes)}</span>
+        <span class="hint">${esc(copy.appRoutesHint)}</span>
+        ${routeApps.map(routeRow).join('')}
+      </div>` : ''}
       <label class="check"><input type="checkbox" name="exitNode"><span>Offer this phone as an exit node<br><span class="hint">Your other devices can send their internet traffic through the phone. Approve it in the admin console.</span></span></label>
       <label class="field">Subnet routes (optional)<input name="routes" placeholder="192.168.1.0/24" spellcheck="false" autocomplete="off">
         <span class="hint" style="font-weight:400">Lets tailnet devices reach other machines on the phone's network. Comma-separated; approve them in the admin console.</span></label>
@@ -3033,6 +3075,8 @@ function tailscaleDialog(turnOn) {
     dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
       hostname: f.hostname.value.trim(), authKey: f.authKey.value.trim(), clearAuthKey: !!f.clearAuthKey?.checked,
       serve: f.serve.value, exitNode: f.exitNode.checked, routes: f.routes.value, tags: f.tags.value, proxy: f.proxy.checked,
+      // "off" is sent too, so turning a route off is saved like turning one on.
+      appRoutes: Object.fromEntries(routeApps.map(a => [a.id, f[`route_${a.id}`]?.value || 'off'])),
     });
     dlg.returnValue = '';
     dlg.showModal();
@@ -3111,7 +3155,8 @@ const GUIDES = {
       <p>Tailscale logs devices out after 180 days by default. In ${ext('https://login.tailscale.com/admin/machines', 'Machines')}, open the phone's <b>…</b> menu and choose <b>Disable key expiry</b> so it stays connected.</p>`},
     {title: 'Optional extras', html: () => `
       <ul><li><b>HTTPS dashboard:</b> choose <i>Tailnet only</i> under Settings for an <span class="mono">https://homedroid.&lt;tailnet&gt;.ts.net</span> address. Turn on <b>MagicDNS</b> and <b>HTTPS Certificates</b> on the ${ext('https://login.tailscale.com/admin/dns', 'DNS page')} first.</li>
-      <li><b>Funnel</b> makes that address public. The tailnet policy must allow Funnel; if it doesn't, the card shows the link to turn it on.</li>
+      <li><b>App HTTPS addresses:</b> the same Settings dialog lists every installed app. Set one to <i>Tailnet</i> for a private <span class="mono">https://homedroid.&lt;tailnet&gt;.ts.net:&lt;port&gt;</span> address, or to <i>Public</i> to publish it with Funnel. Homedroid re-applies these routes after every restart and update.</li>
+      <li><b>Funnel</b> makes an address public. The tailnet policy must allow Funnel; if it doesn't, the card shows the link to turn it on.</li>
       <li><b>Exit node</b> and <b>subnet routes</b> need approving under the phone's <b>Edit route settings</b> in Machines.</li>
       <li><b>Local proxy</b> lets programs on the phone (in Alpine, for example) reach your other devices through <span class="mono">127.0.0.1:1055</span>.</li></ul>`},
   ]},
@@ -3157,9 +3202,9 @@ const GUIDES = {
       <p>Keep Vaultwarden off the public internet while still giving all your Tailscale devices a valid HTTPS certificate:</p>
       <ol><li>Turn on the <b>Tailscale</b> module and sign in.</li>
       <li>In the ${ext('https://login.tailscale.com/admin/dns', 'Tailscale admin console, DNS')}, enable both <b>MagicDNS</b> and <b>HTTPS Certificates</b>.</li>
-      <li>Over SSH or terminal, expose loopback port 8000 over HTTPS:<pre class="mono">tailscale serve --bg --https=8443 http://127.0.0.1:8000</pre></li></ol>
-      <p>Your vault is now at <span class="mono">https://${esc(tsDns() || 'homedroid.<tailnet>.ts.net')}:8443</span> for devices on your tailnet.</p>
-      <p class="hint">When Tailscale's <i>HTTPS address for this dashboard</i> is <b>Off</b> or <b>Tailnet</b>, Homedroid runs <span class="mono">serve reset</span> / <span class="mono">funnel reset</span> on server restarts or app installs and restores only the dashboard route, clearing port <span class="mono">8443</span>. After a restart, re-run <span class="mono">tailscale serve --bg --https=8443 http://127.0.0.1:8000</span> (do not run a reset command), or use Cloudflare Tunnel for persistent HTTPS.</p>`},
+      <li>On the <b>Tailscale</b> card open <b>Settings</b>, find <b>App HTTPS addresses</b> and set <b>Vaultwarden</b> to <b>Tailnet</b> (or <b>Public</b> to publish it on the internet with Funnel), then click <b>Save</b>. No command to type.</li></ol>
+      <p>Your vault is now at <span class="mono">https://${esc(tsDns() || 'homedroid.<tailnet>.ts.net')}:8000</span> for devices on your tailnet.</p>
+      <p class="hint">Homedroid saves that route and re-applies it after every restart, update and settings change, so there is nothing to re-run. Tailnet keeps the app private to your tailnet; Public publishes it on port <span class="mono">8443</span> or <span class="mono">10000</span>. Cloudflare Tunnel (Option A) stays the way to reach the vault at your own domain.</p>`},
     {title: 'Create your account and lock down signups', html: () => `
       <ol><li>Open your private (or Access-protected) <span class="mono">https://...</span> Vaultwarden URL and click <b>Create account</b> with a strong master password.</li>
       <li>Connect over <b>SSH</b> (<span class="mono">ssh -p ${sshPort()} ${esc(lanIp())}</span>, then <span class="mono">alpine</span>), <b>ADB</b>, or an <b>HTTPS dashboard</b> — avoid the default <span class="mono">http://</span> web terminal, because <span class="mono">ws://</span> sends terminal output over the LAN unencrypted — and read your initial admin token:<pre class="mono">cat /var/lib/vaultwarden/.admin-token</pre></li>
@@ -3169,7 +3214,7 @@ const GUIDES = {
       <p>Official Bitwarden clients work straight against your phone:</p>
       <ol><li>Install the Bitwarden app on Android/iOS, desktop, or browser extension.</li>
       <li>On the login screen, open <b>Logging in on</b> (Server URL) and choose <b>Self-hosted</b>.</li>
-      <li>Enter your Vaultwarden URL (for example <span class="mono">https://vault.example.com</span> or <span class="mono">https://${esc(tsDns() || 'homedroid.<tailnet>.ts.net')}:8443</span>) and save.</li>
+      <li>Enter your Vaultwarden URL (for example <span class="mono">https://vault.example.com</span> or <span class="mono">https://${esc(tsDns() || 'homedroid.<tailnet>.ts.net')}:8000</span>) and save.</li>
       <li>Sign in with your email and master password, then turn on Autofill and biometrics/PIN unlock in the Bitwarden app.</li></ol>`},
     {title: 'Backups and good to know', html: () => `
       <ul><li>All vault data lives in <span class="mono">/var/lib/vaultwarden</span> inside Alpine (<span class="mono">db.sqlite3</span>, <span class="mono">rsa_key.pem</span>, <span class="mono">attachments</span>, <span class="mono">config.json</span>). Use <b>Tools → Export vault</b> (password-protected JSON) regularly and keep a copy off the phone.</li>

@@ -121,7 +121,9 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
     tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, exitNode: false,
-      routes: '', tags: '', serve: 'tailnet', proxy: false},
+      routes: '', tags: '', serve: 'tailnet', proxy: false,
+      // One saved app route on the phone serving the dashboard, so the card and dialog show one.
+      appRoutes: self ? {jellyfin: 'tailnet'} : {}},
     apps: apps.map(a => ({
       def: a,
       installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant', 'minecraft'].includes(a.id) : a.id === 'adguard',
@@ -329,11 +331,60 @@ function minecraftVersions(p) {
 function tailscaleJson(p) {
   const t = p.tailscale;
   return {enabled: p.core.tailscale, hostname: t.hostname, hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
-    serve: t.serve, proxy: t.proxy, proxyPort: 1055,
+    serve: t.serve, appRoutes: {...(t.appRoutes || {})}, proxy: t.proxy, proxyPort: 1055,
     status: !p.core.tailscale ? {state: 'Stopped'} : t.loggedOut
       ? {error: null, state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1a2b3c4d5e6f', ips: [], dnsName: '', tailnet: '', peers: 0, peersOnline: 0, version: '1.90.4'}
       : {error: null, state: 'Running', authUrl: '', ips: ['100.101.102.103', 'fd7a:115c:a1e0::6a01:6667'], dnsName: `${t.hostname}.tail1234.ts.net.`.replace(/\.$/, ''),
-        tailnet: 'you@example.com', peers: 5, peersOnline: 3, version: '1.90.4', ...(t.serve !== 'off' ? {serveUrl: `https://${t.hostname}.tail1234.ts.net`} : {})}};
+        tailnet: 'you@example.com', peers: 5, peersOnline: 3, version: '1.90.4', ...(t.serve !== 'off' ? {serveUrl: `https://${t.hostname}.tail1234.ts.net`} : {}),
+        ...tailscaleServeRoutes(p)}};
+}
+
+/** Public Funnel listen ports the tailnet allows, in the order Homedroid prefers them. */
+const FUNNEL_PORTS = [8443, 10000];
+
+/**
+ * The Serve/Funnel routes TailscaleServeCore would apply for this phone: every saved app route
+ * on an installed app, a tailnet route on the app's own port, a Funnel route on 8443 or 10000.
+ * Funnel ports are handed out by app id, so an unchanged set keeps its addresses.
+ */
+function tailscaleServeRoutes(p) {
+  const saved = p.tailscale.appRoutes || {};
+  const wanted = p.apps.filter(a => a.installed && a.def.port > 0 && ['tailnet', 'funnel'].includes(saved[a.def.id]))
+    .map(a => ({app: a.def.id, mode: saved[a.def.id], port: a.def.port}))
+    .sort((x, y) => x.app.localeCompare(y.app));
+  const taken = new Set([443, ...wanted.filter(r => r.mode === 'tailnet').map(r => r.port)]);
+  const routes = wanted.map(r => {
+    if (r.mode !== 'funnel') return {...r, listen: r.port};
+    const listen = FUNNEL_PORTS.find(port => !taken.has(port));
+    if (listen) taken.add(listen);
+    return {...r, listen: listen || r.port};
+  });
+  return {routes, serveWarnings: tailscaleRouteConflicts(p.tailscale, routes)};
+}
+
+/** Warnings for listen ports two routes share, as TailscaleServeCore.conflicts phrases them. */
+function tailscaleRouteConflicts(t, routes) {
+  const byListen = new Map();
+  for (const r of routes) byListen.set(r.listen, [...(byListen.get(r.listen) || []), r.app]);
+  return [...byListen.keys()].sort((a, b) => a - b)
+    .filter(port => byListen.get(port).length > 1)
+    .map(port => `${byListen.get(port).join(', ')} both use port ${port}`);
+}
+
+/**
+ * The saved routes a settings save would produce from {appId: mode}: unknown apps and "off" are
+ * dropped, and every public route takes the first free Funnel port. Returns {routes, error}.
+ */
+function saveAppRoutes(p, body) {
+  const known = new Map(p.apps.filter(a => a.installed && a.def.port > 0).map(a => [a.def.id, a.def]));
+  const next = {};
+  for (const [app, mode] of Object.entries(body || {})) {
+    if (['tailnet', 'funnel'].includes(mode) && known.has(app)) next[app] = mode;
+  }
+  if (Object.values(next).filter(mode => mode === 'funnel').length > FUNNEL_PORTS.length) {
+    return {routes: null, error: 'Only two public app routes fit (ports 8443 and 10000)'};
+  }
+  return {routes: next, error: null};
 }
 
 function modules(p) {
@@ -619,6 +670,7 @@ module.exports = {
   ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, bump, walk, treeSize,
   status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson, minecraftServer, minecraftVersions, PAPER_VERSIONS, paperJavaForVersion,
+  tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };
