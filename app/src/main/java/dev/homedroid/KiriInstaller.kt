@@ -394,7 +394,7 @@ fi
 
 chmod +x "\$DEST"
 echo "Kiri downloaded to \$DEST"
-""")
+""".trimIndent())
         downloadScript.setExecutable(true)
 
         // In a real implementation, this would actually download the binary
@@ -407,7 +407,7 @@ if [ ! -f "\$BINARY" ]; then
     sh "\$HOME/kiri-config/download-kiri.sh"
 fi
 exec "\$BINARY" "\$@"
-""")
+""".trimIndent())
         wrapper.setExecutable(true)
 
         // Copy wrapper as the main binary for now
