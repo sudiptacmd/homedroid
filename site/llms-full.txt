@@ -44,6 +44,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - web: memory 40–60 MB, CPU low. Grows with traffic to your sites.
 - tunnel: memory 30–60 MB, CPU low. Grows with the traffic it carries.
 - tailscale: memory 40–80 MB, CPU medium. Encrypts traffic in software, so large transfers keep a core busy.
+- netbird: memory 50–100 MB, CPU medium. Not measured yet. Encrypts traffic in software, so large transfers keep a core busy.
 - camera: memory 50–120 MB, CPU medium. Only while streaming or recording. Uses more battery and warms the phone.
 - ai: memory model size + 0.3–1 GB, CPU high. Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB.
 - wol: memory under 1 MB, CPU low. Runs only while sending a wake-up packet.

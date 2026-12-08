@@ -21,6 +21,7 @@ function Apply-Patch([string]$file, [string]$what) {
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $sources = @(
     @{ Name='sshd'; Dir="$projectRoot/native/sshd"; Package='.'; Tags=''; Flags='' },
+    @{ Name='netbirdd'; Dir="$projectRoot/native/netbirdd"; Package='.'; Tags=''; Flags='-checklinkname=0' },
     @{ Name='caddy'; Repo='https://github.com/caddyserver/caddy.git'; Tag='v2.11.4'; Package='./cmd/caddy'; Tags=''; Flags='' },
     @{ Name='cloudflared'; Repo='https://github.com/cloudflare/cloudflared.git'; Tag='2026.9.3'; Package='./cmd/cloudflared'; Tags=''; Flags='-X main.Version=2026.9.3' },
     @{ Name='tailscaled'; Repo='https://github.com/tailscale/tailscale.git'; Tag='v1.102.5'; Package='./cmd/tailscaled';

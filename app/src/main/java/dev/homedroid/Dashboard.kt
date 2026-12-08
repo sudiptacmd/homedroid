@@ -289,6 +289,7 @@ class Dashboard(private val ctx: Context) {
                 else Terminal.open(r, ServerService.running) { sessionValid(r) }
             seg[0] == "ssh" -> ssh.handle(r, seg.drop(1))
             seg[0] == "tailscale" -> tailscaleRoute(r, seg.drop(1))
+            seg[0] == "netbird" -> netbirdRoute(r, seg.drop(1))
             r.method == "GET" && seg == listOf("update") -> Response.json(Updater.json(ctx, r.query["refresh"] == "1"))
             r.method == "POST" && seg == listOf("update", "install") ->
                 Updater.installLatest(ctx)?.let { Response.error(409, it) } ?: Response.ok()
@@ -392,7 +393,8 @@ class Dashboard(private val ctx: Context) {
                     .put("kind", "core")
                     .put("installed", true)
                     .put("enabled", coreEnabled(m.id))
-                    .apply { if (m.id == "tailscale") put("tailscale", tailscaleJson()) },
+                    .apply { if (m.id == "tailscale") put("tailscale", tailscaleJson()) }
+                    .apply { if (m.id == "netbird") put("netbird", netbirdJson()) },
                 m.service,
             )
         })
@@ -887,6 +889,7 @@ class Dashboard(private val ctx: Context) {
         "web" -> cfg.webEnabled
         "tunnel" -> cfg.tunnelToken.isNotEmpty() && !cfg.isDisabled("tunnel")
         "tailscale" -> cfg.tailscaleEnabled
+        "netbird" -> cfg.netbirdEnabled
         else -> false
     }
 
@@ -904,6 +907,11 @@ class Dashboard(private val ctx: Context) {
             "tailscale" -> {
                 if (on) saveTailscale(r.json())?.let { return it }
                 cfg.tailscaleEnabled = on
+            }
+            "netbird" -> {
+                if (on) saveNetBird(r.json())?.let { return it }
+                if (on && cfg.netbirdSetupKey.isEmpty()) return Response.error(400, "a setup key is needed")
+                cfg.netbirdEnabled = on
             }
         }
         return null
@@ -985,6 +993,41 @@ class Dashboard(private val ctx: Context) {
         // An empty key keeps the saved one; "clearAuthKey" forgets it.
         body.optString("authKey").trim().takeIf { it.isNotEmpty() }?.let { cfg.tailscaleAuthKey = it }
         if (body.optBoolean("clearAuthKey")) cfg.tailscaleAuthKey = ""
+        return null
+    }
+
+    // --- NetBird ------------------------------------------------------------------------
+
+    private fun netbirdJson() = JSONObject()
+        .put("enabled", cfg.netbirdEnabled)
+        .put("hostname", cfg.netbirdHostname)
+        .put("hasSetupKey", cfg.netbirdSetupKey.isNotEmpty())
+        .put("managementUrl", cfg.netbirdManagementUrl)
+        .put("proxy", cfg.netbirdProxy)
+        .put("proxyPort", NetBirdCore.PROXY_PORT)
+        .put("status", if (cfg.netbirdEnabled) NetBird(paths, cfg).status() else JSONObject().put("state", "Stopped"))
+
+    private fun netbirdRoute(r: Request, seg: List<String>): Response {
+        if (r.method == "GET" && seg.isEmpty()) return Response.json(netbirdJson())
+        if (r.method != "POST" || seg.isNotEmpty()) return Response.error(404, "No such NetBird endpoint")
+        if (!cfg.netbirdEnabled) return Response.error(409, "Turn on the NetBird module first")
+        saveNetBird(r.json())?.let { return it }
+        // Every setting is a netbirdd flag, so it takes a new process.
+        ServerService.restart(ctx)
+        return Response.ok()
+    }
+
+    /** Validates and saves NetBird settings present in [body]; returns an error, or null. */
+    private fun saveNetBird(body: JSONObject): Response? {
+        val host = body.optString("hostname", cfg.netbirdHostname).trim().lowercase()
+        NetBirdCore.hostnameError(host)?.let { return Response.error(400, it) }
+        val url = body.optString("managementUrl", cfg.netbirdManagementUrl).trim().trimEnd('/')
+        NetBirdCore.managementUrlError(url)?.let { return Response.error(400, it) }
+        cfg.netbirdHostname = host
+        cfg.netbirdManagementUrl = url
+        if (body.has("proxy")) cfg.netbirdProxy = body.optBoolean("proxy")
+        // An empty key keeps the saved one.
+        body.optString("setupKey").trim().takeIf { it.isNotEmpty() }?.let { cfg.netbirdSetupKey = it }
         return null
     }
 
@@ -1183,6 +1226,7 @@ class Dashboard(private val ctx: Context) {
             Core("web", "Web hosting", "Caddy web server for ~/www and deployed sites.", 8080, "caddy"),
             Core("tunnel", "Cloudflare Tunnel", "Publishes services on the internet, no port forwarding.", 0, "cloudflared"),
             Core("tailscale", "Tailscale", "Private access from your own devices, anywhere. No VPN slot or root needed.", 0, "tailscaled"),
+            Core("netbird", "NetBird", "Private access over your NetBird network, cloud or self-hosted. No VPN slot or root needed.", 0, "netbirdd"),
         )
     }
 }

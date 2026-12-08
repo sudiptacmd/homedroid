@@ -2483,7 +2483,7 @@ const MODULE_LOGOS = new Set([
   'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
-  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['network', 'net'],
+  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['netbird', 'net'], ['network', 'net'],
   ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
   ['web', 'globe'], ['wol', 'power'],
 ]);
@@ -3455,6 +3455,7 @@ function modCard(x) {
     ${setupNoticeHtml(x, locale)}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
+    ${x.id === 'netbird' && x.enabled ? netbirdInfo(x.netbird) : ''}
     <div class="mod-foot">
       ${!x.installed ? `<button class="btn primary sm" data-act="install" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('download')}Install</button>` : ''}
       ${x.id === 'camera' && x.enabled ? `<a class="btn sm" href="#camera">${icon('camera')}Open IPCam</a>` : ''}
@@ -3469,6 +3470,7 @@ function modCard(x) {
       ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
+      ${x.id === 'netbird' && x.enabled ? `<button class="btn sm" data-act="nbSettings">${icon('settings')}Settings</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
       ${videoGuideLink(x.id)}
       ${x.kind === 'app' && x.installed ? `
@@ -3559,6 +3561,10 @@ async function toggleMod(b) {
   if (on && x.id === 'tailscale') {
     body = await tailscaleDialog(true);
     if (!body || !await confirmPublicRoutes(body)) return;
+  }
+  if (on && x.id === 'netbird') {
+    body = await netbirdDialog(true);
+    if (!body) return;
   }
   if (on && x.id === 'tunnel') {
     const r = await ask({
@@ -3749,6 +3755,53 @@ function tailscaleDialog(turnOn) {
 async function tsSettings() {
   const body = await tailscaleDialog(false);
   if (body && await confirmPublicRoutes(body)) run(api('tailscale', {method: 'POST', body}), 'Applying Tailscale settings');
+}
+
+// ---- NetBird ---------------------------------------------------------------------------
+const NB_STATE = {Running: 'Connected', Starting: 'Connecting', Error: 'Not connected', Stopped: 'Starting'};
+function netbirdInfo(n) {
+  const st = n?.status || {}, parts = [];
+  const chips = [`<span class="chip">${icon('pulse')}${esc(NB_STATE[st.state] || st.state || 'Starting')}</span>`];
+  if (st.state === 'Running') {
+    if (st.ip) chips.push(`<span class="chip mono">${esc(st.ip)}</span>`);
+    if (st.fqdn) chips.push(`<span class="chip mono" title="NetBird DNS name">${esc(st.fqdn)}</span>`);
+    chips.push(`<span class="chip">${st.peersConnected || 0} of ${st.peers || 0} peer${st.peers === 1 ? '' : 's'} connected</span>`);
+  }
+  if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
+  return `<div class="chips">${chips.join('')}</div>${parts.join('')}`;
+}
+/** The settings form; resolves the body to send, or null if cancelled. */
+function netbirdDialog(turnOn) {
+  const n = findMod('netbird').netbird, dlg = $('#modal'), form = $('#modalForm');
+  form.innerHTML = `
+    <div class="dlg-head"><h3 id="modalTitle">${turnOn ? 'Turn on NetBird' : 'NetBird settings'}</h3></div>
+    <div class="dlg-body">
+      <div class="hint">Every module is reachable at the phone's NetBird address on its own port. Your NetBird access policies decide which peers may connect.</div>
+      <label class="field">Device name<input name="hostname" required maxlength="63" spellcheck="false" autocomplete="off">
+        <span class="hint" style="font-weight:400">How the phone shows up among your NetBird peers.</span></label>
+      <label class="field">Setup key<input name="setupKey" type="password" autocomplete="off" spellcheck="false" ${n.hasSetupKey ? '' : 'required'} placeholder="${n.hasSetupKey ? 'Saved; leave empty to keep it' : 'From Setup Keys in the NetBird dashboard'}"></label>
+      <label class="field">Management server (optional)<input name="managementUrl" type="url" placeholder="https://netbird.example.com" spellcheck="false" autocomplete="off">
+        <span class="hint" style="font-weight:400">Only for a self-hosted NetBird. Leave empty for NetBird Cloud.</span></label>
+      <label class="check"><input type="checkbox" name="proxy"><span>Local proxy on port ${n.proxyPort}<br><span class="hint">A SOCKS5 proxy at 127.0.0.1:${n.proxyPort}, so programs on the phone can reach your other peers by IP.</span></span></label>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">${turnOn ? 'Turn on' : 'Save'}</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  const f = form.elements;
+  f.hostname.value = n.hostname; f.managementUrl.value = n.managementUrl; f.proxy.checked = n.proxy;
+  return new Promise(resolve => {
+    dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
+      hostname: f.hostname.value.trim(), setupKey: f.setupKey.value.trim(), managementUrl: f.managementUrl.value.trim(), proxy: f.proxy.checked,
+    });
+    dlg.returnValue = '';
+    dlg.showModal();
+    f.hostname.focus();
+  });
+}
+async function nbSettings() {
+  const body = await netbirdDialog(false);
+  if (body) run(api('netbird', {method: 'POST', body}), 'Applying NetBird settings');
 }
 
 // ---- Setup guides ----------------------------------------------------------------------
@@ -5119,6 +5172,7 @@ const ACT = {
   },
   updUpload: () => $('#apkPick').click(),
   tsSettings,
+  nbSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Asking Tailscale for a login link'),
   async tsLogout() {
     if (await ask({title: 'Log out of Tailscale?', text: 'The phone leaves your tailnet until you log in again. Turn the module off instead to just pause it.', confirm: 'Log out', danger: true}))

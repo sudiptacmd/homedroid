@@ -59,6 +59,7 @@ fetch https://github.com/caddyserver/caddy.git "$CADDY_VERSION" "caddy-$CADDY_VE
 fetch https://github.com/cloudflare/cloudflared.git "$CLOUDFLARED_VERSION" "cloudflared-$CLOUDFLARED_VERSION"
 fetch https://github.com/tailscale/tailscale.git "$TAILSCALE_VERSION" "tailscale-$TAILSCALE_VERSION"
 (cd "$here/sshd" && go mod tidy)
+(cd "$here/netbirdd" && go mod tidy)
 
 # Upstream release tags can lag dependency security fixes. Use the same explicit pins
 # as the Windows builder, and module mode rather than stale upstream vendor trees.
@@ -86,6 +87,9 @@ patchdeps tailscaled "$work/tailscale-$TAILSCALE_VERSION"
 
 for abi in "${abis[@]}"; do
   gobuild "$abi" "$here/sshd" . sshd
+  # NetBird's wlynxg/anet reaches into net's internals with go:linkname to list interfaces
+  # on Android 11+, which the linker refuses since Go 1.23 unless told not to check.
+  gobuild "$abi" "$here/netbirdd" . netbirdd "-checklinkname=0"
   gobuild "$abi" "$work/caddy-$CADDY_VERSION" ./cmd/caddy caddy
   gobuild "$abi" "$work/cloudflared-$CLOUDFLARED_VERSION" ./cmd/cloudflared cloudflared \
     "-X main.Version=$CLOUDFLARED_VERSION"

@@ -79,6 +79,7 @@ object Services {
             )
         )
         if (c.tailscaleEnabled) add(Tailscale(p, c).spec())
+        if (c.netbirdEnabled && c.netbirdSetupKey.isNotEmpty()) add(NetBird(p, c).spec())
         // llama.cpp is built for Android itself (LlamaRuntime), so it needs no Alpine.
         Ai.spec(ctx)?.let(::add)
         val alpine = Alpine(ctx, p)
