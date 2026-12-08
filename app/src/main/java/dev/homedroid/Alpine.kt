@@ -18,6 +18,7 @@ import java.security.MessageDigest
 class Alpine(private val ctx: Context, private val paths: Paths) {
     val root = File(paths.root, "alpine")
     private val meta = File(root, ".homedroid")
+    val helpersDir = File(meta, "helpers")
 
     val installed get() = File(root, "etc/alpine-release").exists()
 
@@ -209,6 +210,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         File(meta, "proc/meminfo").writeText(meminfo())
         writeFfmpegShim()
         writeMediaStack()
+        writeHelpers()
     }
 
     /** The helper the media automation apps (Prowlarr, Radarr, Sonarr, Seerr) install and run with. */
@@ -216,6 +218,14 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         val f = File(root, MEDIA_STACK.removePrefix("/"))
         f.parentFile!!.mkdirs()
         ctx.assets.open("media-stack.sh").use { input -> f.outputStream().use { input.copyTo(it) } }
+        f.setExecutable(true, false)
+    }
+
+    /** Helper scripts bound into OCI app containers that need Homedroid bootstrap logic. */
+    private fun writeHelpers() {
+        helpersDir.mkdirs()
+        val f = File(helpersDir, AUDIOBOOKSHELF_BOOTSTRAP)
+        ctx.assets.open(AUDIOBOOKSHELF_BOOTSTRAP).use { input -> f.outputStream().use { input.copyTo(it) } }
         f.setExecutable(true, false)
     }
 
@@ -357,6 +367,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         /** Path of the FFmpeg shim inside Alpine; see [writeFfmpegShim]. */
         const val FFMPEG_SHIM = "/usr/local/lib/homedroid/ffmpeg"
         const val MEDIA_STACK = "/usr/local/lib/homedroid/media-stack"
+        const val AUDIOBOOKSHELF_BOOTSTRAP = "audiobookshelf-bootstrap.cjs"
 
         val BASE_ENV = mapOf(
             "HOME" to "/root",

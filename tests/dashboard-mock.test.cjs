@@ -115,7 +115,7 @@ test('mock serves bundled module logo PNGs on the dashboard origin', async t => 
 });
 test('mock reads every dashboard page with Kotlin-shaped fixtures and independent phones', async t => {
   const f = await fixture(t);
-  for (const route of ['status', 'overview', 'settings', 'modules', 'deploys', 'services', 'job', 'files', 'files/media', 'files/transfers', 'ssh/keys', 'ssh/sessions', 'ssh/history', 'ai', 'ai/routines', 'ai/briefs', 'network', 'network/enabled', 'camera', 'camera/audio', 'cluster', 'wol', 'update', 'tailscale']) {
+  for (const route of ['status', 'overview', 'settings', 'modules', 'deploys', 'services', 'job', 'files', 'files/media', 'files/transfers', 'ssh/keys', 'ssh/sessions', 'ssh/history', 'ai', 'ai/routines', 'ai/briefs', 'network', 'network/enabled', 'camera', 'camera/audio', 'cluster', 'wol', 'battery-guard', 'update', 'tailscale']) {
     const r = await f.request(route); assert.equal(r.status, 200, route); assert.ok(r.data, route);
   }
   const overview = (await f.request('overview')).data;
@@ -216,6 +216,23 @@ test('Mosquitto keeps its connection credentials out of polled status', async t 
   assert.equal(connection.status, 200);
   assert.equal(connection.headers.get('cache-control'), 'no-store');
   assert.deepEqual(connection.data, {port: 18830, username: 'homedroid', password: 'mock-default-password'});
+});
+
+test('n8n keeps its connection credentials out of polled status and serves them with no-store', async t => {
+  const f = await fixture(t);
+  const route = 'modules/n8n/connection';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  assert.equal((await f.request(route)).status, 404);
+  assert.equal((await f.request('modules/n8n/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'n8n');
+  assert.equal(mod.hasConnection, true);
+  assert.equal(mod.openable, true);
+  assert.equal(mod.password, undefined);
+  const connection = await f.request(route);
+  assert.equal(connection.status, 200);
+  assert.equal(connection.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(connection.data, {port: 5678, username: 'admin@homedroid.local', password: 'mock-default-password'});
 });
 test('module update shares the install progress job and rejects overlapping work', async t => {
   const f = await fixture(t);
@@ -335,6 +352,74 @@ test('mock includes Vaultwarden and supports installing, running, notice and log
   const logs = await f.request('services/vaultwarden/logs');
   assert.equal(logs.status, 200);
   assert.ok(logs.data.lines.some(l => l.includes('vaultwarden')));
+});
+
+test('Audiobookshelf protects first-run setup until login is created via setup-login and resets on clear', async t => {
+  const f = await fixture(t);
+  const find = async () => (await f.request('modules')).data.apps.find(a => a.id === 'audiobookshelf');
+  const before = await find();
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 13378);
+  assert.equal(before.openable, true);
+  assert.equal(before.storageLabel, 'Audiobook library');
+  assert.deepEqual(before.sharedWith, []);
+  assert.deepEqual(before.services, ['audiobookshelf-server']);
+  assert.equal((await f.request('files/audiobookshelf')).status, 404);
+  assert.equal((await f.request('modules/audiobookshelf/install', 'POST')).status, 200);
+  await sleep(40);
+  const pending = await find();
+  assert.equal(pending.installed, true);
+  assert.equal((await f.request('files/audiobookshelf')).status, 200);
+  assert.ok(['starting', 'running'].includes(pending.state));
+  assert.deepEqual(pending.loginSetup, {pending: true, localOnly: true});
+  assert.match(pending.notice, /port 13378 stays closed/);
+
+  // Unauthenticated request to setup-login must be rejected
+  const unauth = await fetch(`${f.base}/api/modules/audiobookshelf/setup-login`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', Origin: f.base},
+    body: JSON.stringify({username: 'admin', password: 'correct-horse', confirmPassword: 'correct-horse'}),
+  });
+  assert.equal(unauth.status, 401);
+
+  // Invalid credentials rejected cleanly with 400
+  assert.equal(
+    (await f.request('modules/audiobookshelf/setup-login', 'POST', {username: '', password: 'correct-horse', confirmPassword: 'correct-horse'})).status,
+    400,
+  );
+  assert.equal(
+    (await f.request('modules/audiobookshelf/setup-login', 'POST', {username: 'admin', password: 'short', confirmPassword: 'short'})).status,
+    400,
+  );
+
+  // Valid authenticated setup completes handoff and exposes app on network
+  const ok = await f.request('modules/audiobookshelf/setup-login', 'POST', {
+    username: 'admin',
+    password: 'correct-horse',
+    confirmPassword: 'correct-horse',
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.ok, true);
+  assert.equal(ok.data.configured, true);
+  assert.equal(ok.data.exposedToLan, true);
+  assert.equal(ok.data.ready, true);
+  const configured = await find();
+  assert.equal(configured.loginSetup, undefined);
+  assert.match(configured.notice, /reachable on your network/);
+
+  // Duplicate setup rejected with 409
+  const dup = await f.request('modules/audiobookshelf/setup-login', 'POST', {
+    username: 'other',
+    password: 'correct-horse',
+    confirmPassword: 'correct-horse',
+  });
+  assert.equal(dup.status, 409);
+
+  // Clearing data resets Audiobookshelf back to pending local-only setup
+  assert.equal((await f.request('modules/audiobookshelf/clear', 'POST', {deleteLibrary: false})).status, 200);
+  await sleep(40);
+  const cleared = await find();
+  assert.deepEqual(cleared.loginSetup, {pending: true, localOnly: true});
 });
 
 test('the Cloudflare solver module can be turned on and off like the other built-in modules', async t => {

@@ -47,9 +47,11 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - camera: memory 50–120 MB, CPU medium. Only while streaming or recording. Uses more battery and warms the phone.
 - ai: memory model size + 0.3–1 GB, CPU high. Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB.
 - wol: memory under 1 MB, CPU low. Runs only while sending a wake-up packet.
+- battery: memory under 1 MB, CPU low. Checks the battery once a minute and sends one request when the plug has to switch.
 - repeater: memory 10–30 MB, CPU medium. Grows with the traffic of the devices on its network.
 - network: memory about 5 MB, CPU low. Scans and speed tests run only when you start them.
 - jellyfin: memory 200–450 MB, CPU high. Light when your devices play files as they are. Converting video decodes it in software and can use every core.
+- audiobookshelf: memory 115–125 MB, CPU low. Direct playback uses little CPU. Scans and audio conversion can use more.
 - qbittorrent: memory 40–150 MB, CPU medium. Grows with the number of active torrents. Checking a finished download is busy for a moment.
 - prowlarr: memory 150–200 MB, CPU low. Busy for a few seconds during each search.
 - radarr: memory 180–300 MB, CPU low. Busier while importing downloads or rescanning a large library.
@@ -62,6 +64,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - syncthing: memory 40–150 MB, CPU medium. Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while.
 - vaultwarden: memory 30–90 MB, CPU low. About 32 MB idle; rises briefly during Argon2 logins or vault sync.
 - filex: memory 70–200 MB, CPU medium. About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while.
+- n8n: memory 400–650 MB, CPU medium. About 400 MB idle; rises while running workflows and code nodes.
 
 ## Installing other Linux software
 Homedroid includes Alpine Linux. In the dashboard, open Terminal, choose Alpine Linux and install packages with apk (for example apk add python3 git); over SSH, run alpine first. Packages persist across restarts and Homedroid updates. Video: https://homedroid.seltiv.com/#packages
@@ -71,6 +74,7 @@ Dashboard, IPCam and MCP: 8800 (MCP at /mcp).
 SSH and SFTP: 8022 by default, configurable; public-key authentication.
 Caddy hosting: 8080.
 Jellyfin: 8096. Android MediaCodec for H.264/HEVC encoding where supported; decode, scale, subtitles and HDR tone mapping are software.
+Audiobookshelf: 13378 (closed during first-run setup until the administrator login is created in Homedroid). Audiobook and podcast libraries with synced listening progress; its Audiobook library folder can be moved to an SD card or USB drive.
 Immich: 2283. Photo and video backup; machine learning disabled.
 qBittorrent: 8081. Shared Media folder with Jellyfin.
 Home Assistant: 8123. Network/cloud integrations; no USB Zigbee/Z-Wave radios or Bluetooth access from the Linux app.
@@ -80,6 +84,7 @@ Syncthing: UI 8384 (login shown on its card), sync 22000 (TCP and QUIC), local d
 Mail (Stalwart): SMTP 2525, submission 2587 (STARTTLS) and 4650 (TLS), IMAP 9930, web admin and JMAP 8825 (plain HTTP, keep it on a trusted network).
 Vaultwarden: 8000 on loopback (127.0.0.1:8000; Bitwarden-compatible server; requires HTTPS via Cloudflare Tunnel, Tailscale Serve or a local TLS proxy). Guide: https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/vaultwarden.md
 filex: 5212 (web UI, login shown on its card; WebDAV at /dav/Files/). File sharing with links (PIN, expiry, download limit), file requests and accounts with per-folder access. Its Files folder can be moved to an SD card or USB drive. The first administrator gets a random password on the first start; other accounts see no folder until one is shared with them. Share links use the public address set in filex under Admin > Settings > General > Public address; until it is set, a copied link uses the address filex was opened at.
+n8n: 5678 (64-bit phones; visual workflow automation with SQLite). Initial owner login (admin@homedroid.local and a generated password) is seeded before port 5678 opens and shown under Connection details. Use on a trusted network or behind HTTPS via Domains or a tunnel for public webhooks and OAuth callbacks.
 Wi-Fi repeater: HTTP/HTTPS proxy 8282, PAC 8283, SOCKS5 8284 on the Wi-Fi Direct network, normally 192.168.49.1.
 Cluster: mutual TLS on 8801. Pair phones, manage services, move apps/data and copy files. No automatic general app failover.
 Homedroid Desktop: local control page 127.0.0.1:8891, MJPEG stream /stream. The computer connects to the phone on 8800.

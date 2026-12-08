@@ -31,6 +31,7 @@ class Dashboard(private val ctx: Context) {
     private val ai = Ai(ctx)
     private val solver = Solver(ctx, cfg)
     private val wol = WakeOnLan(ctx, cfg)
+    private val batteryGuard = BatteryGuard(ctx, cfg)
     private val mail = Mail(cfg, apps, alpine)
     private val repeater = WifiRepeater.get(ctx)
     private val routines = Routines(ctx, ai)
@@ -48,6 +49,7 @@ class Dashboard(private val ctx: Context) {
         ai.start()
         solver.start()
         routines.start()
+        batteryGuard.start()
         domains.start()
         ddns.start()
         repeater.resume()
@@ -61,12 +63,14 @@ class Dashboard(private val ctx: Context) {
     fun stop() {
         if (phoneInstance === this) phoneInstance = null
         routines.stop()
+        batteryGuard.stop()
         repeater.suspend()
         ddns.stop()
         ai.stop()
         solver.stop()
         network.stop()
         databases.close()
+        domains.stop()
         cluster.stop()
         DesktopLink.closeIfInitialized()
         http.stop()
@@ -221,6 +225,7 @@ class Dashboard(private val ctx: Context) {
             seg.firstOrNull() == "ai" && seg.getOrNull(1) in setOf("routines", "briefs", "speak") -> routines.handle(r, seg.drop(1))
             seg.firstOrNull() == "ai" -> ai.handle(r, seg.drop(1))
             seg.firstOrNull() == "wol" -> wol.handle(r, seg.drop(1))
+            seg.firstOrNull() == "battery-guard" -> batteryGuard.handle(r, seg.drop(1))
             seg.firstOrNull() == "mail" -> mail.handle(r, seg.drop(1))
             seg.firstOrNull() == "repeater" -> repeater.handle(r, seg.drop(1))
             seg.firstOrNull() == "mcp" -> mcp.api(r, seg.drop(1), peer != null)
@@ -405,6 +410,9 @@ class Dashboard(private val ctx: Context) {
                     mcState = MinecraftCore.state(alpine.root, cfg.storageDir(a))
                     o.put("server", mcState.toJson())
                 }
+                if (!cfg.isDisabled(a.id)) {
+                    AppAuth.statusFor(apps, a)?.let { o.put("loginSetup", it.toJson()) }
+                }
             }
             // Suppress a stale EULA log notice once the EULA has been accepted on disk.
             if (!(a.id == "minecraft" && mcState?.eula == true)) {
@@ -431,6 +439,10 @@ class Dashboard(private val ctx: Context) {
             .put("description", "Wake computers at home from anywhere: the phone sends the magic packet on your network.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.wolEnabled)
             .put("state", if (cfg.wolEnabled) "ready" else "stopped"))
+        core.put(JSONObject().put("id", "battery").put("name", "Battery guard")
+            .put("description", "For a phone that stays plugged in: switches a smart plug so the battery stays between two levels instead of sitting at 100%.")
+            .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.batteryGuardEnabled)
+            .put("state", if (cfg.batteryGuardEnabled) "ready" else "stopped"))
         core.put(JSONObject().put("id", "solver").put("name", "Cloudflare solver")
             .put("description", "Passes Cloudflare's browser checks for Prowlarr with this phone's own WebView, so indexers behind them work. A FlareSolverr stand-in that only this phone can reach; Prowlarr and its indexers are connected to it for you.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.solverEnabled)
@@ -549,7 +561,8 @@ class Dashboard(private val ctx: Context) {
         val app = apps.catalog.firstOrNull { it.id == id && it.connection != null && apps.isInstalled(it) }
             ?: return Response.error(404, "No module connection details")
         val connection = checkNotNull(app.connection)
-        val password = connection.password(alpine.root) ?: return Response.error(404, "Default credentials are unavailable")
+        val password = connection.password(alpine.root, apps.dataDir(app))
+            ?: return Response.error(404, "Default credentials are unavailable")
         return Response.json(JSONObject().put("port", app.port).put("username", connection.username).put("password", password),
             headers = mapOf("Cache-Control" to "no-store"))
     }
@@ -563,6 +576,11 @@ class Dashboard(private val ctx: Context) {
             if (action !in setOf("enable", "disable")) return Response.error(400, "IPCam can only be enabled or disabled")
             cfg.cameraEnabled = action == "enable"
             if (!cfg.cameraEnabled) CameraService.stop(ctx)
+            return Response.ok()
+        }
+        if (id == "battery") {
+            if (action !in setOf("enable", "disable")) return Response.error(400, "Battery guard can only be turned on or off")
+            batteryGuard.setEnabled(action == "enable")
             return Response.ok()
         }
         if (id == "wol") {
@@ -597,7 +615,7 @@ class Dashboard(private val ctx: Context) {
             return Response.ok()
         }
         val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
-        if (Jobs.running && action in setOf("install", "update", "remove", "clear")) return Response.error(409, "another install is running")
+        if (Jobs.running && action in setOf("install", "update", "remove", "clear", "setup-login")) return Response.error(409, "another install is running")
         when (action) {
             "install" -> ServerService.install(ctx, app)
             "update" -> {
@@ -616,6 +634,7 @@ class Dashboard(private val ctx: Context) {
                 if (library && !LibraryDeleteCore.confirmed(body.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
                 ServerService.clearData(ctx, app, library)
             }
+            "setup-login" -> return setupAppLogin(app, r)
             "enable", "disable" -> {
                 cfg.setDisabled(app.id, action == "disable")
                 ServerService.restart(ctx)
@@ -623,6 +642,29 @@ class Dashboard(private val ctx: Context) {
             else -> return Response.error(400, "unknown action $action")
         }
         return Response.ok()
+    }
+
+    private fun setupAppLogin(app: AppDef, r: Request): Response {
+        if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
+        if (cfg.isDisabled(app.id)) return Response.error(409, "Turn ${app.name} on first")
+        val body = try {
+            r.json()
+        } catch (_: Exception) {
+            return Response.error(400, "Invalid request body")
+        }
+        val username = if (body.isNull("username")) "" else body.optString("username")
+        val password = if (body.isNull("password")) "" else body.optString("password")
+        val confirm = if (!body.has("confirmPassword") || body.isNull("confirmPassword")) null else body.optString("confirmPassword")
+        val res = AppAuth.setupLogin(
+            apps = apps,
+            app = app,
+            username = username,
+            password = password,
+            confirmPassword = confirm,
+            onRestartFallback = { app.serviceNames.mapNotNull(::daemon).lastOrNull()?.restart() },
+        )
+        if (res.status == 200) domains.syncAuthGatesAsync(force = true)
+        return Response.json(res.body, res.status)
     }
 
     // --- moving apps between phones ----------------------------------------------------------
@@ -894,6 +936,12 @@ class Dashboard(private val ctx: Context) {
         ServerService.undeploy(ctx, id)
         return Response.ok()
     }
+
+    /** Synchronously applies custom-domain auth gates before services start. */
+    fun syncDomainsNow(): String? = domains.syncGatesNow()
+
+    /** Reconciles custom-domain auth gates in the background after login setup completes. */
+    fun syncDomainsAsync() = domains.syncAuthGatesAsync(force = true)
 
     private class Core(val id: String, val name: String, val description: String, val port: Int, val service: String)
 

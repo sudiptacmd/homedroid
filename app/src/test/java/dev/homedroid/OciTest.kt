@@ -5,8 +5,12 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
 
 class OciTest {
     @get:Rule val tmp = TemporaryFolder()
@@ -60,5 +64,72 @@ class OciTest {
         assertEquals("arm", Oci.archFor(File("/data/app/lib/arm")))
         assertEquals("amd64", Oci.archFor(File("/data/app/lib/x86_64")))
         assertThrows(IOException::class.java) { Oci.archFor(File("/data/app/lib/mips")) }
+    }
+
+    @Test fun extractLayerSupportsZstdStreamsAndVerifiesDigest() {
+        val rawBytes = "hello-zstd-tar-payload".toByteArray()
+        val digest = "sha256:" + MessageDigest.getInstance("SHA-256").digest(rawBytes)
+            .joinToString("") { "%02x".format(it) }
+        var extracted = ""
+        Oci.extractLayer(
+            raw = ByteArrayInputStream(rawBytes),
+            mediaType = "application/vnd.oci.image.layer.v1.tar+zstd",
+            expectedDigest = digest,
+            extractTar = { input ->
+                // Simulate Tar stopping before trailing padding; close() drains the rest.
+                val buf = ByteArray(5)
+                val n = input.read(buf)
+                extracted = String(buf, 0, n)
+            },
+            zstd = { input ->
+                object : FilterInputStream(input) {
+                    override fun close() {
+                        val rest = ByteArray(64)
+                        while (`in`.read(rest) >= 0) Unit
+                    }
+                }
+            },
+        )
+        assertEquals("hello", extracted)
+    }
+
+    @Test fun extractLayerRejectsMissingOrFailingZstdAndCorruptDigest() {
+        val rawBytes = "payload".toByteArray()
+        val digest = "sha256:" + MessageDigest.getInstance("SHA-256").digest(rawBytes)
+            .joinToString("") { "%02x".format(it) }
+
+        assertThrows(IOException::class.java) {
+            Oci.extractLayer(
+                raw = ByteArrayInputStream(rawBytes),
+                mediaType = "application/vnd.oci.image.layer.v1.tar+zstd",
+                expectedDigest = digest,
+                extractTar = {},
+                zstd = null,
+            )
+        }
+
+        assertThrows(IOException::class.java) {
+            Oci.extractLayer(
+                raw = ByteArrayInputStream(rawBytes),
+                mediaType = "application/vnd.oci.image.layer.v1.tar+zstd",
+                expectedDigest = "sha256:" + "0".repeat(64),
+                extractTar = { it.readBytes() },
+                zstd = { input -> object : FilterInputStream(input) { override fun close() {} } },
+            )
+        }
+
+        assertThrows(IOException::class.java) {
+            Oci.extractLayer(
+                raw = ByteArrayInputStream(rawBytes),
+                mediaType = "application/vnd.oci.image.layer.v1.tar+zstd",
+                expectedDigest = digest,
+                extractTar = { it.readBytes() },
+                zstd = { input ->
+                    object : FilterInputStream(input) {
+                        override fun close(): Unit = throw IOException("zstd exited with 1")
+                    }
+                },
+            )
+        }
     }
 }

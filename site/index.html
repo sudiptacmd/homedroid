@@ -257,6 +257,7 @@
 <span id="runs-label">RUNS ON YOUR PHONE</span>
 <ul class="app-logos" aria-labelledby="runs-label">
 <li><img src="/img/apps/jellyfin.svg" alt="Jellyfin" title="Jellyfin" width="28" height="28" loading="lazy" decoding="async"></li>
+<li><img src="/img/apps/audiobookshelf.svg" alt="Audiobookshelf" title="Audiobookshelf" width="28" height="28" loading="lazy" decoding="async"></li>
 <li><img src="/img/apps/qbittorrent.svg" alt="qBittorrent" title="qBittorrent" width="28" height="28" loading="lazy" decoding="async"></li>
 <li><img src="/img/apps/prowlarr.svg" alt="Prowlarr" title="Prowlarr" width="28" height="28" loading="lazy" decoding="async"></li>
 <li><img src="/img/apps/radarr.svg" alt="Radarr" title="Radarr" width="28" height="28" loading="lazy" decoding="async"></li>
@@ -350,7 +351,8 @@
 <span class="eyebrow">01 / MEDIA & STORAGE</span>
 <h3>Jellyfin on your Android phone</h3>
 <p>Stream your library with MediaCodec hardware encoding. Add qBittorrent, Radarr and Sonarr and new films and episodes land in it on their own; Jellyseerr is the request page. Immich backs up photos, with machine learning disabled.</p>
-<span class="feature-meta">Jellyfin · Radarr · Sonarr · Immich</span>
+<p>Listen to audiobooks and podcasts with Audiobookshelf and pick up where you left off on another device.</p>
+<span class="feature-meta">Jellyfin · Radarr · Sonarr · Immich · Audiobookshelf</span>
 </article>
 <article class="feature">
 <span class="eyebrow">02 / YOUR FILES</span>
@@ -486,6 +488,12 @@
 <td>Runs only while sending a wake-up packet.</td>
 </tr>
 <tr>
+<th scope="row">Battery guard</th>
+<td>under 1 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>Checks the battery once a minute and sends one request when the plug has to switch.</td>
+</tr>
+<tr>
 <th scope="row">Wi-Fi repeater</th>
 <td>10–30 MB</td>
 <td><span class="cpu medium">medium</span></td>
@@ -502,6 +510,12 @@
 <td>200–450 MB</td>
 <td><span class="cpu high">high</span></td>
 <td>Light when your devices play files as they are. Converting video decodes it in software and can use every core.</td>
+</tr>
+<tr>
+<th scope="row">Audiobookshelf</th>
+<td>115–125 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>Direct playback uses little CPU. Scans and audio conversion can use more.</td>
 </tr>
 <tr>
 <th scope="row">qBittorrent</th>
@@ -596,6 +610,12 @@
 <td>up to 1 GB heap + Java overhead</td>
 <td><span class="cpu high">high</span></td>
 <td>World generation raises CPU use. The Java heap is limited to 1 GB by default.</td>
+</tr>
+<tr>
+<th scope="row">n8n</th>
+<td>400–650 MB</td>
+<td><span class="cpu medium">medium</span></td>
+<td>About 400 MB idle; rises while running workflows and code nodes.</td>
 </tr>
 </tbody>
 </table>

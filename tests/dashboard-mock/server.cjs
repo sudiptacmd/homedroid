@@ -99,18 +99,42 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       return job(p, `Moving ${to.def.name}`, () => { to.installed = to.enabled = true; from.enabled = false; if (b.removeSource) from.installed = false; });
     }
     const core = F.CORE.find(c => c.id === id);
-    if (core || ['ai', 'camera', 'wol', 'solver', 'network'].includes(id)) {
+    if (core || ['ai', 'camera', 'wol', 'battery', 'solver', 'network'].includes(id)) {
       if (!['enable', 'disable'].includes(action)) fail(400, 'Built-in modules can only be enabled or disabled');
       const on = action === 'enable';
       if (core) { p.core[id] = on; if (id === 'tailscale') Object.assign(p.tailscale, b); if (id === 'tunnel' && b.token) p.tunnelToken = b.token; }
       else if (id === 'camera') p.cameraEnabled = on;
       else if (id === 'wol') p.wolEnabled = on;
+      else if (id === 'battery') p.batteryGuard.enabled = on;
       else if (id === 'solver') p.solverEnabled = on;
       else p[id].enabled = on;
       return ok;
     }
     const a = need(p.apps.find(x => x.def.id === id), 'No such module');
     if (action === 'enable' || action === 'disable') { a.enabled = action === 'enable'; return ok; }
+    if (action === 'setup-login') {
+      if (!a.def.authSetup) fail(400, `${a.def.name} does not support dashboard login setup`);
+      if (!a.installed) fail(409, `${a.def.name} isn't installed`);
+      if (!a.enabled) fail(409, `Turn ${a.def.name} on first`);
+      if (p.job.running) fail(409, 'another install is running');
+      if (!a.loginPending) fail(409, `${a.def.name} login is already configured`);
+      const rawUsername = b.username == null ? '' : String(b.username);
+      if (/[\u0000-\u001f\u007f]/.test(rawUsername)) fail(400, 'Username contains invalid control characters');
+      const username = rawUsername.trim();
+      const password = b.password == null ? '' : String(b.password);
+      const confirm = b.confirmPassword == null ? null : String(b.confirmPassword);
+      if (!username) fail(400, 'Enter a username');
+      if (username.length > 64) fail(400, 'Username must be 64 characters or fewer');
+      if (!password) fail(400, 'Enter a password');
+      if (password.length < 8) fail(400, 'Use a password of at least 8 characters');
+      if (password.length > 128) fail(400, 'Password must be 128 characters or fewer');
+      if (/[\u0000-\u001f\u007f]/.test(password)) fail(400, 'Password contains invalid control characters');
+      if (confirm !== null && password !== confirm) fail(400, 'Passwords do not match');
+      a.loginPending = false;
+      a.notice = `Admin account created; ${a.def.name} is now reachable on your network.`;
+      F.serviceNames(a.def).forEach(n => F.bump(p, n));
+      return {ok: true, configured: true, exposedToLan: true, ready: true};
+    }
     if (!['install', 'update', 'remove', 'clear'].includes(action)) fail(404, 'Unknown module action');
     if (['update', 'clear'].includes(action) && !a.installed) fail(409, `${a.def.name} isn't installed`);
     // As LibraryDeleteCore: deleting a library takes the typed word too.
@@ -120,6 +144,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     const verb = {install: 'Installing', update: 'Updating', remove: 'Removing', clear: 'Clearing'}[action];
     return job(p, `${verb} ${a.def.name}`, () => {
       a.installed = action !== 'remove'; if (action === 'install') a.enabled = true;
+      if (action === 'install' || action === 'clear' || (action === 'remove' && b.deleteData)) {
+        a.loginPending = Boolean(a.def.authSetup);
+        a.notice = null;
+      }
       if (action === 'update') {
         a.updatedAt = Date.now();
         const ver = a.update?.availableVersion || a.update?.installedVersion || 'latest';
@@ -150,10 +178,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     return Buffer.from(`# ${file.name}\nHomedroid mock file. Uploads preserve their actual contents in memory.\n`);
   }
   function fileType(name) { return /\.(jpg|png)$/i.test(name) ? 'image/png' : /\.(mp4|webm)$/i.test(name) ? 'video/webm' : /\.wav$/i.test(name) ? 'audio/wav' : 'text/plain; charset=utf-8'; }
+  const visibleFileRoots = p => p.files.filter(root => p.apps.find(a => a.def.id === root.id)?.installed ?? true);
   function filesRoute(p, s, method, b, raw, req, res, url) {
-    if (!s.length && method === 'GET') return send(res, p.files.map(({tree, ...r}) => r));
+    const roots = visibleFileRoots(p);
+    if (!s.length && method === 'GET') return send(res, roots.map(({tree, ...r}) => r));
     if (s[0] === 'transfers' && method === 'GET') return send(res, p.transfers);
-    const root = need(p.files.find(x => x.id === s[0]), 'No such location'), rel = url.searchParams.get('path') || '';
+    const root = need(roots.find(x => x.id === s[0]), 'No such location'), rel = url.searchParams.get('path') || '';
     if (rel.split('/').some(x => x === '..' || x === '.')) fail(403, 'Outside this location');
     const f = F.walk(root, rel), action = s[1];
     if (method === 'GET' && !action) {
@@ -188,7 +218,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (method === 'DELETE' && !action) { need(f); const src = parent(root, rel); src.dir.children = src.dir.children.filter(x => x !== f); return send(res, ok); }
     if (method === 'POST' && action === 'fetch') {
-      const from = phoneById(b.from), sourceRoot = need(from.files.find(r => r.id === b.root)), source = need(F.walk(sourceRoot, b.path));
+      const from = phoneById(b.from), sourceRoot = need(visibleFileRoots(from).find(r => r.id === b.root)), source = need(F.walk(sourceRoot, b.path));
       if (f) fail(409, 'Destination already exists');
       const dest = parent(root, rel, true), transfer = {id: String(p.nextTransfer++), name: dest.name, state: 'running', done: 0, total: F.treeSize(source), move: !!b.move, error: null};
       p.transfers.push(transfer);
@@ -558,6 +588,41 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       else if (s[1] === 'logout') p.tailscale.loggedOut = true;
       else return unknown(req, res); return send(res, ok);
     }
+    if (s[0] === 'battery-guard') {
+      // Errors carry the same codes as BatteryGuard.kt, so the page can show them in its own language.
+      const g = p.batteryGuard, urlOk = u => u.length <= 2000 && /^https?:\/\/[^\s\/?#]+\S*$/i.test(u);
+      const bad = (status, slug, error) => { throw Object.assign(new Error(error), {code: status, slug}); };
+      if (method === 'GET' && s.length === 1) return send(res, F.batteryGuardJson(p));
+      if (method === 'POST' && s.length === 1) {
+        const low = 'low' in b ? b.low : g.low, high = 'high' in b ? b.high : g.high, m = 'method' in b ? String(b.method).toUpperCase() : g.method;
+        if (!Number.isInteger(low) || low < 5 || low > 90) bad(400, 'low_range', 'Start charging between 5% and 90%');
+        if (!Number.isInteger(high) || high < 20 || high > 100) bad(400, 'high_range', 'Stop charging between 20% and 100%');
+        if (high - low < 10) bad(400, 'gap', 'Leave at least 10% between the two levels, so the plug isn\'t switched every few minutes');
+        if (!['GET', 'POST'].includes(m)) bad(400, 'method', 'The request method must be GET or POST');
+        const urls = {};
+        for (const [k, what] of [['onUrl', 'on'], ['offUrl', 'off']]) {
+          urls[k] = k in b && b[k] !== null ? String(b[k]).trim() : g[k];
+          if (urls[k] && !urlOk(urls[k])) bad(400, what + '_url', `The "${what}" address should be a web address, like http://192.168.1.50/relay/0?turn=${what}`);
+        }
+        Object.assign(g, {low, high, method: m, ...urls, last: null}); if ('enabled' in b) g.enabled = !!b.enabled;
+        return send(res, F.batteryGuardJson(p));
+      }
+      if (method === 'POST' && s[1] === 'test' && s.length === 2) {
+        if (!['on', 'off'].includes(b.action)) bad(400, 'action', 'Test "on" or "off"');
+        const url = b.action === 'on' ? g.onUrl : g.offUrl;
+        if (!url) bad(409, `no_${b.action}_url`, `Save the "${b.action}" address first`);
+        // The demo plug answers. Stand-ins for the failures: a host on .invalid can't be reached, and a path
+        // with /redirect or /denied answers 302 or 401. No result ever quotes the address.
+        const outcome = /\.invalid([:\/]|$)/i.test(url) ? {ok: false, code: 'unreachable', status: 0, text: 'Couldn\'t reach the plug'}
+          : /\/redirect/.test(url) ? {ok: false, code: 'redirect', status: 302, text: 'The plug answered with a redirect (HTTP 302), which is not followed'}
+          : /\/denied/.test(url) ? {ok: false, code: 'refused', status: 401, text: 'The plug answered HTTP 401, so it did not switch'}
+          : {ok: true, code: 'answered', status: 200};
+        g.last = {action: b.action, time: Math.floor(Date.now() / 1000), ok: outcome.ok, code: outcome.code, status: outcome.status};
+        if (outcome.ok) p.charging = b.action === 'on';
+        return outcome.ok ? send(res, F.batteryGuardJson(p)) : send(res, {...F.batteryGuardJson(p), error: outcome.text, code: outcome.code}, 502);
+      }
+      bad(404, 'not_found', 'No such battery guard endpoint');
+    }
     if (s[0] === 'wol') {
       if (!p.wolEnabled) fail(409, 'Enable Wake on LAN first');
       if (method === 'GET' && s.length === 1) return send(res, F.wolJson(p));
@@ -584,7 +649,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
   function unknown(req, res) { log(`[dashboard-mock] Unhandled ${req.method} ${req.url}`); send(res, {error: 'No such mock endpoint'}, 404); }
   const server = http.createServer((req, res) => route(req, res).catch(e => {
     if (!e.code || typeof e.code !== 'number') log(e.stack);
-    if (!res.headersSent) send(res, {error: e.message || 'Mock server error'}, typeof e.code === 'number' ? e.code : 500,
+    if (!res.headersSent) send(res, {error: e.message || 'Mock server error', ...(e.slug ? {code: e.slug} : {})}, typeof e.code === 'number' ? e.code : 500,
       req.url.startsWith(S.API) ? S.NO_STORE : undefined);
     else res.end();
   }));

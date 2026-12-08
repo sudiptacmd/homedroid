@@ -8,9 +8,9 @@ import java.io.File
 /**
  * One process of a multi-service app. It runs in the pulled [image] (a key of
  * [AppDef.images]) or, without one, in Alpine. [run] replaces the image's own command;
- * [args] are appended to it. [binds] map "@data/<dir>" (kept in files/appdata/<app>/<dir>) or
- * "@storage" (the app's data location) onto guest paths. Env values may use {{secret}}, a
- * random per-app password.
+ * [args] are appended to it. [binds] map "@data/<dir>" (kept in files/appdata/<app>/<dir>),
+ * "@storage" (the app's data location), or "@helpers" (Homedroid helper scripts) onto guest
+ * paths. Env values may use {{secret}}, a random per-app password.
  */
 class ServiceDef(
     val name: String,
@@ -20,6 +20,12 @@ class ServiceDef(
     val env: Map<String, String>,
     val binds: List<Pair<String, String>>,
     val sysvipc: Boolean,
+)
+
+/** Declarative first-run login protection/setup driver for an app, e.g. "audiobookshelf". */
+class AuthSetupSpec(
+    val kind: String,
+    val dataDir: String = "",
 )
 
 /** How an app's updates are detected: "apk", "oci", "stamp", "pypi", or "manual". */
@@ -66,6 +72,7 @@ class AppDef(
     val update: UpdateSpec = UpdateSpec(if (images.isNotEmpty()) "oci" else "manual"),
     /** Whether the app can be opened directly via http://<host>:<port>. */
     val openable: Boolean = true,
+    val authSetup: AuthSetupSpec? = null,
     /** Connection credentials for services without their own web UI. */
     val connection: ModuleConnection? = null,
 ) {
@@ -160,11 +167,22 @@ class Apps(ctx: Context, private val paths: Paths) {
                     arches = o.optJSONArray("arches")?.strings().orEmpty(),
                     update = updateSpec(o.optJSONObject("update"), images),
                     openable = o.optBoolean("openable", true),
+                    authSetup = authSetupSpec(o.optJSONObject("authSetup")),
                     connection = o.optJSONObject("connection")?.let { connection ->
                         ModuleConnection(connection.getString("username"), connection.getString("passwordFile"))
                     },
                 )
             }
+        }
+
+        private fun authSetupSpec(o: JSONObject?): AuthSetupSpec? {
+            if (o == null) return null
+            val kind = o.optString("kind").trim()
+            if (kind.isEmpty()) return null
+            return AuthSetupSpec(
+                kind = kind,
+                dataDir = o.optString("dataDir").trim().trim('/'),
+            )
         }
 
         private fun updateSpec(o: JSONObject?, images: Map<String, String>): UpdateSpec {

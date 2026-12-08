@@ -11,6 +11,7 @@ const root = path.join(__dirname, "..");
 const EN = path.join(root, "app/src/main/res/values/strings.xml");
 const PT = path.join(root, "app/src/main/res/values-pt-rBR/strings.xml");
 const AR = path.join(root, "app/src/main/res/values-ar/strings.xml");
+const ZH_TW = path.join(root, "app/src/main/res/values-zh-rTW/strings.xml");
 
 function read(file) {
   return fs.readFileSync(file, "utf8");
@@ -112,6 +113,23 @@ test("Arabic plurals cover every category the locale uses", () => {
   for (const [key, forms] of ar) assert.deepEqual([...forms.keys()].sort(), categories, `${key} needs every Arabic plural form`);
 });
 
+test("Traditional Chinese translates every English string", () => {
+  const en = catalog(read(EN)).strings;
+  const zh = catalog(read(ZH_TW)).strings;
+  const missing = [...en.keys()].filter((k) => !zh.has(k));
+  const extra = [...zh.keys()].filter((k) => !en.has(k));
+  assert.deepEqual(missing, [], `missing zh-TW strings: ${missing.join(", ")}`);
+  assert.deepEqual(extra, [], `unknown zh-TW strings: ${extra.join(", ")}`);
+  for (const [key, body] of zh) {
+    assert.ok(body.trim().length > 0, `${key} is empty`);
+    assert.deepEqual(placeholders(body), placeholders(en.get(key)), `${key} changed its placeholders`);
+  }
+});
+
+test("Traditional Chinese plurals use the locale's single category", () => {
+  assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(ZH_TW)).plurals, "zh-TW");
+});
+
 test("Arabic is laid out right to left with digits that can be typed elsewhere", () => {
   const manifest = read(path.join(root, "app/src/main/AndroidManifest.xml"));
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
@@ -132,11 +150,13 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
   assert.ok(fs.existsSync(AR), "values-ar/strings.xml is missing");
+  assert.ok(fs.existsSync(ZH_TW), "values-zh-rTW/strings.xml is missing");
+  assert.match(core, /const val TRADITIONAL_CHINESE = "zh-TW"/);
 });
 
 test("migrated screens carry no hardcoded UI text", () => {

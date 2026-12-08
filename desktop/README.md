@@ -84,8 +84,13 @@ module the preview and `/stream` still work, and `status` says how to fix it.
   `mouse` `move` is relative here (a virtual device cannot know the screen).
 - **Windows**: `SendInput` (Unicode text with `KEYEVENTF_UNICODE`, `VK_MEDIA_*`/`VK_VOLUME_*`).
   It cannot type into elevated windows unless Homedroid Desktop is elevated too.
-- **macOS**: CoreGraphics events (grant *Accessibility* in System Settings). Volume and mute use
-  `osascript`; play/next/previous drive the Music app. Experimental, untested.
+- **macOS**: CoreGraphics events (grant *Accessibility* in System Settings, and again after
+  replacing the binary). Media and volume buttons press the hardware media keys, so whatever is
+  playing reacts. Pads are written with PC shortcuts and translated on the Mac: Ctrl+… becomes
+  Cmd+… (Ctrl+Tab stays, Ctrl+←/→/Backspace become Option+…), Meta+L locks (Ctrl+Cmd+Q),
+  Meta alone opens Spotlight, PrintScreen is Cmd+Shift+3, Alt+F4 is Cmd+Q, Alt+Tab is Cmd+Tab.
+  Chords that already use Meta (Cmd) are sent as written. A single character key is typed, so
+  it works on any layout, including the dead keys of US International.
 
 `mouse` `move` takes absolute screen pixels on X11, Windows and macOS.
 

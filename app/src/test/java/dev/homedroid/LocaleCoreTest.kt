@@ -20,6 +20,9 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.ARABIC, LocaleCore.normalize("ar_SA"))
         assertEquals(LocaleCore.ARABIC, LocaleCore.normalize("AR-eg"))
         assertEquals(LocaleCore.ARABIC, LocaleCore.normalize(" العربية "))
+        assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.normalize("zh-TW"))
+        assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.normalize("zh-Hant-HK"))
+        assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.normalize("繁體中文（台灣）"))
         assertEquals(LocaleCore.SYSTEM, LocaleCore.normalize("arm"))
     }
 
@@ -30,6 +33,9 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.ENGLISH, LocaleCore.effective(LocaleCore.SYSTEM, Locale.GERMAN))
         assertEquals(LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("pt-PT")))
         assertEquals(LocaleCore.ARABIC, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("ar-SA")))
+        assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("zh-TW")))
+        assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("zh-Hant-HK")))
+        assertEquals(LocaleCore.ENGLISH, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("zh-CN")))
     }
 
     @Test fun pinnedLanguagesWin() {
@@ -44,6 +50,10 @@ class LocaleCoreTest {
         assertTrue(LocaleCore.pinned(LocaleCore.ARABIC))
         assertEquals(LocaleCore.ARABIC, LocaleCore.effective(LocaleCore.ARABIC, Locale.ENGLISH))
         assertEquals("ar", LocaleCore.locale(LocaleCore.tag(LocaleCore.ARABIC))!!.language)
+        assertEquals("zh-TW", LocaleCore.tag(LocaleCore.TRADITIONAL_CHINESE))
+        assertTrue(LocaleCore.pinned(LocaleCore.TRADITIONAL_CHINESE))
+        assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.effective(LocaleCore.TRADITIONAL_CHINESE, Locale.ENGLISH))
+        assertEquals("TW", LocaleCore.locale(LocaleCore.tag(LocaleCore.TRADITIONAL_CHINESE))!!.country)
         assertNull(LocaleCore.locale(null))
     }
 
@@ -54,6 +64,9 @@ class LocaleCoreTest {
         assertTrue(LocaleCore.supported("pt-BR"))
         assertTrue(LocaleCore.supported("ar"))
         assertTrue(LocaleCore.supported("ar-SA"))
+        assertTrue(LocaleCore.supported("zh-TW"))
+        assertTrue(LocaleCore.supported("zh-Hant-HK"))
+        assertFalse(LocaleCore.supported("zh-CN"))
         assertFalse(LocaleCore.supported("fr"))
         assertFalse(LocaleCore.supported(null))
     }
@@ -63,6 +76,9 @@ class LocaleCoreTest {
         assertEquals("http://192.168.1.5:8800/mcp", String.format(pinned, "http://%1\$s:%2\$d/mcp", "192.168.1.5", 8800))
         assertNull(LocaleCore.followed(Locale.ENGLISH))
         assertNull(LocaleCore.followed(Locale.forLanguageTag("pt-BR")))
+        assertEquals("zh-TW", LocaleCore.followed(Locale.forLanguageTag("zh-Hant-HK")))
+        assertEquals("zh-TW", LocaleCore.followed(Locale.forLanguageTag("zh-TW")))
+        assertEquals("en", LocaleCore.followed(Locale.forLanguageTag("zh-CN")))
         val followed = Locale.forLanguageTag(LocaleCore.followed(Locale.forLanguageTag("ar-SA"))!!)
         assertEquals("ar", followed.language)
         assertEquals("SA", followed.country)
@@ -70,7 +86,7 @@ class LocaleCoreTest {
     }
 
     @Test fun offeredKeepsAStableOrder() {
-        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC), LocaleCore.offered)
+        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC, LocaleCore.TRADITIONAL_CHINESE), LocaleCore.offered)
     }
 
     @Test fun englishIsTheDefaultAndPortugueseBrazilRemainsSelectable() {
@@ -78,6 +94,7 @@ class LocaleCoreTest {
         assertEquals("en", LocaleCore.tag(LocaleCore.DEFAULT))
         assertTrue(LocaleCore.offered.contains(LocaleCore.PORTUGUESE_BRAZIL))
         assertTrue(LocaleCore.offered.contains(LocaleCore.ARABIC))
+        assertTrue(LocaleCore.offered.contains(LocaleCore.TRADITIONAL_CHINESE))
         assertTrue(LocaleCore.offered.contains(LocaleCore.SYSTEM))
     }
 }
