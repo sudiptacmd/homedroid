@@ -28,7 +28,7 @@ class KiriRuntimeManager(private val ctx: Context) {
   }
 
   /** Paths */
-  private val kiriConfigDir by lazy { File(ctx.getFilesDir, "kiri") }
+  private val kiriConfigDir by lazy { File(ctx.filesDir, "kiri") }
   private val kiriBinary by lazy { findKiriBinary() }
   private val kiriSocket by lazy { File(kiriConfigDir, "kiri.sock") }
   private val kiriStateFile by lazy { File(kiriConfigDir, "state.json") }
@@ -57,7 +57,7 @@ class KiriRuntimeManager(private val ctx: Context) {
     if (binary.exists() && binary.canExecute()) return binary.absolutePath
 
     // Check app files directory
-    val appDir = File(ctx.getFilesDir, "kiri")
+    val appDir = File(ctx.filesDir, "kiri")
     if (appDir.exists() && appDir.isFile) return appDir.absolutePath
 
     // Check common Android locations
@@ -127,7 +127,7 @@ class KiriRuntimeManager(private val ctx: Context) {
     try {
       val binary = File(kiriBinary)
       daemonProcess = ProcessBuilder(binary, "serve", "--host", "127.0.0.1", "--port", "9000")
-        .directory(ctx.getFilesDir)
+        .directory(ctx.filesDir)
         .redirectErrorStream(true)
         .start()
 

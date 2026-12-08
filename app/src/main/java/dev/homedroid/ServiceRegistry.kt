@@ -19,7 +19,7 @@ class ServiceRegistry(private val ctx: Context) {
         private const val STATE_FILE = "service-registry.json"
         private const val PORT_RANGE_START = 10000
         private const val PORT_RANGE_END = 20000
-        private const val RESERVED_PORTS = setOf(
+        private const val RESERVED_PORTS: Set<Int> = setOf(
             8022, 8080, 8096, 8081, 6800, 9696, 8191, 7878, 8989, 5055,
             8123, 2283, 3000, 1053, 18830, 8825, 8384, 22000, 21027,
             8000, 5212, 25565, 8800, 8801, 8090, 8891

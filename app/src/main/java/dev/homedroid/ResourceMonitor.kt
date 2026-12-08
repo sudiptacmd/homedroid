@@ -41,9 +41,9 @@ class ResourceMonitor(private val ctx: Context) {
     private val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor()
     private val handler = Handler(Looper.getMainLooper())
 
-    private val policyFile by lazy { File(ctx.getFilesDir, POLICY_FILE) }
-    private val violationsFile by lazy { File(ctx.getFilesDir, VIOLATIONS_FILE) }
-    private val snapshotFile by lazy { File(ctx.getFilesDir, SNAPSHOT_FILE) }
+    private val policyFile by lazy { File(ctx.filesDir, POLICY_FILE) }
+    private val violationsFile by lazy { File(ctx.filesDir, VIOLATIONS_FILE) }
+    private val snapshotFile by lazy { File(ctx.filesDir, SNAPSHOT_FILE) }
 
     @Volatile private var running = false
     @Volatile private var intervalSec = DEFAULT_INTERVAL_SEC
@@ -467,13 +467,13 @@ class ResourceMonitor(private val ctx: Context) {
 
     /** Load policies from file. */
     private fun loadPolicies() {
-        if (!File(ctx.getFilesDir, "resource-policies.json").exists()) {
+        if (!File(ctx.filesDir, "resource-policies.json").exists()) {
             // Set default policies for core services
             setDefaultPolicies()
             return
         }
         try {
-            val json = org.json.JSONObject(File(ctx.getFilesDir, "resource-policies.json").readText())
+            val json = org.json.JSONObject(File(ctx.filesDir, "resource-policies.json").readText())
             val keys = json.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
@@ -502,14 +502,14 @@ class ResourceMonitor(private val ctx: Context) {
             for ((k, v) in policies) {
                 json.put(k, v.toJson())
             }
-            File(ctx.getFilesDir, "resource-policies.json").writeText(json.toString(2))
+            File(ctx.filesDir, "resource-policies.json").writeText(json.toString(2))
         } catch (e: Exception) {
             Log.w(TAG, "Failed to save policies: ${e.message}")
         }
     }
 
     private fun loadViolations() {
-        val file = File(ctx.getFilesDir, "resource-violations.json")
+        val file = File(ctx.filesDir, "resource-violations.json")
         if (!file.exists()) return
         try {
             val json = org.json.JSONObject(file.readText())
@@ -542,7 +542,7 @@ class ResourceMonitor(private val ctx: Context) {
             for ((k, v) in violations) {
                 json.put(k, v.map { it.toJson() })
             }
-            File(ctx.getFilesDir, "resource-violations.json").writeText(json.toString(2))
+            File(ctx.filesDir, "resource-violations.json").writeText(json.toString(2))
         } catch (e: Exception) {
             Log.w(TAG, "Failed to save violations: ${e.message}")
         }
@@ -554,7 +554,7 @@ class ResourceMonitor(private val ctx: Context) {
             for ((k, v) in snapshots) {
                 json.put(k, v.map { it.toJson() })
             }
-            File(ctx.getFilesDir, "resource-snapshots.json").writeText(json.toString(2))
+            File(ctx.filesDir, "resource-snapshots.json").writeText(json.toString(2))
         } catch (e: Exception) {
             Log.w(TAG, "Failed to save snapshots: ${e.message}")
         }

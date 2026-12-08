@@ -76,9 +76,9 @@ class KiriInstaller(private val ctx: Context) {
             .put("errors", org.json.JSONArray(errors))
     }
 
-    private val stateFile by lazy { File(ctx.getFilesDir, STATE_FILE) }
-    private val kiriBinary by lazy { File(ctx.getFilesDir, "kiri") }
-    private val kiriConfigDir by lazy { File(ctx.getFilesDir, "kiri-config") }
+    private val stateFile by lazy { File(ctx.filesDir, STATE_FILE) }
+    private val kiriBinary by lazy { File(ctx.filesDir, "kiri") }
+    private val kiriConfigDir by lazy { File(ctx.filesDir, "kiri-config") }
     private val kiriSocket by lazy { File(kiriConfigDir, "kiri.sock") }
 
     @Volatile private var currentState = InstallState.NOT_INSTALLED
@@ -399,7 +399,7 @@ echo "Kiri downloaded to \$DEST"
 
         // In a real implementation, this would actually download the binary
         // For now, we create a minimal wrapper that would execute the download
-        val wrapper = File(ctx.getFilesDir, "kiri-wrapper.sh")
+        val wrapper = File(ctx.filesDir, "kiri-wrapper.sh")
         wrapper.writeText("""#!/bin/sh
 # Kiri wrapper - downloads and runs Kiri binary
 BINARY="\$HOME/kiri"

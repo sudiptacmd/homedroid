@@ -40,4 +40,5 @@ fun ServiceRuntime.isAvailableOnStandardAndroid(): Boolean = when (this) {
     PROOT_ALPINE -> true
     KIRI_CONTAINER -> false // Limited mode only
     LINUX_VM -> false // Requires AVF support
+    else -> false
 }
