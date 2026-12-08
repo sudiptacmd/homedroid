@@ -16,10 +16,12 @@ class TailscaleServeCoreTest {
     @Test
     fun savedAppRoutesAreReappliedWithTheDashboardRoute() {
         for (route in saved) {
+            // A tailnet route is published with `serve`, a public one with `funnel`.
+            val sub = if (route.mode == "funnel") "funnel" else "serve"
             val plan = TailscaleServeCore.applyPlan("tailnet", 8800, saved)
             assertTrue(
                 "applyPlan must re-apply ${route.app} (${route.mode}, port ${route.port}): $plan",
-                plan.any { it.first() == route.mode && it.contains(route.port.toString()) },
+                plan.any { it.first() == sub && it.contains(route.port.toString()) },
             )
         }
     }
@@ -28,9 +30,10 @@ class TailscaleServeCoreTest {
     fun savedRoutesSurviveEvenWhenTheDashboardServeIsOff() {
         val plan = TailscaleServeCore.applyPlan("off", 8800, saved)
         for (route in saved) {
+            val sub = if (route.mode == "funnel") "funnel" else "serve"
             assertTrue(
                 "turning the dashboard's Serve off must not drop ${route.app}: $plan",
-                plan.any { it.first() == route.mode && it.contains(route.port.toString()) },
+                plan.any { it.first() == sub && it.contains(route.port.toString()) },
             )
         }
     }
@@ -76,5 +79,109 @@ class TailscaleServeCoreTest {
                 """"worse":{"mode":"funnel","port":0},"empty":{},"broken":"string"}""",
         )
         assertEquals(listOf(TailscaleServeCore.Route("vaultwarden", "tailnet", 8222, 8222)), routes)
+    }
+
+    @Test
+    fun everyRouteIsCommandedAfterTheResetInOrder() {
+        val plan = TailscaleServeCore.applyPlan("tailnet", 8800, saved)
+        assertEquals(listOf("serve", "reset"), plan.first())
+        // The dashboard comes first (it keeps 443), then the saved apps by id.
+        assertEquals(
+            listOf(
+                listOf("serve", "reset"),
+                listOf("serve", "--bg", "--yes", "--https", "443", "8800"),
+                listOf("funnel", "--bg", "--yes", "--https", "8443", "8080"),
+                listOf("serve", "--bg", "--yes", "--https", "8222", "8222"),
+            ),
+            plan,
+        )
+    }
+
+    @Test
+    fun onlyASavedAppRouteMeansNoDashboardReset() {
+        val plan = TailscaleServeCore.applyPlan("off", 8800, saved)
+        assertEquals(listOf("serve", "reset"), plan.first())
+        assertEquals(3, plan.size)
+    }
+
+    @Test
+    fun funnelPortsAreAllocatedInOrderUntilExhausted() {
+        assertEquals(8443, TailscaleServeCore.allocateFunnelPort(emptyList()))
+        assertEquals(8443, TailscaleServeCore.allocateFunnelPort(listOf(443, 8222)))
+        assertEquals(10000, TailscaleServeCore.allocateFunnelPort(listOf(443, 8443)))
+        assertNull(TailscaleServeCore.allocateFunnelPort(listOf(8443, 10000)))
+    }
+
+    @Test
+    fun portConflictsAreReportedAndUniquePortsAreNot() {
+        assertEquals(emptyList<String>(), TailscaleServeCore.conflicts(saved))
+        val shared = saved + TailscaleServeCore.Route("zigbee", "funnel", 8081, 8443)
+        assertEquals(listOf("filex, zigbee both use port 8443"), TailscaleServeCore.conflicts(shared))
+    }
+
+    @Test
+    fun savedAppRoutesAreBuiltFromTheDashboardBody() {
+        val body = org.json.JSONObject()
+            .put("vaultwarden", "tailnet")
+            .put("filex", "funnel")
+            .put("immich", "off")
+            .put("nosuchapp", "tailnet")
+        val (routes, error) = TailscaleServeCore.validateAppRoutes(
+            body,
+            mapOf("vaultwarden" to 8222, "filex" to 8080, "immich" to 2283),
+            emptyList(),
+        )
+        assertNull(error)
+        assertEquals(
+            listOf(
+                TailscaleServeCore.Route("filex", "funnel", 8080, 8443),
+                TailscaleServeCore.Route("vaultwarden", "tailnet", 8222, 8222),
+            ),
+            routes,
+        )
+    }
+
+    @Test
+    fun aSavedFunnelRouteKeepsItsListenPortAndTheNextOneTakesTheFreePort() {
+        val current = listOf(TailscaleServeCore.Route("filex", "funnel", 8080, 10000))
+        val (routes, error) = TailscaleServeCore.validateAppRoutes(
+            org.json.JSONObject().put("filex", "funnel").put("immich", "funnel"),
+            mapOf("filex" to 8080, "immich" to 2283),
+            current,
+        )
+        assertNull(error)
+        assertEquals(
+            listOf(
+                TailscaleServeCore.Route("filex", "funnel", 8080, 10000),
+                TailscaleServeCore.Route("immich", "funnel", 2283, 8443),
+            ),
+            routes,
+        )
+    }
+
+    @Test
+    fun malformedModesAreTreatedAsOff() {
+        val (routes, error) = TailscaleServeCore.validateAppRoutes(
+            org.json.JSONObject().put("vaultwarden", "bogus").put("filex", 42),
+            mapOf("vaultwarden" to 8222, "filex" to 8080),
+            saved,
+        )
+        assertNull(error)
+        assertEquals(emptyList<TailscaleServeCore.Route>(), routes)
+    }
+
+    @Test
+    fun aThirdPublicRouteReportsTheExhaustedPorts() {
+        val current = listOf(
+            TailscaleServeCore.Route("filex", "funnel", 8080, 8443),
+            TailscaleServeCore.Route("immich", "funnel", 2283, 10000),
+        )
+        val (routes, error) = TailscaleServeCore.validateAppRoutes(
+            org.json.JSONObject().put("filex", "funnel").put("immich", "funnel").put("zigbee", "funnel"),
+            mapOf("filex" to 8080, "immich" to 2283, "zigbee" to 8081),
+            current,
+        )
+        assertEquals(emptyList<TailscaleServeCore.Route>(), routes)
+        assertEquals("Only two public app routes fit (ports 8443 and 10000)", error)
     }
 }

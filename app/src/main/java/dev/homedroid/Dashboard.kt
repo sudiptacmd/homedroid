@@ -625,6 +625,7 @@ class Dashboard(private val ctx: Context) {
             "remove" -> r.json().let {
                 val library = it.optBoolean("deleteLibrary")
                 if (library && !LibraryDeleteCore.confirmed(it.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
+                forgetAppRoute(app.id)
                 ServerService.uninstall(ctx, app, it.optBoolean("deleteData") || library, library)
             }
             "clear" -> {
@@ -748,9 +749,22 @@ class Dashboard(private val ctx: Context) {
         .put("routes", cfg.tailscaleRoutes)
         .put("tags", cfg.tailscaleTags)
         .put("serve", cfg.tailscaleServe)
+        .put("appRoutes", appRoutesJson())
         .put("proxy", cfg.tailscaleProxy)
         .put("proxyPort", Tailscale.PROXY_PORT)
         .put("status", if (cfg.tailscaleEnabled) tailscale.status() else JSONObject().put("state", "Stopped"))
+
+    /** The saved per-app Serve/Funnel routes as {appId: mode}, for the settings dialog. */
+    private fun appRoutesJson(): JSONObject = JSONObject().apply {
+        TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes).forEach { put(it.app, it.mode) }
+    }
+
+    /** Drops [app]'s saved route so no Serve/Funnel route lingers for a removed app. */
+    private fun forgetAppRoute(app: String) {
+        val saved = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
+        if (saved.none { it.app == app }) return
+        cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(saved.filter { it.app != app })
+    }
 
     private fun tailscaleRoute(r: Request, seg: List<String>): Response {
         if (r.method == "GET" && seg.isEmpty()) return Response.json(tailscaleJson())
@@ -786,10 +800,21 @@ class Dashboard(private val ctx: Context) {
             .map { if (it.startsWith("tag:")) it else "tag:$it" }
         val serve = body.optString("serve", cfg.tailscaleServe)
         if (serve !in setOf("off", "tailnet", "funnel")) return Response.error(400, "Unknown Serve mode")
+        // Per-app Serve/Funnel routes; a body without the key keeps what Settings already saved.
+        val appRoutes = if (body.has("appRoutes")) {
+            val (appRouteList, error) = TailscaleServeCore.validateAppRoutes(
+                body.optJSONObject("appRoutes") ?: JSONObject(),
+                apps.catalog.associate { it.id to it.port },
+                TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes),
+            )
+            if (error != null) return Response.error(400, error)
+            TailscaleServeCore.routesJson(appRouteList)
+        } else cfg.tailscaleAppRoutes
         cfg.tailscaleHostname = host
         cfg.tailscaleRoutes = routes.joinToString(",")
         cfg.tailscaleTags = tags.joinToString(",")
         cfg.tailscaleServe = serve
+        cfg.tailscaleAppRoutes = appRoutes
         if (body.has("exitNode")) cfg.tailscaleExitNode = body.optBoolean("exitNode")
         if (body.has("proxy")) cfg.tailscaleProxy = body.optBoolean("proxy")
         // An empty key keeps the saved one; "clearAuthKey" forgets it.
