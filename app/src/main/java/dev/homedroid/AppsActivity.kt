@@ -68,6 +68,7 @@ class AppsActivity : MobileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val paths = Paths(this)
+        Jobs.log.persistTo(java.io.File(paths.logs, "jobs.log"))
         apps = Apps(this, paths)
         alpine = Alpine(this, paths)
         cfg = Config(this)
