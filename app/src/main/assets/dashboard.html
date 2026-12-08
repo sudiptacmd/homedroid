@@ -205,6 +205,23 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
 .seg { display: inline-flex; background: var(--code); border-radius: var(--r-sm); padding: 3px; gap: 2px; }
 .seg button { border: 0; background: none; padding: 4px 10px; border-radius: 6px; font-size: calc(13px * var(--fs)); font-weight: 550; color: var(--muted); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.seg[data-mc-presets] { display: flex; flex-wrap: nowrap; width: 100%; }
+.seg[data-mc-presets] button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 8px; }
+/* Minecraft settings: one crisp block per decision, in the order a phone has to make it. */
+.mc-section { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); }
+.mc-section-title { margin: 0; font-size: calc(11.5px * var(--fs)); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+/* The Advanced block hides everything a first run does not need, one tap away. */
+.mc-advanced { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.mc-advanced > summary { display: flex; align-items: center; gap: 10px; padding: 14px; list-style: none; cursor: pointer; }
+.mc-advanced > summary::-webkit-details-marker { display: none; }
+.mc-advanced-head { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.mc-advanced-title { font-size: calc(13.5px * var(--fs)); font-weight: 650; color: var(--text); }
+.mc-advanced-chev { display: inline-flex; flex: none; color: var(--muted); transition: transform .14s var(--ease); }
+.mc-advanced[open] > summary .mc-advanced-chev { transform: rotate(90deg); }
+.mc-advanced-body { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 520px) {
+  .seg[data-mc-presets] button { font-size: calc(12px * var(--fs)); padding: 6px 4px; }
+}
 .hist { max-height: 360px; overflow: auto; }
 .hist .item { min-height: 0; padding: 6px 16px; gap: 10px; }
 .hist .item .mono { white-space: pre-wrap; word-break: break-all; }
@@ -1781,12 +1798,17 @@ async function run(promise, done) {
 }
 
 // ---- Dialogs and menus -----------------------------------------------------------------
-/** A modal with optional checkboxes and one text field; resolves {checks, value}, or null if cancelled. */
+/**
+ * A modal with optional checkboxes and one text field; resolves {checks, value}, or null if cancelled.
+ * Nested: when #modal is already open, the question opens its own transient <dialog> on
+ * document.body, so the sheet underneath keeps its form, its onclose handler and its state.
+ */
 function ask({title, text = '', html = '', confirm = 'OK', cancel = 'Cancel', locale = null, danger = false, checks = [], input = null}) {
-  const dlg = $('#modal'), form = $('#modalForm');
+  const main = $('#modal'), nested = !!main?.open;
   const langAttr = locale ? ` lang="${esc(locale)}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}"` : '';
-  form.innerHTML = `<div${langAttr}>
-    <div class="dlg-head"><h3 id="modalTitle">${esc(title)}</h3></div>
+  // #modal already carries aria-labelledby="modalTitle", so a nested question drops the id.
+  const markup = `<div${langAttr}>
+    <div class="dlg-head"><h3${nested ? '' : ' id="modalTitle"'}>${esc(title)}</h3></div>
     <div class="dlg-body">
       ${text ? `<div>${esc(text)}</div>` : ''}${html}
       ${checks.map((c, i) => `<label class="check"><input type="checkbox" name="c${i}"><span>${esc(c.label)}${c.hint ? `<br><span class="hint">${esc(c.hint)}</span>` : ''}</span></label>`).join('')}
@@ -1796,11 +1818,27 @@ function ask({title, text = '', html = '', confirm = 'OK', cancel = 'Cancel', lo
       <button class="btn ${danger ? 'danger solid' : 'primary'}" value="ok">${esc(confirm)}</button>
       <button class="btn" value="cancel" formnovalidate>${esc(cancel)}</button>
     </div></div>`;
+  // Nested questions render in the top layer above the open sheet instead of reusing #modal.
+  let dlg, form;
+  if (nested) {
+    dlg = document.createElement('dialog');
+    dlg.setAttribute('data-ask-nested', '');
+    dlg.innerHTML = `<form method="dialog">${markup}</form>`;
+    form = dlg.firstElementChild;
+    document.body.append(dlg);
+  } else {
+    dlg = main; form = $('#modalForm');
+    form.innerHTML = markup;
+  }
   return new Promise(resolve => {
-    dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
-      checks: checks.map((_, i) => form.elements['c' + i].checked),
-      value: input ? form.elements.value.value.trim() : '',
-    });
+    dlg.onclose = () => {
+      const result = dlg.returnValue !== 'ok' ? null : {
+        checks: checks.map((_, i) => form.elements['c' + i].checked),
+        value: input ? form.elements.value.value.trim() : '',
+      };
+      if (nested) dlg.remove();
+      resolve(result);
+    };
     dlg.returnValue = '';
     dlg.showModal();
     const field = form.elements.value;
@@ -2522,6 +2560,7 @@ const minecraftServerCopy = {
     eulaTick: 'Tick the box to accept the Minecraft EULA first', eulaConfirm: 'Accept EULA',
     eulaDone: 'EULA accepted: the server starts on its own',
     settingsTitle: 'Minecraft server settings', joinTitle: 'How to join',
+    perfSection: 'Performance & Optimization', advancedTitle: 'Advanced', advancedHint: 'Optimization, texture pack and .jar plugins',
     joinHint: 'In Minecraft: Java Edition open Multiplayer, then Add server. Everyone plays over your network or Tailscale.',
     host: 'Host', port: 'Port', edition: 'Java Edition',
     versionLabel: 'Paper version', installedTag: 'installed', switchBtn: 'Switch version',
@@ -2538,6 +2577,47 @@ const minecraftServerCopy = {
     players: 'Maximum players', onlineMode: 'Online mode',
     onlineHint: 'Only players signed in with a genuine Microsoft account can join. Turn it off only on a network you trust.',
     name: 'Server name', nameHint: 'Shown in the multiplayer list. 59 characters at most.',
+    profileLabel: 'Performance preset',
+    profileLowRam: 'Low-RAM', profileBalanced: 'Balanced', profileCustom: 'Custom',
+    profileLowRamHint: 'Sets short view distances, no Nether and the Java flags tuned for a 3-4 GB phone like the Galaxy A12.',
+    profileBalancedHint: 'Keeps the full Nether and normal distances. The default for most phones.',
+    profileCustomHint: 'Your own mix of settings. Pick a preset to start from it again.',
+    loadTitle: 'Estimated load on this phone', loadRam: 'RAM', loadCpu: 'CPU',
+    cpuLow: 'Low', cpuMedium: 'Medium', cpuHigh: 'High',
+    tipMemory: 'Lower the memory to 1280 MB or less: the Java heap is the largest cost on a phone.',
+    tipNether: 'Turn off the Nether: it keeps a second world loaded inside the same heap.',
+    tipViewDistance: 'Lower the view distance to 5 or less: every extra chunk costs memory and CPU.',
+    viewDistanceLabel: 'View distance', viewDistanceHint: 'How far players can see. Each extra chunk costs more memory and CPU.',
+    viewDistanceValue: '%1 of 10 chunks',
+    simDistanceLabel: 'Simulation distance', simDistanceHint: 'How far mobs, crops and redstone keep running. Lower is cheaper for the CPU.',
+    simDistanceValue: '%1 of 8 chunks',
+    netherLabel: 'Allow the Nether', netherHint: 'Off keeps a second world and its chunks out of memory.',
+    compressionLabel: 'Network compression', compressionHint: 'Packets under this size are sent uncompressed. Off trades CPU for bandwidth.',
+    compressionOff: 'Off',
+    gcLabel: 'Low-RAM garbage collector', gcHint: 'Adds short G1GC pauses tuned for a small heap. Leave it off when the server already runs smoothly.',
+    entityLabel: 'Entity density', entityHint: 'How many mobs exist and how far they stay active. Lower keeps busy farms off the CPU.',
+    entityMinimal: 'Minimal', entityReduced: 'Reduced', entityDefault: 'Default',
+    packSection: 'Texture / Resource Pack (.zip link)',
+    packActive: 'Active pack', packNone: 'No texture pack yet. Paste a .zip link below to offer one to players.',
+    packRemove: 'Remove texture pack', packRemoved: 'Texture pack removed',
+    packRemoveFailed: "Couldn't remove the texture pack",
+    packUrlLabel: 'Pack link', packUrlHint: 'A direct http:// or https:// link to the pack .zip. Leave it empty to send none.',
+    packSha1Label: 'SHA-1 checksum', packSha1Hint: '40 hex characters so clients can verify the download. Optional.',
+    packRequireLabel: 'Require the pack', packRequireHint: 'Players who decline the pack are disconnected.',
+    packPromptLabel: 'Prompt text', packPromptHint: 'What players read when the pack is offered. 120 characters at most.',
+    pluginsSection: 'Plugins (.jar) & Datapacks',
+    pluginsNote: 'Paper runs Bukkit, Spigot and Paper .jar plugins plus world datapacks. Forge and Fabric mods need a modded client and are not supported.',
+    pluginsEmpty: 'No plugins yet. Put .jar files in the plugins folder with the file manager.',
+    pluginEnable: 'Enable', pluginDisable: 'Disable',
+    pluginsRestartNote: 'Changes apply the next time the server starts.',
+    pluginToggleFailed: "Couldn't change the plugin state",
+    pluginAdd: 'Add plugin (.jar)', pluginAddHint: 'A .jar up to 64 MB; it loads on the next server start.',
+    pluginUploading: 'Uploading %1…', pluginUploaded: 'Plugin added',
+    pluginUploadFailed: "Couldn't add the plugin", pluginJarOnly: 'Choose a .jar file',
+    pluginRemove: 'Remove', pluginRemoveTitle: 'Remove plugin?',
+    pluginRemoveText: '%1 is deleted from the plugins folder. Players keep their world and settings.',
+    pluginRemoved: 'Plugin removed', pluginRemoveFailed: "Couldn't remove the plugin",
+    pluginsUnavailable: 'Plugins are not available right now. Reopen these settings to try again.',
     save: 'Save', cancel: 'Cancel', saved: 'Server settings saved', unchanged: 'Nothing changed',
     failed: "Couldn't read the server settings",
     restartTitle: 'Restart the server now?',
@@ -2552,6 +2632,7 @@ const minecraftServerCopy = {
     eulaTick: 'Marque a caixa para aceitar o EULA do Minecraft', eulaConfirm: 'Aceitar EULA',
     eulaDone: 'EULA aceito: o servidor inicia sozinho',
     settingsTitle: 'Configurações do servidor de Minecraft', joinTitle: 'Como entrar',
+    perfSection: 'Desempenho e otimização', advancedTitle: 'Avançado', advancedHint: 'Otimização, pacote de textura e plugins .jar',
     joinHint: 'No Minecraft: Java Edition abra Multijogador e depois Adicionar servidor. Todos jogam pela sua rede ou pelo Tailscale.',
     host: 'Servidor', port: 'Porta', edition: 'Java Edition',
     versionLabel: 'Versão do Paper', installedTag: 'instalado', switchBtn: 'Trocar versão',
@@ -2568,6 +2649,47 @@ const minecraftServerCopy = {
     players: 'Máximo de jogadores', onlineMode: 'Modo online',
     onlineHint: 'Só entram jogadores conectados com uma conta Microsoft original. Desligue apenas em uma rede de confiança.',
     name: 'Nome do servidor', nameHint: 'Aparece na lista de multijogador. No máximo 59 caracteres.',
+    profileLabel: 'Perfil de desempenho',
+    profileLowRam: 'Pouca RAM', profileBalanced: 'Equilibrado', profileCustom: 'Personalizado',
+    profileLowRamHint: 'Define distâncias curtas de visão, sem Nether e com as flags Java ajustadas para um celular de 3-4 GB como o Galaxy A12.',
+    profileBalancedHint: 'Mantém o Nether completo e as distâncias normais. O padrão para a maioria dos telefones.',
+    profileCustomHint: 'Sua própria combinação de ajustes. Escolha um perfil para voltar a partir dele.',
+    loadTitle: 'Carga estimada neste telefone', loadRam: 'Memória', loadCpu: 'Processador',
+    cpuLow: 'Baixa', cpuMedium: 'Média', cpuHigh: 'Alta',
+    tipMemory: 'Reduza a memória para 1280 MB ou menos: o heap do Java é o maior custo em um telefone.',
+    tipNether: 'Desligue o Nether: ele mantém um segundo mundo carregado dentro do mesmo heap.',
+    tipViewDistance: 'Reduza a distância de visão para 5 ou menos: cada chunk extra custa memória e CPU.',
+    viewDistanceLabel: 'Distância de visão', viewDistanceHint: 'Até onde os jogadores enxergam. Cada chunk extra custa mais memória e CPU.',
+    viewDistanceValue: '%1 de 10 chunks',
+    simDistanceLabel: 'Distância de simulação', simDistanceHint: 'Até onde monstros, plantações e redstone continuam funcionando. Menor poupa a CPU.',
+    simDistanceValue: '%1 de 8 chunks',
+    netherLabel: 'Permitir o Nether', netherHint: 'Desligado mantém um segundo mundo e seus chunks fora da memória.',
+    compressionLabel: 'Compactação de rede', compressionHint: 'Pacotes abaixo deste tamanho vão sem compactação. Desligada troca CPU por banda.',
+    compressionOff: 'Desligada',
+    gcLabel: 'Coletor de lixo para pouca RAM', gcHint: 'Adiciona pausas curtas do G1GC para heaps pequenos. Deixe desligado se o servidor já roda bem.',
+    entityLabel: 'Densidade de entidades', entityHint: 'Quantos monstros existem e até onde ficam ativos. Menor evita que fazendas sobrecarreguem a CPU.',
+    entityMinimal: 'Mínima', entityReduced: 'Reduzida', entityDefault: 'Padrão',
+    packSection: 'Pacote de textura / recursos (link .zip)',
+    packActive: 'Pacote ativo', packNone: 'Nenhum pacote de textura ainda. Cole um link .zip abaixo para oferecer um aos jogadores.',
+    packRemove: 'Remover pacote de textura', packRemoved: 'Pacote de textura removido',
+    packRemoveFailed: 'Não foi possível remover o pacote de textura',
+    packUrlLabel: 'Link do pacote', packUrlHint: 'Um link http:// ou https:// direto para o .zip do pacote. Deixe vazio para não enviar nenhum.',
+    packSha1Label: 'Soma SHA-1', packSha1Hint: '40 caracteres hexadecimais para o cliente conferir o download. Opcional.',
+    packRequireLabel: 'Exigir o pacote', packRequireHint: 'Quem recusar o pacote é desconectado.',
+    packPromptLabel: 'Texto do aviso', packPromptHint: 'O que o jogador lê quando o pacote é oferecido. No máximo 120 caracteres.',
+    pluginsSection: 'Plugins (.jar) e datapacks',
+    pluginsNote: 'O Paper roda plugins .jar de Bukkit, Spigot e Paper, além de datapacks de mundo. Mods de Forge e Fabric exigem um cliente modificado e não são suportados.',
+    pluginsEmpty: 'Nenhum plugin ainda. Coloque arquivos .jar na pasta de plugins pelo gerenciador de arquivos.',
+    pluginEnable: 'Ativar', pluginDisable: 'Desativar',
+    pluginsRestartNote: 'As mudanças valem na próxima vez que o servidor iniciar.',
+    pluginToggleFailed: 'Não foi possível mudar o estado do plugin',
+    pluginAdd: 'Adicionar plugin (.jar)', pluginAddHint: 'Um .jar de até 64 MB; ele carrega no próximo início do servidor.',
+    pluginUploading: 'Enviando %1…', pluginUploaded: 'Plugin adicionado',
+    pluginUploadFailed: 'Não foi possível adicionar o plugin', pluginJarOnly: 'Escolha um arquivo .jar',
+    pluginRemove: 'Remover', pluginRemoveTitle: 'Remover plugin?',
+    pluginRemoveText: '%1 é apagado da pasta de plugins. Os jogadores mantêm o mundo e as configurações.',
+    pluginRemoved: 'Plugin removido', pluginRemoveFailed: 'Não foi possível remover o plugin',
+    pluginsUnavailable: 'Os plugins não estão disponíveis agora. Abra as configurações de novo para tentar.',
     save: 'Salvar', cancel: 'Cancelar', saved: 'Configurações do servidor salvas', unchanged: 'Nada mudou',
     failed: 'Não foi possível ler as configurações do servidor',
     restartTitle: 'Reiniciar o servidor agora?',
@@ -2582,6 +2704,7 @@ const minecraftServerCopy = {
     eulaTick: 'حدّد المربع لقبول اتفاقية ترخيص Minecraft أولًا', eulaConfirm: 'قبول EULA',
     eulaDone: 'تم قبول الاتفاقية: سيبدأ الخادم تلقائيًا',
     settingsTitle: 'إعدادات خادم Minecraft', joinTitle: 'كيفية الانضمام',
+    perfSection: 'الأداء والتحسين', advancedTitle: 'إعدادات متقدمة', advancedHint: 'التحسين وحزمة الموارد وإضافات .jar',
     joinHint: 'في Minecraft: Java Edition افتح Multiplayer ثم Add server. يلعب الجميع عبر شبكتك المحلية أو Tailscale.',
     host: 'الخادم', port: 'المنفذ', edition: 'Java Edition',
     versionLabel: 'إصدار Paper', installedTag: 'مثبّت', switchBtn: 'تبديل الإصدار',
@@ -2598,6 +2721,47 @@ const minecraftServerCopy = {
     players: 'الحد الأقصى للاعبين', onlineMode: 'الوضع المتصل',
     onlineHint: 'يُسمح فقط للاعبين المسجلين بحساب Microsoft أصلي بالانضمام. عطّله فقط على شبكة تثق بها.',
     name: 'اسم الخادم', nameHint: 'يظهر في قائمة اللعب الجماعي. 59 حرفًا كحد أقصى.',
+    profileLabel: 'ملف الأداء',
+    profileLowRam: 'ذاكرة منخفضة', profileBalanced: 'متوازن', profileCustom: 'مخصص',
+    profileLowRamHint: 'يضبط مسافات عرض قصيرة، ويلغي عالم Nether ويستخدم إعدادات Java المناسبة لهاتف بذاكرة 3-4 GB مثل Galaxy A12.',
+    profileBalancedHint: 'يحتفظ بعالم Nether كامل والمسافات العادية. الخيار الافتراضي لمعظم الهواتف.',
+    profileCustomHint: 'مزيجك الخاص من الإعدادات. اختر ملفًا جاهزًا للبدء منه من جديد.',
+    loadTitle: 'الحمل المتوقع على هذا الهاتف', loadRam: 'الذاكرة', loadCpu: 'المعالج',
+    cpuLow: 'منخفض', cpuMedium: 'متوسط', cpuHigh: 'مرتفع',
+    tipMemory: 'أنزل الذاكرة إلى 1280 MB أو أقل: كومة Java هي أكبر تكلفة على الهاتف.',
+    tipNether: 'أوقف عالم Nether: فهو يُبقي عالمًا ثانيًا محمّلًا داخل الكومة نفسها.',
+    tipViewDistance: 'أنزل مسافة العرض إلى 5 أو أقل: كل مقطع إضافي يستهلك من الذاكرة والمعالج.',
+    viewDistanceLabel: 'مسافة العرض', viewDistanceHint: 'إلى أي مدى يرى اللاعبون. كل مقطع إضافي يستهلك ذاكرة ومعالجًا أكثر.',
+    viewDistanceValue: '%1 من 10 مقاطع',
+    simDistanceLabel: 'مسافة المحاكاة', simDistanceHint: 'إلى أي مدى تستمر الكائنات والمزروعات والريدستون بالعمل. الأقل أوفر للمعالج.',
+    simDistanceValue: '%1 من 8 مقاطع',
+    netherLabel: 'السماح بعالم Nether', netherHint: 'الإيقاف يُبقي عالمًا ثانيًا ومقاطعه خارج الذاكرة.',
+    compressionLabel: 'ضغط الشبكة', compressionHint: 'الحزم الأصغر من هذا الحجم تُرسل دون ضغط. الإيقاف يقايض المعالج بعرض النطاق.',
+    compressionOff: 'متوقف',
+    gcLabel: 'جامع القمامة للذاكرة المنخفضة', gcHint: 'يضيف وقفات G1GC قصيرة تناسب الكومة الصغيرة. اتركه متوقفًا إن كان الخادم يعمل بسلاسة.',
+    entityLabel: 'كثافة الكيانات', entityHint: 'عدد الكائنات ومدى بقائها نشطة. الأقل يمنع المزارع المزدحمة من إثقال المعالج.',
+    entityMinimal: 'أدنى', entityReduced: 'مخفضة', entityDefault: 'افتراضي',
+    packSection: 'حزمة الملمس / الموارد (رابط .zip)',
+    packActive: 'الحزمة النشطة', packNone: 'لا توجد حزمة ملمس بعد. الصق رابط .zip أدناه لعرض حزمة على اللاعبين.',
+    packRemove: 'إزالة حزمة الملمس', packRemoved: 'تمت إزالة حزمة الملمس',
+    packRemoveFailed: 'تعذّرت إزالة حزمة الملمس',
+    packUrlLabel: 'رابط الحزمة', packUrlHint: 'رابط http:// أو https:// مباشر إلى ملف .zip الخاص بالحزمة. اتركه فارغًا لعدم إرسال أي حزمة.',
+    packSha1Label: 'بصمة SHA-1', packSha1Hint: '40 حرفًا سداسيًا عشريًا ليتحقق العميل من التنزيل. اختياري.',
+    packRequireLabel: 'اشتراط الحزمة', packRequireHint: 'من يرفض الحزمة يُفصل من الخادم.',
+    packPromptLabel: 'نص التذكير', packPromptHint: 'ما يقرأه اللاعب عند عرض الحزمة. 120 حرفًا كحد أقصى.',
+    pluginsSection: 'الإضافات (.jar) وحزم البيانات',
+    pluginsNote: 'يشغّل Paper إضافات .jar من Bukkit وSpigot وPaper مع حزم بيانات العوالم. أما تعديلات Forge وFabric فتحتاج عميلًا معدّلًا وغير مدعومة.',
+    pluginsEmpty: 'لا توجد إضافات بعد. ضع ملفات .jar في مجلد الإضافات عبر مدير الملفات.',
+    pluginEnable: 'تفعيل', pluginDisable: 'تعطيل',
+    pluginsRestartNote: 'تسري التغييرات في المرة القادمة التي يبدأ فيها الخادم.',
+    pluginToggleFailed: 'تعذّر تغيير حالة الإضافة',
+    pluginAdd: 'إضافة إضافة (.jar)', pluginAddHint: '.jar بحجم 64 MB كحد أقصى؛ يُحمّل عند بدء الخادم التالي.',
+    pluginUploading: 'جاري إرسال %1…', pluginUploaded: 'تمت إضافة الإضافة',
+    pluginUploadFailed: 'تعذّرت إضافة الإضافة', pluginJarOnly: 'اختر ملف .jar',
+    pluginRemove: 'إزالة', pluginRemoveTitle: 'إزالة الإضافة؟',
+    pluginRemoveText: 'يُحذف %1 من مجلد الإضافات. يحتفظ اللاعبون بالعالم والإعدادات.',
+    pluginRemoved: 'تمت إزالة الإضافة', pluginRemoveFailed: 'تعذّرت إزالة الإضافة',
+    pluginsUnavailable: 'الإضافات غير متاحة الآن. أعد فتح الإعدادات للمحاولة مرة أخرى.',
     save: 'حفظ', cancel: 'إلغاء', saved: 'تم حفظ إعدادات الخادم', unchanged: 'لم يتغير شيء',
     failed: 'تعذرت قراءة إعدادات الخادم',
     restartTitle: 'هل تريد إعادة تشغيل الخادم الآن؟',
@@ -2605,6 +2769,30 @@ const minecraftServerCopy = {
     restartNow: 'إعادة التشغيل الآن', restarting: 'جاري إعادة تشغيل خادم Minecraft',
   },
 };
+// The optimization values each preset writes (MinecraftCore.presetValues). Presets never touch
+// memory, players, the online mode, the name or the resource pack.
+const MINECRAFT_PRESETS = {
+  'low-ram': {viewDistance: 4, simulationDistance: 3, allowNether: false, networkCompressionThreshold: 512, gcProfile: 'low-ram-g1gc', entityDensity: 'reduced'},
+  balanced: {viewDistance: 6, simulationDistance: 4, allowNether: true, networkCompressionThreshold: 256, gcProfile: 'default', entityDensity: 'default'},
+};
+/** Mirrors MinecraftCore.estimateLoad: the same numbers drive the live meter before saving. */
+function minecraftLoadEstimate(server, lowRamPhone) {
+  const s = server || {}, memoryMb = Number(s.memoryMb) || 1024;
+  const viewDistance = Number(s.viewDistance) || 6, simulationDistance = Number(s.simulationDistance) || 4;
+  const players = Number(s.players) || 0, entityDensity = s.entityDensity || 'default';
+  const score = (viewDistance <= 3 ? 0 : viewDistance <= 5 ? 1 : viewDistance <= 7 ? 2 : 3)
+    + (simulationDistance <= 3 ? 0 : simulationDistance <= 5 ? 1 : 2)
+    + (entityDensity === 'minimal' ? 0 : entityDensity === 'reduced' ? 1 : 2)
+    + (s.allowNether ? 1 : 0) + (players <= 5 ? 0 : players <= 12 ? 1 : 2)
+    + (Number(s.networkCompressionThreshold) === -1 ? 1 : 0);
+  const tips = [];
+  if (lowRamPhone) {
+    if (memoryMb > 1280) tips.push('memory');
+    if (s.allowNether) tips.push('nether');
+    if (viewDistance > 5) tips.push('viewDistance');
+  }
+  return {estimatedMb: memoryMb + 256, cpuTier: score >= 7 ? 'high' : score >= 4 ? 'medium' : 'low', tips};
+}
 function minecraftBaseVersion(stamp) {
   return stamp ? String(stamp).split('-')[0] : '';
 }
@@ -2626,7 +2814,25 @@ function minecraftJoinMarkup(server, copy, locale) {
     <span class="chip">${icon('port')}${esc(copy.port)} 25565</span>
     <span class="chip">${icon('sparkle')}${esc(ver)}</span></div>`;
 }
-/** The settings form; hosts both settings fields and the live Paper version switcher. */
+/** One labelled block of the Advanced dropdown: the knobs a first run does not need. */
+function minecraftSection(id, title, inner) {
+  return `<section class="mc-section" data-mc-section="${id}" aria-label="${esc(title)}">
+        <h4 class="mc-section-title">${esc(title)}</h4>
+        ${inner}
+      </section>`;
+}
+/** The file an active pack link points at, or its host: mirrors MinecraftCore.resourcePackName. */
+function minecraftPackName(url) {
+  const raw = String(url ?? '').trim();
+  if (!raw) return '';
+  const path = raw.split('#')[0].split('?')[0].replace(/^https:\/\//i, '').replace(/^http:\/\//i, '');
+  const parts = path.split('/').filter(Boolean);
+  if (!parts.length) return '';
+  return parts.length > 1 ? parts[parts.length - 1] : parts[0];
+}
+/** The settings form: how to join, the Paper release, the heap, the players, the online gate and the
+ * name first, then one collapsed Advanced dropdown holding the optimization, the texture pack and
+ * the plugins. Inputs inside a closed details are still part of the form, so saves are unchanged. */
 function minecraftSettingsMarkup(server, copy, locale) {
   const min = server.memoryMin ?? 512, max = server.memoryMax ?? 2048, steps = [];
   for (let mb = min; mb <= max; mb += 256) steps.push(mb);
@@ -2637,12 +2843,79 @@ function minecraftSettingsMarkup(server, copy, locale) {
   const initialVerOpt = currentMc
     ? `<option value="${esc(currentMc)}" selected>Paper ${esc(currentMc)} (${esc(copy.installedTag)})</option>`
     : `<option value="" selected>${esc(copy.versionLoading)}</option>`;
-  return `<div lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">
-    <div class="dlg-head"><h3 id="modalTitle">${esc(copy.settingsTitle)}</h3></div>
-    <div class="dlg-body">
-      <div class="field" style="gap:6px"><span>${esc(copy.joinTitle)}</span>${minecraftJoinMarkup(server, copy, locale)}
-        <span class="hint">${esc(copy.joinHint)}</span></div>
-      <div class="field" data-mc-version-box><span>${esc(copy.versionLabel)}</span>
+  const profile = server.performanceProfile || 'balanced';
+  const profileHintKey = profile === 'low-ram' ? 'profileLowRamHint' : profile === 'custom' ? 'profileCustomHint' : 'profileBalancedHint';
+  const presets = [['low-ram', copy.profileLowRam], ['balanced', copy.profileBalanced], ['custom', copy.profileCustom]]
+    .map(([value, label]) => `<button type="button" data-mc-preset="${value}" aria-pressed="${value === profile}">${esc(label)}</button>`).join('');
+  const viewDistance = server.viewDistance ?? 6, simulationDistance = server.simulationDistance ?? 4;
+  const compression = Number.isInteger(server.networkCompressionThreshold) ? server.networkCompressionThreshold : 256;
+  const compressionValues = [-1, 64, 128, 256, 512, 1024];
+  if (!compressionValues.includes(compression)) compressionValues.push(compression);
+  const compressionOpts = compressionValues
+    .map(v => `<option value="${v}"${v === compression ? ' selected' : ''}>${v === -1 ? esc(copy.compressionOff) : `${v} B`}</option>`).join('');
+  const entityOpts = [['minimal', copy.entityMinimal], ['reduced', copy.entityReduced], ['default', copy.entityDefault]]
+    .map(([value, label]) => `<option value="${value}"${value === (server.entityDensity || 'default') ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  const plugins = Array.isArray(server.plugins) ? server.plugins : [];
+  const switchRow = (label, checked, attr) => `<div class="row" style="justify-content:space-between;gap:12px">
+          <span style="font-size:calc(12.5px * var(--fs));font-weight:550;color:var(--text-2)">${esc(label)}</span>
+          <button type="button" class="switch" role="switch" aria-checked="${!!checked}" aria-label="${esc(label)}" ${attr}></button></div>`;
+  const packName = minecraftPackName(server.resourcePack);
+  const packBadge = packName
+    ? `<span class="chip" data-mc-pack-chip>${icon('check')}<span class="ellipsis" data-mc-pack-name>${esc(copy.packActive)}: ${esc(packName)}</span></span>
+          <button type="button" class="btn ghost sm danger" data-mc-pack-clear>${esc(copy.packRemove)}</button>`
+    : `<span class="hint" data-mc-pack-empty>${esc(copy.packNone)}</span>`;
+  // Section 1: the preset pills, the live load meter and every optimization knob.
+  const performanceBody = `<span class="hint" style="font-weight:550">${esc(copy.profileLabel)}</span>
+        <div class="seg" data-mc-presets role="group" aria-label="${esc(copy.profileLabel)}">${presets}</div>
+        <input type="hidden" name="performanceProfile" data-mc-profile value="${esc(profile)}">
+        <span class="hint" data-mc-profile-hint>${esc(copy[profileHintKey])}</span>
+        <div class="field" style="gap:8px"><span style="font-weight:550">${esc(copy.loadTitle)}</span>
+          <div class="row" style="gap:10px"><span class="hint" style="flex:none;width:5.5em">${esc(copy.loadRam)}</span>
+            <div class="meter ok" style="flex:1" data-mc-load-ram-meter><i data-mc-load-ram-bar style="width:0"></i></div>
+            <span class="mono" data-mc-load-ram-label></span></div>
+          <div class="row" style="gap:10px"><span class="hint" style="flex:none;width:5.5em">${esc(copy.loadCpu)}</span>
+            <div class="meter ok" style="flex:1" data-mc-load-cpu-meter><i data-mc-load-cpu-bar style="width:0"></i></div>
+            <span class="mono" data-mc-load-cpu-label></span></div>
+          <div class="chips" data-mc-load-tips></div>
+        </div>
+        <label class="field">${esc(copy.viewDistanceLabel)}
+          <span class="row"><input type="range" name="viewDistance" min="2" max="10" step="1" value="${esc(viewDistance)}" aria-label="${esc(copy.viewDistanceLabel)}">
+            <span class="mono" style="white-space:nowrap;flex:none" data-mc-view-value>${esc(copy.viewDistanceValue.replace('%1', String(viewDistance)))}</span></span>
+          <span class="hint" style="font-weight:400">${esc(copy.viewDistanceHint)}</span></label>
+        <label class="field">${esc(copy.simDistanceLabel)}
+          <span class="row"><input type="range" name="simulationDistance" min="2" max="8" step="1" value="${esc(simulationDistance)}" aria-label="${esc(copy.simDistanceLabel)}">
+            <span class="mono" style="white-space:nowrap;flex:none" data-mc-sim-value>${esc(copy.simDistanceValue.replace('%1', String(simulationDistance)))}</span></span>
+          <span class="hint" style="font-weight:400">${esc(copy.simDistanceHint)}</span></label>
+        ${switchRow(copy.netherLabel, server.allowNether ?? true, 'data-mc-nether')}
+        <span class="hint">${esc(copy.netherHint)}</span>
+        <label class="field">${esc(copy.compressionLabel)}<select name="networkCompressionThreshold">${compressionOpts}</select>
+          <span class="hint" style="font-weight:400">${esc(copy.compressionHint)}</span></label>
+        ${switchRow(copy.gcLabel, (server.gcProfile || 'default') === 'low-ram-g1gc', 'data-mc-gc')}
+        <span class="hint">${esc(copy.gcHint)}</span>
+        <label class="field">${esc(copy.entityLabel)}<select name="entityDensity">${entityOpts}</select>
+          <span class="hint" style="font-weight:400">${esc(copy.entityHint)}</span></label>`;
+  // Section 2: the active pack badge, the link fields and the one-tap removal.
+  const packBody = `<div class="row" style="justify-content:space-between;gap:10px;flex-wrap:wrap" data-mc-pack-badge>${packBadge}</div>
+        <label class="field">${esc(copy.packUrlLabel)}<input name="resourcePack" maxlength="512" value="${esc(server.resourcePack || '')}" placeholder="https://" spellcheck="false" autocomplete="off">
+          <span class="hint" style="font-weight:400">${esc(copy.packUrlHint)}</span></label>
+        <label class="field">${esc(copy.packSha1Label)}<input name="resourcePackSha1" maxlength="40" value="${esc(server.resourcePackSha1 || '')}" spellcheck="false" autocomplete="off">
+          <span class="hint" style="font-weight:400">${esc(copy.packSha1Hint)}</span></label>
+        ${switchRow(copy.packRequireLabel, server.requireResourcePack, 'data-mc-pack-require')}
+        <span class="hint">${esc(copy.packRequireHint)}</span>
+        <label class="field">${esc(copy.packPromptLabel)}<input name="resourcePackPrompt" maxlength="120" value="${esc(server.resourcePackPrompt || '')}" spellcheck="false" autocomplete="off">
+          <span class="hint" style="font-weight:400">${esc(copy.packPromptHint)}</span></label>`;
+  // Section 3: the .jar upload button, the rows and the Paper-versus-Forge note.
+  const pluginsBody = `<span class="hint">${esc(copy.pluginsNote)}</span>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn primary sm" data-mc-plugin-add>${icon('plus')}<span data-mc-plugin-add-label>${esc(copy.pluginAdd)}</span></button>
+          <span class="hint">${esc(copy.pluginAddHint)}</span>
+        </div>
+        <input type="file" accept=".jar,application/java-archive,application/octet-stream" data-mc-plugin-file hidden>
+        <div class="field" style="gap:6px" data-mc-plugins>${plugins.length
+          ? plugins.map(plugin => minecraftPluginRow(plugin, copy)).join('') + `<span class="hint">${esc(copy.pluginsRestartNote)}</span>`
+          : `<span class="hint">${esc(copy.pluginsEmpty)}</span>`}</div>`;
+  // The first screen: the Paper release, the heap, the player limit, the online gate and the name.
+  const simpleBody = `<div class="field" data-mc-version-box><span>${esc(copy.versionLabel)}</span>
         <div class="row" style="gap:8px;align-items:center">
           <select name="mcVersion" data-mc-version disabled style="flex:1;min-width:0">${initialVerOpt}</select>
           <button type="button" class="btn sm" data-mc-switch disabled>${esc(copy.switchBtn)}</button>
@@ -2657,22 +2930,86 @@ function minecraftSettingsMarkup(server, copy, locale) {
         <button type="button" class="switch" role="switch" aria-checked="${!!server.onlineMode}" aria-label="${esc(copy.onlineMode)}" data-mc-online></button></div>
       <span class="hint">${esc(copy.onlineHint)}</span>
       <label class="field">${esc(copy.name)}<input name="motd" maxlength="59" value="${esc(server.motd || '')}" spellcheck="false" autocomplete="off">
-        <span class="hint" style="font-weight:400">${esc(copy.nameHint)}</span></label>
+        <span class="hint" style="font-weight:400">${esc(copy.nameHint)}</span></label>`;
+  return `<div lang="${locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}">
+    <div class="dlg-head"><h3 id="modalTitle">${esc(copy.settingsTitle)}</h3></div>
+    <div class="dlg-body">
+      <div class="field" style="gap:6px"><span>${esc(copy.joinTitle)}</span>${minecraftJoinMarkup(server, copy, locale)}
+        <span class="hint">${esc(copy.joinHint)}</span></div>
+      ${simpleBody}
+      <details class="mc-advanced" data-mc-advanced>
+        <summary>
+          <span class="mc-advanced-head">
+            <span class="mc-advanced-title">${esc(copy.advancedTitle)}</span>
+            <span class="hint">${esc(copy.advancedHint)}</span>
+          </span>
+          <span class="mc-advanced-chev" aria-hidden="true">${icon('chev-right')}</span>
+        </summary>
+        <div class="mc-advanced-body">
+          ${minecraftSection('performance', copy.perfSection, performanceBody)}
+          ${minecraftSection('pack', copy.packSection, packBody)}
+          ${minecraftSection('plugins', copy.pluginsSection, pluginsBody)}
+        </div>
+      </details>
     </div>
     <div class="dlg-foot">
       <button class="btn primary" value="ok">${esc(copy.save)}</button>
       <button class="btn" value="cancel" formnovalidate>${esc(copy.cancel)}</button>
     </div></div>`;
 }
+/** One plugin row: name, size on disk, and the enable/disable and remove actions. */
+function minecraftPluginRow(plugin, copy) {
+  const kb = Math.max(0, Math.round((Number(plugin.sizeBytes) || 0) / 1024));
+  return `<div class="row" style="justify-content:space-between;gap:10px">
+        <span class="ellipsis" style="flex:1;min-width:0">${esc(plugin.name)}</span><span class="hint">${kb} KB</span>
+        <button type="button" class="btn sm" data-plugin="${esc(plugin.name)}" data-enabled="${!!plugin.enabled}">${esc(plugin.enabled ? copy.pluginDisable : copy.pluginEnable)}</button>
+        <button type="button" class="btn ghost sm danger" data-plugin-remove="${esc(plugin.name)}" aria-label="${esc(copy.pluginRemove)}">${esc(copy.pluginRemove)}</button></div>`;
+}
+/** Draws the plugin rows and wires both actions, so an upload or a removal lands in place. */
+function minecraftRenderPlugins(server, box, copy) {
+  const plugins = Array.isArray(server.plugins) ? server.plugins : [];
+  box.innerHTML = plugins.length
+    ? plugins.map(plugin => minecraftPluginRow(plugin, copy)).join('') + `<span class="hint">${esc(copy.pluginsRestartNote)}</span>`
+    : `<span class="hint">${esc(copy.pluginsEmpty)}</span>`;
+  for (const button of box.querySelectorAll('[data-plugin]')) {
+    button.onclick = () => minecraftTogglePlugin(server, button, copy);
+  }
+  for (const button of box.querySelectorAll('[data-plugin-remove]')) {
+    button.onclick = () => minecraftRemovePlugin(server, button, copy, box);
+  }
+}
 /** Only the fields the form changed, as POST /api/modules/minecraft/server expects them. */
 function minecraftSettingsBody(server, values) {
-  const body = {}, memoryMb = Number(values.memoryMb), players = Number(values.players);
+  const body = {}, num = v => (v === undefined || v === null || v === '' ? NaN : Number(v));
+  const memoryMb = num(values.memoryMb), players = num(values.players);
   const motd = String(values.motd ?? '').trim();
   if (Number.isFinite(memoryMb) && memoryMb !== server.memoryMb) body.memoryMb = memoryMb;
   if (Number.isFinite(players) && players !== server.players) body.players = players;
   if (!!values.onlineMode !== !!server.onlineMode) body.onlineMode = !!values.onlineMode;
   if (motd !== (server.motd || '')) body.motd = motd;
+  // A profile is only ever posted as a preset: 'custom' is the result of editing the knobs by hand.
+  const profile = String(values.performanceProfile ?? '');
+  if ((profile === 'low-ram' || profile === 'balanced') && profile !== (server.performanceProfile || 'balanced')) body.performanceProfile = profile;
+  for (const key of ['viewDistance', 'simulationDistance', 'networkCompressionThreshold']) {
+    const value = num(values[key]);
+    if (Number.isFinite(value) && value !== server[key]) body[key] = value;
+  }
+  if (typeof values.allowNether === 'boolean' && values.allowNether !== !!server.allowNether) body.allowNether = values.allowNether;
+  if (values.gcProfile && values.gcProfile !== (server.gcProfile || 'default')) body.gcProfile = values.gcProfile;
+  if (values.entityDensity && values.entityDensity !== (server.entityDensity || 'default')) body.entityDensity = values.entityDensity;
+  const pack = String(values.resourcePack ?? '').trim();
+  if (pack !== (server.resourcePack || '')) body.resourcePack = pack;
+  const sha1 = String(values.resourcePackSha1 ?? '').trim().toLowerCase();
+  if (sha1 !== (server.resourcePackSha1 || '')) body.resourcePackSha1 = sha1;
+  if (typeof values.requireResourcePack === 'boolean' && values.requireResourcePack !== !!server.requireResourcePack) body.requireResourcePack = values.requireResourcePack;
+  const prompt = String(values.resourcePackPrompt ?? '').replace(/[\r\n]+/g, ' ').trim();
+  if (prompt !== (server.resourcePackPrompt || '')) body.resourcePackPrompt = prompt;
   return body;
+}
+/** Offers the restart a running server needs after a change that loads on the next start. */
+async function minecraftRestartPrompt(copy) {
+  const r = await ask({title: copy.restartTitle, text: copy.restartText, confirm: copy.restartNow, cancel: copy.cancel, locale: moduleConnectionLocale()});
+  if (r) run(api('services/minecraft/restart', {method: 'POST'}), copy.restarting);
 }
 /** Saves changed settings and prompts to restart only when a running server needs it. */
 async function minecraftSaveServer(server, values) {
@@ -2682,10 +3019,7 @@ async function minecraftSaveServer(server, values) {
   try { saved = await api('modules/minecraft/server', {method: 'POST', body}); }
   catch (e) { toast(e.message, true); return null; }
   toast(copy.saved); refresh();
-  if (saved.restart) {
-    const r = await ask({title: copy.restartTitle, text: copy.restartText, confirm: copy.restartNow, cancel: copy.cancel, locale});
-    if (r) run(api('services/minecraft/restart', {method: 'POST'}), copy.restarting);
-  }
+  if (saved.restart) await minecraftRestartPrompt(copy);
   return saved;
 }
 /** Switches Paper releases via PaperMC Fill v3, warning first if world data already exists. */
@@ -2726,6 +3060,88 @@ async function minecraftEula() {
     toast(copy.eulaDone); refresh();
   } catch (e) { toast(e.message, true); }
 }
+/** Flips one plugin on or off; a running server is offered the same restart prompt as saving settings. */
+async function minecraftTogglePlugin(server, button, copy) {
+  const name = button.getAttribute('data-plugin'), next = button.getAttribute('data-enabled') !== 'true';
+  if (!Array.isArray(server.plugins)) { toast(copy.pluginsUnavailable, true); return null; }
+  let res;
+  try { res = await api('modules/minecraft/plugin', {method: 'POST', body: {name, enabled: next}}); }
+  catch { toast(copy.pluginToggleFailed, true); return null; }
+  server.plugins = Array.isArray(res?.plugins) ? res.plugins : server.plugins.map(p => (p.name === name ? {...p, enabled: next} : p));
+  button.setAttribute('data-enabled', String(next));
+  button.textContent = next ? copy.pluginDisable : copy.pluginEnable;
+  if (res?.restart) await minecraftRestartPrompt(copy);
+  return res;
+}
+/**
+ * Uploads the picked `.jar` as raw bytes: api() would JSON-encode it and the phone refuses
+ * bodies over 1 MB on the JSON route, so this streams it with the same session and headers.
+ */
+async function minecraftUploadPlugin(server, file, copy, box) {
+  const name = String(file?.name || '').trim();
+  if (!/\.jar$/i.test(name)) { toast(copy.pluginJarOnly, true); return null; }
+  let res;
+  try {
+    const response = await fetch(`${apiBase()}modules/minecraft/plugin/upload?name=${encodeURIComponent(name)}`, {
+      method: 'POST',
+      body: file,
+      credentials: 'same-origin',
+      headers: {'X-Homedroid-Request': '1', 'Content-Type': 'application/octet-stream'},
+    });
+    if (response.status === 401) { showLogin(); throw new Error(copy.pluginUploadFailed); }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || response.statusText || copy.pluginUploadFailed);
+    res = data;
+  } catch (e) { toast(e.message || copy.pluginUploadFailed, true); return null; }
+  if (Array.isArray(res?.plugins)) server.plugins = res.plugins;
+  if (box) minecraftRenderPlugins(server, box, copy);
+  toast(copy.pluginUploaded);
+  if (res?.restart) await minecraftRestartPrompt(copy);
+  return res;
+}
+/** Deletes one plugin after a confirmation, then redraws the list in place. */
+async function minecraftRemovePlugin(server, button, copy, box) {
+  if (!Array.isArray(server.plugins)) { toast(copy.pluginsUnavailable, true); return null; }
+  const name = button.getAttribute('data-plugin-remove') || '';
+  const ok = await ask({
+    title: copy.pluginRemoveTitle,
+    text: copy.pluginRemoveText.replace('%1', name),
+    confirm: copy.pluginRemove,
+    danger: true,
+    cancel: copy.cancel,
+    locale: moduleConnectionLocale(),
+  });
+  if (!ok) return null;
+  let res;
+  try { res = await api('modules/minecraft/plugin/delete', {method: 'POST', body: {name}}); }
+  catch (e) { toast(e.message || copy.pluginRemoveFailed, true); return null; }
+  server.plugins = Array.isArray(res?.plugins)
+    ? res.plugins
+    : server.plugins.filter(pl => pl.name !== name.replace(/\.disabled$/, ''));
+  if (box) minecraftRenderPlugins(server, box, copy);
+  toast(copy.pluginRemoved);
+  if (res?.restart) await minecraftRestartPrompt(copy);
+  return res;
+}
+/** Clears the link, the checksum, the prompt and the requirement in one tap, then saves it. */
+async function minecraftClearPack(server, form, copy, repaint) {
+  const f = form.elements;
+  f.resourcePack.value = ''; f.resourcePackSha1.value = ''; f.resourcePackPrompt.value = '';
+  const require = $('[data-mc-pack-require]', form);
+  if (require) require.setAttribute('aria-checked', 'false');
+  // Forget the pack here too, so saving anything else afterwards does not post the clear again.
+  if (server) {
+    server.resourcePack = ''; server.resourcePackSha1 = ''; server.resourcePackPrompt = ''; server.requireResourcePack = false;
+  }
+  if (repaint) repaint();
+  let saved;
+  try {
+    saved = await api('modules/minecraft/server', {method: 'POST', body: {resourcePack: '', resourcePackSha1: '', resourcePackPrompt: '', requireResourcePack: false}});
+  } catch (e) { toast(e.message || copy.packRemoveFailed, true); return null; }
+  toast(copy.packRemoved); refresh();
+  if (saved?.restart) await minecraftRestartPrompt(copy);
+  return saved;
+}
 /** Opens server settings immediately while populating Paper releases from Fill v3 asynchronously. */
 async function minecraftSettings() {
   const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale], dlg = $('#modal'), form = $('#modalForm');
@@ -2735,7 +3151,104 @@ async function minecraftSettings() {
   form.innerHTML = minecraftSettingsMarkup(server, copy, locale);
   const f = form.elements, online = $('[data-mc-online]', form);
   const versionSel = $('[data-mc-version]', form), switchBtn = $('[data-mc-switch]', form), versionHint = $('[data-mc-version-hint]', form);
+  const nether = $('[data-mc-nether]', form), gc = $('[data-mc-gc]', form), packRequire = $('[data-mc-pack-require]', form);
+  const profile = $('[data-mc-profile]', form), profileHint = $('[data-mc-profile-hint]', form), presets = $('[data-mc-presets]', form);
+  const pluginsBox = $('[data-mc-plugins]', form), packBadge = $('[data-mc-pack-badge]', form);
+  const addBtn = $('[data-mc-plugin-add]', form), addLabel = $('[data-mc-plugin-add-label]', form), jarFile = $('[data-mc-plugin-file]', form);
+  const ramMeter = $('[data-mc-load-ram-meter]', form), ramBar = $('[data-mc-load-ram-bar]', form), ramLabel = $('[data-mc-load-ram-label]', form);
+  const cpuMeter = $('[data-mc-load-cpu-meter]', form), cpuBar = $('[data-mc-load-cpu-bar]', form), cpuLabel = $('[data-mc-load-cpu-label]', form);
+  const tipsBox = $('[data-mc-load-tips]', form);
+  const viewValue = $('[data-mc-view-value]', form), simValue = $('[data-mc-sim-value]', form);
   online.onclick = () => online.setAttribute('aria-checked', String(online.getAttribute('aria-checked') !== 'true'));
+  /** Everything the form holds right now: the meter and the save both read it from here. */
+  const current = () => ({
+    memoryMb: Number(f.memoryMb.value), players: Number(f.players.value), motd: f.motd.value,
+    onlineMode: online.getAttribute('aria-checked') === 'true',
+    performanceProfile: profile.value,
+    viewDistance: Number(f.viewDistance.value), simulationDistance: Number(f.simulationDistance.value),
+    allowNether: nether.getAttribute('aria-checked') === 'true',
+    networkCompressionThreshold: Number(f.networkCompressionThreshold.value),
+    gcProfile: gc.getAttribute('aria-checked') === 'true' ? 'low-ram-g1gc' : 'default',
+    entityDensity: f.entityDensity.value,
+    resourcePack: f.resourcePack.value, resourcePackSha1: f.resourcePackSha1.value,
+    requireResourcePack: packRequire.getAttribute('aria-checked') === 'true', resourcePackPrompt: f.resourcePackPrompt.value,
+  });
+  // A preset pill and the hidden field carry the same value; a hand-edited knob makes it custom.
+  const paintPresets = () => {
+    for (const pill of presets ? presets.querySelectorAll('[data-mc-preset]') : []) {
+      pill.setAttribute('aria-pressed', String(pill.getAttribute('data-mc-preset') === profile.value));
+    }
+  };
+  const setProfile = value => { profile.value = value; paintPresets(); };
+  // Mirrors MinecraftCore.estimateLoad, so the cost of a knob is visible before saving anything.
+  const meter = () => {
+    const values = current(), est = minecraftLoadEstimate(values, !!server.lowRamPhone);
+    const suggested = profile.value === 'low-ram' ? 'profileLowRamHint' : profile.value === 'custom' ? 'profileCustomHint' : 'profileBalancedHint';
+    const ramShare = Math.min(100, Math.round(est.estimatedMb / ((server.memoryMax || 2048) + 512) * 100));
+    ramBar.style.width = ramShare + '%';
+    if (ramMeter) ramMeter.className = 'meter ' + (ramShare >= 90 ? 'bad' : ramShare >= 60 ? 'warn' : 'ok');
+    ramLabel.textContent = `≈ ${est.estimatedMb} MB`;
+    cpuBar.style.width = `${{low: 33, medium: 66, high: 100}[est.cpuTier]}%`;
+    if (cpuMeter) cpuMeter.className = 'meter ' + (est.cpuTier === 'high' ? 'bad' : est.cpuTier === 'medium' ? 'warn' : 'ok');
+    cpuLabel.textContent = copy[{low: 'cpuLow', medium: 'cpuMedium', high: 'cpuHigh'}[est.cpuTier]];
+    tipsBox.innerHTML = est.tips.map(id => `<span class="chip">${icon('alert')}${esc(copy[`tip${id.charAt(0).toUpperCase()}${id.slice(1)}`])}</span>`).join('');
+    viewValue.textContent = copy.viewDistanceValue.replace('%1', String(values.viewDistance));
+    simValue.textContent = copy.simDistanceValue.replace('%1', String(values.simulationDistance));
+    profileHint.textContent = copy[suggested];
+  };
+  // A preset writes every knob it owns; turning a knob by hand leaves the result custom.
+  const usePreset = value => {
+    const preset = MINECRAFT_PRESETS[value];
+    setProfile(value);
+    if (preset) {
+      f.viewDistance.value = String(preset.viewDistance);
+      f.simulationDistance.value = String(preset.simulationDistance);
+      nether.setAttribute('aria-checked', String(preset.allowNether));
+      f.networkCompressionThreshold.value = String(preset.networkCompressionThreshold);
+      gc.setAttribute('aria-checked', String(preset.gcProfile === 'low-ram-g1gc'));
+      f.entityDensity.value = preset.entityDensity;
+    }
+    meter();
+  };
+  const custom = () => { setProfile('custom'); meter(); };
+  // The badge follows the link field, so removing the pack shows "no pack" at once.
+  const paintPack = () => {
+    if (!packBadge) return;
+    const name = minecraftPackName(f.resourcePack.value);
+    packBadge.innerHTML = name
+      ? `<span class="chip" data-mc-pack-chip>${icon('check')}<span class="ellipsis" data-mc-pack-name>${esc(copy.packActive)}: ${esc(name)}</span></span>
+          <button type="button" class="btn ghost sm danger" data-mc-pack-clear>${esc(copy.packRemove)}</button>`
+      : `<span class="hint" data-mc-pack-empty>${esc(copy.packNone)}</span>`;
+    const clear = $('[data-mc-pack-clear]', packBadge);
+    if (clear) clear.onclick = () => minecraftClearPack(server, form, copy, paintPack);
+  };
+  for (const pill of presets ? presets.querySelectorAll('[data-mc-preset]') : []) {
+    pill.onclick = () => usePreset(pill.getAttribute('data-mc-preset'));
+  }
+  for (const el of [f.viewDistance, f.simulationDistance, f.networkCompressionThreshold, f.entityDensity]) el.oninput = el.onchange = custom;
+  for (const el of [f.memoryMb, f.players]) el.oninput = el.onchange = meter;
+  f.resourcePack.oninput = paintPack;
+  nether.onclick = () => { nether.setAttribute('aria-checked', String(nether.getAttribute('aria-checked') !== 'true')); custom(); };
+  gc.onclick = () => { gc.setAttribute('aria-checked', String(gc.getAttribute('aria-checked') !== 'true')); custom(); };
+  packRequire.onclick = () => packRequire.setAttribute('aria-checked', String(packRequire.getAttribute('aria-checked') !== 'true'));
+  // Adding a .jar is one tap: the hidden picker feeds the streamed upload.
+  if (addBtn && jarFile) {
+    addBtn.onclick = () => jarFile.click();
+    jarFile.onchange = async () => {
+      const file = jarFile.files && jarFile.files[0];
+      if (!file) return;
+      addBtn.disabled = true;
+      if (addLabel) addLabel.textContent = copy.pluginUploading.replace('%1', file.name);
+      await minecraftUploadPlugin(server, file, copy, pluginsBox);
+      addBtn.disabled = false;
+      if (addLabel) addLabel.textContent = copy.pluginAdd;
+      jarFile.value = '';
+    };
+  }
+  if (pluginsBox) minecraftRenderPlugins(server, pluginsBox, copy);
+  paintPack();
+  paintPresets();
+  meter();
   let pendingSwitch = null;
   switchBtn.onclick = () => {
     pendingSwitch = versionSel.value;
@@ -2762,10 +3275,7 @@ async function minecraftSettings() {
       if (dlg.returnValue === 'switch' && pendingSwitch) {
         res = {action: 'switch', version: pendingSwitch};
       } else if (dlg.returnValue === 'ok') {
-        res = {action: 'save', values: {
-          memoryMb: f.memoryMb.value, players: f.players.value,
-          onlineMode: online.getAttribute('aria-checked') === 'true', motd: f.motd.value,
-        }};
+        res = {action: 'save', values: current()};
       }
       form.replaceChildren();
       resolve(res);
@@ -2777,6 +3287,7 @@ async function minecraftSettings() {
   if (outcome.action === 'switch') await minecraftSwitchVersion(server, outcome.version);
   else await minecraftSaveServer(server, outcome.values);
 }
+
 function modCard(x) {
   const busy = modules.job.running;
   const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], mcCopy = minecraftServerCopy[locale];
