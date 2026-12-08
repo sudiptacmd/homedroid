@@ -3,6 +3,17 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 1.1.0
+
+- Add the n8n workflow automation and Audiobookshelf modules, both with no exposed first-run page.
+- Add Battery guard (experimental): a smart plug keeps a plugged-in phone between two battery levels.
+- Support Android 8.0 and 8.1, and add Traditional Chinese (Taiwan) to the phone app.
+- Fix Java 21 and 25 failing to start on some Android 12 and 13 phones, so newer Paper versions run.
+- Updating a module restarts only that module, keeps it installed throughout, and logs survive restarts and app updates.
+- Homedroid Desktop on macOS translates PC shortcuts and presses real media keys.
+
+See the [1.1.0 release notes](docs/releases/v1.1.0.md).
+
 ## 1.0.0
 
 - First stable release: everything from the 0.9 betas.
