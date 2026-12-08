@@ -9,7 +9,7 @@ set -euo pipefail
 
 FFMPEG_VERSION="${FFMPEG_VERSION:-9.0.2}"
 FFMPEG_SHA256="${FFMPEG_SHA256:-8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e}"
-API=28
+API=26
 
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$here/.work"

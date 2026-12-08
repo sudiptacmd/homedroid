@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.os.Build
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
@@ -215,15 +216,15 @@ class Solver(private val ctx: Context, private val cfg: Config) {
                     if (page != last) { last = page; note("  page: ${page?.name?.lowercase() ?: "unknown"}") }
                     when (page) {
                         SolverCore.Page.BLOCKED -> finish(fail("Cloudflare blocked this request: it is not a check that can be passed", start))
-                        SolverCore.Page.CLEAR -> if (++clearPolls >= 2) collect() else main.postDelayed(this, token, POLL_MS)
-                        else -> { clearPolls = 0; main.postDelayed(this, token, POLL_MS) }
+                        SolverCore.Page.CLEAR -> if (++clearPolls >= 2) collect() else postLater(main, this, token, POLL_MS)
+                        else -> { clearPolls = 0; postLater(main, this, token, POLL_MS) }
                     }
                 }
             }
         }
 
         if (job.method == "POST") web.postUrl(job.url, (job.postData ?: "").toByteArray()) else web.loadUrl(job.url)
-        main.postDelayed(poll, token, POLL_MS)
+        postLater(main, poll, token, POLL_MS)
     }
 
     /** What the page is now; a page that hasn't finished loading counts as still being a check. */
@@ -252,4 +253,10 @@ class Solver(private val ctx: Context, private val cfg: Config) {
         private const val PROBE = "(function(){var b=document.body;return JSON.stringify({t:document.title||'',x:b?b.innerText.slice(0,800):''," +
             "d:!!document.querySelector('#challenge-form,#challenge-running,#challenge-stage,#cf-challenge-running,.cf-browser-verification,#cf-please-wait')})})()"
     }
+}
+
+/** [Handler.postDelayed] with a token for removeCallbacksAndMessages, which Android 8 lacks as a call. */
+private fun postLater(h: android.os.Handler, r: Runnable, token: Any, ms: Long) {
+    if (Build.VERSION.SDK_INT >= 28) h.postDelayed(r, token, ms)
+    else h.sendMessageDelayed(android.os.Message.obtain(h, r).apply { obj = token }, ms)
 }

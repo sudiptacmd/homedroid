@@ -367,7 +367,7 @@ class MainActivity : MobileActivity() {
             setOnClickListener { exitStandby() }
         }
         val box = design.column().apply { tag = "box"; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
-        box.addView(design.text("", TypeStyle.DisplaySmall, Palette.c("#6E6E6E")).apply { tag = "time"; typeface = Typeface.create(Typeface.SANS_SERIF, 300, false) })
+        box.addView(design.text("", TypeStyle.DisplaySmall, Palette.c("#6E6E6E")).apply { tag = "time"; typeface = weighted(Typeface.SANS_SERIF, 300) })
         box.addView(design.text("", TypeStyle.BodyMedium, Palette.c("#555555")).apply { tag = "status" })
         overlay.addView(box, FrameLayout.LayoutParams(-2, -2))
         // What's underneath is invisible, so screen readers and keyboards mustn't reach it either.

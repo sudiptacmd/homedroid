@@ -197,7 +197,18 @@ enum class TypeStyle(val size: Float, val weight: Int, val line: Float, val trac
     LabelSmall(11f, 500, 16f, 0.045f);
 
     /** Variable-weight system sans (Roboto Flex / Google Sans where the phone has it). */
-    val typeface: Typeface by lazy { Typeface.create(Typeface.SANS_SERIF, weight, false) }
+    val typeface: Typeface by lazy { weighted(Typeface.SANS_SERIF, weight) }
+}
+
+/**
+ * [base] at a numeric weight. Android 8 can't ask for one: there the system sans falls back to
+ * its light, medium and bold families, and any other face to plain or bold.
+ */
+fun weighted(base: Typeface, weight: Int): Typeface = when {
+    Build.VERSION.SDK_INT >= 28 -> Typeface.create(base, weight, false)
+    base == Typeface.SANS_SERIF && weight < 400 -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+    base == Typeface.SANS_SERIF && weight in 500..599 -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    else -> Typeface.create(base, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
 }
 
 /** Corner radii in dp. */
@@ -226,3 +237,10 @@ object Space {
 
 /** Semantic tone for pills, banners, tiles and buttons. */
 enum class Tone { Neutral, Primary, Success, Warning, Error }
+
+/** Left, top, right and bottom safe insets around camera cut-outs; Android 8 has no cut-out API, so none there. */
+fun cutoutInsets(insets: android.view.WindowInsets): IntArray {
+    if (Build.VERSION.SDK_INT < 28) return IntArray(4)
+    val c = insets.displayCutout ?: return IntArray(4)
+    return intArrayOf(c.safeInsetLeft, c.safeInsetTop, c.safeInsetRight, c.safeInsetBottom)
+}
