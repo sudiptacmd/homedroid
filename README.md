@@ -432,7 +432,11 @@ still use software. Check your phone with your actual videos before promising it
 
 Immich backs up photos and videos, with machine learning (faces and smart search) disabled.
 Home Assistant supports network and cloud integrations; the Linux app cannot access USB
-Zigbee/Z-Wave radios or Bluetooth. IPCam offers live view, captures and motion-triggered clips.
+Zigbee/Z-Wave radios or Bluetooth. Homedroid installs **Home Assistant Core** (a Python
+environment inside Alpine). Home Assistant OS, Supervised and Container need a VM, Docker or a
+Supervisor, which an unrooted Android app cannot run, so add-ons are not available. Home Assistant
+shows an "unsupported installation method" repair notice for Core; it does not stop it from
+running, and the module's **Update** button keeps it current. IPCam offers live view, captures and motion-triggered clips.
 Camera/microphone access must be enabled from the phone, including again after a reboot.
 
 Install **Eclipse Mosquitto** from Modules for smart home messaging. Open **Connection details**
