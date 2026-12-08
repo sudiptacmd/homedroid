@@ -64,7 +64,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: app/src/main/jniLibs
-          key: native-out-${{ env.ABIS }}-ndk${{ env.NDK_VERSION }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('native/build.sh', 'native/build-all.sh', 'native/build-proot.sh', 'native/build-ffmpeg.sh','native/patches/**', 'native/sshd/**', 'native/go-security-deps.txt') }}
+          key: native-out-${{ env.ABIS }}-ndk${{ env.NDK_VERSION }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('native/build.sh', 'native/build-all.sh', 'native/build-proot.sh', 'native/build-ffmpeg.sh','native/patches/**', 'native/sshd/**', 'native/netbirdd/**', 'native/go-security-deps.txt') }}
 
       - name: Install NDK
         if: steps.native.outputs.cache-hit != 'true'
@@ -80,7 +80,7 @@ jobs:
           path: |
             native/.work/*.tar.*
             ~/go/pkg/mod
-          key: native-${{ hashFiles('native/*.sh', 'native/go-security-deps.txt', 'native/sshd/go.sum') }}
+          key: native-${{ hashFiles('native/*.sh', 'native/go-security-deps.txt', 'native/sshd/go.sum', 'native/netbirdd/go.sum') }}
 
       - name: Build native binaries
         if: steps.native.outputs.cache-hit != 'true'
