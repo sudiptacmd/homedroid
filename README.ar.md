@@ -1,3 +1,5 @@
+> **إشعار الترجمة:** هذه الترجمة العربية تخص Homedroid `v1.1.0`، وأُعدّت في 8 ديسمبر 2026. قد يتلقى README الإنجليزي تحديثات لاحقة؛ راجع [النسخة الإنجليزية](README.md) لأحدث المعلومات.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/logo/homedroid-logo-dark.svg">
@@ -7,15 +9,15 @@
 
 # Homedroid: حوّل هاتفًا قديمًا إلى خادم منزلي
 
-[![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases\&label=release\&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
+[![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
-![Android 9+](https://img.shields.io/badge/Android-9%2B-3ddc84)
+![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
 **[العربية](README.ar.md) | [English](README.md) | [繁體中文（台灣）](README.zh-TW.md)**
 
-**[الموقع الإلكتروني](https://homedroid.seltiv.com/)** **·** **[شروحات الفيديو](https://homedroid.seltiv.com/guides/)** **·** **[تنزيل 1.0.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.0.0)** **·** **[التطبيق المرافق للحاسوب](#homedroid-desktop)** **·** **[إرسال ملاحظات](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
+**[الموقع الإلكتروني](https://homedroid.seltiv.com/)** **·** **[شروحات الفيديو](https://homedroid.seltiv.com/guides/)** **·** **[تنزيل 1.1.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.1.0)** **·** **[التطبيق المرافق للحاسوب](#homedroid-desktop)** **·** **[إرسال ملاحظات](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 ما زال الهاتف الموجود في درجك يحتوي على معالج وكاميرا وWi-Fi ومساحة تخزين. ويمكنه أن يفعل أكثر من مجرد الاحتفاظ بشحنة ضعيفة. **يحوّل Homedroid هاتف أندرويد قديمًا إلى خادم منزلي تستضيفه بنفسك**:
 Jellyfin، ووحدة تخزين شبكية NAS لأقراص USB وبطاقات microSD، ونسخ احتياطي للصور، وتطبيقات ويب، وذكاء اصطناعي محلي، وأتمتة منزلية. ثبّت ملف APK واحدًا، وشغّل الخادم، وافتح لوحة الويب. **من دون صلاحيات الجذر أو Termux.**
@@ -32,45 +34,47 @@ Jellyfin، ووحدة تخزين شبكية NAS لأقراص USB وبطاقات 
 
 <img src="docs/screenshots/dashboard-overview-dark.png" width="1000" alt="لوحة ويب Homedroid 0.9.6: خادم منزلي على هاتف أندرويد قديم، وسمة Forest، وحالة الخادم ومؤشراته المباشرة">
 
-*لقطات شاشة الهاتف مأخوذة من محاكي، بينما لقطات لوحة التحكم مأخوذة من الواجهة الفعلية باستخدام بيانات API تجريبية، وليست نتائج اختبارات أداء على أجهزة حقيقية. آخر تحديث: 7 ديسمبر 2026.*
+*لقطات شاشة الهاتف مأخوذة من محاكي، بينما لقطات لوحة التحكم مأخوذة من الواجهة الفعلية باستخدام بيانات API تجريبية، وليست نتائج اختبارات أداء على أجهزة حقيقية. آخر تحديث: 8 ديسمبر 2026.*
 
 ## الجديد
 
+يضيف الإصدار **1.1.0** وحدتي n8n وAudiobookshelf، وميزة Battery guard (حدود شحن باستخدام قابس ذكي، وهي تجريبية)، ودعم أندرويد 8 واللغة الصينية التقليدية. ويعمل Java 21 و25 الآن على الهواتف التي تعذّر فيها بدء إصدارات Paper الأحدث، كما أن تحديث الوحدة يعيد تشغيلها وحدها ويبقيها مثبتة، وتظل السجلات محفوظة بعد تحديث التطبيق. راجع [ملاحظات الإصدار](docs/releases/v1.1.0.md).
+
 **1.0.0** هو أول إصدار مستقر. يتيح Minecraft (Paper) اختيار إصدار Paper، مع بيئة تشغيل Java المطابقة وقبول EULA بلمسة واحدة. كما يصلح حلقة تعطل Valkey في Immich على بعض أنوية ARM64 وتعليق واجهة Syncthing على الويب، ويضيف العربية إلى تطبيق الهاتف. راجع [ملاحظات الإصدار](docs/releases/v1.0.0.md).
 
-**0.9.8.2 beta** دعم أندرويد 9 وfilex وMinecraft (Paper) ونقل الملفات على دفعات في Direct Share. ويمكن لمتصفح Safari استلام ملفات كبيرة عبر HTTPS موثوق. كما يصلح هذا الإصدار التجريبي اعتمادات الصور الفنية في Jellyfin، وتسجيل الدخول الأول في تطبيقات Arr، وبدء تشغيل التطبيق المرافق على Windows 10. راجع [ملاحظات الإصدار](docs/releases/v0.9.8.2-beta.md).
+يضيف الإصدار التجريبي **0.9.8.2** دعم أندرويد 9 وfilex وMinecraft (Paper) ونقل الملفات على دفعات في Direct Share. ويمكن لمتصفح Safari استلام ملفات كبيرة عبر HTTPS موثوق. كما يصلح هذا الإصدار التجريبي اعتمادات الصور الفنية في Jellyfin، وتسجيل الدخول الأول في تطبيقات Arr، وبدء تشغيل التطبيق المرافق على Windows 10. راجع [ملاحظات الإصدار](docs/releases/v0.9.8.2-beta.md).
 
-**0.9.8.1 beta** قائمة بالأجهزة الضيفة في Direct Share. افتح عنوان LAN نفسه في كلا المتصفحين، واختر جهازًا، وأرسل الملفات مباشرة. راجع [ملاحظات الإصدار](docs/releases/v0.9.8.1-beta.md).
+يضيف الإصدار التجريبي **0.9.8.1** قائمة بالأجهزة الضيفة في Direct Share. افتح عنوان LAN نفسه في كلا المتصفحين، واختر جهازًا، وأرسل الملفات مباشرة. راجع [ملاحظات الإصدار](docs/releases/v0.9.8.1-beta.md).
 
-**0.9.8 beta** ميزة Direct Share للنقل المشفر بين المتصفحات، وشعارات التطبيقات في صفحة Modules بلوحة التحكم، ووحدة Eclipse Mosquitto لـ MQTT. كما أصبح بإمكان Files العثور على مزيد من وحدات تخزين USB عندما يقيّد أندرويد سرد المجلدات. راجع [ملاحظات الإصدار](docs/releases/v0.9.8-beta.md).
+يضيف الإصدار التجريبي **0.9.8** ميزة Direct Share للنقل المشفر بين المتصفحات، وشعارات التطبيقات في صفحة Modules بلوحة التحكم، ووحدة Eclipse Mosquitto لـ MQTT. كما أصبح بإمكان Files العثور على مزيد من وحدات تخزين USB عندما يقيّد أندرويد سرد المجلدات. راجع [ملاحظات الإصدار](docs/releases/v0.9.8-beta.md).
 
-**0.9.7 beta**ا البحث إلى مكتبة تطبيقات أندرويد ووحدات Modules في لوحة التحكم، ويصحح قراءات حرارة CPU في الهواتف التي تسمّي مقياس شحن البطارية `soc`، ويكتشف مزيدًا من أقراص USB على أندرويد 11 والإصدارات الأحدث. راجع [ملاحظات الإصدار](docs/releases/v0.9.7-beta.md).
+يضيف الإصدار التجريبي **0.9.7** البحث إلى مكتبة تطبيقات أندرويد ووحدات Modules في لوحة التحكم، ويصحح قراءات حرارة CPU في الهواتف التي تسمّي مقياس شحن البطارية `soc`، ويكتشف مزيدًا من أقراص USB على أندرويد 11 والإصدارات الأحدث. راجع [ملاحظات الإصدار](docs/releases/v0.9.7-beta.md).
 
-**0.9.6.9 beta** استضافة الويب على أجهزة أندرويد التي لا تستطيع حل `localhost` عند بدء Caddy ([#44](https://github.com/sudiptacmd/homedroid/issues/44)).
+يصلح الإصدار التجريبي **0.9.6.9** استضافة الويب على أجهزة أندرويد التي لا تستطيع حل `localhost` عند بدء Caddy ([#44](https://github.com/sudiptacmd/homedroid/issues/44)).
 
-**0.9.6.8 beta** أربع وحدات من المجتمع: Vaultwarden (مدير كلمات مرور)، وSyncthing (مزامنة المجلدات)، وaria2 (عميل تورنت خفيف)، وأداة تجاوز Cloudflare لـ Prowlarr، مع تعزيز أمان مرشح العناوين وربط RPC فيها.
+يضيف الإصدار التجريبي **0.9.6.8** أربع وحدات من المجتمع: Vaultwarden (مدير كلمات مرور)، وSyncthing (مزامنة المجلدات)، وaria2 (عميل تورنت خفيف)، وأداة تجاوز Cloudflare لـ Prowlarr، مع تعزيز أمان مرشح العناوين وربط RPC فيها.
 يمنع الإصدار التجريبي **0.9.6.6** إعادة تشغيل الخوادم في حلقة على بعض هواتف أندرويد 11 و12 ([#31](https://github.com/sudiptacmd/homedroid/issues/31))، ويتيح للهواتف ذات 32 بت تثبيت التطبيقات مجددًا ([#28](https://github.com/sudiptacmd/homedroid/issues/28))، ويعرض أقراص USB في Files ([#24](https://github.com/sudiptacmd/homedroid/issues/24)).
 يصلح الإصدار التجريبي **0.9.6.5** تعطل الذكاء الاصطناعي المحلي على أندرويد 17 ([#27](https://github.com/sudiptacmd/homedroid/issues/27))، ويطلب كتابة "delete" قبل حذف مكتبة أحد التطبيقات. ولم يعد Homedroid Desktop يتجمد بعد إلغاء الاقتران، كما أصبحت كاميرته الافتراضية على Windows 11 تظهر في تطبيقات Windows.
 يعرض الإصدار التجريبي **0.9.6.4** ما إذا كان التطبيق المثبت لديه تحديث فعلًا (تمييز Update أو عرض Up to date أو Checking...)، ويضيف زر "Check for updates" وزر "Update all" اللذين يحدّثان التطبيقات التي يتوفر لها تحديث فقط، واحدًا تلو الآخر، في لوحة التحكم وتطبيق أندرويد ([#22](https://github.com/sudiptacmd/homedroid/pull/22)). كما يكمل إصلاح Tailscale للهواتف التي تحجب قائمة واجهات الشبكة ([#17](https://github.com/sudiptacmd/homedroid/issues/17)، [#20](https://github.com/sudiptacmd/homedroid/issues/20)): إذ ظل الإصدار 0.9.6.2 يتعطل على بعض هذه الهواتف. أضاف الإصدار التجريبي **0.9.6.2** أول حل بديل. وخفف الإصدار التجريبي **0.9.6.1** شريط تمرير الشريط الجانبي في لوحة التحكم، وحسّن الاستفادة من الشاشات العريضة. راجع **[سجل التغييرات](CHANGELOG.md)** للاطلاع على كل الإصدارات.
 
 ## التنزيل
 
-إصدار Homedroid هو **1.0.0**. يلزم أندرويد 9 أو أحدث. استخدم ARM64 لمعظم الهواتف الحديثة؛ إذ يحتاج Immich وllama.cpp المحلي إلى 64 بت. يتراوح حجم ملفات APK الخاصة بكل ABI بين 50 و60 MB تقريبًا، أما APK الشامل فأكبر. تُنزّل التطبيقات ونماذج الذكاء الاصطناعي على نحو منفصل.
+إصدار Homedroid هو **1.1.0**. يلزم أندرويد 8.0 أو أحدث. استخدم ARM64 لمعظم الهواتف الحديثة؛ إذ يحتاج Immich وllama.cpp المحلي إلى 64 بت. يتراوح حجم ملفات APK الخاصة بكل ABI بين 50 و60 MB تقريبًا، أما APK الشامل فأكبر. تُنزّل التطبيقات ونماذج الذكاء الاصطناعي على نحو منفصل.
 
 | الهاتف                                       | APK                                                                                                                                 |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| معظم الهواتف، ARM ‏64 بت                     | [homedroid-1.0.0-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-1.0.0-arm64-v8a.apk)     |
-| هواتف ARM أقدم ذات 32 بت                     | [homedroid-1.0.0-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-1.0.0-armeabi-v7a.apk) |
-| محاكيات x86\_64 / أجهزة Chromebook المتوافقة | [homedroid-1.0.0-x86\_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-1.0.0-x86_64.apk)          |
-| غير متأكد؛ تنزيل أكبر                        | [homedroid-1.0.0-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-1.0.0-universal.apk)     |
+| معظم الهواتف، ARM ‏64 بت                     | [homedroid-1.1.0-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-1.1.0-arm64-v8a.apk)     |
+| هواتف ARM أقدم ذات 32 بت                     | [homedroid-1.1.0-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-1.1.0-armeabi-v7a.apk) |
+| محاكيات x86\_64 / أجهزة Chromebook المتوافقة | [homedroid-1.1.0-x86\_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-1.1.0-x86_64.apk)          |
+| غير متأكد؛ تنزيل أكبر                        | [homedroid-1.1.0-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-1.1.0-universal.apk)     |
 
 افتح ملف APK على الهاتف واسمح بالتثبيت من المتصفح أو مدير الملفات، أو نفّذ:
 
 ```sh
-adb install homedroid-1.0.0-arm64-v8a.apk
+adb install homedroid-1.1.0-arm64-v8a.apk
 ```
 
-تحقق من ملفات APK المنزّلة باستخدام [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/SHA256SUMS).
+تحقق من ملفات APK المنزّلة باستخدام [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/SHA256SUMS).
 يمكن تثبيت الإصدارات الموقعة فوق الإصدارات السابقة الموقعة مع الاحتفاظ بتطبيقاتك وبياناتك.
 **تحديث Homedroid:** لوحة التحكم ← Settings ← App updates. قد يطلب أندرويد تأكيدًا على الهاتف. **تحديث تطبيقات الخادم المثبتة:** استخدم زر Update الخاص بها في Apps أو Modules.
 
@@ -81,10 +85,10 @@ adb install homedroid-1.0.0-arm64-v8a.apk
 
 | الحاسوب                     | تنزيل الإصدار 0.9.6 أو الأحدث                                                                                                                                       |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Linux x86\_64               | [homedroid-desktop-v1.0.0-linux-x86\_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-desktop-v1.0.0-linux-x86_64.tar.gz)      |
-| Linux ARM64                 | [homedroid-desktop-v1.0.0-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-desktop-v1.0.0-linux-aarch64.tar.gz)     |
-| Windows x86\_64             | [homedroid-desktop-v1.0.0-windows-x86\_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-desktop-v1.0.0-windows-x86_64.zip)        |
-| macOS Intel + Apple Silicon | [homedroid-desktop-v1.0.0-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.0.0/homedroid-desktop-v1.0.0-macos-universal.tar.gz) |
+| Linux x86\_64               | [homedroid-desktop-v1.1.0-linux-x86\_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-desktop-v1.1.0-linux-x86_64.tar.gz)      |
+| Linux ARM64                 | [homedroid-desktop-v1.1.0-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-desktop-v1.1.0-linux-aarch64.tar.gz)     |
+| Windows x86\_64             | [homedroid-desktop-v1.1.0-windows-x86\_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-desktop-v1.1.0-windows-x86_64.zip)        |
+| macOS Intel + Apple Silicon | [homedroid-desktop-v1.1.0-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-desktop-v1.1.0-macos-universal.tar.gz) |
 
 [كل الإصدارات](https://github.com/sudiptacmd/homedroid/releases) ·
 [إعداد Desktop والأذونات](desktop/README.md) ·
@@ -125,6 +129,7 @@ Tunnel** مع اسم مضيف يشير إلى المنفذ المحلي للخد
 | SSH وSFTP                     | تسجيل الدخول بالمفتاح العام، ونقل الملفات، وتمرير منافذ SSH                                                    | 8022، قابل للضبط                               |
 | Caddy                         | يخدم `~/www` والمواقع المستضافة                                                                                | 8080                                           |
 | Jellyfin                      | مكتبة وسائط مع ترميز عتادي عبر MediaCodec في الهاتف                                                            | 8096                                           |
+| Audiobookshelf                | مكتبات الكتب الصوتية والبودكاست مع مزامنة موضع الاستماع بين الأجهزة                                            | 13378                                          |
 | Immich                        | نسخ احتياطي للصور والفيديو؛ تعلّم الآلة معطّل                                                                  | 2283                                           |
 | qBittorrent                   | ينزّل إلى مجلد Media المشترك مع Jellyfin                                                                       | 8081                                           |
 | aria2                         | عميل تورنت خفيف للمجلد نفسه، وتتحكم به Radarr/Sonarr عبر RPC                                                   | 6800                                           |
@@ -139,6 +144,7 @@ Tunnel** مع اسم مضيف يشير إلى المنفذ المحلي للخد
 | Eclipse Mosquitto             | وسيط MQTT محمي بكلمة مرور لـ Home Assistant وأجهزة المنزل الذكي الأخرى                                         | 18830                                          |
 | أدوات الشبكة                  | اكتشاف، وping، وtraceroute، وDNS، وnmap، وفحوص HTTP، وwhois، واختبارات سرعة                                    | 8800                                           |
 | Wake on LAN                   | حزم سحرية للحواسيب المحفوظة                                                                                    | 8800                                           |
+| Battery guard                 | يتحكم بقابس ذكي ليبقي بطارية الهاتف الموصول بالشاحن بين مستويين                                                | 8800                                           |
 | العنقود                       | إقران الهواتف، وإدارة الخدمات، ونقل الملفات والتطبيقات عبر mutual TLS                                          | 8801                                           |
 | خادم MCP                      | أدوات للمساعد، ورمز منفصل، ومعطّل افتراضيًا                                                                    | 8800، `/mcp`                                   |
 | البريد (Stalwart)             | SMTP وIMAP وJMAP لنطاقك؛ وإدارة عبر الويب                                                                      | 2525, 2587, 4650, 9930, 8825                   |
@@ -146,6 +152,7 @@ Tunnel** مع اسم مضيف يشير إلى المنفذ المحلي للخد
 | Vaultwarden                   | مدير كلمات مرور Bitwarden تستضيفه بنفسك ([الدليل](docs/guides/vaultwarden.md))                                 | 8000                                           |
 | filex                         | مشاركة الملفات بروابط وطلبات ملفات وحسابات؛ WebDAV على `/dav/Files/`                                           | 5212                                           |
 | Minecraft (Paper)             | خادم Minecraft Java Edition على هواتف 64 بت                                                                    | TCP 25565                                      |
+| n8n                           | أتمتة مرئية لسير العمل باستخدام webhooks والجداول الزمنية وتكاملات API                                         | 5678                                           |
 | مكرّر Wi-Fi                   | شبكة Wi-Fi Direct مع وكلاء HTTP وSOCKS5 وPAC                                                                   | 8282, 8283, 8284                               |
 | Tailscale / Cloudflare Tunnel | وصول خاص / عام عن بُعد                                                                                         | يعتمد على الخدمة                               |
 
@@ -164,9 +171,11 @@ Tunnel** مع اسم مضيف يشير إلى المنفذ المحلي للخد
 | IPCam                               | 50–120 MB                                   | متوسط | أثناء البث أو التسجيل فقط. يستهلك بطارية أكثر ويرفع حرارة الهاتف.                                                              |
 | الذكاء الاصطناعي المحلي (llama.cpp) | حجم النموذج + 0.3–1 GB                      | مرتفع | يستخدم كل الأنوية أثناء الإجابة، ولا يستخدمها فيما بين ذلك. يحتاج نموذج 1.5B إلى نحو 1.5 GB إجمالًا، ونموذج 3B إلى نحو 2.5 GB. |
 | Wake on LAN                         | أقل من 1 MB                                 | منخفض | يعمل فقط أثناء إرسال حزمة إيقاظ.                                                                                               |
+| Battery guard                       | أقل من 1 MB                                 | منخفض | يفحص البطارية مرة في الدقيقة ويرسل طلبًا واحدًا عند الحاجة إلى تبديل القابس.                                                   |
 | مكرّر Wi-Fi                         | 10–30 MB                                    | متوسط | يزداد مع حركة مرور الأجهزة على شبكته.                                                                                          |
 | أدوات الشبكة                        | نحو 5 MB                                    | منخفض | لا تعمل عمليات الفحص واختبارات السرعة إلا عند بدء تشغيلها.                                                                     |
 | Jellyfin                            | 200–450 MB                                  | مرتفع | الحمل خفيف عند تشغيل أجهزتك الملفات كما هي. أما تحويل الفيديو فيفك ترميزه برمجيًا وقد يستخدم كل الأنوية.                       |
+| Audiobookshelf                      | 115–125 MB                                  | منخفض | يستهلك التشغيل المباشر قدرًا ضئيلًا من CPU. وقد تستهلك عمليات الفحص وتحويل الصوت أكثر.                                           |
 | qBittorrent                         | 40–150 MB                                   | متوسط | يزداد مع عدد التورنتات النشطة. ويكون فحص التنزيل المكتمل مشغولًا للحظات.                                                       |
 | aria2                               | 10–30 MB                                    | منخفض | يزداد مع عدد التورنتات النشطة؛ ولا توجد صفحة ويب خاصة به لتستهلك الذاكرة.                                                      |
 | Prowlarr                            | 150–200 MB                                  | منخفض | ينشغل لثوانٍ قليلة أثناء كل عملية بحث.                                                                                         |
@@ -183,6 +192,7 @@ Tunnel** مع اسم مضيف يشير إلى المنفذ المحلي للخد
 | Vaultwarden                         | 30–90 MB                                    | منخفض | نحو 32 MB في الخمول؛ ويرتفع مؤقتًا عند تسجيل الدخول عبر Argon2 أو مزامنة الخزنة.                                               |
 | filex                               | 70–200 MB                                   | متوسط | نحو 70 MB في الخمول. وبعد رفع ملفات كبيرة، يشغل فهرستها للبحث وإنشاء صورها المصغرة إحدى الأنوية لبعض الوقت.                    |
 | Minecraft (Paper)                   | حتى 1 GB heap + حمل Java الإضافي            | مرتفع | يزيد إنشاء العالم استخدام CPU. تبلغ Java heap الافتراضية 1 GB؛ ويمكن تغييرها في إعدادات الخادم.                                |
+| n8n                                 | 400–650 MB                                  | متوسط | نحو 400 MB في الخمول؛ ويزداد أثناء تشغيل مسارات العمل وعُقد الشيفرة.                                                           |
 
 يستهلك Homedroid نفسه نحو 75 MB. وكقاعدة عامة، يشغّل هاتف بذاكرة RAM سعتها 3 GB خادم الملفات وJellyfin وqBittorrent وبعض الخدمات الصغيرة براحة. أما تشغيل مجموعة أتمتة الوسائط كاملة فيتطلب 4 GB، ويحتاج Immich أو نموذج ذكاء اصطناعي محلي إلى 6 GB أو أكثر. يغلق أندرويد تطبيقات الخلفية عندما تنخفض الذاكرة، لذا اترك هامشًا احتياطيًا.
 
@@ -196,7 +206,7 @@ Tunnel** مع اسم مضيف يشير إلى المنفذ المحلي للخد
 
 يتبع تطبيق الهاتف ألوان الخلفية على أندرويد 12 وما بعده، أو يستخدم سمات فاتحة وداكنة وسوداء لـ OLED. ويمكن تحويل شاشة Overview الخاملة إلى ساعة خافتة متحركة. ويحمي قفل التطبيقات واجهة الهاتف برمز PIN أو القياسات الحيوية.
 
-**اللغات.** يبدأ تطبيق الهاتف باللغة الإنجليزية. وتتوفر شاشات Overview وSettings وقفل التطبيقات أيضًا بالبرتغالية البرازيلية والعربية. تستخدم العربية تخطيطًا من اليمين إلى اليسار. اختر **Settings → Language** لتغيير اللغة أو اتباع لغة الهاتف. الإنجليزية هي مرجع الترجمات وخيار الرجوع. تتبع Direct Share والبحث في الوحدات وتفاصيل اتصال الوحدة لغة المتصفح، بالإنجليزية والبرتغالية البرازيلية والعربية. وما تزال معظم لوحة التحكم ومكتبة التطبيقات ومحتوى الأدوات والمساعدة داخل التطبيق بالإنجليزية.
+**اللغات.** يبدأ تطبيق الهاتف باللغة الإنجليزية. وتتوفر شاشات Overview وSettings والعناصر المشتركة للواجهة وقفل التطبيقات أيضًا بالبرتغالية البرازيلية والعربية والصينية التقليدية (تايوان). تستخدم العربية تخطيطًا من اليمين إلى اليسار. اختر **Settings → Language** لتغيير اللغة أو اتباع لغة الهاتف. الإنجليزية هي مرجع الترجمات وخيار الرجوع. تتبع Direct Share والبحث في الوحدات ونوافذ حوار محددة للوحدات وصفحة Battery guard لغة المتصفح، بالإنجليزية والبرتغالية البرازيلية والعربية. وما تزال معظم لوحة التحكم ومكتبة التطبيقات ومحتوى الأدوات والمساعدة داخل التطبيق بالإنجليزية. للموقع مسارات بالإنجليزية والبرتغالية البرازيلية؛ ويوضح [README الصيني التقليدي](README.zh-TW.md) ترجمة تطبيق الهاتف المتاحة وحدودها الحالية.
 تتوفر الصفحة الرئيسية للموقع والأسئلة الشائعة ومعرض المجتمع بالإنجليزية والبرتغالية البرازيلية عبر محدد اللغة.
 التغطية وقواعد الترجمة موضحة في [docs/i18n.md](docs/i18n.md).
 
@@ -289,14 +299,21 @@ Settings → General → Public address**. إلى أن تعيّنه، يستخد
 
 ثبّت **Minecraft (Paper)** على هاتف 64 بت لتشغيل خادم Java Edition. اختر أي إصدار Paper (`1.17.1` أو أحدث؛ يثبّت Homedroid Java 17 أو 21 أو 25 تلقائيًا)، واقبل [اتفاقية EULA الخاصة بـ Minecraft](https://aka.ms/MinecraftEULA) من بطاقة الوحدة (أو عيّن `eula=true` في مجلد **Minecraft** ضمن Files)، ثم اتصل بعنوان الهاتف عبر منفذ TCP 25565 من عميل Java Edition متوافق. تبقى العوالم و`server.properties` كما هي عند تغيير الإصدارات. إعدادات الذاكرة وحد اللاعبين والمصادقة عبر الإنترنت واسم الخادم موجودة في بطاقة الوحدة؛ وقيمة Java heap الافتراضية هي 1 GB.
 
+## أتمتة سير العمل (n8n)
+
+ثبّت **n8n** على هاتف 64 بت لإنشاء مسارات عمل مرئية تربط webhooks وواجهات API والجداول الزمنية. ينشئ Homedroid حساب المالك قبل فتح المنفذ 5678: احصل على بيانات الدخول الأولية (`admin@homedroid.local` وكلمة المرور المولّدة) من **Connection details** في بطاقة n8n (أو **Manage** في تطبيق الهاتف)، ثم غيّرها ضمن **Settings → Personal** بعد تسجيل الدخول. استخدم n8n على شبكة موثوقة، أو أتح الوصول إليه عبر HTTPS من خلال **Domains** أو نفق لاستخدام webhooks العامة وعمليات استدعاء OAuth.
+
 ## Jellyfin وImmich وأتمتة المنزل
 
-يشترك Jellyfin وqBittorrent في مجلد Media. وتظهر التنزيلات المكتملة في مكتبة Downloads في Jellyfin. أضف **Prowlarr وRadarr وSonarr وJellyseerr** ليشغّل الهاتف منظومة \\\*arr كاملة: اطلب فيلمًا أو مسلسلًا، وسيُعثر عليه ويُنزل وتُعاد تسميته وأرشفته في مكتبة Movies أو Shows في Jellyfin. يربط Homedroid التطبيقات بعضها ببعض وبـ qBittorrent وJellyfin نيابةً عنك. راجع [دليل أتمتة الوسائط](docs/guides/media-automation.md). وتجد [أدناه](#indexers-behind-a-cloudflare-check) شرحًا للفهرّاسات التي تواجه فحص Cloudflare.
+يشترك Jellyfin وqBittorrent في مجلد Media. وتظهر التنزيلات المكتملة في مكتبة Downloads في Jellyfin. أضف **Prowlarr وRadarr وSonarr وJellyseerr** ليشغّل الهاتف منظومة \*arr كاملة: اطلب فيلمًا أو مسلسلًا، وسيُعثر عليه ويُنزل وتُعاد تسميته وأرشفته في مكتبة Movies أو Shows في Jellyfin. يربط Homedroid التطبيقات بعضها ببعض وبـ qBittorrent وJellyfin نيابةً عنك. راجع [دليل أتمتة الوسائط](docs/guides/media-automation.md). وتجد [أدناه](#indexers-behind-a-cloudflare-check) شرحًا للفهرّاسات التي تواجه فحص Cloudflare.
+
+للكتب الصوتية والبودكاست، ثبّت **Audiobookshelf** من Modules على جهاز 64 بت. يظل المنفذ **13378** مغلقًا، كما يظل استخدام النطاقات المخصصة محجوبًا، إلى أن تنشئ حساب المسؤول الأول عبر **Set up login** في بطاقة Audiobookshelf بلوحة Homedroid أو تطبيق الهاتف؛ بعد ذلك يصبح Audiobookshelf متاحًا على المنفذ **13378** عبر شبكتك. في لوحة Homedroid، افتح **Files → Audiobook library** وارفع كتبك إلى `Audiobooks`، مع مجلد منفصل لكل كتاب. في Audiobookshelf، أنشئ مكتبة كتب صوتية تشير إلى `/media/Audiobooks` ومكتبة بودكاست تشير إلى `/media/Podcasts` إذا احتجت إليها. أضف خلاصات البودكاست أو استوردها من لوحة Audiobookshelf. تبقى إعدادات الحساب وموضع الاستماع والبيانات الوصفية محفوظة مع الوحدة عبر عمليات إعادة التشغيل والتحديث. راجع [وثائق Audiobookshelf](https://www.audiobookshelf.org/docs/) لإعداد المكتبات وتطبيقات الهاتف.
 
 **التحويل العتادي للوسائط يقتصر على الترميز:** يستخدم H.264 وHEVC برنامج الترميز MediaCodec في الهاتف حيثما كان مدعومًا. أما فك الترميز وتغيير القياس وحرق الترجمة وتحويل درجات HDR اللونية فتظل برمجية. اختبر هاتفك مع مقاطع الفيديو الفعلية قبل الاعتماد عليه لمشاهدة فيلم.
 
 ينسخ Immich الصور ومقاطع الفيديو احتياطيًا، مع تعطيل تعلّم الآلة (الوجوه والبحث الذكي).
 يدعم Home Assistant تكاملات الشبكة والخدمات السحابية؛ ولا يستطيع تطبيق Linux الوصول إلى أجهزة راديو Zigbee/Z-Wave المتصلة عبر USB أو Bluetooth. ويوفر IPCam العرض المباشر واللقطات والمقاطع التي تُفعّلها الحركة.
+يثبّت Homedroid **Home Assistant Core** (بيئة Python داخل Alpine). أما Home Assistant OS وSupervised وContainer فتحتاج إلى آلة افتراضية أو Docker أو Supervisor، وهي أمور لا يستطيع تطبيق أندرويد بلا صلاحيات الجذر تشغيلها؛ لذلك لا تتوفر الإضافات. يعرض Home Assistant إشعار إصلاح يفيد بأن طريقة التثبيت غير مدعومة عند استخدام Core؛ لكن ذلك لا يمنعه من العمل، ويبقي زر **Update** الخاص بالوحدة نسخته محدّثة.
 يجب تفعيل الوصول إلى الكاميرا والميكروفون من الهاتف، وكذلك تفعيله مجددًا بعد إعادة التشغيل.
 
 ثبّت **Eclipse Mosquitto** من Modules لمراسلة أجهزة المنزل الذكي. افتح **Connection details** في بطاقته أو **Manage** في تطبيق الهاتف للحصول على اسم المستخدم وكلمة المرور المولّدة. في تكامل MQTT في Home Assistant أو أي عميل MQTT آخر، استخدم عنوان LAN للهاتف أو عنوان Tailscale والمنفذ `18830`. يتطلب الوسيط المصادقة ويحتفظ بالرسائل الدائمة عبر عمليات إعادة التشغيل.
@@ -311,7 +328,7 @@ Settings → General → Public address**. إلى أن تعيّنه، يستخد
 
 * يُضاف الوسم إلى أي فهرس تضيفه لاحقًا خلال نحو 15 ثانية. أما الفهرس الذي تزيل وسمه فيبقى على حاله.
 
-> \[!IMPORTANT]
+> [!IMPORTANT]
 > **هل تضيف فهرسًا جديدًا يواجه فحص Cloudflare؟** يختبره Prowlarr قبل أن يتمكن Homedroid من إضافة الوسم، لذلك يُرفض أول **Save** برسالة "blocked by CloudFlare Protection". يمكنك:
 >
 > 1. الضغط على **Save** مرة ثانية من دون تغيير أي شيء (فيُحفظ عندها)، والانتظار نحو 15 ثانية ثم الضغط على **Test**؛ أو
@@ -369,6 +386,8 @@ Settings → General → Public address**. إلى أن تعيّنه، يستخد
 يستجيب **AdGuard Home** على **1053** لأن تطبيقات أندرويد التي لا تملك صلاحيات الجذر لا تستطيع ربط المنفذ 53.
 يمرر Tailscale في Homedroid منفذ DNS رقم 53 في tailnet إليه. عيّن الهاتف خادم أسماء مخصصًا وفعّل Override DNS servers في Tailscale، أو استخدم موجّهًا يدعم منفذ DNS علويًا. واجهة AdGuard على المنفذ 3000.
 
+**Battery guard** مخصص لهاتف يبقى موصولًا بالشاحن دائمًا، وهو ما يسبب تآكل البطاريات وانتفاخها. لا يستطيع أندرويد إيقاف الشحن من دون صلاحيات الجذر، لذا صِل الشاحن بقابس ذكي وزوّد Homedroid بعنواني الويب اللذين يتحكمان بتبديله (مثل Shelly أو Tasmota أو webhook من Home Assistant). أثناء عمل الخادم، يطلب الهاتف من القابس إيقاف التشغيل عند بلوغ المستوى الأعلى (80% افتراضيًا) وإعادة تشغيله عند المستوى الأدنى (30%). لا يتصل Homedroid إلا بهذين العنوانين ولا يتبع عمليات إعادة التوجيه. قد يتضمن العنوانان رمزًا سريًا، لذا يظلان على الهاتف: لا تعرض لوحة التحكم سوى اسم المضيف، ولتغيير العنوان يجب إدخاله مجددًا. إذا لم يستجب القابس للطلب، يعاد الطلب كل دقيقتين حتى يستجيب. وقد تستمر البطارية في النفاد إذا تعذر الوصول إلى القابس أثناء إيقافه، لذا يُفضّل قابس على شبكتك. تتبع الصفحة لغة المتصفح (الإنجليزية والبرتغالية البرازيلية والعربية).
+
 يرسل **Wake on LAN** حزمًا سحرية إلى الحواسيب المحفوظة من أي مكان تستطيع فيه الوصول إلى لوحة التحكم. وتعمل **أدوات الشبكة** على الهاتف: الاكتشاف وping وtraceroute وDNS وnmap وفحوص HTTP وwhois واختبارات iperf3/سرعة الإنترنت. يتطلب التقاط الحزم صلاحيات الجذر، وهو غير مضمن.
 
 يقوم **Cluster → Add a phone** بإقران الأجهزة باستخدام رمز متطابق. بدّل بين الهواتف في لوحة تحكم واحدة، وانقل التطبيقات مع بياناتها، وانسخ الملفات مباشرة بين الهواتف، واعرض كل الكاميرات معًا.
@@ -378,7 +397,7 @@ Settings → General → Public address**. إلى أن تعيّنه، يستخد
 
 ## المتطلبات والقيود
 
-* أندرويد 9 أو أحدث؛ ويوصى بهاتف 64 بت. خصص مساحة للتطبيقات والوسائط: يحتاج Jellyfin إلى نحو 420 MB (يوصى بتوفر 2 GB)، وImmich إلى نحو 1.6 GB، وHome Assistant إلى نحو 900 MB. تختلف الأحجام مع تغيّر الحزم upstream.
+* أندرويد 8.0 أو أحدث؛ ويوصى بهاتف 64 بت. خصص مساحة للتطبيقات والوسائط: يحتاج Jellyfin إلى نحو 420 MB (يوصى بتوفر 2 GB)، وImmich إلى نحو 1.6 GB، وHome Assistant إلى نحو 900 MB. تختلف الأحجام مع تغيّر الحزم upstream.
 
 * تعمل تطبيقات Linux باستخدام proot. وتترتب كلفة إضافية على العمليات كثيفة استدعاءات النظام، مثل تثبيت الحزم وقواعد البيانات. وهذا ليس بديلًا عن الوصول الكامل إلى عتاد Linux.
 
@@ -427,7 +446,7 @@ native/build-all.sh
 adb install app/build/outputs/apk/release/app-arm64-v8a-release.apk
 ```
 
-في Windows، تختار `tools/dev.ps1` الأدوات المثبتة محليًا للمشروع. تقبل نصوص البناء الأصلية وسائط ABI، مثل `native/build-ffmpeg.sh arm64-v8a`. للتوقيع بمفتاحك، انسخ `keystore.properties.example` إلى `keystore.properties`؛ وإلا تستخدم عمليات البناء المحلية مفتاح debug ولا تستطيع تحديث إصدار رسمي موقّع. تنشر وسوم CI مثل `v1.0.0` ملفات APK وأرشيفات بيئة التشغيل الموقعة؛ وينشر مسار عمل Desktop الأرشيفات المرافقة.
+في Windows، تختار `tools/dev.ps1` الأدوات المثبتة محليًا للمشروع. تقبل نصوص البناء الأصلية وسائط ABI، مثل `native/build-ffmpeg.sh arm64-v8a`. للتوقيع بمفتاحك، انسخ `keystore.properties.example` إلى `keystore.properties`؛ وإلا تستخدم عمليات البناء المحلية مفتاح debug ولا تستطيع تحديث إصدار رسمي موقّع. تنشر وسوم CI مثل `v1.1.0` ملفات APK وأرشيفات بيئة التشغيل الموقعة؛ وينشر مسار عمل Desktop الأرشيفات المرافقة.
 
 **إصدار نسخة جديدة:** يجب ألا تشير روابط التنزيل مطلقًا إلى ملفات غير موجودة بعد، لذا لا تنتقل الوثائق إلى إصدار جديد إلا بعد اكتماله (أربعة ملفات APK و`SHA256SUMS` وأرشيفات Desktop الأربعة).
 
