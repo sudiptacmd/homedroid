@@ -372,6 +372,7 @@
     "description": "Home automation hub. Network and cloud integrations work; USB radios and Bluetooth need root.",
     "port": 8123,
     "after": ["mosquitto"],
+    "gate": {"internalPort": 18123, "appAuth": true, "closed": ["/api/onboarding"], "open": ["/auth/", "/api/websocket", "/api/webhook/", "/api/mobile_app/", "/frontend_latest/", "/frontend_es5/", "/static/", "/manifest.json", "/service_worker.js", "/sw-modern.js", "/sw-legacy.js"]},
     "setupNotice": true,
     "size": "≈ 900 MB",
     "arches": [
@@ -384,9 +385,9 @@
       "/var/lib/homeassistant"
     ],
     "run": [
-      "/opt/homeassistant/bin/hass",
-      "--config",
-      "/var/lib/homeassistant"
+      "/bin/sh",
+      "-c",
+      "# Home Assistant listens on 127.0.0.1:18123 only; Homedroid's login gate serves it on 8123.\n# A first start gets Home Assistant's own default configuration; an older install keeps its settings.\n[ -e /var/lib/homeassistant/configuration.yaml ] || /opt/homeassistant/bin/python -m homeassistant --script ensure_config --config /var/lib/homeassistant >/dev/null\n/opt/homeassistant/bin/python - <<'PY'\nimport json, os, re\nd = \"/var/lib/homeassistant\"\nstore, conf = os.path.join(d, \".storage\", \"http\"), os.path.join(d, \"configuration.yaml\")\nwant = {\"server_host\": [\"127.0.0.1\"], \"server_port\": 18123}\n# The gate is a reverse proxy: it adds the visitor's address to X-Forwarded-For, so Home Assistant\n# must trust it (as well as any proxy of yours in front, such as a NAS) or it answers 400.\nold = \"\\nhttp:\\n  server_host: 127.0.0.1\\n  server_port: 18123\\n\"\nours = \"\\nhttp:\\n  server_host: 127.0.0.1\\n  server_port: 18123\\n  use_x_forwarded_for: true\\n  trusted_proxies:\\n    - 127.0.0.1\\n\"\ndef fix(c):\n    changed = any(c.get(x) != v for x, v in want.items())\n    c.update(want)\n    proxies = c.get(\"trusted_proxies\") or []\n    if not any(x in (\"127.0.0.1\", \"127.0.0.1/32\") for x in proxies):\n        c[\"trusted_proxies\"] = proxies + [\"127.0.0.1\"]\n        changed = True\n    if c.get(\"use_x_forwarded_for\") is not True:\n        c[\"use_x_forwarded_for\"] = True\n        changed = True\n    return changed\ny = open(conf).read() if os.path.exists(conf) else None\nif os.path.exists(store):\n    # Home Assistant 2026.12+ keeps these in its storage and reads the YAML only once.\n    s = json.load(open(store))\n    changed = False\n    for k in (\"stable\", \"pending\"):\n        c = s[\"data\"].get(k)\n        if c and fix(c):\n            changed = True\n    if changed:\n        with open(store + \".homedroid\", \"w\") as f:\n            json.dump(s, f, indent=2)\n        os.replace(store + \".homedroid\", store)\n    if y and (ours in y or old in y):\n        # Already in its storage; left in the YAML it would only show a repair warning.\n        open(conf, \"w\").write(y.replace(ours, \"\").replace(old, \"\"))\nelif y is not None and not re.search(r\"^http:\", y, re.M):\n    open(conf, \"a\").write(ours)  # a first start moves it into its storage\nelif y is not None and old in y and ours not in y:\n    open(conf, \"w\").write(y.replace(old, ours))  # an older install: its http: block gains the proxy settings\nelif y is not None and ours not in y:\n    print(\"Home Assistant: configuration.yaml has its own http: section. Set server_host: 127.0.0.1, server_port: 18123, use_x_forwarded_for: true and 127.0.0.1 in trusted_proxies in it, so Homedroid can serve it on port 8123.\")\nPY\nexec /opt/homeassistant/bin/hass --config /var/lib/homeassistant"
     ],
     "env": {
       "UV_EXTRA_INDEX_URL": "https://wheels.home-assistant.io/musllinux-index/",

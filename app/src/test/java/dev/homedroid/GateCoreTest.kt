@@ -35,6 +35,37 @@ class GateCoreTest {
         assertEquals("with a session it goes to the app as is", GateCore.Action.PROXY, GateCore.decide("GET", "/jmap/../api", null, true, mailOpen))
     }
 
+    @Test fun anAppWithItsOwnLoginGetsItsPagesAndTokensThroughAndNothingElse() {
+        val haOpen = listOf("/auth/", "/api/websocket")
+        val closed = listOf("/api/onboarding")
+        fun d(method: String, path: String, accept: String? = html, bearer: Boolean = false, appAuth: Boolean = true) =
+            GateCore.decide(method, path, accept, false, haOpen, appAuth, bearer, closed)
+        val pass = GateCore.Action.PROXY
+        // A device with an app account only (a wall display) opens the app's pages and signs in there.
+        for (p in listOf("/", "/lovelace/0", "/dashboard-kitchen/home", "/config/devices/dashboard", "/history"))
+            assertEquals(p, pass, d("GET", p))
+        assertEquals(pass, d("HEAD", "/"))
+        // Calls with the app's token go to the app, which checks the token.
+        assertEquals(pass, d("GET", "/api/states", accept = "application/json", bearer = true))
+        assertEquals(pass, d("POST", "/api/services/light/turn_on", accept = "application/json", bearer = true))
+        // Without a token or a page request, the gate still answers.
+        assertEquals("a script without a token", GateCore.Action.UNAUTHORIZED, d("GET", "/api/states", accept = "application/json"))
+        assertEquals("a page is only ever fetched", GateCore.Action.UNAUTHORIZED, d("POST", "/", accept = html))
+        assertEquals(GateCore.Action.UNAUTHORIZED, d("DELETE", "/api/config", accept = html))
+        // The app's account setup is open to anyone until it is done: never without a session.
+        for (p in listOf("/api/onboarding", "/api/onboarding/users", "/api/onboarding/core_config"))
+            for (bearer in listOf(false, true)) assertFalse("$p bearer=$bearer", d("POST", p, accept = "application/json", bearer = bearer) == pass)
+        assertFalse("not as a page either", d("GET", "/api/onboarding", bearer = true) == pass)
+        assertEquals("only the prefix itself is closed", pass, d("GET", "/api/onboardingx", accept = "application/json", bearer = true))
+        // No ways round: the gate's own paths, and paths the app would read differently.
+        assertEquals(GateCore.Action.UNAUTHORIZED, d("GET", "/__homedroid/x", bearer = true))
+        for (p in listOf("/x/../api/onboarding/users", "/api/./onboarding", "/a/%2e%2e/api/onboarding", "/a\\..\\api"))
+            assertFalse(p, d("POST", p, accept = "application/json", bearer = true) == pass || d("GET", p) == pass)
+        // Other apps keep the full gate.
+        assertEquals(GateCore.Action.REDIRECT_TO_LOGIN, d("GET", "/", appAuth = false))
+        assertEquals(GateCore.Action.UNAUTHORIZED, d("GET", "/rest/system", accept = "application/json", bearer = true, appAuth = false))
+    }
+
     @Test fun afterLoginOnlyPathsOnThisGate() {
         assertEquals("/rest/system?x=1", GateCore.safeNext("/rest/system?x=1"))
         for (bad in listOf(null, "", "https://evil.example/", "//evil.example/", "/\\evil.example", "/__homedroid/login", "javascript:alert(1)", "/a\r\nb"))
@@ -48,7 +79,7 @@ class GateCoreTest {
         assertNull(GateCore.stripCookie(null, "homedroid_session"))
         val head = GateCore.requestHead("POST", "/rest/config?a=%20b", mapOf(
             "host" to "phone:8384", "cookie" to "homedroid_session=abc; agh_session=x", "connection" to "keep-alive",
-            "content-length" to "2", "x-csrf-token-abc" to "t", "transfer-encoding" to "chunked"), 18384, "homedroid_session")
+            "content-length" to "2", "x-csrf-token-abc" to "t", "transfer-encoding" to "chunked"), 18384, "homedroid_session", "192.168.1.50")
         assertTrue(head, head.startsWith("POST /rest/config?a=%20b HTTP/1.1\r\nHost: 127.0.0.1:18384\r\n"))
         assertTrue(head.contains("cookie: agh_session=x\r\n"))
         assertFalse(head.contains("homedroid_session"))
@@ -58,9 +89,20 @@ class GateCoreTest {
         assertFalse(head.contains("keep-alive"))
         assertFalse(head.contains("transfer-encoding"))
         assertTrue(head.endsWith("\r\n\r\n"))
-        val ws = GateCore.requestHead("GET", "/ws", mapOf("upgrade" to "websocket", "connection" to "keep-alive, Upgrade", "sec-websocket-key" to "k"), 1, "c")
+        val ws = GateCore.requestHead("GET", "/ws", mapOf("upgrade" to "websocket", "connection" to "keep-alive, Upgrade", "sec-websocket-key" to "k"), 1, "c", "127.0.0.1")
         assertTrue(ws.contains("connection: Upgrade\r\nupgrade: websocket\r\n"))
         assertTrue(ws.contains("sec-websocket-key: k\r\n"))
+    }
+
+    @Test fun theGateAddsWhoConnectedToXForwardedFor() {
+        fun xff(headers: Map<String, String>, remote: String) = GateCore.requestHead("GET", "/", headers, 1, "c", remote)
+            .lines().filter { it.startsWith("x-forwarded-for:") }
+        assertEquals("a visitor on the network", listOf("x-forwarded-for: 192.168.1.50"), xff(emptyMap(), "192.168.1.50"))
+        assertEquals("behind a NAS's reverse proxy: the visitor, then the NAS",
+            listOf("x-forwarded-for: 203.0.113.7, 192.168.1.20"), xff(mapOf("x-forwarded-for" to "203.0.113.7"), "192.168.1.20"))
+        assertEquals("a visitor's own claim is kept to the left of its real address",
+            listOf("x-forwarded-for: 10.0.0.1, 192.168.1.50"), xff(mapOf("x-forwarded-for" to " 10.0.0.1 "), "192.168.1.50"))
+        assertEquals("never two headers", listOf("x-forwarded-for: 192.168.1.50"), xff(mapOf("x-forwarded-for" to ""), "192.168.1.50"))
     }
 
     @Test fun loginPageEscapesAndHasNoScripts() {
@@ -75,7 +117,7 @@ class GateCoreTest {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val apps = Apps.parse(file.readText())
         val gated = apps.filter { it.gate != null }.associateBy { it.id }
-        assertEquals(setOf("syncthing", "adguard", "stalwart"), gated.keys)
+        assertEquals(setOf("syncthing", "adguard", "stalwart", "homeassistant"), gated.keys)
         val internal = gated.values.map { it.gate!!.internalPort }
         assertEquals("internal ports are unique and not another app's", internal.size, internal.toSet().size)
         assertTrue(internal.none { p -> apps.any { it.port == p } })
@@ -88,6 +130,19 @@ class GateCoreTest {
         val sw = gated.getValue("stalwart")
         assertEquals(MailCore.Ports.HTTP, sw.port)
         assertEquals(MailCore.Ports.HTTP_INTERNAL, sw.gate!!.internalPort)
+        // Home Assistant 2026.12+ reads its http: YAML once, then its .storage/http: older installs move on start.
+        val ha = gated.getValue("homeassistant")
+        val haRun = ha.run.joinToString(" ")
+        assertTrue(haRun.contains("\"server_host\": [\"127.0.0.1\"], \"server_port\": ${ha.gate!!.internalPort}"))
+        assertTrue(haRun.contains("server_host: 127.0.0.1\\n  server_port: ${ha.gate!!.internalPort}"))
+        // The gate adds X-Forwarded-For, which Home Assistant answers with 400 unless it trusts the gate.
+        assertTrue(haRun.contains("use_x_forwarded_for: true\\n  trusted_proxies:\\n    - 127.0.0.1"))
+        assertTrue("its stored settings too, keeping the user's own proxies", haRun.contains("c[\"trusted_proxies\"] = proxies + [\"127.0.0.1\"]"))
+        assertFalse("the companion app's paths, not setup", ha.gate!!.open.any { it == "/" || it == "/api/" || "onboarding" in it })
+        // Home Assistant checks every request itself, except its first-account setup.
+        assertTrue(ha.gate!!.appAuth)
+        assertEquals(listOf("/api/onboarding"), ha.gate!!.closed)
+        assertEquals("only Home Assistant", setOf("homeassistant"), gated.values.filter { it.gate!!.appAuth }.map { it.id }.toSet())
         for (a in gated.values) assertFalse("${a.id} doesn't listen on every address", Regex("0\\.0\\.0\\.0:${a.port}\\b").containsMatchIn(a.install + a.run))
     }
 }

@@ -28,7 +28,7 @@ class AppGateTest {
                 Thread { serveApp(s) }.apply { isDaemon = true }.start()
             }
         }.apply { isDaemon = true }.start()
-        gate = AppGate("Syncthing", 0, app.localPort, listOf("/.well-known/"), "homedroid_session",
+        gate = AppGate("Syncthing", 0, app.localPort, listOf("/.well-known/"), cookieName = "homedroid_session",
             session = { it.cookie("homedroid_session") == "good" },
             login = { _, pw -> if (pw == "right") Result.success("homedroid_session=good; Path=/; HttpOnly; SameSite=Strict") else Result.failure(Exception("Incorrect password")) },
             allowed = { !blocked },
@@ -67,6 +67,28 @@ class AppGateTest {
     }
 
     private fun get(target: String, headers: String = "") = send("GET $target HTTP/1.1\r\nHost: phone\r\n$headers\r\n")
+
+    @Test fun anAppWithItsOwnLoginGetsPagesAndTokenCallsWithoutTheDashboardPassword() {
+        gate.stop()
+        gate = AppGate("Home Assistant", 0, app.localPort, listOf("/auth/"), appAuth = true, closed = listOf("/api/onboarding"),
+            cookieName = "homedroid_session", session = { false },
+            login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
+        gate.start()
+        val page = get("/lovelace/0?external_auth=1", "Accept: text/html,application/xhtml+xml\r\n")
+        assertEquals(200, page.status)
+        assertTrue(page.body, page.body.contains("app saw: GET /lovelace/0?external_auth=1"))
+        val call = get("/api/states", "Accept: application/json\r\nAuthorization: Bearer abc.def\r\n")
+        assertEquals(200, call.status)
+        assertTrue("the token reaches the app, which checks it", seen.last().contains("authorization: Bearer abc.def", ignoreCase = true))
+        val before = seen.size
+        assertEquals("no token, no page", 401, get("/api/states", "Accept: application/json\r\n").status)
+        assertEquals("an empty token", 401, get("/api/states", "Authorization: Bearer \r\n").status)
+        assertEquals("another scheme", 401, get("/api/states", "Authorization: Basic YTpi\r\n").status)
+        val setup = "{}"
+        assertEquals("the first-account setup needs the dashboard", 401, send("POST /api/onboarding/users HTTP/1.1\r\nHost: phone\r\n" +
+            "Authorization: Bearer x\r\nContent-Length: ${setup.length}\r\n\r\n$setup").status)
+        assertEquals("nothing else reached the app", before, seen.size)
+    }
 
     @Test fun withoutASessionABrowserIsSentToLogIn() {
         val r = get("/rest/system?x=1", "Accept: text/html\r\n")
