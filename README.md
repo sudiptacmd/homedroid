@@ -38,6 +38,11 @@ mock API data, not hardware benchmarks. Last updated: 7 December 2026.*
 
 ## What’s new
 
+**1.1.0** adds the n8n and Audiobookshelf modules, Battery guard (experimental smart-plug
+charging limits), Android 8 support and Traditional Chinese. Java 21 and 25 now start on phones
+where newer Paper versions failed, updating a module restarts only that module and keeps it
+installed, and logs survive app updates. See the [release notes](docs/releases/v1.1.0.md).
+
 **1.0.0** is the first stable release. Minecraft (Paper) lets you pick the Paper version, with the
 matching Java runtime and one-tap EULA acceptance. It also fixes Immich's Valkey crash-loop on some
 ARM64 kernels and Syncthing's hanging web UI, and adds Arabic to the phone app. See the
