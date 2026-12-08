@@ -7,7 +7,7 @@
   </picture>
 </p>
 
-# Homedroid: حوّل هاتفًا قديمًا إلى خادم منزلي
+# Homedroid: حوّل هاتفك القديم إلى خادم منزلي
 
 [![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
