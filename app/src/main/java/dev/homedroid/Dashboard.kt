@@ -42,7 +42,6 @@ class Dashboard(private val ctx: Context) {
     private val uiPrefs = UiPrefs(java.io.File(paths.root, "ui-prefs.json"))
     private val directShare = DirectShare(lanNetworks = ::shareNetworks)
     private val serviceRegistry = ServiceRegistry(ctx)
-    private val kiriInstaller = KiriInstaller(ctx)
     private val kiriRuntime = KiriRuntimeManager(ctx)
     private val kiriEngine = KiriEngineAdapter(ctx)
     private val kiriDetector = KiriCapabilityDetector(ctx)
