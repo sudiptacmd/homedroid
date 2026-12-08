@@ -23,6 +23,7 @@ class JobsTest {
         Jobs.finish(null)
         assertFalse(Jobs.running)
         assertNull(Jobs.error)
+        assertEquals("Updating 2 apps", Jobs.title)
         val tail = Jobs.log.tail(4)
         assertEquals(
             listOf("── Updating 2 apps", "── Updating (1/2): Jellyfin", "upgraded jellyfin", "── done"),

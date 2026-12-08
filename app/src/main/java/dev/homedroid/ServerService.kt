@@ -365,8 +365,7 @@ class ServerService : Service() {
         val error = try {
             if (action == ACTION_CLEAR) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
-                PausedApps.during(listOf(app.id)) {
-                    worker.submit { shutdown(); launch() }.get()
+                withAppStopped(app) {
                     wipe(app, apps, alpine, deleteLibrary)
                     // Recreates the default settings the install script writes.
                     val rc = alpine.run(app.install, Jobs::line)
@@ -376,12 +375,13 @@ class ServerService : Service() {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
                 // Stop it first: packages and images are replaced under it. It stays installed
                 // throughout, even if the update fails half way or Android kills the app.
-                PausedApps.during(listOf(app.id)) {
-                    worker.submit { shutdown(); launch() }.get()
+                withAppStopped(app) {
                     alpine.ensure(Jobs::line)
-                    Jobs.line("Upgrading Alpine packages")
-                    val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
-                    if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
+                    if (app.update.kind == "apk") {
+                        Jobs.line("Upgrading Alpine packages")
+                        val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
+                        if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
+                    }
                     installApp(app, apps, alpine, paths)
                 }
             } else if (install) {
@@ -400,7 +400,11 @@ class ServerService : Service() {
             e.message ?: e.toString()
         }
         Jobs.finish(error)
-        if ((install || action == ACTION_CLEAR || action == ACTION_UPDATE) && apps.isInstalled(app)) worker.execute { shutdown(); launch() }
+        if (apps.isInstalled(app)) {
+            // A new app may need routes and a domain sync; an updated or cleared one only its own services.
+            if (install) worker.execute { shutdown(); launch() }
+            else if (action == ACTION_CLEAR || action == ACTION_UPDATE) startAppServices(app)
+        }
         when (action) {
             ACTION_UPDATE -> {
                 AppUpdates.invalidate()
@@ -408,6 +412,28 @@ class ServerService : Service() {
             }
             ACTION_INSTALL, ACTION_UNINSTALL, ACTION_CLEAR -> AppUpdates.invalidate(app.id)
         }
+    }
+
+    /**
+     * Runs [block] with only [app]'s services stopped; the rest of the server keeps running.
+     * [PausedApps] keeps a relaunch in the meantime from starting them again.
+     */
+    private fun <T> withAppStopped(app: AppDef, block: () -> T): T = PausedApps.during(listOf(app.id)) {
+        worker.submit { supervisor?.remove(app.serviceNames) }.get()
+        block()
+    }
+
+    /** Starts [app]'s services again after [withAppStopped], from fresh specs: an update can change them. */
+    private fun startAppServices(app: AppDef) = worker.execute {
+        val sv = supervisor
+        val paths = Paths(this)
+        // The domain gate is worked out by a full launch, so leave unconfigured login apps to it.
+        if (sv == null || (app.authSetup != null && !AppAuth.isLoginConfigured(Apps(this, paths), app))) {
+            shutdown(); launch()
+            return@execute
+        }
+        val names = app.serviceNames.toSet()
+        sv.add(Services.enabled(this, paths, Config(this), skipAppIds = PausedApps.snapshot()).filter { it.name in names })
     }
 
     private fun runMinecraftVersionJob(version: String) {

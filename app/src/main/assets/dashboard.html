@@ -2929,7 +2929,7 @@ function appLoginDialog(x) {
     <div class="dlg-head"><h3 id="modalTitle">${esc(copy.title(x.name))}</h3></div>
     <div class="dlg-body">
       <div class="hint">${esc(x.loginSetup?.pending && x.port ? copy.hintPort(x.name, x.port) : copy.hintPlain(x.name))}</div>
-      <label class="field">${esc(copy.username)}<input name="username" required maxlength="64" placeholder="root" autocomplete="username" spellcheck="false"></label>
+      <label class="field">${esc(copy.username)}<input name="username" required maxlength="64" value="root" autocomplete="username" spellcheck="false"></label>
       <label class="field">${esc(copy.password)}<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
       <label class="field">${esc(copy.confirm)}<input name="confirmPassword" type="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
     </div>

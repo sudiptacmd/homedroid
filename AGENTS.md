@@ -66,7 +66,7 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
 
 - **Job serialization:** Single (`POST /api/modules/<id>/update`) and batch (`POST /api/modules/update-all`) updates run sequentially on `ServerService`'s single-threaded `installer` executor and publish progress through `Jobs`.
 - **`Update all` contract:** Must target only installed apps with status `outdated` (never `current`, `checking`, `error`, or `unknown`), update them one by one, continue past individual app failures with a combined summary (`AppUpdatesCore.formatBatchSummary`), and invalidate + refresh `AppUpdates` after `Jobs.finish`.
-- **Supervisor restart model:** Batch updates currently batch `shutdown(); launch()` once before and once after the loop (Option 3A). Keep `Supervisor.kt` untouched unless implementing full per-daemon rolling restarts (Option 3B).
+- **Supervisor restart model:** A single update or clear data stops only that app's daemons (`Supervisor.remove`) and starts them again from fresh specs (`Supervisor.add`); every other service keeps running. Installs still do a full `shutdown(); launch()` (new routes and domain sync). `Update all` batches `shutdown(); launch()` once before and once after the loop (Option 3A). `PausedApps` keeps an app's services from starting while its job runs.
 - **Web & Phone UI parity:** `#modules` in `dashboard.html` and `AppsActivity.kt` must handle all five statuses consistently (`outdated`: enabled primary Update; `current`: disabled "Up to date"; `checking`: disabled "Checking…"; `error`: warning notice + clickable warning Update fallback; `unknown`: enabled default Update).
 
 ## Localization (i18n)
