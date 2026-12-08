@@ -45,6 +45,9 @@ gobuild() { # abi srcdir package name [extra-ldflags] [tags]
 
 for abi in "${abis[@]}"; do
   gobuild "$abi" "$here/sshd" . sshd
+  # NetBird's wlynxg/anet reaches into net's internals with go:linkname to list interfaces
+  # on Android 11+, which the linker refuses since Go 1.23 unless told not to check.
+  gobuild "$abi" "$here/netbirdd" . netbirdd "-checklinkname=0"
   gobuild "$abi" "$work/caddy-$CADDY_VERSION" ./cmd/caddy caddy
   gobuild "$abi" "$work/cloudflared-$CLOUDFLARED_VERSION" ./cmd/cloudflared cloudflared \
     "-X main.Version=$CLOUDFLARED_VERSION"

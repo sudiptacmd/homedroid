@@ -182,6 +182,29 @@ class Config(ctx: Context) {
         get() = prefs.getString("tailscale_app_routes", "{}")!!
         set(v) = prefs.edit().putString("tailscale_app_routes", v).apply()
 
+    var netbirdEnabled: Boolean
+        get() = prefs.getBoolean("netbird", false)
+        set(v) = prefs.edit().putBoolean("netbird", v).apply()
+
+    /** Needed on every start: netbirdd logs in with it, and an already registered peer keeps its identity. */
+    var netbirdSetupKey: String
+        get() = secrets.get("netbird_setupkey").orEmpty()
+        set(v) = secrets.put("netbird_setupkey", v)
+
+    var netbirdHostname: String
+        get() = prefs.getString("netbird_hostname", null) ?: "homedroid"
+        set(v) = prefs.edit().putString("netbird_hostname", v).apply()
+
+    /** A self-hosted management server; empty for NetBird Cloud. */
+    var netbirdManagementUrl: String
+        get() = prefs.getString("netbird_management_url", "")!!
+        set(v) = prefs.edit().putString("netbird_management_url", v).apply()
+
+    /** A SOCKS5 proxy on localhost so programs on the phone can reach the NetBird network. */
+    var netbirdProxy: Boolean
+        get() = prefs.getBoolean("netbird_proxy", false)
+        set(v) = prefs.edit().putBoolean("netbird_proxy", v).apply()
+
     /** Host folder for an app's bulk data, or null to keep it inside Alpine. */
     fun storageDir(app: AppDef): String? = prefs.getString("storage.${app.storageKey}", null)
 

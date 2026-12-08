@@ -120,6 +120,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         if (wasOn && !on) F.halt(p, core.service, stopMs);
         else if (!wasOn && on) F.bump(p, core.service);
         if (id === 'tailscale') { const {appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); }
+        if (id === 'netbird') { const {setupKey, ...safe} = b; Object.assign(p.netbird, safe); if (setupKey) p.netbird.hasSetupKey = true; }
         if (id === 'tunnel' && b.token) p.tunnelToken = b.token;
       }
       else if (id === 'camera') p.cameraEnabled = on;
@@ -712,6 +713,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         if (!/^ssh-(ed25519|rsa)\s+\S+/.test(b.key || '')) fail(400, 'Paste an SSH public key');
         const entry = {type: b.key.split(' ')[0], name: b.name || '', fingerprint: 'SHA256:' + crypto.createHash('sha256').update(b.key).digest('base64')}; p.ssh.keys.push(entry); return send(res, {fingerprint: entry.fingerprint, name: entry.name}, 201);
       }
+    }
+    if (s[0] === 'netbird' && method === 'POST' && s.length === 1) {
+      const {setupKey, ...safe} = b; Object.assign(p.netbird, safe); if (setupKey) p.netbird.hasSetupKey = true;
+      return send(res, ok);
     }
     if (s[0] === 'tailscale' && method === 'POST') {
       if (s.length === 1) { const {authKey, clearAuthKey, appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); }
