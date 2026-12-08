@@ -43,6 +43,9 @@ class Dashboard(private val ctx: Context) {
     private val directShare = DirectShare(lanNetworks = ::shareNetworks)
     private val serviceRegistry = ServiceRegistry(ctx)
     private val kiriInstaller = KiriInstaller(ctx)
+    private val kiriRuntime = KiriRuntimeManager(ctx)
+    private val kiriEngine = KiriEngineAdapter(ctx)
+    private val kiriDetector = KiriCapabilityDetector(ctx)
 
     fun start() {
         http.start()
@@ -675,6 +678,18 @@ class Dashboard(private val ctx: Context) {
     private val kiriEngine by lazy { KiriEngineAdapter(ctx) }
     private val kiriDetector by lazy { KiriCapabilityDetector(ctx) }
 
+    private fun kiriStart(): Response {
+        if (kiriRuntime.start()) Response.ok() else Response.error(500, kiriRuntime.getStatus().error ?: "Failed to start Kiri")
+    }
+
+    private fun kiriStop(): Response {
+        if (kiriRuntime.stop()) Response.ok() else Response.error(500, kiriRuntime.getStatus().error ?: "Failed to stop Kiri")
+    }
+
+    private fun kiriRestart(): Response {
+        if (kiriRuntime.restart()) Response.ok() else Response.error(500, kiriRuntime.getStatus().error ?: "Failed to restart Kiri")
+    }
+
     private fun kiriStatus(): JSONObject {
         return kiriRuntime.getStatus().let { s ->
             JSONObject()
@@ -718,7 +733,7 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun kiriInstallRun(): Response {
-        return if (kiriInstaller.install()) {
+        if (kiriInstaller.install()) {
             Response.ok()
         } else {
             Response.error(500, "Installation failed")
@@ -726,7 +741,7 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun kiriInstallUninstall(): Response {
-        return if (kiriInstaller.uninstall()) {
+        if (kiriInstaller.uninstall()) {
             Response.ok()
         } else {
             Response.error(500, "Uninstall failed")
