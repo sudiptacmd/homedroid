@@ -926,6 +926,7 @@ test('the Tailscale mock reports another VPN app holding a tailnet address, logg
   assert.equal(F.tailscaleJson(phone(false, false)).status.vpnConflict, undefined);
 });
 
+<<<<<<< HEAD
 test('start order: modules list shows catalog and user "start after"; saving validates ids, self, installs and cycles', async t => {
   const f = await fixture(t);
   const app = async id => (await f.request('modules')).data.apps.find(a => a.id === id);
@@ -945,4 +946,22 @@ test('start order: modules list shows catalog and user "start after"; saving val
   assert.match(JSON.stringify(cycle.data), /already starts after/);
   assert.equal((await bad('homeassistant', {after: []})).status, 200);
   assert.deepEqual((await app('homeassistant')).startAfterUser, []);
+=======
+test('Home Assistant is served by the login gate, with its own login for the app and setup behind the dashboard', () => {
+  const catalog = JSON.parse(require('node:fs').readFileSync('app/src/main/assets/apps.json', 'utf8'));
+  const ha = catalog.find(a => a.id === 'homeassistant');
+  assert.equal(ha.port, 8123);
+  assert.equal(ha.gate.internalPort, 18123);
+  // The companion app's own login and API pass without a dashboard session; setup (onboarding) does not.
+  for (const p of ['/auth/', '/api/websocket', '/api/webhook/']) assert.ok(ha.gate.open.includes(p), p);
+  assert.ok(!ha.gate.open.some(p => p === '/' || p === '/api/' || p.startsWith('/api/onboarding') || p.startsWith('/onboarding')));
+  const run = ha.run.join('\n');
+  // 2026.12+ keeps its HTTP settings in .storage/http and reads the YAML only once, so both are set.
+  assert.match(run, /"server_host": \["127\.0\.0\.1"\], "server_port": 18123/);
+  assert.match(run, /os\.path\.join\(d, "\.storage", "http"\)/);
+  // The gate adds X-Forwarded-For: Home Assistant trusts it (and keeps any proxy of the user's) or answers 400.
+  assert.match(run, /ours = "\\nhttp:\\n  server_host: 127\.0\.0\.1\\n  server_port: 18123\\n  use_x_forwarded_for: true\\n  trusted_proxies:\\n    - 127\.0\.0\.1\\n"/);
+  assert.match(run, /c\["trusted_proxies"\] = proxies \+ \["127\.0\.0\.1"\]/);
+  assert.match(run, /exec \/opt\/homeassistant\/bin\/hass --config \/var\/lib\/homeassistant$/);
+>>>>>>> b974488 (Serve Home Assistant through the login gate, with its own login for the app)
 });
