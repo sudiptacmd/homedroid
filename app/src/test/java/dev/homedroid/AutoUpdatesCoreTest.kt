@@ -41,7 +41,8 @@ class AutoUpdatesCoreTest {
         assertTrue(AutoUpdatesCore.IdleSpec().supported)
         assertFalse(AutoUpdatesCore.IdleSpec(kind = "log-quiet").supported)
         assertEquals(
-            "if command -v netstat >/dev/null 2>&1; then netstat -tn; else echo HOMEDROID_NO_SOCKET_TOOL; fi",
+            "if command -v netstat >/dev/null 2>&1 && [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ]; " +
+                "then netstat -tn; else echo HOMEDROID_NO_SOCKET_TOOL; fi",
             AutoUpdatesCore.idleProbeScript(),
         )
     }

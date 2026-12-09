@@ -208,7 +208,10 @@ can change the interval or switch it off at any time.
 An automatic update only touches apps that are **idle**. An app is skipped while a client is
 connected to the port it serves, so a Minecraft server somebody is playing on is left alone while
 Jellyfin, Syncthing or filex update behind it. The check runs inside Alpine with the tools that are
-already there, and an app whose connections cannot be read is left alone too.
+already there, and an app whose connections cannot be read is left alone too. Android 10 and newer
+do not let apps read the phone's socket table, so there the idle check cannot prove an app is free
+and automatic updates stay parked with a note in the job card; the schedule, the snapshots and the
+manual **Update all** keep working as they are.
 
 For each idle app, Homedroid:
 

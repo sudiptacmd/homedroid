@@ -62,11 +62,14 @@ object AutoUpdatesCore {
 
     /**
      * Shell snippet for [Alpine.run]: one `netstat -tn` line per TCP socket, or [PROBE_NO_TOOL]
-     * when the applet is missing. Loopback checks and other phones' traffic show up here too;
-     * [countClients] decides what counts.
+     * when the applet is missing or the socket table is not readable. Android 10+ denies apps
+     * `/proc/net`, and busybox `netstat` still exits 0 after printing "Permission denied" and
+     * its two header lines, so an unreadable table would otherwise look like an empty one —
+     * the `-r` tests keep that from ever being read as "nobody is connected".
      */
     fun idleProbeScript(): String =
-        "if command -v netstat >/dev/null 2>&1; then netstat -tn; else echo $PROBE_NO_TOOL; fi"
+        "if command -v netstat >/dev/null 2>&1 && [ -r /proc/net/tcp ] && [ -r /proc/net/tcp6 ]; " +
+            "then netstat -tn; else echo $PROBE_NO_TOOL; fi"
 
     /**
      * Established connections to [port], from `netstat -tn` output. A module listens on that port,
