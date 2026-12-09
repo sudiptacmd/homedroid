@@ -614,6 +614,51 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       if (p.paperOffline) fail(502, 'Could not reach PaperMC');
       return send(res, F.minecraftVersions(p));
     }
+    if (s[0] === 'modules' && s[1] === 'kiwix' && s[2] === 'library' && method === 'GET') {
+      need(p.apps.find(a => a.def.id === 'kiwix' && a.installed), 'Kiwix is not installed');
+      const files = p.kiwixFiles ||= [];
+      return send(res, {files: files.map(x => ({...x})), freeBytes: p.storageFreeMb * 1024 * 1024, path: '/srv/kiwix'});
+    }
+    if (s[0] === 'modules' && s[1] === 'kiwix' && s[2] === 'catalog' && method === 'GET') {
+      need(p.apps.find(a => a.def.id === 'kiwix' && a.installed), 'Kiwix is not installed');
+      const lang = (url.searchParams.get('lang') || '').trim().toLowerCase();
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+      const sample = [
+        {id: 'urn:uuid:wiki-pt', title: 'Wikipédia em Português (mini)', summary: 'Artigos da Wikipédia sem imagens', language: 'por', updated: '2026-10-01', sizeBytes: 1_200_000_000, url: 'https://lb.download.kiwix.org/zim/wikipedia/wikipedia_pt_all_mini_2026-10.zim', filename: 'wikipedia_pt_all_mini_2026-10.zim'},
+        {id: 'urn:uuid:wikimed-en', title: 'WikiMed Medical Encyclopedia', summary: 'Offline medical articles', language: 'eng', updated: '2026-09-15', sizeBytes: 240_000_000, url: 'https://lb.download.kiwix.org/zim/wikipedia/wikipedia_en_medicine_mini_2026-09.zim', filename: 'wikipedia_en_medicine_mini_2026-09.zim'},
+      ];
+      const entries = sample.filter(e => (!lang || lang === 'all' || e.language === lang) && (!q || e.title.toLowerCase().includes(q) || e.summary.toLowerCase().includes(q)));
+      return send(res, {totalResults: entries.length, entries});
+    }
+    if (s[0] === 'modules' && s[1] === 'kiwix' && s[2] === 'download' && method === 'POST') {
+      need(p.apps.find(a => a.def.id === 'kiwix' && a.installed), 'Kiwix is not installed');
+      if (p.job && p.job.running) fail(409, 'Another job is already running');
+      const rawItems = Array.isArray(b.items) ? b.items : [b];
+      if (!rawItems.length || rawItems.length > 50) fail(400, 'Select between 1 and 50 ZIM archives');
+      const files = p.kiwixFiles ||= [];
+      const filenames = [];
+      for (const item of rawItems) {
+        const rawUrl = String(item?.url || '').trim();
+        if (!/^https:\/\/([a-z0-9-]+\.)*kiwix\.org\/.+\.zim(\.meta4)?$/i.test(rawUrl)) fail(400, 'Download URL must be hosted on kiwix.org');
+        const filename = String(item?.filename || rawUrl.split('/').pop().replace(/\.meta4$/, '')).trim();
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}\.zim$/.test(filename)) fail(400, 'Invalid ZIM filename');
+        if (!filenames.includes(filename)) {
+          filenames.push(filename);
+          if (!files.some(x => x.name === filename)) files.push({name: filename, sizeBytes: 10_868_736, modified: Date.now()});
+        }
+      }
+      return send(res, {ok: true, count: filenames.length, filename: filenames[0], filenames, job: true});
+    }
+    if (s[0] === 'modules' && s[1] === 'kiwix' && s[2] === 'delete' && method === 'POST') {
+      need(p.apps.find(a => a.def.id === 'kiwix' && a.installed), 'Kiwix is not installed');
+      const filename = String(b.filename || '').trim();
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}\.zim$/.test(filename)) fail(400, 'Invalid ZIM filename');
+      const files = p.kiwixFiles ||= [];
+      const at = files.findIndex(x => x.name === filename);
+      if (at < 0) fail(400, `ZIM file not found: ${filename}`);
+      const [deleted] = files.splice(at, 1);
+      return send(res, {deleted, files: files.map(x => ({...x})), freeBytes: p.storageFreeMb * 1024 * 1024, path: '/srv/kiwix'});
+    }
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'version' && method === 'POST') {
       need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
       if (p.job && p.job.running) fail(409, 'Another job is already running');

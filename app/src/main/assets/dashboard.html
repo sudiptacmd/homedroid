@@ -2420,7 +2420,7 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr',
+  'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'kiwix', 'mosquitto', 'prowlarr',
   'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
@@ -3207,6 +3207,291 @@ async function minecraftClearPack(server, form, copy, repaint) {
   if (saved?.restart) await minecraftRestartPrompt(copy);
   return saved;
 }
+const kiwixLibraryCopy = {
+  en: {
+    button: 'Library', title: 'Kiwix ZIM library', free: 'Free space', installedTitle: 'Installed archives',
+    installedEmpty: 'No .zim archives yet. Select archives below or upload to ZIM library under Files.',
+    catalogTitle: 'Download from Kiwix library', searchPlaceholder: 'Search Wikipedia, WikiMed, Gutenberg…',
+    search: 'Search', allLangs: 'All languages', loading: 'Loading catalog…',
+    noResults: 'No matching ZIM archives found.', download: 'Download', installed: 'Installed',
+    remove: 'Delete', close: 'Close', started: 'Downloading %1…', startedBatch: 'Downloading %1 ZIM archives…',
+    deleted: 'Removed %1', selectedNone: 'Select one or more archives to download',
+    selectedSummary: '%1 selected · %2', clearSelection: 'Clear',
+    downloadSelected: 'Download selected (%1)',
+    confirmTitle: 'Download %1 ZIM archive(s)?',
+    confirmText: 'Total size: %1 (%2 free). Files will be downloaded one by one to ZIM library:\n\n%3',
+    confirmBtn: 'Download all',
+    downloading: 'Downloading…', downloadDone: 'Download complete. Kiwix indexes new archives automatically.',
+    downloadFailed: 'Download failed: %1',
+    failed: 'Could not load Kiwix library', catalogFailed: 'Could not reach library.kiwix.org',
+  },
+  pt: {
+    button: 'Biblioteca', title: 'Biblioteca ZIM do Kiwix', free: 'Espaço livre', installedTitle: 'Arquivos instalados',
+    installedEmpty: 'Nenhum arquivo .zim ainda. Selecione arquivos abaixo ou envie para ZIM library em Arquivos.',
+    catalogTitle: 'Baixar da biblioteca oficial do Kiwix', searchPlaceholder: 'Buscar Wikipédia, WikiMed, livros…',
+    search: 'Buscar', allLangs: 'Todos os idiomas', loading: 'Carregando catálogo…',
+    noResults: 'Nenhum arquivo ZIM encontrado.', download: 'Baixar', installed: 'Instalado',
+    remove: 'Excluir', close: 'Fechar', started: 'Baixando %1…', startedBatch: 'Baixando %1 arquivos ZIM…',
+    deleted: '%1 removido', selectedNone: 'Selecione um ou mais arquivos para baixar',
+    selectedSummary: '%1 selecionado(s) · %2', clearSelection: 'Limpar',
+    downloadSelected: 'Baixar selecionados (%1)',
+    confirmTitle: 'Baixar %1 arquivo(s) ZIM?',
+    confirmText: 'Tamanho total: %1 (%2 livres). Os arquivos serão baixados um a um para a pasta ZIM library:\n\n%3',
+    confirmBtn: 'Baixar todos',
+    downloading: 'Baixando…', downloadDone: 'Download concluído. O Kiwix indexa os novos arquivos automaticamente.',
+    downloadFailed: 'Falha no download: %1',
+    failed: 'Não foi possível carregar a biblioteca do Kiwix', catalogFailed: 'Não foi possível acessar library.kiwix.org',
+  },
+  ar: {
+    button: 'المكتبة', title: 'مكتبة Kiwix ZIM', free: 'المساحة الحرة', installedTitle: 'الأرشيفات المثبتة',
+    installedEmpty: 'لا توجد ملفات .zim بعد. اختر ملفات أدناه أو ارفعها إلى ZIM library في الملفات.',
+    catalogTitle: 'التنزيل من مكتبة Kiwix الرسمية', searchPlaceholder: 'ابحث في ويكيبيديا أو WikiMed…',
+    search: 'بحث', allLangs: 'كل اللغات', loading: 'جارٍ تحميل الفهرس…',
+    noResults: 'لم يتم العثور على ملفات ZIM مطابقة.', download: 'تنزيل', installed: 'مثبت',
+    remove: 'حذف', close: 'إغلاق', started: 'جارٍ تنزيل %1…', startedBatch: 'جارٍ تنزيل %1 ملفات ZIM…',
+    deleted: 'تم حذف %1', selectedNone: 'اختر ملفاً أو أكثر للتنزيل',
+    selectedSummary: 'تم اختيار %1 · %2', clearSelection: 'مسح',
+    downloadSelected: 'تنزيل المحدد (%1)',
+    confirmTitle: 'تنزيل %1 من ملفات ZIM؟',
+    confirmText: 'الحجم الإجمالي: %1 (%2 متاحة). سيتم تنزيل الملفات واحداً تلو الآخر إلى ZIM library:\n\n%3',
+    confirmBtn: 'تنزيل الكل',
+    downloading: 'جارٍ التنزيل…', downloadDone: 'اكتمل التنزيل. يفهرس Kiwix الأرشيفات الجديدة تلقائياً.',
+    downloadFailed: 'فشل التنزيل: %1',
+    failed: 'تعذر تحميل مكتبة Kiwix', catalogFailed: 'تعذر الوصول إلى library.kiwix.org',
+  },
+};
+async function kiwixLibrary() {
+  const locale = moduleConnectionLocale(), copy = kiwixLibraryCopy[locale] || kiwixLibraryCopy.en;
+  const dlg = $('#modal'), form = $('#modalForm');
+  let lib;
+  try { lib = await api('modules/kiwix/library'); }
+  catch { toast(copy.failed, true); return; }
+  const defaultLang = locale === 'pt' ? 'por' : locale === 'ar' ? 'ara' : 'eng';
+  form.innerHTML = `<div lang="${locale}">
+    <div class="mh"><h3>${esc(copy.title)}</h3><button class="btn ghost sm" type="button" data-kw-close>${esc(copy.close)}</button></div>
+    <div class="mb" style="display:grid;gap:14px;max-height:62vh;overflow:auto">
+      <div data-kw-job></div>
+      <div class="hint">${esc(copy.free)}: <b data-kw-free>${esc(bytes(lib.freeBytes || 0))}</b></div>
+      <div>
+        <div style="font-weight:600;margin-bottom:6px">${esc(copy.installedTitle)}</div>
+        <div data-kw-installed style="display:grid;gap:6px"></div>
+      </div>
+      <div style="border-top:1px solid var(--line);padding-top:12px">
+        <div style="font-weight:600;margin-bottom:8px">${esc(copy.catalogTitle)}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <input type="search" data-kw-q placeholder="${esc(copy.searchPlaceholder)}" style="flex:1;min-width:180px">
+          <select data-kw-lang>
+            <option value="por"${defaultLang === 'por' ? ' selected' : ''}>Português (por)</option>
+            <option value="eng"${defaultLang === 'eng' ? ' selected' : ''}>English (eng)</option>
+            <option value="spa">Español (spa)</option>
+            <option value="ara"${defaultLang === 'ara' ? ' selected' : ''}>العربية (ara)</option>
+            <option value="all">${esc(copy.allLangs)}</option>
+          </select>
+          <button class="btn primary sm" type="button" data-kw-search>${esc(copy.search)}</button>
+        </div>
+        <div data-kw-results style="display:grid;gap:8px"></div>
+      </div>
+    </div>
+    <div class="mf" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <span class="hint" data-kw-sel-info>${esc(copy.selectedNone)}</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn ghost sm" type="button" data-kw-clear hidden>${esc(copy.clearSelection)}</button>
+        <button class="btn primary sm" type="button" data-kw-dl-all disabled>${icon('download')}<span data-kw-dl-label>${esc(copy.downloadSelected.replace('%1', '0'))}</span></button>
+      </div>
+    </div>
+  </div>`;
+  const installedBox = $('[data-kw-installed]', form), freeEl = $('[data-kw-free]', form), jobBox = $('[data-kw-job]', form);
+  const resultsBox = $('[data-kw-results]', form), qInput = $('[data-kw-q]', form), langSel = $('[data-kw-lang]', form);
+  const selInfo = $('[data-kw-sel-info]', form), clearBtn = $('[data-kw-clear]', form);
+  const dlAllBtn = $('[data-kw-dl-all]', form), dlAllLabel = $('[data-kw-dl-label]', form);
+  let installedNames = new Set(), jobRunning = false, jobTimer = null, sawRunning = false;
+  const selected = new Map();
+  const updateSelectionBar = () => {
+    const list = [...selected.values()];
+    const count = list.length;
+    const total = list.reduce((sum, e) => sum + (Number(e.sizeBytes) || 0), 0);
+    selInfo.textContent = count
+      ? copy.selectedSummary.replace('%1', String(count)).replace('%2', bytes(total))
+      : copy.selectedNone;
+    clearBtn.hidden = count === 0 || jobRunning;
+    dlAllBtn.disabled = count === 0 || jobRunning;
+    dlAllLabel.textContent = copy.downloadSelected.replace('%1', String(count));
+  };
+  const paintJobProgress = job => {
+    const running = !!job?.running;
+    const wasRunning = jobRunning;
+    jobRunning = running;
+    if (running) sawRunning = true;
+    updateSelectionBar();
+    if (!running && !sawRunning) { jobBox.innerHTML = ''; return; }
+    const lines = Array.isArray(job?.log) ? job.log : [];
+    let pct = null, detail = '';
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const m = /^Progress:\s*(\d+)%\s*\(([^)]+)\)/.exec(lines[i]);
+      if (m) { pct = Number(m[1]); detail = m[2]; break; }
+      if (/^Downloaded\s+/.test(lines[i])) { detail = lines[i]; break; }
+    }
+    if (running) {
+      const barPct = pct === null ? 8 : Math.max(2, Math.min(100, pct));
+      jobBox.innerHTML = `<div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg2,transparent);display:grid;gap:6px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="spinner" aria-hidden="true"></span>
+          <b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(job.title || copy.downloading)}</b>
+          ${pct !== null ? `<span class="hint">${pct}%</span>` : ''}
+        </div>
+        <div class="meter ok"><i style="width:${barPct}%"></i></div>
+        ${detail ? `<div class="hint">${esc(detail)}</div>` : ''}
+      </div>`;
+    } else if (wasRunning || sawRunning) {
+      if (job?.error) {
+        jobBox.innerHTML = `<div class="notice">${icon('alert')}<span>${esc(copy.downloadFailed.replace('%1', job.error))}</span></div>`;
+      } else {
+        jobBox.innerHTML = `<div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;gap:8px;color:var(--ok)">${icon('check')}<span>${esc(copy.downloadDone)}</span></div>`;
+      }
+    }
+  };
+  const stopJobPoll = () => { if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } };
+  const pollKiwixJob = async () => {
+    try {
+      const job = await api('job');
+      const prev = jobRunning;
+      paintJobProgress(job);
+      if (prev && !job?.running) {
+        stopJobPoll();
+        try {
+          const next = await api('modules/kiwix/library');
+          renderInstalled(next);
+          renderCatalog(lastEntries);
+        } catch {}
+        refresh();
+      }
+      if (job?.running && !jobTimer) {
+        jobTimer = setInterval(pollKiwixJob, 1500);
+      }
+    } catch {}
+  };
+  const renderInstalled = data => {
+    lib = data;
+    const files = Array.isArray(data?.files) ? data.files : [];
+    installedNames = new Set(files.map(f => f.name));
+    for (const name of installedNames) selected.delete(name);
+    freeEl.textContent = bytes(data?.freeBytes || 0);
+    updateSelectionBar();
+    if (!files.length) {
+      installedBox.innerHTML = `<div class="hint">${esc(copy.installedEmpty)}</div>`;
+      return;
+    }
+    installedBox.innerHTML = files.map(f => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px">
+      <div style="min-width:0"><div style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</div><div class="hint">${esc(bytes(f.sizeBytes || 0))}</div></div>
+      <button class="btn ghost sm danger" type="button" data-kw-del="${esc(f.name)}">${icon('trash')}${esc(copy.remove)}</button>
+    </div>`).join('');
+  };
+  let lastEntries = [];
+  const renderCatalog = entries => {
+    lastEntries = entries;
+    if (!entries.length) {
+      resultsBox.innerHTML = `<div class="hint">${esc(copy.noResults)}</div>`;
+      return;
+    }
+    resultsBox.innerHTML = entries.map((e, idx) => {
+      const have = installedNames.has(e.filename);
+      const checked = !have && selected.has(e.filename);
+      const meta = [e.language, e.updated, e.sizeBytes ? bytes(e.sizeBytes) : ''].filter(Boolean).join(' · ');
+      return `<label style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:${have ? 'default' : 'pointer'}">
+        <div style="display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1">
+          ${have ? '' : `<input type="checkbox" data-kw-pick="${idx}"${checked ? ' checked' : ''} style="margin-top:3px;flex:none">`}
+          <div style="min-width:0">
+            <div style="font-weight:500">${esc(e.title)}</div>
+            ${e.summary ? `<div class="hint" style="margin-top:2px">${esc(e.summary)}</div>` : ''}
+            <div class="hint" style="margin-top:2px">${esc(meta)}</div>
+          </div>
+        </div>
+        ${have ? `<span class="badge ok" style="flex:none">${esc(copy.installed)}</span>` : ''}
+      </label>`;
+    }).join('');
+  };
+  const loadCatalog = async () => {
+    resultsBox.innerHTML = `<div class="hint"><span class="spinner" aria-hidden="true"></span> ${esc(copy.loading)}</div>`;
+    const params = new URLSearchParams();
+    if (langSel.value && langSel.value !== 'all') params.set('lang', langSel.value);
+    if (qInput.value.trim()) params.set('q', qInput.value.trim());
+    try {
+      const data = await api('modules/kiwix/catalog' + (params.toString() ? '?' + params.toString() : ''));
+      renderCatalog(Array.isArray(data?.entries) ? data.entries : []);
+    } catch (e) {
+      resultsBox.innerHTML = `<div class="notice">${icon('alert')}<span>${esc(e.message || copy.catalogFailed)}</span></div>`;
+    }
+  };
+  renderInstalled(lib);
+  $('[data-kw-close]', form).onclick = () => dlg.close('cancel');
+  $('[data-kw-search]', form).onclick = () => loadCatalog();
+  clearBtn.onclick = () => { selected.clear(); updateSelectionBar(); renderCatalog(lastEntries); };
+  langSel.onchange = () => loadCatalog();
+  qInput.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); loadCatalog(); } };
+  form.onchange = ev => {
+    const cb = ev.target.closest('[data-kw-pick]');
+    if (!cb) return;
+    const entry = lastEntries[Number(cb.getAttribute('data-kw-pick'))];
+    if (!entry) return;
+    if (cb.checked) selected.set(entry.filename, entry);
+    else selected.delete(entry.filename);
+    updateSelectionBar();
+  };
+  dlAllBtn.onclick = async () => {
+    const items = [...selected.values()];
+    if (!items.length) return;
+    const total = items.reduce((sum, e) => sum + (Number(e.sizeBytes) || 0), 0);
+    const preview = items.map(e => `• ${e.title}${e.sizeBytes ? ` (${bytes(e.sizeBytes)})` : ''}`).join('\n');
+    const ok = await ask({
+      title: copy.confirmTitle.replace('%1', String(items.length)),
+      text: copy.confirmText
+        .replace('%1', bytes(total))
+        .replace('%2', bytes(lib?.freeBytes || 0))
+        .replace('%3', preview),
+      confirm: copy.confirmBtn,
+    });
+    if (!ok) return;
+    dlAllBtn.disabled = true;
+    try {
+      await api('modules/kiwix/download', {
+        method: 'POST',
+        body: {items: items.map(e => ({url: e.url, filename: e.filename, title: e.title}))},
+      });
+      toast(items.length === 1
+        ? copy.started.replace('%1', items[0].title)
+        : copy.startedBatch.replace('%1', String(items.length)));
+      selected.clear();
+      renderCatalog(lastEntries);
+      sawRunning = true;
+      jobRunning = true;
+      paintJobProgress({running: true, title: items.length === 1 ? copy.started.replace('%1', items[0].title) : copy.startedBatch.replace('%1', String(items.length)), log: []});
+      pollKiwixJob();
+      if (!jobTimer) jobTimer = setInterval(pollKiwixJob, 1500);
+      refresh();
+    } catch (e) {
+      toast(e.message, true);
+      updateSelectionBar();
+    }
+  };
+  form.onclick = async ev => {
+    const delBtn = ev.target.closest('[data-kw-del]');
+    if (delBtn) {
+      const name = delBtn.getAttribute('data-kw-del');
+      delBtn.disabled = true;
+      try {
+        const next = await api('modules/kiwix/delete', {method: 'POST', body: {filename: name}});
+        toast(copy.deleted.replace('%1', name));
+        renderInstalled(next);
+        renderCatalog(lastEntries);
+      } catch (e) { toast(e.message, true); delBtn.disabled = false; }
+    }
+  };
+  form.onsubmit = ev => { ev.preventDefault(); loadCatalog(); };
+  dlg.addEventListener('close', () => { stopJobPoll(); form.onclick = null; form.onchange = null; form.onsubmit = null; }, {once: true});
+  dlg.showModal();
+  pollKiwixJob();
+  loadCatalog();
+}
 /** Opens server settings immediately while populating Paper releases from Fill v3 asynchronously. */
 async function minecraftSettings() {
   const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale], dlg = $('#modal'), form = $('#modalForm');
@@ -3391,6 +3676,7 @@ function modCard(x) {
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
+      ${x.id === 'kiwix' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="kiwixLibrary" ${busy ? 'disabled' : ''}>${icon('book')}${esc((kiwixLibraryCopy[locale] || kiwixLibraryCopy.en).button)}</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
@@ -5081,6 +5367,7 @@ const ACT = {
   removeMod: b => removeMod(findMod(b.dataset.id)),
   mcEula: () => minecraftEula(),
   mcSettings: () => minecraftSettings(),
+  kiwixLibrary: () => kiwixLibrary(),
   newDeploy: () => newDeploy(),
   redeploy: b => run(api(`deploys/${b.dataset.id}/redeploy`, {method: 'POST'}), 'Redeploying ' + b.dataset.name),
   wolEdit: b => wolForm(wolDevices.find(d => d.id === b.dataset.id)),

@@ -1005,5 +1005,35 @@
       "username": "admin",
       "passwordFile": "@data/fireshare/.homedroid-password"
     }
+  },
+  {
+    "id": "kiwix",
+    "name": "Kiwix",
+    "description": "Browse offline Wikipedia, medical guides, books and other ZIM archives on your local network. Drop .zim files into the ZIM library folder and Kiwix serves them automatically.",
+    "port": 8085,
+    "size": "≈ 45 MB",
+    "install": "apk add --no-cache kiwix-tools\nmkdir -p /var/lib/kiwix /srv/kiwix /usr/local/bin\ncat > /usr/local/bin/homedroid-kiwix <<'SH'\n#!/bin/sh\nset -e\nZIM_DIR=/srv/kiwix\nDATA_DIR=/var/lib/kiwix\nLIB=\"$DATA_DIR/library.xml\"\nmkdir -p \"$ZIM_DIR\" \"$DATA_DIR\"\n\nsignature() {\n  find \"$ZIM_DIR\" -type f -name '*.zim' 2>/dev/null | sort | while IFS= read -r f; do\n    ls -ln \"$f\" 2>/dev/null || true\n  done | sha256sum | cut -d' ' -f1\n}\n\nbuild_library() {\n  tmp=\"$LIB.new\"\n  list=\"$DATA_DIR/.zim-list\"\n  rm -f \"$tmp\" \"$list\"\n  find \"$ZIM_DIR\" -type f -name '*.zim' 2>/dev/null | sort > \"$list\"\n  count=0\n  while IFS= read -r f; do\n    [ -n \"$f\" ] || continue\n    if kiwix-manage \"$tmp\" add \"$f\" >/dev/null 2>&1; then\n      count=$((count + 1))\n    fi\n  done < \"$list\"\n  rm -f \"$list\"\n  if [ \"$count\" -eq 0 ] || [ ! -s \"$tmp\" ]; then\n    printf '%s\\n' '<library version=\"20110515\"></library>' > \"$tmp\"\n    echo \"Homedroid kiwix: Add .zim archives to the ZIM library folder under Files (or over SFTP); Kiwix picks them up automatically.\"\n  fi\n  mv -f \"$tmp\" \"$LIB\"\n}\n\nlast_sig=$(signature)\nbuild_library\n\n(\n  while sleep 15; do\n    cur_sig=$(signature)\n    if [ \"$cur_sig\" != \"$last_sig\" ]; then\n      last_sig=\"$cur_sig\"\n      build_library\n    fi\n  done\n) &\nWATCHPID=$!\ntrap 'kill \"$WATCHPID\" 2>/dev/null || true' EXIT TERM INT\n\nexec /usr/bin/kiwix-serve --port=8085 --library --monitorLibrary \"$LIB\"\nSH\nchmod +x /usr/local/bin/homedroid-kiwix",
+    "uninstall": "apk del kiwix-tools; rm -f /usr/local/bin/homedroid-kiwix",
+    "data": [
+      "/var/lib/kiwix"
+    ],
+    "run": [
+      "/usr/local/bin/homedroid-kiwix"
+    ],
+    "env": {},
+    "storage": {
+      "path": "/srv/kiwix",
+      "label": "ZIM library"
+    },
+    "notice": {
+      "pattern": "^Homedroid kiwix: (.+)$",
+      "text": "$1"
+    },
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "kiwix-tools"
+      ]
+    }
   }
 ]

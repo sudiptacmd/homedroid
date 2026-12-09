@@ -192,6 +192,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | n8n | Visual workflow automation with webhooks, schedules and API integrations | 5678 |
 | Romm | ROM library for retro games with scraping and play in the browser (64-bit phones) | 8095 |
 | Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
+| Kiwix | Offline Wikipedia, medical guides, books and other ZIM archives on your network | 8085 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -239,6 +240,7 @@ each module card, and the phone app on each app.
 | n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
 | Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
+| Kiwix | 20–80 MB | low | About 20 MB idle; grows slightly with open ZIM archives and full-text searches. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -444,6 +446,14 @@ while. Sign in as `admin` with the generated password from **Connection details*
 Fireshare card (or **Manage** in the phone app) and change it after the first sign-in. Shared
 links use the address you open Fireshare at, so reach it through **Domains** or a tunnel when
 people outside your network need the links. Transcoding stays off: files are served as they are.
+
+## Offline knowledge (Kiwix)
+
+Install **Kiwix** from Modules to serve offline `.zim` archives (Wikipedia, WikiMed, Project
+Gutenberg, survival manuals and documentation) on port **8085**. Drop your `.zim` files into the
+card's **ZIM library** folder (the module's `/srv/kiwix`, which you can move to a microSD card or
+USB drive from the card's Storage action); Kiwix indexes and reloads them automatically without
+needing a restart.
 
 ## Jellyfin, Immich and home automation
 

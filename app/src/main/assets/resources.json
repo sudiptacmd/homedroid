@@ -30,5 +30,6 @@
   "filex": {"ram": "70–200 MB", "cpu": "medium", "note": "About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while."},
   "n8n": {"ram": "400–650 MB", "cpu": "medium", "note": "About 400 MB idle; rises while running workflows and code nodes."},
   "romm": {"ram": "450–800 MB", "cpu": "medium", "note": "MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while."},
-  "fireshare": {"ram": "200–400 MB", "cpu": "medium", "note": "About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while."}
+  "fireshare": {"ram": "200–400 MB", "cpu": "medium", "note": "About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while."},
+  "kiwix": {"ram": "20–80 MB", "cpu": "low", "note": "About 20 MB idle; grows slightly with open ZIM archives and full-text searches."}
 }
