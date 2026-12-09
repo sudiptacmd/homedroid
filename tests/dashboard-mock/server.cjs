@@ -86,6 +86,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       if (ips.length > 3 || ips.some(ip => !net.isIP(ip))) fail(400, 'Enter up to three IP addresses, like 1.1.1.1, 9.9.9.9');
       p.appsDns = ips.join(', ');
     }
+    if ('autoUpdateEnabled' in b && typeof b.autoUpdateEnabled !== 'boolean') fail(400, 'Invalid auto-update preference');
+    if ('autoUpdateEnabled' in b) p.autoUpdate.enabled = b.autoUpdateEnabled;
+    if ('autoUpdateIntervalMinutes' in b) {
+      if (!F.AUTO_UPDATE_INTERVALS.includes(b.autoUpdateIntervalMinutes)) fail(400, 'Choose one of the offered update-check intervals');
+      p.autoUpdate.intervalMinutes = b.autoUpdateIntervalMinutes;
+    }
     for (const k of ['autostart', 'sshPort']) if (k in b) p[k] = b[k];
     if (b.password) {
       p.password = b.password;

@@ -141,6 +141,22 @@ test('mock validates and persists SSH/DNS settings, including server errors and 
   assert.equal((await f.request('status')).status, 401);
 });
 
+test('mock offers and validates the optional auto-update schedule', async t => {
+  const f = await fixture(t);
+  const initial = (await f.request('settings')).data.autoUpdate;
+  assert.deepEqual({enabled: initial.enabled, intervalMinutes: initial.intervalMinutes, lastCheck: initial.lastCheck},
+    {enabled: false, intervalMinutes: 60, lastCheck: 0});
+  assert.deepEqual(initial.intervals, [30, 60, 180, 360, 720, 1440]);
+  // Only the intervals the phone offers, and only a real boolean, are accepted.
+  for (const minutes of [45, 0, -60, 2880, 60.5]) assert.equal((await f.request('settings', 'POST', {autoUpdateIntervalMinutes: minutes})).status, 400);
+  assert.equal((await f.request('settings', 'POST', {autoUpdateEnabled: 'yes'})).status, 400);
+  assert.equal((await f.request('settings', 'POST', {autoUpdateEnabled: true, autoUpdateIntervalMinutes: 360})).status, 200);
+  const saved = (await f.request('settings')).data.autoUpdate;
+  assert.equal(saved.enabled, true); assert.equal(saved.intervalMinutes, 360);
+  assert.equal((await f.request('settings', 'POST', {autoUpdateEnabled: false})).status, 200);
+  assert.equal((await f.request('settings')).data.autoUpdate.enabled, false);
+});
+
 test('the Paper server settings and version picker follow the Minecraft module', async t => {
   const f = await fixture(t);
   // While the EULA is unaccepted the run script exits, so the card shows the crash loop.

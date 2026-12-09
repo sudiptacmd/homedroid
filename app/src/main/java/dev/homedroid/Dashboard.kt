@@ -801,6 +801,11 @@ class Dashboard(private val ctx: Context) {
     private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled)
         .put("dashboardPort", cfg.dashboardPort).put("sshPort", cfg.sshPort).put("webPort", cfg.webPort)
         .put("appsDns", cfg.appsDns)
+        .put("autoUpdate", JSONObject()
+            .put("enabled", cfg.autoUpdateEnabled)
+            .put("intervalMinutes", cfg.autoUpdateIntervalMinutes)
+            .put("intervals", jsonArray(AutoUpdatesCore.INTERVALS))
+            .put("lastCheck", cfg.autoUpdateLastCheckMs))
 
     private fun saveSettings(r: Request): Response = synchronized(auth) {
         val body = r.json()
@@ -814,6 +819,16 @@ class Dashboard(private val ctx: Context) {
         }
         if (body.has("autostart") && body.opt("autostart") !is Boolean) return Response.error(400, "Invalid startup preference")
         if (body.has("autostart")) cfg.autostart = body.getBoolean("autostart")
+        if (body.has("autoUpdateEnabled")) {
+            val enabled = body.opt("autoUpdateEnabled")
+            if (enabled !is Boolean) return Response.error(400, "Invalid auto-update preference")
+            cfg.autoUpdateEnabled = enabled
+        }
+        if (body.has("autoUpdateIntervalMinutes")) {
+            val minutes = body.optInt("autoUpdateIntervalMinutes", -1)
+            if (!AutoUpdatesCore.offeredInterval(minutes)) return Response.error(400, "Choose one of the offered update-check intervals")
+            cfg.autoUpdateIntervalMinutes = minutes
+        }
         if (body.has("appsDns")) {
             val dns = DnsConfig.parseCustom(body.optString("appsDns"))
                 ?: return Response.error(400, "Enter up to three IP addresses, like 1.1.1.1, 9.9.9.9")

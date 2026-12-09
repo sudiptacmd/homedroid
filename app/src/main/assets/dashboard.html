@@ -1395,6 +1395,12 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       <div class="page-head"><div><h1>Settings</h1><div class="sub">Connection preferences, startup and dashboard access.</div></div></div>
       <form class="card pad ipcam-stack" id="settingsForm">
         <label class="check"><input id="settingsAutostart" type="checkbox" style="width:auto"> Start server when the phone boots</label>
+        <label class="check"><input id="settingsAutoUpdate" type="checkbox" style="width:auto"><span id="autoUpdateTitle">Update modules on their own when nobody is using them</span></label>
+        <label class="field"><span id="autoUpdateIntervalLabel">Check every</span>
+          <select id="settingsAutoUpdateInterval" aria-describedby="autoUpdateHelp"></select>
+          <span class="hint" id="autoUpdateHelp">Homedroid backs up a module's settings and its version, stops only that module, updates it and starts it again, and restores the backup when it does not come back. Modules somebody is connected to are left alone.</span>
+        </label>
+        <div class="hint" id="settingsAutoUpdateStatus" role="status"></div>
         <div class="hint">IPCam access must be enabled on the phone after each restart.</div>
         <h2>Connections</h2>
         <div class="ai-row">
@@ -8167,6 +8173,67 @@ function cameraAction(path, opts, done) { return run(api(path, {method: 'POST', 
 let settingsLoaded = false;
 const settingsDirty = new Set();
 $('#settingsForm').oninput = e => { if (e.target.id) settingsDirty.add(e.target.id); };
+
+// ---- Auto-update of modules --------------------------------------------------------------
+const AUTO_UPDATE_COPY = {
+  en: {
+    title: 'Update modules on their own when nobody is using them',
+    interval: 'Check every',
+    help: "Homedroid backs up a module's settings and its version, stops only that module, updates it and starts it again, and restores the backup when it does not come back. Modules somebody is connected to are left alone.",
+    minutes: n => `Every ${n} minutes`,
+    hours: n => `Every ${n} hour${n === 1 ? '' : 's'}`,
+    lastCheck: time => `Last check: ${new Date(time).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}`,
+    never: 'No automatic check has run yet.',
+    off: 'Off: modules only update when you ask.',
+  },
+  'pt-BR': {
+    title: 'Atualizar módulos sozinho quando ninguém estiver usando',
+    interval: 'Verificar a cada',
+    help: 'O Homedroid faz backup das configurações e da versão do módulo, para só ele, atualiza e inicia de novo; se não voltar, restaura o backup. Módulos com alguém conectado ficam como estão.',
+    minutes: n => `A cada ${n} minutos`,
+    hours: n => `A cada ${n} hora${n === 1 ? '' : 's'}`,
+    lastCheck: time => `Última verificação: ${new Date(time).toLocaleString('pt-BR', {dateStyle: 'medium', timeStyle: 'short'})}`,
+    never: 'Nenhuma verificação automática aconteceu ainda.',
+    off: 'Desligado: os módulos só atualizam quando você pedir.',
+  },
+  ar: {
+    title: 'تحديث الوحدات تلقائيًا عندما لا يستخدمها أحد',
+    interval: 'التحقق كل',
+    help: 'ينسخ Homedroid إعدادات الوحدة وإصدارها، ثم يوقف تلك الوحدة فقط ويحدّثها ويعيد تشغيلها، ويعيد النسخة الاحتياطية إذا لم تعمل. الوحدات التي يستخدمها أحد تبقى كما هي.',
+    minutes: n => `كل ${n} دقيقة`,
+    hours: n => `كل ${n} ساعة`,
+    lastCheck: time => `آخر تحقق: ${new Date(time).toLocaleString('ar-u-nu-latn', {dateStyle: 'medium', timeStyle: 'short'})}`,
+    never: 'لم يجرِ أي تحقق تلقائي بعد.',
+    off: 'متوقف: لا تُحدَّث الوحدات إلا عندما تطلب ذلك.',
+  },
+};
+function autoUpdateText() {
+  const language = typeof navigator !== 'undefined' ? navigator.language : '';
+  const locale = /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : 'en';
+  return {locale, copy: AUTO_UPDATE_COPY[locale] || AUTO_UPDATE_COPY.en};
+}
+/** "Every 30 minutes" or "Every 1 hour": whole hours read as hours. */
+function autoUpdateIntervalLabel(copy, minutes) {
+  const value = Number(minutes);
+  return value >= 60 && value % 60 === 0 ? copy.hours(value / 60) : copy.minutes(value);
+}
+/** Fills the settings rows and the last-check line from GET /api/settings. */
+function renderAutoUpdateSettings(autoUpdate) {
+  const {copy} = autoUpdateText();
+  $('#autoUpdateTitle').textContent = copy.title;
+  $('#autoUpdateIntervalLabel').textContent = copy.interval;
+  $('#autoUpdateHelp').textContent = copy.help;
+  if (!settingsDirty.has('settingsAutoUpdateInterval')) {
+    const intervals = Array.isArray(autoUpdate?.intervals) && autoUpdate.intervals.length ? autoUpdate.intervals : [30, 60, 180, 360, 720, 1440];
+    const select = $('#settingsAutoUpdateInterval');
+    select.innerHTML = intervals.map(m => `<option value="${Number(m)}">${esc(autoUpdateIntervalLabel(copy, m))}</option>`).join('');
+    select.value = String(autoUpdate?.intervalMinutes || 60);
+  }
+  const last = autoUpdate?.lastCheck ? copy.lastCheck(autoUpdate.lastCheck) : copy.never;
+  $('#settingsAutoUpdateStatus').textContent = autoUpdate?.enabled ? last : copy.off;
+}
+// ---- End auto-update of modules ----------------------------------------------------------
+
 async function renderSettings() {
   renderUpdate();
   if (settingsLoaded) return;
@@ -8176,6 +8243,8 @@ async function renderSettings() {
     if (!settingsDirty.has('settingsAutostart')) $('#settingsAutostart').checked = data.autostart;
     if (!settingsDirty.has('settingsSshPort')) $('#settingsSshPort').value = data.sshPort || 8022;
     if (!settingsDirty.has('settingsAppsDns')) $('#settingsAppsDns').value = data.appsDns || '';
+    if (!settingsDirty.has('settingsAutoUpdate')) $('#settingsAutoUpdate').checked = !!data.autoUpdate?.enabled;
+    renderAutoUpdateSettings(data.autoUpdate);
     $('#settingsConnections').textContent = `Dashboard: ${data.dashboardPort} · SSH: ${data.sshPort} · Web hosting: ${data.webPort}`;
     settingsLoaded = true;
   } catch (e) { $('#settingsMessage').textContent = e.message; }
@@ -8189,7 +8258,7 @@ $('#settingsForm').onsubmit = async e => {
   }
   $('#saveSettings').disabled = true;
   try {
-    await api('settings', {method: 'POST', body: {autostart: $('#settingsAutostart').checked, sshPort: Number($('#settingsSshPort').value), appsDns: $('#settingsAppsDns').value.trim(), password, currentPassword: $('#currentPassword').value}});
+    await api('settings', {method: 'POST', body: {autostart: $('#settingsAutostart').checked, sshPort: Number($('#settingsSshPort').value), appsDns: $('#settingsAppsDns').value.trim(), autoUpdateEnabled: $('#settingsAutoUpdate').checked, autoUpdateIntervalMinutes: Number($('#settingsAutoUpdateInterval').value) || 60, password, currentPassword: $('#currentPassword').value}});
     $('#currentPassword').value = ''; $('#newPassword').value = ''; $('#confirmPassword').value = '';
     settingsDirty.clear(); settingsLoaded = false; await renderSettings();
     $('#settingsMessage').textContent = password ? 'Settings saved. Other sessions have been signed out. The phone now shows the new password.' : 'Settings saved';

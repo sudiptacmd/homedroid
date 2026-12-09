@@ -116,6 +116,8 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     storageTotalMb: 228_000, storageFreeMb: self ? 93_760 : 140_200,
     metrics: {cpu: 6, cpuTemp: 41, batteryTemp: 33.5, rx: 42_000, tx: 9_000, cores: 8},
     autostart: true, sshPort: 8022, appsDns: '',
+    // Optional unattended module updates (AutoUpdatesCore.INTERVALS).
+    autoUpdate: {enabled: false, intervalMinutes: 60, lastCheck: 0},
     cameraEnabled: true, wolEnabled: self, solverEnabled: false,
     batteryGuard: {enabled: self, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
@@ -405,7 +407,11 @@ function deployJson(p, x, withState = true) {
 }
 const deploys = p => p.deploys.map(x => deployJson(p, x));
 
-const settings = p => ({autostart: p.autostart, cameraEnabled: p.cameraEnabled, wolEnabled: p.wolEnabled, dashboardPort: 8800, sshPort: p.sshPort, appsDns: p.appsDns, webPort: 8080});
+// Mirrors AutoUpdatesCore.INTERVALS.
+const AUTO_UPDATE_INTERVALS = [30, 60, 180, 360, 720, 1440];
+const settings = p => ({autostart: p.autostart, cameraEnabled: p.cameraEnabled, wolEnabled: p.wolEnabled, dashboardPort: 8800, sshPort: p.sshPort, appsDns: p.appsDns, webPort: 8080,
+  autoUpdate: {enabled: p.autoUpdate.enabled, intervalMinutes: p.autoUpdate.intervalMinutes, lastCheck: p.autoUpdate.lastCheck,
+    intervals: AUTO_UPDATE_INTERVALS}});
 
 const LOG_LINES = {
   sshd: () => pick(['Accepted publickey for u0_a312 from 192.168.1.23', 'session opened', 'sftp subsystem started', 'Connection closed by 192.168.1.23']),
@@ -616,7 +622,7 @@ function macroLooks() {
 
 module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
-  ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
+  ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp, AUTO_UPDATE_INTERVALS,
   createPhone, createCluster, startJob, installLines, bump, walk, treeSize,
   status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson, minecraftServer, minecraftVersions, PAPER_VERSIONS, paperJavaForVersion,
   aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, updateJson,
