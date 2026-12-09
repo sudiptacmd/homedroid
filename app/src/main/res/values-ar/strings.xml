@@ -204,6 +204,26 @@
     <string name="settings_server">الخادم</string>
     <string name="settings_start_on_boot">التشغيل عند إقلاع الهاتف</string>
     <string name="settings_start_on_boot_body">إعادة تشغيل الخادم عند إعادة تشغيل هذا الهاتف</string>
+    <string name="settings_auto_update">تحديث الوحدات تلقائيًا</string>
+    <string name="settings_auto_update_body">تحديث الوحدات المثبتة عندما لا يستخدمها أحد</string>
+    <string name="settings_auto_update_interval">البحث عن تحديثات</string>
+    <string name="settings_auto_update_interval_body">تُحدَّث الوحدات غير المستخدمة فقط، وتبقى بقية الخدمات تعمل</string>
+    <plurals name="settings_auto_update_minutes">
+        <item quantity="zero">كل %1$d دقيقة</item>
+        <item quantity="one">كل %1$d دقيقة</item>
+        <item quantity="two">كل %1$d دقيقة</item>
+        <item quantity="few">كل %1$d دقائق</item>
+        <item quantity="many">كل %1$d دقيقة</item>
+        <item quantity="other">كل %1$d دقيقة</item>
+    </plurals>
+    <plurals name="settings_auto_update_hours">
+        <item quantity="zero">كل %1$d ساعة</item>
+        <item quantity="one">كل %1$d ساعة</item>
+        <item quantity="two">كل %1$d ساعة</item>
+        <item quantity="few">كل %1$d ساعات</item>
+        <item quantity="many">كل %1$d ساعة</item>
+        <item quantity="other">كل %1$d ساعة</item>
+    </plurals>
     <string name="settings_services">الخدمات والاتصالات</string>
     <string name="settings_services_body">التغييرات تعيد تشغيل الخدمات العاملة.</string>
     <string name="settings_ssh_port">منفذ SSH</string>

@@ -195,6 +195,18 @@
     <string name="settings_server">Server</string>
     <string name="settings_start_on_boot">Start on boot</string>
     <string name="settings_start_on_boot_body">Bring the server back when this phone restarts</string>
+    <string name="settings_auto_update">Auto-update modules</string>
+    <string name="settings_auto_update_body">Update installed modules while nobody is using them</string>
+    <string name="settings_auto_update_interval">Look for updates</string>
+    <string name="settings_auto_update_interval_body">Only idle modules are updated; every other service keeps running</string>
+    <plurals name="settings_auto_update_minutes">
+        <item quantity="one">Every %1$d minute</item>
+        <item quantity="other">Every %1$d minutes</item>
+    </plurals>
+    <plurals name="settings_auto_update_hours">
+        <item quantity="one">Every %1$d hour</item>
+        <item quantity="other">Every %1$d hours</item>
+    </plurals>
     <string name="settings_services">Services &amp; connections</string>
     <string name="settings_services_body">Changes restart services that are running.</string>
     <string name="settings_ssh_port">SSH port</string>

@@ -186,6 +186,18 @@
     <string name="settings_server">Servidor</string>
     <string name="settings_start_on_boot">Iniciar ao ligar</string>
     <string name="settings_start_on_boot_body">Trazer o servidor de volta quando este celular reiniciar</string>
+    <string name="settings_auto_update">Atualizar módulos sozinho</string>
+    <string name="settings_auto_update_body">Atualiza os módulos instalados quando ninguém os está usando</string>
+    <string name="settings_auto_update_interval">Procurar atualizações</string>
+    <string name="settings_auto_update_interval_body">Só os módulos ociosos são atualizados; os outros serviços continuam em execução</string>
+    <plurals name="settings_auto_update_minutes">
+        <item quantity="one">A cada %1$d minuto</item>
+        <item quantity="other">A cada %1$d minutos</item>
+    </plurals>
+    <plurals name="settings_auto_update_hours">
+        <item quantity="one">A cada %1$d hora</item>
+        <item quantity="other">A cada %1$d horas</item>
+    </plurals>
     <string name="settings_services">Serviços e conexões</string>
     <string name="settings_services_body">As mudanças reiniciam os serviços em execução.</string>
     <string name="settings_ssh_port">Porta SSH</string>

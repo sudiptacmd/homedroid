@@ -23,6 +23,8 @@ class SettingsActivity : MobileActivity() {
     private lateinit var burnIn: MobileUi.SwitchRow
     private lateinit var standbyAfter: MobileUi.ListRow
     private lateinit var autostart: MobileUi.SwitchRow
+    private lateinit var autoUpdate: MobileUi.SwitchRow
+    private lateinit var autoUpdateInterval: MobileUi.ListRow
     private lateinit var ssh: MobileUi.SwitchRow
     private lateinit var sshPort: MobileUi.ListRow
     private lateinit var web: MobileUi.SwitchRow
@@ -100,6 +102,18 @@ class SettingsActivity : MobileActivity() {
         val server = design.group(page, getString(R.string.settings_server))
         autostart = design.switchRow(Icon.Power, getString(R.string.settings_start_on_boot), getString(R.string.settings_start_on_boot_body), cfg.autostart) { cfg.autostart = it }
         server.item(autostart.view)
+        autoUpdate = design.switchRow(Icon.Refresh, getString(R.string.settings_auto_update), getString(R.string.settings_auto_update_body),
+            cfg.autoUpdateEnabled) { cfg.autoUpdateEnabled = it; bind() }
+        server.item(autoUpdate.view)
+        autoUpdateInterval = design.listRow(Icon.Clock, getString(R.string.settings_auto_update_interval),
+            getString(R.string.settings_auto_update_interval_body)) {
+            design.choose(getString(R.string.settings_auto_update_interval),
+                AutoUpdatesCore.INTERVALS.map { intervalLabel(it) to null },
+                AutoUpdatesCore.INTERVALS.indexOf(cfg.autoUpdateIntervalMinutes)) { i ->
+                cfg.autoUpdateIntervalMinutes = AutoUpdatesCore.INTERVALS[i]; bind()
+            }
+        }
+        server.item(autoUpdateInterval.view)
 
         // Services & connections
         val services = design.group(page, getString(R.string.settings_services), getString(R.string.settings_services_body))
@@ -210,6 +224,9 @@ class SettingsActivity : MobileActivity() {
         standbyAfter.setVisible(cfg.burnInProtection)
         standbyAfter.setValue(getString(R.string.settings_minutes_short, cfg.standbyMinutes))
         autostart.set(cfg.autostart, animate = false)
+        autoUpdate.set(cfg.autoUpdateEnabled, animate = false)
+        autoUpdateInterval.setVisible(cfg.autoUpdateEnabled)
+        autoUpdateInterval.setValue(intervalLabel(cfg.autoUpdateIntervalMinutes))
         ssh.set(cfg.sshEnabled, animate = false)
         ssh.row.setSupporting(getString(R.string.settings_ssh_support, cfg.sshPort))
         sshPort.setValue(cfg.sshPort.toString())
@@ -242,6 +259,13 @@ class SettingsActivity : MobileActivity() {
         backgroundPill.set(if (allowed) getString(R.string.settings_allowed) else getString(R.string.settings_action_needed), if (allowed) Tone.Success else Tone.Warning)
     }
 
+    /** "Every 30 minutes" or "Every 1 hour", for the interval chooser and its row. */
+    private fun intervalLabel(minutes: Int): String = if (minutes >= 60 && minutes % 60 == 0) {
+        val hours = minutes / 60
+        resources.getQuantityString(R.plurals.settings_auto_update_hours, hours, hours)
+    } else {
+        resources.getQuantityString(R.plurals.settings_auto_update_minutes, minutes, minutes)
+    }
     /** A language preference as the label shown in Settings. */
     private fun languageName(pref: String): String = when (LocaleCore.normalize(pref)) {
         LocaleCore.ENGLISH -> getString(R.string.settings_language_english)

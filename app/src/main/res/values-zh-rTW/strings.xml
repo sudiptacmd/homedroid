@@ -193,6 +193,16 @@
     <string name="settings_server">伺服器</string>
     <string name="settings_start_on_boot">開機時啟動</string>
     <string name="settings_start_on_boot_body">手機重新啟動後自動啟動伺服器</string>
+    <string name="settings_auto_update">自動更新模組</string>
+    <string name="settings_auto_update_body">在沒人使用時更新已安裝的模組</string>
+    <string name="settings_auto_update_interval">檢查更新</string>
+    <string name="settings_auto_update_interval_body">只更新閒置的模組，其他服務持續運作</string>
+    <plurals name="settings_auto_update_minutes">
+        <item quantity="other">每 %1$d 分鐘</item>
+    </plurals>
+    <plurals name="settings_auto_update_hours">
+        <item quantity="other">每 %1$d 小時</item>
+    </plurals>
     <string name="settings_services">服務與連線</string>
     <string name="settings_services_body">變更會重新啟動正在執行的服務。</string>
     <string name="settings_ssh_port">SSH 連接埠</string>
