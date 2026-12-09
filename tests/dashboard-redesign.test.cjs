@@ -544,3 +544,54 @@ test('pending loginSetup shows Set up login, hides Open on both LAN and loopback
   assert.equal(refreshed, 3);
   assert.equal(toasts[3].bad, true);
 });
+
+test('aria2 omits the Open button in Modules and Overview Services while keeping Port 6800', () => {
+  const modSlice = script.slice(script.indexOf('// ---- Modules'), script.indexOf('const findMod ='));
+  const svcSlice = script.slice(script.indexOf('function paintServices('), script.indexOf('function metricOf('));
+  const rendered = {};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''),
+    icon: name => `<i-${name}/>`,
+    badge: st => `<badge>${st}</badge>`,
+    appUrl: p => `http://host:${p}`,
+    GUIDES: {},
+    tailscaleInfo: () => '',
+    setHTML: (el, markup) => { rendered[el] = markup; },
+    renderJob() {},
+    $: sel => sel,
+    api: async () => ({}),
+    node: null,
+  });
+  vm.runInContext(
+    `${modSlice}\n${svcSlice}\nthis.exports = {modCard, paintServices, setModules: m => { modules = m; }};`,
+    ctx,
+  );
+  const aria2App = {
+    id: 'aria2', name: 'aria2', description: 'Lightweight torrent client', port: 6800, openable: false,
+    kind: 'app', installed: true, enabled: true, state: 'running', update: {status: 'current'},
+  };
+  const jfApp = {
+    id: 'jellyfin', name: 'Jellyfin', description: 'desc', port: 8096, openable: true,
+    kind: 'app', installed: true, enabled: true, state: 'running', update: {status: 'current'},
+  };
+  ctx.exports.setModules({job: {running: false}, core: [], apps: [aria2App, jfApp]});
+  const card = ctx.exports.modCard(aria2App);
+  assert.match(card, /Port 6800/);
+  assert.doesNotMatch(card, />.*Open</);
+  assert.doesNotMatch(card, /http:\/\/host:6800/);
+
+  ctx.exports.paintServices('#overview', {
+    modules: {core: [], apps: [aria2App, jfApp]},
+    deploys: [],
+    services: [
+      {name: 'aria2', state: 'running', restarts: 0},
+      {name: 'jellyfin', state: 'running', restarts: 0},
+    ],
+  });
+  const svcHtml = rendered['#ovServices'];
+  assert.match(svcHtml, /data-act="logs" data-svc="aria2"/);
+  assert.match(svcHtml, /data-act="restartSvc" data-svc="aria2"/);
+  assert.doesNotMatch(svcHtml, /title="Open :6800"/);
+  assert.doesNotMatch(svcHtml, /http:\/\/host:6800/);
+  assert.match(svcHtml, /title="Open :8096"/);
+});

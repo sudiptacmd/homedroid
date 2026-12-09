@@ -407,6 +407,8 @@ Settings → General → Public address**. إلى أن تعيّنه، يستخد
 
 * اتصال HTTP المحلي غير مشفر. استخدم Tailscale أو Cloudflare Tunnel للوصول عن بُعد.
 
+* يعمل الوصول عن بُعد داخل userspace: يستخدم Tailscale الخيار `--tun=userspace-networking`، فلا يحتاج إلى root ولا إلى شريحة VPN ولا إلى جهاز TUN. ولا يستطيع ZeroTier العمل بالطريقة نفسها، لأنه يعرض الشبكة كواجهة TUN/TAP، وأندرويد لا يمنح جهاز TUN إلا لتطبيق يشغل شريحة VPN عبر `VpnService`، وهو ما لا يفعله Homedroid. كذلك لم تعد Alpine تحزم `zerotier-one` بعد الإصدار 3.17، ويشغّل Homedroid الإصدار 3.24. استخدم Tailscale أو Cloudflare Tunnel.
+
 يفيد الهاتف للملفات والوسائط والخدمات الصغيرة. أما Raspberry Pi فهو أنسب لـ GPIO وأجهزة الراديو المتصلة عبر USB ونظام Linux غير المقيّد.
 [الهاتف القديم مقارنةً بـ Raspberry Pi](https://homedroid.seltiv.com/compare/).
 
