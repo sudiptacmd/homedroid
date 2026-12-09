@@ -1447,6 +1447,13 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       </div>
       <h2>App updates</h2>
       <div class="card pad ipcam-stack" id="updateBox"><div class="skeleton" style="width:40%"></div></div>
+      <h2 id="diagTitle">Diagnostics</h2>
+      <div class="card pad ipcam-stack" id="diagBox">
+        <div class="hint" id="diagHint">A report with logs for bug reports. Passwords, keys and tokens are removed; check it before sharing.</div>
+        <div class="row ipcam-actions">
+          <button class="btn primary" type="button" id="diagCopyBtn" data-act="diagCopy">Copy report</button>
+          <button class="btn" type="button" id="diagDownloadBtn" data-act="diagDownload">Download</button></div>
+      </div>
       <input type="file" id="aiRuntimePick" accept=".gz,application/gzip" class="hidden">
       <input type="file" id="apkPick" accept=".apk,application/vnd.android.package-archive" class="hidden">
       <h2>Connections</h2>
@@ -1695,7 +1702,8 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
 <dialog aria-labelledby="modalTitle" id="modal"><form method="dialog" id="modalForm"></form></dialog>
 <dialog aria-labelledby="logTitle" id="logs" class="wide">
   <div class="dlg-head"><h3 id="logTitle"></h3><button class="btn ghost icon" data-act="closeLogs" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
-  <div style="padding:0 18px 18px"><pre id="logBody" style="height:min(62vh,560px)"></pre></div>
+  <div style="padding:0 18px 18px"><pre id="logBody" style="height:min(62vh,560px)"></pre>
+    <div class="row" style="margin-top:10px"><button class="btn sm" type="button" id="logDiagBtn" data-act="diagCopy">Copy diagnostics</button></div></div>
 </dialog>
 <dialog aria-labelledby="previewTitle" id="preview" class="wide">
   <div class="dlg-head"><h3 id="previewTitle" class="ellipsis"></h3>
@@ -5031,6 +5039,8 @@ const ACT = {
   closePreview: () => $('#preview').close(),
   dismissCapture: () => setHTML($('#captureNotice'), ''),
   updCheck: () => renderUpdate(true),
+  diagCopy: () => diagnosticsCopyReport(),
+  diagDownload: () => diagnosticsDownload(),
   async updInstall() {
     try { await api('update/install', {method: 'POST'}); toast('Downloading the update'); } catch (e) { toast(e.message, true); }
     renderUpdate();
@@ -8787,6 +8797,37 @@ Object.assign(ACT, {
 });
 registerPage('battery', renderBattery, 5000);
 
+
+// ---- Diagnostics -----------------------------------------------------------------------
+// A redacted plain-text report (GET /api/diagnostics, built by DiagnosticsCore.kt) for bug reports. The copy follows the browser language.
+const diagnosticsCopy = {
+  en: {title: 'Diagnostics', hint: 'A report with logs for bug reports. Passwords, keys and tokens are removed; check it before sharing.', copy: 'Copy report', download: 'Download', copied: 'Report copied', downloaded: 'Report downloaded', logsCopy: 'Copy diagnostics'},
+  'pt-BR': {title: 'Diagnóstico', hint: 'Um relatório com logs para relatos de problemas. Senhas, chaves e tokens são removidos; confira antes de compartilhar.', copy: 'Copiar relatório', download: 'Baixar', copied: 'Relatório copiado', downloaded: 'Relatório baixado', logsCopy: 'Copiar diagnóstico'},
+  ar: {title: 'التشخيص', hint: 'تقرير يتضمن السجلات لإرفاقه ببلاغات الأخطاء. تتم إزالة كلمات المرور والمفاتيح والرموز؛ راجعه قبل مشاركته.', copy: 'نسخ التقرير', download: 'تنزيل', copied: 'تم نسخ التقرير', downloaded: 'تم تنزيل التقرير', logsCopy: 'نسخ التشخيص'},
+};
+const diagLocale = moduleConnectionLocale(), diagText = diagnosticsCopy[diagLocale] || diagnosticsCopy.en;
+function diagChrome() {
+  for (const [id, key] of [['diagTitle', 'title'], ['diagHint', 'hint'], ['diagCopyBtn', 'copy'], ['diagDownloadBtn', 'download'], ['logDiagBtn', 'logsCopy']]) {
+    const el = $('#' + id); el.textContent = diagText[key]; el.lang = diagLocale; el.dir = diagLocale === 'ar' ? 'rtl' : 'ltr';
+  }
+}
+diagChrome();
+async function diagnosticsFetch() {
+  const res = await fetch(apiBase() + 'diagnostics', {headers: {'X-Homedroid-Request': '1'}});
+  if (res.status === 401) { showLogin(); throw new Error('Log in first'); }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+  return {text: await res.text(), name: /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'homedroid-diagnostics.txt'};
+}
+async function diagnosticsCopyReport() {
+  try { await copyText((await diagnosticsFetch()).text, diagText.copied); } catch (e) { toast(e.message, true); }
+}
+async function diagnosticsDownload() {
+  try {
+    const {text, name} = await diagnosticsFetch(), url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'})), a = document.createElement('a');
+    a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast(diagText.downloaded);
+  } catch (e) { toast(e.message, true); }
+}
 
 // ---- IPCam and settings ----------------------------------------------------------------
 function syncCameraNavigation(settings) {

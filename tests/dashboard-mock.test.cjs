@@ -454,6 +454,26 @@ test('romm runs as one card over five supervised processes', async t => {
   assert.equal(mod.hasConnection, false);
   assert.equal(mod.resources.ram, '450–800 MB');
 });
+test('mock serves a redacted plain-text diagnostics report as a download, for this phone and others', async t => {
+  const {base, request} = await fixture(t);
+  const get = async (route, auth = true) => fetch(`${base}/api/${route}`, {headers: auth ? {Authorization: 'Bearer demo'} : {}});
+  assert.equal((await get('diagnostics', false)).status, 401);
+  const res = await get('diagnostics');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /^text\/plain; charset=utf-8/);
+  assert.match(res.headers.get('content-disposition'), /^attachment; filename="homedroid-diagnostics-\d{8}-\d{6}\.txt"$/);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  const text = await res.text();
+  for (const heading of ['== App ==', '== Device ==', '== Server ==', '== Modules ==', '== Job ==', '== Services ==', '== Cloudflare solver log ==']) assert.ok(text.includes(heading), heading);
+  assert.match(text, /^Homedroid diagnostics\nGenerated: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\n/);
+  assert.match(text, /-- sshd: running, 0 restarts --\n {2}\S/);
+  assert.doesNotMatch(text, /Bearer demo|password=|rpc-secret/i);
+  const {data: phones} = await request('cluster');
+  const other = await get(`nodes/${phones.members[0].id}/diagnostics`);
+  assert.equal(other.status, 200);
+  assert.match(await other.text(), /^Homedroid diagnostics/);
+});
+
 test('module update shares the install progress job and rejects overlapping work', async t => {
   const f = await fixture(t);
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 200);

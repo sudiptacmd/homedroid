@@ -458,6 +458,13 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
         return send(res, ok);
       }
     }
+    if (method === 'GET' && action === 'diagnostics') {
+      const t = new Date(), pad = n => String(n).padStart(2, '0');
+      const name = `homedroid-diagnostics-${t.getUTCFullYear()}${pad(t.getUTCMonth() + 1)}${pad(t.getUTCDate())}-${pad(t.getUTCHours())}${pad(t.getUTCMinutes())}${pad(t.getUTCSeconds())}.txt`;
+      const body = Buffer.from(F.diagnostics(p, t));
+      res.writeHead(200, {'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store', 'Content-Length': body.length});
+      return res.end(body);
+    }
     if (method === 'GET') {
       const views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, tailscale: F.tailscaleJson};
       if (views[action]) { if (action === 'update' && url.searchParams.has('refresh')) p.update.checkedAt = Math.floor(Date.now() / 1000); return send(res, views[action](p)); }
