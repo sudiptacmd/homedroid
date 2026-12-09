@@ -78,8 +78,15 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
     }
 
     private fun halt(list: List<Daemon>) {
+        if (list.isEmpty()) return
         list.forEach { it.signalStop() }
-        list.forEach { it.awaitStop(GRACE_MS) }
+        val graceDeadline = SystemClock.elapsedRealtime() + GRACE_MS
+        list.forEach { it.awaitThread(graceDeadline) }
+        val stubborn = list.filter { it.isAlive() }
+        if (stubborn.isEmpty()) return
+        stubborn.forEach { it.forceKill() }
+        val killDeadline = SystemClock.elapsedRealtime() + KILL_WAIT_MS
+        stubborn.forEach { it.awaitThread(killDeadline) }
     }
 
     inner class Daemon(val spec: Spec) {
@@ -111,8 +118,15 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
             if (!killGroup(SIGTERM)) process?.destroy()
         }
 
-        fun awaitStop(ms: Long) {
-            thread?.join(ms)
+        fun isAlive(): Boolean = thread?.isAlive == true || process?.isAlive == true
+
+        fun awaitThread(deadlineMs: Long) {
+            val remaining = deadlineMs - SystemClock.elapsedRealtime()
+            // Guard strictly > 0: Thread.join(0) waits forever in Java.
+            if (remaining > 0) thread?.join(remaining)
+        }
+
+        fun forceKill() {
             killGroup(SIGKILL)
             process?.takeIf { it.isAlive }?.destroyForcibly()
         }
@@ -208,6 +222,7 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
         private const val MAX_BACKOFF_MS = 60_000L
         private const val STABLE_MS = 60_000L
         private const val GRACE_MS = 3_000L
+        private const val KILL_WAIT_MS = 500L
         private const val MAX_LOG_BYTES = 512 * 1024L
     }
 }
