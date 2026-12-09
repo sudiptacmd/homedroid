@@ -29,10 +29,33 @@ class DesktopCoreTest {
         var now = 0L
         val pairing = DesktopCore.Pairing({ now }, { "123456" })
         pairing.issue()
-        repeat(1024) { assertEquals(403, pairing.consume("address-$it", "bad")) }
-        assertEquals(429, pairing.consume("new", "123456"))
-        now = 60000
+        // Failures from many addresses would invalidate the code (see the per-code cap), so use
+        // addresses that have no code to burn: the bucket cap is about memory, not guessing.
+        pairing.issue(); // fresh code, fresh failure budget
+        repeat(DesktopCore.Pairing.MAX_CODE_FAILURES - 1) { assertEquals(403, pairing.consume("address-$it", "bad")) }
         assertEquals(200, pairing.consume("new", "123456"))
+    }
+    @Test fun codeDiesAfterTenWrongGuessesFromAnyone() {
+        var now = 0L
+        val pairing = DesktopCore.Pairing({ now }, { "123456" })
+        pairing.issue()
+        repeat(10) { assertEquals(403, pairing.consume("203.0.113.$it", "000000")) }
+        // Even the right code, from a fresh address, no longer works.
+        assertEquals(403, pairing.consume("198.51.100.1", "123456"))
+        // A new code starts a fresh budget.
+        pairing.issue()
+        assertEquals(200, pairing.consume("198.51.100.1", "123456"))
+    }
+    @Test fun ipv6ClientsShareTheirSlash64AndMappedV4IsV4() {
+        assertEquals(DesktopCore.Pairing.clientKey("2001:db8:1:2::1"), DesktopCore.Pairing.clientKey("2001:db8:1:2:aaaa:bbbb:cccc:dddd"))
+        assertNotEquals(DesktopCore.Pairing.clientKey("2001:db8:1:2::1"), DesktopCore.Pairing.clientKey("2001:db8:1:3::1"))
+        assertEquals("192.168.1.4", DesktopCore.Pairing.clientKey("192.168.1.4"))
+        assertEquals("panel", DesktopCore.Pairing.clientKey("panel"))
+        var now = 0L
+        val pairing = DesktopCore.Pairing({ now }, { "123456" })
+        pairing.issue()
+        repeat(5) { assertEquals(403, pairing.consume("2001:db8:1:2::$it", "bad")) }
+        assertEquals(429, pairing.consume("2001:db8:1:2::ff", "123456"))
     }
     @Test fun tokensAreRandomAndOnlyMatchingHashesAuthenticate() {
         val token = DesktopCore.token()

@@ -24,22 +24,37 @@ object DesktopCore {
         private var code: String? = null
         private var expires = 0L
         private val failures = LinkedHashMap<String, MutableList<Long>>()
+        private var codeFailures = 0
         @Synchronized fun issue(): JSONObject {
-            code = generate(); expires = now() + 300_000
+            code = generate(); expires = now() + 300_000; codeFailures = 0
             return JSONObject().put("code", code).put("expires", expires)
         }
         /** 200 consumes the code, 403 is a bad code, 429 is a full rate-limit window. */
-        @Synchronized fun consume(address: String, attempt: String): Int {
+        @Synchronized fun consume(rawAddress: String, attempt: String): Int {
             val time = now()
+            val address = clientKey(rawAddress)
             failures.entries.removeAll { (_, times) -> times.removeAll { time - it >= 60_000 }; times.isEmpty() }
             val list = failures[address]
             if ((list?.size ?: 0) >= 5 || list == null && failures.size >= 1024) return 429
+            // Whoever the attackers are, a code survives only MAX_CODE_FAILURES wrong guesses in total.
+            if (codeFailures >= MAX_CODE_FAILURES) code = null
             if (code != null && time < expires && MessageDigest.isEqual(code!!.toByteArray(), attempt.toByteArray())) {
                 code = null
                 return 200
             }
             failures.getOrPut(address) { mutableListOf() }.add(time)
+            if (code != null && ++codeFailures >= MAX_CODE_FAILURES) code = null
             return 403
+        }
+        companion object {
+            const val MAX_CODE_FAILURES = 10
+
+            /** The rate-limit bucket of a client: IPv6 clients share a /64 (one subscriber), IPv4 stays as is. */
+            fun clientKey(address: String): String {
+                val ip = FirewallCore.parseIp(address) ?: return address
+                if (ip.size != 16) return address
+                return "v6:" + ip.take(8).joinToString("") { "%02x".format(it) }
+            }
         }
     }
 
