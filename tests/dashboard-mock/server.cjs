@@ -13,6 +13,11 @@ const X = require('./extras.cjs');
 const S = require('./direct-share.cjs');
 const CSP = "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.wav': 'audio/wav', '.webm': 'video/webm'};
+// Direct links: a dashboard menu is also served on its own path (mirrors DirectLinksCore.kt).
+// "mcp" is left out because /mcp belongs to MCP clients, not to a dashboard page.
+const TAB_PATHS = ['overview', 'modules', 'deploys', 'mail', 'files', 'databases', 'documents', 'network', 'wol',
+  'domains', 'request-logs', 'ddns', 'firewall', 'repeater', 'camera', 'cameras', 'cluster', 'desktop', 'battery', 'ai', 'ssh', 'settings'];
+const isTabPath = pathname => TAB_PATHS.includes(pathname.replace(/\/$/, '').slice(1));
 const fail = (code, message) => { throw Object.assign(new Error(message), {code}); };
 const need = (value, message = 'Not found') => value || fail(404, message);
 const ok = {ok: true};
@@ -93,6 +98,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     send(res, ok);
   }
+  /** Persists {appId: mode} as Tailscale.kt validates it: known apps only, 8443/10000 for Funnel. */
+  function saveTailscaleAppRoutes(p, appRoutes) {
+    const {routes, error} = F.saveAppRoutes(p, appRoutes);
+    if (error) fail(400, error);
+    p.tailscale.appRoutes = routes;
+  }
   function moduleAction(p, id, action, b) {
     if (action === 'move') {
       const source = phoneById(b.from), from = need(source.apps.find(a => a.def.id === id && a.installed)), to = need(p.apps.find(a => a.def.id === id));
@@ -102,7 +113,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     if (core || ['ai', 'camera', 'wol', 'battery', 'solver', 'network'].includes(id)) {
       if (!['enable', 'disable'].includes(action)) fail(400, 'Built-in modules can only be enabled or disabled');
       const on = action === 'enable';
-      if (core) { p.core[id] = on; if (id === 'tailscale') Object.assign(p.tailscale, b); if (id === 'tunnel' && b.token) p.tunnelToken = b.token; }
+      if (core) { p.core[id] = on; if (id === 'tailscale') { const {appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); } if (id === 'tunnel' && b.token) p.tunnelToken = b.token; }
       else if (id === 'camera') p.cameraEnabled = on;
       else if (id === 'wol') p.wolEnabled = on;
       else if (id === 'battery') p.batteryGuard.enabled = on;
@@ -156,6 +167,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
         a.update = {status: 'current', installedVersion: 'latest', availableVersion: 'latest', error: null, checkedAt: Math.floor(Date.now() / 1000)};
       } else if (action === 'remove') {
         a.update = null;
+        // No saved Serve/Funnel route may linger for a removed app.
+        if (p.tailscale.appRoutes) delete p.tailscale.appRoutes[id];
       }
       F.serviceNames(a.def).forEach(n => F.bump(p, n));
     });
@@ -395,7 +408,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     if (!url.pathname.startsWith('/api/')) {
       if (method !== 'GET') fail(404, 'Not found');
-      const rel = ['/', '/index.html', '/dashboard.html'].includes(url.pathname) ? 'dashboard.html' : decodeURIComponent(url.pathname.slice(1));
+      const rel = ['/', '/index.html', '/dashboard.html'].includes(url.pathname) || isTabPath(url.pathname) ? 'dashboard.html' : decodeURIComponent(url.pathname.slice(1));
       const moduleIcon = /^module-icons\/[a-z0-9-]+\.png$/.test(rel);
       if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !moduleIcon && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
       const filename = path.join(F.ASSETS, rel); if (!fs.existsSync(filename)) fail(404, 'Not found');
@@ -671,7 +684,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       }
     }
     if (s[0] === 'tailscale' && method === 'POST') {
-      if (s.length === 1) { const {authKey, clearAuthKey, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; }
+      if (s.length === 1) { const {authKey, clearAuthKey, appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); }
       else if (s[1] === 'login') p.tailscale.loggedOut = false;
       else if (s[1] === 'logout') p.tailscale.loggedOut = true;
       else return unknown(req, res); return send(res, ok);

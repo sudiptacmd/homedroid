@@ -679,6 +679,17 @@ html[data-width="full"] main { max-width: none; }
   html[data-layout="kiosk"] #dock { display: flex; position: fixed; inset: auto 0 0 0; z-index: 25; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface-2); border-top: 1px solid var(--line); overflow-x: auto; }
   html[data-layout="kiosk"] .top .nodesel select { min-height: 48px; }
 }
+/* Direct link (/ai, /files, …): one menu only, with a way back to the whole dashboard */
+.solo-only { display: none; }
+html[data-solo] .solo-only { display: inline-flex; }
+html[data-solo] .top .brand { display: flex; }
+html[data-solo] .side, html[data-solo] #navToggle, html[data-solo] #sidebarCollapse, html[data-solo] .context-label,
+html[data-solo] #inspector, html[data-solo] #commandOpen, html[data-solo] #navBackdrop, html[data-solo] #dock,
+html[data-solo] [data-act="customize"] { display: none !important; }
+@media (min-width: 861px) {
+  html[data-solo] .shell { grid-template-columns: minmax(0, 1fr); }
+  html[data-solo] .top, html[data-solo] main { grid-column: 1; }
+}
 #dock a { white-space: nowrap; flex: 1 0 92px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; border-radius: var(--r); color: var(--text-2); font-size: var(--text-sm); font-weight: 550; text-decoration: none; border: 1px solid transparent; }
 #dock a svg.i { width: 24px; height: 24px; }
 #dock a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -1223,6 +1234,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
   <header class="top">
     <button class="btn ghost icon" id="navToggle" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
     <div class="brand"><img src="/favicon.svg" alt="">Homedroid</div>
+    <a href="/" class="btn ghost icon solo-only" data-dl="openDashboard" title="Open dashboard" aria-label="Open dashboard"><svg class="i"><use href="#i-overview"/></svg></a>
     <button class="btn ghost icon" id="sidebarCollapse" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar"><svg class="i"><use href="#i-menu"/></svg></button>
     <span class="context-label">Workspace <b>/</b></span>
     <label class="nodesel hidden" data-nodewrap><select data-nodesel aria-label="Phone to manage"></select></label>
@@ -1231,6 +1243,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
     <button class="btn command-trigger" id="commandOpen" aria-label="Jump to a page or action" aria-haspopup="dialog"><svg class="i"><use href="#i-terminal"/></svg><span>Jump to…</span><kbd>⌘ K / Ctrl K</kbd></button>
     <button class="btn ghost icon" data-act="customize" title="Customize the dashboard" aria-label="Customize the dashboard"><svg class="i"><use href="#i-sliders"/></svg></button>
     <a href="#settings" class="btn ghost icon hidden" data-update-pill title="Update available" aria-label="Update available" style="color:var(--accent)"><svg class="i"><use href="#i-sparkle"/></svg><span class="sr"></span></a>
+    <div class="row solo-only"><button class="btn ghost sm" data-act="theme" data-dl="colourMode" title="Colour mode: system, light or dark"><svg class="i"><use href="#i-auto" data-themeicon/></svg><span data-themelabel>Auto</span></button><button class="btn ghost sm" data-act="logout"><svg class="i"><use href="#i-logout"/></svg><span data-dl-text="logout">Log out</span></button></div>
   </header>
 
   <aside id="inspector" aria-label="Live inspector">
@@ -2246,14 +2259,44 @@ setSidebar(false, false);
 
 // ---- Routing and polling ---------------------------------------------------------------
 // The tab (and the open folder) live in the URL hash, so reloads and the back button work.
+// A tab path ("/ai", "/files") shows just that menu, so one page can be bookmarked on its own.
+// The list mirrors DirectLinksCore.kt and leaves out "mcp", whose path belongs to MCP clients.
 // Only the visible tab polls, never while the page is hidden, faster only while a job runs.
+const SOLO_TABS = [...new Set($$('.nav a[data-tab]').map(a => a.dataset.tab))].filter(id => id !== 'mcp');
+/** The menu a path opens, or null for every other address. One trailing slash is allowed. */
+function tabForPath(pathname) {
+  try { pathname = decodeURIComponent(pathname); } catch (e) { /* keep the raw path */ }
+  const id = pathname.replace(/\/$/, '').slice(1);
+  return SOLO_TABS.includes(id) ? id : null;
+}
+const directLinkCopy = {
+  en: {openDashboard: 'Open dashboard', openNewTab: 'Open in new tab', copyLink: 'Copy direct link', copied: 'Direct link copied', logout: 'Log out', colourMode: 'Colour mode: system, light or dark'},
+  'pt-BR': {openDashboard: 'Abrir o painel', openNewTab: 'Abrir em nova guia', copyLink: 'Copiar link direto', copied: 'Link direto copiado', logout: 'Sair', colourMode: 'Modo de cor: sistema, claro ou escuro'},
+  ar: {openDashboard: 'فتح لوحة التحكم', openNewTab: 'فتح في علامة تبويب جديدة', copyLink: 'نسخ الرابط المباشر', copied: 'تم نسخ الرابط المباشر', logout: 'تسجيل الخروج', colourMode: 'وضع الألوان: تلقائي أو فاتح أو داكن'},
+};
+const directLinkText = () => directLinkCopy[moduleConnectionLocale()] || directLinkCopy.en;
+$$('[data-dl]').forEach(el => { const text = directLinkText()[el.dataset.dl]; el.title = text; if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', text); });
+$$('[data-dl-text]').forEach(el => { el.textContent = directLinkText()[el.dataset.dlText]; });
+let soloTab = tabForPath(location.pathname);
+if (soloTab) document.documentElement.dataset.solo = soloTab;
+// If the pinned menu is switched off (Wake on LAN, IPCam, Network), fall back to the whole dashboard.
+function leaveSoloIfHidden() {
+  const link = soloTab && $$('.nav a[data-tab]').find(a => a.dataset.tab === soloTab);
+  if (!link?.classList.contains('hidden')) return;
+  soloTab = null;
+  delete document.documentElement.dataset.solo;
+}
 const POLL = {overview: 5000, modules: 5000, deploys: 6000, files: 0, ssh: 10000, camera: 3000, settings: 0, cluster: 4000, cameras: 5000, ai: 4000, wol: 5000};
 const pageLoaders = {};
 function registerPage(id, loader, interval = 0) { pageLoaders[id] = loader; POLL[id] = interval; }
-let tab = 'overview', authed = false, pollTimer = 0, seq = 0, busyJob = false;
+let tab = 'overview', authed = false, pollTimer = 0, seq = 0, busyJob = false, routed = false;
 function route() {
   setSidebar(false);
-  const [t, ...rest] = location.hash.slice(1).split('/').map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
+  // The first route runs before the module switches are known, so only later ones may drop the pinned menu.
+  if (routed) leaveSoloIfHidden();
+  routed = true;
+  const [hash, ...rest] = location.hash.slice(1).split('/').map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
+  const t = soloTab || hash;
   if (tab === 'camera' && t !== 'camera') { stopListening(); closeLive(); }
   if (tab === 'cameras' && t !== 'cameras') stopWall();
   tab = t in POLL ? t : 'overview';
@@ -2267,6 +2310,18 @@ function route() {
   refresh();
 }
 addEventListener('hashchange', route);
+// Long-press (Android) or right-click a menu item to bookmark that page on its own.
+// iOS long-press never fires contextmenu; the paths stay copyable from the address bar.
+document.addEventListener('contextmenu', e => {
+  const link = e.target.closest?.('.nav a[data-tab]');
+  if (!link || !SOLO_TABS.includes(link.dataset.tab)) return;
+  e.preventDefault();
+  const url = location.origin + '/' + link.dataset.tab;
+  openMenu(link, [
+    {icon: 'external', label: directLinkText().openNewTab, run: () => window.open(url, '_blank', 'noopener,noreferrer')},
+    {icon: 'copy', label: directLinkText().copyLink, run: () => copyText(url, directLinkText().copied)},
+  ]);
+});
 
 async function refresh() {
   clearTimeout(pollTimer);
@@ -3427,7 +3482,7 @@ async function toggleMod(b) {
   let body = {};
   if (on && x.id === 'tailscale') {
     body = await tailscaleDialog(true);
-    if (!body) return;
+    if (!body || !await confirmPublicRoutes(body)) return;
   }
   if (on && x.id === 'tunnel') {
     const r = await ask({
@@ -3499,8 +3554,44 @@ async function setupAppLogin(b) {
 
 // ---- Tailscale -------------------------------------------------------------------------
 const TS_STATE = {Running: 'Connected', NeedsLogin: 'Needs login', NeedsMachineAuth: 'Waiting for approval', Starting: 'Connecting', NoState: 'Starting', Stopped: 'Starting'};
+// Per-app Serve/Funnel routes (issue #120): the settings section and the card's route chips.
+const tailscaleServeCopy = {
+  en: {
+    appRoutes: 'App HTTPS addresses',
+    appRoutesHint: 'Tailnet keeps an app private on your tailnet at https://<host>:<port>; Public publishes it on the internet with Funnel on port 8443 or 10000. Homedroid restores these routes after every restart and update. Public makes the app reachable by anyone on the internet. Only choose it for apps with their own login.',
+    confirmPublicTitle: 'Publish to the internet?', confirmPublicText: 'Anyone on the internet will be able to reach: %1. Only continue if each app has its own login.', confirmPublic: 'Make public', cancel: 'Cancel',
+    optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)',
+    publicChip: 'Public', tailnetChip: 'Tailnet',
+    conflict: 'Two routes share one address: %1. Give each app its own address.',
+  },
+  'pt-BR': {
+    appRoutes: 'Endereços HTTPS dos apps',
+    appRoutesHint: 'Tailnet mantém o app privado na sua tailnet em https://<host>:<porta>; Público publica o app na internet pelo Funnel, na porta 8443 ou 10000. O Homedroid restaura essas rotas após cada reinício e atualização. Público deixa o app acessível a qualquer pessoa na internet. Escolha essa opção apenas para apps com login próprio.',
+    confirmPublicTitle: 'Publicar na internet?', confirmPublicText: 'Qualquer pessoa na internet poderá acessar: %1. Continue apenas se cada app tiver login próprio.', confirmPublic: 'Tornar público', cancel: 'Cancelar',
+    optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)',
+    publicChip: 'Público', tailnetChip: 'Tailnet',
+    conflict: 'Duas rotas usam o mesmo endereço: %1. Dê a cada app um endereço próprio.',
+  },
+  ar: {
+    appRoutes: 'عناوين HTTPS للتطبيقات',
+    appRoutesHint: 'يُبقي Tailnet التطبيق خاصًا داخل شبكتك على https://<host>:<port>؛ و«عام» ينشر التطبيق على الإنترنت عبر Funnel على المنفذ 8443 أو 10000. يعيد Homedroid إنشاء هذه المسارات بعد كل إعادة تشغيل أو تحديث. «عام» يجعل التطبيق متاحًا لأي شخص على الإنترنت. اختره فقط للتطبيقات التي لها تسجيل دخول خاص بها.',
+    confirmPublicTitle: 'النشر على الإنترنت؟', confirmPublicText: 'سيتمكن أي شخص على الإنترنت من الوصول إلى: %1. تابع فقط إذا كان لكل تطبيق تسجيل دخول خاص به.', confirmPublic: 'جعله عامًا', cancel: 'إلغاء',
+    optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)',
+    publicChip: 'عام', tailnetChip: 'Tailnet',
+    conflict: 'مساران يستخدمان العنوان نفسه: %1. امنح كل تطبيق عنوانًا خاصًا به.',
+  },
+};
+/** Asks before any app is newly published on the internet; true when nothing is, or the user agrees. */
+async function confirmPublicRoutes(body) {
+  const before = findMod('tailscale')?.tailscale?.appRoutes || {};
+  const added = Object.entries(body.appRoutes || {}).filter(([id, mode]) => mode === 'funnel' && before[id] !== 'funnel').map(([id]) => findMod(id)?.name || id);
+  if (!added.length) return true;
+  const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
+  return !!await ask({title: copy.confirmPublicTitle, text: copy.confirmPublicText.replace('%1', added.join(', ')), confirm: copy.confirmPublic, cancel: copy.cancel, danger: true, locale});
+}
 function tailscaleInfo(t) {
   const st = t?.status || {}, parts = [];
+  const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
   if (st.state === 'NeedsLogin') {
     parts.push(st.authUrl
       ? `<div class="notice info">${icon('key')}<span>Log in to add this phone to your tailnet.</span><a class="btn primary sm" href="${esc(st.authUrl)}" target="_blank" rel="noopener">Log in to Tailscale</a></div>`
@@ -3514,14 +3605,26 @@ function tailscaleInfo(t) {
     if (st.dnsName) chips.push(`<span class="chip mono" title="MagicDNS name">${esc(st.dnsName)}</span>`);
     chips.push(`<span class="chip">${st.peersOnline} of ${st.peers} device${st.peers === 1 ? '' : 's'} online</span>`);
     if (st.serveUrl) chips.push(`<a class="chip" href="${esc(st.serveUrl)}" target="_blank" rel="noopener">${icon('external')}${t.serve === 'funnel' ? 'Public' : 'Tailnet'} HTTPS</a>`);
+    // One chip per saved app route, linking straight at the app's own https address.
+    if (st.dnsName) (st.routes || []).forEach(r => chips.push(`<a class="chip" href="https://${esc(st.dnsName)}:${r.listen}" target="_blank" rel="noopener" title="https://${esc(st.dnsName)}:${r.listen}">${icon('external')}${esc((findMod(r.app) || {}).name || r.app)} ${esc(r.mode === 'funnel' ? copy.publicChip : copy.tailnetChip)}</a>`));
     if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
+  if ((st.serveWarnings || []).length) parts.push(`<div class="notice" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc(copy.conflict.replace('%1', st.serveWarnings.join('; ')))}</span></div>`);
   return `<div class="chips">${chips.join('')}</div>${parts.join('')}`;
 }
 /** The settings form; resolves the body to send, or null if cancelled. */
 function tailscaleDialog(turnOn) {
   const t = findMod('tailscale').tailscale, dlg = $('#modal'), form = $('#modalForm');
+  // Every installed app with a port of its own can get an https address (issue #120).
+  const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
+  const routeApps = (modules?.apps || []).filter(a => a.installed && a.port);
+  const routeMode = a => (t.appRoutes || {})[a.id] || 'off';
+  const routeRow = a => {
+    const mode = routeMode(a), opt = (value, label) => `<option value="${value}"${mode === value ? ' selected' : ''}>${esc(label)}</option>`;
+    return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--text-sm)"><span>${esc(a.name)}</span>
+      <select name="route_${esc(a.id)}">${opt('off', copy.optOff)}${opt('tailnet', copy.optTailnet)}${opt('funnel', copy.optFunnel)}</select></label>`;
+  };
   form.innerHTML = `
     <div class="dlg-head"><h3 id="modalTitle">${turnOn ? 'Turn on Tailscale' : 'Tailscale settings'}</h3><button type="button" class="btn ghost sm" data-act="guide" data-id="tailscale">${icon('book')}Setup guide</button></div>
     <div class="dlg-body">
@@ -3534,6 +3637,11 @@ function tailscaleDialog(turnOn) {
         <option value="tailnet">Tailnet only (Tailscale Serve)</option>
         <option value="funnel">Public internet (Tailscale Funnel)</option></select>
         <span class="hint" style="font-weight:400">Gives the dashboard an https://…ts.net address. Funnel makes it reachable by anyone who knows the address; the password still protects it.</span></label>
+      ${routeApps.length ? `<div lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''} style="display:flex;flex-direction:column;gap:8px">
+        <span style="font-size:var(--text-sm);font-weight:550;color:var(--text-2)">${esc(copy.appRoutes)}</span>
+        <span class="hint">${esc(copy.appRoutesHint)}</span>
+        ${routeApps.map(routeRow).join('')}
+      </div>` : ''}
       <label class="check"><input type="checkbox" name="exitNode"><span>Offer this phone as an exit node<br><span class="hint">Your other devices can send their internet traffic through the phone. Approve it in the admin console.</span></span></label>
       <label class="field">Subnet routes (optional)<input name="routes" placeholder="192.168.1.0/24" spellcheck="false" autocomplete="off">
         <span class="hint" style="font-weight:400">Lets tailnet devices reach other machines on the phone's network. Comma-separated; approve them in the admin console.</span></label>
@@ -3554,6 +3662,8 @@ function tailscaleDialog(turnOn) {
     dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
       hostname: f.hostname.value.trim(), authKey: f.authKey.value.trim(), clearAuthKey: !!f.clearAuthKey?.checked,
       serve: f.serve.value, exitNode: f.exitNode.checked, routes: f.routes.value, tags: f.tags.value, proxy: f.proxy.checked,
+      // "off" is sent too, so turning a route off is saved like turning one on.
+      appRoutes: Object.fromEntries(routeApps.map(a => [a.id, f[`route_${a.id}`]?.value || 'off'])),
     });
     dlg.returnValue = '';
     dlg.showModal();
@@ -3562,7 +3672,7 @@ function tailscaleDialog(turnOn) {
 }
 async function tsSettings() {
   const body = await tailscaleDialog(false);
-  if (body) run(api('tailscale', {method: 'POST', body}), 'Applying Tailscale settings');
+  if (body && await confirmPublicRoutes(body)) run(api('tailscale', {method: 'POST', body}), 'Applying Tailscale settings');
 }
 
 // ---- Setup guides ----------------------------------------------------------------------
@@ -3632,7 +3742,8 @@ const GUIDES = {
       <p>Tailscale logs devices out after 180 days by default. In ${ext('https://login.tailscale.com/admin/machines', 'Machines')}, open the phone's <b>…</b> menu and choose <b>Disable key expiry</b> so it stays connected.</p>`},
     {title: 'Optional extras', html: () => `
       <ul><li><b>HTTPS dashboard:</b> choose <i>Tailnet only</i> under Settings for an <span class="mono">https://homedroid.&lt;tailnet&gt;.ts.net</span> address. Turn on <b>MagicDNS</b> and <b>HTTPS Certificates</b> on the ${ext('https://login.tailscale.com/admin/dns', 'DNS page')} first.</li>
-      <li><b>Funnel</b> makes that address public. The tailnet policy must allow Funnel; if it doesn't, the card shows the link to turn it on.</li>
+      <li><b>App HTTPS addresses:</b> the same Settings dialog lists every installed app. Set one to <i>Tailnet</i> for a private <span class="mono">https://homedroid.&lt;tailnet&gt;.ts.net:&lt;port&gt;</span> address, or to <i>Public</i> to publish it with Funnel. Homedroid re-applies these routes after every restart and update.</li>
+      <li><b>Funnel</b> makes an address public. The tailnet policy must allow Funnel; if it doesn't, the card shows the link to turn it on.</li>
       <li><b>Exit node</b> and <b>subnet routes</b> need approving under the phone's <b>Edit route settings</b> in Machines.</li>
       <li><b>Local proxy</b> lets programs on the phone (in Alpine, for example) reach your other devices through <span class="mono">127.0.0.1:1055</span>.</li></ul>`},
     {title: 'Why not ZeroTier?', html: () => `
@@ -3681,9 +3792,9 @@ const GUIDES = {
       <p>Keep Vaultwarden off the public internet while still giving all your Tailscale devices a valid HTTPS certificate:</p>
       <ol><li>Turn on the <b>Tailscale</b> module and sign in.</li>
       <li>In the ${ext('https://login.tailscale.com/admin/dns', 'Tailscale admin console, DNS')}, enable both <b>MagicDNS</b> and <b>HTTPS Certificates</b>.</li>
-      <li>Over SSH or terminal, expose loopback port 8000 over HTTPS:<pre class="mono">tailscale serve --bg --https=8443 http://127.0.0.1:8000</pre></li></ol>
-      <p>Your vault is now at <span class="mono">https://${esc(tsDns() || 'homedroid.<tailnet>.ts.net')}:8443</span> for devices on your tailnet.</p>
-      <p class="hint">When Tailscale's <i>HTTPS address for this dashboard</i> is <b>Off</b> or <b>Tailnet</b>, Homedroid runs <span class="mono">serve reset</span> / <span class="mono">funnel reset</span> on server restarts or app installs and restores only the dashboard route, clearing port <span class="mono">8443</span>. After a restart, re-run <span class="mono">tailscale serve --bg --https=8443 http://127.0.0.1:8000</span> (do not run a reset command), or use Cloudflare Tunnel for persistent HTTPS.</p>`},
+      <li>On the <b>Tailscale</b> card open <b>Settings</b>, find <b>App HTTPS addresses</b> and set <b>Vaultwarden</b> to <b>Tailnet</b> (or <b>Public</b> to publish it on the internet with Funnel), then click <b>Save</b>. No command to type.</li></ol>
+      <p>Your vault is now at <span class="mono">https://${esc(tsDns() || 'homedroid.<tailnet>.ts.net')}:8000</span> for devices on your tailnet.</p>
+      <p class="hint">Homedroid saves that route and re-applies it after every restart, update and settings change, so there is nothing to re-run. Tailnet keeps the app private to your tailnet; Public publishes it on port <span class="mono">8443</span> or <span class="mono">10000</span>. Cloudflare Tunnel (Option A) stays the way to reach the vault at your own domain.</p>`},
     {title: 'Create your account and lock down signups', html: () => `
       <ol><li>Open your private (or Access-protected) <span class="mono">https://...</span> Vaultwarden URL and click <b>Create account</b> with a strong master password.</li>
       <li>Connect over <b>SSH</b> (<span class="mono">ssh -p ${sshPort()} ${esc(lanIp())}</span>, then <span class="mono">alpine</span>), <b>ADB</b>, or an <b>HTTPS dashboard</b> — avoid the default <span class="mono">http://</span> web terminal, because <span class="mono">ws://</span> sends terminal output over the LAN unencrypted — and read your initial admin token:<pre class="mono">cat /var/lib/vaultwarden/.admin-token</pre></li>
@@ -3693,7 +3804,7 @@ const GUIDES = {
       <p>Official Bitwarden clients work straight against your phone:</p>
       <ol><li>Install the Bitwarden app on Android/iOS, desktop, or browser extension.</li>
       <li>On the login screen, open <b>Logging in on</b> (Server URL) and choose <b>Self-hosted</b>.</li>
-      <li>Enter your Vaultwarden URL (for example <span class="mono">https://vault.example.com</span> or <span class="mono">https://${esc(tsDns() || 'homedroid.<tailnet>.ts.net')}:8443</span>) and save.</li>
+      <li>Enter your Vaultwarden URL (for example <span class="mono">https://vault.example.com</span> or <span class="mono">https://${esc(tsDns() || 'homedroid.<tailnet>.ts.net')}:8000</span>) and save.</li>
       <li>Sign in with your email and master password, then turn on Autofill and biometrics/PIN unlock in the Bitwarden app.</li></ol>`},
     {title: 'Backups and good to know', html: () => `
       <ul><li>All vault data lives in <span class="mono">/var/lib/vaultwarden</span> inside Alpine (<span class="mono">db.sqlite3</span>, <span class="mono">rsa_key.pem</span>, <span class="mono">attachments</span>, <span class="mono">config.json</span>). Use <b>Tools → Export vault</b> (password-protected JSON) regularly and keep a copy off the phone.</li>
