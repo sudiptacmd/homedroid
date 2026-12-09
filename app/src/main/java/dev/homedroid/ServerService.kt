@@ -482,10 +482,7 @@ class ServerService : Service() {
             }
         }
         val snapshot = backup
-        if (updateError == null && snapshot != null && restartAndVerify(app)) {
-            AutoUpdate.prune(this, app)
-            return null
-        }
+        if (updateError == null && snapshot != null && restartAndVerify(app)) return null
         Jobs.line("${app.name} did not start" + if (updateError != null) " ($updateError)" else "")
         var restoreError: String? = null
         if (snapshot != null) {

@@ -58,6 +58,8 @@ object AutoUpdate {
                 bytes = written,
             ).toString()
         )
+        // Keep the folder bounded even when updates keep failing.
+        prune(ctx, app)
         return dir
     }
 
