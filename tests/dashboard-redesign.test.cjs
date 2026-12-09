@@ -552,8 +552,9 @@ const soloSlice = script.slice(soloStart, soloEnd);
 // The nav's own data-tab values in page order; comments inside the nav list a spare slot.
 const NAV_TABS = [...html.slice(html.indexOf('<nav class="nav"'), html.indexOf('</nav>'))
   .replace(/<!--[^]*?-->/g, '').matchAll(/data-tab="([a-z-]+)"/g)].map(m => m[1]);
-function soloContext({pathname = '/', hash = ''} = {}) {
+function soloContext({pathname = '/', hash = '', hidden = [], language = 'en'} = {}) {
   const links = NAV_TABS.map(id => ({dataset: {tab: id}, getAttribute: () => '#' + id,
+    classList: {contains: name => name === 'hidden' && hidden.includes(id)},
     setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; }}));
   const views = NAV_TABS.map(id => {
     const view = {dataset: {view: id}};
@@ -574,9 +575,10 @@ function soloContext({pathname = '/', hash = ''} = {}) {
     openMenu: (anchor, items) => menus.push({anchor, items}),
     copyText: (text, what) => copied.push({text, what}),
     window: {open: (...args) => opened.push(args)},
+    moduleConnectionLocale: () => language,
   };
   vm.runInContext(`${soloSlice}\nthis.solo = {soloTab, route, tabForPath, tab: () => tab};`, vm.createContext(context));
-  return {...context.solo, dataset: docEl.dataset, menus, copied, opened, prevented, views, location: context.location,
+  return {...context.solo, hide: id => hidden.push(id), dataset: docEl.dataset, menus, copied, opened, prevented, views, location: context.location,
     refreshes: () => refreshes, link: id => links.find(a => a.dataset.tab === id),
     contextmenu(e) { listeners.contextmenu(e); },
   };
@@ -627,6 +629,36 @@ test('right-click or long-press on a menu item copies its direct link', () => {
   press(t.link('mcp'));
   assert.equal(t.prevented.length, 1);
   assert.equal(t.menus.length, 1);
+});
+
+test('a hidden menu drops direct-link mode so the dashboard is not left empty', () => {
+  const t = soloContext({pathname: '/wol', hidden: ['wol']});
+  assert.equal(t.dataset.solo, 'wol');
+  t.route(); // first route: the module switches are not loaded yet
+  assert.equal(t.dataset.solo, 'wol');
+  t.location.hash = '#modules';
+  t.route();
+  assert.equal(t.dataset.solo, undefined);
+  assert.equal(t.tab(), 'modules', 'the redirect hash now wins');
+  const shown = soloContext({pathname: '/camera'});
+  shown.route(); shown.route();
+  assert.equal(shown.dataset.solo, 'camera');
+});
+test('direct-link paths tolerate percent-encoding', () => {
+  assert.equal(soloContext({pathname: '/%61i'}).soloTab, 'ai');
+  assert.equal(soloContext({pathname: '/files%2Fx'}).soloTab, null);
+  assert.equal(soloContext({pathname: '/%E0%A4%A'}).soloTab, null, 'a malformed escape must not throw');
+});
+test('direct-link copy has the same keys in English, Portuguese and Arabic, and the menu uses it', () => {
+  const catalogue = vm.runInContext(`${soloSlice.slice(soloSlice.indexOf('const directLinkCopy'), soloSlice.indexOf('const directLinkText'))}\ndirectLinkCopy`, vm.createContext({}));
+  const keys = Object.keys(catalogue.en).sort();
+  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'en', 'pt-BR']);
+  for (const lang of ['pt-BR', 'ar']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
+  const t = soloContext({pathname: '/', language: 'pt-BR'});
+  t.contextmenu({target: {closest: () => t.link('ai')}, preventDefault() {}});
+  assert.deepEqual([...t.menus[0].items].map(i => i.label), ['Abrir em nova guia', 'Copiar link direto']);
+  t.menus[0].items[1].run();
+  assert.equal(t.copied[0].what, 'Link direto copiado');
 });
 
 test('the dashboard nav, its direct links and DirectLinksCore.kt list the same menus', () => {
