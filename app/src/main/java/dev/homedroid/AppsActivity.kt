@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Build
@@ -7,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.text.InputFilter
 import android.view.Gravity
 import android.view.View
@@ -36,6 +38,15 @@ class AppsActivity : MobileActivity() {
     private lateinit var emptyInstalled: View
     private var errorSeen: String? = null
 
+    // Asked once: the phone's RAM can't change while the app runs.
+    private var lowRam: Boolean? = null
+
+    // Where a .jar the system picker returns belongs; cleared as soon as it is delivered.
+    private var pluginPick: ((Uri) -> Unit)? = null
+
+    /** Keeps a one-line field one line, whatever the keyboard sends. */
+    private val noNewlines = InputFilter { source, _, _, _, _, _ -> source.replace(Regex("[\\r\\n]+"), " ") }
+
     private val ui = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() { refresh(); ui.postDelayed(this, 1000) }
@@ -44,6 +55,12 @@ class AppsActivity : MobileActivity() {
     companion object {
         private const val CLEAR_TEXT =
             "Its settings, accounts and database are deleted and it starts like a fresh install."
+        private const val SHA1_LENGTH = 40
+        private const val PICK_PLUGIN_JAR = 76
+
+        /** What the plugin picker accepts: a jar, a provider that calls it octet-stream, or anything. */
+        private val PLUGIN_MIME_TYPES =
+            arrayOf("application/java-archive", "application/octet-stream", "*/*")
         private val ERROR = Regex("error|exception|fatal|failed|insufficient|denied", RegexOption.IGNORE_CASE)
     }
 
@@ -553,6 +570,8 @@ class AppsActivity : MobileActivity() {
             setDisabled(app, !on)
         }
         g.item(run.view)
+        // Built inside the Minecraft branch, attached once the simple rows are in place.
+        var advanced: LinearLayout? = null
         if (app.id == "minecraft") {
             val storageDir = cfg.storageDir(app)
             val paper = MinecraftCore.state(alpine.root, storageDir)
@@ -571,6 +590,7 @@ class AppsActivity : MobileActivity() {
                     }
                 }.view)
             }
+            // The two decisions a first run makes stay at the top of the sheet, in the order it makes them.
             g.item(design.listRow(Icon.Server, getString(R.string.minecraft_settings_row),
                 getString(R.string.minecraft_settings_row_supporting)) {
                 s.close()
@@ -583,6 +603,43 @@ class AppsActivity : MobileActivity() {
                 s.close()
                 pickMinecraftVersion(paper)
             }.also { it.setEnabled(!busy) }.view)
+
+            // Everything else hides behind one Advanced row, attached below the location row so the
+            // simple rows keep the top of the sheet.
+            val packName = MinecraftCore.resourcePackName(paper.resourcePack)
+            val packSub = if (packName.isEmpty()) {
+                getString(R.string.minecraft_pack_none)
+            } else {
+                getString(R.string.minecraft_pack_active, packName)
+            }
+            val advBody = design.group().apply { visibility = View.GONE }
+            advBody.item(design.listRow(Icon.Cpu, getString(R.string.minecraft_performance_row),
+                getString(R.string.minecraft_performance_row_supporting)) {
+                s.close()
+                minecraftPerformance(storageDir)
+            }.view)
+            advBody.item(design.listRow(Icon.Layers, getString(R.string.minecraft_pack_row), packSub) {
+                s.close()
+                minecraftResourcePack(storageDir)
+            }.view)
+            advBody.item(design.listRow(Icon.Plug, getString(R.string.minecraft_plugins_row),
+                getString(R.string.minecraft_plugins_row_supporting)) {
+                s.close()
+                minecraftPlugins(app, storageDir)
+            }.view)
+            var advChevron: View? = null
+            fun toggleAdvanced() {
+                val open = advBody.visibility == View.GONE
+                advBody.visibility = if (open) View.VISIBLE else View.GONE
+                advChevron?.rotation = if (open) 90f else if (design.rtl) 180f else 0f
+            }
+            val advRow = design.listRow(Icon.Tune, getString(R.string.minecraft_advanced_row),
+                getString(R.string.minecraft_advanced_row_supporting)) { toggleAdvanced() }
+            advChevron = advRow.end.getChildAt(advRow.end.childCount - 1)
+            val advGroup = design.group()
+            advGroup.item(advRow.view)
+            advGroup.addView(advBody, design.lp())
+            advanced = advGroup
         } else {
             val upd = AppUpdates.statusFor(this, apps, alpine, app)
             val (updTitle, updSub, updEnabled) = when (upd?.status) {
@@ -610,6 +667,7 @@ class AppsActivity : MobileActivity() {
         if (app.storagePath != null) g.item(design.listRow(Icon.Folder, "${storageLabel(app)} location", cfg.storageDir(app) ?: "Inside the app") {
             s.close(); chooseStorage(app)
         }.view)
+        advanced?.let { s.body.addView(it, design.lp()) }
         val danger = design.group(s.body)
         (danger.layoutParams as? LinearLayout.LayoutParams)?.topMargin = design.dp(Space.MD)
         danger.item(design.listRow(Icon.Trash, "Clear data", "Start over like a fresh install", Trailing.None) { s.close(); confirmClear(app) }.also { it.setEnabled(!busy) }.view)
@@ -778,6 +836,500 @@ class AppsActivity : MobileActivity() {
             true
         }
         sheet.show()
+    }
+
+    /** Total RAM as Android reports it, so the load estimate knows what kind of phone this is. */
+    private fun lowRamPhone(): Boolean {
+        lowRam?.let { return it }
+        val memory = ActivityManager.MemoryInfo()
+        getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        val low = MinecraftCore.isLowRamPhone(memory.totalMem / (1024L * 1024L))
+        lowRam = low
+        return low
+    }
+
+    private fun profileLabel(profile: String) = when (profile) {
+        MinecraftCore.PROFILE_LOW_RAM -> getString(R.string.minecraft_perf_profile_low_ram)
+        MinecraftCore.PROFILE_BALANCED -> getString(R.string.minecraft_perf_profile_balanced)
+        else -> getString(R.string.minecraft_perf_profile_custom)
+    }
+
+    private fun entityLabel(density: String) = when (density) {
+        MinecraftCore.ENTITY_DENSITY_MINIMAL -> getString(R.string.minecraft_perf_entity_minimal)
+        MinecraftCore.ENTITY_DENSITY_REDUCED -> getString(R.string.minecraft_perf_entity_reduced)
+        else -> getString(R.string.minecraft_perf_entity_default)
+    }
+
+    private fun compressionLabel(threshold: Int) = if (threshold == MinecraftCore.NET_COMPRESSION_UNSET) {
+        getString(R.string.minecraft_perf_compression_off)
+    } else threshold.toString()
+
+    private fun cpuLabel(tier: String) = when (tier) {
+        "high" -> getString(R.string.minecraft_perf_cpu_high)
+        "medium" -> getString(R.string.minecraft_perf_cpu_medium)
+        else -> getString(R.string.minecraft_perf_cpu_low)
+    }
+
+    private fun tipLabel(tip: String) = when (tip) {
+        "memory" -> R.string.minecraft_perf_tip_memory
+        "nether" -> R.string.minecraft_perf_tip_nether
+        else -> R.string.minecraft_perf_tip_view_distance
+    }
+
+    /** The live load meter: RAM and CPU bars, plus the tips that apply to this phone. */
+    private inner class LoadMeter {
+        val view = design.card(padding = Space.MD)
+        private val ram = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant)
+        private val ramBar = LinearProgress(this@AppsActivity, p.secondaryContainer, p.primary)
+        private val cpu = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant)
+        private val cpuBar = LinearProgress(this@AppsActivity, p.secondaryContainer, p.primary)
+        private val tips = listOf("memory", "nether", "viewDistance").map { id ->
+            id to design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { visibility = View.GONE }
+        }
+
+        init {
+            view.addView(design.text(getString(R.string.minecraft_perf_load), TypeStyle.TitleSmall))
+            view.addView(ram, design.lp(top = Space.SM))
+            view.addView(ramBar, design.lp(top = Space.XS))
+            view.addView(cpu, design.lp(top = Space.SM))
+            view.addView(cpuBar, design.lp(top = Space.XS))
+            for ((_, tip) in tips) view.addView(tip, design.lp(top = Space.SM))
+        }
+
+        fun show(state: MinecraftCore.State, lowRam: Boolean) {
+            val load = MinecraftCore.estimateLoad(state, lowRam)
+            ram.setTextIfChanged(getString(R.string.minecraft_perf_load_ram, load.estimatedMb))
+            ramBar.fraction = load.estimatedMb / (MinecraftCore.MEMORY_MAX_MB + 512).toFloat()
+            cpu.setTextIfChanged(getString(R.string.minecraft_perf_load_cpu, cpuLabel(load.cpuTier)))
+            cpuBar.fraction = when (load.cpuTier) {
+                "high" -> 0.9f
+                "medium" -> 0.55f
+                else -> 0.25f
+            }
+            for ((id, tip) in tips) {
+                val on = id in load.tips
+                tip.setVisibleIfChanged(on)
+                if (on) tip.setTextIfChanged(getString(tipLabel(id)))
+            }
+        }
+    }
+
+    /**
+     * Performance presets and the knobs behind them, with the load estimate updating as they
+     * change. Each control writes only its own setting, so a manual change only makes the profile
+     * "Custom" and never overwrites the other values.
+     */
+    private fun minecraftPerformance(storageDir: String?) {
+        var paper = MinecraftCore.state(alpine.root, storageDir)
+        val lowRam = lowRamPhone()
+        val sheet = design.sheet(getString(R.string.minecraft_perf_title))
+        val meter = LoadMeter()
+        sheet.body.addView(meter.view)
+        lateinit var profileRow: MobileUi.ListRow
+        lateinit var viewDistanceRow: MobileUi.ListRow
+        lateinit var simulationRow: MobileUi.ListRow
+        lateinit var compressionRow: MobileUi.ListRow
+        lateinit var entityRow: MobileUi.ListRow
+        lateinit var netherRow: MobileUi.SwitchRow
+        lateinit var gcRow: MobileUi.SwitchRow
+
+        fun draw() {
+            meter.show(paper, lowRam)
+            profileRow.setSupporting("${profileLabel(paper.performanceProfile)} · ${getString(R.string.minecraft_perf_profile_supporting)}")
+            viewDistanceRow.setValue(getString(R.string.minecraft_perf_view_distance_value, paper.viewDistance))
+            simulationRow.setValue(getString(R.string.minecraft_perf_view_distance_value, paper.simulationDistance))
+            compressionRow.setValue(compressionLabel(paper.networkCompressionThreshold))
+            entityRow.setValue(entityLabel(paper.entityDensity))
+            netherRow.set(paper.allowNether, animate = false)
+            gcRow.set(paper.gcProfile == MinecraftCore.GC_PROFILE_LOW_RAM_G1GC, animate = false)
+        }
+
+        // Settings apply on the next start: baking a restart into every tap would interrupt players.
+        fun save(change: () -> MinecraftCore.State): Boolean {
+            val ok = try {
+                paper = change()
+                true
+            } catch (e: IllegalArgumentException) {
+                sheet.snackbar(e.message ?: getString(R.string.minecraft_settings_invalid))
+                false
+            }
+            draw()
+            return ok
+        }
+
+        val profiles = listOf(
+            MinecraftCore.PROFILE_LOW_RAM,
+            MinecraftCore.PROFILE_BALANCED,
+            MinecraftCore.PROFILE_CUSTOM,
+        )
+        val group = design.group(sheet.body)
+        profileRow = design.listRow(
+            Icon.Tune,
+            getString(R.string.minecraft_perf_profile),
+            getString(R.string.minecraft_perf_profile_supporting),
+            value = null,
+        ) {
+            design.choose(
+                getString(R.string.minecraft_perf_profile),
+                listOf(
+                    getString(R.string.minecraft_perf_profile_low_ram) to getString(R.string.minecraft_perf_profile_low_ram_supporting),
+                    getString(R.string.minecraft_perf_profile_balanced) to getString(R.string.minecraft_perf_profile_balanced_supporting),
+                    getString(R.string.minecraft_perf_profile_custom) to getString(R.string.minecraft_perf_profile_custom_supporting),
+                ),
+                profiles.indexOf(paper.performanceProfile).coerceAtLeast(0),
+            ) { i ->
+                val chosen = profiles[i]
+                if (chosen == MinecraftCore.PROFILE_CUSTOM) {
+                    sheet.snackbar(getString(R.string.minecraft_perf_profile_custom_supporting))
+                    return@choose
+                }
+                if (save { MinecraftCore.apply(alpine.root, storageDir, performanceProfile = chosen) }) {
+                    sheet.snackbar(getString(R.string.minecraft_perf_profile_applied, profileLabel(chosen)))
+                }
+            }
+        }
+        group.item(profileRow.view)
+
+        val viewSteps = (MinecraftCore.VIEW_DISTANCE_MIN..MinecraftCore.VIEW_DISTANCE_MAX).toList()
+        viewDistanceRow = design.listRow(
+            Icon.Globe,
+            getString(R.string.minecraft_perf_view_distance),
+            getString(R.string.minecraft_perf_view_distance_supporting),
+            value = getString(R.string.minecraft_perf_view_distance_value, paper.viewDistance),
+        ) {
+            design.choose(
+                getString(R.string.minecraft_perf_view_distance),
+                viewSteps.map { getString(R.string.minecraft_perf_view_distance_value, it) to null },
+                viewSteps.indexOf(paper.viewDistance).coerceAtLeast(0),
+            ) { i -> save { MinecraftCore.apply(alpine.root, storageDir, viewDistance = viewSteps[i]) } }
+        }
+        group.item(viewDistanceRow.view)
+
+        val simSteps = (MinecraftCore.SIMULATION_DISTANCE_MIN..MinecraftCore.SIMULATION_DISTANCE_MAX).toList()
+        simulationRow = design.listRow(
+            Icon.Cpu,
+            getString(R.string.minecraft_perf_simulation_distance),
+            getString(R.string.minecraft_perf_simulation_distance_supporting),
+            value = getString(R.string.minecraft_perf_view_distance_value, paper.simulationDistance),
+        ) {
+            design.choose(
+                getString(R.string.minecraft_perf_simulation_distance),
+                simSteps.map { getString(R.string.minecraft_perf_view_distance_value, it) to null },
+                simSteps.indexOf(paper.simulationDistance).coerceAtLeast(0),
+            ) { i -> save { MinecraftCore.apply(alpine.root, storageDir, simulationDistance = simSteps[i]) } }
+        }
+        group.item(simulationRow.view)
+
+        netherRow = design.switchRow(
+            Icon.Layers,
+            getString(R.string.minecraft_perf_allow_nether),
+            getString(R.string.minecraft_perf_allow_nether_supporting),
+            paper.allowNether,
+        ) { on -> save { MinecraftCore.apply(alpine.root, storageDir, allowNether = on) } }
+        group.item(netherRow.view)
+
+        val compressionSteps = listOf(MinecraftCore.NET_COMPRESSION_UNSET, 64, 128, 256, 512, 1024)
+        compressionRow = design.listRow(
+            Icon.Network,
+            getString(R.string.minecraft_perf_compression),
+            getString(R.string.minecraft_perf_compression_supporting),
+            value = compressionLabel(paper.networkCompressionThreshold),
+        ) {
+            design.choose(
+                getString(R.string.minecraft_perf_compression),
+                compressionSteps.map { compressionLabel(it) to null },
+                compressionSteps.indexOfFirst { it >= paper.networkCompressionThreshold }.coerceAtLeast(0),
+            ) { i ->
+                save { MinecraftCore.apply(alpine.root, storageDir, networkCompressionThreshold = compressionSteps[i]) }
+            }
+        }
+        group.item(compressionRow.view)
+
+        gcRow = design.switchRow(
+            Icon.Bolt,
+            getString(R.string.minecraft_perf_gc),
+            getString(R.string.minecraft_perf_gc_supporting),
+            paper.gcProfile == MinecraftCore.GC_PROFILE_LOW_RAM_G1GC,
+        ) { on ->
+            save {
+                MinecraftCore.apply(
+                    alpine.root,
+                    storageDir,
+                    gcProfile = if (on) MinecraftCore.GC_PROFILE_LOW_RAM_G1GC else MinecraftCore.GC_PROFILE_DEFAULT,
+                )
+            }
+        }
+        group.item(gcRow.view)
+
+        val densities = listOf(
+            MinecraftCore.ENTITY_DENSITY_MINIMAL,
+            MinecraftCore.ENTITY_DENSITY_REDUCED,
+            MinecraftCore.ENTITY_DENSITY_DEFAULT,
+        )
+        entityRow = design.listRow(
+            Icon.Nodes,
+            getString(R.string.minecraft_perf_entity),
+            getString(R.string.minecraft_perf_entity_supporting),
+            value = entityLabel(paper.entityDensity),
+        ) {
+            design.choose(
+                getString(R.string.minecraft_perf_entity),
+                densities.map { entityLabel(it) to null },
+                densities.indexOf(paper.entityDensity).coerceAtLeast(0),
+            ) { i -> save { MinecraftCore.apply(alpine.root, storageDir, entityDensity = densities[i]) } }
+        }
+        group.item(entityRow.view)
+
+        draw()
+        sheet.done()
+        sheet.show()
+    }
+
+    /** The pack the server hands to joining players; an untouched field keeps its value. */
+    private fun minecraftResourcePack(storageDir: String?) {
+        val paper = MinecraftCore.state(alpine.root, storageDir)
+        val sheet = design.sheet(getString(R.string.minecraft_pack_title))
+        // What players download right now, so a configured pack is obvious before anything is edited.
+        val packName = MinecraftCore.resourcePackName(paper.resourcePack)
+        if (packName.isEmpty()) {
+            sheet.body.addView(
+                design.text(getString(R.string.minecraft_pack_none), TypeStyle.BodySmall, p.onSurfaceVariant),
+                design.lp(bottom = Space.MD),
+            )
+        } else {
+            sheet.body.addView(
+                design.pill(getString(R.string.minecraft_pack_active, packName), Tone.Success).view,
+                design.lp(-2, -2, bottom = Space.MD),
+            )
+        }
+        val url = design.field(
+            sheet.body,
+            getString(R.string.minecraft_pack_url),
+            paper.resourcePack.orEmpty(),
+            supporting = getString(R.string.minecraft_pack_url_supporting),
+        )
+        url.edit.filters = arrayOf(InputFilter.LengthFilter(MinecraftCore.RESOURCE_PACK_URL_MAX))
+        val sha1 = design.field(
+            sheet.body,
+            getString(R.string.minecraft_pack_sha1),
+            paper.resourcePackSha1.orEmpty(),
+            supporting = getString(R.string.minecraft_pack_sha1_supporting),
+        )
+        sha1.edit.filters = arrayOf(InputFilter.LengthFilter(SHA1_LENGTH))
+        val require = design.switchRow(
+            Icon.Lock,
+            getString(R.string.minecraft_pack_require),
+            getString(R.string.minecraft_pack_require_supporting),
+            paper.requireResourcePack,
+        ) {}
+        sheet.body.addView(require.view)
+        val prompt = design.field(
+            sheet.body,
+            getString(R.string.minecraft_pack_prompt),
+            paper.resourcePackPrompt.orEmpty(),
+            supporting = getString(R.string.minecraft_pack_prompt_supporting),
+        )
+        prompt.edit.filters = arrayOf(InputFilter.LengthFilter(MinecraftCore.RESOURCE_PACK_PROMPT_MAX), noNewlines)
+        // One tap drops the link, the checksum, the prompt and the requirement together.
+        if (packName.isNotEmpty()) {
+            val remove = design.listRow(
+                Icon.Trash,
+                getString(R.string.minecraft_pack_remove),
+                packName,
+                Trailing.None,
+            ) {
+                try {
+                    MinecraftCore.apply(alpine.root, storageDir, resourcePack = "", requireResourcePack = false)
+                } catch (e: IllegalArgumentException) {
+                    sheet.snackbar(e.message ?: getString(R.string.minecraft_settings_invalid))
+                    return@listRow
+                }
+                sheet.close()
+                design.snackbar(getString(R.string.minecraft_pack_removed))
+                refresh()
+            }
+            remove.title.setTextColor(p.error)
+            sheet.body.addView(remove.view, design.lp(top = Space.MD))
+        }
+        sheet.actions(getString(R.string.minecraft_settings_save)) {
+            val link = url.value.trim().takeIf { it != paper.resourcePack.orEmpty() }
+            val checksum = sha1.value.trim().takeIf { it != paper.resourcePackSha1.orEmpty() }
+            val required = require.checked.takeIf { it != paper.requireResourcePack }
+            val message = prompt.value.replace(Regex("[\\r\\n]+"), " ").trim().takeIf { it != paper.resourcePackPrompt.orEmpty() }
+            if (link == null && checksum == null && required == null && message == null) {
+                sheet.close()
+                design.snackbar(getString(R.string.minecraft_settings_unchanged))
+                return@actions true
+            }
+            try {
+                MinecraftCore.apply(
+                    alpine.root,
+                    storageDir,
+                    resourcePack = link,
+                    resourcePackSha1 = checksum,
+                    requireResourcePack = required,
+                    resourcePackPrompt = message,
+                )
+            } catch (e: IllegalArgumentException) {
+                sheet.snackbar(e.message ?: getString(R.string.minecraft_settings_invalid))
+                return@actions false
+            }
+            design.snackbar(getString(R.string.minecraft_pack_saved))
+            refresh()
+            true
+        }
+        sheet.show()
+    }
+
+    /**
+     * The .jar plugins in the module's plugins folder, with a quick add and a remove on every row.
+     * A toggle is the same rename a user would do by hand.
+     */
+    private fun minecraftPlugins(app: AppDef, storageDir: String?) {
+        val sheet = design.sheet(getString(R.string.minecraft_plugins_title))
+        sheet.body.addView(
+            design.text(getString(R.string.minecraft_plugins_note), TypeStyle.BodyMedium, p.onSurfaceVariant),
+            design.lp(bottom = Space.MD),
+        )
+        val list = design.column()
+        sheet.body.addView(list)
+        val empty = design.text(getString(R.string.minecraft_plugins_empty), TypeStyle.BodyMedium, p.onSurfaceVariant)
+        sheet.body.addView(empty, design.lp(top = Space.SM))
+
+        fun draw() {
+            list.removeAllViews()
+            val plugins = MinecraftCore.listPlugins(alpine.root, storageDir)
+            empty.setVisibleIfChanged(plugins.isEmpty())
+            for (plugin in plugins) {
+                val action = getString(if (plugin.enabled) R.string.minecraft_plugin_disable else R.string.minecraft_plugin_enable)
+                val row = design.listRow(
+                    Icon.Plug,
+                    plugin.name,
+                    getString(R.string.minecraft_plugin_size, action, plugin.sizeBytes / 1024),
+                    trailing = Trailing.None,
+                ) {
+                    val toggled = runCatching {
+                        MinecraftCore.togglePlugin(alpine.root, storageDir, plugin.name, !plugin.enabled)
+                    }
+                    toggled.onFailure { e ->
+                        sheet.snackbar(e.message ?: getString(R.string.minecraft_settings_invalid))
+                    }
+                    // Plugin changes apply on the next start, so warn while the server is up.
+                    if (toggled.isSuccess && minecraftRunning(app)) {
+                        sheet.snackbar(getString(R.string.minecraft_plugins_restart_running))
+                    }
+                    draw()
+                }
+                row.title.typeface = Typeface.MONOSPACE
+                row.end.addView(
+                    design.button(getString(R.string.minecraft_plugin_remove), ButtonKind.DangerText) {
+                        design.confirm(
+                            getString(R.string.minecraft_plugin_remove_title, plugin.name),
+                            getString(R.string.minecraft_plugin_remove_message),
+                            getString(R.string.minecraft_plugin_remove),
+                            destructive = true,
+                        ) {
+                            val deleted = runCatching {
+                                MinecraftCore.deletePlugin(alpine.root, storageDir, plugin.name)
+                            }
+                            deleted.onFailure { e ->
+                                sheet.snackbar(e.message ?: getString(R.string.minecraft_settings_invalid))
+                            }
+                            deleted.onSuccess {
+                                sheet.snackbar(getString(R.string.minecraft_plugin_removed, plugin.name))
+                                draw()
+                            }
+                        }
+                    },
+                    design.lp(start = Space.XS),
+                )
+                list.addView(row.view)
+            }
+        }
+        draw()
+        val add = design.button(getString(R.string.minecraft_plugin_add), ButtonKind.Tonal, Icon.Plus) {
+            pickPluginJar(app, storageDir) { draw() }
+        }
+        sheet.body.addView(add, design.lp(top = Space.MD))
+        sheet.body.addView(
+            design.text(getString(R.string.minecraft_plugin_add_supporting), TypeStyle.BodySmall, p.onSurfaceVariant),
+            design.lp(top = Space.XS),
+        )
+        sheet.body.addView(
+            design.text(getString(R.string.minecraft_plugins_restart_note), TypeStyle.BodySmall, p.onSurfaceVariant),
+            design.lp(top = Space.MD),
+        )
+        sheet.done()
+        sheet.show()
+    }
+
+    /** Whether any of [app]'s daemons is up, so a settings change can say a restart is needed. */
+    private fun minecraftRunning(app: AppDef): Boolean =
+        ServerService.supervisor?.daemons.orEmpty()
+            .any { it.spec.name in app.serviceNames && it.state == Supervisor.State.RUNNING }
+
+    /** Opens the system picker for a plugin `.jar`, accepting anything a provider calls a jar. */
+    private fun pickPluginJar(app: AppDef, storageDir: String?, done: () -> Unit) {
+        pluginPick = { uri -> savePluginJar(app, storageDir, uri, done) }
+        try {
+            startActivityForResult(
+                Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/java-archive")
+                    .putExtra(Intent.EXTRA_MIME_TYPES, PLUGIN_MIME_TYPES),
+                PICK_PLUGIN_JAR,
+            )
+        } catch (_: Exception) {
+            pluginPick = null
+            design.snackbar(getString(R.string.minecraft_plugin_no_picker))
+        }
+    }
+
+    /** Copies the picked `.jar` into the plugins folder off the main thread, then refreshes the sheet. */
+    private fun savePluginJar(app: AppDef, storageDir: String?, uri: Uri, done: () -> Unit) {
+        val name = (displayName(uri) ?: uri.lastPathSegment.orEmpty().substringAfterLast('/')).trim()
+        if (!name.endsWith(".jar")) {
+            design.snackbar(getString(R.string.minecraft_plugin_choose_jar))
+            return
+        }
+        design.snackbar(getString(R.string.minecraft_plugin_adding, name))
+        Thread({
+            val result = runCatching {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    MinecraftCore.savePlugin(alpine.root, storageDir, name, stream)
+                } ?: throw IllegalArgumentException(getString(R.string.minecraft_plugin_unreadable))
+            }
+            ui.post {
+                if (isFinishing || isDestroyed) return@post
+                result.onFailure { e ->
+                    design.snackbar(e.message ?: getString(R.string.minecraft_plugin_add_failed))
+                }
+                result.onSuccess { plugin ->
+                    design.snackbar(getString(R.string.minecraft_plugin_added, plugin.name))
+                    done()
+                    // A new jar loads on the next start, so warn while the server is up.
+                    if (minecraftRunning(app)) design.snackbar(getString(R.string.minecraft_plugins_restart_running))
+                }
+            }
+        }, "minecraft-plugin").apply { isDaemon = true; start() }
+    }
+
+    /** The file name the picker shows, or null when the provider does not offer one. */
+    private fun displayName(uri: Uri): String? = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_PLUGIN_JAR) return
+        val then = pluginPick
+        pluginPick = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null || then == null) return
+        then(uri)
     }
 
     private fun activitySheet() {

@@ -16,6 +16,12 @@ class AppsTest {
         assertEquals("apk", byId.getValue("qbittorrent").update.kind)
         assertEquals("apk", byId.getValue("adguard").update.kind)
 
+        val aria2 = byId.getValue("aria2")
+        assertEquals(6800, aria2.port)
+        assertFalse(aria2.openable)
+        assertEquals("apk", aria2.update.kind)
+        assertEquals(listOf("aria2"), aria2.update.packages)
+
         val mosquitto = byId.getValue("mosquitto")
         assertEquals(18830, mosquitto.port)
         assertFalse(mosquitto.openable)

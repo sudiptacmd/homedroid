@@ -137,7 +137,11 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
         : null,
     })),
     // The Paper server's settings and runtime version, matching MinecraftCore.
-    minecraft: {eula: false, memoryMb: 1024, players: 5, onlineMode: true, motd: '', version: '26.3-273', javaMajor: 25, hasWorld: false},
+    minecraft: {eula: false, memoryMb: 1024, players: 5, onlineMode: true, motd: '', version: '26.3-273', javaMajor: 25, hasWorld: false,
+      performanceProfile: 'balanced', viewDistance: 6, simulationDistance: 4, allowNether: true,
+      networkCompressionThreshold: 256, gcProfile: 'default', entityDensity: 'default',
+      resourcePack: '', resourcePackSha1: '', requireResourcePack: false, resourcePackPrompt: '',
+      plugins: [{name: 'EssentialsX.jar', enabled: true, sizeBytes: 2048}, {name: 'WorldEdit.jar', enabled: false, sizeBytes: 1024}]},
     updateChecking: false,
     // Per-service runtime state: {state, restarts, startingUntil}
     svc: {},
@@ -312,12 +316,46 @@ function paperJavaForVersion(v) {
   return 17;
 }
 
-/** The Paper server's settings, the shape MinecraftCore.State.toJson returns. */
-function minecraftServer(p) {
+/** The optimization values each preset writes (MinecraftCore.presetValues). */
+const MINECRAFT_PRESETS = {
+  'low-ram': {viewDistance: 4, simulationDistance: 3, allowNether: false, networkCompressionThreshold: 512, gcProfile: 'low-ram-g1gc', entityDensity: 'reduced'},
+  balanced: {viewDistance: 6, simulationDistance: 4, allowNether: true, networkCompressionThreshold: 256, gcProfile: 'default', entityDensity: 'default'},
+};
+
+/** Mirrors MinecraftCore.estimateLoad: the same numbers the dashboard meter uses. */
+function minecraftLoad(m, lowRamPhone = true) {
+  const memoryMb = m.memoryMb, viewDistance = m.viewDistance, simulationDistance = m.simulationDistance;
+  const score = (viewDistance <= 3 ? 0 : viewDistance <= 5 ? 1 : viewDistance <= 7 ? 2 : 3)
+    + (simulationDistance <= 3 ? 0 : simulationDistance <= 5 ? 1 : 2)
+    + (m.entityDensity === 'minimal' ? 0 : m.entityDensity === 'reduced' ? 1 : 2)
+    + (m.allowNether ? 1 : 0) + (m.players <= 5 ? 0 : m.players <= 12 ? 1 : 2)
+    + (m.networkCompressionThreshold === -1 ? 1 : 0);
+  const tips = [];
+  if (lowRamPhone) {
+    if (memoryMb > 1280) tips.push('memory');
+    if (m.allowNether) tips.push('nether');
+    if (viewDistance > 5) tips.push('viewDistance');
+  }
+  return {estimatedMb: memoryMb + 256, cpuTier: score >= 7 ? 'high' : score >= 4 ? 'medium' : 'low', tips};
+}
+
+/** The Paper server's settings, the plain MinecraftCore.State.toJson shape used by the modules poll. */
+function minecraftState(p) {
   const m = p.minecraft;
   return {eula: m.eula, version: m.version, javaMajor: m.javaMajor, hasWorld: !!m.hasWorld,
     memoryMb: m.memoryMb, players: m.players, onlineMode: m.onlineMode,
-    motd: m.motd || null, memoryMin: 512, memoryMax: 2048};
+    motd: m.motd || null, memoryMin: 512, memoryMax: 2048,
+    performanceProfile: m.performanceProfile, viewDistance: m.viewDistance, simulationDistance: m.simulationDistance,
+    allowNether: m.allowNether, networkCompressionThreshold: m.networkCompressionThreshold,
+    gcProfile: m.gcProfile, entityDensity: m.entityDensity,
+    resourcePack: m.resourcePack || null, resourcePackSha1: m.resourcePackSha1 || null,
+    requireResourcePack: !!m.requireResourcePack, resourcePackPrompt: m.resourcePackPrompt || null};
+}
+
+/** GET /api/modules/minecraft/server: the state plus the load estimate and the plugins. */
+function minecraftServer(p) {
+  return {...minecraftState(p), lowRamPhone: true, load: minecraftLoad(p.minecraft, true),
+    plugins: (p.minecraft.plugins || []).map(pl => ({...pl}))};
 }
 
 function minecraftVersions(p) {
@@ -372,7 +410,7 @@ function modules(p) {
     if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Web UI login: admin / st9Km4Px · show this phone's device ID under Actions → Show ID to pair your other devices";
     if (a.installed && a.enabled && def.id === 'vaultwarden') o.notice = 'HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token';
     if (a.installed && def.id === 'minecraft') {
-      o.server = minecraftServer(p);
+      o.server = minecraftState(p);
       if (a.enabled && !p.minecraft.eula) o.notice = 'The Minecraft EULA has to be accepted before the server can start. Accept it from this card, or set eula=true in the Minecraft folder under Files.';
     }
     o.services = serviceNames(def);
@@ -618,7 +656,8 @@ module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, bump, walk, treeSize,
-  status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson, minecraftServer, minecraftVersions, PAPER_VERSIONS, paperJavaForVersion,
+  status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson,
+  minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };
