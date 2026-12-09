@@ -33,24 +33,16 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
     @Synchronized fun remove(names: Collection<String>) {
         val gone = daemons.filter { it.spec.name in names }
         if (gone.isEmpty()) return
-        daemons = daemons - gone.toSet()
         halt(gone)
-    }
-
-    /** Starts a daemon for each of [specs], replacing any running under the same name. */
-    @Synchronized fun add(specs: List<Spec>) {
-        if (stopped || specs.isEmpty()) return
-        remove(specs.map { it.name })
-        val fresh = specs.map { Daemon(it) }
-        daemons = daemons + fresh
-        fresh.forEach { it.start() }
+        daemons = daemons - gone.toSet()
     }
 
     /**
      * Brings the running daemon set in line with [desired]:
      * - Stops and removes daemons dropped from [desired], whose [Spec] changed, or in [forceRestart].
      * - Starts fresh daemons for added, changed, or forced entries (only after old ones exit).
-     * - Leaves every unchanged daemon running untouched, preserving [desired] order.
+     * - Leaves every unchanged daemon running untouched; applies [desired] ordering when new
+     *   daemons start (order-only diffs are a no-op).
      */
     @Synchronized fun reconcile(
         desired: List<Spec>,
@@ -63,10 +55,10 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
         val gone = daemons.filter { it.spec.name in stopSet }
         val kept = daemons.filterNot { it.spec.name in stopSet }
         if (gone.isNotEmpty()) {
-            daemons = kept
+            // Keep stopping daemons visible in [daemons] until processes actually exit.
             halt(gone)
+            daemons = kept
         }
-        if (stopped) return plan
         val fresh = plan.toStart.map { Daemon(it) }
         if (fresh.isNotEmpty()) {
             val byName = (kept + fresh).associateBy { it.spec.name }

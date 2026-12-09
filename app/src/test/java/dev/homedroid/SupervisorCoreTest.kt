@@ -190,8 +190,31 @@ class SupervisorCoreTest {
         val installed = listOf(
             SupervisorCore.AppGroupInfo("jellyfin", listOf("jellyfin"), "apk"),
         )
-        val group = SupervisorCore.updateRestartGroup(installed, emptySet(), apkUpgraded = false)
-        assertEquals(emptyList<String>(), group.appIds)
-        assertEquals(emptyList<String>(), group.serviceNames)
+        assertEquals(
+            SupervisorCore.RestartGroup(emptyList(), emptyList()),
+            SupervisorCore.updateRestartGroup(installed, emptySet(), apkUpgraded = false),
+        )
+        assertEquals(
+            SupervisorCore.RestartGroup(emptyList(), emptyList()),
+            SupervisorCore.updateRestartGroup(installed, emptySet(), apkUpgraded = true),
+        )
+    }
+
+    @Test fun aggregateAppStateWaitsUntilAllDaemonsRemoved() {
+        assertEquals("stopped", SupervisorCore.aggregateAppState(emptyList()))
+        assertEquals("stopped", SupervisorCore.aggregateAppState(listOf(null)))
+        assertEquals("stopped", SupervisorCore.aggregateAppState(listOf(null, null, null)))
+
+        // Any tracked daemon in "stopped" (halt in progress) or partial presence reports "stopping".
+        assertEquals("stopping", SupervisorCore.aggregateAppState(listOf("stopped")))
+        assertEquals("stopping", SupervisorCore.aggregateAppState(listOf("running", "stopped", "running")))
+        assertEquals("stopping", SupervisorCore.aggregateAppState(listOf("stopped", "stopped")))
+        assertEquals("stopping", SupervisorCore.aggregateAppState(listOf("backoff", "stopped")))
+        assertEquals("stopping", SupervisorCore.aggregateAppState(listOf("running", null)))
+
+        // Active health ordering when all daemons are present: running < starting < backoff.
+        assertEquals("running", SupervisorCore.aggregateAppState(listOf("running", "running")))
+        assertEquals("starting", SupervisorCore.aggregateAppState(listOf("running", "starting")))
+        assertEquals("backoff", SupervisorCore.aggregateAppState(listOf("running", "starting", "backoff")))
     }
 }

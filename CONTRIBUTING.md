@@ -76,8 +76,8 @@ Catalog apps are isolated by default under `Supervisor.reconcile`: installing, u
 enabling, disabling, updating, or clearing an app only cycles that app's process(es) without
 restarting unrelated modules or core services. Keep `run`, `env`, `binds`, and persisted secrets
 (`{{secret}}`) deterministic so unrelated reconciles never restart the app. Multi-service apps
-(`services`), apps sharing `storageShared`, and `apk` apps during `Update all` are grouped
-automatically — no extra supervisor registration is needed.
+(`services`), apps sharing `storageShared`, and `apk` apps during `apk` updates (single update or
+`Update all`) are grouped automatically — no extra supervisor registration is needed.
 
 Things that don't work in an Android app sandbox, and how the catalog works around them:
 

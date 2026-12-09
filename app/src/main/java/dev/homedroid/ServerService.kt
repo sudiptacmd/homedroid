@@ -296,7 +296,7 @@ class ServerService : Service() {
         supervisor = next
         next.start()
         // tailscaled keeps its own state, but settings changed while it was off still need applying.
-        if (cfg.tailscaleEnabled) Thread({ Tailscale(paths, cfg).apply() }, "tailscale-up").apply { isDaemon = true; start() }
+        if (cfg.tailscaleEnabled) Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
     }
 
     private fun syncDomainsAndGate(paths: Paths, alpine: Alpine, cfg: Config): Set<String> {
@@ -327,10 +327,24 @@ class ServerService : Service() {
         }
     }
 
-    private fun reconcileSync(forceRestart: Set<String> = emptySet()) =
-        worker.submit {
-            if (!stopping) reconcileSupervisor(forceRestart)
-        }.get()
+    private fun reconcileSync(forceRestart: Set<String> = emptySet()) = submitWorkerSync {
+        if (!stopping) reconcileSupervisor(forceRestart)
+    }
+
+    private fun removeDaemonsSync(names: Collection<String>) = submitWorkerSync {
+        supervisor?.remove(names)
+    }
+
+    private fun submitWorkerSync(block: () -> Unit) {
+        try {
+            worker.submit(block).get()
+        } catch (e: java.util.concurrent.ExecutionException) {
+            throw (e.cause as? Exception ?: e)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IOException("Interrupted while updating services", e)
+        }
+    }
 
     private fun reconcileSupervisor(forceRestart: Set<String> = emptySet()) {
         val sv = supervisor
@@ -338,14 +352,14 @@ class ServerService : Service() {
             startSupervisor()
             return
         }
-        val paths = Paths(this).also { it.ensure() }
+        val paths = Paths(this)
         val alpine = Alpine(this, paths)
         val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
         val desired = Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot())
         val plan = sv.reconcile(desired, forceRestart)
         if (cfg.tailscaleEnabled && plan.toStart.any { it.name == "tailscaled" }) {
-            Thread({ Tailscale(paths, cfg).apply() }, "tailscale-up").apply { isDaemon = true; start() }
+            Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
         }
     }
 
@@ -417,6 +431,7 @@ class ServerService : Service() {
                 else -> "Removing "
             } + app.name
         )
+        var restartServices: Set<String> = app.serviceNames.toSet()
         val error = try {
             if (action == ACTION_CLEAR) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
@@ -428,11 +443,20 @@ class ServerService : Service() {
                 }
             } else if (action == ACTION_UPDATE) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
-                // Stop it first: packages and images are replaced under it. It stays installed
-                // throughout, even if the update fails half way or Android kills the app.
-                withAppStopped(app) {
+                // Single-app apk upgrades upgrade every apk package on disk and refresh global update
+                // state, so group sibling apk apps here just like Update all does.
+                val apkUpgrade = app.update.kind == "apk"
+                val group = SupervisorCore.updateRestartGroup(
+                    apps.installed().map { SupervisorCore.AppGroupInfo(it.id, it.serviceNames, it.update.kind) },
+                    setOf(app.id),
+                    apkUpgraded = apkUpgrade,
+                )
+                restartServices = group.serviceNames.toSet()
+                // Stop affected apps first: packages and images are replaced under them. They stay
+                // installed throughout, even if the update fails half way or Android kills the app.
+                withAppsStopped(group.appIds, group.serviceNames) {
                     alpine.ensure(Jobs::line)
-                    if (app.update.kind == "apk") {
+                    if (apkUpgrade) {
                         Jobs.line("Upgrading Alpine packages")
                         val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
                         if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
@@ -452,7 +476,7 @@ class ServerService : Service() {
                 }
                 reconcileSync()
                 if (routeRemoved && cfg.tailscaleEnabled) {
-                    Thread({ Tailscale(paths, cfg).apply() }, "tailscale-up").apply { isDaemon = true; start() }
+                    Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
                 }
                 val rc = alpine.run(app.uninstall, Jobs::line)
                 // Images are just programs; the app's data lives in appdata/ and is kept.
@@ -465,7 +489,7 @@ class ServerService : Service() {
         }
         Jobs.finish(error)
         if (apps.isInstalled(app) && (install || action == ACTION_CLEAR || action == ACTION_UPDATE)) {
-            worker.execute { reconcileNow(forceRestart = app.serviceNames.toSet()) }
+            worker.execute { reconcileNow(forceRestart = restartServices) }
         }
         when (action) {
             ACTION_UPDATE -> {
@@ -480,8 +504,15 @@ class ServerService : Service() {
      * Runs [block] with only [app]'s services stopped; the rest of the server keeps running.
      * [PausedApps] keeps a relaunch in the meantime from starting them again.
      */
-    private fun <T> withAppStopped(app: AppDef, block: () -> T): T = PausedApps.during(listOf(app.id)) {
-        worker.submit { supervisor?.remove(app.serviceNames) }.get()
+    private fun <T> withAppStopped(app: AppDef, block: () -> T): T =
+        withAppsStopped(listOf(app.id), app.serviceNames, block)
+
+    private fun <T> withAppsStopped(
+        appIds: Collection<String>,
+        serviceNames: Collection<String>,
+        block: () -> T,
+    ): T = PausedApps.during(appIds) {
+        removeDaemonsSync(serviceNames)
         block()
     }
 
@@ -531,7 +562,7 @@ class ServerService : Service() {
         // They stay installed throughout; only the affected group's services are held stopped.
         PausedApps.during(group.appIds) {
             try {
-                worker.submit { supervisor?.remove(group.serviceNames) }.get()
+                removeDaemonsSync(group.serviceNames)
                 var apkUpgradeError: String? = null
                 if (apkUpgrade) {
                     Jobs.line("Upgrading Alpine packages")
@@ -698,25 +729,43 @@ class ServerService : Service() {
             call("POST", "/api/modules/${app.id}/disable")
             stoppedThere = true
             val deadline = System.currentTimeMillis() + 120_000
+            val svcNames = app.serviceNames.toSet()
             while (true) {
-                val m = call("GET", "/api/modules").getJSONArray("apps").let { a -> (0 until a.length()).map(a::getJSONObject) }.first { it.getString("id") == app.id }
-                if (m.optString("state") == "stopped") break
+                val overview = call("GET", "/api/overview")
+                val m = overview.getJSONObject("modules").getJSONArray("apps")
+                    .let { a -> (0 until a.length()).map(a::getJSONObject) }
+                    .first { it.getString("id") == app.id }
+                val activeServices = overview.optJSONArray("services")?.let { s ->
+                    (0 until s.length()).any { s.getJSONObject(it).optString("name") in svcNames }
+                } ?: false
+                if (m.optString("state") == "stopped" && !activeServices) break
                 if (System.currentTimeMillis() > deadline) throw java.io.IOException("${app.name} didn't stop on ${src.name}")
                 Thread.sleep(2000)
             }
 
             Jobs.line("Copying from ${src.name}…")
             val roots = apps.archiveRoots(app, cfg, alpine, library)
-            // Replace this phone's settings and database; a library is merged, never emptied.
-            for (p in app.data) alpine.removeGuest(p)
-            val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
-            apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
             val total = bytes + libraryBytes
             var shown = 0L
-            cluster.peerStream(src, "/api/modules/${app.id}/export?library=${if (library) 1 else 0}").use { res ->
-                if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} answered ${res.status}" })
-                AppArchive.read(roots, res.body) { done ->
-                    if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+            while (true) {
+                val res = cluster.peerStream(src, "/api/modules/${app.id}/export?library=${if (library) 1 else 0}")
+                try {
+                    if (res.status == 409 && System.currentTimeMillis() < deadline) {
+                        res.close()
+                        Thread.sleep(1000)
+                        continue
+                    }
+                    if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} answered ${res.status}" })
+                    // Replace this phone's settings and database; a library is merged, never emptied.
+                    for (p in app.data) alpine.removeGuest(p)
+                    val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
+                    apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
+                    AppArchive.read(roots, res.body) { done ->
+                        if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+                    }
+                    break
+                } finally {
+                    res.close()
                 }
             }
             Jobs.line("Copied ${mb(total)}")

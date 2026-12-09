@@ -67,10 +67,10 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
 - **Job serialization:** Single (`POST /api/modules/<id>/update`) and batch (`POST /api/modules/update-all`) updates run sequentially on `ServerService`'s single-threaded `installer` executor and publish progress through `Jobs`.
 - **`Update all` contract:** Must target only installed apps with status `outdated` (never `current`, `checking`, `error`, or `unknown`), update them one by one, continue past individual app failures with a combined summary (`AppUpdatesCore.formatBatchSummary`), and invalidate + refresh `AppUpdates` after `Jobs.finish`.
 - **Supervisor restart model:**
-  - Prefer `ServerService.reconcile(ctx)` for module enable/disable, install/uninstall, single update, clear data, move, storage changes, deployments, and core/service/AI setting changes so unchanged daemons keep running. Pass `forceRestart` only when on-disk config files or external binaries change without altering `Spec` (e.g., AI runtime upload/settings, Tailscale hostname/authKey). Reserve `ServerService.restart(ctx)` (`POST /api/server/restart`) strictly for explicit full server restarts.
+  - Prefer `ServerService.reconcile(ctx)` for module enable/disable, install/uninstall, single update, clear data, move, storage changes, deployments, and core/service/AI setting changes so unchanged daemons keep running. Pass `forceRestart` only when on-disk config files or external binaries change without altering `Spec` (e.g., AI runtime upload/install, `runDeployJob`, `ACTION_CLEAR`, `ACTION_UPDATE`). Reserve `ServerService.restart(ctx)` (`POST /api/server/restart`) strictly for explicit full server restarts.
   - Keep `Spec` (`SupervisorCore.kt`) deterministic (`data class` compared by value in `SupervisorCore.plan`): never put per-call random values, timestamps, or non-deterministic ordering into `Spec.command`, `Spec.env`, or `Spec.workdir` (persist generated secrets once on disk, e.g., `Apps.secret`).
-  - Handle live side effects outside `Spec`: domain auth gates sync live inside `reconcileSupervisor` via `syncDomainsAndGate`; Tailscale Serve/Funnel route edits call `Tailscale.apply()` without restarting `tailscaled` (and `reconcileSupervisor` runs `Tailscale.apply()` whenever `tailscaled` is in `plan.toStart`).
-  - `Update all` uses `SupervisorCore.updateRestartGroup` to pause (`PausedApps`) and restart only target apps plus sibling installed `apk` apps when `apk upgrade` runs. `Supervisor.halt` stops multiple daemons under one shared `GRACE_MS` deadline (plus a short `KILL_WAIT_MS` reap window). Keep pure diff/grouping logic in `SupervisorCore.kt` paired with `SupervisorCoreTest.kt`.
+  - Handle live side effects outside `Spec`: domain auth gates sync live inside `reconcileSupervisor` via `syncDomainsAndGate`; Tailscale hostname/authKey and Serve/Funnel route edits call `Tailscale.apply()` without restarting `tailscaled` (and `reconcileSupervisor` runs `Tailscale.apply()` whenever `tailscaled` is in `plan.toStart`).
+  - Both single-app `ACTION_UPDATE` and `Update all` use `SupervisorCore.updateRestartGroup` to pause (`PausedApps`) and restart only target apps plus sibling installed `apk` apps when `apk upgrade` runs (because `apk upgrade` replaces their primary packages/assets on disk and updates their `AppUpdates` status to `current`, while non-`apk` Alpine-hosted services stay up). `Supervisor.halt` stops multiple daemons under one shared `GRACE_MS` deadline (plus a short `KILL_WAIT_MS` reap window) before removing them from `daemons`. Keep pure diff/grouping/state logic in `SupervisorCore.kt` paired with `SupervisorCoreTest.kt`.
 - **Web & Phone UI parity:** `#modules` in `dashboard.html` and `AppsActivity.kt` must handle all five statuses consistently (`outdated`: enabled primary Update; `current`: disabled "Up to date"; `checking`: disabled "Checking…"; `error`: warning notice + clickable warning Update fallback; `unknown`: enabled default Update).
 
 ## Localization (i18n)
@@ -138,13 +138,12 @@ When changing `apps.json`, `media-stack.sh`, or module endpoints:
    - New catalog modules are isolated by default under `Supervisor.reconcile`: no wiring in
      `Supervisor.kt` or `ServerService.kt` is needed, and there is no manual restart-group field
      in `apps.json`. Grouping happens automatically only for real shared dependencies (`services`,
-     `storageShared`, and `update.kind == "apk"` during `Update all`).
+     `storageShared`, and `update.kind == "apk"` when `apk upgrade` runs).
    - Keep `Spec` inputs (command, env, binds, persisted secrets) deterministic so unrelated
      reconciles never restart the module.
    - Multi-service modules (`services` array) start/stop together via `app.serviceNames`; apps
-     sharing `storageShared` restart together automatically when the shared storage folder changes.
-   - Set `update.kind` accurately because `Update all` uses `update.kind == "apk"` for the
-     shared-Alpine restart group.
+     sharing `storageShared` restart together automatically when the shared storage folder changes;
+     set `update.kind` accurately because single and batch `apk` updates restart sibling `apk` apps.
    - If a module modifies on-disk config outside `Spec`, restart only that module's daemons
      (`Daemon.restart()` or `ServerService.reconcile(ctx, forceRestart = app.serviceNames)`), never
      `ServerService.restart(ctx)`.

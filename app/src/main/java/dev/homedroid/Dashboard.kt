@@ -366,17 +366,18 @@ class Dashboard(private val ctx: Context) {
     private fun daemon(name: String) = ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == name }
 
     private fun serviceJson(o: JSONObject, name: String): JSONObject {
-        val d = daemon(name) ?: return o.put("state", "stopped")
-        return o.put("state", d.state.name.lowercase()).put("restarts", d.restarts)
+        val d = daemon(name)
+        o.put("state", SupervisorCore.aggregateAppState(listOf(d?.state?.name?.lowercase())))
+        if (d != null) o.put("restarts", d.restarts)
+        return o
     }
 
     /** Aggregate state of an app's processes: the least healthy one wins. */
     private fun appState(o: JSONObject, a: AppDef): JSONObject {
         val ds = a.serviceNames.map(::daemon)
-        if (ds.any { it == null }) return o.put("state", "stopped")
-        val order = listOf("running", "starting", "stopped", "backoff")
-        val worst = ds.filterNotNull().maxByOrNull { order.indexOf(it.state.name.lowercase()) }!!
-        return o.put("state", worst.state.name.lowercase()).put("restarts", ds.sumOf { it!!.restarts })
+        o.put("state", SupervisorCore.aggregateAppState(ds.map { it?.state?.name?.lowercase() }))
+        if (ds.any { it != null }) o.put("restarts", ds.filterNotNull().sumOf { it.restarts })
+        return o
     }
 
     /** Every module the user can add or remove: built-ins and catalog apps. */
@@ -766,13 +767,14 @@ class Dashboard(private val ctx: Context) {
         }
         CORE.firstOrNull { it.id == id }?.let { m ->
             val wasTailscaleEnabled = cfg.tailscaleEnabled
+            val tailscaledPresent = daemon("tailscaled") != null
             val prevTailscaleProxy = cfg.tailscaleProxy
             when (action) {
                 "enable", "disable" -> setCoreEnabled(m.id, action == "enable", r)?.let { return it }
                 else -> return Response.error(400, "built-in modules can only be enabled or disabled")
             }
             ServerService.reconcile(ctx)
-            if (m.id == "tailscale" && action == "enable" && wasTailscaleEnabled && prevTailscaleProxy == cfg.tailscaleProxy) {
+            if (m.id == "tailscale" && action == "enable" && (wasTailscaleEnabled || tailscaledPresent) && prevTailscaleProxy == cfg.tailscaleProxy) {
                 background { tailscale.apply() }
             }
             return Response.ok()
@@ -792,7 +794,6 @@ class Dashboard(private val ctx: Context) {
             "remove" -> r.json().let {
                 val library = it.optBoolean("deleteLibrary")
                 if (library && !LibraryDeleteCore.confirmed(it.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
-                if (forgetAppRoute(app.id) && cfg.tailscaleEnabled) background { tailscale.apply() }
                 ServerService.uninstall(ctx, app, it.optBoolean("deleteData") || library, library)
             }
             "clear" -> {
@@ -926,14 +927,6 @@ class Dashboard(private val ctx: Context) {
         TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes).forEach { put(it.app, it.mode) }
     }
 
-    /** Drops [app]'s saved route so no Serve/Funnel route lingers for a removed app; returns whether one was removed. */
-    private fun forgetAppRoute(app: String): Boolean {
-        val saved = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
-        if (saved.none { it.app == app }) return false
-        cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(saved.filter { it.app != app })
-        return true
-    }
-
     private fun tailscaleRoute(r: Request, seg: List<String>): Response {
         if (r.method == "GET" && seg.isEmpty()) return Response.json(tailscaleJson())
         if (r.method != "POST") return Response.error(404, "No such Tailscale endpoint")
@@ -953,7 +946,7 @@ class Dashboard(private val ctx: Context) {
         return Response.ok()
     }
 
-    private fun background(block: () -> Unit) = Thread(block, "tailscale-up").apply { isDaemon = true; start() }
+    private fun background(block: () -> Unit) = Thread({ runCatching(block) }, "tailscale-up").apply { isDaemon = true; start() }
 
     /** Validates and saves Tailscale settings present in [body]; returns an error, or null. */
     private fun saveTailscale(body: JSONObject): Response? {

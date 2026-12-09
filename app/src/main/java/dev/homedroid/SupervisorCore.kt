@@ -72,14 +72,17 @@ object SupervisorCore {
 
     /**
      * Resolves the group of installed apps (and their supervised daemon names) whose services must
-     * stop/restart for a batch update. When [apkUpgraded] is true, every installed `apk`-based
-     * module joins the group so none keep running against upgraded shared Alpine libraries.
+     * stop and restart for a single or batch update. When [apkUpgraded] is true, every installed
+     * `apk`-based module joins the group because `apk upgrade` upgrades their primary packages/assets
+     * on disk and updates their status in [AppUpdates], while non-`apk` Alpine-hosted services are
+     * intentionally left running.
      */
     fun updateRestartGroup(
         installedApps: List<AppGroupInfo>,
         targetAppIds: Set<String>,
         apkUpgraded: Boolean,
     ): RestartGroup {
+        if (targetAppIds.isEmpty()) return RestartGroup(emptyList(), emptyList())
         val affected = installedApps.filter { app ->
             app.id in targetAppIds || (apkUpgraded && app.updateKind == "apk")
         }
@@ -87,5 +90,21 @@ object SupervisorCore {
             appIds = affected.map { it.id }.distinct(),
             serviceNames = affected.flatMap { it.serviceNames }.distinct(),
         )
+    }
+
+    /**
+     * Aggregates a module's daemon states from [Supervisor.daemons].
+     *
+     * Returns `"stopped"` only when every daemon has been removed from [Supervisor.daemons] (after
+     * [Supervisor.halt] finishes). While any tracked daemon is shutting down (`"stopped"`, only
+     * reached on stop) or partially absent alongside live siblings, returns `"stopping"` so callers
+     * such as cluster export wait for process exit before reading data files.
+     */
+    fun aggregateAppState(states: List<String?>): String {
+        if (states.isEmpty() || states.all { it == null }) return "stopped"
+        if (states.any { it == "stopped" || it == null }) return "stopping"
+        if (states.any { it == "backoff" }) return "backoff"
+        if (states.any { it == "starting" }) return "starting"
+        return "running"
     }
 }

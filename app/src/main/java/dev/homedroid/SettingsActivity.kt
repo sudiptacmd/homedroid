@@ -395,8 +395,12 @@ class SettingsActivity : MobileActivity() {
             if (!PhoneSettings.validHostname(value)) { host.error(getString(R.string.settings_hostname_error)); false }
             else {
                 cfg.tailscaleHostname = value; cfg.tailscaleAuthKey = key.value.trim()
-                if (ServerService.active) ServerService.reconcile(this, forceRestart = setOf("tailscaled"))
-                saved(); true
+                if (ServerService.active && cfg.tailscaleEnabled) {
+                    val appCtx = applicationContext
+                    Thread({ runCatching { Tailscale(Paths(appCtx), Config(appCtx)).apply() } }, "tailscale-up")
+                        .apply { isDaemon = true; start() }
+                }
+                design.snackbar(getString(R.string.common_saved)); bind(); true
             }
         }
         save

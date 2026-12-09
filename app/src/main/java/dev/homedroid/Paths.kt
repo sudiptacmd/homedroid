@@ -38,12 +38,17 @@ class Paths(ctx: Context) {
 
     fun ensure() {
         for (dir in listOf(bin, etc, logs, www, authorizedKeys.parentFile!!)) dir.mkdirs()
-        // nativeLibraryDir changes on every app update, so always recreate the links.
+        // nativeLibraryDir changes on app updates; leave matching symlinks untouched and swap changed ones atomically.
         for ((name, lib) in TOOLS) {
             val link = File(bin, name)
-            link.delete()
             try {
-                Os.symlink(exe(lib), link.path)
+                PathsCore.ensureSymlink(
+                    link = link,
+                    target = exe(lib),
+                    readLink = { path -> try { Os.readlink(path) } catch (_: ErrnoException) { null } },
+                    createLink = { target, path -> Os.symlink(target, path) },
+                    rename = { from, to -> Os.rename(from, to) },
+                )
             } catch (_: ErrnoException) {
             }
         }
