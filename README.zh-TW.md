@@ -277,6 +277,7 @@ Immich 可備份相片和影片，機器學習功能（人臉與智慧搜尋）�
 - 控制台 CPU 數值是 Homedroid 程序的負載。溫度數值包含電池溫度和溫控狀態，部分手機也會提供 CPU 溫度。
 - 省電模式可能停止伺服器。請依設定指引操作、在高負載時留意溫度並使用健康電池。Homedroid 不使用 root，無法增加充電上限控制。
 - 本機 HTTP 未加密。遠端存取請使用 Tailscale 或 Cloudflare Tunnel。
+- 遠端存取在 userspace 執行：Tailscale 使用 `--tun=userspace-networking`，因此不需要 root、VPN 名額或 TUN 裝置。ZeroTier 無法如此運作，它需要把網路呈現為 TUN/TAP 介面，而 Android 只會把 TUN 裝置交給透過 `VpnService` 佔用 VPN 名額的應用程式，Homedroid 不佔用該名額。Alpine 3.18 起也不再收錄 `zerotier-one`，Homedroid 執行的是 Alpine 3.24。請改用 Tailscale 或 Cloudflare Tunnel。
 
 手機適合用於檔案、媒體和小型服務。若需要 GPIO、USB 無線電或不受限制的 Linux 系統，Raspberry Pi 會更合適。比較請見[舊手機與 Raspberry Pi](https://homedroid.seltiv.com/compare/)。
 
