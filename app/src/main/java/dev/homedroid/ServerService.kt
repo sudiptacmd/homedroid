@@ -45,6 +45,12 @@ class ServerService : Service() {
         private const val EXTRA_KIND = "kind"
         private const val EXTRA_FROM = "from"
         private const val AUTO_DEPLOY_MINUTES = 5L
+        // The auto-update schedule is checked once a minute; the interval itself is the user's.
+        private const val AUTO_UPDATE_TICK_SECONDS = 60L
+        private const val AUTO_UPDATE_CHECK_TIMEOUT_MS = 5 * 60_000L
+        private const val AUTO_UPDATE_VERIFY_TIMEOUT_MS = 120_000L
+        // A module that stays up this long after an update has really started, not just launched.
+        private const val AUTO_UPDATE_STABLE_MS = 20_000L
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
         // Keep stop/start ordered even if Android creates a new service while the old one stops.
@@ -110,8 +116,11 @@ class ServerService : Service() {
 
         @Volatile private var current: ServerService? = null
 
-        /** Runs [block] on the job queue, after any install or deploy already queued; null if the service is off. */
-        fun submitJob(block: () -> Unit): java.util.concurrent.Future<*>? =
+        /** Runs [block] on the job queue; null if the service is off. */
+        fun submitJob(block: () -> Unit): java.util.concurrent.Future<*>? = submit(block)
+
+        /** Runs [block] on the job queue and hands back its result; null if the service is off. */
+        fun <T> submit(block: () -> T): java.util.concurrent.Future<T>? =
             current?.installer?.let { try { it.submit(block) } catch (_: java.util.concurrent.RejectedExecutionException) { null } }
 
         /** Queues a deploy of [id] whose error (or null) can be waited for; null if the service is off. */
@@ -152,6 +161,7 @@ class ServerService : Service() {
 
     @Volatile private var stopping = false
     private var ownedSupervisor: Supervisor? = null
+    @Volatile private var autoUpdateBusy = false
 
     // App installs can take many minutes; they run beside the supervisor, one at a time.
     private val installer = Executors.newSingleThreadExecutor()
@@ -187,6 +197,8 @@ class ServerService : Service() {
         current = this
         worker.execute(::launch)
         scheduler.scheduleWithFixedDelay(::checkAutoDeploys, AUTO_DEPLOY_MINUTES, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
+        // Optional and off by default; it only queues work when the user turned it on.
+        scheduler.scheduleWithFixedDelay({ runCatching { autoUpdateTick() } }, AUTO_UPDATE_TICK_SECONDS, AUTO_UPDATE_TICK_SECONDS, TimeUnit.SECONDS)
         // Phones joining or leaving change the balancer's upstreams.
         scheduler.scheduleWithFixedDelay({ runCatching { DeployOps(this, Paths(this)).refreshBalancer() } }, 1, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Home-screen widgets, if any are placed. A failure must not cancel the schedule.
@@ -348,6 +360,172 @@ class ServerService : Service() {
         }
     }
 
+    /**
+     * Optional auto-update: checks the user's schedule once a minute. The work itself waits for
+     * the next interval and runs off this thread, and the updates are queued on [installer], so
+     * polling the dashboard or starting a job is never held up by it.
+     */
+    private fun autoUpdateTick() {
+        if (stopping || Jobs.running || autoUpdateBusy) return
+        val cfg = Config(this)
+        if (!cfg.autoUpdateEnabled) return
+        val now = System.currentTimeMillis()
+        if (!AutoUpdatesCore.due(cfg.autoUpdateLastCheckMs, now, cfg.autoUpdateIntervalMinutes)) return
+        // Recorded before the work starts, so a phone that restarts often still keeps the schedule.
+        cfg.autoUpdateLastCheckMs = now
+        autoUpdateBusy = true
+        Thread({ runAutoUpdateCycle() }, "auto-update").apply { isDaemon = true; start() }
+    }
+
+    /** Finds outdated modules, keeps the idle ones, and queues their update as one job. */
+    private fun runAutoUpdateCycle() {
+        try {
+            val paths = Paths(this)
+            if (!Alpine(this, paths).installed) return
+            AppUpdates.maybeCheckAsync(this, force = true)
+            // The online drivers check in the background; give them time before deciding.
+            val deadline = System.currentTimeMillis() + AUTO_UPDATE_CHECK_TIMEOUT_MS
+            while (AppUpdates.checking && System.currentTimeMillis() < deadline) Thread.sleep(1_000)
+            if (Jobs.running) return
+            val apps = Apps(this, paths)
+            val alpine = Alpine(this, paths)
+            val cfg = Config(this)
+            // Switched-off modules keep their update waiting: the user turned them off for a reason.
+            val outdated = apps.installed().filter {
+                !cfg.isDisabled(it.id) && AppUpdates.statusFor(this, apps, alpine, it)?.eligible == true
+            }
+            if (outdated.isEmpty()) return
+            val idle = outdated.filter(::isModuleIdle)
+            if (idle.isEmpty()) {
+                Jobs.line("Auto-update: ${outdated.size} module update(s) waiting until nothing is using them")
+                return
+            }
+            // Queued behind any running job; the schedule records this check, so it runs once.
+            submit { runAutoUpdateJob(idle.map { it.id }) }
+        } catch (e: Exception) {
+            Jobs.line("Auto-update stopped: ${e.message ?: e.javaClass.simpleName}")
+        } finally {
+            autoUpdateBusy = false
+        }
+    }
+
+    /** Probes [app] on the job queue, so the probe never runs beside another proot command. */
+    private fun isModuleIdle(app: AppDef): Boolean {
+        val alpine = Alpine(this, Paths(this))
+        val answer = submit { AutoUpdate.isIdle(alpine, app) } ?: return false
+        return try {
+            answer.get(2, TimeUnit.MINUTES)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Updates each of [ids] on its own, one module at a time: snapshot its settings and version,
+     * stop only that module's services, update it, start it again and check it stays up. A module
+     * that doesn't come back gets its snapshot restored. Every other service keeps running.
+     */
+    private fun runAutoUpdateJob(ids: List<String>) {
+        val paths = Paths(this)
+        val apps = Apps(this, paths)
+        val alpine = Alpine(this, paths)
+        val cfg = Config(this)
+        val targets = ids.mapNotNull { id -> apps.catalog.firstOrNull { it.id == id } }
+            .filter { apps.isInstalled(it) && !cfg.isDisabled(it.id) }
+        if (targets.isEmpty()) return
+        Jobs.begin("Auto-updating ${targets.size} module${if (targets.size == 1) "" else "s"}")
+        val succeeded = mutableListOf<String>()
+        val failed = mutableListOf<Pair<String, String>>()
+        for ((index, app) in targets.withIndex()) {
+            Jobs.step("Updating (${index + 1}/${targets.size}): ${app.name}")
+            val error = try {
+                autoUpdateApp(app, apps, alpine, paths, cfg)
+            } catch (e: Exception) {
+                e.message ?: e.toString()
+            }
+            if (error == null) {
+                succeeded += app.name
+                AppUpdates.invalidate(app.id)
+            } else {
+                Jobs.line("${app.name} failed: $error")
+                failed += app.name to error
+            }
+        }
+        Jobs.finish(AppUpdatesCore.formatBatchSummary(targets.size, succeeded, failed))
+        AppUpdates.invalidate()
+        AppUpdates.maybeCheckAsync(this, force = true)
+    }
+
+    /** Returns an error message, or null once [app] runs on the new version. */
+    private fun autoUpdateApp(app: AppDef, apps: Apps, alpine: Alpine, paths: Paths, cfg: Config): String? {
+        val status = AppUpdates.statusFor(this, apps, alpine, app) ?: return "its update status is unavailable"
+        if (!status.eligible) return "it is up to date"
+        // Snapshot and update with only this module's services stopped: its database is copied
+        // while nothing writes to it, and every other service keeps running.
+        var backup: File? = null
+        val updateError = PausedApps.during(listOf(app.id)) {
+            worker.submit { supervisor?.remove(app.serviceNames) }.get()
+            try {
+                val dir = AutoUpdate.snapshot(this, apps, alpine, cfg, app, status)
+                backup = dir
+                Jobs.line("Backed up ${app.name}'s settings and database (${AutoUpdatesCore.sizeLabel(AutoUpdate.size(dir))})")
+                alpine.ensure(Jobs::line)
+                if (app.update.kind == "apk") {
+                    Jobs.line("Upgrading Alpine packages")
+                    val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
+                    if (rc != 0) "apk upgrade exited with $rc" else installApp(app, apps, alpine, paths)
+                } else {
+                    installApp(app, apps, alpine, paths)
+                }
+            } catch (e: Exception) {
+                e.message ?: e.toString()
+            }
+        }
+        val snapshot = backup
+        if (updateError == null && snapshot != null && restartAndVerify(app)) {
+            AutoUpdate.prune(this, app)
+            return null
+        }
+        Jobs.line("${app.name} did not start" + if (updateError != null) " ($updateError)" else "")
+        var restoreError: String? = null
+        if (snapshot != null) {
+            Jobs.step("Restoring ${app.name}'s backup")
+            restoreError = PausedApps.during(listOf(app.id)) {
+                worker.submit { supervisor?.remove(app.serviceNames) }.get()
+                AutoUpdate.restore(apps, alpine, cfg, app, snapshot)
+            }
+            if (restoreError != null) Jobs.line("Couldn't restore ${app.name}'s settings: $restoreError")
+        }
+        // The module runs again on the new release with its old settings: an update can't be
+        // downgraded on the phone, so a broken release stays visible as a restarting service.
+        startAppServices(app)
+        val reason = updateError ?: "it did not stay up after updating"
+        return if (restoreError == null) reason else "$reason; its settings could not be restored"
+    }
+
+    /** Starts [app]'s services from fresh specs and waits for them to stay up. */
+    private fun restartAndVerify(app: AppDef): Boolean {
+        if (!Config(this).isDisabled(app.id)) worker.submit { startAppServicesNow(app) }.get()
+        val names = app.serviceNames
+        val deadline = System.currentTimeMillis() + AUTO_UPDATE_VERIFY_TIMEOUT_MS
+        var upSince = 0L
+        while (System.currentTimeMillis() < deadline) {
+            val states = names.mapNotNull { name -> supervisor?.daemons?.firstOrNull { it.spec.name == name } }
+                .map { it.state.name.lowercase() }
+            val up = System.currentTimeMillis()
+            when (AutoUpdatesCore.health(states, names.size)) {
+                AutoUpdatesCore.Health.FAILED -> return false
+                AutoUpdatesCore.Health.WAITING -> upSince = 0L
+                AutoUpdatesCore.Health.RUNNING -> {
+                    if (upSince == 0L) upSince = up
+                    else if (up - upSince >= AUTO_UPDATE_STABLE_MS) return true
+                }
+            }
+            Thread.sleep(1_000)
+        }
+        return false
+    }
+
     private fun runJob(id: String?, action: String, deleteData: Boolean, deleteLibrary: Boolean) {
         val paths = Paths(this)
         val apps = Apps(this, paths)
@@ -424,13 +602,16 @@ class ServerService : Service() {
     }
 
     /** Starts [app]'s services again after [withAppStopped], from fresh specs: an update can change them. */
-    private fun startAppServices(app: AppDef) = worker.execute {
+    private fun startAppServices(app: AppDef) = worker.execute { startAppServicesNow(app) }
+
+    /** The body of [startAppServices], for callers already on the worker thread that wait for it. */
+    private fun startAppServicesNow(app: AppDef) {
         val sv = supervisor
         val paths = Paths(this)
         // The domain gate is worked out by a full launch, so leave unconfigured login apps to it.
         if (sv == null || (app.authSetup != null && !AppAuth.isLoginConfigured(Apps(this, paths), app))) {
             shutdown(); launch()
-            return@execute
+            return
         }
         val names = app.serviceNames.toSet()
         sv.add(Services.enabled(this, paths, Config(this), skipAppIds = PausedApps.snapshot()).filter { it.name in names })
