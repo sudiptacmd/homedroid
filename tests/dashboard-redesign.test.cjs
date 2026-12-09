@@ -322,13 +322,18 @@ test('Vaultwarden setup guide renders all steps and module card shows Setup guid
   assert.match(combined, /Cloudflare Tunnel/);
   assert.match(combined, /Cloudflare Access/);
   assert.match(combined, /Allow new signups/);
-  assert.match(combined, /tailscale serve --bg --https=8443 http:\/\/127\.0\.0\.1:8000/);
-  assert.match(combined, /Off.*Tailnet|serve reset.*funnel reset/);
+  // Routes now live in Settings and are re-applied by Homedroid: the manual Serve command and
+  // its "re-run after a restart" workaround are gone (issue #120).
+  assert.doesNotMatch(combined, /tailscale serve --bg/);
+  assert.doesNotMatch(combined, /After a restart, re-run/);
+  assert.match(combined, /App HTTPS addresses/);
+  assert.match(combined, /<b>Tailnet<\/b> \(or <b>Public<\/b>/);
+  assert.match(combined, /re-applies it after every restart, update and settings change/);
   assert.match(combined, /caddy reverse-proxy --from https:\/\/127\.0\.0\.1:8443 --to http:\/\/127\.0\.0\.1:8000 --internal-certs --disable-redirects/);
   assert.match(combined, /ssh -L 8443:127\.0\.0\.1:8443/);
   assert.match(combined, /ws:\/\//);
   assert.match(combined, /cat \/var\/lib\/vaultwarden\/\.admin-token/);
-  assert.match(combined, /homedroid\.tail1234\.ts\.net:8443/);
+  assert.match(combined, /homedroid\.tail1234\.ts\.net:8000/);
   assert.match(combined, /\/admin/);
   assert.match(combined, /Self-hosted/);
 
@@ -544,6 +549,120 @@ test('pending loginSetup shows Set up login, hides Open on both LAN and loopback
   assert.equal(refreshed, 3);
   assert.equal(toasts[3].bad, true);
 });
+test('Tailscale settings list every installed app and save each app route', async () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const elements = {
+    hostname: {value: '', oninput: null, focus() { this.focused = true; }}, authKey: {value: ''}, clearAuthKey: {checked: false},
+    serve: {value: 'tailnet'}, exitNode: {checked: false}, routes: {value: ''}, tags: {value: ''}, proxy: {checked: false},
+    route_vaultwarden: {value: 'tailnet'}, route_jellyfin: {value: 'off'}, route_filex: {value: 'funnel'},
+  };
+  const form = {innerHTML: '', elements, textContent: ''};
+  const dialog = {returnValue: '', showModal() { this.open = true; }};
+  const apps = [
+    {id: 'vaultwarden', name: 'Vaultwarden', installed: true, port: 8000},
+    {id: 'jellyfin', name: 'Jellyfin', installed: true, port: 8096},
+    {id: 'filex', name: 'Filex', installed: true, port: 8080},
+    {id: 'immich', name: 'Immich', installed: false, port: 2283},
+    {id: 'camera', name: 'IPCam', installed: true, port: 0},
+  ];
+  const tailscale = {hostname: 'homedroid', hasAuthKey: false, exitNode: false, routes: '', tags: '', serve: 'tailnet',
+    proxy: false, proxyPort: 1055, appRoutes: {vaultwarden: 'tailnet', filex: 'funnel'}};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: 'en-US'},
+    moduleConnectionLocale: () => 'en',
+    findMod: id => id === 'tailscale' ? {id, tailscale} : null,
+    modules: {core: [], apps},
+    $: selector => selector === '#modal' ? dialog : form,
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.tailscaleDialog = tailscaleDialog;', ctx);
+  const body = ctx.tailscaleDialog(false);
+  // One row per installed app that has a port, with the saved mode preselected.
+  assert.match(form.innerHTML, /App HTTPS addresses/);
+  assert.match(form.innerHTML, /<select name="route_vaultwarden"><option value="off">Off<\/option><option value="tailnet" selected>Tailnet<\/option>/);
+  assert.match(form.innerHTML, /<select name="route_filex"><option value="off">Off<\/option><option value="tailnet">Tailnet<\/option><option value="funnel" selected>Public \(Funnel\)<\/option>/);
+  assert.match(form.innerHTML, /<select name="route_jellyfin"><option value="off" selected>Off<\/option>/);
+  assert.doesNotMatch(form.innerHTML, /route_immich/, 'a route needs an installed app');
+  assert.doesNotMatch(form.innerHTML, /route_camera/, 'a route needs an app with a port');
+  assert.match(form.innerHTML, /Homedroid restores these routes after every restart and update/);
+  dialog.returnValue = 'ok';
+  dialog.onclose();
+  // "off" is sent too, so switching a route off is saved like switching one on.
+  assert.deepEqual(JSON.parse(JSON.stringify((await body).appRoutes)), {vaultwarden: 'tailnet', jellyfin: 'off', filex: 'funnel'});
+});
+
+test('the Tailscale card links each app route and warns about port conflicts', () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: 'en-US'},
+    moduleConnectionLocale: () => 'en',
+    findMod: id => ({id, name: {vaultwarden: 'Vaultwarden', filex: 'Filex'}[id] || id}),
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.tailscaleInfo = tailscaleInfo;', ctx);
+  const card = ctx.tailscaleInfo({serve: 'tailnet', status: {state: 'Running', dnsName: 'homedroid.tail1234.ts.net',
+    ips: ['100.101.102.103'], peers: 1, peersOnline: 1, serveUrl: 'https://homedroid.tail1234.ts.net',
+    routes: [{app: 'vaultwarden', mode: 'tailnet', port: 8000, listen: 8000}, {app: 'filex', mode: 'funnel', port: 8080, listen: 8443}],
+    serveWarnings: ['filex, immich both use port 8443']}});
+  assert.match(card, /href="https:\/\/homedroid\.tail1234\.ts\.net:8000"/);
+  assert.match(card, /Vaultwarden Tailnet/);
+  assert.match(card, /href="https:\/\/homedroid\.tail1234\.ts\.net:8443"/);
+  assert.match(card, /Filex Public/);
+  assert.match(card, /Two routes share one address: filex, immich both use port 8443/);
+  const quiet = ctx.tailscaleInfo({serve: 'tailnet', status: {state: 'Running', dnsName: 'homedroid.tail1234.ts.net',
+    ips: [], peers: 0, peersOnline: 0, routes: [], serveWarnings: []}});
+  assert.doesNotMatch(quiet, /Two routes share one address/);
+});
+
+test('the app route copy is translated for every dashboard locale', () => {
+  const start = script.indexOf('const tailscaleServeCopy =');
+  const end = script.indexOf('function tailscaleInfo', start);
+  const ctx = vm.createContext({});
+  vm.runInContext(script.slice(start, end) + '\nthis.copy = tailscaleServeCopy;', ctx);
+  const en = ctx.copy.en;
+  for (const locale of ['pt-BR', 'ar']) {
+    assert.deepEqual(Object.keys(ctx.copy[locale]).sort(), Object.keys(en).sort(), `${locale} keys must match English`);
+    for (const [key, value] of Object.entries(ctx.copy[locale])) {
+      assert.ok(value.trim().length > 0, `${locale}.${key} is empty`);
+      assert.equal(value.includes('%1'), en[key].includes('%1'), `${locale}.${key} must keep the placeholder`);
+    }
+    // Product wording stays, everything the user reads is translated.
+    for (const key of ['appRoutes', 'appRoutesHint', 'optOff', 'optFunnel', 'conflict']) {
+      assert.notEqual(ctx.copy[locale][key], en[key], `${locale}.${key} is still English`);
+    }
+  }
+});
+
+test('turning an app Public asks first, in the dashboard language, and the hint warns about it', async () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const asked = [];
+  let language = 'en';
+  const tailscale = {appRoutes: {jellyfin: 'funnel', filex: 'tailnet'}};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''), icon: name => `<i-${name}/>`,
+    moduleConnectionLocale: () => language,
+    findMod: id => id === 'tailscale' ? {id, tailscale} : {id, name: {filex: 'Filex', immich: 'Immich'}[id]},
+    ask: async options => { asked.push(options); return {}; },
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.confirm = confirmPublicRoutes; this.copy = tailscaleServeCopy;', ctx);
+  for (const locale of ['en', 'pt-BR', 'ar']) assert.match(ctx.copy[locale].appRoutesHint, locale === 'en' ? /anyone on the internet/ : /\S/, locale);
+  assert.match(ctx.copy.en.appRoutesHint, /Only choose it for apps with their own login/);
+  // Already Public (jellyfin), switched off, or only Tailnet: no prompt.
+  assert.equal(await ctx.confirm({appRoutes: {jellyfin: 'funnel', filex: 'tailnet', immich: 'off'}}), true);
+  assert.equal(asked.length, 0);
+  assert.equal(await ctx.confirm({appRoutes: {jellyfin: 'funnel', filex: 'funnel', immich: 'funnel'}}), true);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0].text, /Filex, Immich/);
+  assert.equal(asked[0].danger, true);
+  language = 'pt-BR';
+  await ctx.confirm({appRoutes: {filex: 'funnel'}});
+  assert.equal(asked[1].confirm, 'Tornar público');
+  assert.equal(asked[1].locale, 'pt-BR');
+  vm.runInContext('ask = async () => null', ctx);
+  assert.equal(await ctx.confirm({appRoutes: {filex: 'funnel'}}), false, 'cancelling must stop the save');
+});
+
 
 // Direct links: /ai, /files, … open one menu alone, and a long-press copies the link.
 const soloStart = script.indexOf('const SOLO_TABS'), soloEnd = script.indexOf('async function refresh()', soloStart);

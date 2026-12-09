@@ -683,3 +683,39 @@ test('the Cloudflare solver has its own log for the Logs button', async t => {
   assert.ok(lines.some(l => /Listening on 127\.0\.0\.1:8191/.test(l)));
   assert.ok(lines.some(l => /answered in \d+ ms/.test(l)));
 });
+
+test('Tailscale app routes are saved per phone, validated, and dropped when an app is removed', async t => {
+  const f = await fixture(t);
+  // The phone starts with one saved route, so the card and dialog have something to show.
+  const before = (await f.request('tailscale')).data;
+  assert.deepEqual(before.appRoutes, {jellyfin: 'tailnet'});
+  assert.deepEqual(before.status.routes, [{app: 'jellyfin', mode: 'tailnet', port: 8096, listen: 8096}]);
+  assert.deepEqual(before.status.serveWarnings, []);
+
+  // A save sends every listed app: unknown ids and "off" are dropped, Public takes 8443 then 10000.
+  const saved = await f.request('tailscale', 'POST', {hostname: 'homedroid', serve: 'tailnet',
+    appRoutes: {jellyfin: 'funnel', qbittorrent: 'tailnet', adguard: 'off', nosuchapp: 'tailnet'}});
+  assert.equal(saved.status, 200);
+  const after = (await f.request('tailscale')).data;
+  assert.deepEqual(after.appRoutes, {jellyfin: 'funnel', qbittorrent: 'tailnet'});
+  assert.deepEqual(after.status.routes, [
+    {app: 'jellyfin', mode: 'funnel', port: 8096, listen: 8443},
+    {app: 'qbittorrent', mode: 'tailnet', port: 8081, listen: 8081},
+  ]);
+
+  // Only two public app routes fit on 8443 and 10000.
+  const tooMany = await f.request('tailscale', 'POST', {appRoutes: {jellyfin: 'funnel', qbittorrent: 'funnel', adguard: 'funnel'}});
+  assert.equal(tooMany.status, 400);
+  assert.match(tooMany.data.error, /Only two public app routes fit \(ports 8443 and 10000\)/);
+
+  // Removing the app takes its route with it, so nothing lingers for an app that is gone.
+  await f.request('modules/qbittorrent/remove', 'POST', {});
+  const modules = await f.waitFor('modules', d => d.apps.every(a => a.id !== 'qbittorrent' || !a.installed));
+  assert.ok(modules.apps.some(a => a.id === 'qbittorrent' && !a.installed));
+  assert.deepEqual((await f.request('tailscale')).data.appRoutes, {jellyfin: 'funnel'});
+
+  // An app that is not installed cannot be pre-saved as public (or tailnet).
+  const uninstalled = await f.request('tailscale', 'POST', {appRoutes: {immich: 'funnel', qbittorrent: 'funnel', jellyfin: 'tailnet'}});
+  assert.equal(uninstalled.status, 200);
+  assert.deepEqual((await f.request('tailscale')).data.appRoutes, {jellyfin: 'tailnet'});
+});
