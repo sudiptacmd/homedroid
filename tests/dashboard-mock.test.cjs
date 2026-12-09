@@ -402,6 +402,41 @@ test('n8n keeps its connection credentials out of polled status and serves them 
   assert.equal(connection.headers.get('cache-control'), 'no-store');
   assert.deepEqual(connection.data, {port: 5678, username: 'admin@homedroid.local', password: 'mock-default-password'});
 });
+
+test('fireshare keeps its connection credentials out of polled status and serves them with no-store', async t => {
+  const f = await fixture(t);
+  const route = 'modules/fireshare/connection';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  assert.equal((await f.request(route)).status, 404);
+  assert.equal((await f.request('modules/fireshare/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'fireshare');
+  assert.equal(mod.hasConnection, true);
+  assert.equal(mod.openable, true);
+  assert.equal(mod.password, undefined);
+  assert.equal(mod.storageLabel, 'Video library');
+  const connection = await f.request(route);
+  assert.equal(connection.status, 200);
+  assert.equal(connection.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(connection.data, {port: 8010, username: 'admin', password: 'mock-default-password'});
+});
+
+test('romm runs as one card over five supervised processes', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'romm');
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8095);
+  assert.equal(before.storageLabel, 'Game library');
+  assert.equal((await f.request('modules/romm/connection')).status, 404);
+  assert.equal((await f.request('modules/romm/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'romm')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'romm');
+  assert.deepEqual(mod.services, ['romm-db', 'romm-valkey', 'romm-api', 'romm-worker', 'romm-web']);
+  assert.equal(mod.state, 'running');
+  assert.equal(mod.hasConnection, false);
+  assert.equal(mod.resources.ram, '450–800 MB');
+});
 test('module update shares the install progress job and rejects overlapping work', async t => {
   const f = await fixture(t);
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 200);

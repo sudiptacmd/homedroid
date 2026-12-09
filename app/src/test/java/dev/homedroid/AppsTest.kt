@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(18, catalog.size)
+        assertEquals(20, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -139,6 +139,52 @@ class AppsTest {
         assertEquals("0.0.0.0", n8nSvc.env["N8N_LISTEN_ADDRESS"])
         assertEquals("{{secret}}", n8nSvc.env["N8N_ENCRYPTION_KEY"])
         assertEquals(listOf("@data/n8n" to "/home/node/.n8n"), n8nSvc.binds)
+
+        val romm = byId.getValue("romm")
+        assertEquals(8095, romm.port)
+        assertTrue(romm.openable)
+        assertEquals(listOf("arm64", "amd64"), romm.arches)
+        assertEquals("rommapp/romm:5.5.2", romm.images["server"])
+        assertEquals("mariadb:11.4.8", romm.images["db"])
+        assertEquals("oci", romm.update.kind)
+        assertNull(romm.connection)
+        assertEquals(listOf("db", "valkey", "api", "worker", "web"), romm.services.map { it.name })
+        assertEquals(listOf("romm-db", "romm-valkey", "romm-api", "romm-worker", "romm-web"), romm.serviceNames)
+        assertEquals("/romm/library", romm.storagePath)
+        val rommDb = romm.services.single { it.name == "db" }
+        assertEquals(listOf("@data/romm-db" to "/var/lib/mysql"), rommDb.binds)
+        assertTrue("MariaDB must not use native AIO under proot", rommDb.args.any { "innodb-use-native-aio=0" in it })
+        val rommApi = romm.services.single { it.name == "api" }
+        assertEquals("3306", rommApi.env["DB_PORT"])
+        assertEquals("6380", rommApi.env["REDIS_PORT"])
+        assertEquals("{{secret}}", rommApi.env["DB_PASSWD"])
+        assertTrue(rommApi.binds.contains("@storage" to "/romm/library"))
+        val rommWeb = romm.services.single { it.name == "web" }
+        assertEquals(romm.port.toString(), rommWeb.env["ROMM_PORT"])
+        val rommWorker = romm.services.single { it.name == "worker" }
+        assertEquals(rommApi.env["DB_PASSWD"], rommWorker.env["DB_PASSWD"])
+        assertEquals("apk add --no-cache valkey", romm.install)
+
+        val fireshare = byId.getValue("fireshare")
+        assertEquals(8010, fireshare.port)
+        assertEquals(listOf("arm64", "amd64"), fireshare.arches)
+        assertEquals("shaneisrael/fireshare:1.9.8-lite", fireshare.images["server"])
+        assertEquals("oci", fireshare.update.kind)
+        assertEquals("admin", fireshare.connection?.username)
+        assertEquals("@data/fireshare/.homedroid-password", fireshare.connection?.passwordPath)
+        assertEquals("/videos", fireshare.storagePath)
+        assertEquals(listOf("api", "web"), fireshare.services.map { it.name })
+        val fireshareApi = fireshare.services.single { it.name == "api" }
+        assertEquals("8010", fireshareApi.env["FIRESHARE_PORT"])
+        assertEquals("true", fireshareApi.env["FIRESHARE_LITE"])
+        assertEquals("false", fireshareApi.env["ENABLE_TRANSCODING"])
+        assertEquals(listOf("@data/fireshare" to "/data", "@storage" to "/videos",
+            "@data/fireshare-images" to "/images", "@data/fireshare-processed" to "/processed"), fireshareApi.binds)
+        assertTrue(fireshareApi.run!!.joinToString(" ").contains("flask db upgrade"))
+        assertTrue("gunicorn's heartbeat file cannot live in Android's /dev/shm",
+            fireshareApi.run!!.joinToString(" ").contains("--worker-tmp-dir /tmp"))
+        val fireshareWeb = fireshare.services.single { it.name == "web" }
+        assertEquals(fireshare.port.toString(), fireshareWeb.env["FIRESHARE_PORT"])
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {

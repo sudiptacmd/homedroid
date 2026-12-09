@@ -190,6 +190,8 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | filex | File sharing with links, file requests and accounts; WebDAV at `/dav/Files/` | 5212 |
 | Minecraft (Paper) | Minecraft Java Edition server on 64-bit phones | TCP 25565 |
 | n8n | Visual workflow automation with webhooks, schedules and API integrations | 5678 |
+| Romm | ROM library for retro games with scraping and play in the browser (64-bit phones) | 8095 |
+| Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -235,6 +237,8 @@ each module card, and the phone app on each app.
 | filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
 | Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings. |
 | n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
+| Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
+| Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -416,6 +420,24 @@ Homedroid seeds the owner account before opening port 5678: get the initial logi
 and the generated password) from **Connection details** on the n8n card (or **Manage** in the phone
 app) and change it under **Settings → Personal** after signing in. Use n8n on a trusted network,
 or expose it over HTTPS via **Domains** or a tunnel for public webhooks and OAuth callbacks.
+
+## Retro games (Romm) and video clips (Fireshare)
+
+Install **Romm** on a 64-bit phone to keep a ROM library with box art and metadata. It runs
+MariaDB and a cache next to the app, so leave about 2 GB free and expect the memory figure above.
+Put your games in the card's **Game library** folder (the module's `/romm/library`), one folder
+per platform, then start a scan from Romm. The first visit creates the administrator account:
+there is no default password, and port 8095 only answers on your network. Artwork and metadata
+providers (ScreenScraper, RetroAchievements, SteamGridDB, IGDB) are optional and are configured
+inside Romm.
+
+Install **Fireshare** on a 64-bit phone to share game clips and videos as a gallery with public
+links. Put the files in the card's **Video library** folder (the module's `/videos`); Homedroid
+rescans it every 15 minutes and makes thumbnails, so a long library keeps the phone busy for a
+while. Sign in as `admin` with the generated password from **Connection details** on the
+Fireshare card (or **Manage** in the phone app) and change it after the first sign-in. Shared
+links use the address you open Fireshare at, so reach it through **Domains** or a tunnel when
+people outside your network need the links. Transcoding stays off: files are served as they are.
 
 ## Jellyfin, Immich and home automation
 

@@ -468,6 +468,10 @@
     <string name="apps_filex_resource_note">大量上傳後建立索引和縮圖會增加 CPU 用量。</string>
     <string name="apps_n8n_description">視覺化工作流程自動化平台。透過拖放編輯器連接應用程式、Webhook、API 與排程。請使用「連線資訊」中的初始登入資料開啟，並在首次登入後變更密碼。</string>
     <string name="apps_n8n_resource_note">閒置時約 400 MB；執行工作流程與程式碼節點時會增加。</string>
+    <string name="apps_romm_description">在手機上自架的復古遊戲 ROM 資料庫。抓取封面與中繼資料、依主機平台瀏覽收藏，並直接在瀏覽器遊玩。MariaDB 會一併執行，第一次開啟時建立管理員帳號。</string>
+    <string name="apps_romm_resource_note">MariaDB 與 Python 程序常駐記憶體；首次抓取遊戲庫的中繼資料時會讓一顆核心忙碌一段時間。</string>
+    <string name="apps_fireshare_description">把遊戲剪輯與影片分享成可瀏覽的相簿。Fireshare 會掃描影片資料夾、產生縮圖，並提供公開連結、標籤與遊戲頁面。請以「連線資訊」中的管理員密碼登入，並在第一次登入後變更密碼。</string>
+    <string name="apps_fireshare_resource_note">閒置時約 200 MB；上傳後產生縮圖與轉檔預覽會讓一顆核心忙碌一段時間。</string>
     <string name="settings_repeater_unsupported">這支手機不支援訊號延伸器所需的 Wi-Fi Direct 功能</string>
     <string name="settings_repeater_error">無法建立 Wi-Fi 網路。請查看服務記錄以瞭解詳細資訊。</string>
     <string name="module_audiobookshelf_description">串流播放有聲書與 Podcast，並在各裝置間同步收聽進度。</string>
