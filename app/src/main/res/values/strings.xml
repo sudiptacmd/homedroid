@@ -57,6 +57,9 @@
     <!-- Overview (landing screen). -->
     <string name="home_warm_title">Your phone is warm</string>
     <string name="home_warm_body">Keep it ventilated and out of the sun, and pause heavy work like transcoding until it cools down.</string>
+    <string name="home_doze_title">Other devices may lose the connection</string>
+    <string name="home_doze_body">Battery optimization pauses the network with the screen off. Allow background activity so Jellyfin and your other services keep answering.</string>
+    <string name="home_doze_action">Allow</string>
     <string name="home_vitals">Vitals</string>
     <string name="home_battery">Battery</string>
     <string name="home_temperature">Temperature</string>
