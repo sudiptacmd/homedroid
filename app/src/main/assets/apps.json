@@ -743,5 +743,265 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/n8n/.homedroid-password"
     }
+  },
+  {
+    "id": "romm",
+    "name": "Romm",
+    "description": "Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.",
+    "port": 8095,
+    "size": "≈ 1.1 GB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "rommapp/romm:5.5.2",
+      "db": "mariadb:11.4.8"
+    },
+    "install": "apk add --no-cache valkey",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "db",
+        "image": "db",
+        "env": {
+          "MARIADB_DATABASE": "romm",
+          "MARIADB_USER": "romm",
+          "MARIADB_PASSWORD": "{{secret}}",
+          "MARIADB_ROOT_PASSWORD": "{{secret}}"
+        },
+        "args": [
+          "--innodb-use-native-aio=0",
+          "--innodb-buffer-pool-size=64M",
+          "--skip-name-resolve"
+        ],
+        "binds": [
+          [
+            "@data/romm-db",
+            "/var/lib/mysql"
+          ]
+        ]
+      },
+      {
+        "name": "valkey",
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p /var/lib/romm-valkey\nexec valkey-server --bind 127.0.0.1 --port 6380 --dir /var/lib/romm-valkey --save '' --appendonly no"
+        ]
+      },
+      {
+        "name": "api",
+        "image": "server",
+        "env": {
+          "DB_HOST": "127.0.0.1",
+          "DB_PORT": "3306",
+          "DB_NAME": "romm",
+          "DB_USER": "romm",
+          "DB_PASSWD": "{{secret}}",
+          "REDIS_HOST": "127.0.0.1",
+          "REDIS_PORT": "6380",
+          "ROMM_AUTH_SECRET_KEY": "{{secret}}",
+          "SCAN_WORKERS": "2",
+          "WEB_SERVER_CONCURRENCY": "1",
+          "LOGLEVEL": "INFO",
+          "OTEL_SDK_DISABLED": "true",
+          "HASHEOUS_API_ENABLED": "true"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "cd /backend\nalembic upgrade head\nexport PYTHONPATH=/backend\npython3 /backend/startup.py\nexec gunicorn --bind=0.0.0.0:5000 --worker-class uvicorn_worker.UvicornWorker --workers \"${WEB_SERVER_CONCURRENCY:-1}\" --config /etc/gunicorn/gunicorn.conf.py --timeout 300 --keep-alive 65 --max-requests 1000 --error-logfile - main:app"
+        ],
+        "binds": [
+          [
+            "@storage",
+            "/romm/library"
+          ],
+          [
+            "@data/romm-resources",
+            "/romm/resources"
+          ],
+          [
+            "@data/romm-assets",
+            "/romm/assets"
+          ],
+          [
+            "@data/romm-config",
+            "/romm/config"
+          ]
+        ]
+      },
+      {
+        "name": "worker",
+        "image": "server",
+        "env": {
+          "DB_HOST": "127.0.0.1",
+          "DB_PORT": "3306",
+          "DB_NAME": "romm",
+          "DB_USER": "romm",
+          "DB_PASSWD": "{{secret}}",
+          "REDIS_HOST": "127.0.0.1",
+          "REDIS_PORT": "6380",
+          "ROMM_AUTH_SECRET_KEY": "{{secret}}",
+          "SCAN_WORKERS": "2",
+          "WEB_SERVER_CONCURRENCY": "1",
+          "LOGLEVEL": "INFO",
+          "OTEL_SDK_DISABLED": "true",
+          "HASHEOUS_API_ENABLED": "true"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "export PYTHONPATH=/backend\nexport RQ_REDIS_URL=redis://127.0.0.1:6380/0\nexec rq worker --path /backend --worker-class handler.rq_worker.RomMWorker --connection-class handler.redis_handler.RomMRedis --results-ttl 86400 --logging_level INFO --with-scheduler high default low"
+        ],
+        "binds": [
+          [
+            "@storage",
+            "/romm/library"
+          ],
+          [
+            "@data/romm-resources",
+            "/romm/resources"
+          ],
+          [
+            "@data/romm-assets",
+            "/romm/assets"
+          ],
+          [
+            "@data/romm-config",
+            "/romm/config"
+          ]
+        ]
+      },
+      {
+        "name": "web",
+        "image": "server",
+        "env": {
+          "ROMM_PORT": "8095",
+          "DEV_PORT": "5000",
+          "ROMM_BASE_PATH": "/romm",
+          "ROMM_TMP_PATH": "/tmp/romm",
+          "ROMM_CACHE_BASE_PATH": "/tmp/romm/cache",
+          "IPV6_LISTEN": "",
+          "NGINX_ACCESS_LOG": ""
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p /tmp/romm/cache\n/docker-entrypoint.d/20-envsubst-on-templates.sh >/dev/null\nexec nginx -g 'daemon off;'"
+        ],
+        "binds": [
+          [
+            "@storage",
+            "/romm/library"
+          ],
+          [
+            "@data/romm-resources",
+            "/romm/resources"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/romm/library",
+      "label": "Game library"
+    },
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
+    "id": "fireshare",
+    "name": "Fireshare",
+    "description": "Share game clips and videos as a browsable gallery. Fireshare scans a videos folder, makes thumbnails, and serves public links, tags and game pages. Sign in with the admin password under Connection details and change it after the first sign-in.",
+    "port": 8010,
+    "size": "≈ 550 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "shaneisrael/fireshare:1.9.8-lite"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "api",
+        "image": "server",
+        "env": {
+          "FLASK_APP": "/app/server/fireshare:create_app()",
+          "ENVIRONMENT": "production",
+          "DATA_DIRECTORY": "/data",
+          "VIDEO_DIRECTORY": "/videos",
+          "IMAGE_DIRECTORY": "/images",
+          "PROCESSED_DIRECTORY": "/processed",
+          "TEMPLATE_PATH": "/app/server/fireshare/templates",
+          "ADMIN_USERNAME": "admin",
+          "FIRESHARE_PORT": "8010",
+          "FIRESHARE_LITE": "true",
+          "MINUTES_BETWEEN_VIDEO_SCANS": "15",
+          "THUMBNAIL_VIDEO_LOCATION": "50",
+          "ENABLE_TRANSCODING": "false",
+          "TRANSCODE_GPU": "false",
+          "SECURE_COOKIES": "false",
+          "GUNICORN_WORKERS": "1",
+          "GUNICORN_THREADS": "4",
+          "GUNICORN_WORKER_CAP": "1",
+          "DOMAIN": ""
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p /data /processed /images\nif [ ! -s /data/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')\n   [ \"${#password}\" -eq 24 ]\n   printf '%s\n' \"$password\" > /data/.homedroid-password.new\n   mv /data/.homedroid-password.new /data/.homedroid-password)\nfi\nADMIN_PASSWORD=$(cat /data/.homedroid-password)\n[ -n \"$ADMIN_PASSWORD\" ] || { echo \"missing admin password\"; exit 1; }\nexport ADMIN_PASSWORD\nif [ ! -s /data/.secret_key ]; then\n  (umask 077\n   secret=$(python3 -c \"import secrets; print(secrets.token_hex(32))\")\n   printf '%s' \"$secret\" > /data/.secret_key.new\n   mv /data/.secret_key.new /data/.secret_key)\nfi\nSECRET_KEY=$(cat /data/.secret_key)\nexport SECRET_KEY\nflask db upgrade\nexec gunicorn --config /app/server/gunicorn.conf.py --bind=127.0.0.1:5000 --workers 1 --threads 4 'fireshare:create_app(init_schedule=True)'"
+        ],
+        "binds": [
+          [
+            "@data/fireshare",
+            "/data"
+          ],
+          [
+            "@storage",
+            "/videos"
+          ],
+          [
+            "@data/fireshare-images",
+            "/images"
+          ],
+          [
+            "@data/fireshare-processed",
+            "/processed"
+          ]
+        ]
+      },
+      {
+        "name": "web",
+        "image": "server",
+        "env": {
+          "FIRESHARE_PORT": "8010"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "sed \"s/__FIRESHARE_PORT__/${FIRESHARE_PORT}/\" /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf\n# Fireshare's nginx.conf names an appuser that only its entrypoint creates; run as the\n# proot root instead of adding a user that owns nothing on Android.\nsed -i '/^user /d' /etc/nginx/nginx.conf\nmkdir -p /var/cache/nginx/auth /var/run\nexec nginx -g 'daemon off;'"
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/videos",
+      "label": "Video library"
+    },
+    "update": {
+      "kind": "oci"
+    },
+    "connection": {
+      "username": "admin",
+      "passwordFile": "@data/fireshare/.homedroid-password"
+    }
   }
 ]
