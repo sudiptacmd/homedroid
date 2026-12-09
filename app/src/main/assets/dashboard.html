@@ -2327,8 +2327,8 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'filex', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr',
-  'qbittorrent', 'radarr', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
+  'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr',
+  'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
   ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['network', 'net'],
@@ -2422,6 +2422,16 @@ const localizedModules = {
     en: {description: 'Visual workflow automation platform. Connect apps, webhooks, APIs and schedules with a drag-and-drop editor. Open with the initial login under Connection details and change that password after first sign-in.', note: 'About 400 MB idle; rises while running workflows and code nodes.'},
     'pt-BR': {description: 'Plataforma visual de automação de fluxos. Conecte apps, webhooks, APIs e agendamentos em um editor visual. Entre com o login inicial em Dados de conexão e troque a senha após o primeiro acesso.', note: 'Cerca de 400 MB ocioso; sobe ao executar fluxos e nós de código.'},
     ar: {description: 'منصة بصرية لأتمتة سير العمل. اربط التطبيقات والـ webhooks وواجهات API والجداول الزمنية عبر محرر السحب والإفلات. سجّل الدخول أول مرة بالبيانات الظاهرة في بيانات الاتصال وغيّر كلمة المرور بعدها.', note: 'نحو 400 MB في وضع الخمول؛ ويرتفع أثناء تشغيل التدفقات وعُقد البرمجة.'},
+  },
+  romm: {
+    en: {description: 'Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.', note: 'MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.'},
+    'pt-BR': {description: 'Biblioteca de ROMs para jogos retrô hospedada no seu celular. Busque capas e metadados, navegue pela coleção por plataforma e jogue no navegador. O MariaDB roda junto, e a primeira visita cria a conta de administrador.', note: 'O MariaDB e os processos Python ficam residentes; buscar metadados de uma biblioteca nova usa um núcleo por um tempo.'},
+    ar: {description: 'مكتبة ROMs لألعاب الطراز القديم مستضافة على هاتفك. اجلب أغلفة اللعب والبيانات الوصفية، وتصفّح مجموعتك حسب المنصة، والعب داخل المتصفح. يعمل MariaDB إلى جانبها، وتُنشئ الزيارة الأولى حساب المسؤول.', note: 'يبقى MariaDB وعمليات Python في الذاكرة؛ ويستهلك جلب بيانات مكتبة جديدة نواة معالجة لبعض الوقت.'},
+  },
+  fireshare: {
+    en: {description: 'Share game clips and videos as a browsable gallery. Fireshare scans a videos folder, makes thumbnails, and serves public links, tags and game pages. Sign in with the admin password under Connection details and change it after the first sign-in.', note: 'About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.'},
+    'pt-BR': {description: 'Compartilhe clipes de jogos e vídeos em uma galeria navegável. O Fireshare analisa uma pasta de vídeos, cria miniaturas e serve links públicos, tags e páginas de jogos. Entre com a senha de administrador em Dados de conexão e troque-a após o primeiro acesso.', note: 'Cerca de 200 MB ocioso; criar miniaturas e prévias transcodificadas após um envio usa um núcleo por um tempo.'},
+    ar: {description: 'شارك مقاطع اللعب والفيديو في معرض يمكن تصفّحه. يفحص Fireshare مجلد الفيديو، وينشئ صورًا مصغّرة، ويقدّم روابط عامة ووسومًا وصفحات للألعاب. سجّل الدخول بكلمة مرور المسؤول الظاهرة في بيانات الاتصال وغيّرها بعد أول دخول.', note: 'نحو 200 MB في وضع الخمول؛ ويستهلك إنشاء الصور المصغّرة والمعاينات المحوّلة نواة معالجة لبعض الوقت.'},
   },
 };
 const APP_LOGIN_COPY = {
