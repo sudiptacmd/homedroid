@@ -3,6 +3,13 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## Unreleased
+
+- Fix Jellyfin and other services appearing only intermittently on the network: Homedroid keeps
+  the multicast lock while the server runs, so SSDP and mDNS discovery is no longer filtered.
+- The home screen warns while the server runs and battery optimization may cut the connection with
+  the screen off, and opens the allow-background-activity prompt.
+
 ## 1.1.0
 
 - Add the n8n workflow automation and Audiobookshelf modules, both with no exposed first-run page.

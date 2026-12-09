@@ -44,6 +44,13 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 | tailscale.png | [tailscale/tailscale/client/web/src/assets/icons/tailscale-icon.svg](https://github.com/tailscale/tailscale/blob/82ba6c3623618654160b6bd5d1832e9e57fa8235/client/web/src/assets/icons/tailscale-icon.svg) | BSD-3-Clause |
 | vaultwarden.png | [dani-garcia/vaultwarden/resources/vaultwarden-icon.svg](https://github.com/dani-garcia/vaultwarden/blob/e8ad85f774ee5c89350f70ec7cd525f9b60b3da4/resources/vaultwarden-icon.svg) | AGPL-3.0 |
 
+### Original Homedroid glyphs
+
+`romm.png` and `fireshare.png` are original glyphs drawn for Homedroid, not the upstream projects'
+brand marks: Romm's source is AGPL-3.0 and Fireshare's is GPL-3.0, but their logos are their own
+trademarks. These two files are part of Homedroid and carry its GPL-3.0 license, like the n8n
+module's built-in glyph.
+
 ## Downloaded at run time
 
 These are not part of Homedroid. They are downloaded from their official sources when the
@@ -53,3 +60,5 @@ user installs the corresponding app, and remain under their own licenses:
 - Home Assistant and its Python dependencies: https://www.home-assistant.io
 - Immich server and database container images: https://immich.app
 - n8n container image (Sustainable Use License / enterprise terms): https://n8n.io
+- Romm and MariaDB container images (AGPL-3.0 and GPL-2.0): https://romm.app and https://mariadb.org
+- Fireshare container image (GPL-3.0): https://github.com/fireshare-app/fireshare
