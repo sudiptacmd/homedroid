@@ -195,6 +195,34 @@ use a trusted network or an encrypted tunnel.
 Nothing you turn off needs to keep running. A foreground service supervises enabled processes,
 restarts failures with backoff, and keeps logs. Start-on-boot is optional.
 
+## Keeping modules up to date
+
+The Modules page says whether each installed app has an update. Turn on **Settings → Auto-update
+modules** in the phone app (or **Settings** in the dashboard) and Homedroid also checks on its own:
+every 30 minutes up to once a day, one hour by default. It stays off until you turn it on, and you
+can change the interval or switch it off at any time.
+
+An automatic update only touches apps that are **idle**. An app is skipped while a client is
+connected to the port it serves, so a Minecraft server somebody is playing on is left alone while
+Jellyfin, Syncthing or filex update behind it. The check runs inside Alpine with the tools that are
+already there, and an app whose connections cannot be read is left alone too.
+
+For each idle app, Homedroid:
+
+1. copies its settings and database, and records its version. These are the same parts **Manage →
+   Move** transfers between phones. Media libraries are never copied: they are most of the phone's
+   data and an update never rewrites them.
+2. stops only that app's services. Every other service on the phone keeps running.
+3. updates it through the same driver as the manual **Update** button.
+4. starts it again from fresh specs and watches it. If it does not come back, or its process keeps
+   restarting, the saved settings and database are restored and it is started again.
+
+The job card on the Modules page (and `files/logs/jobs.log`) records the backup size and every
+step. Snapshots live in `files/module-backups/<app>/` and the newest two per app are kept. A
+release that is broken upstream cannot be downgraded on the phone, because only the installed
+version's files exist there: Homedroid brings the app back with its previous settings, reports the
+failure on its card, and leaves the rest of the server alone.
+
 ## How much memory and CPU each module needs
 
 Typical figures, so you can tell what fits on your phone. Memory is what a module keeps in RAM
