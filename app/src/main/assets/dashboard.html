@@ -4546,7 +4546,7 @@ async function renderCluster() {
   const o = c.outgoing, self = c.self;
   const requests = c.pending.map(p => `<div class="notice info wrap" style="margin-bottom:12px">${icon('cluster')}
       <span><b>${esc(p.name)}</b> (${esc(p.model)}, ${esc(p.address)}) wants to join the cluster. Approve only if its dashboard shows
-        <span class="pair-code">${esc(p.code.slice(0, 3))} ${esc(p.code.slice(3))}</span></span>
+        <span class="pair-code">${esc(fmtPairCode(p.code))}</span></span>
       <button class="btn primary sm" data-act="pairAnswer" data-id="${esc(p.id)}" data-answer="approve">${icon('check')}Approve</button>
       <button class="btn sm" data-act="pairAnswer" data-id="${esc(p.id)}" data-answer="reject">Reject</button></div>`);
   if (o) {
@@ -4555,7 +4555,7 @@ async function renderCluster() {
       expired: `The request to <b>${esc(o.name)}</b> expired. Try again.`, failed: `Pairing with <b>${esc(o.name)}</b> failed: ${esc(o.error || '')}`}[o.state] || '';
     requests.unshift(`<div class="notice ${o.state === 'approved' ? 'info' : o.state === 'waiting' ? 'info' : ''} wrap" style="margin-bottom:12px">
       ${o.state === 'waiting' ? '<span class="spinner"></span>' : icon(o.state === 'approved' ? 'check' : 'alert')}
-      <span>${text}${o.state === 'waiting' ? ` <span class="pair-code">${esc(o.code.slice(0, 3))} ${esc(o.code.slice(3))}</span>` : ''}</span>
+      <span>${text}${o.state === 'waiting' ? ` <span class="pair-code">${esc(fmtPairCode(o.code))}</span>` : ''}</span>
       <button class="btn ${o.state === 'waiting' ? '' : 'ghost'} sm" data-act="pairCancel">${o.state === 'waiting' ? 'Cancel' : 'Dismiss'}</button></div>`);
   }
   setHTML($('#clRequests'), requests.join(''));
@@ -4643,6 +4643,8 @@ function placeApp(kind, id) {
   };
   dlg.returnValue = ''; dlg.showModal();
 }
+/** The cluster pairing code in groups of 3-3-4 (10 digits) so two phones are easy to compare. */
+const fmtPairCode = c => String(c || '').replace(/^(\d{3})(\d{3})(\d+)$/, '$1 $2 $3');
 async function pairWith(address) {
   if ($('#modal').open) $('#modal').close();
   toast('Asking ' + address + '…');

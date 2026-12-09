@@ -448,7 +448,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
         else if (action === 'cluster/discover') { cluster.discovering = true; later(() => { cluster.discovering = false; cluster.discovered = [{id: 'new-phone', name: 'Kitchen phone', address: '192.168.1.52', port: 8801, member: cluster.members.some(m => m.id === 'new-phone')}]; }); }
         else if (action === 'cluster/pair') {
           if (!b.address?.trim()) fail(400, 'Enter the other phone’s address');
-          const outgoing = cluster.outgoing = {name: 'Kitchen phone', state: 'waiting', code: '482916'};
+          const outgoing = cluster.outgoing = {name: 'Kitchen phone', state: 'waiting', code: '4829163057'};
           later(() => { if (cluster.outgoing !== outgoing) return; outgoing.state = 'approved'; if (!cluster.members.some(m => m.id === 'new-phone')) cluster.members.push(F.createPhone({id: 'new-phone', name: 'Kitchen phone', model: 'Google Pixel 6', ips: ['192.168.1.52'], variant: 'member'})); }, delayMs * 3);
         } else if (action === 'cluster/pair/cancel') cluster.outgoing = null;
         else if (action === 'cluster/leave') cluster.members = [];
