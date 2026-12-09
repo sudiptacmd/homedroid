@@ -171,6 +171,20 @@ class ServerService : Service() {
             current?.dashboard?.syncDomainsAsync()
         }
 
+        /**
+         * Restarts only the daemon [name] from a fresh spec, so new settings apply while every
+         * other service keeps running. With the server stopped there's nothing to do: the next
+         * launch reads the settings anyway.
+         */
+        fun restartService(ctx: Context, name: String) {
+            val app = ctx.applicationContext
+            worker.execute {
+                val sv = supervisor ?: return@execute
+                sv.remove(listOf(name))
+                sv.add(Services.enabled(app, Paths(app), Config(app), skipAppIds = PausedApps.snapshot()).filter { it.name == name })
+            }
+        }
+
         fun restartAppServices(app: AppDef) {
             val daemons = supervisor?.daemons ?: return
             app.serviceNames.mapNotNull { name -> daemons.firstOrNull { it.spec.name == name } }.lastOrNull()?.restart()

@@ -1016,8 +1016,8 @@ class Dashboard(private val ctx: Context) {
         if (r.method != "POST" || seg.isNotEmpty()) return Response.error(404, "No such NetBird endpoint")
         if (!cfg.netbirdEnabled) return Response.error(409, "Turn on the NetBird module first")
         saveNetBird(r.json())?.let { return it }
-        // Every setting is a netbirdd flag, so it takes a new process.
-        ServerService.restart(ctx)
+        // Every setting is a netbirdd flag, so it takes a new process; nothing else restarts.
+        ServerService.restartService(ctx, NetBirdCore.SERVICE)
         return Response.ok()
     }
 

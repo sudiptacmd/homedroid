@@ -6,6 +6,9 @@ import java.net.URI
 object NetBirdCore {
     const val PROXY_PORT = 1056
 
+    /** The daemon's name in the Supervisor. */
+    const val SERVICE = "netbirdd"
+
     private val HOSTNAME = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 
     /** Returns an error message, or null if [host] can name the peer. */
