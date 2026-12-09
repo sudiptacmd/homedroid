@@ -88,6 +88,9 @@ main { min-width: 0; padding: 28px clamp(16px, 4vw, 40px) 48px; max-width: 1180p
 .page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
 .page-head h1 { font-size: calc(22px * var(--fs)); line-height: 1.2; margin: 0; letter-spacing: -.02em; font-weight: 650; }
 .page-head .sub { color: var(--muted); font-size: calc(13px * var(--fs)); margin-top: 2px; }
+/* A heading that opens a card sits on the card's padding, not on a section gap as well. */
+.card > h2:first-child, .card > .job-head:first-child > h2, .card > .job-head:first-child > h3 { margin-top: 0; }
+.job-head > .btn { flex-shrink: 0; }
 h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin: 28px 0 10px; }
 @media (max-width: 860px) {
   .shell { display: block; }
@@ -940,7 +943,7 @@ details > summary { cursor: pointer; }
 .doxcol:hover { background: var(--hover); text-decoration: none; }
 .doxcol[aria-current] { background: var(--accent-soft); color: var(--accent); }
 .dox { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 760px) { .dox { grid-template-columns: 1fr; } .doxcols { flex-direction: row; overflow-x: auto; } .doxcol { white-space: nowrap; } }
+@media (max-width: 760px) { .dox { grid-template-columns: minmax(0, 1fr); } .doxcols { flex-direction: row; overflow-x: auto; } .doxcol { white-space: nowrap; } }
 .doc { margin-bottom: 10px; overflow: hidden; }
 .doc-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .docjson { border-radius: 0; max-height: 260px; background: none; white-space: pre; }
@@ -1396,7 +1399,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
     </section>
 
     <section data-view="network" class="hidden">
-      <div class="page-head"><h1>Network</h1><p class="hint">Diagnostics from the selected phone.</p></div>
+      <div class="page-head"><div><h1>Network</h1><div class="sub">Diagnostics from the selected phone.</div></div></div>
       <div class="card pad"><h2>This phone's network</h2><div id="netPhone"></div><div id="netTraffic"></div></div>
       <div class="card pad" style="margin-top:16px">
         <div class="job-head"><h2 class="grow">Devices on this network</h2><button class="btn primary sm" data-act="netDiscover" id="netDiscover">Discover</button><button class="btn sm" data-act="netDiscoveryCancel" id="netDiscoveryCancel" disabled>Cancel</button></div>
