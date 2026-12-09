@@ -1284,7 +1284,7 @@ class AppsActivity : MobileActivity() {
     /** Copies the picked `.jar` into the plugins folder off the main thread, then refreshes the sheet. */
     private fun savePluginJar(app: AppDef, storageDir: String?, uri: Uri, done: () -> Unit) {
         val name = (displayName(uri) ?: uri.lastPathSegment.orEmpty().substringAfterLast('/')).trim()
-        if (!name.endsWith(".jar", ignoreCase = true)) {
+        if (!name.endsWith(".jar")) {
             design.snackbar(getString(R.string.minecraft_plugin_choose_jar))
             return
         }

@@ -585,7 +585,11 @@ class Dashboard(private val ctx: Context) {
     private fun minecraftPluginUpload(r: Request): Response {
         val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
         val storageDir = cfg.storageDir(app)
-        val name = r.query["name"].orEmpty()
+        val name = try {
+            MinecraftCore.checkPluginName(r.query["name"].orEmpty())
+        } catch (e: IllegalArgumentException) {
+            return Response.error(400, e.message ?: "Bad plugin name")
+        }
         val temp = File.createTempFile("minecraft-plugin-", ".upload", ctx.cacheDir)
         return try {
             // Refused on its declared length, before a single byte reaches the cache file.

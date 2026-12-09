@@ -228,6 +228,19 @@ class MinecraftCoreTest {
     }
 
     @Test
+    fun checkPluginNameAcceptsPlainJarNamesOnly() {
+        assertEquals("WorldEdit-7.3.jar", MinecraftCore.checkPluginName(" WorldEdit-7.3.jar "))
+        for (bad in listOf("", "../x.jar", "a/b.jar", "a\\b.jar", "Plugin.JAR", "x.zip", "My Plugin.jar")) {
+            assertThrowsMessage("Plugin name must be a .jar file name") { MinecraftCore.checkPluginName(bad) }
+        }
+    }
+
+    @Test
+    fun resourcePackUrlRefusesBackslashes() {
+        assertThrowsIllegal { MinecraftCore.apply(tmp.root, resourcePack = "https://example.com/a\\b.zip") }
+    }
+
+    @Test
     fun savePluginRejectsFilesThatAreNotJars() {
         // Empty, short and non-ZIP payloads are refused, and nothing is written.
         for (bytes in listOf(ByteArray(0), byteArrayOf(0x50, 0x4B), "not a jar".toByteArray(), byteArrayOf(0x50, 0x4B, 0x05, 0x06))) {
@@ -438,7 +451,7 @@ class MinecraftCoreTest {
         )
         assertEquals(
             "world-settings:\n  default:\n    entity-activation-range:\n      animals: 24\n" +
-                "      monsters: 24\n      other: 12\n    mob-spawn-range: 4\n",
+                "      monsters: 24\n      misc: 12\n    mob-spawn-range: 4\n",
             File(dir, "spigot.yml").readText(),
         )
     }
@@ -830,7 +843,7 @@ class MinecraftCoreTest {
         )
         assertEquals(
             "world-settings:\n  default:\n    entity-activation-range:\n      animals: 32\n" +
-                "      monsters: 32\n      other: 16\n    mob-spawn-range: 4\n",
+                "      monsters: 32\n      misc: 16\n    mob-spawn-range: 4\n",
             File(dir, "spigot.yml").readText(),
         )
     }
@@ -868,7 +881,7 @@ class MinecraftCoreTest {
               entity-activation-range:
                 animals: 32
                 monsters: 32
-                other: 16
+                misc: 16
             """.trimIndent() + "\n",
         )
 
@@ -897,7 +910,7 @@ class MinecraftCoreTest {
                 entity-activation-range:
                   animals: 16
                   monsters: 16
-                  other: 8
+                  misc: 8
                 mob-spawn-range: 3
               world_nether:
                 entity-activation-range:
@@ -907,7 +920,7 @@ class MinecraftCoreTest {
               entity-activation-range:
                 animals: 32
                 monsters: 32
-                other: 16
+                misc: 16
             """.trimIndent() + "\n",
             File(dir, "spigot.yml").readText(),
         )
@@ -925,7 +938,7 @@ class MinecraftCoreTest {
         assertTrue(spigot.contains("  # activation ranges follow"))
         assertTrue(spigot.contains("    animals: 32"))
         assertTrue(spigot.contains("    monsters: 32"))
-        assertTrue(spigot.contains("    other: 16"))
+        assertTrue(spigot.contains("    misc: 16"))
     }
 
     @Test
@@ -942,7 +955,7 @@ class MinecraftCoreTest {
         )
         assertEquals(
             "world-settings:\n  default:\n    view-distance: 10\n" +
-                "    entity-activation-range:\n      animals: 24\n      monsters: 24\n      other: 12\n" +
+                "    entity-activation-range:\n      animals: 24\n      monsters: 24\n      misc: 12\n" +
                 "    mob-spawn-range: 4\n",
             File(dir, "spigot.yml").readText(),
         )

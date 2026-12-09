@@ -3079,7 +3079,7 @@ async function minecraftTogglePlugin(server, button, copy) {
  */
 async function minecraftUploadPlugin(server, file, copy, box) {
   const name = String(file?.name || '').trim();
-  if (!/\.jar$/i.test(name)) { toast(copy.pluginJarOnly, true); return null; }
+  if (!/\.jar$/.test(name)) { toast(copy.pluginJarOnly, true); return null; }
   let res;
   try {
     const response = await fetch(`${apiBase()}modules/minecraft/plugin/upload?name=${encodeURIComponent(name)}`, {

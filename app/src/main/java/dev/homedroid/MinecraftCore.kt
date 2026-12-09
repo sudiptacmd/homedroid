@@ -735,6 +735,18 @@ object MinecraftCore {
      * it, so `../evil.jar` is refused instead of being trimmed to `evil.jar`; the upload is capped
      * both by its declared length and while streaming, and a file that isn't a ZIP is dropped.
      */
+    /**
+     * The plugin file name exactly as sent, or a refusal: no separators or `..`, and a plain
+     * `name.jar`. Checked before an upload is spooled, so a bad name costs no disk writes.
+     */
+    fun checkPluginName(filename: String): String {
+        val name = filename.trim()
+        val usable = name.isNotEmpty() && name.none { it == '/' || it == '\\' } && !name.contains("..") &&
+            PLUGIN_NAME_RE.matches(name)
+        if (!usable) throw IllegalArgumentException(PLUGIN_NAME_ERROR)
+        return name
+    }
+
     fun savePlugin(
         root: File,
         storageDir: String? = null,
@@ -742,10 +754,7 @@ object MinecraftCore {
         stream: InputStream,
         contentLength: Long = -1L,
     ): PluginInfo {
-        val name = filename.trim()
-        val usable = name.isNotEmpty() && name.none { it == '/' || it == '\\' } && !name.contains("..") &&
-            PLUGIN_NAME_RE.matches(name)
-        if (!usable) throw IllegalArgumentException(PLUGIN_NAME_ERROR)
+        val name = checkPluginName(filename)
         checkPluginSize(contentLength)
         val folder = pluginsDir(root, storageDir).also { it.mkdirs() }
         val base = folder.canonicalFile
@@ -793,10 +802,7 @@ object MinecraftCore {
      * stays inside `plugins/`, the same rule [togglePlugin] applies to its two ends.
      */
     fun deletePlugin(root: File, storageDir: String? = null, name: String): PluginInfo {
-        val jar = name.trim().removeSuffix(".disabled")
-        val usable = jar.isNotEmpty() && jar.none { it == '/' || it == '\\' } && !jar.contains("..") &&
-            PLUGIN_NAME_RE.matches(jar)
-        if (!usable) throw IllegalArgumentException(PLUGIN_NAME_ERROR)
+        val jar = checkPluginName(name.trim().removeSuffix(".disabled"))
         val folder = pluginsDir(root, storageDir)
         val base = folder.canonicalFile
         val enabled = File(folder, jar)
@@ -964,12 +970,12 @@ object MinecraftCore {
         return if (parts.size > 1) parts.last() else parts.first()
     }
 
-    /** A resource pack link: http(s), 512 characters at most, and no control characters. */
+    /** A resource pack link: http(s), 512 characters at most, no control characters or backslashes. */
     private fun cleanResourcePack(raw: String): String {
         if (raw.isEmpty()) return raw
         val usable = raw.length <= RESOURCE_PACK_URL_MAX &&
             (raw.startsWith("http://") || raw.startsWith("https://")) &&
-            raw.none { it < ' ' || it == '\u007f' }
+            raw.none { it < ' ' || it == '\u007f' || it == '\\' }
         if (!usable) throw IllegalArgumentException(RESOURCE_PACK_URL_ERROR)
         return raw
     }
@@ -1032,7 +1038,7 @@ object MinecraftCore {
         writeYamlSection(
             File(dir, "spigot.yml"),
             listOf("world-settings", "default", "entity-activation-range"),
-            mapOf("animals" to activation[0], "monsters" to activation[1], "other" to activation[2]),
+            mapOf("animals" to activation[0], "monsters" to activation[1], "misc" to activation[2]),
         )
         writeYamlSection(
             File(dir, "spigot.yml"),
