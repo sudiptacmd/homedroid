@@ -272,6 +272,7 @@ class SettingsActivity : MobileActivity() {
         LocaleCore.PORTUGUESE_BRAZIL -> getString(R.string.settings_language_portuguese)
         LocaleCore.ARABIC -> getString(R.string.settings_language_arabic)
         LocaleCore.TRADITIONAL_CHINESE -> getString(R.string.settings_language_chinese)
+        LocaleCore.SPANISH -> getString(R.string.settings_language_spanish)
         else -> getString(R.string.settings_language_system)
     }
 
