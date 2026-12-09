@@ -509,9 +509,97 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       if (b.players != null) m.players = b.players;
       if (b.onlineMode != null) m.onlineMode = b.onlineMode;
       if (cleanMotd !== undefined) m.motd = cleanMotd;
-      const hasSettingsChange = b.memoryMb != null || b.players != null || b.onlineMode != null || b.motd !== undefined;
+      // The optimization knobs, the resource pack and the profile, as MinecraftCore.parsePatch/apply.
+      const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+      if (b.performanceProfile != null && !['low-ram', 'balanced', 'custom'].includes(b.performanceProfile)) fail(400, 'The performance profile must be low-ram, balanced or custom');
+      if (b.viewDistance != null && !whole(b.viewDistance, 2, 10)) fail(400, 'View distance must be between 2 and 10');
+      if (b.simulationDistance != null && !whole(b.simulationDistance, 2, 8)) fail(400, 'Simulation distance must be between 2 and 8');
+      if (b.allowNether != null && typeof b.allowNether !== 'boolean') fail(400, 'allowNether must be true or false');
+      if (b.networkCompressionThreshold != null && !(b.networkCompressionThreshold === -1 || whole(b.networkCompressionThreshold, 64, 1024))) fail(400, 'Network compression must be -1 or between 64 and 1024');
+      if (b.gcProfile != null && !['default', 'low-ram-g1gc'].includes(b.gcProfile)) fail(400, 'The GC profile must be default or low-ram-g1gc');
+      if (b.entityDensity != null && !['minimal', 'reduced', 'default'].includes(b.entityDensity)) fail(400, 'Entity density must be minimal, reduced or default');
+      if (b.requireResourcePack != null && typeof b.requireResourcePack !== 'boolean') fail(400, 'requireResourcePack must be true or false');
+      let cleanPack, cleanSha1, cleanPrompt;
+      if (b.resourcePack !== undefined) {
+        cleanPack = b.resourcePack === null ? '' : String(b.resourcePack).trim();
+        if (cleanPack && (!/^https?:\/\//.test(cleanPack) || cleanPack.length > 512 || /[\x00-\x1f\x7f]/.test(cleanPack))) fail(400, 'The resource pack link must start with http:// or https:// and be 512 characters or fewer');
+      }
+      if (b.resourcePackSha1 !== undefined) {
+        cleanSha1 = b.resourcePackSha1 === null ? '' : String(b.resourcePackSha1).trim().toLowerCase();
+        if (cleanSha1 && !/^[0-9a-f]{40}$/.test(cleanSha1)) fail(400, 'The resource pack SHA-1 must be 40 lowercase hex characters');
+      }
+      if (b.resourcePackPrompt !== undefined) {
+        cleanPrompt = b.resourcePackPrompt === null ? '' : String(b.resourcePackPrompt).replace(/[\r\n]+/g, ' ').trim();
+        if (cleanPrompt.length > 120) fail(400, 'The resource pack prompt must be 120 characters or fewer');
+      }
+      const knobs = ['viewDistance', 'simulationDistance', 'allowNether', 'networkCompressionThreshold', 'gcProfile', 'entityDensity'];
+      if (b.performanceProfile != null) m.performanceProfile = b.performanceProfile;
+      for (const k of knobs) if (b[k] != null) m[k] = b[k];
+      // A preset fills every optimization field this call did not spell out (contract E step 2).
+      const preset = F.MINECRAFT_PRESETS[m.performanceProfile];
+      if (preset && b.performanceProfile != null) for (const k of knobs) if (b[k] == null) m[k] = preset[k];
+      // Individual posts recompute the stored profile by matching the resulting values (step 6).
+      if (b.performanceProfile == null && knobs.some(k => b[k] != null)) {
+        const match = Object.entries(F.MINECRAFT_PRESETS).find(([, v]) => knobs.every(k => m[k] === v[k]));
+        m.performanceProfile = match ? match[0] : 'custom';
+      }
+      // Clearing the pack also clears its checksum and prompt, like removing the lines from server.properties.
+      if (b.resourcePack !== undefined) {
+        m.resourcePack = cleanPack;
+        if (!cleanPack) { m.resourcePackSha1 = ''; m.resourcePackPrompt = ''; }
+      }
+      if (b.resourcePackSha1 !== undefined) m.resourcePackSha1 = cleanSha1;
+      if (b.resourcePackPrompt !== undefined) m.resourcePackPrompt = cleanPrompt;
+      if (b.requireResourcePack != null) m.requireResourcePack = b.requireResourcePack;
+      const hasSettingsChange = b.memoryMb != null || b.players != null || b.onlineMode != null || b.motd !== undefined
+        || b.performanceProfile != null || knobs.some(k => b[k] != null)
+        || b.resourcePack !== undefined || b.resourcePackSha1 !== undefined || b.resourcePackPrompt !== undefined || b.requireResourcePack != null;
       const d = F.daemon(p, 'minecraft');
       return send(res, {...F.minecraftServer(p), restart: !!(hasSettingsChange && d && d.state === 'running')});
+    }
+    // Plugins in the Minecraft folder: .jar files are enabled, .jar.disabled files are not.
+    if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'plugin' && s.length === 3 && method === 'POST') {
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
+      if (typeof b.name !== 'string') fail(400, 'name must be text');
+      if (typeof b.enabled !== 'boolean') fail(400, 'enabled must be true or false');
+      const name = b.name.trim().replace(/\.disabled$/, '');
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.jar$/.test(name)) fail(400, 'Plugin name must be a .jar file name');
+      const plugins = p.minecraft.plugins ||= [];
+      const found = plugins.find(pl => pl.name === name);
+      if (!found) fail(400, `Plugin not found: ${name}`);
+      const changed = found.enabled !== b.enabled;
+      found.enabled = b.enabled;
+      // Plugins load on the next start, so only a real change on a running server needs a restart.
+      const d = F.daemon(p, 'minecraft');
+      return send(res, {plugin: {...found}, plugins: plugins.map(pl => ({...pl})), restart: !!(changed && d && d.state === 'running')});
+    }
+    // A .jar upload arrives as raw bytes; the form names it in the query string.
+    if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'plugin' && s[3] === 'upload' && method === 'POST') {
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
+      const name = (url.searchParams.get('name') || '').trim();
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.jar$/.test(name)) fail(400, 'Plugin name must be a .jar file name');
+      if (raw.length > 64 * 1024 * 1024) fail(400, 'Plugins must be 64 MB or smaller');
+      // Every jar is a ZIP, so a real upload starts with "PK\u0003\u0004".
+      if (raw.length < 4 || raw.subarray(0, 4).toString('latin1') !== 'PK\u0003\u0004') fail(400, "That file isn't a plugin .jar");
+      const plugins = p.minecraft.plugins ||= [];
+      const entry = {name, enabled: true, sizeBytes: raw.length};
+      const at = plugins.findIndex(pl => pl.name === name);
+      if (at >= 0) plugins[at] = entry; else plugins.push(entry);
+      const d = F.daemon(p, 'minecraft');
+      return send(res, {plugin: {...entry}, plugins: plugins.map(pl => ({...pl})), restart: !!(d && d.state === 'running')});
+    }
+    // Removing a .jar: the name is validated like MinecraftCore.deletePlugin validates it.
+    if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'plugin' && s[3] === 'delete' && method === 'POST') {
+      need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
+      if (typeof b.name !== 'string' || !b.name.trim()) fail(400, 'name must be text');
+      const jar = b.name.trim().replace(/\.disabled$/, '');
+      if (/[\\/]/.test(jar) || jar.includes('..') || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.jar$/.test(jar)) fail(400, 'Plugin name must be a .jar file name');
+      const plugins = p.minecraft.plugins ||= [];
+      const at = plugins.findIndex(pl => pl.name === jar);
+      if (at < 0) fail(400, `Plugin not found: ${jar}`);
+      const [deleted] = plugins.splice(at, 1);
+      const d = F.daemon(p, 'minecraft');
+      return send(res, {deleted: {...deleted}, plugins: plugins.map(pl => ({...pl})), restart: !!(deleted.enabled && d && d.state === 'running')});
     }
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'versions' && method === 'GET') {
       need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');

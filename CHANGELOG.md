@@ -6,6 +6,10 @@ What changed in each Homedroid release, newest first. Each release also has full
 ## Unreleased
 
 - Bookmark a single dashboard menu: hold (or right-click) a menu item and choose **Copy direct link**, then open `http://<phone>:8800/ai`, `/files`, `/deploys` and so on. A direct link shows just that page, with **Open dashboard** back to the full dashboard, and asks for the dashboard password as usual.
+- Fix Jellyfin and other services appearing only intermittently on the network: Homedroid keeps
+  the multicast lock while the server runs, so SSDP and mDNS discovery is no longer filtered.
+- The home screen warns while the server runs and battery optimization may cut the connection with
+  the screen off, and opens the allow-background-activity prompt.
 
 ## 1.1.0
 

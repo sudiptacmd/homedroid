@@ -1,9 +1,11 @@
 package dev.homedroid
 
+import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import org.json.JSONObject
+import java.io.File
 import java.security.MessageDigest
 
 /**
@@ -255,6 +257,9 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "minecraft", "server") -> minecraftServer(r)
             r.method == "GET" && seg == listOf("modules", "minecraft", "versions") -> minecraftVersions(r)
             r.method == "POST" && seg == listOf("modules", "minecraft", "version") -> minecraftVersion(r)
+            r.method == "POST" && seg == listOf("modules", "minecraft", "plugin") -> minecraftPlugin(r)
+            r.method == "POST" && seg == listOf("modules", "minecraft", "plugin", "upload") -> minecraftPluginUpload(r)
+            r.method == "POST" && seg == listOf("modules", "minecraft", "plugin", "delete") -> minecraftPluginDelete(r)
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "deploys" && seg[2] == "config" -> {
@@ -506,30 +511,136 @@ class Dashboard(private val ctx: Context) {
     }
 
     /** The Paper server's settings in the Minecraft folder, for the module card's server dialog. */
-    private fun minecraftServer(): Response = minecraftApp()?.let {
-        Response.json(MinecraftCore.state(alpine.root, cfg.storageDir(it)).toJson())
-    } ?: Response.error(404, "Minecraft is not installed")
+    private fun minecraftServer(): Response {
+        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        val storageDir = cfg.storageDir(app)
+        return Response.json(minecraftServerJson(MinecraftCore.state(alpine.root, storageDir), storageDir))
+    }
 
     private fun minecraftServer(r: Request): Response {
         val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
         val body = r.json()
+        val storageDir = cfg.storageDir(app)
         return try {
             val patch = MinecraftCore.parsePatch(body)
             val state = MinecraftCore.apply(
                 alpine.root,
-                cfg.storageDir(app),
+                storageDir,
                 acceptEula = patch.acceptEula,
                 memoryMb = patch.memoryMb,
                 players = patch.players,
                 onlineMode = patch.onlineMode,
                 motd = patch.motd,
+                performanceProfile = patch.performanceProfile,
+                viewDistance = patch.viewDistance,
+                simulationDistance = patch.simulationDistance,
+                allowNether = patch.allowNether,
+                networkCompressionThreshold = patch.networkCompressionThreshold,
+                gcProfile = patch.gcProfile,
+                entityDensity = patch.entityDensity,
+                resourcePack = patch.resourcePack,
+                resourcePackSha1 = patch.resourcePackSha1,
+                requireResourcePack = patch.requireResourcePack,
+                resourcePackPrompt = patch.resourcePackPrompt,
             )
             // Settings apply on the next start, so the dialog offers to restart a running server.
             val running = patch.hasSettingsChange && app.serviceNames.mapNotNull(::daemon).any { it.state == Supervisor.State.RUNNING }
-            Response.json(state.toJson().put("restart", running))
+            Response.json(minecraftServerJson(state, storageDir).put("restart", running))
         } catch (e: IllegalArgumentException) {
             Response.error(400, e.message ?: "Invalid setting")
         }
+    }
+
+    /** The server dialog's payload: the saved state plus this phone's load estimate and plugins. */
+    private fun minecraftServerJson(state: MinecraftCore.State, storageDir: String?): JSONObject {
+        val lowRam = lowRamPhone()
+        return state.toJson()
+            .put("lowRamPhone", lowRam)
+            .put("load", MinecraftCore.loadJson(state, lowRam))
+            .put("plugins", jsonArray(MinecraftCore.listPlugins(alpine.root, storageDir).map { it.toJson() }))
+    }
+
+    private fun minecraftPlugin(r: Request): Response {
+        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        return try {
+            val (name, enabled) = MinecraftCore.parsePluginToggle(r.json())
+            val storageDir = cfg.storageDir(app)
+            val before = MinecraftCore.listPlugins(alpine.root, storageDir)
+                .firstOrNull { it.name == name.trim().removeSuffix(".disabled") }?.enabled
+            val plugin = MinecraftCore.togglePlugin(alpine.root, storageDir, name, enabled)
+            val plugins = MinecraftCore.listPlugins(alpine.root, storageDir)
+            // Plugins load on the next start, so a change on a running server needs a restart.
+            val changed = before != null && before != enabled
+            val running = app.serviceNames.mapNotNull(::daemon).any { it.state == Supervisor.State.RUNNING }
+            Response.json(JSONObject().put("plugin", plugin.toJson())
+                .put("plugins", jsonArray(plugins.map { it.toJson() }))
+                .put("restart", changed && running))
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid plugin")
+        }
+    }
+
+    /**
+     * Receives a `.jar` upload. [Request.body] refuses anything over 1 MB, so this reads the body
+     * as it arrives with [Request.bodyTo] into a cache file and hands that stream to the core.
+     */
+    private fun minecraftPluginUpload(r: Request): Response {
+        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        val storageDir = cfg.storageDir(app)
+        val name = try {
+            MinecraftCore.checkPluginName(r.query["name"].orEmpty())
+        } catch (e: IllegalArgumentException) {
+            return Response.error(400, e.message ?: "Bad plugin name")
+        }
+        val temp = File.createTempFile("minecraft-plugin-", ".upload", ctx.cacheDir)
+        return try {
+            // Refused on its declared length, before a single byte reaches the cache file.
+            MinecraftCore.checkPluginSize(r.length)
+            temp.outputStream().use { if (!r.bodyTo(it)) throw java.io.IOException("Upload interrupted") }
+            val plugin = temp.inputStream().use {
+                MinecraftCore.savePlugin(alpine.root, storageDir, name, it, r.length)
+            }
+            val plugins = MinecraftCore.listPlugins(alpine.root, storageDir)
+            // An added jar loads on the next start, so a running server needs a restart for it.
+            val running = app.serviceNames.mapNotNull(::daemon).any { it.state == Supervisor.State.RUNNING }
+            Response.json(JSONObject().put("plugin", plugin.toJson())
+                .put("plugins", jsonArray(plugins.map { it.toJson() }))
+                .put("restart", running))
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid plugin")
+        } catch (e: java.io.IOException) {
+            Response.error(400, e.message ?: "Upload failed")
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private fun minecraftPluginDelete(r: Request): Response {
+        val app = minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
+        return try {
+            val name = MinecraftCore.parsePluginDelete(r.json())
+            val storageDir = cfg.storageDir(app)
+            val wasEnabled = MinecraftCore.listPlugins(alpine.root, storageDir)
+                .firstOrNull { it.name == name.trim().removeSuffix(".disabled") }?.enabled == true
+            val plugin = MinecraftCore.deletePlugin(alpine.root, storageDir, name)
+            val plugins = MinecraftCore.listPlugins(alpine.root, storageDir)
+            // Removing an enabled jar takes effect on the next start, like a toggle does.
+            val running = app.serviceNames.mapNotNull(::daemon).any { it.state == Supervisor.State.RUNNING }
+            Response.json(JSONObject().put("deleted", plugin.toJson())
+                .put("plugins", jsonArray(plugins.map { it.toJson() }))
+                .put("restart", wasEnabled && running))
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid plugin")
+        }
+    }
+
+    /** Total RAM as Android reports it, so it is asked for once instead of on every request. */
+    private var lowRam: Boolean? = null
+
+    private fun lowRamPhone(): Boolean = lowRam ?: run {
+        val memory = ActivityManager.MemoryInfo()
+        ctx.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        MinecraftCore.isLowRamPhone(memory.totalMem / (1024L * 1024L)).also { lowRam = it }
     }
 
     /** Fetches PaperMC Fill v3 release versions on demand when opening the version picker. */

@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.graphics.Color
 import android.view.KeyEvent
@@ -46,6 +47,7 @@ class MainActivity : MobileActivity() {
 
     // Vitals
     private lateinit var heat: MobileUi.Banner
+    private lateinit var doze: MobileUi.Banner
     private lateinit var battery: MobileUi.GaugeTile
     private lateinit var temperature: MobileUi.GaugeTile
     private lateinit var cpu: MobileUi.GaugeTile
@@ -90,6 +92,14 @@ class MainActivity : MobileActivity() {
             getString(R.string.home_warm_body))
         heat.view.visibility = View.GONE
         page.addView(heat.view)
+
+        doze = design.banner(Tone.Warning, Icon.Bolt, getString(R.string.home_doze_title),
+            getString(R.string.home_doze_body), getString(R.string.home_doze_action)) {
+            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:$packageName")))
+        }
+        doze.view.visibility = View.GONE
+        page.addView(doze.view)
 
         page.addView(design.header(getString(R.string.home_vitals)))
         battery = design.gaugeTile(Icon.Battery, getString(R.string.home_battery))
@@ -530,6 +540,9 @@ class MainActivity : MobileActivity() {
             else -> getString(R.string.home_battery)
         }, (t - 20f) / 30f, when { dev.hot -> Tone.Error; t >= 40f -> Tone.Warning; else -> Tone.Primary }, spoken = getString(R.string.home_temperature_spoken, String.format(uiLocale, "%.0f", t)))
         heat.view.setVisibleIfChanged(dev.hot)
+        // Doze drops the network with the screen off unless Homedroid is exempt.
+        doze.view.setVisibleIfChanged(ServerService.running &&
+            !getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
 
         val load = m?.optDouble("cpu", 0.0) ?: 0.0
         val cores = m?.optInt("cores", Runtime.getRuntime().availableProcessors()) ?: Runtime.getRuntime().availableProcessors()
