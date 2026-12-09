@@ -775,7 +775,8 @@
         "args": [
           "--innodb-use-native-aio=0",
           "--innodb-buffer-pool-size=64M",
-          "--skip-name-resolve"
+          "--skip-name-resolve",
+          "--bind-address=127.0.0.1"
         ],
         "binds": [
           [
@@ -813,7 +814,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "cd /backend\nalembic upgrade head\nexport PYTHONPATH=/backend\npython3 /backend/startup.py\nexec gunicorn --bind=0.0.0.0:5000 --worker-class uvicorn_worker.UvicornWorker --workers \"${WEB_SERVER_CONCURRENCY:-1}\" --config /etc/gunicorn/gunicorn.conf.py --timeout 300 --keep-alive 65 --max-requests 1000 --error-logfile - main:app"
+          "cd /backend\nalembic upgrade head\nexport PYTHONPATH=/backend\npython3 /backend/startup.py\nexec gunicorn --bind=127.0.0.1:5095 --worker-class uvicorn_worker.UvicornWorker --workers \"${WEB_SERVER_CONCURRENCY:-1}\" --config /etc/gunicorn/gunicorn.conf.py --timeout 300 --keep-alive 65 --max-requests 1000 --error-logfile - main:app"
         ],
         "binds": [
           [
@@ -881,7 +882,7 @@
         "image": "server",
         "env": {
           "ROMM_PORT": "8095",
-          "DEV_PORT": "5000",
+          "DEV_PORT": "5095",
           "ROMM_BASE_PATH": "/romm",
           "ROMM_TMP_PATH": "/tmp/romm",
           "ROMM_CACHE_BASE_PATH": "/tmp/romm/cache",
@@ -958,7 +959,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "mkdir -p /data /processed /images\nif [ ! -s /data/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')\n   [ \"${#password}\" -eq 24 ]\n   printf '%s\n' \"$password\" > /data/.homedroid-password.new\n   mv /data/.homedroid-password.new /data/.homedroid-password)\nfi\nADMIN_PASSWORD=$(cat /data/.homedroid-password)\n[ -n \"$ADMIN_PASSWORD\" ] || { echo \"missing admin password\"; exit 1; }\nexport ADMIN_PASSWORD\nif [ ! -s /data/.secret_key ]; then\n  (umask 077\n   secret=$(python3 -c \"import secrets; print(secrets.token_hex(32))\")\n   printf '%s' \"$secret\" > /data/.secret_key.new\n   mv /data/.secret_key.new /data/.secret_key)\nfi\nSECRET_KEY=$(cat /data/.secret_key)\nexport SECRET_KEY\nflask db upgrade\nexec gunicorn --config /app/server/gunicorn.conf.py --bind=127.0.0.1:5000 --workers 1 --threads 4 --worker-tmp-dir /tmp 'fireshare:create_app(init_schedule=True)'"
+          "mkdir -p /data /processed /images\nif [ ! -s /data/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')\n   [ \"${#password}\" -eq 24 ]\n   printf '%s\n' \"$password\" > /data/.homedroid-password.new\n   mv /data/.homedroid-password.new /data/.homedroid-password)\nfi\nADMIN_PASSWORD=$(cat /data/.homedroid-password)\n[ -n \"$ADMIN_PASSWORD\" ] || { echo \"missing admin password\"; exit 1; }\nexport ADMIN_PASSWORD\nif [ ! -s /data/.secret_key ]; then\n  (umask 077\n   secret=$(python3 -c \"import secrets; print(secrets.token_hex(32))\")\n   printf '%s' \"$secret\" > /data/.secret_key.new\n   mv /data/.secret_key.new /data/.secret_key)\nfi\nSECRET_KEY=$(cat /data/.secret_key)\nexport SECRET_KEY\nflask db upgrade\nexec gunicorn --config /app/server/gunicorn.conf.py --bind=127.0.0.1:5010 --workers 1 --threads 4 --worker-tmp-dir /tmp 'fireshare:create_app(init_schedule=True)'"
         ],
         "binds": [
           [
@@ -988,7 +989,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "sed \"s/__FIRESHARE_PORT__/${FIRESHARE_PORT}/\" /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf\n# Fireshare's nginx.conf names an appuser that only its entrypoint creates; run as the\n# proot root instead of adding a user that owns nothing on Android.\nsed -i '/^user /d' /etc/nginx/nginx.conf\nmkdir -p /var/cache/nginx/auth /var/run\nexec nginx -g 'daemon off;'"
+          "# Gunicorn listens on 5010, not the image's 5000, so Romm and Fireshare can run side by side.\nsed -e \"s/__FIRESHARE_PORT__/${FIRESHARE_PORT}/\" -e 's/127\\.0\\.0\\.1:5000/127.0.0.1:5010/g' /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf\n# Fireshare's nginx.conf names an appuser that only its entrypoint creates; run as the\n# proot root instead of adding a user that owns nothing on Android.\nsed -i '/^user /d' /etc/nginx/nginx.conf\nmkdir -p /var/cache/nginx/auth /var/run\nexec nginx -g 'daemon off;'"
         ]
       }
     ],
