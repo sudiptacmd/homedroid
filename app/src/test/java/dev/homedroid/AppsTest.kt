@@ -152,4 +152,35 @@ class AppsTest {
         assertEquals("oci", apps[0].update.kind)
         assertEquals("manual", apps[1].update.kind)
     }
+
+    @Test fun parsesTheOptionalIdleSpec() {
+        val json = """
+            [
+              {
+                "id": "plain", "name": "Plain", "description": "d", "port": 8081,
+                "install": "true", "run": ["/usr/bin/plain"]
+              },
+              {
+                "id": "quiet", "name": "Quiet", "description": "d", "port": 3000,
+                "install": "true", "run": ["/usr/bin/quiet"], "idle": {"port": 1053}
+              },
+              {
+                "id": "custom", "name": "Custom", "description": "d", "port": 9000,
+                "install": "true", "run": ["/usr/bin/custom"], "idle": {"kind": "log-quiet", "port": 0}
+              }
+            ]
+        """.trimIndent()
+        val apps = Apps.parse(json).associateBy { it.id }
+        // No spec: the default probe watches the app's own port.
+        assertNull(apps.getValue("plain").idle)
+        assertEquals(8081, AutoUpdatesCore.probePort(apps.getValue("plain").idle, apps.getValue("plain").port))
+        val quiet = apps.getValue("quiet").idle!!
+        assertEquals(AutoUpdatesCore.IDLE_CONNECTIONS, quiet.kind)
+        assertEquals(1053, AutoUpdatesCore.probePort(quiet, 3000))
+        val custom = apps.getValue("custom").idle!!
+        assertEquals("log-quiet", custom.kind)
+        assertFalse(custom.supported)
+        // An out-of-range port falls back to the app's own port rather than watching port 0.
+        assertEquals(9000, AutoUpdatesCore.probePort(custom, 9000))
+    }
 }

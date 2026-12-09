@@ -75,6 +75,11 @@ class AppDef(
     val authSetup: AuthSetupSpec? = null,
     /** Connection credentials for services without their own web UI. */
     val connection: ModuleConnection? = null,
+    /**
+     * How to tell nobody is using the app, for the optional auto-update ([AutoUpdatesCore.IdleSpec]).
+     * Null means the default: no established client connections to [port].
+     */
+    val idle: AutoUpdatesCore.IdleSpec? = null,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -171,8 +176,16 @@ class Apps(ctx: Context, private val paths: Paths) {
                     connection = o.optJSONObject("connection")?.let { connection ->
                         ModuleConnection(connection.getString("username"), connection.getString("passwordFile"))
                     },
+                    idle = idleSpec(o.optJSONObject("idle")),
                 )
             }
+        }
+
+        /** An optional `idle` object: `{"kind": "connections", "port": 8081}`. */
+        private fun idleSpec(o: JSONObject?): AutoUpdatesCore.IdleSpec? {
+            if (o == null) return null
+            val kind = o.optString("kind").trim().ifEmpty { AutoUpdatesCore.IDLE_CONNECTIONS }
+            return AutoUpdatesCore.IdleSpec(kind, o.optInt("port", 0).takeIf { it in 1..65535 })
         }
 
         private fun authSetupSpec(o: JSONObject?): AuthSetupSpec? {

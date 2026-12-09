@@ -99,3 +99,15 @@ test('apps declaring authSetup specify a valid driver and required config', () =
     }
   }
 });
+
+test('optional idle probes only use the connections driver', () => {
+  for (const app of catalog.filter(a => a.idle !== undefined)) {
+    assert.ok(app.idle && typeof app.idle === 'object' && !Array.isArray(app.idle), `${app.id} idle must be an object`);
+    const kind = app.idle.kind ?? 'connections';
+    assert.equal(kind, 'connections', `${app.id} has unknown idle.kind "${kind}"`);
+    if (app.idle.port !== undefined) {
+      assert.ok(Number.isInteger(app.idle.port) && app.idle.port >= 1 && app.idle.port <= 65535,
+        `${app.id} idle.port must be a TCP port`);
+    }
+  }
+});

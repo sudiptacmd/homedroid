@@ -115,6 +115,21 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("autostart", true)
         set(v) = prefs.edit().putBoolean("autostart", v).apply()
 
+    /** Optional: update installed modules on their own while nobody is using them (see [AutoUpdate]). */
+    var autoUpdateEnabled: Boolean
+        get() = prefs.getBoolean("auto_update", false)
+        set(v) = prefs.edit().putBoolean("auto_update", v).apply()
+
+    /** Minutes between automatic update checks; one of [AutoUpdatesCore.INTERVALS]. */
+    var autoUpdateIntervalMinutes: Int
+        get() = AutoUpdatesCore.intervalMinutes(prefs.getInt("auto_update_minutes", AutoUpdatesCore.DEFAULT_INTERVAL_MINUTES))
+        set(v) = prefs.edit().putInt("auto_update_minutes", AutoUpdatesCore.intervalMinutes(v)).apply()
+
+    /** When the last automatic check ran, so restarting the server doesn't check again at once. */
+    var autoUpdateLastCheckMs: Long
+        get() = prefs.getLong("auto_update_last", 0L)
+        set(v) = prefs.edit().putLong("auto_update_last", v).apply()
+
     var sshEnabled: Boolean
         get() = prefs.getBoolean("ssh", true)
         set(v) = prefs.edit().putBoolean("ssh", v).apply()
