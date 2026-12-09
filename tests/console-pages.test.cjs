@@ -23,7 +23,10 @@ test('firewall: deny wins, allow lists, loopback and lock-out', () => {
   assert.equal(H.fwAllows([{action: 'allow', cidr: '10.0.0.0/8', scope: 'all'}], 'dashboard', you), false);
   assert.equal(H.fwAllows([{action: 'allow', cidr: '192.168.0.0/16', scope: 'all'}, {action: 'deny', cidr: '192.168.1.23', scope: 'all'}], 'dashboard', you), false);
   assert.equal(H.fwAllows([{action: 'deny', cidr: '192.168.0.0/16', scope: 'web'}], 'dashboard', you), true);
-  assert.equal(H.fwAllows([{action: 'deny', cidr: '0.0.0.0/0', scope: 'all'}], 'dashboard', H.parseIpAddr('127.0.0.1')), true);
+  assert.equal(H.fwAllows([{action: 'deny', cidr: '0.0.0.0/0', scope: 'all'}], 'dashboard', H.parseIpAddr('127.0.0.1'), true), true, 'the control panel is always let in');
+  assert.equal(H.fwAllows([{action: 'deny', cidr: '0.0.0.0/0', scope: 'all'}], 'dashboard', H.parseIpAddr('127.0.0.1')), false, 'other loopback clients (tunnels, tailnet) follow the rules');
+  assert.equal(H.fwProblems([{action: 'allow', cidr: '10.0.0.0/8', scope: 'dashboard'}], '127.0.0.1', true).lockout, false);
+  assert.equal(H.fwProblems([{action: 'allow', cidr: '10.0.0.0/8', scope: 'dashboard'}], '127.0.0.1', false).lockout, true);
   assert.equal(H.fwProblems([{action: 'deny', cidr: '192.168.0.0/16', scope: 'dashboard'}], '192.168.1.23').lockout, true);
   const p = H.fwProblems([{action: 'allow', cidr: 'bad', scope: 'all'}], '192.168.1.23'); assert.equal(p.valid, false); assert.match(p.errors[0], /Enter an address/); assert.equal(p.lockout, false);
   assert.deepEqual(JSON.parse(JSON.stringify(H.fwBody([{action: 'allow', cidr: ' 1.2.3.4 ', note: ' x '}]))), {rules: [{action: 'allow', cidr: '1.2.3.4', scope: 'all', note: 'x'}]});

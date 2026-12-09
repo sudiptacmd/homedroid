@@ -158,11 +158,14 @@ class DashboardActivity : MobileActivity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 starting = false; retry.isEnabled = true
                 result.onSuccess { cookie ->
+                    // The second cookie tells the firewall this is the phone itself, not a tunnel.
                     CookieManager.getInstance().setCookie(base, cookie) {
-                        if (!isFinishing && !isDestroyed) {
-                            message.visibility = View.GONE; retry.visibility = View.GONE; web.visibility = View.VISIBLE
-                            val page = intent.getStringExtra("page").takeIf { it in pages } ?: "overview"
-                            web.loadUrl("$base/#$page")
+                        CookieManager.getInstance().setCookie(base, Dashboard.panelCookie()) {
+                            if (!isFinishing && !isDestroyed) {
+                                message.visibility = View.GONE; retry.visibility = View.GONE; web.visibility = View.VISIBLE
+                                val page = intent.getStringExtra("page").takeIf { it in pages } ?: "overview"
+                                web.loadUrl("$base/#$page")
+                            }
                         }
                     }
                 }.onFailure { showError(it.message ?: "Could not connect to your phone. Try again.") }

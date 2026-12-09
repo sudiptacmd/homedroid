@@ -91,7 +91,7 @@ class Dashboard(private val ctx: Context) {
     }.getOrDefault(emptyList())
 
     private fun handle(r: Request): Response {
-        // Loopback (the phone itself) is never blocked; see FirewallCore.allows.
+        // Only the phone's own control panel is exempt from the firewall; see FirewallCore.allows.
         if (!firewall.allows(r)) return Response.error(403, "This address is blocked by the dashboard firewall")
         if (r.path == DirectShare.API || r.path.startsWith("${DirectShare.API}/")) {
             return directShare.handle(r) { authorized(r) }
@@ -1096,6 +1096,9 @@ class Dashboard(private val ctx: Context) {
                 }
             }
         }
+
+        /** The cookie that marks the in-app control panel as the phone itself; see [LoopbackTrustCore]. */
+        fun panelCookie(): String = LoopbackTrustCore.panelCookie()
 
         /** The private, non-exported phone settings screen is already trusted. */
         fun changePasswordFromPhone(ctx: Context, password: String) {

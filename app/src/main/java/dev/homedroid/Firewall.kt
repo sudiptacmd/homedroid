@@ -134,29 +134,23 @@ object FirewallCore {
     }
 
     /**
-     * Deny wins; then, if the scope has any allow rules, only those addresses get in. Loopback
-     * is always allowed, so the phone itself (and the tunnel, which connects from it) can't be
-     * locked out; an unreadable address only gets in when nothing is allow-listed.
+     * Deny wins; then, if the scope has any allow rules, only those addresses get in. Loopback is
+     * exempt only for [trustedLocal], the phone's own control panel: a loopback peer may be a
+     * tailnet peer, Serve/Funnel visitor or tunnel, so it is judged like any other address (add
+     * 127.0.0.1 to the allow rules to admit them). An unreadable address only gets in when
+     * nothing is allow-listed.
      */
-    fun allows(rules: List<Rule>, scope: String, ip: ByteArray?): Boolean {
+    fun allows(rules: List<Rule>, scope: String, ip: ByteArray?, trustedLocal: Boolean = false): Boolean {
         val scoped = rules.filter { it.applies(scope) }
         if (ip == null) return scoped.none { it.action == "allow" }
-        if (loopback(ip)) return true
+        if (trustedLocal && loopback(ip)) return true
         if (scoped.any { it.action == "deny" && it.cidr.contains(ip) }) return false
         val allows = scoped.filter { it.action == "allow" }
         return allows.isEmpty() || allows.any { it.cidr.contains(ip) }
     }
 
-    /**
-     * The address the dashboard judges: the socket's, unless that is loopback and the request
-     * came through the Cloudflare tunnel, which names the real client in Cf-Connecting-Ip.
-     * Only a local process can set that header on a loopback connection.
-     */
-    fun clientIp(remote: String, headers: Map<String, String>): ByteArray? {
-        val ip = parseIp(remote) ?: return null
-        if (!loopback(ip)) return ip
-        return headers["cf-connecting-ip"]?.let(::parseIp) ?: ip
-    }
+    /** The address the dashboard judges: the socket's. Forwarding headers are attacker-controlled on loopback. */
+    fun clientIp(remote: String): ByteArray? = parseIp(remote)
 
     /**
      * Caddy matchers for the "web" rules (a snippet body), or null with no web rules. Behind the
@@ -194,11 +188,12 @@ class Firewall(ctx: Context, private val onWebChange: () -> String?) {
         FirewallCore.rules(JSONObject(file.readText())).getOrDefault(emptyList())
     } catch (_: Exception) { emptyList() }
 
-    fun allows(r: Request) = FirewallCore.allows(rules, "dashboard", FirewallCore.clientIp(r.remote, r.headers))
+    fun allows(r: Request) = FirewallCore.allows(rules, "dashboard", FirewallCore.clientIp(r.remote), r.panel)
 
     fun json(r: Request): JSONObject = JSONObject()
         .put("rules", JSONArray(rules.map { it.toJson() }))
-        .put("you", FirewallCore.clientIp(r.remote, r.headers)?.let(FirewallCore::format) ?: JSONObject.NULL)
+        .put("you", FirewallCore.clientIp(r.remote)?.let(FirewallCore::format) ?: JSONObject.NULL)
+        .put("panel", r.panel)
 
     fun handle(r: Request, seg: List<String>): Response = when {
         r.method == "GET" && (seg.isEmpty() || seg == listOf("rules")) -> Response.json(json(r))
@@ -208,8 +203,8 @@ class Firewall(ctx: Context, private val onWebChange: () -> String?) {
 
     @Synchronized private fun save(r: Request): Response {
         val next = FirewallCore.rules(r.json()).getOrElse { return Response.error(400, it.message ?: "Invalid rules") }
-        val you = FirewallCore.clientIp(r.remote, r.headers)
-        if (!FirewallCore.allows(next, "dashboard", you)) {
+        val you = FirewallCore.clientIp(r.remote)
+        if (!FirewallCore.allows(next, "dashboard", you, r.panel)) {
             return Response.error(409, "These rules would block your own address (${you?.let(FirewallCore::format) ?: r.remote}) from the dashboard")
         }
         val webChanged = FirewallCore.caddyRules(next) != FirewallCore.caddyRules(rules)
