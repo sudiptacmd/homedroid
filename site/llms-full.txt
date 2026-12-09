@@ -119,6 +119,9 @@ Use a phone with a healthy battery and keep it ventilated. Stop using a swollen 
 ### How do I access the server away from home?
 Use Tailscale for private access from your own devices, or Cloudflare Tunnel to publish a service at an HTTPS hostname. Both work behind CGNAT without router port forwarding. The direct LAN dashboard uses plain HTTP, so use it only on a trusted network.
 
+### Can I use ZeroTier instead of Tailscale?
+Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (--tun=userspace-networking): no root, no VPN slot, no TUN device. ZeroTier's service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone's VPN slot through VpnService, which Homedroid does not do. Alpine also stopped packaging zerotier-one after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service.
+
 ### How does an old phone compare with a Raspberry Pi?
 A phone you already own includes a screen, camera, Wi-Fi and battery. A Raspberry Pi is a better fit for GPIO, USB radios and full Linux administration. Homedroid runs inside Android’s app sandbox, with proot overhead for Linux apps and no privileged ports or raw hardware access.
 

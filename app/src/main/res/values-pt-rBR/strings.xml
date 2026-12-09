@@ -51,6 +51,9 @@
 
     <string name="home_warm_title">Seu celular está quente</string>
     <string name="home_warm_body">Mantenha-o ventilado e longe do sol, e pause trabalhos pesados como transcodificação até esfriar.</string>
+    <string name="home_doze_title">Outros aparelhos podem perder a conexão</string>
+    <string name="home_doze_body">A otimização de bateria pausa a rede com a tela desligada. Permita a atividade em segundo plano para o Jellyfin e os outros serviços continuarem respondendo.</string>
+    <string name="home_doze_action">Permitir</string>
     <string name="home_vitals">Sinais vitais</string>
     <string name="home_battery">Bateria</string>
     <string name="home_temperature">Temperatura</string>
