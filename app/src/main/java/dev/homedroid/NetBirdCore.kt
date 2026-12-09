@@ -20,10 +20,19 @@ object NetBirdCore {
         else "Use an https:// address for the management server"
     }
 
-    fun command(exe: String, dir: String, socket: String, hostname: String, managementUrl: String, proxy: Boolean): List<String> {
+    /**
+     * [ports] are the TCP ports NetBird peers may reach; netbirdd listens on the NetBird address
+     * only on those and relays each connection to 127.0.0.1. Every other port stays closed.
+     */
+    fun command(
+        exe: String, dir: String, socket: String, hostname: String, managementUrl: String, proxy: Boolean,
+        ports: Collection<Int> = emptyList(),
+    ): List<String> {
         val args = mutableListOf(exe, "--statedir=$dir", "--socket=$socket", "--hostname=$hostname")
         if (managementUrl.isNotEmpty()) args += "--management-url=$managementUrl"
         if (proxy) args += "--socks5=127.0.0.1:$PROXY_PORT"
+        val open = ports.filter { it in 1..65535 }.distinct().sorted()
+        if (open.isNotEmpty()) args += "--ports=" + open.joinToString(",")
         return args
     }
 }

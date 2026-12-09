@@ -8,19 +8,19 @@ import java.io.File
 /**
  * NetBird in userspace mode: joins the phone to a NetBird network without root or a VPN slot.
  *
- * netbirdd (native/netbirdd) embeds the NetBird client with local forwarding on, so a
- * connection to the phone's NetBird address reaches 127.0.0.1 on the same port and every
- * module is reachable at <netbird-ip>:<port>; the network's access policies decide who may
- * connect. All settings are flags, so changing them restarts the process. The setup key goes
+ * netbirdd (native/netbirdd) embeds the NetBird client and listens on the phone's NetBird
+ * address only on the ports it's given (the dashboard, SSH and the installed web apps; see
+ * [Services.netbirdPorts]), relaying each connection to 127.0.0.1 on the same port. Loopback-only
+ * services stay closed to peers. The network's access policies decide which peers may connect. All settings are flags, so changing them restarts the process. The setup key goes
  * through the environment so it doesn't show up in `ps`.
  */
 class NetBird(private val p: Paths, private val c: Config) {
     val dir = File(p.root, "netbird")
     private val socket = File(dir, "netbirdd.sock")
 
-    fun spec(): Spec {
+    fun spec(ports: Collection<Int>): Spec {
         dir.mkdirs()
-        val cmd = NetBirdCore.command(p.exe("netbirdd"), dir.path, socket.path, c.netbirdHostname, c.netbirdManagementUrl, c.netbirdProxy)
+        val cmd = NetBirdCore.command(p.exe("netbirdd"), dir.path, socket.path, c.netbirdHostname, c.netbirdManagementUrl, c.netbirdProxy, ports)
         return Spec("netbirdd", cmd, mapOf("NB_SETUP_KEY" to c.netbirdSetupKey))
     }
 

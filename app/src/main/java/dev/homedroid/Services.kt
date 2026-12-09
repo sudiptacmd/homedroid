@@ -46,6 +46,20 @@ object Services {
         return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), procEnv)
     }
 
+    /**
+     * What NetBird peers may reach: the dashboard, SSH and web hosting when they're on, and the
+     * installed apps that have a web page. Apps marked not openable (aria2's RPC, Minecraft) and
+     * loopback-only services such as databases stay closed.
+     */
+    fun netbirdPorts(ctx: Context, p: Paths, c: Config): List<Int> = buildList {
+        add(c.dashboardPort)
+        if (c.sshEnabled) add(c.sshPort)
+        if (c.webEnabled) add(c.webPort)
+        if (Alpine(ctx, p).installed) {
+            Apps(ctx, p).installed().filter { it.openable && it.port > 0 && !c.isDisabled(it.id) }.forEach { add(it.port) }
+        }
+    }
+
     fun enabled(ctx: Context, p: Paths, c: Config, skipAppIds: Set<String> = emptySet()): List<Spec> = buildList {
         // sshd also serves the dashboard's terminal, so it runs even with SSH off: then it only
         // listens on loopback, on a port picked by the system.
@@ -79,7 +93,7 @@ object Services {
             )
         )
         if (c.tailscaleEnabled) add(Tailscale(p, c).spec())
-        if (c.netbirdEnabled && c.netbirdSetupKey.isNotEmpty()) add(NetBird(p, c).spec())
+        if (c.netbirdEnabled && c.netbirdSetupKey.isNotEmpty()) add(NetBird(p, c).spec(netbirdPorts(ctx, p, c)))
         // llama.cpp is built for Android itself (LlamaRuntime), so it needs no Alpine.
         Ai.spec(ctx)?.let(::add)
         val alpine = Alpine(ctx, p)
