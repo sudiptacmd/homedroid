@@ -65,6 +65,8 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - vaultwarden: memory 30–90 MB, CPU low. About 32 MB idle; rises briefly during Argon2 logins or vault sync.
 - filex: memory 70–200 MB, CPU medium. About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while.
 - n8n: memory 400–650 MB, CPU medium. About 400 MB idle; rises while running workflows and code nodes.
+- Romm: memory 450–800 MB, CPU medium. MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.
+- Fireshare: memory 200–400 MB, CPU medium. About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.
 
 ## Installing other Linux software
 Homedroid includes Alpine Linux. In the dashboard, open Terminal, choose Alpine Linux and install packages with apk (for example apk add python3 git); over SSH, run alpine first. Packages persist across restarts and Homedroid updates. Video: https://homedroid.seltiv.com/#packages
@@ -85,6 +87,8 @@ Mail (Stalwart): SMTP 2525, submission 2587 (STARTTLS) and 4650 (TLS), IMAP 9930
 Vaultwarden: 8000 on loopback (127.0.0.1:8000; Bitwarden-compatible server; requires HTTPS via Cloudflare Tunnel, Tailscale Serve or a local TLS proxy). Guide: https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/vaultwarden.md
 filex: 5212 (web UI, login shown on its card; WebDAV at /dav/Files/). File sharing with links (PIN, expiry, download limit), file requests and accounts with per-folder access. Its Files folder can be moved to an SD card or USB drive. The first administrator gets a random password on the first start; other accounts see no folder until one is shared with them. Share links use the public address set in filex under Admin > Settings > General > Public address; until it is set, a copied link uses the address filex was opened at.
 n8n: 5678 (64-bit phones; visual workflow automation with SQLite). Initial owner login (admin@homedroid.local and a generated password) is seeded before port 5678 opens and shown under Connection details. Use on a trusted network or behind HTTPS via Domains or a tunnel for public webhooks and OAuth callbacks.
+Romm: 8095 (64-bit phones; ROM library with MariaDB and a cache inside the module). Put games in the Game library folder (the module's /romm/library), one folder per platform, then scan from Romm. The first visit creates the administrator account; there is no default password.
+Fireshare: 8010 (64-bit phones; game clips and videos as a browsable gallery). Put files in the Video library folder (the module's /videos); they are rescanned every 15 minutes and thumbnails are generated. Sign in as admin with the generated password shown under Connection details. Transcoding stays off.
 Wi-Fi repeater: HTTP/HTTPS proxy 8282, PAC 8283, SOCKS5 8284 on the Wi-Fi Direct network, normally 192.168.49.1.
 Cluster: mutual TLS on 8801. Pair phones, manage services, move apps/data and copy files. No automatic general app failover.
 Homedroid Desktop: local control page 127.0.0.1:8891, MJPEG stream /stream. The computer connects to the phone on 8800.
@@ -118,6 +122,9 @@ Use a phone with a healthy battery and keep it ventilated. Stop using a swollen 
 
 ### How do I access the server away from home?
 Use Tailscale for private access from your own devices, or Cloudflare Tunnel to publish a service at an HTTPS hostname. Both work behind CGNAT without router port forwarding. The direct LAN dashboard uses plain HTTP, so use it only on a trusted network.
+
+### Can I use ZeroTier instead of Tailscale?
+Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (--tun=userspace-networking): no root, no VPN slot, no TUN device. ZeroTier's service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone's VPN slot through VpnService, which Homedroid does not do. Alpine also stopped packaging zerotier-one after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service.
 
 ### How does an old phone compare with a Raspberry Pi?
 A phone you already own includes a screen, camera, Wi-Fi and battery. A Raspberry Pi is a better fit for GPIO, USB radios and full Linux administration. Homedroid runs inside Android’s app sandbox, with proot overhead for Linux apps and no privileged ports or raw hardware access.

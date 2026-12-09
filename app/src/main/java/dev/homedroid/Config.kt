@@ -178,6 +178,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("tailscale_proxy", false)
         set(v) = prefs.edit().putBoolean("tailscale_proxy", v).apply()
 
+    /** Per-app Serve/Funnel routes as JSON ({appId: {mode, port, listen}}); see TailscaleServeCore. */
+    var tailscaleAppRoutes: String
+        get() = prefs.getString("tailscale_app_routes", "{}")!!
+        set(v) = prefs.edit().putString("tailscale_app_routes", v).apply()
+
     /** Host folder for an app's bulk data, or null to keep it inside Alpine. */
     fun storageDir(app: AppDef): String? = prefs.getString("storage.${app.storageKey}", null)
 

@@ -22,7 +22,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Foreground service that owns the [Supervisor]. It holds a partial wakelock and a Wi-Fi lock
- * so the CPU and radio stay up with the screen off.
+ * so the CPU and radio stay up with the screen off, and a multicast lock so SSDP and mDNS
+ * discovery (Jellyfin, DLNA, cluster pairing) keeps working while the server runs.
  */
 class ServerService : Service() {
     companion object {
@@ -169,6 +170,7 @@ class ServerService : Service() {
     private var dashboard: Dashboard? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -186,6 +188,11 @@ class ServerService : Service() {
         @Suppress("DEPRECATION")
         wifiLock = getSystemService(WifiManager::class.java)
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "homedroid:server")
+            .apply { setReferenceCounted(false); acquire() }
+        // Without this, Wi-Fi drivers drop multicast and broadcast frames, so SSDP and mDNS
+        // clients only find Jellyfin and other services intermittently.
+        multicastLock = getSystemService(WifiManager::class.java)
+            .createMulticastLock("homedroid:discovery")
             .apply { setReferenceCounted(false); acquire() }
         dashboard = Dashboard(this).also {
             try {
@@ -253,6 +260,7 @@ class ServerService : Service() {
         dashboard?.stop()
         val app = applicationContext
         Thread({ runCatching { StatusWidget.refresh(app) } }, "widget").start()
+        multicastLock?.release()
         wifiLock?.release()
         wakeLock?.release()
         super.onDestroy()

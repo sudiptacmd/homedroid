@@ -619,6 +619,18 @@
 <td><span class="cpu medium">medium</span></td>
 <td>About 400 MB idle; rises while running workflows and code nodes.</td>
 </tr>
+<tr>
+<th scope="row">Romm</th>
+<td>450–800 MB</td>
+<td><span class="cpu medium">medium</span></td>
+<td>MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.</td>
+</tr>
+<tr>
+<th scope="row">Fireshare</th>
+<td>200–400 MB</td>
+<td><span class="cpu medium">medium</span></td>
+<td>About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.</td>
+</tr>
 </tbody>
 </table>
 </div>

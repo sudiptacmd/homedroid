@@ -123,7 +123,9 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
     tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, exitNode: false,
-      routes: '', tags: '', serve: 'tailnet', proxy: false},
+      routes: '', tags: '', serve: 'tailnet', proxy: false,
+      // One saved app route on the phone serving the dashboard, so the card and dialog show one.
+      appRoutes: self ? {jellyfin: 'tailnet'} : {}},
     apps: apps.map(a => ({
       def: a,
       installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant', 'minecraft'].includes(a.id) : a.id === 'adguard',
@@ -139,7 +141,11 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
         : null,
     })),
     // The Paper server's settings and runtime version, matching MinecraftCore.
-    minecraft: {eula: false, memoryMb: 1024, players: 5, onlineMode: true, motd: '', version: '26.3-273', javaMajor: 25, hasWorld: false},
+    minecraft: {eula: false, memoryMb: 1024, players: 5, onlineMode: true, motd: '', version: '26.3-273', javaMajor: 25, hasWorld: false,
+      performanceProfile: 'balanced', viewDistance: 6, simulationDistance: 4, allowNether: true,
+      networkCompressionThreshold: 256, gcProfile: 'default', entityDensity: 'default',
+      resourcePack: '', resourcePackSha1: '', requireResourcePack: false, resourcePackPrompt: '',
+      plugins: [{name: 'EssentialsX.jar', enabled: true, sizeBytes: 2048}, {name: 'WorldEdit.jar', enabled: false, sizeBytes: 1024}]},
     updateChecking: false,
     // Per-service runtime state: {state, restarts, startingUntil}
     svc: {},
@@ -314,12 +320,46 @@ function paperJavaForVersion(v) {
   return 17;
 }
 
-/** The Paper server's settings, the shape MinecraftCore.State.toJson returns. */
-function minecraftServer(p) {
+/** The optimization values each preset writes (MinecraftCore.presetValues). */
+const MINECRAFT_PRESETS = {
+  'low-ram': {viewDistance: 4, simulationDistance: 3, allowNether: false, networkCompressionThreshold: 512, gcProfile: 'low-ram-g1gc', entityDensity: 'reduced'},
+  balanced: {viewDistance: 6, simulationDistance: 4, allowNether: true, networkCompressionThreshold: 256, gcProfile: 'default', entityDensity: 'default'},
+};
+
+/** Mirrors MinecraftCore.estimateLoad: the same numbers the dashboard meter uses. */
+function minecraftLoad(m, lowRamPhone = true) {
+  const memoryMb = m.memoryMb, viewDistance = m.viewDistance, simulationDistance = m.simulationDistance;
+  const score = (viewDistance <= 3 ? 0 : viewDistance <= 5 ? 1 : viewDistance <= 7 ? 2 : 3)
+    + (simulationDistance <= 3 ? 0 : simulationDistance <= 5 ? 1 : 2)
+    + (m.entityDensity === 'minimal' ? 0 : m.entityDensity === 'reduced' ? 1 : 2)
+    + (m.allowNether ? 1 : 0) + (m.players <= 5 ? 0 : m.players <= 12 ? 1 : 2)
+    + (m.networkCompressionThreshold === -1 ? 1 : 0);
+  const tips = [];
+  if (lowRamPhone) {
+    if (memoryMb > 1280) tips.push('memory');
+    if (m.allowNether) tips.push('nether');
+    if (viewDistance > 5) tips.push('viewDistance');
+  }
+  return {estimatedMb: memoryMb + 256, cpuTier: score >= 7 ? 'high' : score >= 4 ? 'medium' : 'low', tips};
+}
+
+/** The Paper server's settings, the plain MinecraftCore.State.toJson shape used by the modules poll. */
+function minecraftState(p) {
   const m = p.minecraft;
   return {eula: m.eula, version: m.version, javaMajor: m.javaMajor, hasWorld: !!m.hasWorld,
     memoryMb: m.memoryMb, players: m.players, onlineMode: m.onlineMode,
-    motd: m.motd || null, memoryMin: 512, memoryMax: 2048};
+    motd: m.motd || null, memoryMin: 512, memoryMax: 2048,
+    performanceProfile: m.performanceProfile, viewDistance: m.viewDistance, simulationDistance: m.simulationDistance,
+    allowNether: m.allowNether, networkCompressionThreshold: m.networkCompressionThreshold,
+    gcProfile: m.gcProfile, entityDensity: m.entityDensity,
+    resourcePack: m.resourcePack || null, resourcePackSha1: m.resourcePackSha1 || null,
+    requireResourcePack: !!m.requireResourcePack, resourcePackPrompt: m.resourcePackPrompt || null};
+}
+
+/** GET /api/modules/minecraft/server: the state plus the load estimate and the plugins. */
+function minecraftServer(p) {
+  return {...minecraftState(p), lowRamPhone: true, load: minecraftLoad(p.minecraft, true),
+    plugins: (p.minecraft.plugins || []).map(pl => ({...pl}))};
 }
 
 function minecraftVersions(p) {
@@ -331,11 +371,60 @@ function minecraftVersions(p) {
 function tailscaleJson(p) {
   const t = p.tailscale;
   return {enabled: p.core.tailscale, hostname: t.hostname, hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
-    serve: t.serve, proxy: t.proxy, proxyPort: 1055,
+    serve: t.serve, appRoutes: {...(t.appRoutes || {})}, proxy: t.proxy, proxyPort: 1055,
     status: !p.core.tailscale ? {state: 'Stopped'} : t.loggedOut
       ? {error: null, state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1a2b3c4d5e6f', ips: [], dnsName: '', tailnet: '', peers: 0, peersOnline: 0, version: '1.90.4'}
       : {error: null, state: 'Running', authUrl: '', ips: ['100.101.102.103', 'fd7a:115c:a1e0::6a01:6667'], dnsName: `${t.hostname}.tail1234.ts.net.`.replace(/\.$/, ''),
-        tailnet: 'you@example.com', peers: 5, peersOnline: 3, version: '1.90.4', ...(t.serve !== 'off' ? {serveUrl: `https://${t.hostname}.tail1234.ts.net`} : {})}};
+        tailnet: 'you@example.com', peers: 5, peersOnline: 3, version: '1.90.4', ...(t.serve !== 'off' ? {serveUrl: `https://${t.hostname}.tail1234.ts.net`} : {}),
+        ...tailscaleServeRoutes(p)}};
+}
+
+/** Public Funnel listen ports the tailnet allows, in the order Homedroid prefers them. */
+const FUNNEL_PORTS = [8443, 10000];
+
+/**
+ * The Serve/Funnel routes TailscaleServeCore would apply for this phone: every saved app route
+ * on an installed app, a tailnet route on the app's own port, a Funnel route on 8443 or 10000.
+ * Funnel ports are handed out by app id, so an unchanged set keeps its addresses.
+ */
+function tailscaleServeRoutes(p) {
+  const saved = p.tailscale.appRoutes || {};
+  const wanted = p.apps.filter(a => a.installed && a.def.port > 0 && ['tailnet', 'funnel'].includes(saved[a.def.id]))
+    .map(a => ({app: a.def.id, mode: saved[a.def.id], port: a.def.port}))
+    .sort((x, y) => x.app.localeCompare(y.app));
+  const taken = new Set([443, ...wanted.filter(r => r.mode === 'tailnet').map(r => r.port)]);
+  const routes = wanted.map(r => {
+    if (r.mode !== 'funnel') return {...r, listen: r.port};
+    const listen = FUNNEL_PORTS.find(port => !taken.has(port));
+    if (listen) taken.add(listen);
+    return {...r, listen: listen || r.port};
+  });
+  return {routes, serveWarnings: tailscaleRouteConflicts(p.tailscale, routes)};
+}
+
+/** Warnings for listen ports two routes share, as TailscaleServeCore.conflicts phrases them. */
+function tailscaleRouteConflicts(t, routes) {
+  const byListen = new Map();
+  for (const r of routes) byListen.set(r.listen, [...(byListen.get(r.listen) || []), r.app]);
+  return [...byListen.keys()].sort((a, b) => a - b)
+    .filter(port => byListen.get(port).length > 1)
+    .map(port => `${byListen.get(port).join(', ')} both use port ${port}`);
+}
+
+/**
+ * The saved routes a settings save would produce from {appId: mode}: unknown apps and "off" are
+ * dropped, and every public route takes the first free Funnel port. Returns {routes, error}.
+ */
+function saveAppRoutes(p, body) {
+  const known = new Map(p.apps.filter(a => a.installed && a.def.port > 0).map(a => [a.def.id, a.def]));
+  const next = {};
+  for (const [app, mode] of Object.entries(body || {})) {
+    if (['tailnet', 'funnel'].includes(mode) && known.has(app)) next[app] = mode;
+  }
+  if (Object.values(next).filter(mode => mode === 'funnel').length > FUNNEL_PORTS.length) {
+    return {routes: null, error: 'Only two public app routes fit (ports 8443 and 10000)'};
+  }
+  return {routes: next, error: null};
 }
 
 function modules(p) {
@@ -374,7 +463,7 @@ function modules(p) {
     if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Web UI login: admin / st9Km4Px · show this phone's device ID under Actions → Show ID to pair your other devices";
     if (a.installed && a.enabled && def.id === 'vaultwarden') o.notice = 'HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token';
     if (a.installed && def.id === 'minecraft') {
-      o.server = minecraftServer(p);
+      o.server = minecraftState(p);
       if (a.enabled && !p.minecraft.eula) o.notice = 'The Minecraft EULA has to be accepted before the server can start. Accept it from this card, or set eula=true in the Minecraft folder under Files.';
     }
     o.services = serviceNames(def);
@@ -624,7 +713,9 @@ module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp, AUTO_UPDATE_INTERVALS,
   createPhone, createCluster, startJob, installLines, bump, walk, treeSize,
-  status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson, minecraftServer, minecraftVersions, PAPER_VERSIONS, paperJavaForVersion,
+  status, services, serviceList, daemon, modules, job, deploys, deployJson, settings, logs, tailscaleJson,
+  minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
+  tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };

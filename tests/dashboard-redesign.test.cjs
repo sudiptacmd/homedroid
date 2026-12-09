@@ -322,13 +322,18 @@ test('Vaultwarden setup guide renders all steps and module card shows Setup guid
   assert.match(combined, /Cloudflare Tunnel/);
   assert.match(combined, /Cloudflare Access/);
   assert.match(combined, /Allow new signups/);
-  assert.match(combined, /tailscale serve --bg --https=8443 http:\/\/127\.0\.0\.1:8000/);
-  assert.match(combined, /Off.*Tailnet|serve reset.*funnel reset/);
+  // Routes now live in Settings and are re-applied by Homedroid: the manual Serve command and
+  // its "re-run after a restart" workaround are gone (issue #120).
+  assert.doesNotMatch(combined, /tailscale serve --bg/);
+  assert.doesNotMatch(combined, /After a restart, re-run/);
+  assert.match(combined, /App HTTPS addresses/);
+  assert.match(combined, /<b>Tailnet<\/b> \(or <b>Public<\/b>/);
+  assert.match(combined, /re-applies it after every restart, update and settings change/);
   assert.match(combined, /caddy reverse-proxy --from https:\/\/127\.0\.0\.1:8443 --to http:\/\/127\.0\.0\.1:8000 --internal-certs --disable-redirects/);
   assert.match(combined, /ssh -L 8443:127\.0\.0\.1:8443/);
   assert.match(combined, /ws:\/\//);
   assert.match(combined, /cat \/var\/lib\/vaultwarden\/\.admin-token/);
-  assert.match(combined, /homedroid\.tail1234\.ts\.net:8443/);
+  assert.match(combined, /homedroid\.tail1234\.ts\.net:8000/);
   assert.match(combined, /\/admin/);
   assert.match(combined, /Self-hosted/);
 
@@ -543,4 +548,292 @@ test('pending loginSetup shows Set up login, hides Open on both LAN and loopback
   assert.equal(btn.disabled, false);
   assert.equal(refreshed, 3);
   assert.equal(toasts[3].bad, true);
+});
+test('Tailscale settings list every installed app and save each app route', async () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const elements = {
+    hostname: {value: '', oninput: null, focus() { this.focused = true; }}, authKey: {value: ''}, clearAuthKey: {checked: false},
+    serve: {value: 'tailnet'}, exitNode: {checked: false}, routes: {value: ''}, tags: {value: ''}, proxy: {checked: false},
+    route_vaultwarden: {value: 'tailnet'}, route_jellyfin: {value: 'off'}, route_filex: {value: 'funnel'},
+  };
+  const form = {innerHTML: '', elements, textContent: ''};
+  const dialog = {returnValue: '', showModal() { this.open = true; }};
+  const apps = [
+    {id: 'vaultwarden', name: 'Vaultwarden', installed: true, port: 8000},
+    {id: 'jellyfin', name: 'Jellyfin', installed: true, port: 8096},
+    {id: 'filex', name: 'Filex', installed: true, port: 8080},
+    {id: 'immich', name: 'Immich', installed: false, port: 2283},
+    {id: 'camera', name: 'IPCam', installed: true, port: 0},
+  ];
+  const tailscale = {hostname: 'homedroid', hasAuthKey: false, exitNode: false, routes: '', tags: '', serve: 'tailnet',
+    proxy: false, proxyPort: 1055, appRoutes: {vaultwarden: 'tailnet', filex: 'funnel'}};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: 'en-US'},
+    moduleConnectionLocale: () => 'en',
+    findMod: id => id === 'tailscale' ? {id, tailscale} : null,
+    modules: {core: [], apps},
+    $: selector => selector === '#modal' ? dialog : form,
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.tailscaleDialog = tailscaleDialog;', ctx);
+  const body = ctx.tailscaleDialog(false);
+  // One row per installed app that has a port, with the saved mode preselected.
+  assert.match(form.innerHTML, /App HTTPS addresses/);
+  assert.match(form.innerHTML, /<select name="route_vaultwarden"><option value="off">Off<\/option><option value="tailnet" selected>Tailnet<\/option>/);
+  assert.match(form.innerHTML, /<select name="route_filex"><option value="off">Off<\/option><option value="tailnet">Tailnet<\/option><option value="funnel" selected>Public \(Funnel\)<\/option>/);
+  assert.match(form.innerHTML, /<select name="route_jellyfin"><option value="off" selected>Off<\/option>/);
+  assert.doesNotMatch(form.innerHTML, /route_immich/, 'a route needs an installed app');
+  assert.doesNotMatch(form.innerHTML, /route_camera/, 'a route needs an app with a port');
+  assert.match(form.innerHTML, /Homedroid restores these routes after every restart and update/);
+  dialog.returnValue = 'ok';
+  dialog.onclose();
+  // "off" is sent too, so switching a route off is saved like switching one on.
+  assert.deepEqual(JSON.parse(JSON.stringify((await body).appRoutes)), {vaultwarden: 'tailnet', jellyfin: 'off', filex: 'funnel'});
+});
+
+test('the Tailscale card links each app route and warns about port conflicts', () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: 'en-US'},
+    moduleConnectionLocale: () => 'en',
+    findMod: id => ({id, name: {vaultwarden: 'Vaultwarden', filex: 'Filex'}[id] || id}),
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.tailscaleInfo = tailscaleInfo;', ctx);
+  const card = ctx.tailscaleInfo({serve: 'tailnet', status: {state: 'Running', dnsName: 'homedroid.tail1234.ts.net',
+    ips: ['100.101.102.103'], peers: 1, peersOnline: 1, serveUrl: 'https://homedroid.tail1234.ts.net',
+    routes: [{app: 'vaultwarden', mode: 'tailnet', port: 8000, listen: 8000}, {app: 'filex', mode: 'funnel', port: 8080, listen: 8443}],
+    serveWarnings: ['filex, immich both use port 8443']}});
+  assert.match(card, /href="https:\/\/homedroid\.tail1234\.ts\.net:8000"/);
+  assert.match(card, /Vaultwarden Tailnet/);
+  assert.match(card, /href="https:\/\/homedroid\.tail1234\.ts\.net:8443"/);
+  assert.match(card, /Filex Public/);
+  assert.match(card, /Two routes share one address: filex, immich both use port 8443/);
+  const quiet = ctx.tailscaleInfo({serve: 'tailnet', status: {state: 'Running', dnsName: 'homedroid.tail1234.ts.net',
+    ips: [], peers: 0, peersOnline: 0, routes: [], serveWarnings: []}});
+  assert.doesNotMatch(quiet, /Two routes share one address/);
+});
+
+test('the app route copy is translated for every dashboard locale', () => {
+  const start = script.indexOf('const tailscaleServeCopy =');
+  const end = script.indexOf('function tailscaleInfo', start);
+  const ctx = vm.createContext({});
+  vm.runInContext(script.slice(start, end) + '\nthis.copy = tailscaleServeCopy;', ctx);
+  const en = ctx.copy.en;
+  for (const locale of ['pt-BR', 'ar']) {
+    assert.deepEqual(Object.keys(ctx.copy[locale]).sort(), Object.keys(en).sort(), `${locale} keys must match English`);
+    for (const [key, value] of Object.entries(ctx.copy[locale])) {
+      assert.ok(value.trim().length > 0, `${locale}.${key} is empty`);
+      assert.equal(value.includes('%1'), en[key].includes('%1'), `${locale}.${key} must keep the placeholder`);
+    }
+    // Product wording stays, everything the user reads is translated.
+    for (const key of ['appRoutes', 'appRoutesHint', 'optOff', 'optFunnel', 'conflict']) {
+      assert.notEqual(ctx.copy[locale][key], en[key], `${locale}.${key} is still English`);
+    }
+  }
+});
+
+test('turning an app Public asks first, in the dashboard language, and the hint warns about it', async () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const asked = [];
+  let language = 'en';
+  const tailscale = {appRoutes: {jellyfin: 'funnel', filex: 'tailnet'}};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''), icon: name => `<i-${name}/>`,
+    moduleConnectionLocale: () => language,
+    findMod: id => id === 'tailscale' ? {id, tailscale} : {id, name: {filex: 'Filex', immich: 'Immich'}[id]},
+    ask: async options => { asked.push(options); return {}; },
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.confirm = confirmPublicRoutes; this.copy = tailscaleServeCopy;', ctx);
+  for (const locale of ['en', 'pt-BR', 'ar']) assert.match(ctx.copy[locale].appRoutesHint, locale === 'en' ? /anyone on the internet/ : /\S/, locale);
+  assert.match(ctx.copy.en.appRoutesHint, /Only choose it for apps with their own login/);
+  // Already Public (jellyfin), switched off, or only Tailnet: no prompt.
+  assert.equal(await ctx.confirm({appRoutes: {jellyfin: 'funnel', filex: 'tailnet', immich: 'off'}}), true);
+  assert.equal(asked.length, 0);
+  assert.equal(await ctx.confirm({appRoutes: {jellyfin: 'funnel', filex: 'funnel', immich: 'funnel'}}), true);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0].text, /Filex, Immich/);
+  assert.equal(asked[0].danger, true);
+  language = 'pt-BR';
+  await ctx.confirm({appRoutes: {filex: 'funnel'}});
+  assert.equal(asked[1].confirm, 'Tornar público');
+  assert.equal(asked[1].locale, 'pt-BR');
+  vm.runInContext('ask = async () => null', ctx);
+  assert.equal(await ctx.confirm({appRoutes: {filex: 'funnel'}}), false, 'cancelling must stop the save');
+});
+
+
+// Direct links: /ai, /files, … open one menu alone, and a long-press copies the link.
+const soloStart = script.indexOf('const SOLO_TABS'), soloEnd = script.indexOf('async function refresh()', soloStart);
+assert.ok(soloStart > 0 && soloEnd > soloStart, 'the routing section markers must stay');
+const soloSlice = script.slice(soloStart, soloEnd);
+// The nav's own data-tab values in page order; comments inside the nav list a spare slot.
+const NAV_TABS = [...html.slice(html.indexOf('<nav class="nav"'), html.indexOf('</nav>'))
+  .replace(/<!--[^]*?-->/g, '').matchAll(/data-tab="([a-z-]+)"/g)].map(m => m[1]);
+function soloContext({pathname = '/', hash = '', hidden = [], language = 'en'} = {}) {
+  const links = NAV_TABS.map(id => ({dataset: {tab: id}, getAttribute: () => '#' + id,
+    classList: {contains: name => name === 'hidden' && hidden.includes(id)},
+    setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; }}));
+  const views = NAV_TABS.map(id => {
+    const view = {dataset: {view: id}};
+    view.classList = {toggle: (name, on) => { view.hidden = on; }};
+    return view;
+  });
+  const menus = [], copied = [], opened = [], prevented = [], listeners = {}, docEl = {dataset: {}};
+  let refreshes = 0;
+  const context = {
+    document: {documentElement: docEl, title: '', addEventListener: (name, fn) => { listeners[name] = fn; }},
+    location: {pathname, hash, origin: 'http://phone.local:8800'},
+    addEventListener: (name, fn) => { listeners[name] = fn; },
+    $$: selector => selector === '.nav a[data-tab]' || selector === '[data-tab]' ? links : selector === '[data-view]' ? views : [],
+    $: () => ({textContent: '', scrollIntoView() {}, classList: {add() {}, remove() {}}}),
+    setSidebar() {}, stopListening() {}, closeLive() {}, stopWall() {}, closeMenu() {}, markDock() {},
+    dashTitle: () => 'Pixel 6', refresh() { refreshes++; },
+    settingsLoaded: false, settingsDirty: new Map(), files: {root: '/', path: ''},
+    openMenu: (anchor, items) => menus.push({anchor, items}),
+    copyText: (text, what) => copied.push({text, what}),
+    window: {open: (...args) => opened.push(args)},
+    moduleConnectionLocale: () => language,
+  };
+  vm.runInContext(`${soloSlice}\nthis.solo = {soloTab, route, tabForPath, tab: () => tab};`, vm.createContext(context));
+  return {...context.solo, hide: id => hidden.push(id), dataset: docEl.dataset, menus, copied, opened, prevented, views, location: context.location,
+    refreshes: () => refreshes, link: id => links.find(a => a.dataset.tab === id),
+    contextmenu(e) { listeners.contextmenu(e); },
+  };
+}
+test('a direct-link path opens that menu alone and pins it against hash changes', () => {
+  const t = soloContext({pathname: '/ai', hash: '#files'});
+  assert.equal(t.dataset.solo, 'ai');
+  assert.equal(t.soloTab, 'ai');
+  t.route();
+  assert.equal(t.tab(), 'ai', 'the hash must not win over the pinned menu');
+  assert.equal(t.refreshes(), 1);
+  assert.equal(t.views.find(v => v.dataset.view === 'ai').hidden, false);
+  assert.equal(t.views.find(v => v.dataset.view === 'files').hidden, true);
+  t.location.hash = '#settings';
+  t.route();
+  assert.equal(t.tab(), 'ai', 'hash changes must not leave the pinned menu');
+});
+test('only real menu paths go solo: /mcp, the root page and unknown paths keep hash routing', () => {
+  const root = soloContext({pathname: '/'});
+  assert.equal(root.dataset.solo, undefined);
+  assert.equal(root.soloTab, null);
+  root.location.hash = '#files';
+  root.route();
+  assert.equal(root.tab(), 'files');
+  for (const pathname of ['/mcp', '/mcp/', '/index.html', '/nope', '/ai//', '/api/status']) {
+    const t = soloContext({pathname});
+    assert.equal(t.dataset.solo, undefined, pathname);
+    t.location.hash = '#deploys';
+    t.route();
+    assert.equal(t.tab(), 'deploys', pathname);
+  }
+  const slash = soloContext({pathname: '/files/'});
+  assert.equal(slash.dataset.solo, 'files', 'one trailing slash is tolerated');
+  assert.deepEqual(NAV_TABS.filter(id => soloContext({pathname: `/${id}`}).soloTab !== id), ['mcp']);
+});
+test('right-click or long-press on a menu item copies its direct link', () => {
+  const t = soloContext({pathname: '/'});
+  const press = link => t.contextmenu({target: {closest: () => link}, preventDefault: () => t.prevented.push(true)});
+  press(t.link('ai'));
+  assert.equal(t.prevented.length, 1);
+  assert.equal(t.menus.length, 1);
+  assert.deepEqual([...t.menus[0].items].map(i => i.label), ['Open in new tab', 'Copy direct link']);
+  t.menus[0].items[1].run();
+  assert.deepEqual([...t.copied], [{text: 'http://phone.local:8800/ai', what: 'Direct link copied'}]);
+  t.menus[0].items[0].run();
+  assert.deepEqual([...t.opened[0]], ['http://phone.local:8800/ai', '_blank', 'noopener,noreferrer']);
+  // /mcp is the MCP endpoint, not a dashboard page: no browser menu there.
+  press(t.link('mcp'));
+  assert.equal(t.prevented.length, 1);
+  assert.equal(t.menus.length, 1);
+});
+
+test('a hidden menu drops direct-link mode so the dashboard is not left empty', () => {
+  const t = soloContext({pathname: '/wol', hidden: ['wol']});
+  assert.equal(t.dataset.solo, 'wol');
+  t.route(); // first route: the module switches are not loaded yet
+  assert.equal(t.dataset.solo, 'wol');
+  t.location.hash = '#modules';
+  t.route();
+  assert.equal(t.dataset.solo, undefined);
+  assert.equal(t.tab(), 'modules', 'the redirect hash now wins');
+  const shown = soloContext({pathname: '/camera'});
+  shown.route(); shown.route();
+  assert.equal(shown.dataset.solo, 'camera');
+});
+test('direct-link paths tolerate percent-encoding', () => {
+  assert.equal(soloContext({pathname: '/%61i'}).soloTab, 'ai');
+  assert.equal(soloContext({pathname: '/files%2Fx'}).soloTab, null);
+  assert.equal(soloContext({pathname: '/%E0%A4%A'}).soloTab, null, 'a malformed escape must not throw');
+});
+test('direct-link copy has the same keys in English, Portuguese and Arabic, and the menu uses it', () => {
+  const catalogue = vm.runInContext(`${soloSlice.slice(soloSlice.indexOf('const directLinkCopy'), soloSlice.indexOf('const directLinkText'))}\ndirectLinkCopy`, vm.createContext({}));
+  const keys = Object.keys(catalogue.en).sort();
+  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'en', 'pt-BR']);
+  for (const lang of ['pt-BR', 'ar']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
+  const t = soloContext({pathname: '/', language: 'pt-BR'});
+  t.contextmenu({target: {closest: () => t.link('ai')}, preventDefault() {}});
+  assert.deepEqual([...t.menus[0].items].map(i => i.label), ['Abrir em nova guia', 'Copiar link direto']);
+  t.menus[0].items[1].run();
+  assert.equal(t.copied[0].what, 'Link direto copiado');
+});
+
+test('the dashboard nav, its direct links and DirectLinksCore.kt list the same menus', () => {
+  const core = fs.readFileSync('app/src/main/java/dev/homedroid/DirectLinksCore.kt', 'utf8');
+  const from = core.indexOf('val TABS = setOf('), to = core.indexOf(')', from);
+  const tabs = [...core.slice(from, to).matchAll(/"([a-z-]+)"/g)].map(m => m[1]);
+  assert.deepEqual([...tabs].sort(), NAV_TABS.filter(id => id !== 'mcp').sort());
+});
+
+test('aria2 omits the Open button in Modules and Overview Services while keeping Port 6800', () => {
+  const modSlice = script.slice(script.indexOf('// ---- Modules'), script.indexOf('const findMod ='));
+  const svcSlice = script.slice(script.indexOf('function paintServices('), script.indexOf('function metricOf('));
+  const rendered = {};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''),
+    icon: name => `<i-${name}/>`,
+    badge: st => `<badge>${st}</badge>`,
+    appUrl: p => `http://host:${p}`,
+    GUIDES: {},
+    tailscaleInfo: () => '',
+    setHTML: (el, markup) => { rendered[el] = markup; },
+    renderJob() {},
+    $: sel => sel,
+    api: async () => ({}),
+    node: null,
+  });
+  vm.runInContext(
+    `${modSlice}\n${svcSlice}\nthis.exports = {modCard, paintServices, setModules: m => { modules = m; }};`,
+    ctx,
+  );
+  const aria2App = {
+    id: 'aria2', name: 'aria2', description: 'Lightweight torrent client', port: 6800, openable: false,
+    kind: 'app', installed: true, enabled: true, state: 'running', update: {status: 'current'},
+  };
+  const jfApp = {
+    id: 'jellyfin', name: 'Jellyfin', description: 'desc', port: 8096, openable: true,
+    kind: 'app', installed: true, enabled: true, state: 'running', update: {status: 'current'},
+  };
+  ctx.exports.setModules({job: {running: false}, core: [], apps: [aria2App, jfApp]});
+  const card = ctx.exports.modCard(aria2App);
+  assert.match(card, /Port 6800/);
+  assert.doesNotMatch(card, />.*Open</);
+  assert.doesNotMatch(card, /http:\/\/host:6800/);
+
+  ctx.exports.paintServices('#overview', {
+    modules: {core: [], apps: [aria2App, jfApp]},
+    deploys: [],
+    services: [
+      {name: 'aria2', state: 'running', restarts: 0},
+      {name: 'jellyfin', state: 'running', restarts: 0},
+    ],
+  });
+  const svcHtml = rendered['#ovServices'];
+  assert.match(svcHtml, /data-act="logs" data-svc="aria2"/);
+  assert.match(svcHtml, /data-act="restartSvc" data-svc="aria2"/);
+  assert.doesNotMatch(svcHtml, /title="Open :6800"/);
+  assert.doesNotMatch(svcHtml, /http:\/\/host:6800/);
+  assert.match(svcHtml, /title="Open :8096"/);
 });

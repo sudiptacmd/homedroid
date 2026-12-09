@@ -254,6 +254,7 @@ test('aria2 is left alone until it is installed, then added beside qBittorrent',
 test('the aria2 module is set up like the other torrent client', () => {
   const app = catalog.find(a => a.id === 'aria2');
   assert.equal(app.port, 6800);
+  assert.equal(app.openable, false, 'aria2 has no web UI of its own');
   assert.equal(app.storage.shared, 'Media', 'aria2 shares the media library with Jellyfin');
   assert.deepEqual(app.run, ['/usr/local/bin/homedroid-aria2']);
   assert.match(app.install, /^dir=\/media\/Downloads$/m);

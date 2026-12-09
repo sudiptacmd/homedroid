@@ -136,6 +136,14 @@
     },
     {
       "@type": "Question",
+      "name": "Can I use ZeroTier instead of Tailscale?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (--tun=userspace-networking): no root, no VPN slot, no TUN device. ZeroTier's service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone's VPN slot through VpnService, which Homedroid does not do. Alpine also stopped packaging zerotier-one after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "How does an old phone compare with a Raspberry Pi?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -278,6 +286,10 @@
 <p>Use Tailscale for private access from your own devices, or Cloudflare Tunnel to publish a service at an HTTPS hostname. Both work behind CGNAT without router port forwarding. The direct LAN dashboard uses plain HTTP, so use it only on a trusted network.</p>
 </details>
 <details>
+<summary>Can I use ZeroTier instead of Tailscale?</summary>
+<p>Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (<code>--tun=userspace-networking</code>): no root, no VPN slot, no TUN device. ZeroTier’s service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone’s VPN slot through <code>VpnService</code>, which Homedroid does not do. Alpine also stopped packaging <code>zerotier-one</code> after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service.</p>
+</details>
+<details>
 <summary>How does an old phone compare with a Raspberry Pi?</summary>
 <p>A phone you already own includes a screen, camera, Wi-Fi and battery. A Raspberry Pi is a better fit for GPIO, USB radios and full Linux administration. Homedroid runs inside Android’s app sandbox, with proot overhead for Linux apps and no privileged ports or raw hardware access.</p>
 </details>
@@ -388,6 +400,14 @@
 <tr>
 <th scope="row">n8n (workflow editor and webhooks)</th>
 <td>5678</td>
+</tr>
+<tr>
+<th scope="row">Romm (ROM library)</th>
+<td>8095</td>
+</tr>
+<tr>
+<th scope="row">Fireshare (video gallery)</th>
+<td>8010</td>
 </tr>
 <tr>
 <th scope="row">Cluster mutual TLS</th>

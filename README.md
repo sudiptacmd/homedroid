@@ -155,7 +155,8 @@ run `PROOT_VERBOSE=2 alpine` to see where PRoot fails while starting the Alpine 
 For remote access, enable **Tailscale** and follow its login link, or set up a **Cloudflare
 Tunnel** with a hostname pointing to the service’s local port. Both work behind CGNAT without
 router port forwarding. Each module includes a setup guide. The direct LAN address is HTTP;
-use a trusted network or an encrypted tunnel.
+use a trusted network or an encrypted tunnel. Other VPN services, such as ZeroTier, cannot run
+the same way; see [Requirements and limitations](#requirements-and-limitations).
 
 ## What runs on the phone
 
@@ -189,6 +190,8 @@ use a trusted network or an encrypted tunnel.
 | filex | File sharing with links, file requests and accounts; WebDAV at `/dav/Files/` | 5212 |
 | Minecraft (Paper) | Minecraft Java Edition server on 64-bit phones | TCP 25565 |
 | n8n | Visual workflow automation with webhooks, schedules and API integrations | 5678 |
+| Romm | ROM library for retro games with scraping and play in the browser (64-bit phones) | 8095 |
+| Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -262,6 +265,8 @@ each module card, and the phone app on each app.
 | filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
 | Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings. |
 | n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
+| Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
+| Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -295,6 +300,12 @@ Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick
 sidebar, rail, top bar, split, focus or kiosk mode; choose a theme and arrange overview widgets.
 Use Ctrl/Cmd+K to jump between pages.
+
+Every menu also has its own address. Hold a menu item on a phone (or right-click it on a computer)
+and choose **Copy direct link** to bookmark that page alone, such as `http://<phone-ip>:8800/ai` or
+`http://<phone-ip>:8800/files`. A direct link opens just that menu, with **Open dashboard** to get
+back to the whole dashboard, and asks for the dashboard password like the main address. MCP keeps
+`/mcp` for AI clients, so it has no direct link.
 
 ### Direct Share
 
@@ -429,7 +440,12 @@ release (`1.17.1` or newer; Homedroid installs Java 17, 21 or 25 automatically),
 **Minecraft** folder under Files), and join the phone's address on TCP port 25565 from a matching
 Java Edition client. Worlds and `server.properties` stay intact across version changes. Memory,
 player limit, online authentication and server name are settings on the module card; the default
-Java heap is 1 GB.
+Java heap is 1 GB. The default settings stay simple, and a collapsible **Advanced** dropdown at
+the bottom of the settings dialog holds performance presets (**Low-RAM** or **Balanced**) with a
+live load meter, view and simulation distance, the Nether, network compression, garbage collector
+and entity density, an optional texture pack with one-tap removal, and uploading, toggling or
+deleting Paper `.jar` plugins. Paper runs Bukkit, Spigot and Paper `.jar` plugins and world
+datapacks; Forge and Fabric mods need a modded client and are not supported.
 
 ## Workflow automation (n8n)
 
@@ -438,6 +454,24 @@ Homedroid seeds the owner account before opening port 5678: get the initial logi
 and the generated password) from **Connection details** on the n8n card (or **Manage** in the phone
 app) and change it under **Settings → Personal** after signing in. Use n8n on a trusted network,
 or expose it over HTTPS via **Domains** or a tunnel for public webhooks and OAuth callbacks.
+
+## Retro games (Romm) and video clips (Fireshare)
+
+Install **Romm** on a 64-bit phone to keep a ROM library with box art and metadata. It runs
+MariaDB and a cache next to the app, so leave about 2 GB free and expect the memory figure above.
+Put your games in the card's **Game library** folder (the module's `/romm/library`), one folder
+per platform, then start a scan from Romm. The first visit creates the administrator account:
+there is no default password, and port 8095 only answers on your network. Artwork and metadata
+providers (ScreenScraper, RetroAchievements, SteamGridDB, IGDB) are optional and are configured
+inside Romm.
+
+Install **Fireshare** on a 64-bit phone to share game clips and videos as a gallery with public
+links. Put the files in the card's **Video library** folder (the module's `/videos`); Homedroid
+rescans it every 15 minutes and makes thumbnails, so a long library keeps the phone busy for a
+while. Sign in as `admin` with the generated password from **Connection details** on the
+Fireshare card (or **Manage** in the phone app) and change it after the first sign-in. Shared
+links use the address you open Fireshare at, so reach it through **Domains** or a tunnel when
+people outside your network need the links. Transcoding stays off: files are served as they are.
 
 ## Jellyfin, Immich and home automation
 
@@ -613,6 +647,14 @@ every dashboard. General app failover is not automatic.
 - Battery savers can stop servers. Follow setup guidance, watch heat under load, and use a
   healthy battery. Homedroid cannot add charge limiting without root.
 - Local HTTP is unencrypted. Use Tailscale or Cloudflare Tunnel for remote access.
+- Remote access works because it stays in userspace. Tailscale runs with
+  `--tun=userspace-networking`, so it needs no root, no VPN slot and no TUN device. ZeroTier
+  cannot do the same: its service presents a network to the host as a TUN/TAP interface, and its
+  own manual says it must run as root unless you do not plan on joining networks. Android hands
+  a TUN device only to an app that takes the phone’s VPN slot through `VpnService`, which
+  Homedroid does not do. Alpine also stopped packaging `zerotier-one` after 3.17, and Homedroid
+  runs Alpine 3.24, so `apk add zerotier-one` has nothing to install. Use Tailscale for private
+  access or Cloudflare Tunnel for a public hostname.
 
 A phone is useful for files, media and small services. A Raspberry Pi is a better fit for
 GPIO, USB radios and an unrestricted Linux system.
