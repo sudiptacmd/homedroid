@@ -51,6 +51,7 @@ object DesktopCore {
 
             /** The rate-limit bucket of a client: IPv6 clients share a /64 (one subscriber), IPv4 stays as is. */
             fun clientKey(address: String): String {
+                if (address.startsWith("cf:")) return "cf:" + clientKey(address.substring(3))
                 val ip = FirewallCore.parseIp(address) ?: return address
                 if (ip.size != 16) return address
                 return "v6:" + ip.take(8).joinToString("") { "%02x".format(it) }

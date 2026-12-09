@@ -51,6 +51,8 @@ class DesktopCoreTest {
         assertNotEquals(DesktopCore.Pairing.clientKey("2001:db8:1:2::1"), DesktopCore.Pairing.clientKey("2001:db8:1:3::1"))
         assertEquals("192.168.1.4", DesktopCore.Pairing.clientKey("192.168.1.4"))
         assertEquals("panel", DesktopCore.Pairing.clientKey("panel"))
+        assertEquals(DesktopCore.Pairing.clientKey("cf:2001:db8:1:2::1"), DesktopCore.Pairing.clientKey("cf:2001:db8:1:2::9"))
+        assertEquals("cf:203.0.113.9", DesktopCore.Pairing.clientKey("cf:203.0.113.9"))
         var now = 0L
         val pairing = DesktopCore.Pairing({ now }, { "123456" })
         pairing.issue()

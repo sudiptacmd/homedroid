@@ -34,10 +34,10 @@ class Request(
     val panel: Boolean by lazy { LoopbackTrustCore.isPanel(remote, cookie(LoopbackTrustCore.PANEL_COOKIE)) }
 
     /**
-     * Who to rate-limit and log: the socket's address. Cf-Connecting-Ip and similar headers are
-     * not believed, because any loopback client (tailnet peers included) can send them.
+     * The per-client rate-limit key; see [LoopbackTrustCore.clientKey]. Cf-Connecting-Ip only
+     * splits loopback traffic into buckets and is never a trusted identity.
      */
-    val client: String by lazy { LoopbackTrustCore.clientKey(remote, panel) }
+    val client: String by lazy { LoopbackTrustCore.clientKey(remote, panel, headers["cf-connecting-ip"]) }
 
     private var consumed = false
 

@@ -24,10 +24,20 @@ object LoopbackTrustCore {
             MessageDigest.isEqual(cookie.toByteArray(Charsets.UTF_8), secret.toByteArray(Charsets.UTF_8))
 
     /**
-     * The key for rate limits and logs: the socket's address. Headers naming another address are
-     * ignored. The panel has its own key so remote loopback traffic (the tunnel) can't lock it out.
+     * The key for per-client rate limits and logs. The panel has its own, so remote loopback
+     * traffic can't lock it out. For other loopback peers (tunnel, tailnet, local apps) a valid
+     * Cf-Connecting-Ip value only splits them into "cf:<ip>" buckets, so one visitor's failed
+     * logins don't lock out every other tunnel user. It is forgeable, so it never decides
+     * anything else: the firewall uses the socket address, and rotating it only escapes the
+     * per-client bucket, still bounded by the account-wide cap in [AuthSecurity] (and the
+     * per-code cap of desktop pairing).
      */
-    fun clientKey(remote: String, panel: Boolean): String = if (panel) "panel" else remote
+    fun clientKey(remote: String, panel: Boolean, cfConnectingIp: String? = null): String {
+        if (panel) return "panel"
+        if (!isLoopback(remote)) return remote
+        val ip = cfConnectingIp?.trim()?.let(FirewallCore::parseIp) ?: return remote
+        return "cf:" + FirewallCore.format(ip)
+    }
 
     fun panelCookie(secret: String = panelSecret) = "$PANEL_COOKIE=$secret; Path=/; HttpOnly; SameSite=Strict"
 }
