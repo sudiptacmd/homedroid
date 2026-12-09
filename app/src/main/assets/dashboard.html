@@ -679,6 +679,17 @@ html[data-width="full"] main { max-width: none; }
   html[data-layout="kiosk"] #dock { display: flex; position: fixed; inset: auto 0 0 0; z-index: 25; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--surface-2); border-top: 1px solid var(--line); overflow-x: auto; }
   html[data-layout="kiosk"] .top .nodesel select { min-height: 48px; }
 }
+/* Direct link (/ai, /files, …): one menu only, with a way back to the whole dashboard */
+.solo-only { display: none; }
+html[data-solo] .solo-only { display: inline-flex; }
+html[data-solo] .top .brand { display: flex; }
+html[data-solo] .side, html[data-solo] #navToggle, html[data-solo] #sidebarCollapse, html[data-solo] .context-label,
+html[data-solo] #inspector, html[data-solo] #commandOpen, html[data-solo] #navBackdrop, html[data-solo] #dock,
+html[data-solo] [data-act="customize"] { display: none !important; }
+@media (min-width: 861px) {
+  html[data-solo] .shell { grid-template-columns: minmax(0, 1fr); }
+  html[data-solo] .top, html[data-solo] main { grid-column: 1; }
+}
 #dock a { white-space: nowrap; flex: 1 0 92px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; border-radius: var(--r); color: var(--text-2); font-size: var(--text-sm); font-weight: 550; text-decoration: none; border: 1px solid transparent; }
 #dock a svg.i { width: 24px; height: 24px; }
 #dock a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -1223,6 +1234,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
   <header class="top">
     <button class="btn ghost icon" id="navToggle" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><svg class="i"><use href="#i-menu"/></svg></button>
     <div class="brand"><img src="/favicon.svg" alt="">Homedroid</div>
+    <a href="/" class="btn ghost icon solo-only" data-dl="openDashboard" title="Open dashboard" aria-label="Open dashboard"><svg class="i"><use href="#i-overview"/></svg></a>
     <button class="btn ghost icon" id="sidebarCollapse" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar"><svg class="i"><use href="#i-menu"/></svg></button>
     <span class="context-label">Workspace <b>/</b></span>
     <label class="nodesel hidden" data-nodewrap><select data-nodesel aria-label="Phone to manage"></select></label>
@@ -1231,6 +1243,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
     <button class="btn command-trigger" id="commandOpen" aria-label="Jump to a page or action" aria-haspopup="dialog"><svg class="i"><use href="#i-terminal"/></svg><span>Jump to…</span><kbd>⌘ K / Ctrl K</kbd></button>
     <button class="btn ghost icon" data-act="customize" title="Customize the dashboard" aria-label="Customize the dashboard"><svg class="i"><use href="#i-sliders"/></svg></button>
     <a href="#settings" class="btn ghost icon hidden" data-update-pill title="Update available" aria-label="Update available" style="color:var(--accent)"><svg class="i"><use href="#i-sparkle"/></svg><span class="sr"></span></a>
+    <div class="row solo-only"><button class="btn ghost sm" data-act="theme" data-dl="colourMode" title="Colour mode: system, light or dark"><svg class="i"><use href="#i-auto" data-themeicon/></svg><span data-themelabel>Auto</span></button><button class="btn ghost sm" data-act="logout"><svg class="i"><use href="#i-logout"/></svg><span data-dl-text="logout">Log out</span></button></div>
   </header>
 
   <aside id="inspector" aria-label="Live inspector">
@@ -2246,14 +2259,44 @@ setSidebar(false, false);
 
 // ---- Routing and polling ---------------------------------------------------------------
 // The tab (and the open folder) live in the URL hash, so reloads and the back button work.
+// A tab path ("/ai", "/files") shows just that menu, so one page can be bookmarked on its own.
+// The list mirrors DirectLinksCore.kt and leaves out "mcp", whose path belongs to MCP clients.
 // Only the visible tab polls, never while the page is hidden, faster only while a job runs.
+const SOLO_TABS = [...new Set($$('.nav a[data-tab]').map(a => a.dataset.tab))].filter(id => id !== 'mcp');
+/** The menu a path opens, or null for every other address. One trailing slash is allowed. */
+function tabForPath(pathname) {
+  try { pathname = decodeURIComponent(pathname); } catch (e) { /* keep the raw path */ }
+  const id = pathname.replace(/\/$/, '').slice(1);
+  return SOLO_TABS.includes(id) ? id : null;
+}
+const directLinkCopy = {
+  en: {openDashboard: 'Open dashboard', openNewTab: 'Open in new tab', copyLink: 'Copy direct link', copied: 'Direct link copied', logout: 'Log out', colourMode: 'Colour mode: system, light or dark'},
+  'pt-BR': {openDashboard: 'Abrir o painel', openNewTab: 'Abrir em nova guia', copyLink: 'Copiar link direto', copied: 'Link direto copiado', logout: 'Sair', colourMode: 'Modo de cor: sistema, claro ou escuro'},
+  ar: {openDashboard: 'فتح لوحة التحكم', openNewTab: 'فتح في علامة تبويب جديدة', copyLink: 'نسخ الرابط المباشر', copied: 'تم نسخ الرابط المباشر', logout: 'تسجيل الخروج', colourMode: 'وضع الألوان: تلقائي أو فاتح أو داكن'},
+};
+const directLinkText = () => directLinkCopy[moduleConnectionLocale()] || directLinkCopy.en;
+$$('[data-dl]').forEach(el => { const text = directLinkText()[el.dataset.dl]; el.title = text; if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', text); });
+$$('[data-dl-text]').forEach(el => { el.textContent = directLinkText()[el.dataset.dlText]; });
+let soloTab = tabForPath(location.pathname);
+if (soloTab) document.documentElement.dataset.solo = soloTab;
+// If the pinned menu is switched off (Wake on LAN, IPCam, Network), fall back to the whole dashboard.
+function leaveSoloIfHidden() {
+  const link = soloTab && $$('.nav a[data-tab]').find(a => a.dataset.tab === soloTab);
+  if (!link?.classList.contains('hidden')) return;
+  soloTab = null;
+  delete document.documentElement.dataset.solo;
+}
 const POLL = {overview: 5000, modules: 5000, deploys: 6000, files: 0, ssh: 10000, camera: 3000, settings: 0, cluster: 4000, cameras: 5000, ai: 4000, wol: 5000};
 const pageLoaders = {};
 function registerPage(id, loader, interval = 0) { pageLoaders[id] = loader; POLL[id] = interval; }
-let tab = 'overview', authed = false, pollTimer = 0, seq = 0, busyJob = false;
+let tab = 'overview', authed = false, pollTimer = 0, seq = 0, busyJob = false, routed = false;
 function route() {
   setSidebar(false);
-  const [t, ...rest] = location.hash.slice(1).split('/').map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
+  // The first route runs before the module switches are known, so only later ones may drop the pinned menu.
+  if (routed) leaveSoloIfHidden();
+  routed = true;
+  const [hash, ...rest] = location.hash.slice(1).split('/').map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
+  const t = soloTab || hash;
   if (tab === 'camera' && t !== 'camera') { stopListening(); closeLive(); }
   if (tab === 'cameras' && t !== 'cameras') stopWall();
   tab = t in POLL ? t : 'overview';
@@ -2267,6 +2310,18 @@ function route() {
   refresh();
 }
 addEventListener('hashchange', route);
+// Long-press (Android) or right-click a menu item to bookmark that page on its own.
+// iOS long-press never fires contextmenu; the paths stay copyable from the address bar.
+document.addEventListener('contextmenu', e => {
+  const link = e.target.closest?.('.nav a[data-tab]');
+  if (!link || !SOLO_TABS.includes(link.dataset.tab)) return;
+  e.preventDefault();
+  const url = location.origin + '/' + link.dataset.tab;
+  openMenu(link, [
+    {icon: 'external', label: directLinkText().openNewTab, run: () => window.open(url, '_blank', 'noopener,noreferrer')},
+    {icon: 'copy', label: directLinkText().copyLink, run: () => copyText(url, directLinkText().copied)},
+  ]);
+});
 
 async function refresh() {
   clearTimeout(pollTimer);
