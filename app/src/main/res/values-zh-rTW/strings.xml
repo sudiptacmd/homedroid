@@ -57,6 +57,9 @@
     <!-- Overview (landing screen). -->
     <string name="home_warm_title">手機溫度偏高</string>
     <string name="home_warm_body">請讓手機保持通風並遠離陽光直射；在降溫前暫停轉碼等高負載工作。</string>
+    <string name="home_doze_title">其他裝置可能會斷線</string>
+    <string name="home_doze_body">電池最佳化會在螢幕關閉時暫停網路。請允許背景活動，讓 Jellyfin 和其他服務持續回應。</string>
+    <string name="home_doze_action">允許</string>
     <string name="home_vitals">裝置狀態</string>
     <string name="home_battery">電池</string>
     <string name="home_temperature">溫度</string>

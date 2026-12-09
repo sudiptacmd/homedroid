@@ -57,6 +57,9 @@
     <!-- Overview (landing screen). -->
     <string name="home_warm_title">هاتفك دافئ</string>
     <string name="home_warm_body">أبقِه في مكان جيد التهوية وبعيدًا عن الشمس، وأوقف المهام الثقيلة مثل تحويل ترميز الفيديو حتى يبرد.</string>
+    <string name="home_doze_title">قد تفقد الأجهزة الأخرى الاتصال</string>
+    <string name="home_doze_body">يوقف تحسين البطارية الشبكة والشاشة مطفأة. اسمح بالنشاط في الخلفية كي تستمر Jellyfin وبقية خدماتك في الاستجابة.</string>
+    <string name="home_doze_action">اسمح</string>
     <string name="home_vitals">حالة الهاتف</string>
     <string name="home_battery">البطارية</string>
     <string name="home_temperature">الحرارة</string>

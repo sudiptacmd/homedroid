@@ -18,7 +18,7 @@
 <meta property="og:image" content="https://homedroid.seltiv.com/img/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Homedroid 1.0.0: an old Android phone running a home server and web dashboard">
+<meta property="og:image:alt" content="Homedroid 1.1.0: an old Android phone running a home server and web dashboard">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Android home server FAQ: requirements, root and privacy | Homedroid">
 <meta name="twitter:description" content="Homedroid Android home server FAQ: Android 8+ requirements, no-root setup, Jellyfin, remote access, battery care, webcam support, MacroPads and privacy.">
@@ -136,6 +136,14 @@
     },
     {
       "@type": "Question",
+      "name": "Can I use ZeroTier instead of Tailscale?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (--tun=userspace-networking): no root, no VPN slot, no TUN device. ZeroTier's service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone's VPN slot through VpnService, which Homedroid does not do. Alpine also stopped packaging zerotier-one after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "How does an old phone compare with a Raspberry Pi?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -241,7 +249,7 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
 <a href="/">Homedroid</a>
 <span>/</span>Android home server FAQ: requirements, root and privacy</nav>
-<span class="eyebrow">HOMEDROID / 1.0.0</span>
+<span class="eyebrow">HOMEDROID / 1.1.0</span>
 <h1>Homedroid Android home server FAQ.</h1>
 <p class="lead">Homedroid runs a home server on Android 8 or newer without root. This FAQ covers phone requirements, remote access, battery care, Jellyfin, webcam support, MacroPads and privacy.</p>
 <h2>Android home server requirements and answers</h2>
@@ -276,6 +284,10 @@
 <details>
 <summary>How do I access the server away from home?</summary>
 <p>Use Tailscale for private access from your own devices, or Cloudflare Tunnel to publish a service at an HTTPS hostname. Both work behind CGNAT without router port forwarding. The direct LAN dashboard uses plain HTTP, so use it only on a trusted network.</p>
+</details>
+<details>
+<summary>Can I use ZeroTier instead of Tailscale?</summary>
+<p>Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (<code>--tun=userspace-networking</code>): no root, no VPN slot, no TUN device. ZeroTier’s service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone’s VPN slot through <code>VpnService</code>, which Homedroid does not do. Alpine also stopped packaging <code>zerotier-one</code> after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service.</p>
 </details>
 <details>
 <summary>How does an old phone compare with a Raspberry Pi?</summary>
@@ -416,7 +428,7 @@
 <nav aria-label="Footer">
 <a href="/guides/">Guides</a>
 <a href="https://github.com/sudiptacmd/homedroid">Source on GitHub</a>
-<a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.0.0">1.0.0 release notes</a>
+<a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.1.0">1.1.0 release notes</a>
 <a href="https://github.com/sudiptacmd/homedroid/blob/main/LICENSE">GPL-3.0 license</a>
 <a href="https://github.com/sudiptacmd/homedroid/blob/main/THIRD_PARTY.md">Third-party credits</a>
 <a href="/dock/">Dock mode</a>
@@ -425,7 +437,7 @@
 <a href="/compare/">Phone vs Raspberry Pi</a>
 <a href="/llms.txt">llms.txt</a>
 </nav>
-<p class="fine">Last updated <time datetime="2026-12-07">7 December 2026</time> · 1.0.0 · Phone captures from an emulator; dashboard captures use demo data.</p>
+<p class="fine">Last updated <time datetime="2026-12-08">8 December 2026</time> · 1.1.0 · Phone captures from an emulator; dashboard captures use demo data.</p>
 </footer>
 </body>
 </html>

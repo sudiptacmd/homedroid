@@ -15,7 +15,7 @@
 <meta property="og:image" content="https://homedroid.seltiv.com/img/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Homedroid 1.0.0: an old Android phone running a home server and web dashboard">
+<meta property="og:image:alt" content="Homedroid 1.1.0: an old Android phone running a home server and web dashboard">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="How to access your Android home server remotely | Homedroid">
 <meta name="twitter:description" content="Access your Android home server remotely with Tailscale or Cloudflare Tunnel. Follow the setup video and steps for private access or a public HTTPS hostname.">
@@ -140,7 +140,7 @@
 <p>These are the estimates shown by Homedroid, from its module resource data. Memory is resident process memory; CPU describes use while busy. Actual use depends on the phone and workload.</p>
 <div class="table-scroll"><table class="needs"><caption>Typical running resources, not download or disk sizes</caption><thead><tr><th scope="col">Module</th><th scope="col">Memory</th><th scope="col">CPU</th><th scope="col">What affects it</th></tr></thead><tbody><tr><th scope="row">Tailscale</th><td>40–80 MB</td><td><span class="cpu medium">medium</span></td><td>Encrypts traffic in software, so large transfers keep a core busy.</td></tr><tr><th scope="row">Cloudflare Tunnel</th><td>30–60 MB</td><td><span class="cpu low">low</span></td><td>Grows with the traffic it carries.</td></tr></tbody></table></div>
 <h2>Good to know and troubleshooting</h2>
-<ul><li>Use Tailscale for private admin tools. A Cloudflare hostname is public unless you add access restrictions.</li><li>Keep tunnel tokens and auth keys private. If the Tailscale phone is waiting for approval, check the admin console before changing Homedroid settings.</li><li>For private HTTPS, Tailscale settings offer Tailnet only (Tailscale Serve). Enable MagicDNS and HTTPS certificates in Tailscale first. Public internet (Tailscale Funnel) makes the address public.</li></ul>
+<ul><li>Use Tailscale for private admin tools. A Cloudflare hostname is public unless you add access restrictions.</li><li>Keep tunnel tokens and auth keys private. If the Tailscale phone is waiting for approval, check the admin console before changing Homedroid settings.</li><li>For private HTTPS, Tailscale settings offer Tailnet only (Tailscale Serve). Enable MagicDNS and HTTPS certificates in Tailscale first. Public internet (Tailscale Funnel) makes the address public.</li><li>ZeroTier is not an option on an unrooted phone. Tailscale works here because its daemon runs in userspace; ZeroTier’s service presents a network as a TUN/TAP interface, and Android hands a TUN device only to an app that takes the phone’s VPN slot through <code>VpnService</code>, which Homedroid does not do. Alpine also stopped packaging <code>zerotier-one</code> after 3.17. Use Tailscale for private access, or Cloudflare Tunnel for a public address.</li></ul>
 <aside class="article-cta"><h2>Related guides</h2><ul><li><a href="/guides/domains/">Use your own domain</a></li>
 <li><a href="/guides/adguard/">Block ads on every device with AdGuard Home</a></li>
 <li><a href="/guides/deploy/">Deploy a website or app from GitHub</a></li></ul><a href="/guides/">All video guides</a></aside>
@@ -155,7 +155,7 @@
 <nav aria-label="Footer">
 <a href="/guides/">Guides</a>
 <a href="https://github.com/sudiptacmd/homedroid">Source on GitHub</a>
-<a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.0.0">1.0.0 release notes</a>
+<a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.1.0">1.1.0 release notes</a>
 <a href="https://github.com/sudiptacmd/homedroid/blob/main/LICENSE">GPL-3.0 license</a>
 <a href="https://github.com/sudiptacmd/homedroid/blob/main/THIRD_PARTY.md">Third-party credits</a>
 <a href="/dock/">Dock mode</a>
@@ -164,7 +164,7 @@
 <a href="/compare/">Phone vs Raspberry Pi</a>
 <a href="/llms.txt">llms.txt</a>
 </nav>
-<p class="fine">Last updated <time datetime="2026-12-07">7 December 2026</time> · 1.0.0 · Phone captures from an emulator; dashboard captures use demo data.</p>
+<p class="fine">Last updated <time datetime="2026-12-08">8 December 2026</time> · 1.1.0 · Phone captures from an emulator; dashboard captures use demo data.</p>
 </footer>
 </body>
 </html>

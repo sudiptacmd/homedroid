@@ -590,6 +590,21 @@ test('Audiobookshelf protects first-run setup until login is created via setup-l
   assert.deepEqual(cleared.loginSetup, {pending: true, localOnly: true});
 });
 
+test('mock marks aria2 as not openable before and after install', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'aria2');
+  assert.ok(before);
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 6800);
+  assert.equal(before.openable, false);
+  assert.equal((await f.request('modules/aria2/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const after = (await f.request('modules')).data.apps.find(a => a.id === 'aria2');
+  assert.equal(after.installed, true);
+  assert.equal(after.openable, false);
+  assert.ok(['starting', 'running'].includes(after.state));
+});
+
 test('the Cloudflare solver module can be turned on and off like the other built-in modules', async t => {
   const f = await fixture(t);
   const find = async () => (await f.request('modules')).data.core.find(m => m.id === 'solver');
