@@ -3114,6 +3114,9 @@ const GUIDES = {
       <li><b>Funnel</b> makes that address public. The tailnet policy must allow Funnel; if it doesn't, the card shows the link to turn it on.</li>
       <li><b>Exit node</b> and <b>subnet routes</b> need approving under the phone's <b>Edit route settings</b> in Machines.</li>
       <li><b>Local proxy</b> lets programs on the phone (in Alpine, for example) reach your other devices through <span class="mono">127.0.0.1:1055</span>.</li></ul>`},
+    {title: 'Why not ZeroTier?', html: () => `
+      <p>Homedroid can run Tailscale because tailscaled has a userspace mode (<span class="mono">--tun=userspace-networking</span>): no root, no VPN slot, no TUN device. ZeroTier has no such mode. Its service presents a network to the system as a TUN/TAP interface, and its own manual says it must run as root unless it isn't going to join networks. Android hands a TUN device only to an app that takes the phone's VPN slot through <span class="mono">VpnService</span>, which Homedroid doesn't do, so a ZeroTier module here couldn't carry traffic. Alpine also stopped packaging <span class="mono">zerotier-one</span> after 3.17, and Homedroid runs Alpine 3.24.</p>
+      <p class="hint">For a public address instead of private access, use a Cloudflare Tunnel.</p>`},
   ]},
   adguard: {title: 'Block ads with AdGuard Home', steps: [
     {title: 'How it works', html: () => `
