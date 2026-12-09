@@ -618,7 +618,8 @@ every dashboard. General app failover is not automatic.
   thermal status, plus CPU temperature where the phone exposes it.
 - Battery savers can stop servers. Follow setup guidance, watch heat under load, and use a
   healthy battery. Homedroid cannot add charge limiting without root.
-- Local HTTP is unencrypted. Use Tailscale or Cloudflare Tunnel for remote access.
+- The dashboard's local HTTP address is unencrypted. See [Dashboard HTTPS](#dashboard-https)
+  for encrypted remote access.
 - Remote access works because it stays in userspace. Tailscale runs with
   `--tun=userspace-networking`, so it needs no root, no VPN slot and no TUN device. ZeroTier
   cannot do the same: its service presents a network to the host as a TUN/TAP interface, and its
@@ -631,6 +632,19 @@ every dashboard. General app failover is not automatic.
 A phone is useful for files, media and small services. A Raspberry Pi is a better fit for
 GPIO, USB radios and an unrestricted Linux system.
 [Old phone vs Raspberry Pi](https://homedroid.seltiv.com/compare/).
+
+### Dashboard HTTPS
+
+The dashboard on port `8800` uses HTTP on the LAN. If you access Homedroid remotely,
+use one of its HTTPS options and keep the raw dashboard port off the public internet.
+
+- **Private access:** Enable MagicDNS and HTTPS Certificates in Tailscale. In the
+  Homedroid dashboard, open the Tailscale module's **Settings** and select
+  **Tailnet only** for the dashboard. Open the HTTPS address shown there from a
+  device on your tailnet.
+- **Access through your own hostname:** Use the **Cloudflare Tunnel** module's
+  setup guide in the dashboard. Configure a Cloudflare Access policy before
+  using the hostname for private services such as the camera.
 
 ## How it works
 
