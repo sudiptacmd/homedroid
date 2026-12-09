@@ -72,6 +72,13 @@ A multi-process app can run container images (see `immich` in `apps.json`). Use 
 `services` and `arches`; `binds` take `@data/<dir>` (kept in the app's data folder) or
 `@storage` (the user's chosen location), and env values may use `{{secret}}`.
 
+Catalog apps are isolated by default under `Supervisor.reconcile`: installing, uninstalling,
+enabling, disabling, updating, or clearing an app only cycles that app's process(es) without
+restarting unrelated modules or core services. Keep `run`, `env`, `binds`, and persisted secrets
+(`{{secret}}`) deterministic so unrelated reconciles never restart the app. Multi-service apps
+(`services`), apps sharing `storageShared`, and `apk` apps during `Update all` are grouped
+automatically — no extra supervisor registration is needed.
+
 Things that don't work in an Android app sandbox, and how the catalog works around them:
 
 - **No hard links.** proot fakes them, but tools that rely on them should be told not to

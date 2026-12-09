@@ -135,6 +135,10 @@ When changing `apps.json`, `media-stack.sh`, or module endpoints:
    assumptions such as root privileges, Linux capabilities, mounts and low ports. Reuse the
    catalog's services, env and binds. Keep durable configuration and databases in `@data` and
    use `@storage` for a library that users can move to another volume.
+   - New catalog modules are isolated by default under `Supervisor.reconcile`: no wiring in
+     `Supervisor.kt` or `ServerService.kt` is needed, and there is no manual restart-group field
+     in `apps.json`. Grouping happens automatically only for real shared dependencies (`services`,
+     `storageShared`, and `update.kind == "apk"` during `Update all`).
    - Keep `Spec` inputs (command, env, binds, persisted secrets) deterministic so unrelated
      reconciles never restart the module.
    - Multi-service modules (`services` array) start/stop together via `app.serviceNames`; apps
