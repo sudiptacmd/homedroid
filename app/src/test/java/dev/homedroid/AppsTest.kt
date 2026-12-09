@@ -175,6 +175,8 @@ class AppsTest {
         assertEquals(listOf("@data/fireshare" to "/data", "@storage" to "/videos",
             "@data/fireshare-images" to "/images", "@data/fireshare-processed" to "/processed"), fireshareApi.binds)
         assertTrue(fireshareApi.run!!.joinToString(" ").contains("flask db upgrade"))
+        assertTrue("gunicorn's heartbeat file cannot live in Android's /dev/shm",
+            fireshareApi.run!!.joinToString(" ").contains("--worker-tmp-dir /tmp"))
         val fireshareWeb = fireshare.services.single { it.name == "web" }
         assertEquals(fireshare.port.toString(), fireshareWeb.env["FIRESHARE_PORT"])
     }
