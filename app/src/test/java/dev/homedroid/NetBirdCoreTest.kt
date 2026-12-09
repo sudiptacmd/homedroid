@@ -37,4 +37,11 @@ class NetBirdCoreTest {
             NetBirdCore.command("/lib/libnetbirdd.so", "/d", "/d/s", "phone", "https://nb.example.com", proxy = true),
         )
     }
+
+    @Test fun portsAreSortedDedupedAndValid() {
+        val cmd = NetBirdCore.command("/x", "/d", "/d/s", "h", "", proxy = false, ports = listOf(8800, 8022, 8800, 0, 70000, 8096))
+        assertEquals("--ports=8022,8096,8800", cmd.last())
+        // No ports means no flag, and netbirdd then opens nothing.
+        assertEquals(false, NetBirdCore.command("/x", "/d", "/d/s", "h", "", proxy = false).any { it.startsWith("--ports") })
+    }
 }

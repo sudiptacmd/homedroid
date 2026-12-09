@@ -3776,7 +3776,7 @@ function netbirdDialog(turnOn) {
   form.innerHTML = `
     <div class="dlg-head"><h3 id="modalTitle">${turnOn ? 'Turn on NetBird' : 'NetBird settings'}</h3></div>
     <div class="dlg-body">
-      <div class="hint">Every module is reachable at the phone's NetBird address on its own port. Your NetBird access policies decide which peers may connect.</div>
+      <div class="hint">Peers reach the dashboard, SSH and your installed web apps at the phone's NetBird address, each on its own port. Every other port stays closed. Your NetBird access policies decide which peers may connect.</div>
       <label class="field">Device name<input name="hostname" required maxlength="63" spellcheck="false" autocomplete="off">
         <span class="hint" style="font-weight:400">How the phone shows up among your NetBird peers.</span></label>
       <label class="field">Setup key<input name="setupKey" type="password" autocomplete="off" spellcheck="false" ${n.hasSetupKey ? '' : 'required'} placeholder="${n.hasSetupKey ? 'Saved; leave empty to keep it' : 'From Setup Keys in the NetBird dashboard'}"></label>
