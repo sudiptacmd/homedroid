@@ -395,9 +395,13 @@ class ServerService : Service() {
                 !cfg.isDisabled(it.id) && AppUpdates.statusFor(this, apps, alpine, it)?.eligible == true
             }
             if (outdated.isEmpty()) return
-            val idle = outdated.filter(::isModuleIdle)
+            val probes = outdated.associateWith(::probeIdle)
+            val idle = probes.filterValues { it == AutoUpdatesCore.Probe.IDLE }.keys.toList()
             if (idle.isEmpty()) {
-                Jobs.line("Auto-update: ${outdated.size} module update(s) waiting until nothing is using them")
+                val busy = probes.count { it.value == AutoUpdatesCore.Probe.BUSY }
+                val unchecked = probes.size - busy
+                Jobs.line("Auto-update: ${outdated.size} update(s) waiting · $busy in use" +
+                    (if (unchecked > 0) ", $unchecked couldn't be checked" else ""))
                 return
             }
             // Queued behind any running job; the schedule records this check, so it runs once.
@@ -410,13 +414,13 @@ class ServerService : Service() {
     }
 
     /** Probes [app] on the job queue, so the probe never runs beside another proot command. */
-    private fun isModuleIdle(app: AppDef): Boolean {
+    private fun probeIdle(app: AppDef): AutoUpdatesCore.Probe {
         val alpine = Alpine(this, Paths(this))
-        val answer = submit { AutoUpdate.isIdle(alpine, app) } ?: return false
+        val answer = submit { AutoUpdate.probe(alpine, app) } ?: return AutoUpdatesCore.Probe.UNKNOWN
         return try {
             answer.get(2, TimeUnit.MINUTES)
         } catch (e: Exception) {
-            false
+            AutoUpdatesCore.Probe.UNKNOWN
         }
     }
 

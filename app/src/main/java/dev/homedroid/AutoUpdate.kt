@@ -15,22 +15,23 @@ import java.io.IOException
  */
 object AutoUpdate {
     /**
-     * Whether nothing is connected to [app]'s port right now. Only a positive "no clients" answer
-     * allows an unattended update: a phone that cannot tell leaves the module alone.
+     * Asks the phone, inside Alpine, whether anything is connected to [app]'s port right now.
+     * Only a positive "nobody is connected" answer allows an unattended update: a module whose
+     * state cannot be read is left alone.
      */
-    fun isIdle(alpine: Alpine, app: AppDef): Boolean {
+    fun probe(alpine: Alpine, app: AppDef): AutoUpdatesCore.Probe {
         val spec = app.idle
-        if (spec != null && !spec.supported) return false
+        if (spec != null && !spec.supported) return AutoUpdatesCore.Probe.UNKNOWN
         val port = AutoUpdatesCore.probePort(spec, app.port)
-        if (port !in 1..65535) return false
+        if (port !in 1..65535) return AutoUpdatesCore.Probe.UNKNOWN
         val output = StringBuilder()
         val rc = try {
             alpine.run(AutoUpdatesCore.idleProbeScript(), log = { line -> output.append(line).append('\n') })
         } catch (_: Exception) {
-            return false
+            return AutoUpdatesCore.Probe.UNKNOWN
         }
-        if (rc != 0) return false
-        return AutoUpdatesCore.parseProbe(output.toString(), port) == AutoUpdatesCore.Probe.IDLE
+        if (rc != 0) return AutoUpdatesCore.Probe.UNKNOWN
+        return AutoUpdatesCore.parseProbe(output.toString(), port)
     }
 
     /** The folder [app]'s snapshots live in. */
