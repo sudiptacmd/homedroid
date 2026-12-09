@@ -3,6 +3,10 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## Unreleased
+
+- Tailscale: per-app Serve and Funnel routes now persist across restarts and updates. Routes added by hand with `tailscale serve` are replaced on each apply, so set them in the Tailscale settings instead.
+
 ## 1.1.0
 
 - Add the n8n workflow automation and Audiobookshelf modules, both with no exposed first-run page.

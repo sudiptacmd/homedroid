@@ -2906,7 +2906,7 @@ async function toggleMod(b) {
   let body = {};
   if (on && x.id === 'tailscale') {
     body = await tailscaleDialog(true);
-    if (!body) return;
+    if (!body || !await confirmPublicRoutes(body)) return;
   }
   if (on && x.id === 'tunnel') {
     const r = await ask({
@@ -2982,26 +2982,37 @@ const TS_STATE = {Running: 'Connected', NeedsLogin: 'Needs login', NeedsMachineA
 const tailscaleServeCopy = {
   en: {
     appRoutes: 'App HTTPS addresses',
-    appRoutesHint: 'Tailnet keeps an app private on your tailnet at https://<host>:<port>; Public publishes it on the internet with Funnel on port 8443 or 10000. Homedroid restores these routes after every restart and update.',
+    appRoutesHint: 'Tailnet keeps an app private on your tailnet at https://<host>:<port>; Public publishes it on the internet with Funnel on port 8443 or 10000. Homedroid restores these routes after every restart and update. Public makes the app reachable by anyone on the internet. Only choose it for apps with their own login.',
+    confirmPublicTitle: 'Publish to the internet?', confirmPublicText: 'Anyone on the internet will be able to reach: %1. Only continue if each app has its own login.', confirmPublic: 'Make public', cancel: 'Cancel',
     optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)',
     publicChip: 'Public', tailnetChip: 'Tailnet',
     conflict: 'Two routes share one address: %1. Give each app its own address.',
   },
   'pt-BR': {
     appRoutes: 'Endereços HTTPS dos apps',
-    appRoutesHint: 'Tailnet mantém o app privado na sua tailnet em https://<host>:<porta>; Público publica o app na internet pelo Funnel, na porta 8443 ou 10000. O Homedroid restaura essas rotas após cada reinício e atualização.',
+    appRoutesHint: 'Tailnet mantém o app privado na sua tailnet em https://<host>:<porta>; Público publica o app na internet pelo Funnel, na porta 8443 ou 10000. O Homedroid restaura essas rotas após cada reinício e atualização. Público deixa o app acessível a qualquer pessoa na internet. Escolha essa opção apenas para apps com login próprio.',
+    confirmPublicTitle: 'Publicar na internet?', confirmPublicText: 'Qualquer pessoa na internet poderá acessar: %1. Continue apenas se cada app tiver login próprio.', confirmPublic: 'Tornar público', cancel: 'Cancelar',
     optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)',
     publicChip: 'Público', tailnetChip: 'Tailnet',
     conflict: 'Duas rotas usam o mesmo endereço: %1. Dê a cada app um endereço próprio.',
   },
   ar: {
     appRoutes: 'عناوين HTTPS للتطبيقات',
-    appRoutesHint: 'يُبقي Tailnet التطبيق خاصًا داخل شبكتك على https://<host>:<port>؛ و«عام» ينشر التطبيق على الإنترنت عبر Funnel على المنفذ 8443 أو 10000. يعيد Homedroid إنشاء هذه المسارات بعد كل إعادة تشغيل أو تحديث.',
+    appRoutesHint: 'يُبقي Tailnet التطبيق خاصًا داخل شبكتك على https://<host>:<port>؛ و«عام» ينشر التطبيق على الإنترنت عبر Funnel على المنفذ 8443 أو 10000. يعيد Homedroid إنشاء هذه المسارات بعد كل إعادة تشغيل أو تحديث. «عام» يجعل التطبيق متاحًا لأي شخص على الإنترنت. اختره فقط للتطبيقات التي لها تسجيل دخول خاص بها.',
+    confirmPublicTitle: 'النشر على الإنترنت؟', confirmPublicText: 'سيتمكن أي شخص على الإنترنت من الوصول إلى: %1. تابع فقط إذا كان لكل تطبيق تسجيل دخول خاص به.', confirmPublic: 'جعله عامًا', cancel: 'إلغاء',
     optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)',
     publicChip: 'عام', tailnetChip: 'Tailnet',
     conflict: 'مساران يستخدمان العنوان نفسه: %1. امنح كل تطبيق عنوانًا خاصًا به.',
   },
 };
+/** Asks before any app is newly published on the internet; true when nothing is, or the user agrees. */
+async function confirmPublicRoutes(body) {
+  const before = findMod('tailscale')?.tailscale?.appRoutes || {};
+  const added = Object.entries(body.appRoutes || {}).filter(([id, mode]) => mode === 'funnel' && before[id] !== 'funnel').map(([id]) => findMod(id)?.name || id);
+  if (!added.length) return true;
+  const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
+  return !!await ask({title: copy.confirmPublicTitle, text: copy.confirmPublicText.replace('%1', added.join(', ')), confirm: copy.confirmPublic, cancel: copy.cancel, danger: true, locale});
+}
 function tailscaleInfo(t) {
   const st = t?.status || {}, parts = [];
   const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
@@ -3085,7 +3096,7 @@ function tailscaleDialog(turnOn) {
 }
 async function tsSettings() {
   const body = await tailscaleDialog(false);
-  if (body) run(api('tailscale', {method: 'POST', body}), 'Applying Tailscale settings');
+  if (body && await confirmPublicRoutes(body)) run(api('tailscale', {method: 'POST', body}), 'Applying Tailscale settings');
 }
 
 // ---- Setup guides ----------------------------------------------------------------------

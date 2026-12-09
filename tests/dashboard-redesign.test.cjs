@@ -632,3 +632,33 @@ test('the app route copy is translated for every dashboard locale', () => {
     }
   }
 });
+
+test('turning an app Public asks first, in the dashboard language, and the hint warns about it', async () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const asked = [];
+  let language = 'en';
+  const tailscale = {appRoutes: {jellyfin: 'funnel', filex: 'tailnet'}};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''), icon: name => `<i-${name}/>`,
+    moduleConnectionLocale: () => language,
+    findMod: id => id === 'tailscale' ? {id, tailscale} : {id, name: {filex: 'Filex', immich: 'Immich'}[id]},
+    ask: async options => { asked.push(options); return {}; },
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.confirm = confirmPublicRoutes; this.copy = tailscaleServeCopy;', ctx);
+  for (const locale of ['en', 'pt-BR', 'ar']) assert.match(ctx.copy[locale].appRoutesHint, locale === 'en' ? /anyone on the internet/ : /\S/, locale);
+  assert.match(ctx.copy.en.appRoutesHint, /Only choose it for apps with their own login/);
+  // Already Public (jellyfin), switched off, or only Tailnet: no prompt.
+  assert.equal(await ctx.confirm({appRoutes: {jellyfin: 'funnel', filex: 'tailnet', immich: 'off'}}), true);
+  assert.equal(asked.length, 0);
+  assert.equal(await ctx.confirm({appRoutes: {jellyfin: 'funnel', filex: 'funnel', immich: 'funnel'}}), true);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0].text, /Filex, Immich/);
+  assert.equal(asked[0].danger, true);
+  language = 'pt-BR';
+  await ctx.confirm({appRoutes: {filex: 'funnel'}});
+  assert.equal(asked[1].confirm, 'Tornar público');
+  assert.equal(asked[1].locale, 'pt-BR');
+  vm.runInContext('ask = async () => null', ctx);
+  assert.equal(await ctx.confirm({appRoutes: {filex: 'funnel'}}), false, 'cancelling must stop the save');
+});

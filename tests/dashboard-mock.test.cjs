@@ -478,4 +478,9 @@ test('Tailscale app routes are saved per phone, validated, and dropped when an a
   const modules = await f.waitFor('modules', d => d.apps.every(a => a.id !== 'qbittorrent' || !a.installed));
   assert.ok(modules.apps.some(a => a.id === 'qbittorrent' && !a.installed));
   assert.deepEqual((await f.request('tailscale')).data.appRoutes, {jellyfin: 'funnel'});
+
+  // An app that is not installed cannot be pre-saved as public (or tailnet).
+  const uninstalled = await f.request('tailscale', 'POST', {appRoutes: {immich: 'funnel', qbittorrent: 'funnel', jellyfin: 'tailnet'}});
+  assert.equal(uninstalled.status, 200);
+  assert.deepEqual((await f.request('tailscale')).data.appRoutes, {jellyfin: 'tailnet'});
 });

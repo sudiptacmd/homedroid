@@ -42,7 +42,9 @@ object TailscaleServeCore {
             val mode = entry.optString("mode")
             val port = entry.optInt("port", 0)
             val listen = if (entry.has("listen")) entry.optInt("listen") else port
-            if ((mode == "tailnet" || mode == "funnel") && port in 1..65535 && listen in 1..65535) routes += Route(app, mode, port, listen)
+            // A Funnel route can only listen on a public Funnel port; anything else is dropped.
+            val listenOk = if (mode == "funnel") listen in FUNNEL_PORTS else listen in 1..65535
+            if ((mode == "tailnet" || mode == "funnel") && port in 1..65535 && listenOk) routes += Route(app, mode, port, listen)
         }
         return routes.sortedBy { it.app }
     }
@@ -92,7 +94,8 @@ object TailscaleServeCore {
     /**
      * Builds the saved-route list from a dashboard [bodyAppRoutes] map of {appId: mode}.
      *
-     * [catalogPorts] resolves each app's local port; unknown app ids and "off" are dropped. A
+     * [catalogPorts] resolves each *installed* app's local port; apps missing from it (unknown or
+     * not installed) and "off" are dropped. A
      * Funnel route keeps the listen port it already had when [current] saved the same app as
      * Funnel, and otherwise takes the first free public port. Returns the routes, or an error
      * message when no public port is left, as `routes to error`.

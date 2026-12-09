@@ -184,4 +184,33 @@ class TailscaleServeCoreTest {
         assertEquals(emptyList<TailscaleServeCore.Route>(), routes)
         assertEquals("Only two public app routes fit (ports 8443 and 10000)", error)
     }
+
+    @Test
+    fun funnelRoutesOnlyListenOnPublicFunnelPorts() {
+        val json = """{"ok":{"mode":"funnel","port":8080,"listen":10000},
+            "wrong":{"mode":"funnel","port":8081,"listen":9999},
+            "dashboard":{"mode":"funnel","port":8082,"listen":443},
+            "bare":{"mode":"funnel","port":8443},
+            "tail":{"mode":"tailnet","port":8083,"listen":9999}}"""
+        assertEquals(
+            listOf(
+                TailscaleServeCore.Route("bare", "funnel", 8443, 8443),
+                TailscaleServeCore.Route("ok", "funnel", 8080, 10000),
+                TailscaleServeCore.Route("tail", "tailnet", 8083, 9999),
+            ),
+            TailscaleServeCore.parseRoutes(json),
+        )
+    }
+
+    @Test
+    fun appsMissingFromTheInstalledPortMapAreNotSaved() {
+        // Dashboard passes only installed apps' ports, so an uninstalled app cannot be pre-saved as public.
+        val (routes, error) = TailscaleServeCore.validateAppRoutes(
+            org.json.JSONObject().put("filex", "funnel").put("immich", "funnel"),
+            mapOf("filex" to 8080),
+            emptyList(),
+        )
+        assertNull(error)
+        assertEquals(listOf(TailscaleServeCore.Route("filex", "funnel", 8080, 8443)), routes)
+    }
 }
