@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(21, catalog.size)
+        assertEquals(22, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -53,6 +53,18 @@ class AppsTest {
         assertEquals("ZIM library", kiwix.storageLabel)
         assertEquals(listOf("/var/lib/kiwix"), kiwix.data)
         assertNotNull(kiwix.noticePattern!!.find("Homedroid kiwix: Add .zim archives to the ZIM library folder under Files (or over SFTP); Kiwix picks them up automatically."))
+
+        val protomaps = byId.getValue("protomaps")
+        assertEquals(8086, protomaps.port)
+        assertTrue(protomaps.openable)
+        assertEquals("stamp", protomaps.update.kind)
+        assertEquals("/usr/local/share/protomaps.version", protomaps.update.file)
+        assertEquals("1.31.2", protomaps.update.target)
+        assertEquals(listOf("arm64", "amd64"), protomaps.arches)
+        assertEquals("/srv/protomaps", protomaps.storagePath)
+        assertEquals("Maps library", protomaps.storageLabel)
+        assertEquals(listOf("/var/lib/protomaps"), protomaps.data)
+        assertNotNull(protomaps.noticePattern!!.find("Homedroid protomaps: Add .pmtiles files to the Maps library folder under Files (or over SFTP); Protomaps picks them up automatically."))
 
         for (id in listOf("prowlarr", "radarr", "sonarr")) {
             val u = byId.getValue(id).update

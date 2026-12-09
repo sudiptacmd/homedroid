@@ -659,6 +659,52 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       const [deleted] = files.splice(at, 1);
       return send(res, {deleted, files: files.map(x => ({...x})), freeBytes: p.storageFreeMb * 1024 * 1024, path: '/srv/kiwix'});
     }
+    if (s[0] === 'modules' && s[1] === 'protomaps' && s[2] === 'library' && method === 'GET') {
+      need(p.apps.find(a => a.def.id === 'protomaps' && a.installed), 'Protomaps is not installed');
+      const files = p.protomapsFiles ||= [];
+      return send(res, {files: files.map(x => ({...x})), freeBytes: p.storageFreeMb * 1024 * 1024, path: '/srv/protomaps'});
+    }
+    if (s[0] === 'modules' && s[1] === 'protomaps' && s[2] === 'catalog' && method === 'GET') {
+      need(p.apps.find(a => a.def.id === 'protomaps' && a.installed), 'Protomaps is not installed');
+      const kind = (url.searchParams.get('kind') || '').trim().toLowerCase();
+      const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+      const sample = [
+        {id: 'br', title: 'Brasil', subtitle: 'South America · zoom 0–10', kind: 'country', bbox: '-73.98723,-33.75118,-34.79299,5.27184', maxZoom: 10, filename: 'brasil.pmtiles'},
+        {id: 'br-sp', title: 'São Paulo (Estado)', subtitle: 'Brasil · zoom 0–12', kind: 'state', bbox: '-53.10900,-25.48958,-44.16137,-19.78233', maxZoom: 12, filename: 'estado-sao-paulo.pmtiles'},
+        {id: 'city-sp', title: 'São Paulo', subtitle: 'SP, Brasil · street level (z14)', kind: 'city', bbox: '-46.82627,-24.00790,-46.36509,-23.35776', maxZoom: 14, filename: 'sao-paulo.pmtiles'},
+      ];
+      const entries = sample.filter(e => (!kind || kind === 'all' || e.kind === kind) && (!q || e.title.toLowerCase().includes(q) || e.subtitle.toLowerCase().includes(q)));
+      return send(res, {entries});
+    }
+    if (s[0] === 'modules' && s[1] === 'protomaps' && s[2] === 'download' && method === 'POST') {
+      need(p.apps.find(a => a.def.id === 'protomaps' && a.installed), 'Protomaps is not installed');
+      if (p.job && p.job.running) fail(409, 'Another job is already running');
+      const rawItems = Array.isArray(b.items) ? b.items : [b];
+      if (!rawItems.length || rawItems.length > 20) fail(400, 'Select between 1 and 20 maps');
+      const files = p.protomapsFiles ||= [];
+      const filenames = [];
+      for (const item of rawItems) {
+        const parts = String(item?.bbox || '').split(',').map(Number);
+        if (parts.length !== 4 || parts.some(Number.isNaN) || parts[2] <= parts[0] || parts[3] <= parts[1]) fail(400, 'Invalid bounding box');
+        const filename = String(item?.filename || '').trim().toLowerCase();
+        if (!/^[a-z0-9][a-z0-9._-]{0,120}\.pmtiles$/.test(filename)) fail(400, 'Invalid PMTiles filename');
+        if (!filenames.includes(filename)) {
+          filenames.push(filename);
+          if (!files.some(x => x.name === filename)) files.push({name: filename, sizeBytes: 24_000_000, modified: Date.now()});
+        }
+      }
+      return send(res, {ok: true, count: filenames.length, filename: filenames[0], filenames, job: true});
+    }
+    if (s[0] === 'modules' && s[1] === 'protomaps' && s[2] === 'delete' && method === 'POST') {
+      need(p.apps.find(a => a.def.id === 'protomaps' && a.installed), 'Protomaps is not installed');
+      const filename = String(b.filename || '').trim().toLowerCase();
+      if (!/^[a-z0-9][a-z0-9._-]{0,120}\.pmtiles$/.test(filename)) fail(400, 'Invalid PMTiles filename');
+      const files = p.protomapsFiles ||= [];
+      const at = files.findIndex(x => x.name === filename);
+      if (at < 0) fail(400, `PMTiles file not found: ${filename}`);
+      const [deleted] = files.splice(at, 1);
+      return send(res, {deleted, files: files.map(x => ({...x})), freeBytes: p.storageFreeMb * 1024 * 1024, path: '/srv/protomaps'});
+    }
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'version' && method === 'POST') {
       need(p.apps.find(a => a.def.id === 'minecraft' && a.installed), 'Minecraft is not installed');
       if (p.job && p.job.running) fail(409, 'Another job is already running');

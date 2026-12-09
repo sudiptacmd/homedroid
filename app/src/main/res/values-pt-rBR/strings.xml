@@ -524,4 +524,27 @@
     <string name="kiwix_library_delete_message">Isso remove o arquivo da sua biblioteca ZIM.</string>
     <string name="kiwix_library_deleted">%1$s removido</string>
     <string name="kiwix_library_catalog_failed">Não foi possível acessar library.kiwix.org: %1$s</string>
+    <string name="protomaps_library_row">Mapas offline</string>
+    <string name="protomaps_library_row_supporting">Buscar e baixar países, estados e cidades (.pmtiles)</string>
+    <string name="protomaps_library_title">Mapas offline do Protomaps</string>
+    <string name="protomaps_library_installed_header">Mapas instalados</string>
+    <string name="protomaps_library_installed_empty">Nenhum mapa .pmtiles ainda. Escolha países, estados ou cidades abaixo para baixar.</string>
+    <string name="protomaps_library_catalog_header">Baixar mapas (países, estados e cidades)</string>
+    <string name="protomaps_library_search_hint">Curitiba, Lisboa, Japão…</string>
+    <string name="protomaps_library_kind_all">Todos</string>
+    <string name="protomaps_library_kind_country">Países</string>
+    <string name="protomaps_library_kind_state">Estados</string>
+    <string name="protomaps_library_kind_city">Cidades</string>
+    <string name="protomaps_library_loading">Buscando mapas…</string>
+    <string name="protomaps_library_no_results">Nenhum local encontrado.</string>
+    <string name="protomaps_library_selected_none">Selecione um ou mais mapas para baixar</string>
+    <string name="protomaps_library_selected_summary">%1$d mapa(s) selecionado(s)</string>
+    <string name="protomaps_library_confirm_title">Baixar %1$d mapa(s) offline?</string>
+    <string name="protomaps_library_confirm_message">Espaço livre: %1$s. As regiões selecionadas serão extraídas uma a uma para a pasta Maps library:\n\n%2$s</string>
+    <string name="protomaps_library_started">Baixando mapa: %1$s…</string>
+    <string name="protomaps_library_started_batch">Baixando %1$d mapas offline…</string>
+    <string name="protomaps_library_delete_message">Isso remove o mapa da sua biblioteca de mapas.</string>
+    <string name="protomaps_library_catalog_failed">Não foi possível buscar locais: %1$s</string>
+    <string name="catalog_picker_tab_browse">Explorar</string>
+    <string name="catalog_picker_tab_installed">Instalados (%1$d)</string>
 </resources>

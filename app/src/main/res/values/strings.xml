@@ -533,4 +533,27 @@
     <string name="kiwix_library_delete_message">This removes the archive from your ZIM library.</string>
     <string name="kiwix_library_deleted">Removed %1$s</string>
     <string name="kiwix_library_catalog_failed">Could not reach library.kiwix.org: %1$s</string>
+    <string name="protomaps_library_row">Offline maps</string>
+    <string name="protomaps_library_row_supporting">Search and download countries, states and cities (.pmtiles)</string>
+    <string name="protomaps_library_title">Protomaps offline maps</string>
+    <string name="protomaps_library_installed_header">Installed maps</string>
+    <string name="protomaps_library_installed_empty">No .pmtiles maps yet. Pick countries, states or cities below to download.</string>
+    <string name="protomaps_library_catalog_header">Download maps (countries, states &amp; cities)</string>
+    <string name="protomaps_library_search_hint">Curitiba, Lisbon, Japan…</string>
+    <string name="protomaps_library_kind_all">All</string>
+    <string name="protomaps_library_kind_country">Countries</string>
+    <string name="protomaps_library_kind_state">States</string>
+    <string name="protomaps_library_kind_city">Cities</string>
+    <string name="protomaps_library_loading">Searching maps…</string>
+    <string name="protomaps_library_no_results">No matching places found.</string>
+    <string name="protomaps_library_selected_none">Select one or more maps to download</string>
+    <string name="protomaps_library_selected_summary">%1$d map(s) selected</string>
+    <string name="protomaps_library_confirm_title">Download %1$d offline map(s)?</string>
+    <string name="protomaps_library_confirm_message">Free space: %1$s. Selected regions will be extracted one by one into Maps library:\n\n%2$s</string>
+    <string name="protomaps_library_started">Downloading map: %1$s…</string>
+    <string name="protomaps_library_started_batch">Downloading %1$d offline maps…</string>
+    <string name="protomaps_library_delete_message">This removes the map from your Maps library.</string>
+    <string name="protomaps_library_catalog_failed">Could not search places: %1$s</string>
+    <string name="catalog_picker_tab_browse">Explore</string>
+    <string name="catalog_picker_tab_installed">Installed (%1$d)</string>
 </resources>

@@ -12,7 +12,6 @@ import android.provider.OpenableColumns
 import android.text.InputFilter
 import android.view.Gravity
 import android.view.View
-import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SearchView
@@ -579,6 +578,16 @@ class AppsActivity : MobileActivity() {
             ) {
                 s.close()
                 kiwixLibrarySheet(app)
+            }.view)
+        }
+        if (app.id == "protomaps") {
+            g.item(design.listRow(
+                Icon.Download,
+                getString(R.string.protomaps_library_row),
+                getString(R.string.protomaps_library_row_supporting),
+            ) {
+                s.close()
+                protomapsLibrarySheet(app)
             }.view)
         }
         // Built inside the Minecraft branch, attached once the simple rows are in place.
@@ -1477,215 +1486,116 @@ class AppsActivity : MobileActivity() {
 
     private fun kiwixLibrarySheet(app: AppDef) {
         val dir = KiwixCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
-        val freeBytes = if (dir.exists()) dir.usableSpace else dir.parentFile?.usableSpace ?: 0L
-        val s = design.sheet(getString(R.string.kiwix_library_title), getString(R.string.kiwix_library_free, formatSize(freeBytes)))
-
-        val selected = LinkedHashMap<String, KiwixCore.CatalogEntry>()
-        var installedNames = emptySet<String>()
-        var lastEntries = emptyList<KiwixCore.CatalogEntry>()
-        var currentLang = when (resources.configuration.locales[0].language.lowercase()) {
-            "pt" -> "por"
-            "es" -> "spa"
-            "ar" -> "ara"
-            else -> "eng"
+        val freeBytes = { if (dir.exists()) dir.usableSpace else dir.parentFile?.usableSpace ?: 0L }
+        val defaultLang = when (resources.configuration.locales[0].language.lowercase()) {
+            "pt" -> "por"; "es" -> "spa"; "ar" -> "ara"; else -> "eng"
         }
-
-        val installedHeader = design.text(getString(R.string.kiwix_library_installed_header), TypeStyle.TitleMedium)
-        s.body.addView(installedHeader, design.lp(top = Space.SM, bottom = Space.XS))
-        val installedBox = design.column()
-        s.body.addView(installedBox, design.lp(bottom = Space.MD))
-
-        val catalogHeader = design.text(getString(R.string.kiwix_library_catalog_header), TypeStyle.TitleMedium)
-        s.body.addView(catalogHeader, design.lp(top = Space.SM, bottom = Space.XS))
-
-        val searchField = design.field(
-            s.body,
-            getString(R.string.kiwix_library_search_label),
-            "",
-            hint = getString(R.string.kiwix_library_search_hint),
+        val filters = listOf(
+            CatalogPickerSheet.FilterOption("por", "PT"),
+            CatalogPickerSheet.FilterOption("eng", "EN"),
+            CatalogPickerSheet.FilterOption("spa", "ES"),
+            CatalogPickerSheet.FilterOption("all", getString(R.string.kiwix_library_lang_all)),
         )
-        searchField.edit.filters = arrayOf(noNewlines)
-
-        val langs = listOf(
-            "por" to "PT",
-            "eng" to "EN",
-            "spa" to "ES",
-            "all" to getString(R.string.kiwix_library_lang_all),
+        CatalogPickerSheet.show(
+            this, design, ui,
+            CatalogPickerSheet.Spec(
+                title = getString(R.string.kiwix_library_title),
+                freeText = { getString(R.string.kiwix_library_free, formatSize(freeBytes())) },
+                searchLabel = getString(R.string.kiwix_library_search_label),
+                searchHint = getString(R.string.kiwix_library_search_hint),
+                searchButton = getString(R.string.kiwix_library_search_button),
+                loadingText = getString(R.string.kiwix_library_loading),
+                noResultsText = getString(R.string.kiwix_library_no_results),
+                installedEmptyText = getString(R.string.kiwix_library_installed_empty),
+                installedBadgeText = getString(R.string.kiwix_library_installed_badge),
+                selectedNoneText = getString(R.string.kiwix_library_selected_none),
+                selectedSummaryText = { n, bytes -> getString(R.string.kiwix_library_selected_summary, n, formatSize(bytes)) },
+                clearText = getString(R.string.kiwix_library_clear),
+                downloadButtonText = { n -> getString(R.string.kiwix_library_download_selected, n) },
+                deleteButtonText = getString(R.string.kiwix_library_delete),
+                deleteTitle = { name -> getString(R.string.kiwix_library_delete_title, name) },
+                deleteMessage = getString(R.string.kiwix_library_delete_message),
+                deletedToast = { name -> getString(R.string.kiwix_library_deleted, name) },
+                catalogFailedText = { err -> getString(R.string.kiwix_library_catalog_failed, err) },
+                confirmTitle = { n -> getString(R.string.kiwix_library_confirm_title, n) },
+                confirmMessage = { items ->
+                    val total = items.sumOf { it.sizeBytes.coerceAtLeast(0L) }
+                    val preview = items.joinToString("\n") { e -> "• ${e.title}" + if (e.sizeBytes > 0L) " (${formatSize(e.sizeBytes)})" else "" }
+                    getString(R.string.kiwix_library_confirm_message, formatSize(total), formatSize(freeBytes()), preview)
+                },
+                confirmAction = getString(R.string.kiwix_library_confirm_action),
+                filters = filters,
+                initialFilterIndex = filters.indexOfFirst { it.value == defaultLang }.coerceAtLeast(0),
+                listInstalled = { KiwixCore.listLocalFiles(dir).map { CatalogPickerSheet.InstalledItem(it.name, it.name, formatSize(it.sizeBytes)) } },
+                deleteInstalled = { name -> KiwixCore.deleteLocalFile(dir, name) },
+                fetchCatalog = { q, lang ->
+                    Kiwix.fetchCatalog(q, lang).entries.map { e ->
+                        val meta = listOfNotNull(e.language.takeIf { it.isNotBlank() }, e.updated.takeIf { it.isNotBlank() }, e.sizeBytes.takeIf { it > 0L }?.let(::formatSize)).joinToString(" · ")
+                        CatalogPickerSheet.CatalogItem(e.filename, e.title, e.summary, meta, e.sizeBytes, e)
+                    }
+                },
+                onConfirmDownload = { items ->
+                    val reqs = items.map { KiwixCore.DownloadRequest(it.payload.url, it.payload.filename, it.payload.title) }
+                    Kiwix.startDownloads(dir, reqs)
+                    design.snackbar(if (reqs.size == 1) getString(R.string.kiwix_library_started, reqs[0].title) else getString(R.string.kiwix_library_started_batch, reqs.size))
+                    refresh()
+                },
+            ),
         )
-        val initialLangIndex = langs.indexOfFirst { it.first == currentLang }.let { if (it >= 0) it else 1 }
-        val resultsBox = design.column()
-        val selSummary = design.text(getString(R.string.kiwix_library_selected_none), TypeStyle.BodySmall, p.onSurfaceVariant)
-        lateinit var clearBtn: UiButton
-        lateinit var downloadBtn: UiButton
+    }
 
-        fun updateSelectionUi() {
-            val count = selected.size
-            val total = selected.values.sumOf { it.sizeBytes.coerceAtLeast(0L) }
-            selSummary.text = if (count == 0) getString(R.string.kiwix_library_selected_none)
-            else getString(R.string.kiwix_library_selected_summary, count, formatSize(total))
-            clearBtn.visibility = if (count > 0) View.VISIBLE else View.GONE
-            downloadBtn.text = getString(R.string.kiwix_library_download_selected, count)
-            downloadBtn.isEnabled = count > 0 && !Jobs.running
-        }
-
-        fun renderCatalog(entries: List<KiwixCore.CatalogEntry>) {
-            lastEntries = entries
-            resultsBox.removeAllViews()
-            if (entries.isEmpty()) {
-                resultsBox.addView(design.text(getString(R.string.kiwix_library_no_results), TypeStyle.BodyMedium, p.onSurfaceVariant))
-                return
-            }
-            for (entry in entries) {
-                val have = entry.filename in installedNames
-                val row = design.row().apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, design.dp(Space.SM), 0, design.dp(Space.SM))
-                }
-                if (!have) {
-                    val cb = CheckBox(this).apply {
-                        isChecked = selected.containsKey(entry.filename)
-                        setOnCheckedChangeListener { _, checked ->
-                            if (checked) selected[entry.filename] = entry else selected.remove(entry.filename)
-                            updateSelectionUi()
-                        }
+    private fun protomapsLibrarySheet(app: AppDef) {
+        val dir = ProtomapsCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+        val freeBytes = { if (dir.exists()) dir.usableSpace else dir.parentFile?.usableSpace ?: 0L }
+        val filters = listOf(
+            CatalogPickerSheet.FilterOption("all", getString(R.string.protomaps_library_kind_all)),
+            CatalogPickerSheet.FilterOption("country", getString(R.string.protomaps_library_kind_country)),
+            CatalogPickerSheet.FilterOption("state", getString(R.string.protomaps_library_kind_state)),
+            CatalogPickerSheet.FilterOption("city", getString(R.string.protomaps_library_kind_city)),
+        )
+        CatalogPickerSheet.show(
+            this, design, ui,
+            CatalogPickerSheet.Spec(
+                title = getString(R.string.protomaps_library_title),
+                freeText = { getString(R.string.kiwix_library_free, formatSize(freeBytes())) },
+                searchLabel = getString(R.string.kiwix_library_search_label),
+                searchHint = getString(R.string.protomaps_library_search_hint),
+                searchButton = getString(R.string.kiwix_library_search_button),
+                loadingText = getString(R.string.protomaps_library_loading),
+                noResultsText = getString(R.string.protomaps_library_no_results),
+                installedEmptyText = getString(R.string.protomaps_library_installed_empty),
+                installedBadgeText = getString(R.string.kiwix_library_installed_badge),
+                selectedNoneText = getString(R.string.protomaps_library_selected_none),
+                selectedSummaryText = { n, _ -> getString(R.string.protomaps_library_selected_summary, n) },
+                clearText = getString(R.string.kiwix_library_clear),
+                downloadButtonText = { n -> getString(R.string.kiwix_library_download_selected, n) },
+                deleteButtonText = getString(R.string.kiwix_library_delete),
+                deleteTitle = { name -> getString(R.string.kiwix_library_delete_title, name) },
+                deleteMessage = getString(R.string.protomaps_library_delete_message),
+                deletedToast = { name -> getString(R.string.kiwix_library_deleted, name) },
+                catalogFailedText = { err -> getString(R.string.protomaps_library_catalog_failed, err) },
+                confirmTitle = { n -> getString(R.string.protomaps_library_confirm_title, n) },
+                confirmMessage = { items ->
+                    val preview = items.joinToString("\n") { e -> "• ${e.title} (z${e.payload.maxZoom})" }
+                    getString(R.string.protomaps_library_confirm_message, formatSize(freeBytes()), preview)
+                },
+                confirmAction = getString(R.string.kiwix_library_confirm_action),
+                filters = filters,
+                listInstalled = { ProtomapsCore.listLocalFiles(dir).map { CatalogPickerSheet.InstalledItem(it.name, it.name, formatSize(it.sizeBytes)) } },
+                deleteInstalled = { name -> ProtomapsCore.deleteLocalFile(dir, name) },
+                fetchCatalog = { q, kind ->
+                    Protomaps.fetchCatalog(q, kind).map { e ->
+                        CatalogPickerSheet.CatalogItem(e.filename, e.title, e.subtitle, "z${e.maxZoom} · ${e.filename}", 0L, e)
                     }
-                    row.addView(cb, design.lp(-2, -2, end = Space.SM))
-                    row.setOnClickListener { cb.isChecked = !cb.isChecked }
-                }
-                val col = design.column()
-                col.addView(design.text(entry.title, TypeStyle.BodyLarge))
-                if (entry.summary.isNotBlank()) {
-                    col.addView(design.text(entry.summary, TypeStyle.BodySmall, p.onSurfaceVariant))
-                }
-                val meta = listOfNotNull(
-                    entry.language.takeIf { it.isNotBlank() },
-                    entry.updated.takeIf { it.isNotBlank() },
-                    entry.sizeBytes.takeIf { it > 0L }?.let(::formatSize),
-                ).joinToString(" · ")
-                if (meta.isNotBlank()) {
-                    col.addView(design.text(meta, TypeStyle.BodySmall, p.onSurfaceVariant))
-                }
-                row.addView(col, design.lp(0, -2, 1f))
-                if (have) {
-                    val badge = design.pill(getString(R.string.kiwix_library_installed_badge), Tone.Success)
-                    row.addView(badge.view, design.lp(-2, -2, start = Space.SM))
-                }
-                resultsBox.addView(row)
-            }
-        }
-
-        fun renderInstalled() {
-            val files = KiwixCore.listLocalFiles(dir)
-            installedNames = files.map { it.name }.toSet()
-            for (name in installedNames) selected.remove(name)
-            installedBox.removeAllViews()
-            if (files.isEmpty()) {
-                installedBox.addView(design.text(getString(R.string.kiwix_library_installed_empty), TypeStyle.BodySmall, p.onSurfaceVariant))
-            } else {
-                for (f in files) {
-                    val row = design.row().apply {
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(0, design.dp(Space.XS), 0, design.dp(Space.XS))
-                    }
-                    val col = design.column()
-                    col.addView(design.text(f.name, TypeStyle.BodyMedium))
-                    col.addView(design.text(formatSize(f.sizeBytes), TypeStyle.BodySmall, p.onSurfaceVariant))
-                    row.addView(col, design.lp(0, -2, 1f))
-                    row.addView(design.button(getString(R.string.kiwix_library_delete), ButtonKind.Text, compact = true) {
-                        design.confirm(
-                            getString(R.string.kiwix_library_delete_title, f.name),
-                            getString(R.string.kiwix_library_delete_message),
-                            getString(R.string.kiwix_library_delete),
-                            destructive = true,
-                        ) {
-                            runCatching { KiwixCore.deleteLocalFile(dir, f.name) }
-                                .onSuccess {
-                                    design.snackbar(getString(R.string.kiwix_library_deleted, f.name))
-                                    renderInstalled()
-                                    renderCatalog(lastEntries)
-                                }
-                                .onFailure { err -> design.snackbar(err.message ?: "Delete failed") }
-                        }
-                    })
-                    installedBox.addView(row)
-                }
-            }
-            updateSelectionUi()
-        }
-
-        fun loadCatalog() {
-            resultsBox.removeAllViews()
-            resultsBox.addView(design.text(getString(R.string.kiwix_library_loading), TypeStyle.BodySmall, p.onSurfaceVariant))
-            val q = searchField.value
-            val lang = currentLang
-            Thread {
-                val res = runCatching { Kiwix.fetchCatalog(q, lang) }
-                ui.post {
-                    if (isFinishing || isDestroyed) return@post
-                    res.onSuccess { renderCatalog(it.entries) }
-                        .onFailure { err ->
-                            resultsBox.removeAllViews()
-                            resultsBox.addView(design.text(
-                                getString(R.string.kiwix_library_catalog_failed, err.message ?: "network error"),
-                                TypeStyle.BodySmall,
-                                p.error,
-                            ))
-                        }
-                }
-            }.start()
-        }
-
-        val langSeg = design.segmented(langs.map { it.second }, initialLangIndex) { idx ->
-            currentLang = langs[idx].first
-            loadCatalog()
-        }
-        s.body.addView(langSeg.view, design.lp(top = Space.SM, bottom = Space.SM))
-        s.body.addView(design.button(getString(R.string.kiwix_library_search_button), ButtonKind.Tonal, compact = true) {
-            loadCatalog()
-        }, design.lp(-2, -2, bottom = Space.MD))
-        s.body.addView(resultsBox, design.lp(bottom = Space.MD))
-
-        s.body.addView(selSummary, design.lp(top = Space.SM, bottom = Space.SM))
-        val actRow = design.row().apply { gravity = Gravity.CENTER_VERTICAL }
-        clearBtn = design.button(getString(R.string.kiwix_library_clear), ButtonKind.Text, compact = true) {
-            selected.clear()
-            updateSelectionUi()
-            renderCatalog(lastEntries)
-        }
-        downloadBtn = design.button(getString(R.string.kiwix_library_download_selected, 0), ButtonKind.Filled, compact = true) {
-            if (Jobs.running) {
-                design.snackbar("Another job is already running")
-                return@button
-            }
-            val items = selected.values.toList()
-            if (items.isEmpty()) return@button
-            val total = items.sumOf { it.sizeBytes.coerceAtLeast(0L) }
-            val currentFree = if (dir.exists()) dir.usableSpace else dir.parentFile?.usableSpace ?: 0L
-            val preview = items.joinToString("\n") { e ->
-                "• ${e.title}" + if (e.sizeBytes > 0L) " (${formatSize(e.sizeBytes)})" else ""
-            }
-            design.confirm(
-                getString(R.string.kiwix_library_confirm_title, items.size),
-                getString(R.string.kiwix_library_confirm_message, formatSize(total), formatSize(currentFree), preview),
-                getString(R.string.kiwix_library_confirm_action),
-            ) {
-                val reqs = items.map { KiwixCore.DownloadRequest(it.url, it.filename, it.title) }
-                Kiwix.startDownloads(dir, reqs)
-                s.close()
-                design.snackbar(
-                    if (reqs.size == 1) getString(R.string.kiwix_library_started, reqs[0].title)
-                    else getString(R.string.kiwix_library_started_batch, reqs.size)
-                )
-                refresh()
-            }
-        }
-        actRow.addView(clearBtn, design.lp(-2, -2, end = Space.SM))
-        actRow.addView(downloadBtn, design.lp(0, -2, 1f))
-        s.body.addView(actRow, design.lp(bottom = Space.MD))
-
-        renderInstalled()
-        loadCatalog()
-        s.show()
+                },
+                onConfirmDownload = { items ->
+                    val reqs = items.map { ProtomapsCore.ExtractRequest(it.payload.filename, it.payload.title, ProtomapsCore.parseBbox(it.payload.bbox), it.payload.maxZoom) }
+                    Protomaps.startDownloads(alpine, dir, reqs)
+                    design.snackbar(if (reqs.size == 1) getString(R.string.protomaps_library_started, reqs[0].title) else getString(R.string.protomaps_library_started_batch, reqs.size))
+                    refresh()
+                },
+            ),
+        )
     }
 
     private fun formatSize(bytes: Long) =

@@ -46,10 +46,11 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 
 ### Original Homedroid glyphs
 
-`romm.png`, `fireshare.png` and `kiwix.png` are original glyphs drawn for Homedroid, not the
-upstream projects' brand marks: Romm's source is AGPL-3.0 and Fireshare's and Kiwix's are GPL-3.0,
-but their logos are their own trademarks. These files are part of Homedroid and carry its GPL-3.0
-license, like the n8n module's built-in glyph.
+`romm.png`, `fireshare.png`, `kiwix.png` and `protomaps.png` are original glyphs drawn for
+Homedroid, not the upstream projects' brand marks: Romm's source is AGPL-3.0, Fireshare's and
+Kiwix's are GPL-3.0, and Protomaps's is BSD-3-Clause, but their logos are their own trademarks.
+These files are part of Homedroid and carry its GPL-3.0 license, like the n8n module's built-in
+glyph.
 
 ## Downloaded at run time
 

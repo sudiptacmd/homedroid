@@ -193,6 +193,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | Romm | ROM library for retro games with scraping and play in the browser (64-bit phones) | 8095 |
 | Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
 | Kiwix | Offline Wikipedia, medical guides, books and other ZIM archives on your network | 8085 |
+| Protomaps | Offline vector and raster maps from `.pmtiles` archives with built-in MapLibre viewer (64-bit phones) | 8086 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -241,6 +242,7 @@ each module card, and the phone app on each app.
 | Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 | Kiwix | 20–80 MB | low | About 20 MB idle; grows slightly with open ZIM archives and full-text searches. |
+| Protomaps | 25–80 MB | low | About 25 MB idle; tile requests read directly from .pmtiles archives with low CPU. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -454,6 +456,12 @@ Gutenberg, survival manuals and documentation) on port **8085**. Drop your `.zim
 card's **ZIM library** folder (the module's `/srv/kiwix`, which you can move to a microSD card or
 USB drive from the card's Storage action); Kiwix indexes and reloads them automatically without
 needing a restart.
+
+Install **Protomaps** on a 64-bit phone to host offline `.pmtiles` vector and raster maps on port
+**8086**, complete with a built-in MapLibre GL JS viewer that works 100% offline. Put `.pmtiles`
+files in the card's **Maps library** folder (`/srv/protomaps`, movable to microSD or USB);
+Protomaps detects new files automatically within 15 seconds and also exposes TileJSON/ZXY tiles at
+`/tiles/` for external map clients.
 
 ## Jellyfin, Immich and home automation
 

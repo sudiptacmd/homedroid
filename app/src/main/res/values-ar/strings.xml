@@ -546,4 +546,27 @@
     <string name="kiwix_library_delete_message">سيؤدي هذا إلى إزالة الأرشيف من مكتبة ZIM.</string>
     <string name="kiwix_library_deleted">تم حذف %1$s</string>
     <string name="kiwix_library_catalog_failed">تعذر الوصول إلى library.kiwix.org: %1$s</string>
+    <string name="protomaps_library_row">خرائط دون اتصال</string>
+    <string name="protomaps_library_row_supporting">ابحث ونزّل الدول والمناطق والمدن (.pmtiles)</string>
+    <string name="protomaps_library_title">خرائط Protomaps دون اتصال</string>
+    <string name="protomaps_library_installed_header">الخرائط المثبتة</string>
+    <string name="protomaps_library_installed_empty">لا توجد خرائط .pmtiles بعد. اختر دولاً أو مناطق أو مدناً أدناه للتنزيل.</string>
+    <string name="protomaps_library_catalog_header">تنزيل الخرائط (دول ومناطق ومدن)</string>
+    <string name="protomaps_library_search_hint">لشبونة، طوكيو، البرازيل…</string>
+    <string name="protomaps_library_kind_all">الكل</string>
+    <string name="protomaps_library_kind_country">دول</string>
+    <string name="protomaps_library_kind_state">مناطق</string>
+    <string name="protomaps_library_kind_city">مدن</string>
+    <string name="protomaps_library_loading">جارٍ البحث…</string>
+    <string name="protomaps_library_no_results">لم يتم العثور على نتائج.</string>
+    <string name="protomaps_library_selected_none">اختر خريطة أو أكثر للتنزيل</string>
+    <string name="protomaps_library_selected_summary">تم اختيار %1$d</string>
+    <string name="protomaps_library_confirm_title">تنزيل %1$d خرائط دون اتصال؟</string>
+    <string name="protomaps_library_confirm_message">المساحة الحرة: %1$s. سيتم استخراج المناطق المحددة واحدة تلو الأخرى إلى Maps library:\n\n%2$s</string>
+    <string name="protomaps_library_started">جارٍ تنزيل خريطة %1$s…</string>
+    <string name="protomaps_library_started_batch">جارٍ تنزيل %1$d خرائط…</string>
+    <string name="protomaps_library_delete_message">سيؤدي هذا إلى إزالة الخريطة من مكتبة الخرائط.</string>
+    <string name="protomaps_library_catalog_failed">تعذر البحث عن الأماكن: %1$s</string>
+    <string name="catalog_picker_tab_browse">استكشاف</string>
+    <string name="catalog_picker_tab_installed">المثبتة (%1$d)</string>
 </resources>

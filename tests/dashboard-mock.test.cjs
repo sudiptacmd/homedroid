@@ -764,3 +764,46 @@ test('kiwix installs, runs on port 8085 and exposes its ZIM library storage', as
   assert.equal(del.status, 200);
   assert.deepEqual(del.data.files.map(x => x.name), [second.filename]);
 });
+
+test('protomaps installs, runs on port 8086 and exposes its Maps library storage', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'protomaps');
+  assert.ok(before);
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8086);
+  assert.equal(before.storageLabel, 'Maps library');
+  assert.equal((await f.request('modules/protomaps/library')).status, 404);
+  assert.equal((await f.request('modules/protomaps/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'protomaps')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'protomaps');
+  assert.equal(mod.installed, true);
+  assert.equal(mod.openable, true);
+  assert.deepEqual(mod.services, ['protomaps']);
+
+  const cities = await f.request('modules/protomaps/catalog?kind=city');
+  assert.equal(cities.status, 200);
+  assert.equal(cities.data.entries.length, 1);
+  const all = await f.request('modules/protomaps/catalog?kind=all');
+  assert.equal(all.data.entries.length, 3);
+  const [country, , city] = all.data.entries;
+
+  const badDl = await f.request('modules/protomaps/download', 'POST', {items: [{filename: 'bad.pmtiles', bbox: '10,10,5,5'}]});
+  assert.equal(badDl.status, 400);
+
+  const dl = await f.request('modules/protomaps/download', 'POST', {
+    items: [
+      {filename: country.filename, title: country.title, bbox: country.bbox, maxZoom: country.maxZoom},
+      {filename: city.filename, title: city.title, bbox: city.bbox, maxZoom: city.maxZoom},
+    ],
+  });
+  assert.equal(dl.status, 200);
+  assert.deepEqual(dl.data.filenames, [country.filename, city.filename]);
+
+  const lib = await f.request('modules/protomaps/library');
+  assert.deepEqual(lib.data.files.map(x => x.name), [country.filename, city.filename]);
+
+  const del = await f.request('modules/protomaps/delete', 'POST', {filename: country.filename});
+  assert.equal(del.status, 200);
+  assert.deepEqual(del.data.files.map(x => x.name), [city.filename]);
+});

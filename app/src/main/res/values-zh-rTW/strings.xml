@@ -530,4 +530,27 @@
     <string name="kiwix_library_delete_message">這會將檔案從 ZIM 圖書館移除。</string>
     <string name="kiwix_library_deleted">已移除 %1$s</string>
     <string name="kiwix_library_catalog_failed">無法連線至 library.kiwix.org：%1$s</string>
+    <string name="protomaps_library_row">離線地圖</string>
+    <string name="protomaps_library_row_supporting">搜尋並下載國家、州省與城市 (.pmtiles)</string>
+    <string name="protomaps_library_title">Protomaps 離線地圖</string>
+    <string name="protomaps_library_installed_header">已安裝的地圖</string>
+    <string name="protomaps_library_installed_empty">尚未安裝 .pmtiles 地圖。請在下方選擇國家、州省或城市下載。</string>
+    <string name="protomaps_library_catalog_header">下載地圖（國家、州省與城市）</string>
+    <string name="protomaps_library_search_hint">台北、東京、里斯本…</string>
+    <string name="protomaps_library_kind_all">全部</string>
+    <string name="protomaps_library_kind_country">國家</string>
+    <string name="protomaps_library_kind_state">州省</string>
+    <string name="protomaps_library_kind_city">城市</string>
+    <string name="protomaps_library_loading">正在搜尋地圖…</string>
+    <string name="protomaps_library_no_results">找不到符合的地點。</string>
+    <string name="protomaps_library_selected_none">請勾選一或多個地圖進行下載</string>
+    <string name="protomaps_library_selected_summary">已選取 %1$d 個地圖</string>
+    <string name="protomaps_library_confirm_title">下載 %1$d 個離線地圖？</string>
+    <string name="protomaps_library_confirm_message">可用空間：%1$s。所選區域將依序擷取至 Maps library：\n\n%2$s</string>
+    <string name="protomaps_library_started">正在下載地圖：%1$s…</string>
+    <string name="protomaps_library_started_batch">正在下載 %1$d 個離線地圖…</string>
+    <string name="protomaps_library_delete_message">這會將地圖從地圖庫移除。</string>
+    <string name="protomaps_library_catalog_failed">無法搜尋地點：%1$s</string>
+    <string name="catalog_picker_tab_browse">探索</string>
+    <string name="catalog_picker_tab_installed">已安裝 (%1$d)</string>
 </resources>

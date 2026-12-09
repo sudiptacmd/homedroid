@@ -264,6 +264,10 @@ class Dashboard(private val ctx: Context) {
             r.method == "GET" && seg == listOf("modules", "kiwix", "catalog") -> kiwixCatalog(r)
             r.method == "POST" && seg == listOf("modules", "kiwix", "download") -> kiwixDownload(r)
             r.method == "POST" && seg == listOf("modules", "kiwix", "delete") -> kiwixDelete(r)
+            r.method == "GET" && seg == listOf("modules", "protomaps", "library") -> protomapsLibrary()
+            r.method == "GET" && seg == listOf("modules", "protomaps", "catalog") -> protomapsCatalog(r)
+            r.method == "POST" && seg == listOf("modules", "protomaps", "download") -> protomapsDownload(r)
+            r.method == "POST" && seg == listOf("modules", "protomaps", "delete") -> protomapsDelete(r)
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "deploys" && seg[2] == "config" -> {
@@ -725,6 +729,62 @@ class Dashboard(private val ctx: Context) {
             Response.error(400, e.message ?: "Invalid ZIM filename")
         } catch (e: IllegalStateException) {
             Response.error(500, e.message ?: "Could not delete ZIM archive")
+        }
+    }
+
+    private fun protomapsApp() = apps.catalog.firstOrNull { it.id == "protomaps" && apps.isInstalled(it) }
+
+    private fun protomapsLibrary(): Response {
+        val app = protomapsApp() ?: return Response.error(404, "Protomaps is not installed")
+        val dir = ProtomapsCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+        runCatching { ProtomapsCore.writeMapsIndex(alpine.root, dir) }
+        return Response.json(ProtomapsCore.libraryJson(dir))
+    }
+
+    private fun protomapsCatalog(r: Request): Response {
+        protomapsApp() ?: return Response.error(404, "Protomaps is not installed")
+        return try {
+            val entries = Protomaps.fetchCatalog(r.query["q"], r.query["kind"])
+            Response.json(ProtomapsCore.catalogJson(entries))
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid Protomaps search query")
+        } catch (e: java.io.IOException) {
+            Response.error(502, e.message ?: "Couldn't reach map search service")
+        }
+    }
+
+    private fun protomapsDownload(r: Request): Response {
+        val app = protomapsApp() ?: return Response.error(404, "Protomaps is not installed")
+        if (Jobs.running) return Response.error(409, "Another job is already running")
+        val items = try {
+            ProtomapsCore.parseBatchExtractRequest(r.json())
+        } catch (e: IllegalArgumentException) {
+            return Response.error(400, e.message ?: "Invalid map download request")
+        }
+        val dir = ProtomapsCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+        Protomaps.startDownloads(alpine, dir, items)
+        return Response.json(
+            JSONObject()
+                .put("ok", true)
+                .put("count", items.size)
+                .put("filename", items[0].filename)
+                .put("filenames", jsonArray(items.map { it.filename }))
+                .put("job", true)
+        )
+    }
+
+    private fun protomapsDelete(r: Request): Response {
+        val app = protomapsApp() ?: return Response.error(404, "Protomaps is not installed")
+        return try {
+            val filename = ProtomapsCore.parseDeleteRequest(r.json())
+            val dir = ProtomapsCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+            val deleted = ProtomapsCore.deleteLocalFile(dir, filename)
+            runCatching { ProtomapsCore.writeMapsIndex(alpine.root, dir) }
+            Response.json(ProtomapsCore.libraryJson(dir).put("deleted", deleted.toJson()))
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid PMTiles filename")
+        } catch (e: IllegalStateException) {
+            Response.error(500, e.message ?: "Could not delete PMTiles archive")
         }
     }
 
