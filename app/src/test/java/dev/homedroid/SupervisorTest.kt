@@ -1,0 +1,265 @@
+package dev.homedroid
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+object SupervisorTestHelper {
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val mode = args.getOrElse(0) { "normal" }
+        val tag = args.getOrElse(1) { "" }
+        if (mode == "stubborn") {
+            Runtime.getRuntime().addShutdownHook(Thread {
+                try {
+                    Thread.sleep(60_000)
+                } catch (_: InterruptedException) {
+                }
+            })
+        } else if (mode == "slow") {
+            Runtime.getRuntime().addShutdownHook(Thread {
+                try {
+                    Thread.sleep(250)
+                } catch (_: InterruptedException) {
+                }
+            })
+        }
+        println("READY pid=${ProcessHandle.current().pid()} tag=$tag")
+        System.out.flush()
+        while (true) {
+            try {
+                Thread.sleep(500)
+            } catch (_: InterruptedException) {
+                if (mode != "stubborn") break
+            }
+        }
+    }
+}
+
+class SupervisorTest {
+    @Rule @JvmField val tmp = TemporaryFolder()
+
+    private val created = mutableListOf<Supervisor>()
+
+    @After
+    fun tearDown() {
+        for (sv in created.asReversed()) sv.stop()
+        created.clear()
+    }
+
+    private fun helperSpec(name: String, mode: String = "normal", tag: String = mode): Spec {
+        val javaBin = File(System.getProperty("java.home"), "bin/java").path
+        val cp = System.getProperty("java.class.path")
+        return Spec(
+            name = name,
+            command = listOf(javaBin, "-cp", cp, "dev.homedroid.SupervisorTestHelper", mode, tag),
+        )
+    }
+
+    private fun newSupervisor(
+        specs: List<Spec>,
+        graceMs: Long = 2_000L,
+        killWaitMs: Long = 1_500L,
+        signals: MutableList<Pair<Int, Boolean>> = Collections.synchronizedList(mutableListOf()),
+    ): Supervisor {
+        val logs = tmp.newFolder("logs-${created.size}")
+        val workdir = tmp.newFolder("work-${created.size}")
+        return Supervisor(
+            logsDir = logs,
+            defaultWorkdir = workdir,
+            baseEnv = { emptyMap() },
+            specs = specs,
+            commandPrefix = { emptyList() },
+            groupOf = { it },
+            signalGroup = { pgid, force ->
+                signals += pgid to force
+                // Return false so Process.destroy() / destroyForcibly() also executes in JVM tests.
+                false
+            },
+            clockMs = { System.nanoTime() / 1_000_000L },
+            graceMs = graceMs,
+            killWaitMs = killWaitMs,
+        ).also { created += it }
+    }
+
+    private fun daemon(sv: Supervisor, name: String): Supervisor.Daemon =
+        sv.daemons.firstOrNull { it.spec.name == name } ?: fail("Missing daemon $name").let { throw AssertionError() }
+
+    private fun awaitReadyPid(
+        d: Supervisor.Daemon,
+        excludePid: Long? = null,
+        expectedTag: String? = null,
+        timeoutMs: Long = 10_000L,
+    ): Long {
+        val pat = Regex("""READY pid=(\d+) tag=(.*)""")
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        while (System.nanoTime() < deadline) {
+            // Daemon seeds LogRing from prior log files on restart, so inspect newest lines first.
+            for (line in d.log.tail(20).asReversed()) {
+                val m = pat.find(line) ?: continue
+                val pid = m.groupValues[1].toLong()
+                val tag = m.groupValues[2]
+                if ((excludePid == null || pid != excludePid) && (expectedTag == null || tag == expectedTag)) {
+                    return pid
+                }
+            }
+            Thread.sleep(20)
+        }
+        fail("Timed out waiting for READY in ${d.spec.name}; log=${d.log.tail(20)}")
+        return -1L
+    }
+
+    private fun isAlive(pid: Long): Boolean = ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
+
+    private fun awaitDead(pid: Long, timeoutMs: Long = 5_000L) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        while (System.nanoTime() < deadline) {
+            if (!isAlive(pid)) return
+            Thread.sleep(20)
+        }
+        assertFalse("Process $pid should have exited", isAlive(pid))
+    }
+
+    @Test fun reconcileKeepsUnchangedSpecRunning() {
+        val specA = helperSpec("alpha", tag = "v1")
+        val specB = helperSpec("beta", tag = "v1")
+        val sv = newSupervisor(listOf(specA)).also { it.start() }
+
+        val origDaemonA = daemon(sv, "alpha")
+        val pidA = awaitReadyPid(origDaemonA)
+
+        val plan = sv.reconcile(listOf(specA, specB))
+        assertEquals(emptyList<String>(), plan.toStop)
+        assertEquals(listOf(specB), plan.toStart)
+        assertEquals(listOf("alpha"), plan.unchanged)
+
+        val pidB = awaitReadyPid(daemon(sv, "beta"))
+        assertSame(origDaemonA, daemon(sv, "alpha"))
+        assertTrue(isAlive(pidA))
+        assertTrue(isAlive(pidB))
+    }
+
+    @Test fun reconcileRestartsChangedSpec() {
+        val specA1 = helperSpec("alpha", tag = "v1")
+        val specA2 = helperSpec("alpha", tag = "v2")
+        val specB = helperSpec("beta", tag = "v1")
+        val sv = newSupervisor(listOf(specA1, specB)).also { it.start() }
+
+        val origDaemonA = daemon(sv, "alpha")
+        val pidA1 = awaitReadyPid(origDaemonA, expectedTag = "v1")
+        val origB = daemon(sv, "beta")
+        val pidB = awaitReadyPid(origB, expectedTag = "v1")
+
+        val plan = sv.reconcile(listOf(specA2, specB))
+        assertEquals(listOf("alpha"), plan.toStop)
+        assertEquals(listOf(specA2), plan.toStart)
+        assertEquals(listOf("beta"), plan.unchanged)
+
+        awaitDead(pidA1)
+        val newDaemonA = daemon(sv, "alpha")
+        assertNotSame(origDaemonA, newDaemonA)
+        val pidA2 = awaitReadyPid(newDaemonA, excludePid = pidA1, expectedTag = "v2")
+        assertNotEquals(pidA1, pidA2)
+        assertSame(origB, daemon(sv, "beta"))
+        assertTrue(isAlive(pidB))
+    }
+
+    @Test fun reconcileStopsRemovedSpec() {
+        val specA = helperSpec("alpha")
+        val specB = helperSpec("beta")
+        val sv = newSupervisor(listOf(specA, specB)).also { it.start() }
+
+        val origA = daemon(sv, "alpha")
+        val pidA = awaitReadyPid(origA)
+        val pidB = awaitReadyPid(daemon(sv, "beta"))
+
+        val plan = sv.reconcile(listOf(specA))
+        assertEquals(listOf("beta"), plan.toStop)
+        assertEquals(emptyList<Spec>(), plan.toStart)
+        assertEquals(listOf("alpha"), plan.unchanged)
+
+        assertEquals(listOf("alpha"), sv.daemons.map { it.spec.name })
+        awaitDead(pidB)
+        assertSame(origA, daemon(sv, "alpha"))
+        assertTrue(isAlive(pidA))
+    }
+
+    @Test fun reconcileForceRestartsOnlyListedIds() {
+        val specA = helperSpec("alpha")
+        val specB = helperSpec("beta")
+        val sv = newSupervisor(listOf(specA, specB)).also { it.start() }
+
+        val origDaemonA = daemon(sv, "alpha")
+        val pidA1 = awaitReadyPid(origDaemonA)
+        val origB = daemon(sv, "beta")
+        val pidB = awaitReadyPid(origB)
+
+        val plan = sv.reconcile(listOf(specA, specB), forceRestart = setOf("alpha", "absent"))
+        assertEquals(listOf("alpha"), plan.toStop)
+        assertEquals(listOf(specA), plan.toStart)
+        assertEquals(listOf("beta"), plan.unchanged)
+
+        awaitDead(pidA1)
+        val newDaemonA = daemon(sv, "alpha")
+        assertNotSame(origDaemonA, newDaemonA)
+        val pidA2 = awaitReadyPid(newDaemonA, excludePid = pidA1)
+        assertNotEquals(pidA1, pidA2)
+        assertSame(origB, daemon(sv, "beta"))
+        assertTrue(isAlive(pidB))
+    }
+
+    @Test fun reconcileForceKillsDaemonWhenHaltTimesOut() {
+        val signals = Collections.synchronizedList(mutableListOf<Pair<Int, Boolean>>())
+        val stubborn = helperSpec("stubborn", mode = "stubborn", tag = "hang")
+        val sv = newSupervisor(
+            specs = listOf(stubborn),
+            graceMs = 250L,
+            killWaitMs = 2_000L,
+            signals = signals,
+        ).also { it.start() }
+
+        val pid = awaitReadyPid(daemon(sv, "stubborn"))
+        val plan = sv.reconcile(emptyList())
+        assertEquals(listOf("stubborn"), plan.toStop)
+        assertTrue(sv.daemons.isEmpty())
+        awaitDead(pid)
+
+        assertTrue("Expected graceful signal (force=false), got $signals", signals.any { !it.second })
+        assertTrue("Expected force-kill signal (force=true) after grace timeout, got $signals", signals.any { it.second })
+    }
+
+    @Test fun removeKeepsDaemonInDaemonsUntilProcessExits() {
+        val slow = helperSpec("slow", mode = "slow")
+        val sv = newSupervisor(listOf(slow), graceMs = 2_000L, killWaitMs = 1_500L).also { it.start() }
+        val pid = awaitReadyPid(daemon(sv, "slow"))
+
+        val done = CountDownLatch(1)
+        val t = Thread {
+            sv.remove(listOf("slow"))
+            done.countDown()
+        }.apply { isDaemon = true; start() }
+
+        // While the slow shutdown hook (~250ms) is still running, the daemon stays listed in sv.daemons.
+        Thread.sleep(60)
+        if (done.count > 0 && isAlive(pid)) {
+            assertTrue("Expected daemon to remain in sv.daemons while still alive", sv.daemons.any { it.spec.name == "slow" })
+        }
+
+        assertTrue("remove timed out", done.await(5, TimeUnit.SECONDS))
+        t.join(1_000)
+        assertTrue(sv.daemons.isEmpty())
+        assertFalse(isAlive(pid))
+    }
+}

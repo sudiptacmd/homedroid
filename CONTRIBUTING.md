@@ -73,7 +73,7 @@ A multi-process app can run container images (see `immich` in `apps.json`). Use 
 `@storage` (the user's chosen location), and env values may use `{{secret}}`.
 
 Catalog apps are isolated by default under `Supervisor.reconcile`: installing, uninstalling,
-enabling, disabling, updating, or clearing an app only cycles that app's process(es) without
+enabling, disabling, updating, or clearing an app only cycles the affected process(es) without
 restarting unrelated modules or core services. Keep `run`, `env`, `binds`, and persisted secrets
 (`{{secret}}`) deterministic so unrelated reconciles never restart the app. Multi-service apps
 (`services`), apps sharing `storageShared`, and `apk` apps during `apk` updates (single update or

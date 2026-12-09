@@ -15,7 +15,31 @@ import java.io.FileWriter
  * group. Signalling only the direct child isn't enough: proot ignores SIGTERM, and killing it
  * orphans the program it was tracing.
  */
-class Supervisor(private val paths: Paths, specs: List<Spec>) {
+class Supervisor internal constructor(
+    private val logsDir: File,
+    private val defaultWorkdir: File,
+    private val baseEnv: () -> Map<String, String>,
+    specs: List<Spec>,
+    private val commandPrefix: () -> List<String> = { Setsid.prefix },
+    private val groupOf: (Int) -> Int = { Setsid.groupOf(it) },
+    private val signalGroup: (pgid: Int, force: Boolean) -> Boolean = { pgid, force ->
+        try {
+            Os.kill(-pgid, if (force) SIGKILL else SIGTERM)
+            true
+        } catch (_: ErrnoException) {
+            false
+        }
+    },
+    private val clockMs: () -> Long = { SystemClock.elapsedRealtime() },
+    private val graceMs: Long = GRACE_MS,
+    private val killWaitMs: Long = KILL_WAIT_MS,
+) {
+    constructor(paths: Paths, specs: List<Spec>) : this(
+        logsDir = paths.logs,
+        defaultWorkdir = paths.home,
+        baseEnv = paths::env,
+        specs = specs,
+    )
     enum class State { STARTING, RUNNING, BACKOFF, STOPPED }
 
     @Volatile var daemons: List<Daemon> = specs.map { Daemon(it) }; private set
@@ -72,12 +96,12 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
     private fun halt(list: List<Daemon>) {
         if (list.isEmpty()) return
         list.forEach { it.signalStop() }
-        val graceDeadline = SystemClock.elapsedRealtime() + GRACE_MS
+        val graceDeadline = clockMs() + graceMs
         list.forEach { it.awaitThread(graceDeadline) }
         val stubborn = list.filter { it.isAlive() }
         if (stubborn.isEmpty()) return
         stubborn.forEach { it.forceKill() }
-        val killDeadline = SystemClock.elapsedRealtime() + KILL_WAIT_MS
+        val killDeadline = clockMs() + killWaitMs
         stubborn.forEach { it.awaitThread(killDeadline) }
     }
 
@@ -85,7 +109,7 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
         @Volatile var state = State.STARTING; private set
         @Volatile var restarts = 0; private set
         /** Starts with the end of the output file, so a restart (or an app update) keeps what came before. */
-        val log = LogRing(200).apply { seed(File(paths.logs, "${spec.name}.log")) }
+        val log = LogRing(200).apply { seed(File(logsDir, "${spec.name}.log")) }
 
         @Volatile private var process: Process? = null
         @Volatile private var pgid = 0
@@ -99,7 +123,7 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
 
         fun signalStop() {
             stopping = true
-            if (!killGroup(SIGTERM)) process?.destroy()
+            if (!killGroup(force = false)) process?.destroy()
             thread?.interrupt()
         }
 
@@ -107,37 +131,32 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
         fun restart() {
             restartRequested = true
             log.add("! restart requested")
-            if (!killGroup(SIGTERM)) process?.destroy()
+            if (!killGroup(force = false)) process?.destroy()
         }
 
         fun isAlive(): Boolean = thread?.isAlive == true || process?.isAlive == true
 
         fun awaitThread(deadlineMs: Long) {
-            val remaining = deadlineMs - SystemClock.elapsedRealtime()
+            val remaining = deadlineMs - clockMs()
             // Guard strictly > 0: Thread.join(0) waits forever in Java.
             if (remaining > 0) thread?.join(remaining)
         }
 
         fun forceKill() {
-            killGroup(SIGKILL)
+            killGroup(force = true)
             process?.takeIf { it.isAlive }?.destroyForcibly()
         }
 
         /** Signals the daemon's process group; false if there's no group to signal. */
-        private fun killGroup(signal: Int): Boolean {
+        private fun killGroup(force: Boolean): Boolean {
             val id = pgid.takeIf { it > 0 } ?: return false
-            return try {
-                Os.kill(-id, signal)
-                true
-            } catch (_: ErrnoException) {
-                false
-            }
+            return signalGroup(id, force)
         }
 
         private fun loop() {
             var backoff = MIN_BACKOFF_MS
             while (!stopping) {
-                val t0 = SystemClock.elapsedRealtime()
+                val t0 = clockMs()
                 val rc = try {
                     runOnce()
                 } catch (e: Exception) {
@@ -150,7 +169,7 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
                     backoff = MIN_BACKOFF_MS
                     continue
                 }
-                if (SystemClock.elapsedRealtime() - t0 > STABLE_MS) backoff = MIN_BACKOFF_MS
+                if (clockMs() - t0 > STABLE_MS) backoff = MIN_BACKOFF_MS
                 restarts++
                 state = State.BACKOFF
                 log.add("! exited with $rc, restarting in ${backoff / 1000}s")
@@ -165,18 +184,18 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
         }
 
         private fun runOnce(): Int {
-            val pb = ProcessBuilder(Setsid.prefix + spec.command).directory(spec.workdir ?: paths.home).redirectErrorStream(true)
-            pb.environment().putAll(paths.env())
+            val pb = ProcessBuilder(commandPrefix() + spec.command).directory(spec.workdir ?: defaultWorkdir).redirectErrorStream(true)
+            pb.environment().putAll(baseEnv())
             pb.environment().putAll(spec.env)
             val p = pb.start()
             process = p
             // setsid either execs in place or (Android 11/12 toybox) forks; see Setsid.
-            pgid = Setsid.groupOf(pidOf(p))
+            pgid = groupOf(pidOf(p))
             if (stopping) signalStop()
             state = State.RUNNING
             p.outputStream.close()
 
-            val file = File(paths.logs, "${spec.name}.log")
+            val file = File(logsDir, "${spec.name}.log")
             var out = FileWriter(file, true)
             var written = file.length()
             try {
@@ -198,7 +217,7 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
             }
             val rc = p.waitFor()
             // Don't leave anything the daemon spawned running into the next attempt.
-            killGroup(SIGKILL)
+            killGroup(force = true)
             pgid = 0
             return rc
         }

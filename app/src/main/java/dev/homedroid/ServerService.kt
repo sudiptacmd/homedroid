@@ -51,7 +51,10 @@ class ServerService : Service() {
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
         // Keep stop/start ordered even if Android creates a new service while the old one stops.
-        private val worker = Executors.newSingleThreadExecutor()
+        @Volatile private var workerThread: Thread? = null
+        private val worker = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "homedroid-server").also { workerThread = it }
+        }
 
         @Volatile
         var supervisor: Supervisor? = null
@@ -336,6 +339,9 @@ class ServerService : Service() {
     }
 
     private fun submitWorkerSync(block: () -> Unit) {
+        check(Thread.currentThread() !== workerThread) {
+            "reconcileSync/removeDaemonsSync must not run on the worker thread"
+        }
         try {
             worker.submit(block).get()
         } catch (e: java.util.concurrent.ExecutionException) {
