@@ -21,7 +21,7 @@ class NetBird(private val p: Paths, private val c: Config) {
     fun spec(ports: Collection<Int>): Spec {
         dir.mkdirs()
         val cmd = NetBirdCore.command(p.exe("netbirdd"), dir.path, socket.path, c.netbirdHostname, c.netbirdManagementUrl, c.netbirdProxy, ports)
-        return Spec("netbirdd", cmd, mapOf("NB_SETUP_KEY" to c.netbirdSetupKey))
+        return Spec(NetBirdCore.SERVICE, cmd, mapOf("NB_SETUP_KEY" to c.netbirdSetupKey))
     }
 
     /** What the dashboard shows: state, address, name and peers; see netbirdd's /status. */
