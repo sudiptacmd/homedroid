@@ -66,7 +66,11 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
 
 - **Job serialization:** Single (`POST /api/modules/<id>/update`) and batch (`POST /api/modules/update-all`) updates run sequentially on `ServerService`'s single-threaded `installer` executor and publish progress through `Jobs`.
 - **`Update all` contract:** Must target only installed apps with status `outdated` (never `current`, `checking`, `error`, or `unknown`), update them one by one, continue past individual app failures with a combined summary (`AppUpdatesCore.formatBatchSummary`), and invalidate + refresh `AppUpdates` after `Jobs.finish`.
-- **Supervisor restart model:** Module enable/disable, install/uninstall, single update, clear data, move, and service/AI setting changes reconcile only the affected daemons via `Supervisor.reconcile` (`ServerService.reconcile`) with live domain gate syncing; unchanged services keep running. `Update all` uses `SupervisorCore.updateRestartGroup` to pause and restart only the target apps (plus sibling `apk` apps when `apk upgrade` runs). `PausedApps` keeps paused apps' services from starting while their job runs, and `POST /api/server/restart` (`ServerService.restart`) remains available for explicit full restarts.
+- **Supervisor restart model:**
+  - Prefer `ServerService.reconcile(ctx)` for module enable/disable, install/uninstall, single update, clear data, move, storage changes, deployments, and core/service/AI setting changes so unchanged daemons keep running. Pass `forceRestart` only when on-disk config files or external binaries change without altering `Spec` (e.g., AI runtime upload/settings, Tailscale hostname/authKey). Reserve `ServerService.restart(ctx)` (`POST /api/server/restart`) strictly for explicit full server restarts.
+  - Keep `Spec` (`SupervisorCore.kt`) deterministic (`data class` compared by value in `SupervisorCore.plan`): never put per-call random values, timestamps, or non-deterministic ordering into `Spec.command`, `Spec.env`, or `Spec.workdir` (persist generated secrets once on disk, e.g., `Apps.secret`).
+  - Handle live side effects outside `Spec`: domain auth gates sync live inside `reconcileSupervisor` via `syncDomainsAndGate`; Tailscale Serve/Funnel route edits call `Tailscale.apply()` without restarting `tailscaled` (and `reconcileSupervisor` runs `Tailscale.apply()` whenever `tailscaled` is in `plan.toStart`).
+  - `Update all` uses `SupervisorCore.updateRestartGroup` to pause (`PausedApps`) and restart only target apps plus sibling installed `apk` apps when `apk upgrade` runs. `Supervisor.halt` stops multiple daemons under one shared `GRACE_MS` deadline (plus a short `KILL_WAIT_MS` reap window). Keep pure diff/grouping logic in `SupervisorCore.kt` paired with `SupervisorCoreTest.kt`.
 - **Web & Phone UI parity:** `#modules` in `dashboard.html` and `AppsActivity.kt` must handle all five statuses consistently (`outdated`: enabled primary Update; `current`: disabled "Up to date"; `checking`: disabled "Checking…"; `error`: warning notice + clickable warning Update fallback; `unknown`: enabled default Update).
 
 ## Localization (i18n)
@@ -117,9 +121,9 @@ When changing `apps.json`, `media-stack.sh`, or module endpoints:
   ```sh
   node --test tests/*.test.cjs
   ```
-- Run Kotlin compilation and JVM unit tests:
+- Run Kotlin compilation, JVM unit tests, and Android lint (when changing Android code/resources):
   ```sh
-  source tools/dev.sh && ./gradlew testDebugUnitTest compileDebugKotlin
+  source tools/dev.sh && ./gradlew testDebugUnitTest compileDebugKotlin lintDebug
   ```
 
 ## Adding a module and opening a pull request
@@ -131,6 +135,15 @@ When changing `apps.json`, `media-stack.sh`, or module endpoints:
    assumptions such as root privileges, Linux capabilities, mounts and low ports. Reuse the
    catalog's services, env and binds. Keep durable configuration and databases in `@data` and
    use `@storage` for a library that users can move to another volume.
+   - Keep `Spec` inputs (command, env, binds, persisted secrets) deterministic so unrelated
+     reconciles never restart the module.
+   - Multi-service modules (`services` array) start/stop together via `app.serviceNames`; apps
+     sharing `storageShared` restart together automatically when the shared storage folder changes.
+   - Set `update.kind` accurately because `Update all` uses `update.kind == "apk"` for the
+     shared-Alpine restart group.
+   - If a module modifies on-disk config outside `Spec`, restart only that module's daemons
+     (`Daemon.restart()` or `ServerService.reconcile(ctx, forceRestart = app.serviceNames)`), never
+     `ServerService.restart(ctx)`.
 2. **Wire up the existing surfaces.** Add the module to `resources.json`, the dashboard mock and
    relevant catalog tests. Bundle its dashboard logo under `app/src/main/assets/module-icons/<id>.png`
    (and list it in `MODULE_LOGOS` in `dashboard.html`, `THIRD_PARTY.md`, and `app/src/main/assets/module-icons/LICENSES.txt`).
@@ -141,7 +154,9 @@ When changing `apps.json`, `media-stack.sh`, or module endpoints:
    `source tools/dev.sh && ./gradlew assembleDebug`. Install the debug APK on a test emulator,
    start Homedroid, and use `adb forward tcp:8800 tcp:8800` to reach the web dashboard. Install
    the module from its card, open its UI, complete first-run setup and exercise the core feature
-   with disposable data. Restart the module and confirm its data persists. Check its logs and
+   with disposable data. Restart the module and confirm its data persists. Verify that installing,
+   toggling (disable/enable), updating, and uninstalling the module leaves other running services
+   online with unchanged PIDs and no "Stopped" flash on sibling modules. Check its logs and
    update status. Test a physical device separately when an ABI or hardware feature matters.
 4. **Measure and capture.** Sample module process PSS and CPU over a stated interval at idle
    and during a representative workload. Reuse the process sampling in `tools/bench.py` and
