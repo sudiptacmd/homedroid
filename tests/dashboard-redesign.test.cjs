@@ -544,3 +544,94 @@ test('pending loginSetup shows Set up login, hides Open on both LAN and loopback
   assert.equal(refreshed, 3);
   assert.equal(toasts[3].bad, true);
 });
+
+// Direct links: /ai, /files, … open one menu alone, and a long-press copies the link.
+const soloStart = script.indexOf('const SOLO_TABS'), soloEnd = script.indexOf('async function refresh()', soloStart);
+assert.ok(soloStart > 0 && soloEnd > soloStart, 'the routing section markers must stay');
+const soloSlice = script.slice(soloStart, soloEnd);
+// The nav's own data-tab values in page order; comments inside the nav list a spare slot.
+const NAV_TABS = [...html.slice(html.indexOf('<nav class="nav"'), html.indexOf('</nav>'))
+  .replace(/<!--[^]*?-->/g, '').matchAll(/data-tab="([a-z-]+)"/g)].map(m => m[1]);
+function soloContext({pathname = '/', hash = ''} = {}) {
+  const links = NAV_TABS.map(id => ({dataset: {tab: id}, getAttribute: () => '#' + id,
+    setAttribute(name, value) { this[name] = value; }, removeAttribute(name) { delete this[name]; }}));
+  const views = NAV_TABS.map(id => {
+    const view = {dataset: {view: id}};
+    view.classList = {toggle: (name, on) => { view.hidden = on; }};
+    return view;
+  });
+  const menus = [], copied = [], opened = [], prevented = [], listeners = {}, docEl = {dataset: {}};
+  let refreshes = 0;
+  const context = {
+    document: {documentElement: docEl, title: '', addEventListener: (name, fn) => { listeners[name] = fn; }},
+    location: {pathname, hash, origin: 'http://phone.local:8800'},
+    addEventListener: (name, fn) => { listeners[name] = fn; },
+    $$: selector => selector === '.nav a[data-tab]' || selector === '[data-tab]' ? links : selector === '[data-view]' ? views : [],
+    $: () => ({textContent: '', scrollIntoView() {}, classList: {add() {}, remove() {}}}),
+    setSidebar() {}, stopListening() {}, closeLive() {}, stopWall() {}, closeMenu() {}, markDock() {},
+    dashTitle: () => 'Pixel 6', refresh() { refreshes++; },
+    settingsLoaded: false, settingsDirty: new Map(), files: {root: '/', path: ''},
+    openMenu: (anchor, items) => menus.push({anchor, items}),
+    copyText: (text, what) => copied.push({text, what}),
+    window: {open: (...args) => opened.push(args)},
+  };
+  vm.runInContext(`${soloSlice}\nthis.solo = {soloTab, route, tabForPath, tab: () => tab};`, vm.createContext(context));
+  return {...context.solo, dataset: docEl.dataset, menus, copied, opened, prevented, views, location: context.location,
+    refreshes: () => refreshes, link: id => links.find(a => a.dataset.tab === id),
+    contextmenu(e) { listeners.contextmenu(e); },
+  };
+}
+test('a direct-link path opens that menu alone and pins it against hash changes', () => {
+  const t = soloContext({pathname: '/ai', hash: '#files'});
+  assert.equal(t.dataset.solo, 'ai');
+  assert.equal(t.soloTab, 'ai');
+  t.route();
+  assert.equal(t.tab(), 'ai', 'the hash must not win over the pinned menu');
+  assert.equal(t.refreshes(), 1);
+  assert.equal(t.views.find(v => v.dataset.view === 'ai').hidden, false);
+  assert.equal(t.views.find(v => v.dataset.view === 'files').hidden, true);
+  t.location.hash = '#settings';
+  t.route();
+  assert.equal(t.tab(), 'ai', 'hash changes must not leave the pinned menu');
+});
+test('only real menu paths go solo: /mcp, the root page and unknown paths keep hash routing', () => {
+  const root = soloContext({pathname: '/'});
+  assert.equal(root.dataset.solo, undefined);
+  assert.equal(root.soloTab, null);
+  root.location.hash = '#files';
+  root.route();
+  assert.equal(root.tab(), 'files');
+  for (const pathname of ['/mcp', '/mcp/', '/index.html', '/nope', '/ai//', '/api/status']) {
+    const t = soloContext({pathname});
+    assert.equal(t.dataset.solo, undefined, pathname);
+    t.location.hash = '#deploys';
+    t.route();
+    assert.equal(t.tab(), 'deploys', pathname);
+  }
+  const slash = soloContext({pathname: '/files/'});
+  assert.equal(slash.dataset.solo, 'files', 'one trailing slash is tolerated');
+  assert.deepEqual(NAV_TABS.filter(id => soloContext({pathname: `/${id}`}).soloTab !== id), ['mcp']);
+});
+test('right-click or long-press on a menu item copies its direct link', () => {
+  const t = soloContext({pathname: '/'});
+  const press = link => t.contextmenu({target: {closest: () => link}, preventDefault: () => t.prevented.push(true)});
+  press(t.link('ai'));
+  assert.equal(t.prevented.length, 1);
+  assert.equal(t.menus.length, 1);
+  assert.deepEqual([...t.menus[0].items].map(i => i.label), ['Open in new tab', 'Copy direct link']);
+  t.menus[0].items[1].run();
+  assert.deepEqual([...t.copied], [{text: 'http://phone.local:8800/ai', what: 'Direct link copied'}]);
+  t.menus[0].items[0].run();
+  assert.deepEqual([...t.opened[0]], ['http://phone.local:8800/ai', '_blank', 'noopener,noreferrer']);
+  // /mcp is the MCP endpoint, not a dashboard page: no browser menu there.
+  press(t.link('mcp'));
+  assert.equal(t.prevented.length, 1);
+  assert.equal(t.menus.length, 1);
+});
+
+test('the dashboard nav, its direct links and DirectLinksCore.kt list the same menus', () => {
+  const core = fs.readFileSync('app/src/main/java/dev/homedroid/DirectLinksCore.kt', 'utf8');
+  const from = core.indexOf('val TABS = setOf('), to = core.indexOf(')', from);
+  const tabs = [...core.slice(from, to).matchAll(/"([a-z-]+)"/g)].map(m => m[1]);
+  assert.deepEqual([...tabs].sort(), NAV_TABS.filter(id => id !== 'mcp').sort());
+});

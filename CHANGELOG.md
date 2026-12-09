@@ -3,6 +3,10 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## Unreleased
+
+- Bookmark a single dashboard menu: hold (or right-click) a menu item and choose **Copy direct link**, then open `http://<phone>:8800/ai`, `/files`, `/deploys` and so on. A direct link shows just that page, with **Open dashboard** back to the full dashboard, and asks for the dashboard password as usual.
+
 ## 1.1.0
 
 - Add the n8n workflow automation and Audiobookshelf modules, both with no exposed first-run page.

@@ -113,6 +113,8 @@ class Dashboard(private val ctx: Context) {
         if (r.path == "/mcp" || r.path.startsWith("/mcp/")) return mcp.handle(r)
         // Deploy hooks for CI: authenticated by their own token or signature, not a session.
         if (r.path.startsWith("/hooks/")) return deployApi.hook(r)
+        // A dashboard menu can be bookmarked on its own: /ai, /files, … (same page, same login).
+        if (r.method == "GET") DirectLinksCore.tabForPath(r.path)?.let { return page(r) }
         if (!r.path.startsWith("/api/")) return Response.error(404, "not found")
         val terminal = r.path == "/api/terminal" || r.path.startsWith("/api/nodes/") && r.path.endsWith("/terminal")
         if (!AuthSecurity.browserAllowed(r.method, r.headers, terminal)) {

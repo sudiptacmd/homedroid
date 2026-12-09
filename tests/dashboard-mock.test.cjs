@@ -36,6 +36,23 @@ test('mock serves CSP dashboard/vendor assets, login cookies, and explicit unkno
   assert.equal((await f.request('missing')).status, 404); assert.match(f.logs[0], /Unhandled GET \/api\/missing/);
   assert.equal((await fetch(f.base + '/vendor/%2e%2e%2fDashboard.kt')).status, 404);
 });
+test('mock serves the dashboard on direct-link paths, but never on /mcp', async t => {
+  const f = await fixture(t);
+  for (const tab of ['overview', 'ai', 'files', 'request-logs']) {
+    for (const route of [`/${tab}`, `/${tab}/`]) {
+      const page = await fetch(f.base + route);
+      assert.equal(page.status, 200, route);
+      assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8', route);
+      assert.match(await page.text(), /How to add a page/, route);
+    }
+  }
+  // Reserved and unknown paths keep their old answers.
+  assert.equal((await fetch(f.base + '/mcp')).status, 404);
+  assert.equal((await fetch(f.base + '/mcp/')).status, 404);
+  assert.equal((await fetch(f.base + '/nope')).status, 404);
+  assert.equal((await fetch(f.base + '/ai//')).status, 404);
+  assert.equal((await fetch(f.base + '/AI')).status, 404);
+});
 test('mock direct share uses one-use invites and exchanges only browser descriptions', async t => {
   const f = await fixture(t);
   const request = async (action, body, headers = {}, route = `direct-share/${action}`) => {
