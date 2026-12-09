@@ -181,7 +181,14 @@ initial_login() (
     --data-binary @- "http://127.0.0.1:$(port "$1")/api/$(api "$1")/config/host/1" >/dev/null 2>&1
 )
 flare_up() { curl -fsS -m 5 -o /dev/null "$FLARE/health" 2>/dev/null; } # the Cloudflare solver module, inside the app
-qbt_up() { [ -x "$R/usr/bin/qbittorrent-nox" ] && curl -fsS -m 5 -o /dev/null "$QBT/api/v2/app/version" 2>/dev/null; }
+# qBittorrent's Web UI asks everyone to log in, this phone included. Its module keeps the generated
+# password in this file; with no file (a password the user set themselves), nothing is attempted,
+# so a wrong guess never counts toward qBittorrent's ban on repeated failed logins.
+QBT_CRED=$R/var/lib/qbittorrent/.homedroid-webui
+qbt_up() {
+  [ -x "$R/usr/bin/qbittorrent-nox" ] && [ -s "$QBT_CRED" ] &&
+    [ "$(curl -sS -m 5 -d username=admin --data-urlencode "password@$QBT_CRED" "$QBT/api/v2/auth/login" 2>/dev/null)" = 'Ok.' ]
+}
 aria2_secret() { sed -n 's/^rpc-secret=//p' "$R/var/lib/aria2/aria2.conf" 2>/dev/null; }
 aria2_up() {
   [ -x "$R/usr/bin/aria2c" ] || return 1
@@ -213,9 +220,25 @@ add_qbittorrent() { # app category-field category
   qbt_up || return 2
   has_named "$1" /downloadclient qBittorrent && return 0
   body=$(from_schema "$1" /downloadclient QBittorrent \
-    "{\"host\":\"127.0.0.1\",\"port\":8081,\"useSsl\":false,\"username\":\"\",\"password\":\"\",\"$2\":\"$3\"}" qBittorrent) || return 1
+    "$(jq -nc --arg p "$(cat "$QBT_CRED")" --arg f "$2" --arg c "$3" \
+      '{host: "127.0.0.1", port: 8081, useSsl: false, username: "admin", password: $p} + {($f): $c}')" qBittorrent) || return 1
   call "$1" POST '/downloadclient?forceSave=true' "$body" >/dev/null || return 1
   log "$(title "$1") now sends downloads to qBittorrent"
+}
+
+# Connections made while qBittorrent let this phone in without a login have no username. Give them
+# the login, on every pass; one with a username (the user's own, or already updated) is left alone.
+fix_qbittorrent_login() { # app
+  qbt_up || return 0
+  list=$(call "$1" GET /downloadclient) || return 0
+  id=$(printf '%s' "$list" | jq -r '[.[] | select(.implementation == "QBittorrent"
+    and ([.fields[] | select(.name == "username") | .value // ""][0] // "") == "")][0].id // empty')
+  [ -n "$id" ] || return 0
+  body=$(printf '%s' "$list" | jq -c --argjson id "$id" --arg p "$(cat "$QBT_CRED")" '
+    [.[] | select(.id == $id)][0]
+    | .fields |= map(if .name == "username" then .value = "admin" elif .name == "password" then .value = $p else . end)') || return 0
+  call "$1" PUT "/downloadclient/$id?forceSave=true" "$body" >/dev/null || return 0
+  log "$(title "$1") now logs in to qBittorrent"
 }
 
 # Radarr, Sonarr and Prowlarr talk to aria2 over XML-RPC at /rpc. aria2 has no categories, so
@@ -303,16 +326,19 @@ link() {
 link_now() {
   if up radarr; then
     once radarr qbittorrent add_qbittorrent radarr movieCategory radarr
+    fix_qbittorrent_login radarr
     once radarr aria2 add_aria2 radarr
     once radarr root add_root radarr "$MEDIA/Movies"
   fi
   if up sonarr; then
     once sonarr qbittorrent add_qbittorrent sonarr tvCategory tv-sonarr
+    fix_qbittorrent_login sonarr
     once sonarr aria2 add_aria2 sonarr
     once sonarr root add_root sonarr "$MEDIA/Shows"
   fi
   if up prowlarr; then
     once prowlarr qbittorrent add_qbittorrent prowlarr category prowlarr
+    fix_qbittorrent_login prowlarr
     once prowlarr aria2 add_aria2 prowlarr
     once prowlarr radarr add_to_prowlarr radarr
     once prowlarr sonarr add_to_prowlarr sonarr
