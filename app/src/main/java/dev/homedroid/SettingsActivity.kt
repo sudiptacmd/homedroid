@@ -326,7 +326,7 @@ class SettingsActivity : MobileActivity() {
         s.done(); s.show()
     }
 
-    private fun applyServices() { if (ServerService.active) ServerService.restart(this) }
+    private fun applyServices() { if (ServerService.active) ServerService.reconcile(this) }
 
     private fun saved(message: String = getString(R.string.common_saved)) = design.snackbar(if (ServerService.active) getString(R.string.common_saved_restarting, message) else message)
 
@@ -349,7 +349,7 @@ class SettingsActivity : MobileActivity() {
             if (value != cfg.sshPort) {
                 if (!portFree(value) || Deploys(this, Paths(this)).usesPort(value)) { port.error(getString(R.string.settings_port_taken, value)); return@save false }
                 cfg.sshPort = value
-                if (cfg.sshEnabled && ServerService.active) ServerService.restart(this)
+                if (cfg.sshEnabled && ServerService.active) ServerService.reconcile(this)
                 design.snackbar(getString(R.string.settings_ssh_port_changed, value) + if (cfg.sshEnabled && ServerService.active) getString(R.string.settings_restarting_suffix) else ".")
             }
             bind(); true
@@ -393,7 +393,11 @@ class SettingsActivity : MobileActivity() {
             host.error(null)
             val value = host.value.trim().lowercase()
             if (!PhoneSettings.validHostname(value)) { host.error(getString(R.string.settings_hostname_error)); false }
-            else { cfg.tailscaleHostname = value; cfg.tailscaleAuthKey = key.value.trim(); applyServices(); saved(); true }
+            else {
+                cfg.tailscaleHostname = value; cfg.tailscaleAuthKey = key.value.trim()
+                if (ServerService.active) ServerService.reconcile(this, forceRestart = setOf("tailscaled"))
+                saved(); true
+            }
         }
         save
     }

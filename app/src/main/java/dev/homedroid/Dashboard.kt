@@ -761,7 +761,7 @@ class Dashboard(private val ctx: Context) {
             ai.cfg.enabled = action == "enable"
             if (ai.cfg.enabled) ai.start() else ai.stop()
             // Starts or stops the on-phone model with the other services.
-            ServerService.restart(ctx)
+            ServerService.reconcile(ctx)
             return Response.ok()
         }
         CORE.firstOrNull { it.id == id }?.let { m ->
@@ -769,7 +769,7 @@ class Dashboard(private val ctx: Context) {
                 "enable", "disable" -> setCoreEnabled(m.id, action == "enable", r)?.let { return it }
                 else -> return Response.error(400, "built-in modules can only be enabled or disabled")
             }
-            ServerService.restart(ctx)
+            ServerService.reconcile(ctx)
             return Response.ok()
         }
         val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
@@ -787,7 +787,7 @@ class Dashboard(private val ctx: Context) {
             "remove" -> r.json().let {
                 val library = it.optBoolean("deleteLibrary")
                 if (library && !LibraryDeleteCore.confirmed(it.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
-                forgetAppRoute(app.id)
+                if (forgetAppRoute(app.id) && cfg.tailscaleEnabled) background { tailscale.apply() }
                 ServerService.uninstall(ctx, app, it.optBoolean("deleteData") || library, library)
             }
             "clear" -> {
@@ -800,7 +800,7 @@ class Dashboard(private val ctx: Context) {
             "setup-login" -> return setupAppLogin(app, r)
             "enable", "disable" -> {
                 cfg.setDisabled(app.id, action == "disable")
-                ServerService.restart(ctx)
+                ServerService.reconcile(ctx)
             }
             else -> return Response.error(400, "unknown action $action")
         }
@@ -921,11 +921,12 @@ class Dashboard(private val ctx: Context) {
         TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes).forEach { put(it.app, it.mode) }
     }
 
-    /** Drops [app]'s saved route so no Serve/Funnel route lingers for a removed app. */
-    private fun forgetAppRoute(app: String) {
+    /** Drops [app]'s saved route so no Serve/Funnel route lingers for a removed app; returns whether one was removed. */
+    private fun forgetAppRoute(app: String): Boolean {
         val saved = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
-        if (saved.none { it.app == app }) return
+        if (saved.none { it.app == app }) return false
         cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(saved.filter { it.app != app })
+        return true
     }
 
     private fun tailscaleRoute(r: Request, seg: List<String>): Response {
@@ -938,7 +939,7 @@ class Dashboard(private val ctx: Context) {
                 saveTailscale(r.json())?.let { return it }
                 // The proxy is a tailscaled flag, so it needs a new process (which then applies
                 // everything); the rest is applied to the running one with `tailscale up`.
-                if (proxy != cfg.tailscaleProxy) ServerService.restart(ctx) else background { tailscale.apply() }
+                if (proxy != cfg.tailscaleProxy) ServerService.reconcile(ctx) else background { tailscale.apply() }
             }
             listOf("login") -> background { tailscale.apply() }
             listOf("logout") -> tailscale.logout()?.let { return Response.error(500, it) }
@@ -1013,7 +1014,7 @@ class Dashboard(private val ctx: Context) {
             if (port != cfg.sshPort) {
                 if (!portFree(port) || deploys.usesPort(port)) return Response.error(409, "Another app on the phone is already using port $port")
                 cfg.sshPort = port
-                if (cfg.sshEnabled) ServerService.restart(ctx)
+                if (cfg.sshEnabled) ServerService.reconcile(ctx)
             }
         }
         if (password.isNotEmpty()) {

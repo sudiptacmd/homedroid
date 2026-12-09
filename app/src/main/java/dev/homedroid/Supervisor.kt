@@ -46,6 +46,37 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
         fresh.forEach { it.start() }
     }
 
+    /**
+     * Brings the running daemon set in line with [desired]:
+     * - Stops and removes daemons dropped from [desired], whose [Spec] changed, or in [forceRestart].
+     * - Starts fresh daemons for added, changed, or forced entries (only after old ones exit).
+     * - Leaves every unchanged daemon running untouched, preserving [desired] order.
+     */
+    @Synchronized fun reconcile(
+        desired: List<Spec>,
+        forceRestart: Set<String> = emptySet(),
+    ): SupervisorCore.ReconcilePlan {
+        if (stopped) return SupervisorCore.ReconcilePlan(emptyList(), emptyList(), emptyList())
+        val plan = SupervisorCore.plan(daemons.map { it.spec }, desired, forceRestart)
+        if (plan.isEmpty) return plan
+        val stopSet = plan.toStop.toSet()
+        val gone = daemons.filter { it.spec.name in stopSet }
+        val kept = daemons.filterNot { it.spec.name in stopSet }
+        if (gone.isNotEmpty()) {
+            daemons = kept
+            halt(gone)
+        }
+        if (stopped) return plan
+        val fresh = plan.toStart.map { Daemon(it) }
+        if (fresh.isNotEmpty()) {
+            val byName = (kept + fresh).associateBy { it.spec.name }
+            val desiredOrder = desired.map { it.name }.distinct()
+            daemons = desiredOrder.mapNotNull { byName[it] }
+            fresh.forEach { it.start() }
+        }
+        return plan
+    }
+
     private fun halt(list: List<Daemon>) {
         list.forEach { it.signalStop() }
         list.forEach { it.awaitStop(GRACE_MS) }
