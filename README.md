@@ -402,7 +402,12 @@ release (`1.17.1` or newer; Homedroid installs Java 17, 21 or 25 automatically),
 **Minecraft** folder under Files), and join the phone's address on TCP port 25565 from a matching
 Java Edition client. Worlds and `server.properties` stay intact across version changes. Memory,
 player limit, online authentication and server name are settings on the module card; the default
-Java heap is 1 GB.
+Java heap is 1 GB. The default settings stay simple, and a collapsible **Advanced** dropdown at
+the bottom of the settings dialog holds performance presets (**Low-RAM** or **Balanced**) with a
+live load meter, view and simulation distance, the Nether, network compression, garbage collector
+and entity density, an optional texture pack with one-tap removal, and uploading, toggling or
+deleting Paper `.jar` plugins. Paper runs Bukkit, Spigot and Paper `.jar` plugins and world
+datapacks; Forge and Fabric mods need a modded client and are not supported.
 
 ## Workflow automation (n8n)
 
