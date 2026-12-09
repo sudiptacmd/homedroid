@@ -260,6 +260,14 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "minecraft", "plugin") -> minecraftPlugin(r)
             r.method == "POST" && seg == listOf("modules", "minecraft", "plugin", "upload") -> minecraftPluginUpload(r)
             r.method == "POST" && seg == listOf("modules", "minecraft", "plugin", "delete") -> minecraftPluginDelete(r)
+            r.method == "GET" && seg == listOf("modules", "kiwix", "library") -> kiwixLibrary()
+            r.method == "GET" && seg == listOf("modules", "kiwix", "catalog") -> kiwixCatalog(r)
+            r.method == "POST" && seg == listOf("modules", "kiwix", "download") -> kiwixDownload(r)
+            r.method == "POST" && seg == listOf("modules", "kiwix", "delete") -> kiwixDelete(r)
+            r.method == "GET" && seg == listOf("modules", "protomaps", "library") -> protomapsLibrary()
+            r.method == "GET" && seg == listOf("modules", "protomaps", "catalog") -> protomapsCatalog(r)
+            r.method == "POST" && seg == listOf("modules", "protomaps", "download") -> protomapsDownload(r)
+            r.method == "POST" && seg == listOf("modules", "protomaps", "delete") -> protomapsDelete(r)
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "deploys" && seg[2] == "config" -> {
@@ -669,6 +677,116 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun minecraftApp() = apps.catalog.firstOrNull { it.id == "minecraft" && apps.isInstalled(it) }
+
+    private fun kiwixApp() = apps.catalog.firstOrNull { it.id == "kiwix" && apps.isInstalled(it) }
+
+    private fun kiwixLibrary(): Response {
+        val app = kiwixApp() ?: return Response.error(404, "Kiwix is not installed")
+        val dir = KiwixCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+        return Response.json(KiwixCore.libraryJson(dir))
+    }
+
+    private fun kiwixCatalog(r: Request): Response {
+        kiwixApp() ?: return Response.error(404, "Kiwix is not installed")
+        return try {
+            val result = Kiwix.fetchCatalog(r.query["q"], r.query["lang"])
+            Response.json(result.toJson())
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid Kiwix catalog query")
+        } catch (e: java.io.IOException) {
+            Response.error(502, e.message ?: "Couldn't reach Kiwix library")
+        }
+    }
+
+    private fun kiwixDownload(r: Request): Response {
+        val app = kiwixApp() ?: return Response.error(404, "Kiwix is not installed")
+        if (Jobs.running) return Response.error(409, "Another job is already running")
+        val items = try {
+            KiwixCore.parseBatchDownloadRequest(r.json())
+        } catch (e: IllegalArgumentException) {
+            return Response.error(400, e.message ?: "Invalid download request")
+        }
+        val dir = KiwixCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+        Kiwix.startDownloads(dir, items)
+        return Response.json(
+            JSONObject()
+                .put("ok", true)
+                .put("count", items.size)
+                .put("filename", items[0].filename)
+                .put("filenames", jsonArray(items.map { it.filename }))
+                .put("job", true)
+        )
+    }
+
+    private fun kiwixDelete(r: Request): Response {
+        val app = kiwixApp() ?: return Response.error(404, "Kiwix is not installed")
+        return try {
+            val filename = KiwixCore.parseDeleteRequest(r.json())
+            val dir = KiwixCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+            val deleted = KiwixCore.deleteLocalFile(dir, filename)
+            Response.json(KiwixCore.libraryJson(dir).put("deleted", deleted.toJson()))
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid ZIM filename")
+        } catch (e: IllegalStateException) {
+            Response.error(500, e.message ?: "Could not delete ZIM archive")
+        }
+    }
+
+    private fun protomapsApp() = apps.catalog.firstOrNull { it.id == "protomaps" && apps.isInstalled(it) }
+
+    private fun protomapsLibrary(): Response {
+        val app = protomapsApp() ?: return Response.error(404, "Protomaps is not installed")
+        val dir = ProtomapsCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+        runCatching { ProtomapsCore.writeMapsIndex(alpine.root, dir) }
+        return Response.json(ProtomapsCore.libraryJson(dir))
+    }
+
+    private fun protomapsCatalog(r: Request): Response {
+        protomapsApp() ?: return Response.error(404, "Protomaps is not installed")
+        return try {
+            val entries = Protomaps.fetchCatalog(r.query["q"], r.query["kind"])
+            Response.json(ProtomapsCore.catalogJson(entries))
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid Protomaps search query")
+        } catch (e: java.io.IOException) {
+            Response.error(502, e.message ?: "Couldn't reach map search service")
+        }
+    }
+
+    private fun protomapsDownload(r: Request): Response {
+        val app = protomapsApp() ?: return Response.error(404, "Protomaps is not installed")
+        if (Jobs.running) return Response.error(409, "Another job is already running")
+        val items = try {
+            ProtomapsCore.parseBatchExtractRequest(r.json())
+        } catch (e: IllegalArgumentException) {
+            return Response.error(400, e.message ?: "Invalid map download request")
+        }
+        val dir = ProtomapsCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+        Protomaps.startDownloads(alpine, dir, items)
+        return Response.json(
+            JSONObject()
+                .put("ok", true)
+                .put("count", items.size)
+                .put("filename", items[0].filename)
+                .put("filenames", jsonArray(items.map { it.filename }))
+                .put("job", true)
+        )
+    }
+
+    private fun protomapsDelete(r: Request): Response {
+        val app = protomapsApp() ?: return Response.error(404, "Protomaps is not installed")
+        return try {
+            val filename = ProtomapsCore.parseDeleteRequest(r.json())
+            val dir = ProtomapsCore.resolveLibraryDir(alpine.root, cfg.storageDir(app))
+            val deleted = ProtomapsCore.deleteLocalFile(dir, filename)
+            runCatching { ProtomapsCore.writeMapsIndex(alpine.root, dir) }
+            Response.json(ProtomapsCore.libraryJson(dir).put("deleted", deleted.toJson()))
+        } catch (e: IllegalArgumentException) {
+            Response.error(400, e.message ?: "Invalid PMTiles filename")
+        } catch (e: IllegalStateException) {
+            Response.error(500, e.message ?: "Could not delete PMTiles archive")
+        }
+    }
 
     private fun moduleConnection(id: String): Response {
         val app = apps.catalog.firstOrNull { it.id == id && it.connection != null && apps.isInstalled(it) }

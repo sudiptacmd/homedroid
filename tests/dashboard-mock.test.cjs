@@ -719,3 +719,107 @@ test('Tailscale app routes are saved per phone, validated, and dropped when an a
   assert.equal(uninstalled.status, 200);
   assert.deepEqual((await f.request('tailscale')).data.appRoutes, {jellyfin: 'tailnet'});
 });
+
+test('kiwix installs, runs on port 8085 and exposes its ZIM library storage', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'kiwix');
+  assert.ok(before);
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8085);
+  assert.equal(before.storageLabel, 'ZIM library');
+  assert.equal((await f.request('modules/kiwix/library')).status, 404);
+  assert.equal((await f.request('modules/kiwix/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'kiwix')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'kiwix');
+  assert.equal(mod.installed, true);
+  assert.equal(mod.openable, true);
+  assert.deepEqual(mod.services, ['kiwix']);
+
+  const cat = await f.request('modules/kiwix/catalog?lang=all');
+  assert.equal(cat.status, 200);
+  assert.equal(cat.data.entries.length, 2);
+  const [first, second] = cat.data.entries;
+
+  const badDl = await f.request('modules/kiwix/download', 'POST', {items: [{url: 'https://evil.example.com/x.zim'}]});
+  assert.equal(badDl.status, 400);
+  const emptyDl = await f.request('modules/kiwix/download', 'POST', {items: []});
+  assert.equal(emptyDl.status, 400);
+
+  const dl = await f.request('modules/kiwix/download', 'POST', {
+    items: [
+      {url: first.url, filename: first.filename, title: first.title},
+      {url: second.url, filename: second.filename, title: second.title},
+    ],
+  });
+  assert.equal(dl.status, 200);
+  assert.equal(dl.data.count, 2);
+  assert.deepEqual(dl.data.filenames, [first.filename, second.filename]);
+
+  const lib = await f.request('modules/kiwix/library');
+  assert.equal(lib.status, 200);
+  assert.deepEqual(lib.data.files.map(x => x.name), [first.filename, second.filename]);
+
+  const del = await f.request('modules/kiwix/delete', 'POST', {filename: first.filename});
+  assert.equal(del.status, 200);
+  assert.deepEqual(del.data.files.map(x => x.name), [second.filename]);
+});
+
+test('protomaps installs, runs on port 8086 and exposes its Maps library storage', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'protomaps');
+  assert.ok(before);
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8086);
+  assert.equal(before.storageLabel, 'Maps library');
+  assert.equal((await f.request('modules/protomaps/library')).status, 404);
+  assert.equal((await f.request('modules/protomaps/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'protomaps')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'protomaps');
+  assert.equal(mod.installed, true);
+  assert.equal(mod.openable, true);
+  assert.deepEqual(mod.services, ['protomaps']);
+
+  const cities = await f.request('modules/protomaps/catalog?kind=city');
+  assert.equal(cities.status, 200);
+  assert.equal(cities.data.entries.length, 1);
+  const all = await f.request('modules/protomaps/catalog?kind=all');
+  assert.equal(all.data.entries.length, 3);
+  const [country, , city] = all.data.entries;
+
+  const badDl = await f.request('modules/protomaps/download', 'POST', {items: [{filename: 'bad.pmtiles', bbox: '10,10,5,5'}]});
+  assert.equal(badDl.status, 400);
+
+  const dl = await f.request('modules/protomaps/download', 'POST', {
+    items: [
+      {filename: country.filename, title: country.title, bbox: country.bbox, maxZoom: country.maxZoom},
+      {filename: city.filename, title: city.title, bbox: city.bbox, maxZoom: city.maxZoom},
+    ],
+  });
+  assert.equal(dl.status, 200);
+  assert.deepEqual(dl.data.filenames, [country.filename, city.filename]);
+
+  const lib = await f.request('modules/protomaps/library');
+  assert.deepEqual(lib.data.files.map(x => x.name), [country.filename, city.filename]);
+
+  const del = await f.request('modules/protomaps/delete', 'POST', {filename: country.filename});
+  assert.equal(del.status, 200);
+  assert.deepEqual(del.data.files.map(x => x.name), [city.filename]);
+});
+
+test('kolibri installs, runs on port 8088 and exposes its Kolibri library storage', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'kolibri');
+  assert.ok(before);
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8088);
+  assert.equal(before.storageLabel, 'Kolibri library');
+  assert.equal((await f.request('modules/kolibri/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'kolibri')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'kolibri');
+  assert.equal(mod.installed, true);
+  assert.equal(mod.openable, true);
+  assert.deepEqual(mod.services, ['kolibri']);
+});

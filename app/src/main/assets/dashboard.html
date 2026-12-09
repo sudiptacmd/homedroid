@@ -1082,6 +1082,62 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
 .rule { border-top: 1px solid var(--line); }
 .max { max-width: 70ch; }
 @media (max-width: 640px) { .mrow { grid-template-columns: minmax(0, 1fr) auto; } .mrow .ml { grid-column: 1 / -1; } .todo li { flex-wrap: wrap; } .todo li .btn { margin-left: 0; } }
+/* Reusable catalog multi-select picker (Kiwix, Protomaps, future offline libraries). */
+dialog:has(.cp-shell) { width: min(680px, calc(100vw - 24px)); }
+.cp-shell { display: flex; flex-direction: column; max-height: min(86vh, 760px); }
+.cp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.cp-head-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.cp-head h3 { margin: 0; font-size: calc(16px * var(--fs)); font-weight: 650; }
+.cp-storage { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: calc(12px * var(--fs)); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.cp-tabs { display: flex; gap: 4px; padding: 8px 20px 0; border-bottom: 1px solid var(--line); background: var(--surface); }
+.cp-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font-weight: 550; font-size: calc(13.5px * var(--fs)); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease); }
+.cp-tab:hover { color: var(--text); }
+.cp-tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.cp-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: calc(11.5px * var(--fs)); font-variant-numeric: tabular-nums; color: var(--text-2); }
+.cp-tab[aria-selected="true"] .cp-count { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); }
+.cp-job { padding: 10px 20px 0; }
+.cp-job-card { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); display: grid; gap: 6px; }
+.cp-job-done { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line)); border-radius: var(--r-sm); background: var(--ok-soft); display: flex; align-items: center; gap: 8px; color: var(--ok); font-size: calc(13px * var(--fs)); }
+.cp-toolbar { display: grid; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.cp-search-row { display: flex; gap: 8px; align-items: center; }
+.cp-search-wrap { position: relative; flex: 1; min-width: 0; }
+.cp-search-wrap input { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); color: var(--text); }
+.cp-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.cp-pill { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); font-size: calc(12.5px * var(--fs)); font-weight: 550; cursor: pointer; transition: background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease); }
+.cp-pill:hover { background: var(--hover); color: var(--text); }
+.cp-pill[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.cp-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.cp-body { flex: 1; min-height: 180px; overflow-y: auto; overscroll-behavior: contain; padding: 12px 20px 16px; display: grid; gap: 8px; align-content: start; }
+.cp-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; min-height: 56px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); cursor: pointer; transition: background var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease); }
+.cp-item:hover { background: var(--hover); border-color: var(--line-2); }
+.cp-item.is-selected { background: var(--accent-soft); border-color: var(--accent); }
+.cp-item.is-installed { cursor: default; background: var(--surface-2); }
+.cp-item.is-installed:hover { background: var(--surface-2); border-color: var(--line); }
+.cp-check { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--accent); cursor: pointer; }
+.cp-item-body { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.cp-item-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cp-item-title { font-weight: 600; color: var(--text); line-height: 1.3; }
+.cp-item-desc { font-size: calc(12.5px * var(--fs)); color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cp-item-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: calc(12px * var(--fs)); color: var(--muted); font-variant-numeric: tabular-nums; }
+.cp-tag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: calc(11px * var(--fs)); font-weight: 550; color: var(--text-2); white-space: nowrap; }
+.cp-item.is-selected .cp-tag { background: var(--surface); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.cp-skel { height: 68px; border-radius: var(--r); border: 1px solid var(--line); background: linear-gradient(90deg, var(--surface-2) 25%, var(--hover) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: cp-shimmer 1.2s infinite linear; }
+@keyframes cp-shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .cp-skel { animation: none; } .cp-item, .cp-pill, .cp-tab { transition: none; } }
+.cp-tray { display: flex; gap: 6px; flex-wrap: wrap; max-height: 76px; overflow-y: auto; padding: 8px 20px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.cp-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 3px 6px 3px 10px; border-radius: 999px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); color: var(--text); font-size: calc(12px * var(--fs)); font-weight: 500; }
+.cp-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-chip button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); cursor: pointer; padding: 0; font-size: 14px; line-height: 1; }
+.cp-chip button:hover { background: var(--hover); color: var(--text); }
+.cp-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+.cp-foot-acts { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+@media (max-width: 600px) {
+  dialog:has(.cp-shell) { width: calc(100vw - 16px); }
+  .cp-head, .cp-tabs, .cp-toolbar, .cp-body, .cp-tray, .cp-foot { padding-inline: 14px; }
+  .cp-pill { min-height: 38px; }
+  .cp-foot { flex-direction: column; align-items: stretch; }
+  .cp-foot-acts { margin-left: 0; justify-content: flex-end; }
+}
 </style>
 </head>
 <body>
@@ -2420,7 +2476,7 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr',
+  'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'kiwix', 'kolibri', 'mosquitto', 'protomaps', 'prowlarr',
   'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
@@ -3207,6 +3263,489 @@ async function minecraftClearPack(server, form, copy, repaint) {
   if (saved?.restart) await minecraftRestartPrompt(copy);
   return saved;
 }
+const catalogPickerCommonCopy = {
+  en: {
+    tabBrowse: 'Explore', tabInstalled: 'Installed', selectVisible: 'Select visible',
+    deselectVisible: 'Deselect visible', clearSelection: 'Clear', close: 'Close',
+    remove: 'Delete', installed: 'Installed', search: 'Search', free: 'Free',
+    selectedNone: 'Select one or more items to download',
+    selectedCount: '%1 selected', selectedCountSize: '%1 selected · %2',
+    downloadSelected: 'Download selected (%1)', confirmBtn: 'Download all',
+    removeChipAria: 'Remove %1 from selection',
+  },
+  pt: {
+    tabBrowse: 'Explorar', tabInstalled: 'Instalados', selectVisible: 'Selecionar visíveis',
+    deselectVisible: 'Desmarcar visíveis', clearSelection: 'Limpar', close: 'Fechar',
+    remove: 'Excluir', installed: 'Instalado', search: 'Buscar', free: 'Livres',
+    selectedNone: 'Selecione um ou mais itens para baixar',
+    selectedCount: '%1 selecionado(s)', selectedCountSize: '%1 selecionado(s) · %2',
+    downloadSelected: 'Baixar selecionados (%1)', confirmBtn: 'Baixar todos',
+    removeChipAria: 'Remover %1 da seleção',
+  },
+  ar: {
+    tabBrowse: 'استكشاف', tabInstalled: 'المثبتة', selectVisible: 'تحديد الظاهر',
+    deselectVisible: 'إلغاء تحديد الظاهر', clearSelection: 'مسح', close: 'إغلاق',
+    remove: 'حذف', installed: 'مثبت', search: 'بحث', free: 'متاحة',
+    selectedNone: 'اختر عنصراً أو أكثر للتنزيل',
+    selectedCount: 'تم اختيار %1', selectedCountSize: 'تم اختيار %1 · %2',
+    downloadSelected: 'تنزيل المحدد (%1)', confirmBtn: 'تنزيل الكل',
+    removeChipAria: 'إزالة %1 من التحديد',
+  },
+};
+/**
+ * Reusable multi-select offline catalog picker modal (tabs: Explore + Installed,
+ * pill filters, debounced search, skeleton loading, removable selection tray,
+ * confirmation dialog, and live job progress bar).
+ */
+async function openCatalogPicker(spec) {
+  const locale = moduleConnectionLocale();
+  const common = catalogPickerCommonCopy[locale] || catalogPickerCommonCopy.en;
+  const copy = {...common, ...(spec.copy[locale] || spec.copy.en)};
+  const dlg = $('#modal'), form = $('#modalForm');
+  let lib;
+  try { lib = await api(spec.libraryEndpoint); }
+  catch { toast(copy.failed, true); return; }
+
+  const filterOpts = spec.filters(copy);
+  let activeFilter = spec.defaultFilter ? spec.defaultFilter(locale) : filterOpts[0].value;
+  let activeTab = 'browse';
+  let installedNames = new Set(), lastEntries = [];
+  let jobRunning = false, jobTimer = null, sawRunning = false, debounceTimer = null;
+  const selected = new Map();
+
+  form.innerHTML = `<div class="cp-shell" lang="${locale}">
+    <div class="cp-head">
+      <div class="cp-head-meta">
+        <h3>${esc(copy.title)}</h3>
+        <span class="cp-storage" data-cp-free>${esc(copy.free)}: ${esc(bytes(lib.freeBytes || 0))}</span>
+      </div>
+      <button class="btn ghost sm" type="button" data-cp-close>${esc(copy.close)}</button>
+    </div>
+    <div class="cp-tabs" role="tablist">
+      <button class="cp-tab" type="button" role="tab" data-cp-tab="browse" aria-selected="true">${esc(copy.tabBrowse)}</button>
+      <button class="cp-tab" type="button" role="tab" data-cp-tab="installed" aria-selected="false">${esc(copy.tabInstalled)} <span class="cp-count" data-cp-inst-count>0</span></button>
+    </div>
+    <div class="cp-job" data-cp-job hidden></div>
+    <div class="cp-toolbar" data-cp-toolbar>
+      <div class="cp-search-row">
+        <div class="cp-search-wrap">
+          <label class="sr" for="cpSearchInput">${esc(copy.search)}</label>
+          <input id="cpSearchInput" type="search" data-cp-q placeholder="${esc(copy.searchPlaceholder)}">
+        </div>
+        <button class="btn primary sm" type="button" data-cp-search>${esc(copy.search)}</button>
+      </div>
+      <div class="cp-pills" data-cp-pills role="group" aria-label="${esc(copy.filterLabel || copy.title)}">
+        ${filterOpts.map(o => `<button class="cp-pill" type="button" data-cp-filter="${esc(o.value)}" aria-pressed="${o.value === activeFilter}">${esc(o.label)}</button>`).join('')}
+      </div>
+      <div class="cp-list-head" data-cp-list-head hidden>
+        <span data-cp-result-meta></span>
+        <button class="btn ghost sm" type="button" data-cp-toggle-visible></button>
+      </div>
+    </div>
+    <div class="cp-body" data-cp-body></div>
+    <div class="cp-tray" data-cp-tray hidden aria-label="${esc(copy.selectedTitle || copy.tabBrowse)}"></div>
+    <div class="cp-foot" data-cp-foot>
+      <span class="hint" data-cp-sel-info aria-live="polite">${esc(copy.selectedNone)}</span>
+      <div class="cp-foot-acts">
+        <button class="btn ghost sm" type="button" data-cp-clear hidden>${esc(copy.clearSelection)}</button>
+        <button class="btn primary sm" type="button" data-cp-dl-all disabled>${icon('download')}<span data-cp-dl-label>${esc(copy.downloadSelected.replace('%1', '0'))}</span></button>
+      </div>
+    </div>
+  </div>`;
+
+  const freeEl = $('[data-cp-free]', form), jobWrap = $('[data-cp-job]', form);
+  const toolbar = $('[data-cp-toolbar]', form), bodyEl = $('[data-cp-body]', form);
+  const trayEl = $('[data-cp-tray]', form), footEl = $('[data-cp-foot]', form);
+  const qInput = $('[data-cp-q]', form), instCountEl = $('[data-cp-inst-count]', form);
+  const listHead = $('[data-cp-list-head]', form), resultMeta = $('[data-cp-result-meta]', form), toggleVisBtn = $('[data-cp-toggle-visible]', form);
+  const selInfo = $('[data-cp-sel-info]', form), clearBtn = $('[data-cp-clear]', form);
+  const dlAllBtn = $('[data-cp-dl-all]', form), dlAllLabel = $('[data-cp-dl-label]', form);
+
+  const visibleSelectable = () => lastEntries.filter(e => !installedNames.has(e.filename));
+  const updateSelectionUi = () => {
+    const list = [...selected.values()];
+    const count = list.length;
+    const total = spec.showTotalSize ? list.reduce((sum, e) => sum + (Number(e.sizeBytes) || 0), 0) : 0;
+    selInfo.textContent = !count ? copy.selectedNone
+      : spec.showTotalSize ? copy.selectedCountSize.replace('%1', String(count)).replace('%2', bytes(total))
+      : copy.selectedCount.replace('%1', String(count));
+    clearBtn.hidden = count === 0 || jobRunning;
+    dlAllBtn.disabled = count === 0 || jobRunning;
+    dlAllLabel.textContent = copy.downloadSelected.replace('%1', String(count));
+    trayEl.hidden = count === 0 || activeTab !== 'browse';
+    if (!trayEl.hidden) {
+      trayEl.innerHTML = list.map(e => `<span class="cp-chip"><span>${esc(e.title)}</span><button type="button" data-cp-unpick="${esc(e.filename)}" aria-label="${esc(copy.removeChipAria.replace('%1', e.title))}">×</button></span>`).join('');
+    }
+    const avail = visibleSelectable();
+    if (activeTab === 'browse' && avail.length > 0) {
+      const allPicked = avail.every(e => selected.has(e.filename));
+      listHead.hidden = false;
+      resultMeta.textContent = `${lastEntries.length} ${lastEntries.length === 1 ? 'item' : 'items'}`;
+      toggleVisBtn.textContent = allPicked ? copy.deselectVisible : copy.selectVisible;
+    } else {
+      listHead.hidden = true;
+    }
+  };
+
+  const renderInstalled = () => {
+    const files = Array.isArray(lib?.files) ? lib.files : [];
+    installedNames = new Set(files.map(f => f.name));
+    for (const name of installedNames) selected.delete(name);
+    instCountEl.textContent = String(files.length);
+    freeEl.textContent = `${copy.free}: ${bytes(lib?.freeBytes || 0)}`;
+    if (activeTab === 'installed') {
+      if (!files.length) {
+        bodyEl.innerHTML = `<div class="hint" style="padding:12px 0">${esc(copy.installedEmpty)}</div>`;
+      } else {
+        bodyEl.innerHTML = files.map(f => `<div class="cp-item is-installed">
+          <div class="cp-item-body">
+            <div class="cp-item-title ellipsis">${esc(f.name)}</div>
+            <div class="cp-item-meta"><span>${esc(bytes(f.sizeBytes || 0))}</span></div>
+          </div>
+          <button class="btn ghost sm danger" type="button" data-cp-del="${esc(f.name)}">${icon('trash')}${esc(copy.remove)}</button>
+        </div>`).join('');
+      }
+    }
+    updateSelectionUi();
+  };
+
+  const renderCatalog = () => {
+    if (activeTab !== 'browse') return;
+    if (!lastEntries.length) {
+      bodyEl.innerHTML = `<div class="hint" style="padding:12px 0">${esc(copy.noResults)}</div>`;
+      updateSelectionUi();
+      return;
+    }
+    bodyEl.innerHTML = lastEntries.map((e, idx) => {
+      const have = installedNames.has(e.filename);
+      const picked = !have && selected.has(e.filename);
+      const badge = spec.entryBadge ? spec.entryBadge(e, copy) : '';
+      const desc = spec.entryDesc ? spec.entryDesc(e) : '';
+      const meta = spec.entryMeta ? spec.entryMeta(e, copy) : [];
+      return `<label class="cp-item${picked ? ' is-selected' : ''}${have ? ' is-installed' : ''}">
+        ${have ? '' : `<input class="cp-check" type="checkbox" data-cp-pick="${idx}"${picked ? ' checked' : ''}>`}
+        <div class="cp-item-body">
+          <div class="cp-item-top">
+            <span class="cp-item-title">${esc(e.title)}</span>
+            ${badge ? `<span class="cp-tag">${esc(badge)}</span>` : ''}
+          </div>
+          ${desc ? `<div class="cp-item-desc">${esc(desc)}</div>` : ''}
+          ${meta.length ? `<div class="cp-item-meta">${meta.map(m => `<span>${esc(m)}</span>`).join('<span>·</span>')}</div>` : ''}
+        </div>
+        ${have ? `<span class="badge ok" style="flex:none">${esc(copy.installed)}</span>` : ''}
+      </label>`;
+    }).join('');
+    updateSelectionUi();
+  };
+
+  const setTab = tab => {
+    activeTab = tab;
+    for (const t of form.querySelectorAll('[data-cp-tab]')) {
+      t.setAttribute('aria-selected', String(t.getAttribute('data-cp-tab') === tab));
+    }
+    toolbar.hidden = tab !== 'browse';
+    footEl.hidden = tab !== 'browse';
+    if (tab === 'installed') renderInstalled();
+    else renderCatalog();
+  };
+
+  const loadCatalog = async () => {
+    if (activeTab === 'browse') {
+      listHead.hidden = true;
+      bodyEl.innerHTML = '<div class="cp-skel"></div><div class="cp-skel"></div><div class="cp-skel"></div>';
+    }
+    try {
+      const data = await api(spec.catalogUrl(qInput.value.trim(), activeFilter));
+      lastEntries = Array.isArray(data?.entries) ? data.entries : [];
+      renderCatalog();
+    } catch (e) {
+      if (activeTab === 'browse') {
+        bodyEl.innerHTML = `<div class="notice">${icon('alert')}<span>${esc(e.message || copy.catalogFailed)}</span></div>`;
+      }
+    }
+  };
+
+  const paintJob = job => {
+    const running = !!job?.running;
+    const wasRunning = jobRunning;
+    jobRunning = running;
+    if (running) sawRunning = true;
+    updateSelectionUi();
+    if (!running && !sawRunning) { jobWrap.hidden = true; jobWrap.innerHTML = ''; return; }
+    jobWrap.hidden = false;
+    const lines = Array.isArray(job?.log) ? job.log : [];
+    const lastLine = [...lines].reverse().find(l => l && !l.startsWith('──')) || '';
+    const pctMatch = /(\d+)%/.exec(lastLine);
+    const pct = pctMatch ? Number(pctMatch[1]) : null;
+    if (running) {
+      const barPct = pct === null ? 12 : Math.max(3, Math.min(100, pct));
+      jobWrap.innerHTML = `<div class="cp-job-card">
+        <div class="row">
+          <span class="spinner" aria-hidden="true"></span>
+          <b class="grow ellipsis">${esc(job.title || copy.downloading)}</b>
+          ${pct !== null ? `<span class="hint" style="font-variant-numeric:tabular-nums">${pct}%</span>` : ''}
+        </div>
+        <div class="meter ok"><i style="width:${barPct}%"></i></div>
+        ${lastLine ? `<div class="hint ellipsis">${esc(lastLine)}</div>` : ''}
+      </div>`;
+    } else if (wasRunning || sawRunning) {
+      jobWrap.innerHTML = job?.error
+        ? `<div class="notice">${icon('alert')}<span>${esc(copy.downloadFailed.replace('%1', job.error))}</span></div>`
+        : `<div class="cp-job-done">${icon('check')}<span>${esc(copy.downloadDone)}</span></div>`;
+    }
+  };
+  const stopJobPoll = () => { if (jobTimer) { clearInterval(jobTimer); jobTimer = null; } };
+  const pollJob = async () => {
+    try {
+      const job = await api('job');
+      const prev = jobRunning;
+      paintJob(job);
+      if (prev && !job?.running) {
+        stopJobPoll();
+        try {
+          lib = await api(spec.libraryEndpoint);
+          renderInstalled();
+          renderCatalog();
+        } catch {}
+        refresh();
+      }
+      if (job?.running && !jobTimer) jobTimer = setInterval(pollJob, 1500);
+    } catch {}
+  };
+
+  renderInstalled();
+  $('[data-cp-close]', form).onclick = () => dlg.close('cancel');
+  $('[data-cp-search]', form).onclick = () => loadCatalog();
+  clearBtn.onclick = () => { selected.clear(); renderCatalog(); };
+  toggleVisBtn.onclick = () => {
+    const avail = visibleSelectable();
+    const allPicked = avail.every(e => selected.has(e.filename));
+    for (const e of avail) { if (allPicked) selected.delete(e.filename); else selected.set(e.filename, e); }
+    renderCatalog();
+  };
+  qInput.oninput = () => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => loadCatalog(), 380);
+  };
+  qInput.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); if (debounceTimer) clearTimeout(debounceTimer); loadCatalog(); } };
+  form.onchange = ev => {
+    const cb = ev.target.closest('[data-cp-pick]');
+    if (!cb) return;
+    const entry = lastEntries[Number(cb.getAttribute('data-cp-pick'))];
+    if (!entry) return;
+    if (cb.checked) selected.set(entry.filename, entry);
+    else selected.delete(entry.filename);
+    cb.closest('.cp-item')?.classList.toggle('is-selected', cb.checked);
+    updateSelectionUi();
+  };
+  dlAllBtn.onclick = async () => {
+    const items = [...selected.values()];
+    if (!items.length || jobRunning) return;
+    const ok = await ask(spec.confirmPayload(items, lib, copy));
+    if (!ok) return;
+    dlAllBtn.disabled = true;
+    try {
+      await api(spec.downloadEndpoint, {method: 'POST', body: {items: items.map(spec.serializeItem)}});
+      const msg = items.length === 1
+        ? copy.started.replace('%1', items[0].title)
+        : copy.startedBatch.replace('%1', String(items.length));
+      toast(msg);
+      selected.clear();
+      renderCatalog();
+      sawRunning = true;
+      jobRunning = true;
+      paintJob({running: true, title: msg, log: []});
+      pollJob();
+      if (!jobTimer) jobTimer = setInterval(pollJob, 1500);
+      refresh();
+    } catch (e) {
+      toast(e.message, true);
+      updateSelectionUi();
+    }
+  };
+  form.onclick = async ev => {
+    const tabBtn = ev.target.closest('[data-cp-tab]');
+    if (tabBtn) { setTab(tabBtn.getAttribute('data-cp-tab')); return; }
+    const pill = ev.target.closest('[data-cp-filter]');
+    if (pill) {
+      activeFilter = pill.getAttribute('data-cp-filter');
+      for (const p of form.querySelectorAll('[data-cp-filter]')) {
+        p.setAttribute('aria-pressed', String(p === pill));
+      }
+      loadCatalog();
+      return;
+    }
+    const unpick = ev.target.closest('[data-cp-unpick]');
+    if (unpick) {
+      selected.delete(unpick.getAttribute('data-cp-unpick'));
+      renderCatalog();
+      return;
+    }
+    const delBtn = ev.target.closest('[data-cp-del]');
+    if (delBtn) {
+      const name = delBtn.getAttribute('data-cp-del');
+      delBtn.disabled = true;
+      try {
+        lib = await api(spec.deleteEndpoint, {method: 'POST', body: {filename: name}});
+        toast(copy.deleted.replace('%1', name));
+        renderInstalled();
+        renderCatalog();
+      } catch (e) { toast(e.message, true); delBtn.disabled = false; }
+    }
+  };
+  form.onsubmit = ev => { ev.preventDefault(); loadCatalog(); };
+  dlg.addEventListener('close', () => {
+    stopJobPoll();
+    if (debounceTimer) clearTimeout(debounceTimer);
+    form.onclick = null; form.onchange = null; form.onsubmit = null;
+  }, {once: true});
+  dlg.showModal();
+  pollJob();
+  loadCatalog();
+}
+const kiwixLibraryCopy = {
+  en: {
+    button: 'Library', title: 'Kiwix ZIM library',
+    installedEmpty: 'No .zim archives yet. Pick archives in Explore or upload to ZIM library under Files.',
+    searchPlaceholder: 'Search Wikipedia, WikiMed, Gutenberg…', allLangs: 'All',
+    noResults: 'No matching ZIM archives found.', started: 'Downloading %1…',
+    startedBatch: 'Downloading %1 ZIM archives…', deleted: 'Removed %1',
+    confirmTitle: 'Download %1 ZIM archive(s)?',
+    confirmText: 'Total size: %1 (%2 free). Files will be downloaded one by one to ZIM library:\n\n%3',
+    downloading: 'Downloading…', downloadDone: 'Download complete. Kiwix indexes new archives automatically.',
+    downloadFailed: 'Download failed: %1', failed: 'Could not load Kiwix library',
+    catalogFailed: 'Could not reach library.kiwix.org',
+  },
+  pt: {
+    button: 'Biblioteca', title: 'Biblioteca ZIM do Kiwix',
+    installedEmpty: 'Nenhum arquivo .zim ainda. Escolha arquivos em Explorar ou envie para ZIM library em Arquivos.',
+    searchPlaceholder: 'Buscar Wikipédia, WikiMed, livros…', allLangs: 'Todos',
+    noResults: 'Nenhum arquivo ZIM encontrado.', started: 'Baixando %1…',
+    startedBatch: 'Baixando %1 arquivos ZIM…', deleted: '%1 removido',
+    confirmTitle: 'Baixar %1 arquivo(s) ZIM?',
+    confirmText: 'Tamanho total: %1 (%2 livres). Os arquivos serão baixados um a um para a pasta ZIM library:\n\n%3',
+    downloading: 'Baixando…', downloadDone: 'Download concluído. O Kiwix indexa os novos arquivos automaticamente.',
+    downloadFailed: 'Falha no download: %1', failed: 'Não foi possível carregar a biblioteca do Kiwix',
+    catalogFailed: 'Não foi possível acessar library.kiwix.org',
+  },
+  ar: {
+    button: 'المكتبة', title: 'مكتبة Kiwix ZIM',
+    installedEmpty: 'لا توجد ملفات .zim بعد. اختر ملفات من استكشاف أو ارفعها إلى ZIM library.',
+    searchPlaceholder: 'ابحث في ويكيبيديا أو WikiMed…', allLangs: 'الكل',
+    noResults: 'لم يتم العثور على ملفات ZIM مطابقة.', started: 'جارٍ تنزيل %1…',
+    startedBatch: 'جارٍ تنزيل %1 ملفات ZIM…', deleted: 'تم حذف %1',
+    confirmTitle: 'تنزيل %1 من ملفات ZIM؟',
+    confirmText: 'الحجم الإجمالي: %1 (%2 متاحة). سيتم تنزيل الملفات واحداً تلو الآخر إلى ZIM library:\n\n%3',
+    downloading: 'جارٍ التنزيل…', downloadDone: 'اكتمل التنزيل. يفهرس Kiwix الأرشيفات الجديدة تلقائياً.',
+    downloadFailed: 'فشل التنزيل: %1', failed: 'تعذر تحميل مكتبة Kiwix',
+    catalogFailed: 'تعذر الوصول إلى library.kiwix.org',
+  },
+};
+const kiwixLibrary = () => openCatalogPicker({
+  copy: kiwixLibraryCopy,
+  libraryEndpoint: 'modules/kiwix/library',
+  downloadEndpoint: 'modules/kiwix/download',
+  deleteEndpoint: 'modules/kiwix/delete',
+  showTotalSize: true,
+  defaultFilter: loc => loc === 'pt' ? 'por' : loc === 'ar' ? 'ara' : 'eng',
+  filters: c => [
+    {value: 'por', label: 'PT'}, {value: 'eng', label: 'EN'},
+    {value: 'spa', label: 'ES'}, {value: 'ara', label: 'AR'}, {value: 'all', label: c.allLangs},
+  ],
+  catalogUrl: (q, lang) => {
+    const p = new URLSearchParams();
+    if (lang && lang !== 'all') p.set('lang', lang);
+    if (q) p.set('q', q);
+    return 'modules/kiwix/catalog' + (p.toString() ? '?' + p.toString() : '');
+  },
+  entryBadge: e => e.language || '',
+  entryDesc: e => e.summary || '',
+  entryMeta: e => [e.sizeBytes ? bytes(e.sizeBytes) : '', e.updated].filter(Boolean),
+  serializeItem: e => ({url: e.url, filename: e.filename, title: e.title}),
+  confirmPayload: (items, lib, c) => {
+    const total = items.reduce((s, e) => s + (Number(e.sizeBytes) || 0), 0);
+    const preview = items.map(e => `• ${e.title}${e.sizeBytes ? ` (${bytes(e.sizeBytes)})` : ''}`).join('\n');
+    return {
+      title: c.confirmTitle.replace('%1', String(items.length)),
+      text: c.confirmText.replace('%1', bytes(total)).replace('%2', bytes(lib?.freeBytes || 0)).replace('%3', preview),
+      confirm: c.confirmBtn,
+    };
+  },
+});
+const protomapsLibraryCopy = {
+  en: {
+    button: 'Maps', title: 'Protomaps offline maps',
+    installedEmpty: 'No .pmtiles maps yet. Pick countries, states or cities in Explore.',
+    searchPlaceholder: 'Search any country, state or city (e.g. Curitiba, Lisbon, Japan)…',
+    allKinds: 'All', countries: 'Countries', states: 'States', cities: 'Cities',
+    noResults: 'No matching places found.', started: 'Downloading map: %1…',
+    startedBatch: 'Downloading %1 offline maps…', deleted: 'Removed %1',
+    confirmTitle: 'Download %1 offline map(s)?',
+    confirmText: 'Free space: %1. Selected regions will be extracted one by one into Maps library:\n\n%2',
+    downloading: 'Extracting offline map…', downloadDone: 'Maps saved. Protomaps loads new maps automatically.',
+    downloadFailed: 'Map download failed: %1', failed: 'Could not load Protomaps library',
+    catalogFailed: 'Could not search places right now',
+    kindCountry: 'Country', kindState: 'State', kindCity: 'City',
+  },
+  pt: {
+    button: 'Mapas', title: 'Mapas offline do Protomaps',
+    installedEmpty: 'Nenhum mapa .pmtiles ainda. Escolha países, estados ou cidades em Explorar.',
+    searchPlaceholder: 'Buscar qualquer país, estado ou cidade (ex.: Curitiba, Lisboa, Japão)…',
+    allKinds: 'Todos', countries: 'Países', states: 'Estados', cities: 'Cidades',
+    noResults: 'Nenhum local encontrado.', started: 'Baixando mapa: %1…',
+    startedBatch: 'Baixando %1 mapas offline…', deleted: '%1 removido',
+    confirmTitle: 'Baixar %1 mapa(s) offline?',
+    confirmText: 'Espaço livre: %1. As regiões selecionadas serão extraídas uma a uma para a pasta Maps library:\n\n%2',
+    downloading: 'Extraindo mapa offline…', downloadDone: 'Mapas salvos. O Protomaps carrega os novos mapas automaticamente.',
+    downloadFailed: 'Falha ao baixar mapa: %1', failed: 'Não foi possível carregar os mapas do Protomaps',
+    catalogFailed: 'Não foi possível buscar locais agora',
+    kindCountry: 'País', kindState: 'Estado', kindCity: 'Cidade',
+  },
+  ar: {
+    button: 'الخرائط', title: 'خرائط Protomaps دون اتصال',
+    installedEmpty: 'لا توجد خرائط .pmtiles بعد. اختر دولاً أو مناطق أو مدناً من استكشاف.',
+    searchPlaceholder: 'ابحث عن أي دولة أو منطقة أو مدينة…',
+    allKinds: 'الكل', countries: 'دول', states: 'مناطق', cities: 'مدن',
+    noResults: 'لم يتم العثور على نتائج.', started: 'جارٍ تنزيل خريطة %1…',
+    startedBatch: 'جارٍ تنزيل %1 خرائط…', deleted: 'تم حذف %1',
+    confirmTitle: 'تنزيل %1 خرائط دون اتصال؟',
+    confirmText: 'المساحة الحرة: %1. سيتم استخراج المناطق المحددة واحدة تلو الأخرى إلى Maps library:\n\n%2',
+    downloading: 'جارٍ استخراج الخريطة…', downloadDone: 'تم حفظ الخرائط. يحمّل Protomaps الخرائط الجديدة تلقائياً.',
+    downloadFailed: 'فشل تنزيل الخريطة: %1', failed: 'تعذر تحميل مكتبة Protomaps',
+    catalogFailed: 'تعذر البحث عن الأماكن الآن',
+    kindCountry: 'دولة', kindState: 'منطقة', kindCity: 'مدينة',
+  },
+};
+const protomapsLibrary = () => openCatalogPicker({
+  copy: protomapsLibraryCopy,
+  libraryEndpoint: 'modules/protomaps/library',
+  downloadEndpoint: 'modules/protomaps/download',
+  deleteEndpoint: 'modules/protomaps/delete',
+  showTotalSize: false,
+  filters: c => [
+    {value: 'all', label: c.allKinds}, {value: 'country', label: c.countries},
+    {value: 'state', label: c.states}, {value: 'city', label: c.cities},
+  ],
+  catalogUrl: (q, kind) => {
+    const p = new URLSearchParams();
+    if (kind && kind !== 'all') p.set('kind', kind);
+    if (q) p.set('q', q);
+    return 'modules/protomaps/catalog' + (p.toString() ? '?' + p.toString() : '');
+  },
+  entryBadge: (e, c) => e.kind === 'country' ? c.kindCountry : e.kind === 'state' ? c.kindState : c.kindCity,
+  entryDesc: e => e.subtitle || '',
+  entryMeta: e => [`z${e.maxZoom}`, e.filename],
+  serializeItem: e => ({filename: e.filename, title: e.title, bbox: e.bbox, maxZoom: e.maxZoom}),
+  confirmPayload: (items, lib, c) => {
+    const kLabel = e => e.kind === 'country' ? c.kindCountry : e.kind === 'state' ? c.kindState : c.kindCity;
+    const preview = items.map(e => `• ${e.title} (${kLabel(e)}, z${e.maxZoom})`).join('\n');
+    return {
+      title: c.confirmTitle.replace('%1', String(items.length)),
+      text: c.confirmText.replace('%1', bytes(lib?.freeBytes || 0)).replace('%2', preview),
+      confirm: c.confirmBtn,
+    };
+  },
+});
 /** Opens server settings immediately while populating Paper releases from Fill v3 asynchronously. */
 async function minecraftSettings() {
   const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale], dlg = $('#modal'), form = $('#modalForm');
@@ -3391,6 +3930,8 @@ function modCard(x) {
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
+      ${x.id === 'kiwix' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="kiwixLibrary" ${busy ? 'disabled' : ''}>${icon('book')}${esc((kiwixLibraryCopy[locale] || kiwixLibraryCopy.en).button)}</button>` : ''}
+      ${x.id === 'protomaps' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="protomapsLibrary" ${busy ? 'disabled' : ''}>${icon('globe')}${esc((protomapsLibraryCopy[locale] || protomapsLibraryCopy.en).button)}</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
@@ -5081,6 +5622,8 @@ const ACT = {
   removeMod: b => removeMod(findMod(b.dataset.id)),
   mcEula: () => minecraftEula(),
   mcSettings: () => minecraftSettings(),
+  kiwixLibrary: () => kiwixLibrary(),
+  protomapsLibrary: () => protomapsLibrary(),
   newDeploy: () => newDeploy(),
   redeploy: b => run(api(`deploys/${b.dataset.id}/redeploy`, {method: 'POST'}), 'Redeploying ' + b.dataset.name),
   wolEdit: b => wolForm(wolDevices.find(d => d.id === b.dataset.id)),
