@@ -8,9 +8,14 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(18, catalog.size)
+        assertEquals(19, catalog.size)
 
         val byId = catalog.associateBy { it.id }
+        val unifi = byId.getValue("unifi")
+        assertEquals(8092, unifi.port)
+        assertEquals("oci", unifi.update.kind)
+        assertEquals(listOf("mongo", "server"), unifi.services.map { it.name })
+        assertEquals(listOf("@data/mongo" to "/data/db"), unifi.services[0].binds)
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
         assertEquals(listOf("jellyfin", "jellyfin-web", "jellyfin-ffmpeg", "fontconfig", "font-dejavu", "harfbuzz"), byId.getValue("jellyfin").update.packages)
         assertEquals("apk", byId.getValue("qbittorrent").update.kind)

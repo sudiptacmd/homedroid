@@ -189,6 +189,7 @@ use a trusted network or an encrypted tunnel.
 | filex | File sharing with links, file requests and accounts; WebDAV at `/dav/Files/` | 5212 |
 | Minecraft (Paper) | Minecraft Java Edition server on 64-bit phones | TCP 25565 |
 | n8n | Visual workflow automation with webhooks, schedules and API integrations | 5678 |
+| UniFi Network | Ubiquiti UniFi Network Application with MongoDB 4.4 | UI 8445 (HTTPS), inform 8092 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -234,6 +235,7 @@ each module card, and the phone app on each app.
 | filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
 | Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings. |
 | n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
+| UniFi Network | 0.8–1.3 GB (estimate) | medium | UniFi (Java, 1 GB heap limit) plus MongoDB. Busier during start-up, adoption and firmware upgrades. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -410,6 +412,28 @@ Homedroid seeds the owner account before opening port 5678: get the initial logi
 and the generated password) from **Connection details** on the n8n card (or **Manage** in the phone
 app) and change it under **Settings → Personal** after signing in. Use n8n on a trusted network,
 or expose it over HTTPS via **Domains** or a tunnel for public webhooks and OAuth callbacks.
+
+## UniFi Network
+
+Install **UniFi Network** on a 64-bit phone with at least 3 GB of RAM (4 GB is better) to adopt
+and manage Ubiquiti access points, switches and gateways. It runs the
+[LinuxServer.io image](https://github.com/linuxserver/docker-unifi-network-application) of
+Ubiquiti's UniFi Network Application with a local MongoDB 4.4 that listens on loopback only.
+MongoDB 5 and later need an ARMv8.2-A CPU, which many older phones don't have, so 4.4 is used.
+
+Homedroid already uses ports 8080 and 8443, so UniFi's ports are moved:
+
+- Web UI: `https://<phone address>:8445` (self-signed certificate). The module's **Open** link
+  goes to the inform port, which redirects there.
+- Device inform: `http://<phone address>:8092/inform`. Devices that can't find the controller
+  on their own need it set by hand: SSH into the device (default login `ubnt` / `ubnt` after a
+  factory reset) and run `set-inform http://<phone address>:8092/inform`. Alternatively, set the
+  inform address in a DHCP option 43 or a `unifi` DNS record.
+- STUN 3478/UDP, discovery 10001/UDP, guest portal 8880/8843 stay at UniFi's defaults.
+
+The controller's settings and database are kept in the module's data folder. Give the phone a
+fixed address on your network (a DHCP reservation), since adopted devices remember it. Use
+**Settings → System → Backups** in UniFi before updating the module.
 
 ## Jellyfin, Immich and home automation
 

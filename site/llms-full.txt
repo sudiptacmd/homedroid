@@ -65,6 +65,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - vaultwarden: memory 30–90 MB, CPU low. About 32 MB idle; rises briefly during Argon2 logins or vault sync.
 - filex: memory 70–200 MB, CPU medium. About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while.
 - n8n: memory 400–650 MB, CPU medium. About 400 MB idle; rises while running workflows and code nodes.
+- UniFi Network: memory 0.8–1.3 GB (estimate), CPU medium. UniFi (Java, 1 GB heap limit) plus MongoDB. Busier during start-up, adoption and firmware upgrades.
 
 ## Installing other Linux software
 Homedroid includes Alpine Linux. In the dashboard, open Terminal, choose Alpine Linux and install packages with apk (for example apk add python3 git); over SSH, run alpine first. Packages persist across restarts and Homedroid updates. Video: https://homedroid.seltiv.com/#packages

@@ -743,5 +743,74 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/n8n/.homedroid-password"
     }
+  },
+  {
+    "id": "unifi",
+    "name": "UniFi Network",
+    "description": "Ubiquiti's UniFi Network Application for adopting and managing UniFi access points, switches and gateways. Web UI on https port 8445; devices inform on port 8092 instead of 8080. MongoDB 4.4 is used so it also runs on older ARMv8.0 phones.",
+    "port": 8092,
+    "size": "≈ 1.1 GB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/linuxserver/unifi-network-application:9.5.21-ls108",
+      "mongo": "mongo:4.4.29"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "mongo",
+        "image": "mongo",
+        "run": [
+          "mongod",
+          "--bind_ip",
+          "127.0.0.1",
+          "--port",
+          "27117",
+          "--dbpath",
+          "/data/db",
+          "--wiredTigerCacheSizeGB",
+          "0.25",
+          "--nounixsocket"
+        ],
+        "binds": [
+          [
+            "@data/mongo",
+            "/data/db"
+          ]
+        ]
+      },
+      {
+        "name": "server",
+        "image": "server",
+        "binds": [
+          [
+            "@data/data",
+            "/usr/lib/unifi/data"
+          ],
+          [
+            "@data/logs",
+            "/usr/lib/unifi/logs"
+          ]
+        ],
+        "run": [
+          "/bin/bash",
+          "-c",
+          "set -e\ncd /usr/lib/unifi\nmkdir -p data logs run work\nprops=data/system.properties\ntouch \"$props\"\n# Homedroid already uses 8080 (web hosting) and 8443 (AdGuard encrypted DNS), so UniFi moves\n# its inform port to 8092 and its web UI to 8445. The database settings are reapplied on\n# every start; anything else the user or UniFi writes to this file is kept.\nsetprop() {\n  if grep -q \"^$1=\" \"$props\"; then sed -i \"s|^$1=.*|$1=$2|\" \"$props\"; else printf '%s=%s\\n' \"$1\" \"$2\" >> \"$props\"; fi\n}\nsetprop db.mongo.local false\nsetprop db.mongo.uri mongodb://127.0.0.1:27117/unifi\nsetprop statdb.mongo.uri mongodb://127.0.0.1:27117/unifi_stat\nsetprop unifi.db.name unifi\ngrep -q '^unifi.http.port=' \"$props\" || setprop unifi.http.port 8092\ngrep -q '^unifi.https.port=' \"$props\" || setprop unifi.https.port 8445\n# The database service starts at the same time; give it up to a minute.\ni=0\nuntil (exec 3<>/dev/tcp/127.0.0.1/27117) 2>/dev/null; do\n  i=$((i+1)); [ \"$i\" -gt 30 ] && { echo 'MongoDB is not reachable on 127.0.0.1:27117.'; exit 1; }\n  sleep 2\ndone\necho 'Homedroid UniFi: web UI https://<phone address>:8445, devices inform at http://<phone address>:8092/inform'\nexec java -Xmx1024M -XX:-UseContainerSupport -XX:-UsePerfData \\\n  -Dlog4j2.formatMsgNoLookups=true -Dfile.encoding=UTF-8 -Djava.awt.headless=true \\\n  -XX:+UseParallelGC -XX:+ExitOnOutOfMemoryError \\\n  --add-opens java.base/java.lang=ALL-UNNAMED \\\n  --add-opens java.base/java.time=ALL-UNNAMED \\\n  --add-opens java.base/sun.security.util=ALL-UNNAMED \\\n  --add-opens java.base/java.io=ALL-UNNAMED \\\n  --add-opens java.rmi/sun.rmi.transport=ALL-UNNAMED \\\n  -jar /usr/lib/unifi/lib/ace.jar start"
+        ]
+      }
+    ],
+    "notice": {
+      "pattern": "^Homedroid UniFi: (.+)$",
+      "text": "$1"
+    },
+    "update": {
+      "kind": "oci"
+    }
   }
 ]
