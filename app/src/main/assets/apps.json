@@ -755,7 +755,7 @@
       "amd64"
     ],
     "images": {
-      "server": "ghcr.io/linuxserver/unifi-network-application:9.5.21-ls108",
+      "server": "ghcr.io/linuxserver/unifi-network-application:10.6.109-ls158",
       "mongo": "mongo:4.4.29"
     },
     "install": "true",
