@@ -7,6 +7,12 @@ import java.net.URI
 
 /** Validation and command/output formats shared by the network jobs. */
 object NetworkCore {
+    /**
+     * IPv4 127.0.0.1, for servers that other programs on the phone reach at that address. Not
+     * [InetAddress.getLoopbackAddress], which can return ::1 on Android (#136).
+     */
+    val LOOPBACK_V4: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+
     val tools = setOf("ping", "traceroute", "dns", "scan", "http", "whois", "iperf", "speed", "tcp")
     val discoveryPorts = listOf(22, 80, 443, 445, 554, 8080, 8443, 9100)
 
