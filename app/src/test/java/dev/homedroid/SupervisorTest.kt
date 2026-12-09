@@ -231,13 +231,36 @@ class SupervisorTest {
         ).also { it.start() }
 
         val pid = awaitReadyPid(daemon(sv, "stubborn"))
+        val t0 = System.nanoTime()
         val plan = sv.reconcile(emptyList())
+        val elapsedMs = (System.nanoTime() - t0) / 1_000_000L
         assertEquals(listOf("stubborn"), plan.toStop)
         assertTrue(sv.daemons.isEmpty())
         awaitDead(pid)
 
+        assertTrue("Expected halt to wait out grace period before force kill (elapsed=${elapsedMs}ms)", elapsedMs >= 200L)
         assertTrue("Expected graceful signal (force=false), got $signals", signals.any { !it.second })
         assertTrue("Expected force-kill signal (force=true) after grace timeout, got $signals", signals.any { it.second })
+    }
+
+    @Test fun reconcileAlwaysSweepsProcessGroupAfterLeaderExits() {
+        val signals = Collections.synchronizedList(mutableListOf<Pair<Int, Boolean>>())
+        val normal = helperSpec("normal", mode = "normal")
+        val sv = newSupervisor(
+            specs = listOf(normal),
+            graceMs = 2_000L,
+            killWaitMs = 1_500L,
+            signals = signals,
+        ).also { it.start() }
+
+        val pid = awaitReadyPid(daemon(sv, "normal"))
+        val plan = sv.reconcile(emptyList())
+        assertEquals(listOf("normal"), plan.toStop)
+        assertTrue(sv.daemons.isEmpty())
+        awaitDead(pid)
+
+        assertTrue("Expected graceful signal (force=false), got $signals", signals.any { !it.second })
+        assertTrue("Expected process-group force-kill sweep (force=true) even after leader exited, got $signals", signals.any { it.second })
     }
 
     @Test fun removeKeepsDaemonInDaemonsUntilProcessExits() {

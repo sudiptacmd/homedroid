@@ -98,9 +98,11 @@ class Supervisor internal constructor(
         list.forEach { it.signalStop() }
         val graceDeadline = clockMs() + graceMs
         list.forEach { it.awaitThread(graceDeadline) }
+        // Always sweep every halted daemon's process group (descendants can survive if the
+        // leader exited or runOnce unwound on interrupt before its own group cleanup).
+        list.forEach { it.forceKill() }
         val stubborn = list.filter { it.isAlive() }
         if (stubborn.isEmpty()) return
-        stubborn.forEach { it.forceKill() }
         val killDeadline = clockMs() + killWaitMs
         stubborn.forEach { it.awaitThread(killDeadline) }
     }
@@ -145,6 +147,7 @@ class Supervisor internal constructor(
         fun forceKill() {
             killGroup(force = true)
             process?.takeIf { it.isAlive }?.destroyForcibly()
+            pgid = 0
         }
 
         /** Signals the daemon's process group; false if there's no group to signal. */
