@@ -6,6 +6,10 @@ What changed in each Homedroid release, newest first. Each release also has full
 ## Unreleased
 
 - Tailscale: per-app Serve and Funnel routes now persist across restarts and updates. Routes added by hand with `tailscale serve` are replaced on each apply, so set them in the Tailscale settings instead.
+- Fix Jellyfin and other services appearing only intermittently on the network: Homedroid keeps
+  the multicast lock while the server runs, so SSDP and mDNS discovery is no longer filtered.
+- The home screen warns while the server runs and battery optimization may cut the connection with
+  the screen off, and opens the allow-background-activity prompt.
 
 ## 1.1.0
 
