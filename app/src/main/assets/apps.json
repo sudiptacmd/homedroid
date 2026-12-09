@@ -1068,5 +1068,40 @@
       "file": "/usr/local/share/protomaps.version",
       "target": "1.31.2"
     }
+  },
+  {
+    "id": "kolibri",
+    "name": "Kolibri",
+    "description": "Offline learning platform with Khan Academy, K-12 courses, exercises and learner progress tracking on your local network. First visit sets up your administrator account and lets you import channels.",
+    "port": 8088,
+    "size": "≈ 260 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "apk add --wait 30 --no-cache python3 uv tzdata ca-certificates\n# proot fakes hard links, which uv's cache linking can't cope with; copy instead.\nexport UV_LINK_MODE=copy\nrm -rf /opt/kolibri /root/.cache/uv\nuv venv --python /usr/bin/python3 /opt/kolibri\nuv pip install --python /opt/kolibri/bin/python kolibri\nmkdir -p /var/lib/kolibri /srv/kolibri /usr/local/bin\n# Provide a safe getprop shim for Python libs (such as tzlocal/kolibri) that probe Android properties inside proot.\nif [ ! -x /usr/local/bin/getprop ]; then\n  cat > /usr/local/bin/getprop <<'SH'\n#!/bin/sh\n# Homedroid kolibri getprop shim\ncase \"$1\" in\n  persist.sys.timezone) printf '%s\\n' \"${TZ:-UTC}\" ;;\n  *) printf '\\n' ;;\nesac\nSH\n  chmod +x /usr/local/bin/getprop\nfi\ncat > /usr/local/bin/homedroid-kolibri <<'SH'\n#!/bin/sh\nset -e\n# Hide Android host env vars so Kolibri runs in standard Linux mode instead of invoking Android's getprop.\nunset ANDROID_ROOT ANDROID_DATA ANDROID_ARGUMENT ANDROID_STORAGE ANDROID_ART_ROOT ANDROID_I18N_ROOT ANDROID_TZDATA_ROOT\nexport PATH=\"/usr/local/bin:/usr/bin:/bin\"\nexport TZ=\"${TZ:-UTC}\"\nexport KOLIBRI_HOME=/var/lib/kolibri\nexport KOLIBRI_CONTENT_DIR=/srv/kolibri\nexport KOLIBRI_HTTP_PORT=8088\nexport KOLIBRI_ZIP_CONTENT_PORT=8089\nmkdir -p \"$KOLIBRI_HOME\" \"$KOLIBRI_CONTENT_DIR\"\nif [ ! -e \"$KOLIBRI_HOME/options.ini\" ]; then\n  cat > \"$KOLIBRI_HOME/options.ini\" <<'INI'\n[Deployment]\nHTTP_PORT = 8088\nZIP_CONTENT_PORT = 8089\nRUN_MODE = homedroid\n\n[Paths]\nCONTENT_DIR = /srv/kolibri\n\n[Server]\nCHERRYPY_START = true\nCHERRYPY_THREAD_POOL = 10\nINI\nfi\nexec /opt/kolibri/bin/kolibri start --foreground --port=8088\nSH\nchmod +x /usr/local/bin/homedroid-kolibri",
+    "uninstall": "rm -rf /opt/kolibri /usr/local/bin/homedroid-kolibri; grep -qs 'Homedroid kolibri getprop shim' /usr/local/bin/getprop && rm -f /usr/local/bin/getprop; true",
+    "data": [
+      "/var/lib/kolibri"
+    ],
+    "run": [
+      "/usr/local/bin/homedroid-kolibri"
+    ],
+    "env": {
+      "KOLIBRI_HOME": "/var/lib/kolibri",
+      "KOLIBRI_CONTENT_DIR": "/srv/kolibri",
+      "KOLIBRI_HTTP_PORT": "8088",
+      "KOLIBRI_ZIP_CONTENT_PORT": "8089",
+      "UV_LINK_MODE": "copy"
+    },
+    "storage": {
+      "path": "/srv/kolibri",
+      "label": "Kolibri library"
+    },
+    "update": {
+      "kind": "pypi",
+      "package": "kolibri",
+      "venv": "/opt/kolibri"
+    }
   }
 ]

@@ -194,6 +194,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
 | Kiwix | Offline Wikipedia, medical guides, books and other ZIM archives on your network | 8085 |
 | Protomaps | Offline vector and raster maps from `.pmtiles` archives with built-in MapLibre viewer (64-bit phones) | 8086 |
+| Kolibri | Offline learning platform (Khan Academy, K-12 courses and exercises, 64-bit phones) | 8088 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -243,6 +244,7 @@ each module card, and the phone app on each app.
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 | Kiwix | 20–80 MB | low | About 20 MB idle; grows slightly with open ZIM archives and full-text searches. |
 | Protomaps | 25–80 MB | low | About 25 MB idle; tile requests read directly from .pmtiles archives with low CPU. |
+| Kolibri | 180–350 MB | medium | About 180 MB idle; importing channels and serving multiple learners uses more CPU. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -462,6 +464,12 @@ Install **Protomaps** on a 64-bit phone to host offline `.pmtiles` vector and ra
 files in the card's **Maps library** folder (`/srv/protomaps`, movable to microSD or USB);
 Protomaps detects new files automatically within 15 seconds and also exposes TileJSON/ZXY tiles at
 `/tiles/` for external map clients.
+
+Install **Kolibri** on a 64-bit phone to run an offline learning server (Khan Academy, K-12
+courses and exercises) on port **8088**. The first visit opens Kolibri's own setup wizard to create
+the administrator account and import educational channels (from Kolibri Studio while online, or
+from a local USB drive). Channel content is kept in the card's **Kolibri library** folder
+(`/srv/kolibri`, movable to microSD or USB), separate from its database in `/var/lib/kolibri`.
 
 ## Jellyfin, Immich and home automation
 

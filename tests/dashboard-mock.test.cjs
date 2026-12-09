@@ -807,3 +807,19 @@ test('protomaps installs, runs on port 8086 and exposes its Maps library storage
   assert.equal(del.status, 200);
   assert.deepEqual(del.data.files.map(x => x.name), [city.filename]);
 });
+
+test('kolibri installs, runs on port 8088 and exposes its Kolibri library storage', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'kolibri');
+  assert.ok(before);
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8088);
+  assert.equal(before.storageLabel, 'Kolibri library');
+  assert.equal((await f.request('modules/kolibri/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'kolibri')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'kolibri');
+  assert.equal(mod.installed, true);
+  assert.equal(mod.openable, true);
+  assert.deepEqual(mod.services, ['kolibri']);
+});

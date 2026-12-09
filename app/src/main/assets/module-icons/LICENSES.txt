@@ -4,7 +4,7 @@ Artwork from upstream projects. The source files and project attribution are
 listed in THIRD_PARTY.md in the Homedroid source repository.
 https://github.com/sudiptacmd/homedroid/blob/main/THIRD_PARTY.md
 
-romm.png, fireshare.png, kiwix.png and protomaps.png are original Homedroid
+romm.png, fireshare.png, kiwix.png, protomaps.png and kolibri.png are original Homedroid
 glyphs, not upstream brand marks, and are licensed GPL-3.0 with Homedroid itself (see LICENSE).
 
 AdGuard Home, Audiobookshelf, Prowlarr, qBittorrent, Radarr, Sonarr
