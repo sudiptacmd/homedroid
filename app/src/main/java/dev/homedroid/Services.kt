@@ -69,8 +69,8 @@ object Services {
         if (c.webEnabled) add(
             Spec(
                 "caddy",
-                listOf(p.exe("caddy"), "run", "--config", p.caddyfile.path, "--adapter", "caddyfile"),
-                CaddyConfigCore.ENV,
+                CaddyConfigCore.launch(p.caddyAdminSocket.path, listOf(p.exe("caddy"), "run", "--config", p.caddyfile.path, "--adapter", "caddyfile")),
+                CaddyConfigCore.env(p.caddyAdminSocket.path),
             )
         )
         if (c.tunnelToken.isNotEmpty() && !c.isDisabled("tunnel")) add(
