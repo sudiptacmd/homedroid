@@ -320,9 +320,22 @@ class ServerService : Service() {
 
     private fun reconcileNow(forceRestart: Set<String> = emptySet()) {
         if (stopping) return
+        try {
+            reconcileSupervisor(forceRestart)
+        } catch (e: Exception) {
+            Jobs.line("Service reconcile failed: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    private fun reconcileSync(forceRestart: Set<String> = emptySet()) =
+        worker.submit {
+            if (!stopping) reconcileSupervisor(forceRestart)
+        }.get()
+
+    private fun reconcileSupervisor(forceRestart: Set<String> = emptySet()) {
         val sv = supervisor
         if (sv == null) {
-            launch()
+            startSupervisor()
             return
         }
         val paths = Paths(this).also { it.ensure() }
@@ -335,9 +348,6 @@ class ServerService : Service() {
             Thread({ Tailscale(paths, cfg).apply() }, "tailscale-up").apply { isDaemon = true; start() }
         }
     }
-
-    private fun reconcileSync(forceRestart: Set<String> = emptySet()) =
-        worker.submit { reconcileNow(forceRestart) }.get()
 
     /** Builds (and pipelines, and rolls out) or deletes deployment [id]; returns the error, or null. */
     private fun runDeployJob(id: String?, deploy: Boolean): String? {

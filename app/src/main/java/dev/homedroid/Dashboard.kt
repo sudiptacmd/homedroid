@@ -765,11 +765,16 @@ class Dashboard(private val ctx: Context) {
             return Response.ok()
         }
         CORE.firstOrNull { it.id == id }?.let { m ->
+            val wasTailscaleEnabled = cfg.tailscaleEnabled
+            val prevTailscaleProxy = cfg.tailscaleProxy
             when (action) {
                 "enable", "disable" -> setCoreEnabled(m.id, action == "enable", r)?.let { return it }
                 else -> return Response.error(400, "built-in modules can only be enabled or disabled")
             }
             ServerService.reconcile(ctx)
+            if (m.id == "tailscale" && action == "enable" && wasTailscaleEnabled && prevTailscaleProxy == cfg.tailscaleProxy) {
+                background { tailscale.apply() }
+            }
             return Response.ok()
         }
         val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
