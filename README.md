@@ -273,6 +273,12 @@ The dashboard ships inside the APK, so it works on your LAN without internet acc
 sidebar, rail, top bar, split, focus or kiosk mode; choose a theme and arrange overview widgets.
 Use Ctrl/Cmd+K to jump between pages.
 
+Every menu also has its own address. Hold a menu item on a phone (or right-click it on a computer)
+and choose **Copy direct link** to bookmark that page alone, such as `http://<phone-ip>:8800/ai` or
+`http://<phone-ip>:8800/files`. A direct link opens just that menu, with **Open dashboard** to get
+back to the whole dashboard, and asks for the dashboard password like the main address. MCP keeps
+`/mcp` for AI clients, so it has no direct link.
+
 ### Direct Share
 
 Open **Files & Data → Direct Share** or go straight to `http://<phone-ip>:8800/share/` on each
