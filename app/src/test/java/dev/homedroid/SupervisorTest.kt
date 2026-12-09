@@ -15,6 +15,7 @@ import java.io.File
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 object SupervisorTestHelper {
     @JvmStatic
@@ -32,6 +33,15 @@ object SupervisorTestHelper {
             Runtime.getRuntime().addShutdownHook(Thread {
                 try {
                     Thread.sleep(250)
+                } catch (_: InterruptedException) {
+                }
+            })
+        } else if (mode == "close-stdout-on-term") {
+            Runtime.getRuntime().addShutdownHook(Thread {
+                System.out.close()
+                System.err.close()
+                try {
+                    Thread.sleep(300)
                 } catch (_: InterruptedException) {
                 }
             })
@@ -276,13 +286,49 @@ class SupervisorTest {
 
         // While the slow shutdown hook (~250ms) is still running, the daemon stays listed in sv.daemons.
         Thread.sleep(60)
-        if (done.count > 0 && isAlive(pid)) {
-            assertTrue("Expected daemon to remain in sv.daemons while still alive", sv.daemons.any { it.spec.name == "slow" })
+        val listed = sv.daemons.any { it.spec.name == "slow" }
+        if (isAlive(pid)) {
+            assertTrue("Expected daemon to remain in sv.daemons while still alive", listed)
         }
 
         assertTrue("remove timed out", done.await(5, TimeUnit.SECONDS))
         t.join(1_000)
         assertTrue(sv.daemons.isEmpty())
-        assertFalse(isAlive(pid))
+        assertFalse("Process $pid should already have exited when remove() returned", isAlive(pid))
+    }
+
+    @Test fun removeWaitsForGracefulExitEvenWhenStdoutClosesEarly() {
+        val earlyEof = helperSpec("early-eof", mode = "close-stdout-on-term")
+        val sv = newSupervisor(listOf(earlyEof), graceMs = 2_000L, killWaitMs = 1_500L).also { it.start() }
+        val origDaemon = daemon(sv, "early-eof")
+        val pid = awaitReadyPid(origDaemon)
+
+        val done = CountDownLatch(1)
+        val elapsedMs = AtomicLong(-1L)
+        val t = Thread {
+            val t0 = System.nanoTime()
+            sv.remove(listOf("early-eof"))
+            elapsedMs.set((System.nanoTime() - t0) / 1_000_000L)
+            done.countDown()
+        }.apply { isDaemon = true; start() }
+
+        Thread.sleep(80)
+        val listed = sv.daemons.any { it.spec.name == "early-eof" }
+        if (isAlive(pid)) {
+            assertTrue("Expected daemon to remain in sv.daemons while still alive", listed)
+        }
+
+        assertTrue("remove timed out", done.await(5, TimeUnit.SECONDS))
+        t.join(1_000)
+        assertTrue(sv.daemons.isEmpty())
+        assertFalse("Process $pid should have exited before remove() returned", isAlive(pid))
+        assertTrue(
+            "Expected graceful shutdown delay to complete after early stdout EOF (elapsed=${elapsedMs.get()}ms)",
+            elapsedMs.get() >= 200L,
+        )
+        assertFalse(
+            "Expected no spurious InterruptedException log entry, got ${origDaemon.log.tail(20)}",
+            origDaemon.log.tail(20).any { it == "! null" },
+        )
     }
 }

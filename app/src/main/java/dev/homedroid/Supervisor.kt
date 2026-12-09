@@ -7,6 +7,7 @@ import android.system.OsConstants.SIGKILL
 import android.system.OsConstants.SIGTERM
 import java.io.File
 import java.io.FileWriter
+import java.util.concurrent.TimeUnit
 
 /**
  * Runs each [Spec] on its own thread and restarts it with exponential backoff when it exits.
@@ -97,14 +98,14 @@ class Supervisor internal constructor(
         if (list.isEmpty()) return
         list.forEach { it.signalStop() }
         val graceDeadline = clockMs() + graceMs
-        list.forEach { it.awaitThread(graceDeadline) }
+        list.forEach { it.awaitExit(graceDeadline) }
         // Always sweep every halted daemon's process group (descendants can survive if the
-        // leader exited or runOnce unwound on interrupt before its own group cleanup).
+        // leader exited or runOnce unwound early before its own group cleanup).
         list.forEach { it.forceKill() }
         val stubborn = list.filter { it.isAlive() }
         if (stubborn.isEmpty()) return
         val killDeadline = clockMs() + killWaitMs
-        stubborn.forEach { it.awaitThread(killDeadline) }
+        stubborn.forEach { it.awaitExit(killDeadline) }
     }
 
     inner class Daemon(val spec: Spec) {
@@ -138,10 +139,21 @@ class Supervisor internal constructor(
 
         fun isAlive(): Boolean = thread?.isAlive == true || process?.isAlive == true
 
-        fun awaitThread(deadlineMs: Long) {
-            val remaining = deadlineMs - clockMs()
+        fun awaitExit(deadlineMs: Long) {
+            val threadRemaining = deadlineMs - clockMs()
             // Guard strictly > 0: Thread.join(0) waits forever in Java.
-            if (remaining > 0) thread?.join(remaining)
+            if (threadRemaining > 0) thread?.join(threadRemaining)
+            val proc = process
+            if (proc != null && proc.isAlive) {
+                val procRemaining = deadlineMs - clockMs()
+                if (procRemaining > 0) {
+                    try {
+                        proc.waitFor(procRemaining, TimeUnit.MILLISECONDS)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                    }
+                }
+            }
         }
 
         fun forceKill() {
@@ -218,11 +230,26 @@ class Supervisor internal constructor(
             } finally {
                 out.close()
             }
-            val rc = p.waitFor()
+            val rc = waitForUninterruptibly(p)
             // Don't leave anything the daemon spawned running into the next attempt.
             killGroup(force = true)
             pgid = 0
             return rc
+        }
+
+        private fun waitForUninterruptibly(p: Process): Int {
+            var interrupted = false
+            try {
+                while (true) {
+                    try {
+                        return p.waitFor()
+                    } catch (_: InterruptedException) {
+                        interrupted = true
+                    }
+                }
+            } finally {
+                if (interrupted) Thread.currentThread().interrupt()
+            }
         }
     }
 
