@@ -5,6 +5,8 @@ What changed in each Homedroid release, newest first. Each release also has full
 
 ## Unreleased
 
+- Fix Romm's database failing its first start on Android, which left Romm unable to sign in to MariaDB. Installs stuck in that state repair themselves on the next start.
+
 ## 1.2.0
 
 - Security: stop treating connections from 127.0.0.1 as trusted. qBittorrent requires its login, Caddy's admin API moves to a private socket, and the dashboard firewall applies to tunnel and tailnet traffic. Pairing codes, the local AI port, Immich and Romm data stores, Vaultwarden sign-up and AdGuard Home are tightened too.
