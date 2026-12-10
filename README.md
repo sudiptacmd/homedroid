@@ -38,6 +38,11 @@ mock API data, not hardware benchmarks. Last updated: 8 December 2026.*
 
 ## What’s new
 
+**1.2.0** is a security release: connections from 127.0.0.1 are no longer trusted, which tightens
+qBittorrent, Caddy, the dashboard firewall, pairing and several modules. It also adds a diagnostics report
+for bug reports, the El Capitane theme, and the Romm and Fireshare modules. If you use a dashboard
+allow-list, add 127.0.0.1 to keep Tailscale and tunnel access. See the [release notes](docs/releases/v1.2.0.md).
+
 **1.1.0** adds the n8n and Audiobookshelf modules, Battery guard (experimental smart-plug
 charging limits), Android 8 support and Traditional Chinese. Java 21 and 25 now start on phones
 where newer Paper versions failed, updating a module restarts only that module and keeps it
