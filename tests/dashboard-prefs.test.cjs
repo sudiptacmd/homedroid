@@ -116,7 +116,7 @@ test('navigation order keeps unknown pages at the end and moves one step at a ti
   assert.deepEqual(A.moveItem(['a', 'b', 'c'], 'c', -1), ['a', 'c', 'b']); assert.deepEqual(A.moveItem(['a', 'b'], 'a', -1), ['a', 'b']);
 });
 test('presets combine layout, theme and font and always validate', () => {
-  assert.deepEqual(A.PRESETS.map(p => p.id), ['studio', 'terminal', 'minimal', 'kiosk', 'paper']);
+  assert.deepEqual(A.PRESETS.map(p => p.id), ['studio', 'terminal', 'minimal', 'kiosk', 'paper', 'el-capitane']);
   for (const preset of A.PRESETS) {
     const p = A.applyPreset(A.defaultPrefs(), preset.id);
     assert.deepEqual(A.sanitizePrefs(p), p); assert.notDeepEqual(p.layout, A.defaultPrefs().layout);
@@ -166,7 +166,7 @@ test('rotating widgets is a permutation; units and clock format', () => {
 const cssOf = id => { const m = new RegExp(`(?:^|[\\n,]\\s*)(?::root, )?\\[data-skin="${id}"\\] \\{ ([^}]*)\\}`).exec(html.split('</style>')[0]); return m && Object.fromEntries([...m[1].matchAll(/(--)?([\w-]+): ([^;]+);/g)].map(x => [x[2], x[3].trim()])); };
 test('13 original themes, each with the full token set and matching preview colours', () => {
   assert.ok(A.SKINS.length >= 12); assert.equal(new Set(A.SKINS.map(s => s.id)).size, A.SKINS.length);
-  for (const id of ['homedroid-dark', 'homedroid-light', 'oled', 'midnight', 'forest', 'ember', 'nordic', 'paper', 'solar', 'contrast-dark', 'contrast-light', 'terminal', 'lavender']) assert.ok(A.SKINS.some(s => s.id === id), id);
+  for (const id of ['homedroid-dark', 'homedroid-light', 'oled', 'midnight', 'forest', 'ember', 'nordic', 'paper', 'solar', 'contrast-dark', 'contrast-light', 'terminal', 'lavender', 'el-capitane', 'el-capitane-dark']) assert.ok(A.SKINS.some(s => s.id === id), id);
   for (const s of A.SKINS) {
     const t = cssOf(s.id); assert.ok(t, 'css for ' + s.id);
     for (const k of ['bg', 'surface', 'surface-2', 'line', 'line-2', 'text', 'text-2', 'muted', 'accent', 'on-accent', 'ok', 'warn', 'bad', 'on-danger', 'code', 'term-bg', 'term-fg', 'color-scheme']) assert.ok(t[k], `${s.id} --${k}`);

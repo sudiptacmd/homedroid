@@ -54,8 +54,10 @@ try {
 [data-skin="contrast-light"] { color-scheme: light; --bg: #ffffff; --surface: #ffffff; --surface-2: #f3f3f3; --line: #505050; --line-2: #303030; --text: #000000; --text-2: #1a1a1a; --muted: #333333; --accent: #0030c8; --on-accent: #ffffff; --ok: #00601f; --warn: #7a3f00; --bad: #a40000; --on-danger: #ffffff; --code: #eeeeee; --term-bg: #000000; --term-fg: #ffffff; }
 [data-skin="terminal"] { color-scheme: dark; --bg: #050a06; --surface: #0a120c; --surface-2: #0e1a10; --line: #1d3a22; --line-2: #4f8a5b; --text: #b9f5c4; --text-2: #8fd69d; --muted: #78bd86; --accent: #3dff7f; --on-accent: #031208; --ok: #3dff7f; --warn: #e8d44d; --bad: #ff7a6e; --on-danger: #050a06; --code: #040804; --term-bg: #030703; --term-fg: #b9f5c4; }
 [data-skin="lavender"] { color-scheme: light; --bg: #f4f1fb; --surface: #ffffff; --surface-2: #faf8ff; --line: #e2dcf2; --line-2: #8479a6; --text: #1f1a33; --text-2: #4d4668; --muted: #5f5880; --accent: #6a43d8; --on-accent: #ffffff; --ok: #177a46; --warn: #a1520a; --bad: #c0263c; --on-danger: #ffffff; --code: #eeeaf8; --term-bg: #1f1a33; --term-fg: #f1eefc; }
-:root, [data-skin="homedroid-light"], [data-skin="paper"], [data-skin="solar"], [data-skin="contrast-light"], [data-skin="lavender"] { --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06); --pop: 0 12px 32px rgba(16,24,40,.16); --k-video: #7c3aed; --k-image: #137035; --k-audio: #8c5300; --k-archive: #b3261e; }
-[data-skin="homedroid-dark"], [data-skin="oled"], [data-skin="midnight"], [data-skin="forest"], [data-skin="ember"], [data-skin="nordic"], [data-skin="contrast-dark"], [data-skin="terminal"] { --shadow: none; --pop: 0 12px 32px rgba(0,0,0,.5); --k-video: #a78bfa; --k-image: #4ade80; --k-audio: #fbbf24; --k-archive: #f87171; }
+[data-skin="el-capitane"] { color-scheme: light; --bg: #ececee; --surface: #ffffff; --surface-2: #f5f5f7; --line: #d2d2d7; --line-2: #808086; --text: #1d1d1f; --text-2: #424245; --muted: #5e5e63; --accent: #0066cc; --on-accent: #ffffff; --ok: #1d7a34; --warn: #9c4d00; --bad: #c4001a; --on-danger: #ffffff; --code: #f2f2f5; --term-bg: #1e1e1e; --term-fg: #f5f5f7; }
+[data-skin="el-capitane-dark"] { color-scheme: dark; --bg: #1c1c1e; --surface: #262628; --surface-2: #2d2d30; --line: #3a3a3d; --line-2: #7c7c82; --text: #f5f5f7; --text-2: #d1d1d6; --muted: #a1a1a6; --accent: #58a9ff; --on-accent: #001a33; --ok: #30d158; --warn: #ffb340; --bad: #ff6961; --on-danger: #1c1c1e; --code: #1a1a1c; --term-bg: #121214; --term-fg: #f5f5f7; }
+:root, [data-skin="homedroid-light"], [data-skin="paper"], [data-skin="solar"], [data-skin="contrast-light"], [data-skin="lavender"], [data-skin="el-capitane"] { --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06); --pop: 0 12px 32px rgba(16,24,40,.16); --k-video: #7c3aed; --k-image: #137035; --k-audio: #8c5300; --k-archive: #b3261e; }
+[data-skin="homedroid-dark"], [data-skin="oled"], [data-skin="midnight"], [data-skin="forest"], [data-skin="ember"], [data-skin="nordic"], [data-skin="contrast-dark"], [data-skin="terminal"], [data-skin="el-capitane-dark"] { --shadow: none; --pop: 0 12px 32px rgba(0,0,0,.5); --k-video: #a78bfa; --k-image: #4ade80; --k-audio: #fbbf24; --k-archive: #f87171; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: calc(14px * var(--fs)); line-height: var(--lh); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
@@ -88,6 +90,9 @@ main { min-width: 0; padding: 28px clamp(16px, 4vw, 40px) 48px; max-width: 1180p
 .page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
 .page-head h1 { font-size: calc(22px * var(--fs)); line-height: 1.2; margin: 0; letter-spacing: -.02em; font-weight: 650; }
 .page-head .sub { color: var(--muted); font-size: calc(13px * var(--fs)); margin-top: 2px; }
+/* A heading that opens a card sits on the card's padding, not on a section gap as well. */
+.card > h2:first-child, .card > .job-head:first-child > h2, .card > .job-head:first-child > h3 { margin-top: 0; }
+.job-head > .btn { flex-shrink: 0; }
 h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin: 28px 0 10px; }
 @media (max-width: 860px) {
   .shell { display: block; }
@@ -940,7 +945,7 @@ details > summary { cursor: pointer; }
 .doxcol:hover { background: var(--hover); text-decoration: none; }
 .doxcol[aria-current] { background: var(--accent-soft); color: var(--accent); }
 .dox { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 760px) { .dox { grid-template-columns: 1fr; } .doxcols { flex-direction: row; overflow-x: auto; } .doxcol { white-space: nowrap; } }
+@media (max-width: 760px) { .dox { grid-template-columns: minmax(0, 1fr); } .doxcols { flex-direction: row; overflow-x: auto; } .doxcol { white-space: nowrap; } }
 .doc { margin-bottom: 10px; overflow: hidden; }
 .doc-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
 .docjson { border-radius: 0; max-height: 260px; background: none; white-space: pre; }
@@ -1082,6 +1087,46 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
 .rule { border-top: 1px solid var(--line); }
 .max { max-width: 70ch; }
 @media (max-width: 640px) { .mrow { grid-template-columns: minmax(0, 1fr) auto; } .mrow .ml { grid-column: 1 / -1; } .todo li { flex-wrap: wrap; } .todo li .btn { margin-left: 0; } }
+
+/* El Capitane: macOS-style materials. Colours come from the theme tokens above; these rules only add
+   translucency, hairlines, selection and control styling, and leave radius, density and shadow prefs alone. */
+html[data-skin^="el-capitane"] { --hair: color-mix(in srgb, var(--text) 13%, transparent); --mac-glass: color-mix(in srgb, var(--surface) 70%, transparent); --mac-ring: 0 0 0 3.5px color-mix(in srgb, var(--accent) 40%, transparent); }
+html[data-skin="el-capitane"]:not([data-bg]) body, html[data-skin="el-capitane"][data-bg="none"] body { background: linear-gradient(165deg, #e6ebf3 0%, #eeedf2 45%, #f2eef0 100%) fixed; }
+html[data-skin="el-capitane-dark"]:not([data-bg]) body, html[data-skin="el-capitane-dark"][data-bg="none"] body { background: linear-gradient(165deg, #1a1d25 0%, #1c1c1f 50%, #211e23 100%) fixed; }
+html[data-skin^="el-capitane"] body { letter-spacing: -.003em; text-rendering: optimizeLegibility; }
+html[data-skin^="el-capitane"] .side, html[data-skin^="el-capitane"] .top { background: var(--mac-glass); -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px); }
+html[data-skin="el-capitane"] .side { background: color-mix(in srgb, #e8e8ed 74%, transparent); }
+html[data-skin="el-capitane-dark"] .side { background: color-mix(in srgb, #2a2a2e 74%, transparent); }
+html[data-skin^="el-capitane"] .side { border-right: .5px solid var(--hair); }
+html[data-skin^="el-capitane"] .top { border-bottom: .5px solid var(--hair); }
+/* Window controls only where the sidebar is wide enough to hold them (not rail, top bar or icons-only). */
+html[data-skin^="el-capitane"]:is(:not([data-layout]), [data-layout="sidebar"], [data-layout="split"]) body:not(.nav-collapsed) .side > .brand { flex-wrap: wrap; row-gap: 14px; }
+html[data-skin^="el-capitane"]:is(:not([data-layout]), [data-layout="sidebar"], [data-layout="split"]) body:not(.nav-collapsed) .side > .brand::before { content: ""; flex: 0 0 100%; height: 12px; background: radial-gradient(circle at 6px 6px, #ff5f57 5px, color-mix(in srgb, #ff5f57 70%, black) 5.5px, transparent 6px), radial-gradient(circle at 26px 6px, #febc2e 5px, color-mix(in srgb, #febc2e 70%, black) 5.5px, transparent 6px), radial-gradient(circle at 46px 6px, #28c840 5px, color-mix(in srgb, #28c840 70%, black) 5.5px, transparent 6px); background-repeat: no-repeat; background-size: 52px 12px; }
+html[data-skin^="el-capitane"] .nav a { border: 0; border-radius: 6px; min-height: 30px; padding: 5px 10px; color: var(--text); font-weight: 500; box-shadow: none; transition: background var(--duration-fast), color var(--duration-fast); }
+html[data-skin^="el-capitane"] .nav a svg { color: var(--accent); }
+html[data-skin^="el-capitane"] .nav a:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+html[data-skin^="el-capitane"] .nav a[aria-current="page"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+html[data-skin^="el-capitane"] .nav a[aria-current="page"] svg { color: var(--on-accent); }
+html[data-skin^="el-capitane"] .page-head h1 { font-weight: 700; letter-spacing: -.025em; }
+html[data-skin^="el-capitane"] .card { border: .5px solid var(--hair); }
+html[data-skin="el-capitane"]:not([data-shadow="flat"]) .card { box-shadow: 0 0 0 .5px rgba(0,0,0,.02), 0 1px 2px rgba(0,0,0,.05), 0 6px 16px rgba(0,0,0,.04); }
+html[data-skin="el-capitane-dark"]:not([data-shadow="flat"]) .card { box-shadow: inset 0 .5px 0 rgba(255,255,255,.06), 0 1px 3px rgba(0,0,0,.35); }
+html[data-skin^="el-capitane"] .btn:not(.primary):not(.ghost):not(.warn):not(.solid) { border: .5px solid color-mix(in srgb, var(--text) 20%, transparent); background: linear-gradient(var(--surface), color-mix(in srgb, var(--surface) 95%, var(--text))); box-shadow: 0 .5px 1.5px rgba(0,0,0,.1); font-weight: 500; }
+html[data-skin^="el-capitane"] .btn:not(.primary):not(.ghost):not(.warn):not(.solid):hover { background: color-mix(in srgb, var(--surface) 92%, var(--text)); }
+html[data-skin^="el-capitane"] .btn.primary { background: linear-gradient(color-mix(in srgb, var(--accent) 86%, white), var(--accent)); border: .5px solid color-mix(in srgb, var(--accent) 78%, black); box-shadow: 0 .5px 1.5px rgba(0,0,0,.18), inset 0 .5px 0 rgba(255,255,255,.22); font-weight: 500; }
+html[data-skin^="el-capitane"] .btn.primary:hover { background: var(--accent); }
+html[data-skin^="el-capitane"] .btn:focus-visible, html[data-skin^="el-capitane"] .switch:focus-visible, html[data-skin^="el-capitane"] .nav a:focus-visible { outline: none; box-shadow: var(--mac-ring); }
+html[data-skin^="el-capitane"] :is(input, select, textarea) { border: .5px solid color-mix(in srgb, var(--text) 24%, transparent); box-shadow: inset 0 .5px 1px rgba(0,0,0,.06); }
+html[data-skin^="el-capitane"] :is(input, select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: var(--mac-ring); }
+html[data-skin^="el-capitane"] .seg { background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 8px; padding: 2px; }
+html[data-skin^="el-capitane"] .seg button { border-radius: 6px; }
+html[data-skin^="el-capitane"] .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.16); }
+html[data-skin^="el-capitane"] dialog { border: .5px solid var(--hair); border-radius: 12px; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 24px 72px rgba(0,0,0,.3); }
+html[data-skin^="el-capitane"] dialog::backdrop { background: rgba(0,0,0,.2); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+html[data-skin^="el-capitane"] dialog[open] { animation: mac-sheet .32s var(--ease); }
+@keyframes mac-sheet { from { opacity: 0; transform: translateY(-10px) scale(.985); } }
+html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { html[data-skin^="el-capitane"] .side, html[data-skin^="el-capitane"] .top { background: var(--surface); } }
 </style>
 </head>
 <body>
@@ -1396,7 +1441,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
     </section>
 
     <section data-view="network" class="hidden">
-      <div class="page-head"><h1>Network</h1><p class="hint">Diagnostics from the selected phone.</p></div>
+      <div class="page-head"><div><h1>Network</h1><div class="sub">Diagnostics from the selected phone.</div></div></div>
       <div class="card pad"><h2>This phone's network</h2><div id="netPhone"></div><div id="netTraffic"></div></div>
       <div class="card pad" style="margin-top:16px">
         <div class="job-head"><h2 class="grow">Devices on this network</h2><button class="btn primary sm" data-act="netDiscover" id="netDiscover">Discover</button><button class="btn sm" data-act="netDiscoveryCancel" id="netDiscoveryCancel" disabled>Cancel</button></div>
@@ -1441,7 +1486,7 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
       </form>
       <h2>Appearance</h2>
       <div class="card pad ipcam-stack" id="appearanceBox">
-        <div class="row"><div class="grow"><div style="font-weight:600" data-appear-summary>Theme, layout and fonts</div><div class="hint">Layouts, 13 themes, fonts, widgets and OLED burn-in care. Saved on this phone, so every browser gets the same look.</div></div>
+        <div class="row"><div class="grow"><div style="font-weight:600" data-appear-summary>Theme, layout and fonts</div><div class="hint">Layouts, 15 themes, fonts, widgets and OLED burn-in care. Saved on this phone, so every browser gets the same look.</div></div>
           <button class="btn primary" type="button" data-act="customize">Customize…</button></div>
         <div class="row"><span class="hint">Colour mode</span><div class="seg" role="group" aria-label="Colour mode"><button type="button" data-act="themeMode" data-mode="system">System</button><button type="button" data-act="themeMode" data-mode="light">Light</button><button type="button" data-act="themeMode" data-mode="dark">Dark</button></div></div>
       </div>
@@ -1910,6 +1955,8 @@ const SKINS = [
   {id: 'solar', name: 'Solar Light', dark: false, bg: '#fdf6e3', surface: '#fffbee', text: '#2d3d44', accent: '#1b64a0'},
   {id: 'lavender', name: 'Lavender', dark: false, bg: '#f4f1fb', surface: '#ffffff', text: '#1f1a33', accent: '#6a43d8'},
   {id: 'contrast-light', name: 'High Contrast Light', dark: false, bg: '#ffffff', surface: '#ffffff', text: '#000000', accent: '#0030c8'},
+  {id: 'el-capitane', name: 'El Capitane', dark: false, bg: '#ececee', surface: '#ffffff', text: '#1d1d1f', accent: '#0066cc'},
+  {id: 'el-capitane-dark', name: 'El Capitane Dark', dark: true, bg: '#1c1c1e', surface: '#262628', text: '#f5f5f7', accent: '#58a9ff'},
 ];
 const LAYOUTS = [
   {id: 'sidebar', name: 'Sidebar', desc: 'Grouped navigation on the left'},
@@ -2094,6 +2141,7 @@ const PRESETS = [
   {id: 'minimal', name: 'Minimal', desc: 'Focus layout, light and quiet', patch: {layout: {shell: 'focus', width: 'fixed', overview: 'cards'}, theme: {mode: 'system', light: 'homedroid-light', dark: 'homedroid-dark', density: 'spacious', shadow: 'flat'}, font: {ui: 'system', head: 'inherit'}}},
   {id: 'kiosk', name: 'Kiosk', desc: 'Wall tablet: OLED Black, big numbers, burn-in care', patch: {layout: {shell: 'kiosk', overview: 'big'}, theme: {mode: 'fixed', skin: 'oled', shadow: 'flat'}, oled: {shift: true, idleMin: 5, dim: true, lowLum: true, swap: false, keepOn: true}, font: {scale: 110, tnum: true}}},
   {id: 'paper', name: 'Paper', desc: 'Warm light theme with serif type', patch: {layout: {shell: 'sidebar', width: 'fixed', overview: 'cards'}, theme: {mode: 'fixed', skin: 'paper', bg: 'grain', shadow: 'soft'}, font: {ui: 'serif', head: 'serif', hw: 700}}},
+  {id: 'el-capitane', name: 'El Capitane', desc: 'macOS-style glass sidebar, follows light and dark', patch: {layout: {shell: 'sidebar', width: 'fixed', overview: 'bento'}, theme: {mode: 'system', light: 'el-capitane', dark: 'el-capitane-dark', radius: 'rounded', density: 'comfortable', shadow: 'soft', bg: 'none'}, font: {ui: 'system', head: 'inherit'}}},
 ];
 function applyPreset(p, id) {
   const preset = PRESETS.find(x => x.id === id); if (!preset) return p;
@@ -6889,10 +6937,10 @@ function drawDocs() {
   if (dox.error) { el.innerHTML = `<div class="card pad">${notice('bad', esc(dox.error))}</div>`; return; }
   if (!d) return;
   const last = Math.min(d.total, d.offset + d.items.length);
-  setHTML(el, `<div class="row" style="margin-bottom:10px"><span class="hint grow">${d.total ? `${(d.offset + 1).toLocaleString()}–${last.toLocaleString()} of ${d.total.toLocaleString()} in <b class="mono">${esc(d.collection)}</b>` : 'No documents match.'}</span>
-      <button class="btn sm" data-act="docPage" data-d="-1" ${d.offset <= 0 ? 'disabled' : ''}>${icon('back')}Previous</button>
+  setHTML(el, `<div class="row" style="margin-bottom:10px;flex-wrap:wrap"><span class="hint grow" style="min-width:160px">${d.total ? `${(d.offset + 1).toLocaleString()}–${last.toLocaleString()} of ${d.total.toLocaleString()} in <b class="mono">${esc(d.collection)}</b>` : 'No documents match.'}</span>
+      <span class="row" style="margin-left:auto"><button class="btn sm" data-act="docPage" data-d="-1" ${d.offset <= 0 ? 'disabled' : ''}>${icon('back')}Previous</button>
       <button class="btn sm" data-act="docPage" data-d="1" ${last >= d.total ? 'disabled' : ''}>Next${icon('chev-right')}</button>
-      <button class="btn primary sm" data-act="docNew">${icon('plus')}New document</button></div>
+      <button class="btn primary sm" data-act="docNew">${icon('plus')}New document</button></span></div>
     ${d.items.map(x => `<div class="card doc"><div class="doc-head"><b class="mono ellipsis grow" title="${esc(x._id)}">${esc(x._id)}</b>
       <span class="hint" title="Created ${esc(dateFmt.format(x._created))}">updated ${esc(timeAgo(x._updated))}</span>
       <button class="btn ghost sm icon" data-act="docEdit" data-id="${esc(x._id)}" title="Edit" aria-label="Edit ${esc(x._id)}">${icon('edit')}</button>
