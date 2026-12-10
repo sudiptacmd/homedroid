@@ -68,6 +68,32 @@
     }
   },
   {
+    "id": "filmes",
+    "name": "MyLiso Filmes",
+    "description": "Catálogo de filmes e séries autorizados, com home estilo streaming e reprodução HLS pelo bridge local MyLiso.",
+    "bundle": "filmes",
+    "port": 8098,
+    "size": "≈ 2 MB",
+    "install": "apk add --no-cache busybox-extras\nmkdir -p /var/lib/filmes",
+    "uninstall": "rm -rf /var/lib/filmes",
+    "data": [
+      "/var/lib/filmes"
+    ],
+    "run": [
+      "/bin/busybox-extras",
+      "httpd",
+      "-f",
+      "-p",
+      "8098",
+      "-h",
+      "/var/lib/filmes"
+    ],
+    "env": {},
+    "update": {
+      "kind": "manual"
+    }
+  },
+  {
     "id": "qbittorrent",
     "name": "qBittorrent",
     "description": "Torrent client. Downloads go to the media library's Downloads folder, in order (stream while downloading), and keep seeding. Add from SSH: torrent 'magnet:?…'",
