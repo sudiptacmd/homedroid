@@ -15,13 +15,24 @@
     .episodes{display:grid;gap:9px}.episode{display:grid;grid-template-columns:100px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px;border:1px solid #2e282f;border-radius:11px;background:#1b181d}.episode-thumb{width:100px;aspect-ratio:16/9;object-fit:cover;border-radius:7px;background:#0f0d11}.episode-title{font-weight:700;line-height:1.3}.episode-meta{font-size:.78rem;color:var(--muted);margin-top:4px}.episode button{background:#4a2a30;padding:8px 12px}.player-panel{padding:16px;background:#050406;border-radius:14px;margin-top:14px}.player-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.player-top strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.player-top button{background:var(--accent);flex-shrink:0}video{display:block;width:100%;max-height:70vh;background:#000;border-radius:10px}.player-error{color:#ffcf66;padding:14px;text-align:center}.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
     @media(max-width:650px){main{padding:16px 12px 34px}.topbar{align-items:center}.proxy-settings{width:100%;max-width:none}.search{margin-top:16px}.results{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:9px}.panel{padding:12px;margin-top:12px}.hero{min-height:180px}.detail-body{grid-template-columns:112px minmax(0,1fr);gap:13px;padding:0 12px 14px;margin-top:-30px}.detail-copy{padding-top:34px}.poster{border-radius:9px}.stats{gap:8px}.stat{padding-right:8px}.stat small{font-size:.68rem}.episode{grid-template-columns:76px minmax(0,1fr);gap:9px}.episode-thumb{width:76px}.episode button{grid-column:2;justify-self:start;margin-top:-2px}.related-card{min-width:185px}}
     @media(max-width:390px){.detail-body{grid-template-columns:90px minmax(0,1fr)}.search button{min-width:auto;padding-inline:12px}.card-title{font-size:.82rem}}
+
+    .translate-toggle{background:none;padding:2px 0;margin:-4px 0 8px;color:#ff8f98;font-size:.82rem;font-weight:650;border-radius:6px}.translate-toggle:disabled{opacity:.6}
+    /* ---- Home (estilo streaming) ---- */
+    .brand h1{cursor:pointer}.home-hero{position:relative;min-height:clamp(300px,52vw,460px);border-radius:16px;overflow:hidden;background:#0f0d11 center 25%/cover no-repeat;display:flex;align-items:flex-end;margin-top:6px;border:1px solid var(--line)}.home-hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,6,9,.94),rgba(7,6,9,.55) 55%,rgba(7,6,9,.1)),linear-gradient(0deg,#0b0a0d 0,transparent 55%)}.home-hero-copy{position:relative;padding:clamp(16px,4vw,38px);max-width:620px}.home-kicker{font-size:.72rem;letter-spacing:.22em;font-weight:800;color:#ff8f98;margin:0 0 8px}.home-hero h2{margin:0 0 10px;font-size:clamp(26px,5.4vw,52px);line-height:1.02;letter-spacing:-.03em;text-shadow:0 2px 14px #000}.home-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.88rem;margin-bottom:10px;color:#e6dde0}.home-meta .match{color:#5be37d;font-weight:800}.home-meta .tag{border:1px solid #6c5f66;padding:0 6px;border-radius:3px;font-size:.74rem}.home-hero p{margin:0;line-height:1.5;color:#e0d6da;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:clamp(.85rem,1.5vw,1rem)}.home-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}.home-actions button{padding:11px 22px;font-size:1rem;border-radius:8px}.home-actions .primary{background:#fff;color:#111}.home-actions .secondary{background:rgba(109,109,110,.7)}.home-dots{position:absolute;right:16px;bottom:14px;display:flex;gap:6px}.home-dots button{width:26px;height:4px;padding:0;border-radius:2px;background:rgba(255,255,255,.35)}.home-dots button[aria-current="true"]{background:#fff}
+    .home-row{margin-top:22px}.home-row h2{font-size:1.1rem;margin:0 0 10px}.home-rail{position:relative}.home-track{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 12px;scrollbar-width:none}.home-track::-webkit-scrollbar{display:none}.home-card{flex:0 0 auto;width:clamp(116px,15vw,164px);padding:0;background:#0f0d11;border:1px solid #2e282f;border-radius:10px;overflow:hidden;text-align:left;scroll-snap-align:start;transition:transform .2s,border-color .2s,box-shadow .2s}.home-card:hover,.home-card:focus-visible{transform:scale(1.06);border-color:#5d5058;box-shadow:0 10px 26px #000a;z-index:2}.home-card .card-poster{border-radius:0}.home-card .card-copy{padding:8px}.home-card .card-title{font-size:.82rem}.home-card .card-meta{font-size:.72rem}
+    .home-card.ranked{width:clamp(150px,20vw,210px);display:flex;align-items:flex-end;background:none;border:0;overflow:visible}.home-card.ranked:hover{border:0;box-shadow:none}.rank{flex:0 0 42%;text-align:right;font-size:clamp(84px,12vw,130px);font-weight:900;line-height:.8;color:#0b0a0d;-webkit-text-stroke:3px #6a5d64;letter-spacing:-10px;margin-right:-6px;position:relative;z-index:1;align-self:flex-end;padding-bottom:4px}.home-card.ranked .card-poster{flex:1;border-radius:10px;border:1px solid #2e282f}
+    .rail-btn{position:absolute;top:0;bottom:12px;width:40px;padding:0;z-index:3;border-radius:0;background:rgba(11,10,13,.72);font-size:28px;opacity:0;transition:opacity .2s}.rail-btn.prev{left:-8px;border-radius:10px 0 0 10px}.rail-btn.next{right:-8px;border-radius:0 10px 10px 0}.home-rail:hover .rail-btn{opacity:1}
+    .skeleton{background:linear-gradient(90deg,#17131a 25%,#221d25 50%,#17131a 75%);background-size:200% 100%;animation:shimmer 1.3s infinite;border-radius:10px;flex:0 0 auto;width:clamp(116px,15vw,164px);aspect-ratio:2/3}@keyframes shimmer{to{background-position:-200% 0}}
+    @media(hover:none){.rail-btn{display:none}.home-card:hover{transform:none}}
+    @media(prefers-reduced-motion:reduce){.home-card,.skeleton{transition:none;animation:none}}
+    @media(max-width:650px){.home-hero{min-height:340px}.home-actions button{padding:10px 16px}.home-dots{right:12px;top:12px;bottom:auto}}
   </style>
 </head>
 <body>
 <main>
   <header class="topbar">
     <div class="brand">
-      <h1>Homedroid Anime</h1>
+      <h1 id="homeLink" tabindex="0" role="link">Homedroid Anime</h1>
       <p class="muted tagline" data-i18n="tagline">Catálogo de anime · assista no celular, TV ou navegador</p>
     </div>
   </header>
@@ -33,7 +44,25 @@
   </form>
   <div class="status" id="status" role="status" aria-live="polite"></div>
 
-  <section class="panel" aria-labelledby="resultsHeading">
+
+  <section id="home" aria-labelledby="homeHeroTitle">
+    <div class="home-hero" id="homeHero" hidden>
+      <div class="home-hero-copy">
+        <p class="home-kicker" data-i18n="homeFeatured">EM DESTAQUE</p>
+        <h2 id="homeHeroTitle"></h2>
+        <div class="home-meta" id="homeHeroMeta"></div>
+        <p id="homeHeroSynopsis"></p>
+        <div class="home-actions">
+          <button type="button" class="primary" id="homeHeroPlay" data-i18n="play">Assistir</button>
+          <button type="button" class="secondary" id="homeHeroInfo" data-i18n="homeMoreInfo">Mais informações</button>
+        </div>
+      </div>
+      <div class="home-dots" id="homeDots"></div>
+    </div>
+    <div id="homeRows"></div>
+  </section>
+
+  <section class="panel" id="resultsPanel" hidden aria-labelledby="resultsHeading">
     <h2 id="resultsHeading" data-i18n="resultsHeading">Resultados</h2>
     <div class="results" id="results"><div class="empty" data-i18n="emptySearch">Faça uma busca para começar.</div></div>
   </section>
@@ -48,6 +77,7 @@
         <div class="stats" id="stats"></div>
         <div class="genres" id="genres"></div>
         <p class="synopsis" id="synopsis"></p>
+        <button type="button" class="translate-toggle" id="translateToggle" hidden></button>
         <div class="detail-actions" id="detailActions">
           <button type="button" id="showEpisodes" data-i18n="showEpisodes">Ver episódios</button>
         </div>

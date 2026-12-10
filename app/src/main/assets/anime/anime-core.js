@@ -202,6 +202,36 @@
     return `intent://${noScheme}#Intent;${extras}`
   }
 
+  // Split text into pieces of at most `max` chars for translation APIs, preserving
+  // trailing whitespace ("\n" ends a paragraph, " " continues one) so it can be re-joined.
+  function chunkText(value, max = 450) {
+    const text = String(value || '').trim()
+    if (!text) return []
+    const chunks = []
+    const paragraphs = text.split(/\n+/)
+    paragraphs.forEach((paragraph, index) => {
+      const lastParagraph = index === paragraphs.length - 1
+      const sentences = paragraph.trim().split(/(?<=[.!?…])\s+/).filter(Boolean)
+      let current = ''
+      const flush = suffix => { if (current) { chunks.push(current + suffix); current = '' } }
+      for (const sentence of sentences) {
+        let rest = sentence
+        while (rest.length > max) {
+          let cut = rest.lastIndexOf(' ', max)
+          if (cut <= 0) cut = max
+          flush(' ')
+          chunks.push(rest.slice(0, cut).trim() + ' ')
+          rest = rest.slice(cut).trim()
+        }
+        if (current && current.length + 1 + rest.length > max) flush(' ')
+        current = current ? `${current} ${rest}` : rest
+      }
+      flush(lastParagraph ? '' : '\n')
+      if (!lastParagraph && chunks.length && !/\s$/.test(chunks[chunks.length - 1])) chunks[chunks.length - 1] += '\n'
+    })
+    return chunks
+  }
+
   return {
     PROXY_BASE,
     cleanText,
@@ -221,5 +251,6 @@
     buildProxyUrl,
     buildWvcUrl,
     buildAndroidIntent,
+    chunkText,
   }
 })

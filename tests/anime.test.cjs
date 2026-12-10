@@ -140,3 +140,22 @@ test('Anime PT-BR and English interface catalogs have matching keys and placehol
     assert.deepEqual(placeholders(catalogs.pt[key]), placeholders(catalogs.en[key]), `${key} placeholders differ by locale`)
   }
 })
+
+test('chunkText splits long synopses on sentence boundaries and preserves paragraph breaks', () => {
+  assert.deepEqual(Core.chunkText(''), [])
+  assert.deepEqual(Core.chunkText('Hello world.'), ['Hello world.'])
+  const long = Array.from({ length: 30 }, (_, i) => `Sentence number ${i} is here.`).join(' ')
+  const chunks = Core.chunkText(long, 100)
+  assert.ok(chunks.length > 1)
+  assert.ok(chunks.every(chunk => chunk.trim().length <= 100))
+  assert.equal(chunks.join('').replace(/\s+/g, ' ').trim(), long)
+  const paragraphs = Core.chunkText('First one.\n\nSecond one.', 100)
+  assert.equal(paragraphs.join(''), 'First one.\nSecond one.')
+  const word = 'x'.repeat(250)
+  assert.ok(Core.chunkText(word, 100).every(chunk => chunk.trim().length <= 100))
+})
+
+test('Anime page translates synopses to Portuguese with a show-original toggle', () => {
+  assert.match(appScript, /translateText\(original, 'pt'\)/)
+  assert.match(page, /id="translateToggle"/)
+})

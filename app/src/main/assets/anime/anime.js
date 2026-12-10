@@ -30,6 +30,11 @@ const TEXT = {
     proxyPublicOnly: 'O Worker aceita somente streams públicos HTTP ou HTTPS.', playing: '%1 · episódio %2',
     hlsLibraryMissing: 'A biblioteca HLS local não carregou.', sourceSearch: 'Shinokai não encontrou este título; tente o título original.',
     playerStarting: 'Preparando reprodução…', catalogUnavailable: 'AniList indisponível; exibindo resultados Shinokai, se houver.',
+    translating: 'Traduzindo sinopse…', showOriginal: 'Tradução automática · ver original', showTranslation: 'Ver tradução',
+    homeFeatured: 'EM DESTAQUE', homeMoreInfo: 'Mais informações', homeTop10: 'Top 10 em alta', homeSeason: 'Em exibição nesta temporada',
+    homePopular: 'Populares de todos os tempos', homeTopRated: 'Mais bem avaliados', homeMovies: 'Filmes imperdíveis',
+    homeAction: 'Ação e aventura', homeRomance: 'Romance e drama', homeFailed: 'Não foi possível carregar a página inicial.',
+    homeLoading: 'Carregando destaques…', homeRelevance: '%1% de relevância', homeSlide: 'Destaque %1', homePrev: 'Anterior', homeNext: 'Próximo', homeHome: 'Início',
   },
   en: {
     tagline: 'Anime catalog · watch on phone, TV, or browser', searchLabel: 'Search anime',
@@ -56,6 +61,11 @@ const TEXT = {
     proxyPublicOnly: 'The Worker accepts public HTTP or HTTPS streams only.', playing: '%1 · episode %2',
     hlsLibraryMissing: 'The local HLS library did not load.', sourceSearch: 'Shinokai did not find this title; try its original title.',
     playerStarting: 'Preparing playback…', catalogUnavailable: 'AniList is unavailable; showing Shinokai results, if any.',
+    translating: 'Translating synopsis…', showOriginal: 'Auto-translated · show original', showTranslation: 'Show translation',
+    homeFeatured: 'FEATURED', homeMoreInfo: 'More info', homeTop10: 'Top 10 trending', homeSeason: 'Airing this season',
+    homePopular: 'All-time popular', homeTopRated: 'Top rated', homeMovies: 'Must-watch movies',
+    homeAction: 'Action & adventure', homeRomance: 'Romance & drama', homeFailed: 'Could not load the home page.',
+    homeLoading: 'Loading highlights…', homeRelevance: '%1% match', homeSlide: 'Featured %1', homePrev: 'Previous', homeNext: 'Next', homeHome: 'Home',
   },
 }
 
@@ -294,6 +304,76 @@ function relationLabel(value) {
   return labels[value] ? t(labels[value]) : value || ''
 }
 
+// ---- Tradução automática das sinopses (PT-BR) ----
+const translationCache = new Map()
+let synopsisToken = 0
+let synopsisView = null
+
+async function translateChunk(text, target) {
+  try {
+    const response = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${target}&dt=t&q=${encodeURIComponent(text)}`)
+    if (response.ok) {
+      const data = await response.json()
+      const out = (data?.[0] || []).map(part => part?.[0] || '').join('')
+      if (out) return out
+    }
+  } catch { /* usa o provedor de reserva */ }
+  const response = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=en|${target}`)
+  if (!response.ok) throw new Error(`Translate HTTP ${response.status}`)
+  const data = await response.json()
+  const out = data?.responseData?.translatedText
+  if (!out || data.responseStatus !== 200) throw new Error('Translate failed')
+  return out
+}
+
+async function translateText(text, target = 'pt') {
+  const key = `${target}:${text}`
+  if (translationCache.has(key)) return translationCache.get(key)
+  const task = (async () => {
+    let result = ''
+    for (const chunk of Core.chunkText(text)) {
+      const trailing = chunk.match(/\s*$/)[0]
+      result += (await translateChunk(chunk.trim(), target)).trim() + trailing
+    }
+    return result.trim()
+  })()
+  translationCache.set(key, task)
+  task.catch(() => translationCache.delete(key))
+  return task
+}
+
+function setSynopsis(anime) {
+  const original = anime.synopsis || ''
+  const token = ++synopsisToken
+  const node = $('synopsis')
+  const button = $('translateToggle')
+  node.textContent = original || t('synopsisMissing')
+  button.hidden = true
+  synopsisView = null
+  if (!original || language !== 'pt') return
+  button.hidden = false
+  button.disabled = true
+  button.textContent = t('translating')
+  translateText(original, 'pt').then(translated => {
+    if (token !== synopsisToken) return
+    synopsisView = { original, translated, showing: 'translated' }
+    node.textContent = translated
+    button.disabled = false
+    button.textContent = t('showOriginal')
+  }).catch(error => {
+    console.error('[Anime] translation failed:', error)
+    if (token === synopsisToken) button.hidden = true
+  })
+}
+
+$('translateToggle').addEventListener('click', () => {
+  if (!synopsisView) return
+  const showOriginal = synopsisView.showing === 'translated'
+  synopsisView.showing = showOriginal ? 'original' : 'translated'
+  $('synopsis').textContent = showOriginal ? synopsisView.original : synopsisView.translated
+  $('translateToggle').textContent = t(showOriginal ? 'showTranslation' : 'showOriginal')
+})
+
 function renderAnimeDetails(anime) {
   $('detail').hidden = false
   $('detailTitle').textContent = anime.title || t('animeFallback')
@@ -346,7 +426,7 @@ function renderAnimeDetails(anime) {
     chip.textContent = value
     genres.append(chip)
   }
-  $('synopsis').textContent = anime.synopsis || t('synopsisMissing')
+  setSynopsis(anime)
   renderRelated(anime.related || [])
   const actions = $('detailActions')
   const episodeButton = $('showEpisodes')
@@ -416,6 +496,7 @@ async function loadAniListDetails(anime) {
 
 async function selectAnime(anime) {
   const sequence = ++selectionSequence
+  showHome(false)
   selectedAnime = anime
   providerAnime = anime.provider || null
   providerEpisodes = []
@@ -612,6 +693,9 @@ $('searchForm').addEventListener('submit', async event => {
   const query = $('search').value.trim()
   if (!query) return
   const button = event.submitter || $('searchForm').querySelector('button[type="submit"]')
+  showHome(false)
+  $('resultsPanel').hidden = false
+  $('detail').hidden = true
   button.disabled = true
   status(t('searching'))
   $('results').replaceChildren(emptyNode(t('searching')))
@@ -646,3 +730,203 @@ $('player').addEventListener('error', () => {
   if (!$('player').hidden && !Core.isHlsUrl(currentProxiedUrl)) showPlayerError(t('playerFailed'))
 })
 window.addEventListener('pagehide', stopPlayer)
+
+// ---- Home (estilo streaming) ----
+const HOME_FIELDS = `
+  id idMal title { romaji english native } description(asHtml: false)
+  format status episodes duration averageScore seasonYear startDate { year } genres
+  coverImage { extraLarge large medium } bannerImage trailer { id site }
+`
+const homeBlock = (alias, args) => `${alias}: Page(page: 1, perPage: 20) { media(type: ANIME, isAdult: false, ${args}) { ${HOME_FIELDS} } }`
+const HOME_QUERY = `query ($season: MediaSeason, $seasonYear: Int) {
+  ${homeBlock('trending', 'sort: TRENDING_DESC')}
+  ${homeBlock('season', 'season: $season, seasonYear: $seasonYear, sort: POPULARITY_DESC')}
+  ${homeBlock('popular', 'sort: POPULARITY_DESC')}
+  ${homeBlock('top', 'sort: SCORE_DESC')}
+  ${homeBlock('movies', 'format: MOVIE, sort: POPULARITY_DESC')}
+  ${homeBlock('action', 'genre: "Action", sort: POPULARITY_DESC')}
+  ${homeBlock('romance', 'genre: "Romance", sort: POPULARITY_DESC')}
+}`
+const HOME_ROWS = [
+  { key: 'trending', title: 'homeTop10', ranked: true },
+  { key: 'season', title: 'homeSeason' },
+  { key: 'popular', title: 'homePopular' },
+  { key: 'top', title: 'homeTopRated' },
+  { key: 'movies', title: 'homeMovies' },
+  { key: 'action', title: 'homeAction' },
+  { key: 'romance', title: 'homeRomance' },
+]
+const HERO_INTERVAL_MS = 8000
+let heroItems = []
+let heroIndex = 0
+let heroTimer = null
+let homeLoaded = false
+
+function currentSeason(date = new Date()) {
+  const month = date.getMonth()
+  return { season: ['WINTER', 'SPRING', 'SUMMER', 'FALL'][Math.floor(month / 3)], seasonYear: date.getFullYear() }
+}
+
+function showHome(visible) {
+  $('home').hidden = !visible
+  if (visible) {
+    $('resultsPanel').hidden = true
+    $('detail').hidden = true
+    stopPlayer()
+    $('playerPanel').hidden = true
+    status('')
+    $('search').value = ''
+    startHeroTimer()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  } else {
+    clearInterval(heroTimer)
+  }
+}
+
+function buildPoster(anime) {
+  const posterFrame = document.createElement('span')
+  posterFrame.className = 'card-poster'
+  const fallback = document.createElement('span')
+  fallback.className = 'no-image'
+  fallback.textContent = t('animeFallback')
+  const image = document.createElement('img')
+  image.alt = ''
+  image.loading = 'lazy'
+  applyImageFallback(image, [anime.image, anime.banner])
+  image.addEventListener('error', () => { if (image.hidden) fallback.hidden = false })
+  fallback.hidden = Boolean(anime.image || anime.banner)
+  posterFrame.append(fallback, image)
+  return posterFrame
+}
+
+function homeCard(anime, rank) {
+  const card = document.createElement('button')
+  card.type = 'button'
+  card.className = `home-card${rank ? ' ranked' : ''}`
+  card.setAttribute('aria-label', rank ? `${rank}. ${anime.title}` : anime.title)
+  if (rank) {
+    const number = document.createElement('span')
+    number.className = 'rank'
+    number.setAttribute('aria-hidden', 'true')
+    number.textContent = String(rank)
+    card.append(number, buildPoster(anime))
+  } else {
+    const copy = document.createElement('span')
+    copy.className = 'card-copy'
+    const name = document.createElement('span')
+    name.className = 'card-title'
+    name.textContent = anime.title
+    const meta = document.createElement('span')
+    meta.className = 'card-meta'
+    meta.textContent = [anime.year, anime.score != null ? `${anime.score.toFixed(1)} ★` : ''].filter(Boolean).join(' · ')
+    copy.append(name, meta)
+    card.append(buildPoster(anime), copy)
+  }
+  card.addEventListener('click', () => selectAnime(anime))
+  return card
+}
+
+function homeRow(titleKey, items, ranked) {
+  const section = document.createElement('section')
+  section.className = 'home-row'
+  const heading = document.createElement('h2')
+  heading.textContent = t(titleKey)
+  const rail = document.createElement('div')
+  rail.className = 'home-rail'
+  const track = document.createElement('div')
+  track.className = 'home-track'
+  items.slice(0, ranked ? 10 : 20).forEach((anime, index) => track.append(homeCard(anime, ranked ? index + 1 : 0)))
+  const makeButton = (direction, label, glyph) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = `rail-btn ${direction}`
+    button.setAttribute('aria-label', label)
+    button.textContent = glyph
+    button.addEventListener('click', () => track.scrollBy({ left: (direction === 'next' ? 1 : -1) * track.clientWidth * 0.85, behavior: 'smooth' }))
+    return button
+  }
+  rail.append(makeButton('prev', t('homePrev'), '‹'), track, makeButton('next', t('homeNext'), '›'))
+  section.append(heading, rail)
+  return section
+}
+
+function renderHero() {
+  const anime = heroItems[heroIndex]
+  const hero = $('homeHero')
+  if (!anime) { hero.hidden = true; return }
+  hero.hidden = false
+  hero.style.backgroundImage = `url(${JSON.stringify(anime.banner || anime.image)})`
+  $('homeHeroTitle').textContent = anime.title
+  $('homeHeroSynopsis').textContent = anime.synopsis || t('synopsisMissing')
+  if (anime.synopsis && language === 'pt') {
+    translateText(anime.synopsis, 'pt').then(translated => {
+      if (heroItems[heroIndex] === anime) $('homeHeroSynopsis').textContent = translated
+    }).catch(() => {})
+  }
+  const meta = $('homeHeroMeta')
+  meta.replaceChildren()
+  const bits = []
+  if (anime.score != null) bits.push(['match', t('homeRelevance', Math.round(anime.score * 10))])
+  if (anime.year) bits.push(['', String(anime.year)])
+  if (anime.type) bits.push(['tag', formatLabel(anime.type)])
+  if (anime.episodes) bits.push(['', `${anime.episodes} ${t('episodes')}`])
+  for (const [cls, text] of bits) {
+    const node = document.createElement('span')
+    if (cls) node.className = cls
+    node.textContent = text
+    meta.append(node)
+  }
+  const dots = $('homeDots')
+  dots.replaceChildren()
+  heroItems.forEach((_item, index) => {
+    const dot = document.createElement('button')
+    dot.type = 'button'
+    dot.setAttribute('aria-label', t('homeSlide', index + 1))
+    dot.setAttribute('aria-current', String(index === heroIndex))
+    dot.addEventListener('click', () => { heroIndex = index; renderHero(); startHeroTimer() })
+    dots.append(dot)
+  })
+}
+
+function startHeroTimer() {
+  clearInterval(heroTimer)
+  if (heroItems.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  heroTimer = setInterval(() => {
+    if (document.hidden || $('home').hidden) return
+    heroIndex = (heroIndex + 1) % heroItems.length
+    renderHero()
+  }, HERO_INTERVAL_MS)
+}
+
+async function loadHome() {
+  const rows = $('homeRows')
+  rows.replaceChildren(emptyNode(t('homeLoading')))
+  try {
+    const data = await aniList(HOME_QUERY, currentSeason())
+    const mapped = {}
+    for (const { key } of HOME_ROWS) mapped[key] = (data?.[key]?.media || []).map(Core.mapAniListMedia).filter(Boolean)
+    heroItems = (data?.trending?.media || [])
+      .filter(media => media?.bannerImage && media?.description)
+      .slice(0, 5).map(Core.mapAniListMedia).filter(Boolean)
+    rows.replaceChildren()
+    for (const { key, title, ranked } of HOME_ROWS) if (mapped[key].length) rows.append(homeRow(title, mapped[key], ranked))
+    heroIndex = 0
+    renderHero()
+    startHeroTimer()
+    homeLoaded = true
+    if (!rows.children.length) rows.append(emptyNode(t('homeFailed')))
+  } catch (error) {
+    console.error('[Anime] home failed:', error)
+    rows.replaceChildren(emptyNode(t('homeFailed')))
+  }
+}
+
+$('homeHeroPlay').addEventListener('click', () => {
+  const anime = heroItems[heroIndex]
+  if (!anime) return
+  selectAnime(anime).then(() => $('episodesHeading').scrollIntoView({ behavior: 'smooth', block: 'start' }))
+})
+$('homeHeroInfo').addEventListener('click', () => { if (heroItems[heroIndex]) selectAnime(heroItems[heroIndex]) })
+$('homeLink').addEventListener('click', () => showHome(true))
+$('homeLink').addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); showHome(true) } })
+loadHome()
