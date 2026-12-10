@@ -94,13 +94,38 @@ class DiagnosticsCoreTest {
             "GET /api/status 200 3ms",
             "restarting in 30 s",
             "https://example.com/path?page=2&sort=asc",
-            "mailto:alice@example.com",
             "passes: 3",
             "Library scan finished in 00:00:04",
             "Basic setup complete",
             "",
         )
         for (line in lines) assertEquals(line, redact(line))
+    }
+
+    @Test
+    fun masksPublicAndTailnetAddressesButKeepsLocalOnes() {
+        assertEquals("peer [ip]:41641 via [ip]", redact("peer 203.0.113.7:41641 via 100.101.102.103"))
+        assertEquals("from [ip] and [[ip]]:443", redact("from 2001:db8:85a3::8a2e:370:7334 and [fd7a:115c:a1e0::1]:443"))
+        assertEquals("link [ip]", redact("link fe80::1c2b:3cff:fe4d:5e6f"))
+        for (line in listOf(
+            "listening on 127.0.0.1:8800", "lan 192.168.1.20 and 10.0.2.15", "docker 172.17.0.2", "ssdp 239.255.255.250",
+            "bind 0.0.0.0:80", "bind [::]:8080 and [::1]:5432", "at 07:05:49", "2026-12-10 07:05:49+00:00",
+            "busybox-1.37.0-r31", "MariaDB 11.4.8-MariaDB", "version 999.1.2.3", "ratio 1:2:3",
+        )) assertEquals(line, redact(line))
+    }
+
+    @Test
+    fun masksPersonalAndDeviceIdentifiers() {
+        assertEquals("logged in as [email]", redact("logged in as alice.smith+home@gmail.com"))
+        assertEquals("tunnel [id] registered", redact("tunnel 6ff42ae2-765d-4adf-8112-31c55c1551ef registered"))
+        assertEquals("wlan0 [mac] up", redact("wlan0 a4:5e:60:c2:11:9f up"))
+        assertEquals("peer nodekey:[id] disco discokey:[id]", redact("peer nodekey:7f3a9c disco discokey:[ab12cd]"))
+        assertEquals("node [id] is [tailnet host]", redact("node nAbC12dEf3CNTRL is phone.tail1234.ts.net"))
+    }
+
+    @Test
+    fun formatSaysWhatIsRemoved() {
+        assertTrue(DiagnosticsCore.format(report()).contains("public IP addresses, emails and device IDs are removed"))
     }
 
     @Test
@@ -135,7 +160,7 @@ class DiagnosticsCoreTest {
         val expected = """
             Homedroid diagnostics
             Generated: 2026-12-10T12:00:00Z
-            Passwords, keys and tokens are removed from the logs. Read the report before you share it.
+            Passwords, keys, tokens, public IP addresses, emails and device IDs are removed from the logs. Read the report before you share it.
 
             == App ==
             Version: 1.10.0 (11000)
