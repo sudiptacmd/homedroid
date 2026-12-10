@@ -91,7 +91,7 @@ data class Palette(
             background = c("#0B0A0D"), surfaceLowest = c("#060507"), surfaceLow = c("#121014"),
             surfaceContainer = c("#17141A"), surfaceHigh = c("#211D24"), surfaceHighest = c("#2C272F"),
             onSurface = c("#ECE6E8"), onSurfaceVariant = c("#CDBFC3"), outline = c("#978A8F"), outlineVariant = c("#473C41"),
-            primary = c("#FF5A66"), onPrimary = c("#5F0010"), primaryContainer = c("#8B1220"), onPrimaryContainer = c("#FFDADB"),
+            primary = c("#FF6258"), onPrimary = c("#5F0010"), primaryContainer = c("#8B1220"), onPrimaryContainer = c("#FFDADB"),
             secondary = c("#E7BDBF"), secondaryContainer = c("#5A3B3E"), onSecondaryContainer = c("#FFDADB"),
             tertiary = c("#C9B8DC"), tertiaryContainer = c("#4A3B63"), onTertiaryContainer = c("#EBDCFF"),
             error = c("#FFB4AB"), onError = c("#690005"), errorContainer = c("#93000A"), onErrorContainer = c("#FFDAD6"),
