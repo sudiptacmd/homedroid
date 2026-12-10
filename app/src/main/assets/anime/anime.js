@@ -1,7 +1,6 @@
 const Core = window.AnimeCore
 const BASE_URL = 'https://api-prod.shinokai.online'
 const ANILIST_URL = 'https://graphql.anilist.co'
-const PROXY_KEY_STORAGE = 'homedroid_anime_stream_cdn_key'
 const WVC_STORE = 'https://play.google.com/store/apps/details?id=com.instantbits.cast.webvideo'
 const TOKEN_KEY = 'shinokai_access_token'
 
@@ -10,11 +9,6 @@ const TEXT = {
     tagline: 'Catálogo de anime · assista no celular, TV ou navegador', searchLabel: 'Buscar anime',
     searchPlaceholder: 'Digite o nome do anime', searchButton: 'Buscar', resultsHeading: 'Resultados',
     emptySearch: 'Faça uma busca para começar.', emptyEpisodes: 'Escolha um anime para carregar os episódios.',
-    proxySettings: 'Configurar proxy de vídeo', proxyHelp: 'A chave fica somente neste navegador; ela não é incluída no código. O Worker precisa dela para abrir os streams.',
-    proxyKeyLabel: 'Chave do Worker', proxyKeyPlaceholder: 'Cole a chave de acesso do Worker', saveKey: 'Salvar neste dispositivo',
-    clearKey: 'Apagar chave', keySaved: 'Chave do proxy salva neste dispositivo.', keyCleared: 'Chave local apagada.',
-    proxyMissing: 'Configure a chave do Worker antes de reproduzir. Ela não é embutida no app.',
-    proxyUnauthorized: 'O Worker recusou a chave (401). Confira a configuração do proxy.',
     searching: 'Buscando catálogo…', searchFailed: 'Não foi possível buscar o catálogo.', noResults: 'Nenhum anime encontrado.',
     oneResult: '%1 resultado encontrado', manyResults: '%1 resultados encontrados',
     oneEpisode: '%1 episódio carregado', manyEpisodes: '%1 episódios carregados',
@@ -41,11 +35,6 @@ const TEXT = {
     tagline: 'Anime catalog · watch on phone, TV, or browser', searchLabel: 'Search anime',
     searchPlaceholder: 'Enter an anime title', searchButton: 'Search', resultsHeading: 'Results',
     emptySearch: 'Search to get started.', emptyEpisodes: 'Choose an anime to load episodes.',
-    proxySettings: 'Configure video proxy', proxyHelp: 'The key stays in this browser and is not included in the code. The Worker needs it to open streams.',
-    proxyKeyLabel: 'Worker key', proxyKeyPlaceholder: 'Paste the Worker access key', saveKey: 'Save on this device',
-    clearKey: 'Clear key', keySaved: 'Proxy key saved on this device.', keyCleared: 'Local key cleared.',
-    proxyMissing: 'Configure the Worker key before playback. It is not embedded in the app.',
-    proxyUnauthorized: 'The Worker rejected the key (401). Check the proxy settings.',
     searching: 'Searching catalog…', searchFailed: 'Could not search the catalog.', noResults: 'No anime found.',
     oneResult: '%1 result found', manyResults: '%1 results found',
     oneEpisode: '%1 episode loaded', manyEpisodes: '%1 episodes loaded',
@@ -127,7 +116,6 @@ const DETAIL_QUERY_ID = `query ($id: Int!) {
 }`
 
 let accessToken = sessionStorage.getItem(TOKEN_KEY) || null
-let proxyKey = (() => { try { return localStorage.getItem(PROXY_KEY_STORAGE) || '' } catch { return '' } })()
 let selectedAnime = null
 let providerAnime = null
 let providerEpisodes = []
@@ -514,12 +502,6 @@ function renderEpisodes() {
 }
 
 async function playEpisode(episode, index) {
-  if (!proxyKey) {
-    status(t('proxyMissing'))
-    $('proxySettings').open = true
-    $('proxyKey').focus()
-    return
-  }
   if (!providerAnime?.id) { status(t('sourceFailed')); return }
   const number = Core.episodeNumber(episode, index)
   const id = Core.episodeId(episode) ?? number
@@ -533,7 +515,7 @@ async function playEpisode(episode, index) {
     const response = await shinokaiApi(`/medias/${encodeURIComponent(providerAnime.id)}/episodes/${encodeURIComponent(id)}/play`)
     const directUrl = Core.videoUrl(response)
     if (!directUrl) throw new Error(t('sourceFailed'))
-    try { currentProxiedUrl = Core.buildProxyUrl(directUrl, proxyKey) } catch (error) {
+    try { currentProxiedUrl = Core.buildProxyUrl(directUrl) } catch (error) {
       console.error('[Anime] invalid proxy source:', error)
       throw new Error(t('proxyPublicOnly'))
     }
@@ -655,30 +637,6 @@ $('searchForm').addEventListener('submit', async event => {
   } finally {
     button.disabled = false
   }
-})
-
-$('proxyForm').addEventListener('submit', event => {
-  event.preventDefault()
-  const value = $('proxyKey').value.trim()
-  if (!value) { status(t('proxyMissing')); return }
-  proxyKey = value
-  try { localStorage.setItem(PROXY_KEY_STORAGE, value) } catch {}
-  stopPlayer()
-  currentProxiedUrl = ''
-  $('castButton').disabled = true
-  $('playerPanel').hidden = true
-  status(t('keySaved'))
-})
-
-$('clearProxy').addEventListener('click', () => {
-  proxyKey = ''
-  $('proxyKey').value = ''
-  try { localStorage.removeItem(PROXY_KEY_STORAGE) } catch {}
-  stopPlayer()
-  currentProxiedUrl = ''
-  $('castButton').disabled = true
-  $('playerPanel').hidden = true
-  status(t('keyCleared'))
 })
 
 $('showEpisodes').addEventListener('click', () => $('episodesHeading').scrollIntoView({ behavior: 'smooth', block: 'start' }))

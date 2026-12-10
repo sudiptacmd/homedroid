@@ -163,16 +163,14 @@
     return host.includes('.') && !host.endsWith('.')
   }
 
-  function buildProxyUrl(source, key, base = PROXY_BASE) {
+  function buildProxyUrl(source, base = PROXY_BASE) {
     const stream = new URL(String(source || ''))
     if (!['https:', 'http:'].includes(stream.protocol) || stream.username || stream.password || !isPublicHostname(stream.hostname)) {
       throw new Error('The Worker accepts public HTTP(S) stream URLs only.')
     }
-    if (!String(key || '').trim()) throw new Error('Configure a chave do Worker neste dispositivo.')
     const basename = stream.pathname.split('/').filter(Boolean).pop() || 'index'
     const safeName = basename.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-120) || 'index'
     const proxy = new URL(`/proxy/${safeName}`, base)
-    proxy.searchParams.set('key', String(key).trim())
     proxy.searchParams.set('url', stream.href)
     return proxy.href
   }
