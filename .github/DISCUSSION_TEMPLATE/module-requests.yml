@@ -1,0 +1,44 @@
+title: "[Module] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask for an app to run as a Homedroid module. Search first, and upvote an existing request
+        instead of opening a new one. Requests with clear details and votes are picked up first.
+  - type: input
+    id: app
+    attributes:
+      label: App name and link
+      placeholder: https://github.com/…
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would you use it for?
+    validations:
+      required: true
+  - type: dropdown
+    id: packaging
+    attributes:
+      label: How is it published?
+      description: Homedroid runs Alpine packages, container images and pinned release binaries without root.
+      multiple: true
+      options:
+        - Alpine package (apk)
+        - Container image (Docker/OCI)
+        - Release binary or archive
+        - Python package (PyPI)
+        - Not sure
+  - type: input
+    id: license
+    attributes:
+      label: License (if you know it)
+      placeholder: GPL-3.0, MIT, Apache-2.0…
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can test it on my phone
+        - label: I'd like to open the pull request (see CONTRIBUTING.md and AGENTS.md)

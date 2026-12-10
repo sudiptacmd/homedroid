@@ -773,9 +773,12 @@ The most useful contribution is trying it on a phone and reporting what happened
 model, Android version and the Diagnostics report (dashboard → Settings → Diagnostics; passwords, keys, tokens, public IP addresses, emails and device IDs are removed, but read it before you share it). [`tools/bench.py`](tools/bench.py) measures your device;
 emulator throughput is not evidence of real Wi-Fi performance.
 
+- 💬 [Ask a question](https://github.com/sudiptacmd/homedroid/discussions/categories/q-a) or chat in [GitHub Discussions](https://github.com/sudiptacmd/homedroid/discussions).
 - 🐛 [Report a bug](https://github.com/sudiptacmd/homedroid/issues/new?template=bug_report.yml).
-- 📱 [Share your phone](https://github.com/sudiptacmd/homedroid/issues/new?template=phone_report.yml).
-- 💡 [Suggest an app or feature](https://github.com/sudiptacmd/homedroid/issues/new?template=feature_request.yml).
+- 📱 [Share your phone](https://github.com/sudiptacmd/homedroid/discussions/categories/phones-benchmarks).
+- 📦 [Request a module](https://github.com/sudiptacmd/homedroid/discussions/categories/module-requests), or upvote an existing request.
+- 💡 [Suggest a feature](https://github.com/sudiptacmd/homedroid/issues/new?template=feature_request.yml).
+- 🌍 [Help translate](https://github.com/sudiptacmd/homedroid/discussions/categories/translations).
 - 🛠️ Add apps to [`apps.json`](app/src/main/assets/apps.json), fix a bug or improve the docs.
   Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 

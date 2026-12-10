@@ -472,11 +472,17 @@ cargo test
 
 أنفع مساهمة هي تجربة التطبيق على هاتف وإبلاغنا بما حدث. اذكر الطراز وإصدار أندرويد وسجل الخدمة. يقيس [`tools/bench.py`](tools/bench.py) أداء جهازك؛ ولا يُعد معدل النقل على المحاكي دليلًا على أداء Wi-Fi الفعلي.
 
+* 💬 [اطرح سؤالًا](https://github.com/sudiptacmd/homedroid/discussions/categories/q-a) أو شارك في [GitHub Discussions](https://github.com/sudiptacmd/homedroid/discussions).
+
 * 🐛 [الإبلاغ عن خطأ](https://github.com/sudiptacmd/homedroid/issues/new?template=bug_report.yml).
 
-* 📱 [مشاركة معلومات هاتفك](https://github.com/sudiptacmd/homedroid/issues/new?template=phone_report.yml).
+* 📱 [مشاركة معلومات هاتفك](https://github.com/sudiptacmd/homedroid/discussions/categories/phones-benchmarks).
 
-* 💡 [اقتراح تطبيق أو ميزة](https://github.com/sudiptacmd/homedroid/issues/new?template=feature_request.yml).
+* 📦 [طلب وحدة جديدة](https://github.com/sudiptacmd/homedroid/discussions/categories/module-requests)، أو صوّت لطلب موجود.
+
+* 💡 [اقتراح ميزة](https://github.com/sudiptacmd/homedroid/issues/new?template=feature_request.yml).
+
+* 🌍 [ساعد في الترجمة](https://github.com/sudiptacmd/homedroid/discussions/categories/translations).
 
 * 🛠️ أضف تطبيقات إلى [`apps.json`](app/src/main/assets/apps.json)، أو أصلح خطأً، أو حسّن الوثائق.
   ابدأ بقراءة [CONTRIBUTING.md](CONTRIBUTING.md).
