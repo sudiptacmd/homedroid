@@ -949,8 +949,8 @@ Home Assistant
    See the License for the specific language governing permissions and
    limitations under the License.
 
-Immich, Stalwart, Vaultwarden
-=============================
+Immich, OpenTubeX, Stalwart, Vaultwarden
+========================================
 
 GNU AFFERO GENERAL PUBLIC LICENSE
 Version 3, 19 November 2007

@@ -197,6 +197,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | n8n | Visual workflow automation with webhooks, schedules and API integrations | 5678 |
 | Romm | ROM library for retro games with scraping and play in the browser (64-bit phones) | 8095 |
 | Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
+| OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -244,6 +245,7 @@ each module card, and the phone app on each app.
 | n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
 | Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
+| OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -449,6 +451,21 @@ while. Sign in as `admin` with the generated password from **Connection details*
 Fireshare card (or **Manage** in the phone app) and change it after the first sign-in. Shared
 links use the address you open Fireshare at, so reach it through **Domains** or a tunnel when
 people outside your network need the links. Transcoding stays off: files are served as they are.
+
+## OpenTubeX sync server
+
+Install **OpenTubeX Sync** to keep [OpenTubeX](https://github.com/OpenTubeX/OpenTubeX)
+subscriptions, playlists, watch history and settings in step across your devices on your own
+phone. In OpenTubeX, open **Settings → Accounts & sync**, turn on sync, set the server to the
+phone's address on port 8180 (for example `http://192.168.1.20:8180`) and register. OpenTubeX
+encrypts synced data with your privacy passphrase before it leaves the device, so the phone only
+stores encrypted collections. Anyone who reaches port 8180 can register an account: keep it on
+your network, or reach it over HTTPS through **Domains** or a tunnel, which pairing a device with
+a QR code also needs. The server contacts two outside services: to reject breached passwords, it
+sends the first five characters of a new password's SHA-1 hash to Have I Been Pwned, and it checks
+the channel and video details that clients submit against YouTube. The account database stays in the module's data
+folder. When an update brings database changes, the server first copies the database to
+`db.sqlite.pre-migration-<version>` next to it.
 
 ## Jellyfin, Immich and home automation
 

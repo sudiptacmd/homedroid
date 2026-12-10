@@ -1034,5 +1034,48 @@
       "username": "admin",
       "passwordFile": "@data/fireshare/.homedroid-password"
     }
+  },
+  {
+    "id": "opentubex-sync",
+    "name": "OpenTubeX Sync",
+    "description": "Sync server for OpenTubeX. Keeps subscriptions, playlists, watch history and settings in step across your devices; the app encrypts them before they leave the device. In OpenTubeX, set the sync server to this phone's address on port 8180, for example http://192.168.1.20:8180, and create an account.",
+    "port": 8180,
+    "openable": false,
+    "size": "≈ 90 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/opentubex/sync-server@sha256:245ff0ecf9af06958ed9ea5abc8e1c5b85b46507f3dd6e06b8baaf40600d75db"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "# The server signs sessions with this secret and derives account name hashes from it, so it is\n# made once and kept: a new one would lock out every account.\nkey=data/.secret-key\nif [ ! -s \"$key\" ]; then\n  (umask 077; od -An -N32 -tx1 /dev/urandom | tr -d ' \\n' > \"$key.tmp\")\n  mv \"$key.tmp\" \"$key\"\nfi\nSECRET_KEY=$(cat \"$key\")\nUSERNAME_SECRET=$SECRET_KEY\nexport SECRET_KEY USERNAME_SECRET\n# A newer image refuses to migrate an existing database until MIGRATION_APPROVAL lists exactly the\n# pending versions. Updating the module is that approval: take the versions from the refusal and\n# start again. Before migrating, the server copies the database to db.sqlite.pre-migration-<version>.\napproval=data/.migration-approval\nrm -f \"$approval\"\nwhile :; do\n  ./opentubex-sync-server 2>&1 | awk -v f=\"$approval\" '{ print; fflush() } match($0, /MIGRATION_APPROVAL=[0-9,]+/) { print substr($0, RSTART + 19, RLENGTH - 19) > f; close(f) }'\n  [ -s \"$approval\" ] || exit 1\n  next=$(cat \"$approval\")\n  rm -f \"$approval\"\n  [ \"$next\" != \"${MIGRATION_APPROVAL:-}\" ] || exit 1\n  echo \"Homedroid opentubex-sync: applying database migrations $next after the server's backup\"\n  MIGRATION_APPROVAL=$next\n  export MIGRATION_APPROVAL\ndone"
+        ],
+        "env": {
+          "PORT": "8180",
+          "DATABASE_URL": "/app/data/db.sqlite"
+        },
+        "binds": [
+          [
+            "@data/db",
+            "/app/data"
+          ]
+        ]
+      }
+    ],
+    "update": {
+      "kind": "oci"
+    }
   }
 ]

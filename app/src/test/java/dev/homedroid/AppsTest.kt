@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(20, catalog.size)
+        assertEquals(21, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -187,6 +187,18 @@ class AppsTest {
             fireshareApi.run!!.joinToString(" ").contains("--worker-tmp-dir /tmp"))
         val fireshareWeb = fireshare.services.single { it.name == "web" }
         assertEquals(fireshare.port.toString(), fireshareWeb.env["FIRESHARE_PORT"])
+
+        val sync = byId.getValue("opentubex-sync")
+        assertFalse(sync.openable)
+        assertEquals(listOf("arm64", "amd64"), sync.arches)
+        assertTrue(sync.images.getValue("server").startsWith("ghcr.io/opentubex/sync-server@sha256:"))
+        assertEquals("oci", sync.update.kind)
+        assertEquals(listOf("opentubex-sync-server"), sync.serviceNames)
+        val syncSvc = sync.services.single()
+        assertTrue("Caddy always owns 8080, the server's default port", sync.port != 8080)
+        assertEquals(sync.port.toString(), syncSvc.env["PORT"])
+        assertEquals(listOf("@data/db" to "/app/data"), syncSvc.binds)
+        assertTrue("the database must live in the bound data folder", syncSvc.env.getValue("DATABASE_URL").startsWith("/app/data/"))
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {
