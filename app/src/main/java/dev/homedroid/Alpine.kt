@@ -8,6 +8,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.nio.file.Files
 
 /**
  * Alpine Linux userland run through proot. Nothing is downloaded until something needs it.
@@ -342,8 +343,15 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         private const val VERSION = "3.24.2"
 
         /** Minimum files needed before proot can execute any install script. */
-        fun isUsableRoot(root: File): Boolean =
-            File(root, "etc/alpine-release").isFile && File(root, "usr/bin/env").isFile
+        fun isUsableRoot(root: File): Boolean {
+            val release = File(root, "etc/alpine-release")
+            val busybox = File(root, "bin/busybox")
+            val env = File(root, "usr/bin/env")
+            // Alpine ships env as an absolute symlink to busybox. Android resolves that link
+            // against the host, while proot resolves it inside the guest root, so isFile() alone
+            // incorrectly rejects a valid extracted rootfs here.
+            return release.isFile && busybox.isFile && (env.isFile || Files.isSymbolicLink(env.toPath()))
+        }
 
         @Volatile
         private var cachedSeccomp: Boolean? = null

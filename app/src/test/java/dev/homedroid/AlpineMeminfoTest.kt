@@ -38,7 +38,9 @@ class AlpineMeminfoTest {
             File(root, "etc/alpine-release").writeText("3.24.2")
             assertFalse(Alpine.isUsableRoot(root))
             File(root, "usr/bin").mkdirs()
-            File(root, "usr/bin/env").writeText("")
+            File(root, "bin").mkdirs()
+            File(root, "bin/busybox").writeText("")
+            Files.createSymbolicLink(File(root, "usr/bin/env").toPath(), java.nio.file.Paths.get("/bin/busybox"))
             assertTrue(Alpine.isUsableRoot(root))
         } finally {
             root.deleteRecursively()
