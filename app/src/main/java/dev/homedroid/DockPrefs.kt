@@ -15,7 +15,7 @@ class DockPrefs(ctx: Context) {
 
     /** A [DockCore.PALETTES] id, or [DockCore.DYNAMIC] for the system accent (Android 12+). */
     var palette: String
-        get() = prefs.getString("palette", "mint")!!
+        get() = prefs.getString("palette", "crimson")!!
         set(v) = prefs.edit().putString("palette", v).apply()
 
     /** Follows the phone's 12/24-hour setting until changed here. */

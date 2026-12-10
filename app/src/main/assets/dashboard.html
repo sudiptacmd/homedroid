@@ -41,8 +41,8 @@ try {
   --k-audio-bg: color-mix(in srgb, var(--k-audio) 14%, var(--surface)); --k-archive-bg: color-mix(in srgb, var(--k-archive) 14%, var(--surface));
   --chart-1: var(--accent); --chart-2: var(--ok); --chart-3: var(--warn); --chart-4: var(--bad);
 }
-:root, [data-skin="homedroid-light"] { color-scheme: light; --bg: #f6f7f9; --surface: #ffffff; --surface-2: #fafbfc; --line: #e3e6eb; --line-2: #7d879a; --text: #15171c; --text-2: #4b5261; --muted: #596375; --accent: #4f46e5; --on-accent: #ffffff; --ok: #137035; --warn: #a84b08; --bad: #c62828; --on-danger: #ffffff; --code: #f1f3f6; --term-bg: #16181d; --term-fg: #e8eaf0; }
-[data-skin="homedroid-dark"] { color-scheme: dark; --bg: #101114; --surface: #18191e; --surface-2: #1e2026; --line: #30333d; --line-2: #6b7485; --text: #f0f1f5; --text-2: #b4bac6; --muted: #a0a8b8; --accent: #a6a2ff; --on-accent: #0a0d14; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --on-danger: #101114; --code: #10131a; --term-bg: #101114; --term-fg: #f0f1f5; }
+:root, [data-skin="homedroid-light"] { color-scheme: light; --bg: #fbf5f5; --surface: #ffffff; --surface-2: #fdf8f8; --line: #eadcdd; --line-2: #85787a; --text: #1b1517; --text-2: #55474a; --muted: #62555a; --accent: #c4121f; --on-accent: #ffffff; --ok: #137035; --warn: #a84b08; --bad: #b3261e; --on-danger: #ffffff; --code: #f5ecec; --term-bg: #0b0a0d; --term-fg: #ede6e8; }
+[data-skin="homedroid-dark"] { color-scheme: dark; --bg: #0b0a0d; --surface: #141216; --surface-2: #1b181d; --line: #2e282f; --line-2: #7a6d73; --text: #f1eaec; --text-2: #c2b6ba; --muted: #ab9ea3; --accent: #ff5a66; --on-accent: #1a0306; --ok: #4ade80; --warn: #fbbf24; --bad: #ff8a80; --on-danger: #0b0a0d; --code: #0f0d11; --term-bg: #0b0a0d; --term-fg: #f1eaec; }
 [data-skin="oled"] { color-scheme: dark; --bg: #000000; --surface: #0b0b0d; --surface-2: #111114; --line: #25262c; --line-2: #6c6f7a; --text: #e8e9ee; --text-2: #aeb2bd; --muted: #9a9fac; --accent: #8cb4ff; --on-accent: #000000; --ok: #4ade80; --warn: #fbbf24; --bad: #ff7b7b; --on-danger: #000000; --code: #050506; --term-bg: #000000; --term-fg: #e8e9ee; }
 [data-skin="midnight"] { color-scheme: dark; --bg: #0a0f1f; --surface: #111a33; --surface-2: #16213f; --line: #26335a; --line-2: #6c7ba6; --text: #e9eeff; --text-2: #b3bfe0; --muted: #9eacd1; --accent: #7fa6ff; --on-accent: #06102a; --ok: #5be0a0; --warn: #ffc24d; --bad: #ff8585; --on-danger: #0a0f1f; --code: #0b1226; --term-bg: #0a0f1f; --term-fg: #e9eeff; }
 [data-skin="forest"] { color-scheme: dark; --bg: #0d1411; --surface: #141f1a; --surface-2: #19281f; --line: #28392f; --line-2: #6d8a78; --text: #e8f2ec; --text-2: #b0c6b8; --muted: #9bb2a3; --accent: #6fdc9a; --on-accent: #06180e; --ok: #6fdc9a; --warn: #f2c04b; --bad: #ff8a80; --on-danger: #0d1411; --code: #0a100d; --term-bg: #0a100d; --term-fg: #e8f2ec; }
@@ -1823,8 +1823,8 @@ addEventListener('scroll', closeMenu, true);
 // tests/dashboard-prefs.test.cjs can run it on its own. Rendering is in "Appearance" below.
 const PREFS_V = 1, PREFS_MAX_BYTES = 256 * 1024;
 const SKINS = [
-  {id: 'homedroid-dark', name: 'Homedroid Dark', dark: true, bg: '#101114', surface: '#18191e', text: '#f0f1f5', accent: '#a6a2ff'},
-  {id: 'homedroid-light', name: 'Homedroid Light', dark: false, bg: '#f6f7f9', surface: '#ffffff', text: '#15171c', accent: '#4f46e5'},
+  {id: 'homedroid-dark', name: 'Homedroid Dark', dark: true, bg: '#0b0a0d', surface: '#141216', text: '#f1eaec', accent: '#ff5a66'},
+  {id: 'homedroid-light', name: 'Homedroid Light', dark: false, bg: '#fbf5f5', surface: '#ffffff', text: '#1b1517', accent: '#c4121f'},
   {id: 'oled', name: 'OLED Black', dark: true, bg: '#000000', surface: '#0b0b0d', text: '#e8e9ee', accent: '#8cb4ff'},
   {id: 'midnight', name: 'Midnight Blue', dark: true, bg: '#0a0f1f', surface: '#111a33', text: '#e9eeff', accent: '#7fa6ff'},
   {id: 'forest', name: 'Forest', dark: true, bg: '#0d1411', surface: '#141f1a', text: '#e8f2ec', accent: '#6fdc9a'},

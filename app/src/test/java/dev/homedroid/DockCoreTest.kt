@@ -229,7 +229,7 @@ class DockCoreTest {
         // Night red stays legible but dim.
         val c = DockCore.contrast(DockCore.NIGHT_INK, 0xFF000000.toInt())
         assertTrue(c in 3.0..5.0)
-        assertEquals("mint", DockCore.palette("nope").id)
+        assertEquals("crimson", DockCore.palette("nope").id)
         assertEquals(0xFF808080.toInt(), DockCore.blend(0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0.5f))
         assertEquals(0xFF000000.toInt(), DockCore.blend(0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0f))
     }

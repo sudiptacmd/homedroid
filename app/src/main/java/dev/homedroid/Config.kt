@@ -23,7 +23,7 @@ class Config(ctx: Context) {
 
     /** Native phone interface only: colours from the wallpaper on Android 12+. */
     var dynamicColor: Boolean
-        get() = prefs.getBoolean("dynamic_color", true)
+        get() = prefs.getBoolean("dynamic_color", false)
         set(v) = prefs.edit().putBoolean("dynamic_color", v).apply()
 
     /** Overview only: hold the screen on, for a phone used as a status display. Off lets it time out. */
