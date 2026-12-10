@@ -17,6 +17,7 @@ are the patch files in `native/patches/`.
 | github.com/pkg/sftp | see `native/sshd/go.sum` | BSD-2-Clause | https://github.com/pkg/sftp |
 | xterm.js and its fit addon (web terminal, in `app/src/main/assets/vendor`) | 6.0.0 / 0.11.0 | MIT | https://github.com/xtermjs/xterm.js |
 | JetBrains Mono (bundled terminal font) | 2.304 | OFL-1.1 | https://github.com/JetBrains/JetBrainsMono |
+| hls.js (local Anime player bundle) | 1.7.2 | Apache-2.0 | https://github.com/video-dev/hls.js |
 
 ## Downloaded at run time
 
