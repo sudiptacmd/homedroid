@@ -473,6 +473,8 @@
     <string name="apps_romm_resource_note">MariaDB 與 Python 程序常駐記憶體；首次抓取遊戲庫的中繼資料時會讓一顆核心忙碌一段時間。</string>
     <string name="apps_fireshare_description">把遊戲剪輯與影片分享成可瀏覽的相簿。Fireshare 會掃描影片資料夾、產生縮圖，並提供公開連結、標籤與遊戲頁面。請以「連線資訊」中的管理員密碼登入，並在第一次登入後變更密碼。</string>
     <string name="apps_fireshare_resource_note">閒置時約 200 MB；上傳後產生縮圖與轉檔預覽會讓一顆核心忙碌一段時間。</string>
+    <string name="apps_opentubex_sync_description">OpenTubeX 的同步伺服器。讓訂閱、播放清單、觀看紀錄與設定在你的所有裝置間保持一致；資料離開裝置前會由應用程式加密。在 OpenTubeX 中，將同步伺服器設為這支手機的位址與連接埠 8180，例如 http://192.168.1.20:8180，然後建立帳號。</string>
+    <string name="apps_opentubex_sync_resource_note">閒置時約 21 MB；同步時會短暫使用少量 CPU。</string>
     <string name="settings_repeater_unsupported">這支手機不支援訊號延伸器所需的 Wi-Fi Direct 功能</string>
     <string name="settings_repeater_error">無法建立 Wi-Fi 網路。請查看服務記錄以瞭解詳細資訊。</string>
     <string name="module_audiobookshelf_description">串流播放有聲書與 Podcast，並在各裝置間同步收聽進度。</string>

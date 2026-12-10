@@ -476,6 +476,8 @@
     <string name="apps_romm_resource_note">MariaDB y los procesos de Python permanecen residentes; analizar una biblioteca nueva mantiene un núcleo ocupado durante un rato.</string>
     <string name="apps_fireshare_description">Comparte clips de juegos y vídeos como una galería navegable. Fireshare analiza una carpeta de vídeos, genera miniaturas y sirve enlaces públicos, etiquetas y páginas de juegos. Inicia sesión con la contraseña de administrador en Detalles de conexión y cámbiala después del primer inicio de sesión.</string>
     <string name="apps_fireshare_resource_note">Unos 200 MB en reposo; generar miniaturas y vistas previas transcodificadas tras una subida mantiene un núcleo ocupado durante un rato.</string>
+    <string name="apps_opentubex_sync_description">Servidor de sincronización para OpenTubeX. Mantiene suscripciones, listas de reproducción, historial y ajustes iguales en todos tus dispositivos; la app los cifra antes de que salgan del dispositivo. En OpenTubeX, configura como servidor de sincronización la dirección de este teléfono en el puerto 8180, por ejemplo http://192.168.1.20:8180, y crea una cuenta.</string>
+    <string name="apps_opentubex_sync_resource_note">Unos 21 MB en reposo; una sincronización usa un poco de CPU durante un momento.</string>
     <string name="settings_repeater_unsupported">Este teléfono no admite la función Wi-Fi Direct que necesita el repetidor</string>
     <string name="settings_repeater_error">No se pudo crear la red Wi-Fi. Consulta el registro del servicio para más detalles.</string>
     <string name="module_audiobookshelf_description">Escucha audiolibros y podcasts y sincroniza tu progreso de escucha entre dispositivos.</string>
