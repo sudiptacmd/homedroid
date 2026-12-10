@@ -18,9 +18,10 @@ class NetBird(private val p: Paths, private val c: Config) {
     val dir = File(p.root, "netbird")
     private val socket = File(dir, "netbirdd.sock")
 
-    fun spec(ports: Collection<Int>): Spec {
+    fun spec(runtime: NetBirdRuntime, ports: Collection<Int>): Spec {
         dir.mkdirs()
-        val cmd = NetBirdCore.command(p.exe("netbirdd"), dir.path, socket.path, c.netbirdHostname, c.netbirdManagementUrl, c.netbirdProxy, ports)
+        val cmd = listOf(runtime.linker) +
+            NetBirdCore.command(runtime.bin.path, dir.path, socket.path, c.netbirdHostname, c.netbirdManagementUrl, c.netbirdProxy, ports)
         return Spec(NetBirdCore.SERVICE, cmd, mapOf("NB_SETUP_KEY" to c.netbirdSetupKey))
     }
 
