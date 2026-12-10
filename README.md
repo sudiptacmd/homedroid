@@ -234,7 +234,7 @@ each module card, and the phone app on each app.
 | Web hosting (Caddy) | 40–60 MB | low | Grows with traffic to your sites. |
 | Cloudflare Tunnel | 30–60 MB | low | Grows with the traffic it carries. |
 | Tailscale | 40–80 MB | medium | Encrypts traffic in software, so large transfers keep a core busy. |
-| NetBird | 50–100 MB | medium | Not measured yet. Encrypts traffic in software, so large transfers keep a core busy. |
+| NetBird | 55–230 MB | medium | About 57 MB at idle on an Android 15 emulator; rose to 230 MB during four parallel downloads through the tunnel. Encrypts traffic in software, so large transfers keep a core busy. |
 | IPCam | 50–120 MB | medium | Only while streaming or recording. Uses more battery and warms the phone. |
 | Local AI (llama.cpp) | model size + 0.3–1 GB | high | Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB. |
 | Wake on LAN | under 1 MB | low | Runs only while sending a wake-up packet. |
