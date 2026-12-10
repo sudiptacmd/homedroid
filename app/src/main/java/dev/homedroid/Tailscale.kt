@@ -40,8 +40,12 @@ class Tailscale(private val p: Paths, private val c: Config) {
 
     /** Runs the CLI (tailscaled answers to the name "tailscale"); returns exit code and output. */
     private fun cli(args: List<String>, timeoutS: Long = 30): Pair<Int, String> {
-        val proc = ProcessBuilder(listOf(File(p.bin, "tailscale").path, "--socket=${socket.path}") + args)
-            .redirectErrorStream(true).apply { environment().putAll(p.env()) }.start()
+        val proc = try {
+            ProcessBuilder(listOf(File(p.bin, "tailscale").path, "--socket=${socket.path}") + args)
+                .redirectErrorStream(true).apply { environment().putAll(p.env()) }.start()
+        } catch (e: java.io.IOException) {
+            return -1 to (e.message ?: "couldn't run tailscale")
+        }
         val out = StringBuilder()
         val reader = Thread { proc.inputStream.bufferedReader().forEachLine { synchronized(out) { out.appendLine(it) } } }
             .apply { isDaemon = true; start() }

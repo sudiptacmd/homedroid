@@ -358,7 +358,7 @@ class AppsActivity : MobileActivity() {
 
     private fun setDisabled(app: AppDef, off: Boolean) {
         cfg.setDisabled(app.id, off)
-        if (ServerService.running) ServerService.restart(this)
+        if (ServerService.running) ServerService.reconcile(this)
         design.snackbar(if (off) "${app.name} is off. It stays installed." else "Turning ${app.name} on…")
         refresh()
     }
@@ -1393,7 +1393,7 @@ class AppsActivity : MobileActivity() {
             return
         }
         cfg.setStorageDir(app, dir?.path)
-        if (ServerService.running) ServerService.restart(this)
+        if (ServerService.running) ServerService.reconcile(this)
         val sharing = apps.catalog.filter { it.storageKey == app.storageKey && it != app }.joinToString { it.name }
         design.snackbar("${app.name}${if (sharing.isEmpty()) "" else " and $sharing"} now use ${dir ?: "app storage"}. Existing files were not moved.", long = true)
     }

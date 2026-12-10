@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const {createMockServer, CSP} = require('./dashboard-mock/server.cjs');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function fixture(t) {
-  const logs = [], server = createMockServer({log: s => logs.push(s), delayMs: 15, jobStepMs: 1});
+  const logs = [], server = createMockServer({log: s => logs.push(s), delayMs: 15, jobStepMs: 1, stopMs: 80});
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -738,4 +738,29 @@ test('Tailscale app routes are saved per phone, validated, and dropped when an a
   const uninstalled = await f.request('tailscale', 'POST', {appRoutes: {immich: 'funnel', qbittorrent: 'funnel', jellyfin: 'tailnet'}});
   assert.equal(uninstalled.status, 200);
   assert.deepEqual((await f.request('tailscale')).data.appRoutes, {jellyfin: 'tailnet'});
+});
+
+test('mock surfaces transient stopping state while a disabled service exits without disturbing siblings', async t => {
+  const f = await fixture(t);
+  const res = await f.request('modules/jellyfin/disable', 'POST');
+  assert.equal(res.status, 200);
+
+  const midMods = (await f.request('modules')).data;
+  const jfMid = midMods.apps.find(a => a.id === 'jellyfin');
+  assert.equal(jfMid.enabled, false);
+  assert.equal(jfMid.state, 'stopping');
+
+  const midSvcs = (await f.request('services')).data;
+  assert.equal(midSvcs.find(s => s.name === 'jellyfin')?.state, 'stopping');
+  assert.equal(midSvcs.find(s => s.name === 'sshd')?.state, 'running');
+
+  const stoppedMods = await f.waitFor('modules', d => d.apps.find(a => a.id === 'jellyfin')?.state === 'stopped');
+  assert.equal(stoppedMods.apps.find(a => a.id === 'jellyfin')?.enabled, false);
+  const stoppedSvcs = (await f.request('services')).data;
+  assert.equal(stoppedSvcs.find(s => s.name === 'jellyfin'), undefined);
+
+  assert.equal((await f.request('modules/jellyfin/enable', 'POST')).status, 200);
+  const reEnabled = (await f.request('modules')).data.apps.find(a => a.id === 'jellyfin');
+  assert.equal(reEnabled.enabled, true);
+  assert.ok(['starting', 'running'].includes(reEnabled.state));
 });

@@ -58,7 +58,7 @@ function download(req, res, url, name, data, type) {
   }
   send(res, data, 200, headers);
 }
-function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} = {}) {
+function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, stopMs = 1200} = {}) {
   const cluster = F.createCluster(), timers = new Set(), extras = X.createExtras();
   const directShare = S.createDirectShare();
   const later = (fn, ms = delayMs) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
@@ -113,7 +113,14 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     if (core || ['ai', 'camera', 'wol', 'battery', 'solver', 'network'].includes(id)) {
       if (!['enable', 'disable'].includes(action)) fail(400, 'Built-in modules can only be enabled or disabled');
       const on = action === 'enable';
-      if (core) { p.core[id] = on; if (id === 'tailscale') { const {appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); } if (id === 'tunnel' && b.token) p.tunnelToken = b.token; }
+      if (core) {
+        const wasOn = p.core[id];
+        p.core[id] = on;
+        if (wasOn && !on) F.halt(p, core.service, stopMs);
+        else if (!wasOn && on) F.bump(p, core.service);
+        if (id === 'tailscale') { const {appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); }
+        if (id === 'tunnel' && b.token) p.tunnelToken = b.token;
+      }
       else if (id === 'camera') p.cameraEnabled = on;
       else if (id === 'wol') p.wolEnabled = on;
       else if (id === 'battery') p.batteryGuard.enabled = on;
@@ -122,7 +129,16 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       return ok;
     }
     const a = need(p.apps.find(x => x.def.id === id), 'No such module');
-    if (action === 'enable' || action === 'disable') { a.enabled = action === 'enable'; return ok; }
+    if (action === 'disable') {
+      if (a.installed && a.enabled) F.serviceNames(a.def).forEach(n => F.halt(p, n, stopMs));
+      a.enabled = false;
+      return ok;
+    }
+    if (action === 'enable') {
+      if (a.installed && !a.enabled) F.serviceNames(a.def).forEach(n => F.bump(p, n));
+      a.enabled = true;
+      return ok;
+    }
     if (action === 'dismiss-setup-notice') {
       if (!a.installed) fail(409, `${a.def.name} isn't installed`);
       a.setupNoticeDismissed = true;
