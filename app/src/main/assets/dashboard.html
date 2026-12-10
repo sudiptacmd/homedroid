@@ -2476,8 +2476,9 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'prowlarr',
-  'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing', 'tailscale', 'vaultwarden',
+  'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
+  'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
+  'tailscale', 'vaultwarden',
 ]);
 const MODULE_GLYPHS = new Map([
   ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['network', 'net'],
@@ -2581,6 +2582,11 @@ const localizedModules = {
     en: {description: 'Share game clips and videos as a browsable gallery. Fireshare scans a videos folder, makes thumbnails, and serves public links, tags and game pages. Sign in with the admin password under Connection details and change it after the first sign-in.', note: 'About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.'},
     'pt-BR': {description: 'Compartilhe clipes de jogos e vídeos em uma galeria navegável. O Fireshare analisa uma pasta de vídeos, cria miniaturas e serve links públicos, tags e páginas de jogos. Entre com a senha de administrador em Dados de conexão e troque-a após o primeiro acesso.', note: 'Cerca de 200 MB ocioso; criar miniaturas e prévias transcodificadas após um envio usa um núcleo por um tempo.'},
     ar: {description: 'شارك مقاطع اللعب والفيديو في معرض يمكن تصفّحه. يفحص Fireshare مجلد الفيديو، وينشئ صورًا مصغّرة، ويقدّم روابط عامة ووسومًا وصفحات للألعاب. سجّل الدخول بكلمة مرور المسؤول الظاهرة في بيانات الاتصال وغيّرها بعد أول دخول.', note: 'نحو 200 MB في وضع الخمول؛ ويستهلك إنشاء الصور المصغّرة والمعاينات المحوّلة نواة معالجة لبعض الوقت.'},
+  },
+  'opentubex-sync': {
+    en: {description: 'Sync server for OpenTubeX. Keeps subscriptions, playlists, watch history and settings in step across your devices; the app encrypts them before they leave the device. In OpenTubeX, set the sync server to this phone\'s address on port 8180, for example http://192.168.1.20:8180, and create an account.', note: 'About 21 MB idle; a sync uses a little CPU for a moment.'},
+    'pt-BR': {description: 'Servidor de sincronização para o OpenTubeX. Mantém inscrições, playlists, histórico e configurações iguais em todos os seus aparelhos; o app criptografa os dados antes que saiam do aparelho. No OpenTubeX, defina o servidor de sincronização como o endereço deste celular na porta 8180, por exemplo http://192.168.1.20:8180, e crie uma conta.', note: 'Cerca de 21 MB ocioso; uma sincronização usa um pouco de CPU por um instante.'},
+    ar: {description: 'خادم مزامنة لتطبيق OpenTubeX. يُبقي الاشتراكات وقوائم التشغيل وسجل المشاهدة والإعدادات متطابقة على جميع أجهزتك؛ ويشفّرها التطبيق قبل أن تغادر الجهاز. في OpenTubeX، اضبط خادم المزامنة على عنوان هذا الهاتف والمنفذ 8180، مثل http://192.168.1.20:8180، ثم أنشئ حسابًا.', note: 'نحو 21 MB في وضع الخمول؛ وتستخدم المزامنة قليلًا من المعالج لبرهة.'},
   },
 };
 const APP_LOGIN_COPY = {

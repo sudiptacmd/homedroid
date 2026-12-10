@@ -476,6 +476,8 @@
     <string name="apps_romm_resource_note">MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.</string>
     <string name="apps_fireshare_description">Share game clips and videos as a browsable gallery. Fireshare scans a videos folder, makes thumbnails, and serves public links, tags and game pages. Sign in with the admin password under Connection details and change it after the first sign-in.</string>
     <string name="apps_fireshare_resource_note">About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.</string>
+    <string name="apps_opentubex_sync_description">Sync server for OpenTubeX. Keeps subscriptions, playlists, watch history and settings in step across your devices; the app encrypts them before they leave the device. In OpenTubeX, set the sync server to this phone\'s address on port 8180, for example http://192.168.1.20:8180, and create an account.</string>
+    <string name="apps_opentubex_sync_resource_note">About 21 MB idle; a sync uses a little CPU for a moment.</string>
     <string name="settings_repeater_unsupported">This phone does not support the Wi-Fi Direct feature the repeater needs</string>
     <string name="settings_repeater_error">Could not create the Wi-Fi network. See the service log for details.</string>
     <string name="module_audiobookshelf_description">Stream audiobooks and podcasts and sync your listening progress across devices.</string>
