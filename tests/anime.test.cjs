@@ -85,28 +85,26 @@ test('episode and video helpers recognize HLS streams and common API shapes', ()
   assert.equal(Core.isHlsUrl('https://cdn.example/video.mp4'), false)
 })
 
-test('proxy URL encodes the upstream HLS URL and device key in the Worker contract', () => {
-  const key = 'device-only-key-456'
+test('proxy URL encodes the upstream HLS URL without a device key', () => {
   const source = 'https://cdn.example/hls/playlist.m3u8?token=abc%2F123'
-  const result = new URL(Core.buildProxyUrl(source, key))
+  const result = new URL(Core.buildProxyUrl(source))
   assert.equal(result.origin, Core.PROXY_BASE)
   assert.equal(result.pathname, '/proxy/playlist.m3u8')
-  assert.equal(result.searchParams.get('key'), key)
+  assert.equal(result.searchParams.has('key'), false)
   assert.equal(result.searchParams.get('url'), source)
 })
 
-test('proxy rejects missing keys, non-HTTP streams, credentials, and private hosts', () => {
-  assert.throws(() => Core.buildProxyUrl('https://cdn.example/video.m3u8', ''), /chave/i)
-  assert.throws(() => Core.buildProxyUrl('file:///etc/passwd', 'key'), /public HTTP\(S\)/)
-  assert.throws(() => Core.buildProxyUrl('https://user:pass@cdn.example/video.m3u8', 'key'), /public HTTP\(S\)/)
-  assert.throws(() => Core.buildProxyUrl('https://localhost/video.m3u8', 'key'), /public HTTP\(S\)/)
-  assert.throws(() => Core.buildProxyUrl('https://127.0.0.1/video.m3u8', 'key'), /public HTTP\(S\)/)
-  assert.throws(() => Core.buildProxyUrl('https://192.168.1.2/video.m3u8', 'key'), /public HTTP\(S\)/)
-  assert.equal(Core.buildProxyUrl('http://cdn.example/video.m3u8', 'key').startsWith('https://stream-cdn.masterotaku487.workers.dev/'), true)
+test('proxy rejects non-HTTP streams, credentials, and private hosts', () => {
+  assert.throws(() => Core.buildProxyUrl('file:///etc/passwd'), /public HTTP\(S\)/)
+  assert.throws(() => Core.buildProxyUrl('https://user:pass@cdn.example/video.m3u8'), /public HTTP\(S\)/)
+  assert.throws(() => Core.buildProxyUrl('https://localhost/video.m3u8'), /public HTTP\(S\)/)
+  assert.throws(() => Core.buildProxyUrl('https://127.0.0.1/video.m3u8'), /public HTTP\(S\)/)
+  assert.throws(() => Core.buildProxyUrl('https://192.168.1.2/video.m3u8'), /public HTTP\(S\)/)
+  assert.equal(Core.buildProxyUrl('http://cdn.example/video.m3u8').startsWith('https://stream-cdn.masterotaku487.workers.dev/'), true)
 })
 
 test('Web Video Caster URLs keep the proxied stream and pass title/poster metadata', () => {
-  const proxied = 'https://stream-cdn.masterotaku487.workers.dev/proxy/list.m3u8?key=k&url=https%3A%2F%2Fcdn.example%2Fa.m3u8'
+  const proxied = 'https://stream-cdn.masterotaku487.workers.dev/proxy/list.m3u8?url=https%3A%2F%2Fcdn.example%2Fa.m3u8'
   const callback = new URL(Core.buildWvcUrl(proxied, 'Example · Ep. 1', 'https://img.example/poster.jpg'))
   assert.equal(callback.protocol, 'wvc-x-callback:')
   assert.equal(callback.searchParams.get('url'), proxied)
@@ -121,12 +119,12 @@ test('Web Video Caster URLs keep the proxied stream and pass title/poster metada
   assert.match(intent, /S\.browser_fallback_url=/)
 })
 
-test('Anime bundle loads local HLS.js and stores the Worker key only from device input', () => {
+test('Anime bundle loads local HLS.js and uses the unauthenticated Worker contract', () => {
   assert.match(page, /vendor\/hls\.min\.js/)
   assert.ok(fs.existsSync(path.join(animeDir, 'vendor/HLSJS-LICENSE.txt')))
-  assert.match(page, /id="proxyKey" type="password"/)
-  assert.match(appScript, /localStorage\.setItem\(PROXY_KEY_STORAGE, value\)/)
-  assert.match(appScript, /Core\.buildProxyUrl\(directUrl, proxyKey\)/)
+  assert.doesNotMatch(page, /proxyKey|type="password"/)
+  assert.doesNotMatch(appScript, /PROXY_KEY_STORAGE|localStorage\.setItem\([^)]*key/i)
+  assert.match(appScript, /Core\.buildProxyUrl\(directUrl\)/)
   assert.match(appScript, /Core\.buildAndroidIntent\(currentProxiedUrl/)
   assert.doesNotMatch(appScript, /(?:const|let)\s+(?:WORKER|PROXY)_(?:SECRET|KEY)\s*=\s*['"][^'"]+['"]/)
 })
