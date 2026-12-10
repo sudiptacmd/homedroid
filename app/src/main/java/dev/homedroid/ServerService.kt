@@ -357,9 +357,11 @@ class ServerService : Service() {
                 apps.markInstalled(app, false)
                 worker.submit { shutdown(); launch() }.get()
                 try {
-                    Jobs.line("Upgrading Alpine packages")
-                    val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
-                    if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
+                    if (app.update.kind == "apk") {
+                        Jobs.line("Upgrading Alpine packages")
+                        val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
+                        if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
+                    }
                     installApp(app, apps, alpine, paths)
                 } finally {
                     // An app that was installed stays installed, even if the update failed half way.

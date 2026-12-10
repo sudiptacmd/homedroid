@@ -7,6 +7,7 @@ const fs = require('node:fs');
 
 const catalog = JSON.parse(fs.readFileSync('app/src/main/assets/apps.json', 'utf8'));
 const mediaStack = fs.readFileSync('app/src/main/assets/media-stack.sh', 'utf8');
+const serverService = fs.readFileSync('app/src/main/java/dev/homedroid/ServerService.kt', 'utf8');
 const validKinds = new Set(['apk', 'oci', 'stamp', 'pypi', 'manual']);
 
 test('every catalog app declares a valid update spec', () => {
@@ -21,6 +22,14 @@ test('Anime installs and runs the BusyBox extras httpd applet', () => {
   assert.ok(anime, 'Anime app must exist in the catalog');
   assert.ok(anime.install.includes('apk add --no-cache busybox-extras'), 'Anime must install busybox-extras');
   assert.deepEqual(anime.run.slice(0, 2), ['/bin/busybox-extras', 'httpd']);
+});
+
+test('single app updates upgrade Alpine packages only for apk-managed apps', () => {
+  const start = serverService.indexOf('} else if (action == ACTION_UPDATE) {');
+  const end = serverService.indexOf('} else if (install) {', start);
+  assert.ok(start >= 0 && end > start, 'single app update branch must exist');
+  const branch = serverService.slice(start, end);
+  assert.match(branch, /if \(app\.update\.kind == "apk"\) \{[\s\S]*apk update && apk upgrade --no-cache/);
 });
 
 test('apk apps list non-empty packages matching their install script', () => {
