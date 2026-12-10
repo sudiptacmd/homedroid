@@ -19,7 +19,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     val root = File(paths.root, "alpine")
     private val meta = File(root, ".homedroid")
 
-    val installed get() = File(root, "etc/alpine-release").exists()
+    /** A release marker alone is not enough: interrupted extraction can leave a corrupt rootfs. */
+    val installed get() = isUsableRoot(root)
 
     /**
      * Arguments to run [argv] as (fake) root inside Alpine, or inside another [rootfs] such as
@@ -98,12 +99,17 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             log("Unpacking…")
             val partial = File(paths.root, "alpine.partial")
             removeTree(partial)
+            if (partial.exists()) throw IOException("could not remove incomplete Alpine download")
+            // A previous process may have published a release marker before failing. Treat it as
+            // incomplete and remove it only after the new archive has passed its checksum.
+            removeTree(root)
+            if (root.exists()) throw IOException("could not remove incomplete Alpine rootfs")
             partial.mkdirs()
             // Our own extractor: Android 10's tar fails on the (impossible) chown.
             java.util.zip.GZIPInputStream(tgz.inputStream().buffered(), 64 * 1024).use { Tar(partial).extract(it) }
             tgz.delete()
-            removeTree(root)
             if (!partial.renameTo(root)) throw IOException("could not move Alpine into place")
+            if (!isUsableRoot(root)) throw IOException("Alpine rootfs is incomplete")
             log("Alpine $VERSION installed")
         }
         // Alpine's /media is the default media library, which shouldn't open on the empty mount
@@ -334,6 +340,10 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     companion object {
         private const val BRANCH = "3.24"
         private const val VERSION = "3.24.2"
+
+        /** Minimum files needed before proot can execute any install script. */
+        fun isUsableRoot(root: File): Boolean =
+            File(root, "etc/alpine-release").isFile && File(root, "usr/bin/env").isFile
 
         @Volatile
         private var cachedSeccomp: Boolean? = null

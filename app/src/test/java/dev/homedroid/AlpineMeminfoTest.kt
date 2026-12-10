@@ -1,8 +1,11 @@
 package dev.homedroid
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class AlpineMeminfoTest {
     private fun parse(text: String) = text.lines().filter { it.isNotBlank() }.associate { line ->
@@ -26,5 +29,19 @@ class AlpineMeminfoTest {
 
     @Test fun startsWithMemTotalLikeTheKernel() {
         assertTrue(Alpine.meminfoText(1L shl 30, 1L shl 29).startsWith("MemTotal:"))
+    }
+
+    @Test fun releaseMarkerWithoutEnvIsNotAUsableRootfs() {
+        val root = Files.createTempDirectory("alpine-root").toFile()
+        try {
+            File(root, "etc").mkdirs()
+            File(root, "etc/alpine-release").writeText("3.24.2")
+            assertFalse(Alpine.isUsableRoot(root))
+            File(root, "usr/bin").mkdirs()
+            File(root, "usr/bin/env").writeText("")
+            assertTrue(Alpine.isUsableRoot(root))
+        } finally {
+            root.deleteRecursively()
+        }
     }
 }

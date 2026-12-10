@@ -102,6 +102,9 @@ class ServerService : Service() {
 
         @Volatile private var current: ServerService? = null
 
+        /** Default-app startup runs on worker while manual installs use installer. */
+        private val installLock = Any()
+
         /** Runs [block] on the job queue, after any install or deploy already queued; null if the service is off. */
         fun submitJob(block: () -> Unit): java.util.concurrent.Future<*>? =
             current?.installer?.let { try { it.submit(block) } catch (_: java.util.concurrent.RejectedExecutionException) { null } }
@@ -454,7 +457,10 @@ class ServerService : Service() {
     }
 
     /** Pulls [app]'s images and runs its install script; returns an error, or null. */
-    private fun installApp(app: AppDef, apps: Apps, alpine: Alpine, paths: Paths): String? {
+    private fun installApp(app: AppDef, apps: Apps, alpine: Alpine, paths: Paths): String? =
+        synchronized(installLock) { installAppLocked(app, apps, alpine, paths) }
+
+    private fun installAppLocked(app: AppDef, apps: Apps, alpine: Alpine, paths: Paths): String? {
         val arch = Oci.archFor(paths.libDir)
         if (app.arches.isNotEmpty() && arch !in app.arches) {
             throw java.io.IOException("${app.name} isn't available for this phone's CPU ($arch)")
