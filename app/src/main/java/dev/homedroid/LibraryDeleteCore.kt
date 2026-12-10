@@ -26,4 +26,47 @@ object LibraryDeleteCore {
         }
         return "Every file in the $what is deleted: ${dir ?: "inside the app"}.$others This can't be undone."
     }
+
+    /** Top-level folders of a storage volume that belong to the user or Android, never to one app. */
+    private val SHARED_TOP = setOf(
+        "android", "dcim", "pictures", "download", "downloads", "documents", "music", "movies",
+        "podcasts", "audiobooks", "ringtones", "alarms", "notifications", "recordings",
+    )
+
+    /** Fixed system paths that are never an app's library, even before volumes are known. */
+    private val SYSTEM_ROOTS = listOf("/", "/storage", "/storage/emulated", "/storage/emulated/0", "/sdcard", "/mnt", "/mnt/media_rw", "/data", "/data/media", "/data/media/0")
+
+    /**
+     * Why emptying the library at [library] is refused, or null when it is safe. A library is
+     * refused when it is a storage volume itself, a folder holding volumes, or a volume's
+     * top-level shared folder (DCIM, Download, ...): a wrong storage setting or a half-mounted
+     * drive must never turn "delete this app's media" into "delete the phone's storage" (#25).
+     * [volumeRoots] are the mounted volumes' root paths. Paths are compared after normalising.
+     */
+    fun refuseWipe(library: String, volumeRoots: List<String>): String? {
+        val path = normalize(library) ?: return "The library path is not absolute"
+        val roots = (SYSTEM_ROOTS + volumeRoots.mapNotNull(::normalize)).distinct()
+        for (root in roots) {
+            if (path == root) return "The library is the whole volume $root"
+            if (root.startsWith(if (path == "/") "/" else "$path/")) return "The library $path contains the volume $root"
+        }
+        for (root in roots) {
+            if (root == "/") continue
+            val rest = path.removePrefix("$root/").takeIf { it != path } ?: continue
+            if ('/' !in rest && rest.lowercase() in SHARED_TOP) return "The library is the shared folder $path"
+        }
+        return null
+    }
+
+    /** [p] with duplicate and trailing slashes, "." and ".." resolved; null if not absolute. */
+    internal fun normalize(p: String): String? {
+        if (!p.startsWith("/")) return null
+        val out = ArrayDeque<String>()
+        for (part in p.split('/')) when (part) {
+            "", "." -> {}
+            ".." -> out.removeLastOrNull()
+            else -> out.addLast(part)
+        }
+        return "/" + out.joinToString("/")
+    }
 }
