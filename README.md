@@ -461,8 +461,9 @@ phone's address on port 8180 (for example `http://192.168.1.20:8180`) and regist
 encrypts synced data with your privacy passphrase before it leaves the device, so the phone only
 stores encrypted collections. Anyone who reaches port 8180 can register an account: keep it on
 your network, or reach it over HTTPS through **Domains** or a tunnel, which pairing a device with
-a QR code also needs. To reject breached passwords, the server sends the first five characters of a
-new password's SHA-1 hash to Have I Been Pwned. The account database stays in the module's data
+a QR code also needs. The server contacts two outside services: to reject breached passwords, it
+sends the first five characters of a new password's SHA-1 hash to Have I Been Pwned, and it checks
+the channel and video details that clients submit against YouTube. The account database stays in the module's data
 folder. When an update brings database changes, the server first copies the database to
 `db.sqlite.pre-migration-<version>` next to it.
 
