@@ -148,12 +148,12 @@ h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); t
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge.plain::before { display: none; }
 .badge.running { background: var(--ok-soft); color: var(--ok); }
-.badge.starting, .badge.building { background: var(--warn-soft); color: var(--warn); }
-.badge.starting::before, .badge.building::before { animation: pulse 1.2s ease-in-out infinite; }
+.badge.starting, .badge.stopping, .badge.building { background: var(--warn-soft); color: var(--warn); }
+.badge.starting::before, .badge.stopping::before, .badge.building::before { animation: pulse 1.2s ease-in-out infinite; }
 .badge.backoff, .badge.failed { background: var(--bad-soft); color: var(--bad); }
 @keyframes pulse { 50% { opacity: .25; } }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-.dot.running { background: var(--ok); } .dot.starting { background: var(--warn); } .dot.backoff { background: var(--bad); }
+.dot.running { background: var(--ok); } .dot.starting, .dot.stopping { background: var(--warn); } .dot.backoff { background: var(--bad); }
 
 .switch { position: relative; width: 38px; height: 22px; border-radius: 99px; border: 0; background: var(--line-2); cursor: pointer; flex: none; transition: background .15s; padding: 0; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s var(--ease); }
@@ -3426,7 +3426,7 @@ function modCard(x) {
   const localized = localizedModules[x.id]?.[locale];
   const loginCopy = APP_LOGIN_COPY[locale] || APP_LOGIN_COPY.en;
   const notice = localizeModuleNotice(x, locale);
-  const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
+  const state = !x.installed ? '<span class="badge plain">Not installed</span>' : x.state === 'stopping' ? badge(x.state, x.restarts) : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
   const chips = [];
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
   if (x.id === 'minecraft' && x.installed && x.server?.version) chips.push(`<span class="chip">${icon('sparkle')}Paper ${esc(x.server.version)} · Java ${esc(x.server.javaMajor ?? 25)}</span>`);

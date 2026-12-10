@@ -283,13 +283,7 @@ class ServerService : Service() {
     private fun startSupervisor() {
         val paths = Paths(this).also { it.ensure() }
         val alpine = Alpine(this, paths)
-        if (alpine.installed) {
-            alpine.refresh()
-            val apps = Apps(this, paths)
-            for (app in apps.installed()) for (key in app.images.keys) {
-                apps.imageDir(app, key).takeIf { it.isDirectory }?.let(alpine::prepareRootfs)
-            }
-        }
+        refreshAlpine(paths, alpine)
         alpine.refreshShellRc()
         val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
@@ -300,6 +294,15 @@ class ServerService : Service() {
         next.start()
         // tailscaled keeps its own state, but settings changed while it was off still need applying.
         if (cfg.tailscaleEnabled) Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
+    }
+
+    private fun refreshAlpine(paths: Paths, alpine: Alpine) {
+        if (!alpine.installed) return
+        alpine.refresh()
+        val apps = Apps(this, paths)
+        for (app in apps.installed()) for (key in app.images.keys) {
+            apps.imageDir(app, key).takeIf { it.isDirectory }?.let(alpine::prepareRootfs)
+        }
     }
 
     private fun syncDomainsAndGate(paths: Paths, alpine: Alpine, cfg: Config): Set<String> {
@@ -360,6 +363,7 @@ class ServerService : Service() {
         }
         val paths = Paths(this)
         val alpine = Alpine(this, paths)
+        refreshAlpine(paths, alpine)
         val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
         val desired = Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot())
@@ -394,8 +398,12 @@ class ServerService : Service() {
         }
         // A failed build or pipeline keeps the previous version running.
         if (deploy && error == null) {
-            worker.execute { reconcileNow(forceRestart = setOf(d.service)) }
-            if (d.replicated) error = ops.rollout(d)
+            error = try {
+                reconcileSync(forceRestart = setOf(d.service))
+                if (d.replicated) ops.rollout(d) else null
+            } catch (e: Exception) {
+                e.message ?: e.toString()
+            }
         }
         Jobs.finish(error)
         if (!deploy || d.balance != null) runCatching { ops.refreshBalancer() }

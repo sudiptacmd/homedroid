@@ -73,11 +73,13 @@ A multi-process app can run container images (see `immich` in `apps.json`). Use 
 `@storage` (the user's chosen location), and env values may use `{{secret}}`.
 
 Catalog apps are isolated by default under `Supervisor.reconcile`: installing, uninstalling,
-enabling, disabling, updating, or clearing an app only cycles the affected process(es) without
-restarting unrelated modules or core services. Keep `run`, `env`, `binds`, and persisted secrets
-(`{{secret}}`) deterministic so unrelated reconciles never restart the app. Multi-service apps
-(`services`), apps sharing `storageShared`, and `apk` apps during `apk` updates (single update or
-`Update all`) are grouped automatically — no extra supervisor registration is needed.
+enabling, disabling, updating, or clearing an app normally cycles only the affected process(es)
+without restarting unrelated modules or core services. Keep `run`, `env`, `binds`, and persisted
+secrets (`{{secret}}`) deterministic so unrelated reconciles normally leave the app running
+(exception: adding/removing storage volumes or changing All Files Access alters every `proot` `-b`
+mount flag, so the next reconcile restarts all `proot` daemons). Multi-service apps (`services`),
+apps sharing `storageShared`, and `apk` apps during `apk` updates (single update or `Update all`)
+are grouped automatically — no extra supervisor registration is needed.
 
 Things that don't work in an Android app sandbox, and how the catalog works around them:
 
