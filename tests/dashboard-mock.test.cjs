@@ -796,3 +796,29 @@ test('mock surfaces transient stopping state while a disabled service exits with
   assert.equal(reEnabled.enabled, true);
   assert.ok(['starting', 'running'].includes(reEnabled.state));
 });
+
+test('NetBird settings mirror the phone: turn-on needs a key, saves validate first and the key stays write-only', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.request('netbird')).data.status.state, 'Stopped');
+  // Saving settings while the module is off is refused, like Dashboard.netbirdRoute.
+  assert.equal((await f.request('netbird', 'POST', {hostname: 'phone'})).status, 409);
+  // Turning on without a setup key saves nothing.
+  const noKey = await f.request('modules/netbird/enable', 'POST', {hostname: 'phone'});
+  assert.equal(noKey.status, 400);
+  assert.equal((await f.request('netbird')).data.hostname, 'homedroid');
+  const on = await f.request('modules/netbird/enable', 'POST', {hostname: 'Phone', setupKey: 'ABC-123', managementUrl: 'https://nb.example.com/', proxy: true});
+  assert.equal(on.status, 200);
+  const after = (await f.request('netbird')).data;
+  assert.equal(after.hostname, 'phone');
+  assert.equal(after.managementUrl, 'https://nb.example.com');
+  assert.equal(after.hasSetupKey, true);
+  assert.equal(after.proxy, true);
+  assert.equal(after.status.state, 'Running');
+  assert.ok(!JSON.stringify(after).includes('ABC-123'), 'the setup key is never sent back');
+  // Bad values are refused and leave the saved ones alone.
+  assert.equal((await f.request('netbird', 'POST', {hostname: 'bad name'})).status, 400);
+  assert.equal((await f.request('netbird', 'POST', {managementUrl: 'http://nb.example.com'})).status, 400);
+  assert.equal((await f.request('netbird')).data.hostname, 'phone');
+  assert.equal((await f.request('netbird', 'POST', {proxy: false})).status, 200);
+  assert.equal((await f.request('netbird')).data.proxy, false);
+});
