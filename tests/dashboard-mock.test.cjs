@@ -454,6 +454,21 @@ test('romm runs as one card over five supervised processes', async t => {
   assert.equal(mod.hasConnection, false);
   assert.equal(mod.resources.ram, '450–800 MB');
 });
+
+test('opentubex-sync installs as one closed card without a web page or connection details', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'opentubex-sync');
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8180);
+  assert.equal(before.openable, false);
+  assert.equal((await f.request('modules/opentubex-sync/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'opentubex-sync')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'opentubex-sync');
+  assert.deepEqual(mod.services, ['opentubex-sync-server']);
+  assert.equal(mod.hasConnection, false);
+  assert.equal(mod.resources.ram, '20–40 MB');
+});
 test('mock serves a redacted plain-text diagnostics report as a download, for this phone and others', async t => {
   const {base, request} = await fixture(t);
   const get = async (route, auth = true) => fetch(`${base}/api/${route}`, {headers: auth ? {Authorization: 'Bearer demo'} : {}});
