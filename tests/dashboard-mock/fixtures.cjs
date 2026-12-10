@@ -488,7 +488,7 @@ function diagnostics(p, stamp = new Date()) {
   const iso = stamp.toISOString().replace(/\.\d+Z$/, 'Z'), mb = n => `${Math.round(n)} MB`;
   const up = Math.floor((now() - p.bootAt) / 1000), d = Math.floor(up / 86400), h = Math.floor(up % 86400 / 3600), m = Math.floor(up % 3600 / 60);
   const lines = [
-    'Homedroid diagnostics', `Generated: ${iso}`, 'Passwords, keys and tokens are removed from the logs. Read the report before you share it.', '',
+    'Homedroid diagnostics', `Generated: ${iso}`, 'Passwords, keys, tokens, public IP addresses, emails and device IDs are removed from the logs. Read the report before you share it.', '',
     '== App ==', `Version: ${p.version} (11000)`, '',
     '== Device ==', `Model: ${p.model}`, `Android: ${p.android} (SDK 34)`, 'ABI: arm64-v8a, armeabi-v7a, armeabi',
     `RAM: ${mb(p.ramTotalMb * 0.38)} free of ${mb(p.ramTotalMb)}`, `Storage: ${mb(p.storageFreeMb)} free of ${mb(p.storageTotalMb)}`,

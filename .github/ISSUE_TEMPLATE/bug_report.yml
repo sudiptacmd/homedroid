@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Thanks for helping! Logs from real phones are the most useful thing you can send. Please attach the Diagnostics report (dashboard → Settings → Diagnostics → Download). Passwords, keys and tokens are removed from it, but read it before you share it.
+      value: Thanks for helping! Logs from real phones are the most useful thing you can send. Please attach the Diagnostics report (dashboard → Settings → Diagnostics → Download). Passwords, keys, tokens, public IP addresses, emails and device IDs are removed from it, but read it before you share it.
   - type: input
     id: phone
     attributes:
