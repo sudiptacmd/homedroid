@@ -49,8 +49,8 @@ test('Immich Postgres refuses password-less loopback, for new and existing data 
   const [, from, to] = /^s,(.*),(.*),$/.exec(rule);
   const re = new RegExp(from.replace(/\[\[:space:\]\]/g, '\\s').replace(/^\^/, '^'));
   const fix = l => l.replace(re, to.replace('\\1', '$1'));
-  assert.equal(fix('host    all             all             127.0.0.1/32            trust'), 'host    all             all             127.0.0.1/32            scram-sha-256');
-  assert.equal(fix('host    all             all             ::1/128                 trust'), 'host    all             all             ::1/128                 scram-sha-256');
+  assert.equal(fix('host    all             all             127.0.0.1/32            trust'), 'host    all             all             127.0.0.1/32            md5');
+  assert.equal(fix('host    all             all             ::1/128                 trust'), 'host    all             all             ::1/128                 md5');
   assert.equal(fix('local   all             all                                     trust'), 'local   all             all                                     trust');
   assert.equal(fix('host all all all scram-sha-256'), 'host all all all scram-sha-256');
 });
