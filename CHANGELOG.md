@@ -5,12 +5,23 @@ What changed in each Homedroid release, newest first. Each release also has full
 
 ## Unreleased
 
+## 1.2.0
+
+- Security: stop treating connections from 127.0.0.1 as trusted. qBittorrent requires its login, Caddy's admin API moves to a private socket, and the dashboard firewall applies to tunnel and tailnet traffic. Pairing codes, the local AI port, Immich and Romm data stores, Vaultwarden sign-up and AdGuard Home are tightened too.
+- Warn on the module card that the first visitor to Home Assistant, Immich, Jellyfin, Romm or Seerr becomes its administrator.
+- Add a redacted diagnostics report (Settings → Diagnostics) for bug reports.
+- Add the El Capitane theme (light and dark) and preset.
+- Fix the Cloudflare solver listening on IPv6 only, which stopped Prowlarr linking to it (#136).
+- Refuse to empty a "library" that is a whole storage volume or a shared folder (#25).
 - Tailscale: per-app Serve and Funnel routes now persist across restarts and updates. Routes added by hand with `tailscale serve` are replaced on each apply, so set them in the Tailscale settings instead.
 - Bookmark a single dashboard menu: hold (or right-click) a menu item and choose **Copy direct link**, then open `http://<phone>:8800/ai`, `/files`, `/deploys` and so on. A direct link shows just that page, with **Open dashboard** back to the full dashboard, and asks for the dashboard password as usual.
 - Fix Jellyfin and other services appearing only intermittently on the network: Homedroid keeps
   the multicast lock while the server runs, so SSDP and mDNS discovery is no longer filtered.
 - The home screen warns while the server runs and battery optimization may cut the connection with
   the screen off, and opens the allow-background-activity prompt.
+- Add the Romm and Fireshare modules, Minecraft low-RAM presets and plugin manager, and Spanish in the phone app.
+
+See the [1.2.0 release notes](docs/releases/v1.2.0.md).
 
 ## 1.1.0
 
