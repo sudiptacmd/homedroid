@@ -7,9 +7,6 @@ import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.nio.file.Files
-import java.nio.file.LinkOption
-import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.zip.GZIPInputStream
@@ -354,7 +351,7 @@ object UploadArchive {
     fun hoist(dest: File) {
         val children = dest.listFiles().orEmpty()
         val only = children.singleOrNull() ?: return
-        if (!only.isDirectory || Files.isSymbolicLink(only.toPath())) return
+        if (!only.isDirectory || FsCore.isSymlink(only)) return
         val tmp = File(dest.parentFile, dest.name + ".hoist")
         if (tmp.exists() || !only.renameTo(tmp)) return
         dest.delete()
@@ -372,10 +369,10 @@ object UploadArchive {
             if (rel.isEmpty() || rel == "__MACOSX" || rel.startsWith("__MACOSX/")) return null
             var f = root
             for (part in rel.split('/')) {
-                if (Files.isSymbolicLink(f.toPath())) throw IOException("The archive writes through a link")
+                if (FsCore.mayBeSymlink(f)) throw IOException("The archive writes through a link")
                 f = File(f, part)
             }
-            if (Files.isSymbolicLink(f.toPath())) throw IOException("The archive writes through a link")
+            if (FsCore.mayBeSymlink(f)) throw IOException("The archive writes through a link")
             return f
         }
 
@@ -388,9 +385,17 @@ object UploadArchive {
             val f = target(name)
             if (f == null) { copy(input, null, size); return }
             if (f.isDirectory) throw IOException("The archive has a file and a folder called ${f.name}")
-            f.parentFile!!.mkdirs()
-            Files.newOutputStream(f.toPath(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
-                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { copy(input, it, size) }
+            val dir = f.parentFile ?: throw IOException("The archive has an unsafe path: ${name.take(100)}")
+            if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Couldn't create ${dir.name}")
+            // Unpack beside the target and rename over it: rename(2) replaces a link instead of
+            // writing through it, and java.io has no O_NOFOLLOW to open with.
+            val part = File.createTempFile("homedroid-", ".part", dir)
+            try {
+                part.outputStream().use { copy(input, it, size) }
+                if (!FsCore.moveReplace(part, f)) throw IOException("Couldn't write ${f.name}")
+            } finally {
+                part.delete()
+            }
             if (executable) f.setExecutable(true, false)
         }
 

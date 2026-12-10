@@ -83,7 +83,7 @@ class Supervisor(private val paths: Paths, specs: List<Spec>) {
         fun awaitStop(ms: Long) {
             thread?.join(ms)
             killGroup(SIGKILL)
-            process?.takeIf { it.isAlive }?.destroyForcibly()
+            process?.takeIf { Procs.isAlive(it) }?.let { Procs.destroyForcibly(it) }
         }
 
         /** Signals the daemon's process group; false if there's no group to signal. */

@@ -540,7 +540,7 @@ class Ai(context: Context) {
             val file = c.localModel ?: return null
             val model = File(dir(ctx), file)
             val llama = LlamaRuntime(ctx)
-            if (!c.enabled || benchmarking || !model.isFile || !llama.installed) return null
+            if (!c.enabled || benchmarking || !model.isFile || !llama.supported || !llama.installed) return null
             val args = listOf(
                 "-m", model.path, "--alias", alias(file),
                 "--host", "127.0.0.1", "--port", AiCore.LOCAL_PORT.toString(),

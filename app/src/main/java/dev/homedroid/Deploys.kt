@@ -4,7 +4,6 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.nio.file.Files
 
 /** A web app deployed from a git repository or an uploaded archive. */
 class Deploy(
@@ -230,7 +229,7 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
         val dir = File(alpine.root, "srv/${d.id}/.homedroid")
         val f = File(dir, "pipeline.json")
         // Read from outside proot: a link in the project could point anywhere on the phone.
-        if (Files.isSymbolicLink(dir.toPath()) || Files.isSymbolicLink(f.toPath()) || !f.isFile) return emptyList()
+        if (FsCore.mayBeSymlink(dir) || FsCore.mayBeSymlink(f) || !f.isFile) return emptyList()
         require(f.length() <= 64 * 1024) { ".homedroid/pipeline.json is too large" }
         return Pipelines.parse(f.readText())
     }

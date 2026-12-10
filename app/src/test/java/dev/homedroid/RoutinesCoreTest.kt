@@ -3,30 +3,81 @@ package dev.homedroid
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
-import java.time.LocalTime
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class RoutinesCoreTest {
-    private val zone = ZoneId.of("Asia/Dhaka")
-    private fun at(s: String) = ZonedDateTime.of(java.time.LocalDateTime.parse(s), zone)
+    private val zone = java.util.TimeZone.getTimeZone("Asia/Dhaka")
+    private fun at(s: String): Long =
+        ZonedDateTime.of(LocalDateTime.parse(s), ZoneId.of("Asia/Dhaka")).toInstant().toEpochMilli()
 
     @Test fun dailyAndWeekdaySchedules() {
-        val daily = Schedule("daily", LocalTime.of(7, 0), 0)
-        assertEquals(at("2026-10-02T07:00"), daily.next(at("2026-10-01T07:00")))   // exactly at the time: the next day
-        assertEquals(at("2026-10-01T07:00"), daily.next(at("2026-10-01T06:59")))
-        val weekdays = Schedule("weekdays", LocalTime.of(7, 0), 0)
+        val daily = Schedule("daily", ClockTime(7, 0), 0)
+        assertEquals(at("2026-10-02T07:00"), daily.next(at("2026-10-01T07:00"), zone))   // exactly at the time: the next day
+        assertEquals(at("2026-10-01T07:00"), daily.next(at("2026-10-01T06:59"), zone))
+        val weekdays = Schedule("weekdays", ClockTime(7, 0), 0)
         // Friday 2 October 2026, after 7: the next weekday is Monday.
-        assertEquals(at("2026-10-05T07:00"), weekdays.next(at("2026-10-02T08:00")))
-        assertEquals(at("2026-10-05T07:00"), weekdays.next(at("2026-10-03T06:00")))
-        assertEquals(at("2026-10-01T11:30"), Schedule("interval", LocalTime.MIDNIGHT, 3).next(at("2026-10-01T08:30:42")))
+        assertEquals(at("2026-10-05T07:00"), weekdays.next(at("2026-10-02T08:00"), zone))
+        assertEquals(at("2026-10-05T07:00"), weekdays.next(at("2026-10-03T06:00"), zone))
+        assertEquals(at("2026-10-01T11:30"), Schedule("interval", ClockTime(0, 0), 3).next(at("2026-10-01T08:30:42"), zone))
     }
 
     @Test fun schedulesAreValidated() {
         assertEquals("07:05", Schedule.from(JSONObject().put("type", "daily").put("time", "7:05")).toJson().getString("time"))
-        for (bad in listOf(JSONObject().put("type", "hourly"), JSONObject().put("time", "25:00"), JSONObject().put("type", "interval").put("hours", 0))) {
+        for (bad in listOf(JSONObject().put("type", "hourly"), JSONObject().put("time", "25:00"), JSONObject().put("time", "12:60"), JSONObject().put("type", "interval").put("hours", 0), JSONObject().put("type", "interval").put("hours", 25))) {
             assertThrows(IllegalArgumentException::class.java) { Schedule.from(bad) }
         }
+        // ClockTime stands in for LocalTime, which rejected a bad hour or minute itself.
+        assertThrows(IllegalArgumentException::class.java) { ClockTime(24, 0) }
+        assertThrows(IllegalArgumentException::class.java) { ClockTime(0, 60) }
+    }
+
+    // --- a zone with daylight saving time, the risky part of Calendar scheduling ---------------
+
+    private val berlin = java.util.TimeZone.getTimeZone("Europe/Berlin")
+    private fun berlinAt(s: String): Long =
+        ZonedDateTime.of(LocalDateTime.parse(s), ZoneId.of("Europe/Berlin")).toInstant().toEpochMilli()
+    private fun berlinShow(ms: Long): String =
+        ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(ms), ZoneId.of("Europe/Berlin")).toString()
+
+    @Test fun aDailyRunInTheSpringForwardGapStillRunsOnceThatDay() {
+        // 29 March 2026: 02:00 jumps to 03:00 in Berlin, so 02:30 does not exist.
+        val daily = Schedule("daily", ClockTime(2, 30), 0)
+        val next = daily.next(berlinAt("2026-03-28T02:30"), berlin)
+        assertEquals("2026-03-29T03:30+02:00[Europe/Berlin]", berlinShow(next))
+        assertTrue(next > berlinAt("2026-03-28T02:30"))
+    }
+
+    @Test fun aDailyRunInTheFallBackHourRunsOnceNotTwice() {
+        // 25 October 2026: 03:00 goes back to 02:00, so 02:30 happens twice in real time.
+        val daily = Schedule("daily", ClockTime(2, 30), 0)
+        val first = daily.next(berlinAt("2026-10-24T02:30"), berlin)
+        assertTrue("the 25th, not the 26th: $first", berlinShow(first).startsWith("2026-10-25T02:30"))
+        val second = daily.next(first, berlin)
+        assertTrue("no second 02:30 an hour later: ${berlinShow(second)}", second - first >= 23 * 3600_000L)
+        assertTrue(berlinShow(second).startsWith("2026-10-26T02:30"))
+        // Same from the first (summer time) 02:30, which is an hour before the second one.
+        val earlier = berlinAt("2026-10-25T02:30")
+        assertTrue("no repeat in the repeated hour", daily.next(earlier, berlin) - earlier >= 23 * 3600_000L)
+    }
+
+    @Test fun anIntervalCountsRealHoursAcrossAShift() {
+        val every3 = Schedule("interval", ClockTime(0, 0), 3)
+        // 00:00Z is 02:00 in Berlin on the morning of the jump; three real hours later is 05:00.
+        val next = every3.next(java.time.Instant.parse("2026-03-29T00:00:00Z").toEpochMilli(), berlin)
+        assertEquals("2026-03-29T03:00:00Z", java.time.Instant.ofEpochMilli(next).toString())
+    }
+
+    @Test fun schedulesCrossMonthYearAndWeekdayBoundaries() {
+        val daily = Schedule("daily", ClockTime(7, 0), 0)
+        assertEquals("2026-02-01T07:00+01:00[Europe/Berlin]", berlinShow(daily.next(berlinAt("2026-01-31T07:00"), berlin)))
+        assertEquals("2027-01-01T07:00+01:00[Europe/Berlin]", berlinShow(daily.next(berlinAt("2026-12-31T07:00"), berlin)))
+        assertEquals("2026-03-01T07:00+01:00[Europe/Berlin]", berlinShow(daily.next(berlinAt("2026-02-28T07:00"), berlin)))
+        val weekdays = Schedule("weekdays", ClockTime(7, 0), 0)
+        // Saturday and Sunday both roll to Monday.
+        assertEquals("2026-10-05T07:00+02:00[Europe/Berlin]", berlinShow(weekdays.next(berlinAt("2026-10-03T06:00"), berlin)))
+        assertEquals("2026-10-05T07:00+02:00[Europe/Berlin]", berlinShow(weekdays.next(berlinAt("2026-10-04T06:00"), berlin)))
     }
 
     @Test fun rssAndAtomFeedsAreRead() {

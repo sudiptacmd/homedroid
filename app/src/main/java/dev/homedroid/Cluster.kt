@@ -1,7 +1,6 @@
 package dev.homedroid
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -350,25 +349,23 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
 
     private fun notifyRequest(peer: Peer, code: String) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Cluster pairing", NotificationManager.IMPORTANCE_HIGH))
+        Notif.channel(ctx, CHANNEL, "Cluster pairing", NotificationManager.IMPORTANCE_HIGH)
         fun action(what: String) = PendingIntent.getBroadcast(
             ctx, (peer.id + what).hashCode(),
             Intent(ctx, ClusterReceiver::class.java).setAction(what).putExtra("id", peer.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n = Notification.Builder(ctx, CHANNEL)
+        val n = Notif.builder(ctx, CHANNEL, NotificationManager.IMPORTANCE_HIGH)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Add ${peer.name} to your cluster?")
             .setStyle(Notification.BigTextStyle().bigText(
                 "${peer.name} (${peer.address}) wants to join. Approve only if the other dashboard shows code $code. " +
                     "A cluster member can fully control this phone."))
             .setContentText("Code $code · approve only if it matches")
-            .setTimeoutAfter(ClusterState.PAIR_TIMEOUT)
             .setAutoCancel(true)
             .addAction(Notification.Action.Builder(null, "Approve", action(ClusterReceiver.APPROVE)).build())
             .addAction(Notification.Action.Builder(null, "Reject", action(ClusterReceiver.REJECT)).build())
-            .build()
-        nm.notify(notificationId(peer.id), n)
+        nm.notify(notificationId(peer.id), Notif.timeout(n, ClusterState.PAIR_TIMEOUT).build())
     }
 
     private fun cancelNotification(id: String) = ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(id))

@@ -53,6 +53,11 @@ import java.util.Locale
 /** Button styles, in order of emphasis. */
 enum class ButtonKind { Filled, Tonal, Outlined, Text, Danger, DangerText }
 
+/** View.setTooltipText arrived in Android 8; before that a long press shows nothing extra. */
+fun View.tooltip(text: CharSequence?) {
+    if (Build.VERSION.SDK_INT >= 26) tooltipText = text
+}
+
 enum class CardKind { Filled, Outlined, Elevated }
 
 enum class Haptic { Confirm, Reject, ToggleOn, ToggleOff, Tick }
@@ -572,7 +577,7 @@ class MobileUi(val activity: Activity) {
             contentDescription = description; isClickable = true; isFocusable = true
             role(this, "android.widget.Button")
             setOnClickListener { action() }
-            tooltipText = description
+            tooltip(description)
         }
 
     inner class Segmented(val view: LinearLayout, private val items: List<TextView>, private val pick: (Int) -> Unit) {
@@ -856,7 +861,7 @@ class MobileUi(val activity: Activity) {
             // setSingleLine resets the transformation, which would show secrets in plain text.
             if (secret) transformationMethod = PasswordTransformationMethod.getInstance()
             if (mono) { typeface = android.graphics.Typeface.MONOSPACE; textSize = 13f }
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            if (Build.VERSION.SDK_INT >= 26) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             contentDescription = null
             setOnFocusChangeListener { _, focused -> if (title.currentTextColor != p.error) title.setTextColor(if (focused) p.primary else p.onSurfaceVariant) }
         }

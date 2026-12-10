@@ -13,7 +13,7 @@ class ModuleConnection(val username: String, val passwordPath: String) {
         }
         val root = base.canonicalFile
         val file = File(root, rel).canonicalFile
-        if (!file.toPath().startsWith(root.toPath()) || !file.isFile || file.length() !in 1L..129L) null
+        if (!(file == root || file.path.startsWith(root.path + "/")) || !file.isFile || file.length() !in 1L..129L) null
         else file.readText().removeSuffix("\n").takeIf { text ->
             text.length in 1..128 && text.all { it in '!'..'~' }
         }

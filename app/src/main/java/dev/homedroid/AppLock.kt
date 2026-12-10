@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
@@ -29,15 +28,12 @@ object AppLockCore {
             .generateSecret(PBEKeySpec(pin.toCharArray(), salt, iterations, 256)).encoded
 
     /** "iterations:salt:hash", base64. */
-    fun encode(pin: String, salt: ByteArray = newSalt(), iterations: Int = ITERATIONS): String {
-        val b = Base64.getEncoder()
-        return "$iterations:${b.encodeToString(salt)}:${b.encodeToString(hash(pin, salt, iterations))}"
-    }
+    fun encode(pin: String, salt: ByteArray = newSalt(), iterations: Int = ITERATIONS): String =
+        "$iterations:${Base64Codec.encode(salt)}:${Base64Codec.encode(hash(pin, salt, iterations))}"
 
     fun verify(pin: String, stored: String): Boolean = try {
         val (it, salt, hash) = stored.split(':').also { require(it.size == 3) }
-        val d = Base64.getDecoder()
-        MessageDigest.isEqual(hash(pin, d.decode(salt), it.toInt()), d.decode(hash))
+        MessageDigest.isEqual(hash(pin, Base64Codec.decode(salt), it.toInt()), Base64Codec.decode(hash))
     } catch (_: Exception) { false }
 
     /** How long to wait after [failures] wrong PINs in a row: none for the first five, then 30 s doubling to an hour. */
