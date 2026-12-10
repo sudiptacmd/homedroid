@@ -45,6 +45,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("camera", false)
         set(v) = prefs.edit().putBoolean("camera", v).apply()
 
+    /** IPCam was armed on the phone and not turned off since, so it comes back with the server (see [CameraArmCore]). */
+    var cameraArmed: Boolean
+        get() = prefs.getBoolean("camera_armed", false)
+        set(v) = prefs.edit().putBoolean("camera_armed", v).apply()
+
     var wolEnabled: Boolean
         get() = prefs.getBoolean("wol", false)
         set(v) = prefs.edit().putBoolean("wol", v).apply()

@@ -733,7 +733,10 @@ class Dashboard(private val ctx: Context) {
         if (id == "camera") {
             if (action !in setOf("enable", "disable")) return Response.error(400, "IPCam can only be enabled or disabled")
             cfg.cameraEnabled = action == "enable"
-            if (!cfg.cameraEnabled) CameraService.stop(ctx)
+            if (!cfg.cameraEnabled) {
+                cfg.cameraArmed = false
+                CameraService.stop(ctx)
+            }
             return Response.ok()
         }
         if (id == "battery") {
