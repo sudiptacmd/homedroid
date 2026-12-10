@@ -6109,7 +6109,9 @@ function fwAllows(rules, scope, ip, panel) {
 function fwProblems(rules, you, panel) {
   const errors = rules.map(r => parseCidrText(r.cidr) ? '' : 'Enter an address like 203.0.113.7, or a range like 192.168.1.0/24');
   const ip = you ? parseIpAddr(you) : null;
-  return {errors, valid: !errors.some(Boolean), lockout: !errors.some(Boolean) && !fwAllows(rules, 'dashboard', ip, panel)};
+  const valid = !errors.some(Boolean);
+  // Tunnels, Tailscale and a browser on the phone arrive from 127.0.0.1 and follow the rules (only the app's own panel is exempt).
+  return {errors, valid, lockout: valid && !fwAllows(rules, 'dashboard', ip, panel), loopbackBlocked: valid && !fwAllows(rules, 'dashboard', parseIpAddr('127.0.0.1'), false)};
 }
 const fwBody = rules => ({rules: rules.map(r => ({action: r.action, cidr: r.cidr.trim(), scope: r.scope || 'all', note: (r.note || '').trim()}))});
 
@@ -7139,6 +7141,7 @@ function fwSync() {
   $('#fwSave').disabled = !dirty || !p.valid || p.lockout;
   $('#fwRevert').disabled = !dirty;
   $('#fwState').innerHTML = (p.lockout ? notice('bad', `<b>These rules would lock you out.</b> Your address, <span class="mono">${esc(fw.you)}</span>, would be blocked from the dashboard. Add an Allow rule that includes it, or remove the rule that blocks it.`, `<button class="btn sm" data-act="fwAddMe">Allow my address</button>`) : '')
+    + (!p.lockout && p.loopbackBlocked ? notice('warn', `<b>Remote access through Tailscale, Cloudflare Tunnel or a browser on the phone itself is blocked.</b> It arrives from <span class="mono">127.0.0.1</span>, which these rules block. Add <span class="mono">127.0.0.1</span> to the allowed addresses to keep it. The Homedroid app on the phone always gets in.`, `<button class="btn sm" data-act="fwAllowLoopback">Allow 127.0.0.1</button>`) : '')
     + (fw.error ? notice('bad', esc(fw.error)) : '') + (dirty && !fw.error && !p.lockout ? notice('info', 'You have unsaved changes.') : '');
   const t = $('#fwTestIp'); if (t) fwTest(t.value);
 }
@@ -7156,6 +7159,11 @@ INP.fwTest = t => fwTest(t.value);
 Object.assign(ACT, {
   fwAdd(b) { fw.rules.push({action: b.dataset.a || 'allow', cidr: b.dataset.cidr || '', scope: 'all', note: b.dataset.note || ''}); drawFwRules(); fwSync(); if (!b.dataset.cidr) $$('#fwRules [data-input="fwCidr"]').at(-1)?.focus(); },
   fwAddMe() { if (fw.you) { fw.rules.push({action: 'allow', cidr: fw.you, scope: 'dashboard', note: 'My address'}); drawFwRules(); fwSync(); } },
+  async fwAllowLoopback() {
+    if (!fw.rules.some(r => r.action === 'allow' && r.cidr.trim() === '127.0.0.1' && (r.scope || 'all') !== 'web')) fw.rules.push({action: 'allow', cidr: '127.0.0.1', scope: 'dashboard', note: 'Tunnels, Tailscale and this phone'});
+    drawFwRules(); fwSync();
+    const p = fwProblems(fw.rules, fw.you, fw.panel); if (p.valid && !p.lockout) await ACT.fwSave($('#fwSave'));
+  },
   fwDel(b) { fw.rules.splice(+b.dataset.i, 1); drawFwRules(); fwSync(); },
   fwRevert() { fw.loaded = false; fw.rules = []; fw.saved = '[]'; refresh(); },
   async fwSave(b) {
