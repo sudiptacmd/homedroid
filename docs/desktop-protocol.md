@@ -22,7 +22,8 @@ POST /desktop/v1/pair
 → 403 {"error": "That code is wrong or expired"}
 ```
 
-Wrong codes are rate limited (5 per minute per address). The token is stored by the desktop
+Wrong codes are rate limited (5 per minute per address; IPv6 clients count per /64). A code is also
+invalidated after 10 wrong guesses in total, from any addresses; the phone then needs a new one. The token is stored by the desktop
 app in its config file (`~/.config/homedroid-desktop/config.json`, or `%APPDATA%\Homedroid\
 desktop.json`), and on the phone only as a SHA-256 hash. Paired computers are listed and
 can be removed on the phone; a removed computer's requests get 401 and it shows "Pair again".

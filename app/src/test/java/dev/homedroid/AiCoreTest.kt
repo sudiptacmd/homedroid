@@ -9,6 +9,13 @@ class AiCoreTest {
     private val ollama = Provider("pc", "compatible", "PC", AiCore.baseUrl("compatible", "http://192.168.1.10:11434/v1/"), "", listOf("llama3.1:8b"))
     private val providers = listOf(openai, ollama)
 
+    @Test fun localModelCarriesTheLoopbackKeyButCloudModelsDoNot() {
+        val local = AiCore.resolve("local/qwen", providers, "qwen", true, false, "", "hd-secret")
+        assertEquals("hd-secret", local.key)
+        assertEquals("", AiCore.resolve("local/qwen", providers, "qwen", true, false, "").key)
+        assertEquals("", AiCore.resolve("pc/llama3.1:8b", providers, "qwen", true, false, "", "hd-secret").key)
+    }
+
     @Test fun modelIdsPickTheirService() {
         val local = AiCore.resolve("local/qwen", providers, "qwen", localUp = true, hot = false, fallback = "")
         assertTrue(local.local)

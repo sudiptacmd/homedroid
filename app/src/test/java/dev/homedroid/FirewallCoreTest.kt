@@ -67,22 +67,23 @@ class FirewallCoreTest {
         assertFalse(FirewallCore.allows(r, "web", ip("192.168.1.66")))
     }
 
-    @Test fun loopbackIsNeverBlocked() {
+    @Test fun onlyThePanelIsExemptFromTheRules() {
         val r = rules(Triple("deny", "0.0.0.0/0", "all"), Triple("deny", "::/0", "all"), Triple("allow", "10.9.9.9", "all"))
-        assertTrue(FirewallCore.allows(r, "dashboard", ip("127.0.0.1")))
-        assertTrue(FirewallCore.allows(r, "dashboard", ip("127.5.5.5")))
-        assertTrue(FirewallCore.allows(r, "dashboard", ip("::1")))
-        assertTrue(FirewallCore.allows(r, "dashboard", ip("::ffff:127.0.0.1")))
-        assertFalse(FirewallCore.allows(r, "dashboard", ip("10.9.9.9")))
+        for (a in listOf("127.0.0.1", "127.5.5.5", "::1", "::ffff:127.0.0.1")) {
+            assertTrue(a, FirewallCore.allows(r, "dashboard", ip(a), trustedLocal = true))
+            // Tunnels, Tailscale and other apps also connect from loopback; they get no exemption.
+            assertFalse(a, FirewallCore.allows(r, "dashboard", ip(a)))
+        }
+        assertFalse(FirewallCore.allows(r, "dashboard", ip("10.8.8.8"), trustedLocal = true))
+        val open = rules(Triple("allow", "127.0.0.1", "all"))
+        assertTrue(FirewallCore.allows(open, "dashboard", ip("127.0.0.1")))
+        assertFalse(FirewallCore.allows(open, "dashboard", ip("192.168.1.4")))
     }
 
-    @Test fun tunnelClientsAreJudgedByTheirRealAddress() {
-        val cf = mapOf("cf-connecting-ip" to "203.0.113.9")
-        assertEquals("203.0.113.9", FirewallCore.format(FirewallCore.clientIp("127.0.0.1", cf)!!))
-        // A LAN client can't pretend to be someone else.
-        assertEquals("192.168.1.4", FirewallCore.format(FirewallCore.clientIp("192.168.1.4", cf)!!))
-        assertEquals("127.0.0.1", FirewallCore.format(FirewallCore.clientIp("127.0.0.1", mapOf("cf-connecting-ip" to "junk"))!!))
-        assertNull(FirewallCore.clientIp("nonsense", emptyMap()))
+    @Test fun forwardingHeadersDoNotChangeTheAddress() {
+        assertEquals("127.0.0.1", FirewallCore.format(FirewallCore.clientIp("127.0.0.1")!!))
+        assertEquals("192.168.1.4", FirewallCore.format(FirewallCore.clientIp("192.168.1.4")!!))
+        assertNull(FirewallCore.clientIp("nonsense"))
     }
 
     @Test fun invalidRuleSetsAreRejected() {

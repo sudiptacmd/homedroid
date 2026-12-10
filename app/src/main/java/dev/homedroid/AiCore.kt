@@ -166,11 +166,11 @@ object AiCore {
      * uses [fallback] when one is set. Throws IllegalArgumentException for an unknown model and
      * IllegalStateException when nothing can answer.
      */
-    fun resolve(model: String, providers: List<Provider>, localAlias: String?, localUp: Boolean, hot: Boolean, fallback: String): Target {
+    fun resolve(model: String, providers: List<Provider>, localAlias: String?, localUp: Boolean, hot: Boolean, fallback: String, localKey: String = ""): Target {
         fun pick(m: String): Target? {
             if (m.startsWith("local/")) {
                 if (localAlias == null || m != "local/$localAlias") return null
-                return Target("http://127.0.0.1:$LOCAL_PORT/v1/chat/completions", "", localAlias, true, "On this phone", id = m)
+                return Target("http://127.0.0.1:$LOCAL_PORT/v1/chat/completions", localKey, localAlias, true, "On this phone", id = m)
             }
             val p = providers.firstOrNull { m.startsWith(it.id + "/") && m.length > it.id.length + 1 } ?: return null
             return Target("${p.baseUrl}/chat/completions", p.apiKey, m.removePrefix(p.id + "/"), false, p.name, id = m)

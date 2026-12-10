@@ -1673,7 +1673,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div class="two">
         <div class="card pad stack"><div class="row"><b class="grow">Your address</b><span class="mono badge plain" id="fwYou" style="font-size:var(--text-sm)">…</span></div>
           <div class="hint">How rules are checked, in plain words:</div>
-          <ol class="hint" style="margin:0;padding-left:20px;display:grid;gap:6px"><li>This phone itself (and a tunnel running on it) is <b>always let in</b>, so you can’t lock yourself out of the phone.</li>
+          <ol class="hint" style="margin:0;padding-left:20px;display:grid;gap:6px"><li>The Homedroid control panel on this phone is <b>always let in</b>, so you can’t lock yourself out of the phone. Tunnels, Tailscale and other programs on the phone appear as <span class="mono">127.0.0.1</span> and follow the rules below, so Allow that address to let them in.</li>
             <li>If a <b>Deny</b> rule matches a visitor’s address, they are blocked. Deny always wins, so the order of the rules doesn’t matter.</li>
             <li>If there are <b>Allow</b> rules for a part (dashboard or web sites), only addresses matching one of them get in. With no Allow rules, everyone who isn’t denied gets in.</li></ol></div>
         <div class="card pad stack"><b>Try an address</b><input id="fwTestIp" data-input="fwTest" class="mono" placeholder="203.0.113.7" aria-label="Address to test" spellcheck="false" autocomplete="off"><div id="fwTestOut" class="row" style="flex-wrap:wrap"></div>
@@ -4602,7 +4602,7 @@ async function renderCluster() {
   const o = c.outgoing, self = c.self;
   const requests = c.pending.map(p => `<div class="notice info wrap" style="margin-bottom:12px">${icon('cluster')}
       <span><b>${esc(p.name)}</b> (${esc(p.model)}, ${esc(p.address)}) wants to join the cluster. Approve only if its dashboard shows
-        <span class="pair-code">${esc(p.code.slice(0, 3))} ${esc(p.code.slice(3))}</span></span>
+        <span class="pair-code">${esc(fmtPairCode(p.code))}</span></span>
       <button class="btn primary sm" data-act="pairAnswer" data-id="${esc(p.id)}" data-answer="approve">${icon('check')}Approve</button>
       <button class="btn sm" data-act="pairAnswer" data-id="${esc(p.id)}" data-answer="reject">Reject</button></div>`);
   if (o) {
@@ -4611,7 +4611,7 @@ async function renderCluster() {
       expired: `The request to <b>${esc(o.name)}</b> expired. Try again.`, failed: `Pairing with <b>${esc(o.name)}</b> failed: ${esc(o.error || '')}`}[o.state] || '';
     requests.unshift(`<div class="notice ${o.state === 'approved' ? 'info' : o.state === 'waiting' ? 'info' : ''} wrap" style="margin-bottom:12px">
       ${o.state === 'waiting' ? '<span class="spinner"></span>' : icon(o.state === 'approved' ? 'check' : 'alert')}
-      <span>${text}${o.state === 'waiting' ? ` <span class="pair-code">${esc(o.code.slice(0, 3))} ${esc(o.code.slice(3))}</span>` : ''}</span>
+      <span>${text}${o.state === 'waiting' ? ` <span class="pair-code">${esc(fmtPairCode(o.code))}</span>` : ''}</span>
       <button class="btn ${o.state === 'waiting' ? '' : 'ghost'} sm" data-act="pairCancel">${o.state === 'waiting' ? 'Cancel' : 'Dismiss'}</button></div>`);
   }
   setHTML($('#clRequests'), requests.join(''));
@@ -4699,6 +4699,8 @@ function placeApp(kind, id) {
   };
   dlg.returnValue = ''; dlg.showModal();
 }
+/** The cluster pairing code in groups of 3-3-4 (10 digits) so two phones are easy to compare. */
+const fmtPairCode = c => String(c || '').replace(/^(\d{3})(\d{3})(\d+)$/, '$1 $2 $3');
 async function pairWith(address) {
   if ($('#modal').open) $('#modal').close();
   toast('Asking ' + address + '…');
@@ -6152,20 +6154,22 @@ function parseCidrText(raw) {
 }
 const cidrHas = (c, ip) => { if (!ip || ip.bits !== c.bits) return false; const s = BigInt(c.bits - c.prefix); return (ip.n >> s) << s === c.base; };
 const isLoopback = ip => !!ip && (ip.bits === 32 ? ip.n >> 24n === 127n : ip.n === 1n);
-/** Deny wins; a scope with allow rules admits only those addresses; the phone itself (loopback) always gets in. */
-function fwAllows(rules, scope, ip) {
+/** Deny wins; a scope with allow rules admits only those addresses; the phone's own control panel (loopback with `panel`) always gets in. */
+function fwAllows(rules, scope, ip, panel) {
   const scoped = rules.filter(r => !r.scope || r.scope === 'all' || r.scope === scope).map(r => ({...r, c: parseCidrText(r.cidr)})).filter(r => r.c);
   if (!ip) return !scoped.some(r => r.action === 'allow');
-  if (isLoopback(ip)) return true;
+  if (panel && isLoopback(ip)) return true;
   if (scoped.some(r => r.action === 'deny' && cidrHas(r.c, ip))) return false;
   const allows = scoped.filter(r => r.action === 'allow');
   return !allows.length || allows.some(r => cidrHas(r.c, ip));
 }
 /** Per-row errors and whether these rules would block [you] from the dashboard. */
-function fwProblems(rules, you) {
+function fwProblems(rules, you, panel) {
   const errors = rules.map(r => parseCidrText(r.cidr) ? '' : 'Enter an address like 203.0.113.7, or a range like 192.168.1.0/24');
   const ip = you ? parseIpAddr(you) : null;
-  return {errors, valid: !errors.some(Boolean), lockout: !errors.some(Boolean) && !fwAllows(rules, 'dashboard', ip)};
+  const valid = !errors.some(Boolean);
+  // Tunnels, Tailscale and a browser on the phone arrive from 127.0.0.1 and follow the rules (only the app's own panel is exempt).
+  return {errors, valid, lockout: valid && !fwAllows(rules, 'dashboard', ip, panel), loopbackBlocked: valid && !fwAllows(rules, 'dashboard', parseIpAddr('127.0.0.1'), false)};
 }
 const fwBody = rules => ({rules: rules.map(r => ({action: r.action, cidr: r.cidr.trim(), scope: r.scope || 'all', note: (r.note || '').trim()}))});
 
@@ -7173,7 +7177,7 @@ const fwDirty = () => JSON.stringify(fwBody(fw.rules)) !== fw.saved;
 async function renderFirewall() {
   if (fw.loaded && fwDirty()) { fwSync(); return; }
   const d = await api('firewall');
-  fw.rules = (d.rules || []).map(r => ({...r})); fw.you = d.you; fw.saved = JSON.stringify(fwBody(fw.rules)); fw.loaded = true; fw.error = '';
+  fw.rules = (d.rules || []).map(r => ({...r})); fw.you = d.you; fw.panel = !!d.panel; fw.saved = JSON.stringify(fwBody(fw.rules)); fw.loaded = true; fw.error = '';
   $('#fwYou').textContent = d.you || 'unknown';
   drawFwRules(); fwSync();
 }
@@ -7189,19 +7193,20 @@ function drawFwRules() {
     : `<div class="empty">${icon('shield')}<div>No rules: everyone who can reach the phone gets in.<br><span class="hint">Add an <b>Allow</b> rule to let only certain addresses in, or a <b>Deny</b> rule to block some.</span></div></div>`;
 }
 function fwSync() {
-  const p = fwProblems(fw.rules, fw.you);
+  const p = fwProblems(fw.rules, fw.you, fw.panel);
   fw.rules.forEach((r, i) => { const el = $('#fwErr' + i); if (el) { el.textContent = p.errors[i]; el.style.color = p.errors[i] ? 'var(--bad)' : ''; } });
   const dirty = fwDirty();
   $('#fwSave').disabled = !dirty || !p.valid || p.lockout;
   $('#fwRevert').disabled = !dirty;
   $('#fwState').innerHTML = (p.lockout ? notice('bad', `<b>These rules would lock you out.</b> Your address, <span class="mono">${esc(fw.you)}</span>, would be blocked from the dashboard. Add an Allow rule that includes it, or remove the rule that blocks it.`, `<button class="btn sm" data-act="fwAddMe">Allow my address</button>`) : '')
+    + (!p.lockout && p.loopbackBlocked ? notice('warn', `<b>Remote access through Tailscale, Cloudflare Tunnel or a browser on the phone itself is blocked.</b> It arrives from <span class="mono">127.0.0.1</span>, which these rules block. Add <span class="mono">127.0.0.1</span> to the allowed addresses to keep it. The Homedroid app on the phone always gets in.`, `<button class="btn sm" data-act="fwAllowLoopback">Allow 127.0.0.1</button>`) : '')
     + (fw.error ? notice('bad', esc(fw.error)) : '') + (dirty && !fw.error && !p.lockout ? notice('info', 'You have unsaved changes.') : '');
   const t = $('#fwTestIp'); if (t) fwTest(t.value);
 }
 function fwTest(v) {
   const out = $('#fwTestOut'); if (!out) return;
   const ip = parseIpAddr(v);
-  out.innerHTML = !v.trim() ? '' : !ip ? '<span class="hint">That isn’t an address.</span>' : FW_SCOPES.slice(1).map(([s, n]) => { const ok = fwAllows(fw.rules, s, ip); return `<span class="badge ${ok ? 'running' : 'failed'}">${n}: ${ok ? 'allowed' : 'blocked'}</span>`; }).join(' ');
+  out.innerHTML = !v.trim() ? '' : !ip ? '<span class="hint">That isn’t an address.</span>' : FW_SCOPES.slice(1).map(([s, n]) => { const ok = fwAllows(fw.rules, s, ip, false); return `<span class="badge ${ok ? 'running' : 'failed'}">${n}: ${ok ? 'allowed' : 'blocked'}</span>`; }).join(' ');
 }
 const fwRow = el => +el.closest('[data-i]').dataset.i;
 CHG.fwAction = t => { fw.rules[fwRow(t)].action = t.value; t.className = 'act-' + t.value; fw.error = ''; fwSync(); };
@@ -7212,12 +7217,17 @@ INP.fwTest = t => fwTest(t.value);
 Object.assign(ACT, {
   fwAdd(b) { fw.rules.push({action: b.dataset.a || 'allow', cidr: b.dataset.cidr || '', scope: 'all', note: b.dataset.note || ''}); drawFwRules(); fwSync(); if (!b.dataset.cidr) $$('#fwRules [data-input="fwCidr"]').at(-1)?.focus(); },
   fwAddMe() { if (fw.you) { fw.rules.push({action: 'allow', cidr: fw.you, scope: 'dashboard', note: 'My address'}); drawFwRules(); fwSync(); } },
+  async fwAllowLoopback() {
+    if (!fw.rules.some(r => r.action === 'allow' && r.cidr.trim() === '127.0.0.1' && (r.scope || 'all') !== 'web')) fw.rules.push({action: 'allow', cidr: '127.0.0.1', scope: 'dashboard', note: 'Tunnels, Tailscale and this phone'});
+    drawFwRules(); fwSync();
+    const p = fwProblems(fw.rules, fw.you, fw.panel); if (p.valid && !p.lockout) await ACT.fwSave($('#fwSave'));
+  },
   fwDel(b) { fw.rules.splice(+b.dataset.i, 1); drawFwRules(); fwSync(); },
   fwRevert() { fw.loaded = false; fw.rules = []; fw.saved = '[]'; refresh(); },
   async fwSave(b) {
-    const p = fwProblems(fw.rules, fw.you); if (!p.valid || p.lockout) return;
+    const p = fwProblems(fw.rules, fw.you, fw.panel); if (!p.valid || p.lockout) return;
     b.disabled = true;
-    try { const d = await api('firewall', {method: 'POST', body: fwBody(fw.rules)}); fw.rules = (d.rules || []).map(r => ({...r})); fw.you = d.you; fw.saved = JSON.stringify(fwBody(fw.rules)); fw.error = ''; drawFwRules(); toast('Firewall saved'); }
+    try { const d = await api('firewall', {method: 'POST', body: fwBody(fw.rules)}); fw.rules = (d.rules || []).map(r => ({...r})); fw.you = d.you; fw.panel = !!d.panel; fw.saved = JSON.stringify(fwBody(fw.rules)); fw.error = ''; drawFwRules(); toast('Firewall saved'); }
     catch (e) { fw.error = e.message; }
     fwSync();
   },

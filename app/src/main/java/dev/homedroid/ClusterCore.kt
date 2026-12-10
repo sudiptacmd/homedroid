@@ -341,7 +341,7 @@ class Peer(
  * Who is in the cluster, and pairing requests waiting for the user. Pure state, saved through
  * [persist], so the rules can be tested off the phone.
  *
- * Pairing: phone A asks phone B; B shows a 6-digit code made from both certificates and waits
+ * Pairing: phone A asks phone B; B shows a 10-digit code made from both certificates and waits
  * for the user to approve it on B. Each phone's code only matches if nobody sits in between.
  * Once approved, members vouch for each other: a phone the user added anywhere is trusted
  * everywhere.
@@ -473,19 +473,25 @@ class ClusterState(
 
     companion object {
         const val PORT = 8801
-        /** Bumped when phones on different versions could no longer understand each other. */
-        const val PROTOCOL = 1
+        /** Bumped when phones on different versions could no longer understand each other (2: 10-digit pairing code). */
+        const val PROTOCOL = 2
         const val PAIR_TIMEOUT = 3 * 60_000L
         private const val MAX_PENDING = 4
         private const val RATE_LIMIT = 5
         private const val RATE_WINDOW = 10 * 60_000L
 
-        /** The 6-digit code both phones show, from both certificate fingerprints. */
+        /**
+         * The 10-digit code both phones show, from both certificate fingerprints. It is long enough
+         * that an on-path attacker can't grind a certificate whose code collides with the real
+         * pair's within the pairing window (6 digits took about a million tries).
+         */
         fun code(a: String, b: String): String {
             val (x, y) = listOf(a, b).sorted()
-            val h = MessageDigest.getInstance("SHA-256").digest("homedroid-pair-v1|$x|$y".toByteArray())
-            val n = ((h[0].toLong() and 0xff) shl 24) or ((h[1].toLong() and 0xff) shl 16) or ((h[2].toLong() and 0xff) shl 8) or (h[3].toLong() and 0xff)
-            return "%06d".format(n % 1_000_000)
+            val h = MessageDigest.getInstance("SHA-256").digest("homedroid-pair-v2|$x|$y".toByteArray())
+            val n = java.math.BigInteger(1, h.copyOfRange(0, 8)).mod(java.math.BigInteger.valueOf(CODE_MODULUS))
+            return "%010d".format(n.toLong())
         }
+
+        private const val CODE_MODULUS = 10_000_000_000L
     }
 }

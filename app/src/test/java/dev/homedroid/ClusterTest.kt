@@ -22,10 +22,10 @@ class ClusterTest {
         assertNotEquals(a.fingerprint, identity("other").fingerprint)
     }
 
-    @Test fun pairingCodeIsSymmetricAndSixDigits() {
+    @Test fun pairingCodeIsSymmetricAndTenDigits() {
         val a = "a".repeat(64); val b = "b".repeat(64); val c = "c".repeat(64)
         assertEquals(ClusterState.code(a, b), ClusterState.code(b, a))
-        assertTrue(Regex("[0-9]{6}").matches(ClusterState.code(a, b)))
+        assertTrue(Regex("[0-9]{10}").matches(ClusterState.code(a, b)))
         assertNotEquals(ClusterState.code(a, b), ClusterState.code(a, c))
     }
 

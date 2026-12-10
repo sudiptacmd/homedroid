@@ -239,7 +239,7 @@ function fwAllowsServer(rules, scope, ip) {
 }
 function firewallRoute(x, s, method, b, res, send) {
   const you = '192.168.1.23';
-  if (method === 'GET') return send(res, {rules: x.firewall, you});
+  if (method === 'GET') return send(res, {rules: x.firewall, you, panel: false});
   if (method !== 'POST') return false;
   const rules = b.rules || [];
   if (rules.length > 200) fail(400, "That's more than 200 rules");
@@ -252,7 +252,7 @@ function firewallRoute(x, s, method, b, res, send) {
   });
   if (!fwAllowsServer(out, 'dashboard', you)) fail(409, `These rules would block your own address (${you}) from the dashboard`);
   if (out.some(r => r.cidr === '10.66.66.0/24' && r.action === 'deny' && r.scope !== 'dashboard')) fail(409, 'Caddy rejected the web rules: simulated Caddy error');
-  x.firewall = out; return send(res, {rules: out, you});
+  x.firewall = out; return send(res, {rules: out, you, panel: false});
 }
 
 function domainsRoute(x, s, method, b, url, res, send, F2) {

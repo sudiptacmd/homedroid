@@ -28,6 +28,13 @@ class AiConfig(ctx: Context) {
         get() = prefs.getString("key", null) ?: newKey().also { key = it }
         set(v) { prefs.edit().putString("key", v).commit() }
 
+    /**
+     * The key llama-server's loopback port requires (LLAMA_API_KEY) and our own proxy sends, so a
+     * program on the phone or a tailnet peer can't use the model by connecting to 127.0.0.1:8091.
+     */
+    val localKey: String
+        get() = prefs.getString("local_key", null) ?: newKey().also { prefs.edit().putString("local_key", it).commit() }
+
     var providers: List<Provider>
         get() = try {
             JSONArray(prefs.getString("providers", "[]")).let { a -> (0 until a.length()).map { Provider.from(a.getJSONObject(it)) } }
@@ -127,7 +134,7 @@ class Ai(context: Context) {
     private fun hot() = Build.VERSION.SDK_INT >= 29 &&
         ctx.getSystemService(PowerManager::class.java).currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
 
-    fun target(model: String) = AiCore.resolve(model, cfg.providers, localAlias, localUp(), hot(), cfg.fallback)
+    fun target(model: String) = AiCore.resolve(model, cfg.providers, localAlias, localUp(), hot(), cfg.fallback, cfg.localKey)
 
     /** Every model a chat can use, local first. */
     fun models(): JSONArray = JSONArray().apply {
@@ -545,7 +552,8 @@ class Ai(context: Context) {
                 // The model's own chat template, which the MCP agent's tool calls need.
                 "--jinja",
             ) + llama.deviceArgs()
-            return Spec(SERVICE, llama.command("llama-server", args), workdir = llama.dir)
+            // The key goes through the environment so it doesn't show up in the process list.
+            return Spec(SERVICE, llama.command("llama-server", args), mapOf("LLAMA_API_KEY" to c.localKey), llama.dir)
         }
     }
 }

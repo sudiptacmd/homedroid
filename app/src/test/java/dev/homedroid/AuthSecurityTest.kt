@@ -20,6 +20,14 @@ class AuthSecurityTest {
         assertTrue(auth.password("peer") { true }.accepted)
     }
 
+    @Test fun tunnelVisitorsAreBucketedSeparatelyUntilTheAccountCap() {
+        val auth = AuthSecurity()
+        repeat(5) { auth.password("cf:203.0.113.9") { false } }
+        assertTrue(auth.password("cf:203.0.113.9") { true }.retrySeconds > 0)
+        assertTrue("another visitor is not locked out", auth.password("cf:203.0.113.10") { true }.accepted)
+        assertTrue("the panel is not locked out", auth.password("panel") { true }.accepted)
+    }
+
     @Test fun rotatingAddressesCannotBypassAccountBudget() {
         val auth = AuthSecurity()
         repeat(49) { assertEquals(0L, auth.password("peer$it") { false }.retrySeconds) }
