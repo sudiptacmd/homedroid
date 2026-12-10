@@ -4,7 +4,7 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Thanks for helping! Logs from real phones are the most useful thing you can send.
+      value: Thanks for helping! Logs from real phones are the most useful thing you can send. Please attach the Diagnostics report (dashboard → Settings → Diagnostics → Download). Passwords, keys and tokens are removed from it, but read it before you share it.
   - type: input
     id: phone
     attributes:
@@ -37,5 +37,5 @@ body:
     id: logs
     attributes:
       label: Logs
-      description: Dashboard → Overview → the service's log, or `files/logs/` over SFTP. Remove anything private.
+      description: Paste or attach the Diagnostics report (dashboard → Settings → Diagnostics → Copy report or Download). If you can't open the dashboard, use the service's log or `files/logs/` over SFTP and remove anything private.
       render: text

@@ -243,6 +243,7 @@ class Dashboard(private val ctx: Context) {
             r.method == "GET" && seg == listOf("overview") -> Response.json(
                 JSONObject().put("status", status()).put("modules", modules()).put("deploys", deploysJson()).put("services", servicesJson())
             )
+            r.method == "GET" && seg == listOf("diagnostics") -> diagnostics()
             r.method == "GET" && seg == listOf("settings") -> Response.json(settings())
             r.method == "POST" && seg == listOf("settings") -> saveSettings(r)
             r.method == "GET" && seg == listOf("modules") -> {
@@ -475,6 +476,49 @@ class Dashboard(private val ctx: Context) {
         .put("running", Jobs.running)
         .put("error", Jobs.error ?: JSONObject.NULL)
         .put("log", jsonArray(Jobs.log.tail(200)))
+
+    /**
+     * A redacted plain-text report for bug reports. Reads only what the status endpoints already
+     * hold in memory or cache (no network, no proot); formatting and redaction are in [DiagnosticsCore].
+     * Other phones in the cluster get theirs through /api/nodes/<id>/diagnostics.
+     */
+    private fun diagnostics(): Response {
+        val d = Device(ctx)
+        val now = java.util.Date()
+        fun stamp(pattern: String) = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(now)
+        val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        val code = if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+        val report = DiagnosticsCore.Report(
+            generatedAt = stamp("yyyy-MM-dd'T'HH:mm:ss'Z'"),
+            appVersion = info.versionName.orEmpty(),
+            versionCode = code,
+            androidRelease = d.android,
+            sdk = android.os.Build.VERSION.SDK_INT,
+            deviceModel = d.model,
+            abi = android.os.Build.SUPPORTED_ABIS.joinToString(", "),
+            serverRunning = ServerService.running,
+            uptimeS = d.uptimeS,
+            ramFreeMb = d.ramFreeMb, ramTotalMb = d.ramTotalMb,
+            storageFreeMb = d.storageFreeMb, storageTotalMb = d.storageTotalMb,
+            batteryPercent = d.batteryPercent, charging = d.charging, batteryTempC = d.batteryTempC.toDouble(),
+            services = ServerService.supervisor?.daemons.orEmpty().map {
+                DiagnosticsCore.Service(it.spec.name, it.state.name.lowercase(), it.restarts, it.log.tail(DiagnosticsCore.MAX_SERVICE_LINES + 1))
+            },
+            job = DiagnosticsCore.Job(Jobs.title, Jobs.running, Jobs.error, Jobs.log.tail(DiagnosticsCore.MAX_JOB_LINES + 1)),
+            modules = apps.catalog.filter(apps::isInstalled).map { a ->
+                DiagnosticsCore.Module(a.id, appState(JSONObject(), a).getString("state"), AppUpdates.statusFor(ctx, apps, alpine, a)?.status)
+            },
+            solverLog = solver.log.tail(DiagnosticsCore.MAX_SERVICE_LINES + 1),
+        )
+        return Response(
+            200, DiagnosticsCore.format(report).toByteArray(Charsets.UTF_8), "text/plain; charset=utf-8",
+            mapOf(
+                "Content-Disposition" to "attachment; filename=\"${DiagnosticsCore.fileName(stamp("yyyyMMdd-HHmmss"))}\"",
+                "Cache-Control" to "no-store",
+            ),
+        )
+    }
 
     private fun logs(name: String): Response {
         if (name == "solver") return Response.json(JSONObject().put("name", name).put("lines", jsonArray(solver.log.tail(200))))

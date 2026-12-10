@@ -261,7 +261,7 @@ interface with a PIN or biometrics.
 screens are also available in Brazilian Portuguese, Arabic and Traditional Chinese (Taiwan).
 Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
 the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
-Battery guard page follow the browser language in English, Brazilian Portuguese and Arabic. Most of
+Battery guard page and the Settings Diagnostics card follow the browser language in English, Brazilian Portuguese and Arabic. Most of
 the dashboard, app library, widget content and in-app help remain in English. The website has
 English and Brazilian Portuguese routes; the [Traditional Chinese README](README.zh-TW.md) covers
 the shipped phone-app translation and its current limits.
@@ -739,7 +739,7 @@ The marketing site is static HTML/CSS/JS in [`site/`](site/), published by
 ## Contributing and feedback
 
 The most useful contribution is trying it on a phone and reporting what happened. Include the
-model, Android version and service log. [`tools/bench.py`](tools/bench.py) measures your device;
+model, Android version and the Diagnostics report (dashboard → Settings → Diagnostics; passwords, keys and tokens are removed, but read it before you share it). [`tools/bench.py`](tools/bench.py) measures your device;
 emulator throughput is not evidence of real Wi-Fi performance.
 
 - 🐛 [Report a bug](https://github.com/sudiptacmd/homedroid/issues/new?template=bug_report.yml).
