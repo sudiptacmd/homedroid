@@ -508,7 +508,7 @@ class Domains(
     private fun loadIntoCaddy(caddyfileChanged: Boolean): String? {
         val caddy = ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == "caddy" }
         val running = caddy != null && caddy.state == Supervisor.State.RUNNING
-        if (running && caddy(listOf("reload", "--config", paths.caddyfile.path, "--adapter", "caddyfile")) == null) return null
+        if (running && caddy(listOf("reload", "--config", paths.caddyfile.path, "--adapter", "caddyfile", "--address", CaddyConfigCore.cliAddress(paths.caddyAdminSocket.path))) == null) return null
         val error = caddy(listOf("adapt", "--config", paths.caddyfile.path, "--adapter", "caddyfile"))
         if (error == null && running) caddy!!.restart()
         Jobs.line(if (error == null) "Domains: Caddy config updated${if (caddyfileChanged) " (Caddyfile now imports Caddyfile.d)" else ""}" else "Domains: Caddy rejected the config: $error")
@@ -519,7 +519,7 @@ class Domains(
     private fun caddy(args: List<String>): String? = try {
         val pb = ProcessBuilder(listOf(paths.exe("caddy")) + args).directory(paths.home).redirectErrorStream(true)
         pb.environment().putAll(paths.env())
-        pb.environment().putAll(CaddyConfigCore.ENV)
+        pb.environment().putAll(CaddyConfigCore.env(paths.caddyAdminSocket.path))
         val p = pb.start()
         val out = StringBuilder()
         val reader = Thread { p.inputStream.bufferedReader().forEachLine { if (out.length < 8192) out.append(it).append('\n') } }.apply { isDaemon = true; start() }
