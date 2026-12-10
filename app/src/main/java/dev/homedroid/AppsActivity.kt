@@ -72,6 +72,7 @@ class AppsActivity : MobileActivity() {
         val progress: LinearProgress,
         val storageRow: View?,
         val storage: TextView?,
+        val setupRow: View,
         val install: UiButton,
         val open: UiButton,
         val setupLogin: UiButton,
@@ -209,6 +210,18 @@ class AppsActivity : MobileActivity() {
             box.addView(r, design.lp(top = Space.XS))
         }
 
+        val setupRow = design.column().apply { visibility = View.GONE }
+        setupRow.addView(design.text(getString(R.string.apps_setup_notice, app.name), TypeStyle.BodySmall).apply {
+            setPadding(design.dp(Space.MD), design.dp(Space.SM + 2), design.dp(Space.MD), design.dp(Space.SM + 2))
+            background = design.shape(design.containerOf(Tone.Warning), Shape.MD)
+            setTextColor(design.onContainerOf(Tone.Warning))
+        })
+        setupRow.addView(design.button(getString(R.string.apps_setup_notice_dismiss), ButtonKind.Text, compact = true) {
+            SetupNoticeCore.dismiss(apps.dataDir(app))
+            refresh()
+        }, design.lp(-2, -2))
+        box.addView(setupRow, design.lp(top = Space.SM))
+
         val actions = design.row()
         val install = design.button("Install", ButtonKind.Filled, compact = true) {
             design.haptic(box, Haptic.Confirm)
@@ -229,7 +242,7 @@ class AppsActivity : MobileActivity() {
             actions.addView(b, design.lp(0, -2, 1f, start = Space.XXS, end = Space.XXS))
         }
         box.addView(actions, design.lp(top = Space.SM))
-        cards += Card(app, box, pill, notice, progress, storageRow, storage, install, open, setupLogin, turnOn, update, manage)
+        cards += Card(app, box, pill, notice, progress, storageRow, storage, setupRow, install, open, setupLogin, turnOn, update, manage)
         return box
     }
 
@@ -292,6 +305,7 @@ class AppsActivity : MobileActivity() {
                     c.notice.setTextColor(design.onContainerOf(tone))
                 }
             }
+            c.setupRow.setVisibleIfChanged(SetupNoticeCore.visible(app.setupNotice, installed, apps.dataDir(app)))
             c.storageRow?.setVisibleIfChanged(installed)
             c.storage?.setTextIfChanged("${storageLabel(app)}: " + (cfg.storageDir(app) ?: "inside the app"))
 

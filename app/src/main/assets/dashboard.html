@@ -2582,6 +2582,17 @@ const moduleConnectionCopy = {
   'pt-BR': {mosquitto: 'Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.', mosquittoNote: 'O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.', connection: 'Dados de conexão', host: 'Servidor', port: 'Porta', user: 'Usuário', password: 'Senha padrão', failed: 'Os dados de conexão não estão disponíveis', close: 'Fechar'},
   ar: {mosquitto: 'وسيط MQTT لأنظمة Home Assistant وZigbee2MQTT وأجهزة المنزل الذكي الأخرى.', mosquittoNote: 'يزداد استخدام الذاكرة مع عدد الأجهزة المتصلة والرسائل في قائمة الانتظار.', connection: 'بيانات الاتصال', host: 'الخادم', port: 'المنفذ', user: 'اسم المستخدم', password: 'كلمة المرور الافتراضية', failed: 'بيانات الاتصال غير متاحة', close: 'إغلاق'},
 };
+// Apps whose first-run wizard makes the first visitor the administrator (setupNotice in apps.json).
+const setupNoticeCopy = {
+  en: {text: 'Finish setup now: the first person to open %1 becomes its administrator. Open it and create your account before anyone else on your network does.', dismiss: 'Got it'},
+  'pt-BR': {text: 'Conclua a configuração agora: a primeira pessoa que abrir o %1 se torna o administrador. Abra-o e crie sua conta antes que outra pessoa da sua rede o faça.', dismiss: 'Entendi'},
+  ar: {text: 'أكمل الإعداد الآن: أول شخص يفتح %1 يصبح المسؤول عنه. افتحه وأنشئ حسابك قبل أن يفعل ذلك أي شخص آخر على شبكتك.', dismiss: 'فهمت'},
+};
+function setupNoticeHtml(x, locale) {
+  if (!x.setupNotice) return '';
+  const c = setupNoticeCopy[locale] || setupNoticeCopy.en, l = setupNoticeCopy[locale] ? locale : 'en';
+  return `<div class="notice wrap" role="status" lang="${l}"${l === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc(c.text.replace('%1', x.name))}</span><button class="btn sm" data-act="dismissSetupNotice" data-id="${esc(x.id)}">${esc(c.dismiss)}</button></div>`;
+}
 function moduleConnectionLocale() {
   const language = typeof navigator !== 'undefined' ? navigator.language : '';
   return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : 'en';
@@ -3377,6 +3388,7 @@ function modCard(x) {
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
     ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : localized ? {text: localized.note, locale} : null)}
     ${notice ? `<div class="notice"${notice.locale ? ` lang="${notice.locale}"` : ''}>${icon('alert')}<span>${esc(notice.text)}</span></div>` : ''}
+    ${setupNoticeHtml(x, locale)}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
@@ -3796,7 +3808,7 @@ const GUIDES = {
       <p>Your vault is now at <span class="mono">https://${esc(tsDns() || 'homedroid.<tailnet>.ts.net')}:8000</span> for devices on your tailnet.</p>
       <p class="hint">Homedroid saves that route and re-applies it after every restart, update and settings change, so there is nothing to re-run. Tailnet keeps the app private to your tailnet; Public publishes it on port <span class="mono">8443</span> or <span class="mono">10000</span>. Cloudflare Tunnel (Option A) stays the way to reach the vault at your own domain.</p>`},
     {title: 'Create your account and lock down signups', html: () => `
-      <ol><li>Open your private (or Access-protected) <span class="mono">https://...</span> Vaultwarden URL and click <b>Create account</b> with a strong master password.</li>
+      <ol><li>New installs have open sign-up turned off, so nobody who finds the address can register. To create your own account, do steps 2 and 3 first, then in <span class="mono">/admin</span> open <b>Users</b>, invite your own email address (no mail server needed), and click <b>Create account</b> on your private (or Access-protected) <span class="mono">https://...</span> Vaultwarden URL with that address and a strong master password. Installs from before this change keep their sign-up setting: uncheck <b>Allow new signups</b> there once your accounts exist.</li>
       <li>Connect over <b>SSH</b> (<span class="mono">ssh -p ${sshPort()} ${esc(lanIp())}</span>, then <span class="mono">alpine</span>), <b>ADB</b>, or an <b>HTTPS dashboard</b> — avoid the default <span class="mono">http://</span> web terminal, because <span class="mono">ws://</span> sends terminal output over the LAN unencrypted — and read your initial admin token:<pre class="mono">cat /var/lib/vaultwarden/.admin-token</pre></li>
       <li>Open <span class="mono">&lt;your-https-url&gt;/admin</span> and sign in with that token.</li>
       <li>Under <b>General settings</b>, set <b>Domain URL</b> to your real <span class="mono">https://...</span> address, uncheck <b>Allow new signups</b>, verify <b>Users</b> contains only your accounts, and save before opening any public hostname.</li></ol>`},
@@ -5046,6 +5058,7 @@ const ACT = {
   toggleJob(b) { const el = b.closest('#jobBox, #depJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
   install(b) { const x = findMod(b.dataset.id); run(api(`modules/${x.id}/install`, {method: 'POST'}), `Installing ${x.name}`); },
   modConnection: b => showModuleConnection(b.dataset.id),
+  dismissSetupNotice: b => run(api(`modules/${encodeURIComponent(b.dataset.id)}/dismiss-setup-notice`, {method: 'POST'}), ''),
   async updateMod(b) {
     const x = findMod(b.dataset.id); b.disabled = true;
     try { await run(api(`modules/${x.id}/update`, {method: 'POST'}), `Updating ${x.name}`); }

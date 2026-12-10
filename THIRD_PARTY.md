@@ -9,6 +9,7 @@ are the patch files in `native/patches/`.
 | Caddy | v2.11.4 | Apache-2.0 | https://github.com/caddyserver/caddy |
 | cloudflared | 2026.9.3 | Apache-2.0 | https://github.com/cloudflare/cloudflared |
 | Tailscale (tailscaled and CLI) | v1.102.5 | BSD-3-Clause | https://github.com/tailscale/tailscale |
+| llama.cpp (server and llama-bench, built by `native/build-llama.sh`; downloaded when local AI is turned on, not in the APK) | v0.5.0 (see `native/build-llama.sh`) | MIT | https://github.com/ggml-org/llama.cpp |
 | PRoot (Termux fork) | 5.1.107.95 | GPL-2.0-or-later | https://github.com/termux/proot |
 | talloc | 2.4.3 | LGPL-3.0-or-later | https://talloc.samba.org |
 | FFmpeg | 9.0.2 (LGPL build, no GPL components enabled) | LGPL-2.1-or-later | https://ffmpeg.org |
@@ -59,6 +60,9 @@ user installs the corresponding app, and remain under their own licenses:
 - Alpine Linux and its packages (Jellyfin, qBittorrent, Valkey, Python, …): https://alpinelinux.org
 - Home Assistant and its Python dependencies: https://www.home-assistant.io
 - Immich server and database container images: https://immich.app
-- n8n container image (Sustainable Use License / enterprise terms): https://n8n.io
+- n8n container image: https://n8n.io. **n8n is not open source**: it is under n8n's Sustainable
+  Use License (and enterprise terms for some features), which limits commercial use and
+  redistribution. Homedroid does not bundle or redistribute it; the image is pulled from its
+  registry when you install the module, and you accept n8n's license terms by using it.
 - Romm and MariaDB container images (AGPL-3.0 and GPL-2.0): https://romm.app and https://mariadb.org
 - Fireshare container image (GPL-3.0): https://github.com/fireshare-app/fireshare

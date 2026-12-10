@@ -75,6 +75,8 @@ class AppDef(
     val authSetup: AuthSetupSpec? = null,
     /** Connection credentials for services without their own web UI. */
     val connection: ModuleConnection? = null,
+    /** The first-run wizard makes the first visitor the admin: show a dismissible "finish setup" notice. */
+    val setupNotice: Boolean = false,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -168,6 +170,7 @@ class Apps(ctx: Context, private val paths: Paths) {
                     update = updateSpec(o.optJSONObject("update"), images),
                     openable = o.optBoolean("openable", true),
                     authSetup = authSetupSpec(o.optJSONObject("authSetup")),
+                    setupNotice = o.optBoolean("setupNotice", false),
                     connection = o.optJSONObject("connection")?.let { connection ->
                         ModuleConnection(connection.getString("username"), connection.getString("passwordFile"))
                     },
