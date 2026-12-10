@@ -331,9 +331,12 @@ cargo test
 
 最有幫助的貢獻是在手機上實際測試並回報結果。請附上手機型號、Android 版本和服務記錄。 [`tools/bench.py`](tools/bench.py) 可測量裝置效能；模擬器速度不能代表實際 Wi-Fi 效能。
 
+- 💬 [提問](https://github.com/sudiptacmd/homedroid/discussions/categories/q-a)或在 [GitHub Discussions](https://github.com/sudiptacmd/homedroid/discussions) 交流
 - 🐛 [回報錯誤](https://github.com/sudiptacmd/homedroid/issues/new?template=bug_report.yml)
-- 📱 [分享手機資訊](https://github.com/sudiptacmd/homedroid/issues/new?template=phone_report.yml)
-- 💡 [建議應用程式或功能](https://github.com/sudiptacmd/homedroid/issues/new?template=feature_request.yml)
+- 📱 [分享手機資訊](https://github.com/sudiptacmd/homedroid/discussions/categories/phones-benchmarks)
+- 📦 [請求新增模組](https://github.com/sudiptacmd/homedroid/discussions/categories/module-requests)，或為現有請求投票
+- 💡 [建議功能](https://github.com/sudiptacmd/homedroid/issues/new?template=feature_request.yml)
+- 🌍 [協助翻譯](https://github.com/sudiptacmd/homedroid/discussions/categories/translations)
 - 🛠️ 將應用程式加入 [`apps.json`](app/src/main/assets/apps.json)、修正錯誤或改善文件。請先閱讀 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 致謝與授權

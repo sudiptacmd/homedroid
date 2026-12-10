@@ -3,6 +3,16 @@
 Thanks for helping. Bug reports from real phones are especially valuable; include the phone
 model, Android version, and the service's log (dashboard → Logs, or `files/logs/` over SFTP).
 
+## Where to post
+
+- **Issues** are for bugs and for changes to Homedroid itself.
+- **[Discussions](https://github.com/sudiptacmd/homedroid/discussions)** are for everything else:
+  - [Q&A](https://github.com/sudiptacmd/homedroid/discussions/categories/q-a) for setup help;
+  - [Module requests](https://github.com/sudiptacmd/homedroid/discussions/categories/module-requests) for new apps; upvote an existing request instead of opening a new one;
+  - [Phones & benchmarks](https://github.com/sudiptacmd/homedroid/discussions/categories/phones-benchmarks) for reports from your phone;
+  - [Translations](https://github.com/sudiptacmd/homedroid/discussions/categories/translations) to coordinate a language before you open a pull request (see [`docs/i18n.md`](docs/i18n.md)).
+- Pull requests that add a module should link the request they implement.
+
 ## Development setup
 
 1. Install JDK 21+, Go, the Android SDK and NDK; set `ANDROID_NDK_HOME`.

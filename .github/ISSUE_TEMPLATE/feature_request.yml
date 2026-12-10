@@ -1,5 +1,5 @@
-name: Idea or app request
-description: Suggest a feature, or an app you'd like to self-host on a phone
+name: Feature request
+description: Suggest a change to Homedroid itself. Request new apps in Discussions → Module requests
 labels: [enhancement]
 body:
   - type: textarea
@@ -12,8 +12,3 @@ body:
     id: why
     attributes:
       label: Why would it help you?
-  - type: input
-    id: app
-    attributes:
-      label: App link (for app requests)
-      placeholder: https://github.com/…

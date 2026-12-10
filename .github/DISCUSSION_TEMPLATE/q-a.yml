@@ -1,0 +1,35 @@
+title: "[Q&A] "
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask how to set something up or why it isn't working. If you've found a bug, open an
+        [issue](https://github.com/sudiptacmd/homedroid/issues/new?template=bug_report.yml) instead.
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Galaxy S10, Android 12
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Homedroid version
+      placeholder: 1.2.1
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you trying to do, what did you try, and what happened? Name the module if it's about one.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: The module's logs, or dashboard → Settings → Diagnostics. It removes passwords, keys, tokens, public IP addresses, emails and device IDs, but read it before you share it.
+      render: text
