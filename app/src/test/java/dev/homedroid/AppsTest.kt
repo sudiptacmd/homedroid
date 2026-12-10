@@ -77,8 +77,10 @@ class AppsTest {
         assertTrue(valkeyScript.contains("mkdir -p /var/lib/valkey"))
         assertTrue(valkeyScript.contains("valkey-server --check-system"))
         assertTrue(valkeyScript.contains("grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'"))
-        assertTrue(valkeyScript.contains("exec valkey-server --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG"))
-        assertTrue(valkeyScript.contains("exec valkey-server --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"))
+        assertTrue(valkeyScript.contains("requirepass %s"))
+        assertEquals("{{secret}}", valkey.env["VALKEY_PASSWORD"])
+        assertTrue(valkeyScript.contains("exec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG"))
+        assertTrue(valkeyScript.contains("exec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"))
 
         val abs = byId.getValue("audiobookshelf")
         assertEquals("oci", abs.update.kind)

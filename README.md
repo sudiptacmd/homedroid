@@ -479,6 +479,15 @@ shows an "unsupported installation method" repair notice for Core; it does not s
 running, and the module's **Update** button keeps it current. IPCam offers live view, captures and motion-triggered clips.
 Camera/microphone access must be enabled from the phone, including again after a reboot.
 
+**Finish first-visit setup right away.** Jellyfin, Immich, Home Assistant, Romm and Seerr let
+whoever opens them first create the administrator account. Their module cards show a notice until
+you dismiss it: install, open the app and create your account before anyone else on your network
+can. Immich and Romm keep their job queues (Valkey) behind a generated password, and Immich's
+database requires that password on loopback too, because other apps on the phone and tailnet
+traffic reach `127.0.0.1`. **Vaultwarden** starts with open sign-up off: create your first
+account by inviting your own email in `/admin` (see the [guide](docs/guides/vaultwarden.md)).
+AdGuard Home's new configs rate-limit each client address to 100 queries per second.
+
 Install **Eclipse Mosquitto** from Modules for smart home messaging. Open **Connection details**
 on its card or **Manage** in the phone app to get the username and generated password. In Home
 Assistant's MQTT integration or another MQTT client, use the phone's LAN or Tailscale address and

@@ -484,6 +484,8 @@
     <string name="module_audiobookshelf_notice_local_setup">First-run setup required — port 13378 stays closed until you set up the admin login in Homedroid.</string>
     <string name="module_audiobookshelf_notice_lan_ready">Admin account created; Audiobookshelf is now reachable on your network.</string>
     <string name="apps_setup_login">Set up login</string>
+    <string name="apps_setup_notice">Finish setup now: the first person to open %1$s becomes its administrator. Open it and create your account before anyone else on your network does.</string>
+    <string name="apps_setup_notice_dismiss">Got it</string>
     <string name="apps_setup_login_title">Set up %1$s login</string>
     <string name="apps_setup_login_hint">Port %2$d stays closed until you create the administrator account for %1$s.</string>
     <string name="apps_setup_login_username">Username</string>

@@ -491,6 +491,8 @@
     <string name="module_audiobookshelf_notice_local_setup">الإعداد الأولي مطلوب — يبقى المنفذ 13378 مغلقًا حتى تُعدّ تسجيل دخول المسؤول في Homedroid.</string>
     <string name="module_audiobookshelf_notice_lan_ready">تم إنشاء حساب المسؤول؛ أصبح Audiobookshelf متاحًا الآن على شبكتك.</string>
     <string name="apps_setup_login">إعداد تسجيل الدخول</string>
+    <string name="apps_setup_notice">أكمل الإعداد الآن: أول شخص يفتح %1$s يصبح المسؤول عنه. افتحه وأنشئ حسابك قبل أن يفعل ذلك أي شخص آخر على شبكتك.</string>
+    <string name="apps_setup_notice_dismiss">فهمت</string>
     <string name="apps_setup_login_title">إعداد تسجيل دخول %1$s</string>
     <string name="apps_setup_login_hint">يبقى المنفذ %2$d مغلقًا حتى تُنشئ حساب المسؤول لـ %1$s.</string>
     <string name="apps_setup_login_username">اسم المستخدم</string>

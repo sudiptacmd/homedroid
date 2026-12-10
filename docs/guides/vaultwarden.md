@@ -32,9 +32,9 @@ and even `http://localhost:8000` — is rejected by the Web Vault with
 Cloudflare Tunnel gives your phone a valid public `https://` address with no router port
 forwarding, even behind CGNAT or on mobile data, and stays active across Homedroid restarts:
 
-1. **Bootstrap or gate signups before opening a public route:** signups are allowed on a fresh
-   install, and disabling signups later does not delete accounts already created. Before
-   exposing your public hostname, either:
+1. **Bootstrap or gate signups before opening a public route:** fresh installs have open
+   signups off, but installs from before that change still allow them, and disabling signups
+   does not delete accounts already created. Before exposing your public hostname, either:
    - Create your accounts privately first (using **Option 2** or an SSH-tunneled **Option 3**
      session) and uncheck **Allow new signups** in `/admin`, **or**
    - Attach a **Cloudflare Access** policy restricting `vault.example.com` to yourself until
@@ -102,21 +102,29 @@ proxy over SSH or ADB so traffic never traverses your LAN unauthenticated:
 
 ## First-run setup and locking down signups
 
-1. Open your private (Tailscale / tunneled loopback) or Cloudflare-Access-gated `https://...`
-   Vaultwarden URL and select **Create account**.
-2. Choose a strong master password you will not forget. Neither Vaultwarden nor Homedroid
-   can recover your encrypted vault if the master password is lost.
-3. Read your initial **Admin (`/admin`) token** over a protected session — **SSH** (`ssh -p 8022 <phone-ip>` then `alpine`), **ADB / on-device shell**, or an **HTTPS dashboard**. Do **not** run `cat` inside the default `http://` dashboard web terminal, because its `ws://` WebSocket sends terminal output over the LAN in plaintext:
+New installs start with open sign-up **off** (`SIGNUPS_ALLOWED=false` and
+`INVITATIONS_ALLOWED=true` in `/var/lib/vaultwarden/.env`, written once, on first install), so
+nobody who finds the address before you can register. Installs from before this change keep
+their existing settings. You create the first account by inviting your own email address from
+the admin panel; no mail server is needed, because the invited address can then register
+normally.
+
+1. Read your initial **Admin (`/admin`) token** over a protected session — **SSH** (`ssh -p 8022 <phone-ip>` then `alpine`), **ADB / on-device shell**, or an **HTTPS dashboard**. Do **not** run `cat` inside the default `http://` dashboard web terminal, because its `ws://` WebSocket sends terminal output over the LAN in plaintext:
 
    ```sh
    cat /var/lib/vaultwarden/.admin-token
    ```
 
-4. Open `<your-https-url>/admin` and sign in using that token.
-5. Under **General settings**:
-   - Set **Domain URL** to your real `https://...` address (for example `https://vault.example.com`).
-   - Check **Users** to make sure only your intended accounts exist, uncheck **Allow new
-     signups**, and click **Save** before opening a public Cloudflare route.
+2. Open `<your-https-url>/admin` (your private Tailscale / tunneled loopback or
+   Cloudflare-Access-gated `https://...` URL) and sign in using that token.
+3. Under **General settings**, set **Domain URL** to your real `https://...` address (for
+   example `https://vault.example.com`) and click **Save**.
+4. Under **Users**, invite your own email address, then open the vault URL, select **Create
+   account**, and register with that address and a strong master password. Neither Vaultwarden
+   nor Homedroid can recover your encrypted vault if the master password is lost.
+5. On an install from before this change, also uncheck **Allow new signups** under **General
+   settings** (and check **Users** lists only your accounts) before opening a public
+   Cloudflare route.
 6. Once you have saved your admin token elsewhere (for example inside your new Bitwarden
    vault), delete the plaintext file inside Alpine:
 

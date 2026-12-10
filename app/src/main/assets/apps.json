@@ -4,6 +4,7 @@
     "name": "Jellyfin",
     "description": "Stream your movies, shows and music to any device. Uses the phone's hardware video encoder.",
     "port": 8096,
+    "setupNotice": true,
     "size": "≈ 420 MB",
     "install": "apk add --no-cache jellyfin jellyfin-web fontconfig font-dejavu harfbuzz\n# SkiaSharp.HarfBuzz looks for this filename. Keep the native library if Alpine ships one.\nhb=/usr/lib/jellyfin/libHarfBuzzSharp.so\n[ -e \"$hb\" ] || ln -sfn /usr/lib/libharfbuzz.so.0 \"$hb\"\nfc-cache -f\n# Hardware encoding: Jellyfin's V4L2 option is routed to Android's MediaCodec by the\n# ffmpeg shim. Only on first install, so a user's own choice is kept.\nmkdir -p /var/lib/jellyfin/config\n[ -e /var/lib/jellyfin/config/encoding.xml ] || cat > /var/lib/jellyfin/config/encoding.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<EncodingOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <HardwareAccelerationType>v4l2m2m</HardwareAccelerationType>\n  <EnableHardwareEncoding>true</EnableHardwareEncoding>\n</EncodingOptions>\nXML\n# Torrent downloads show up in Jellyfin: a \"Downloads\" library (mixed movies and shows,\n# watched for new files) once Jellyfin and a torrent client are installed. Only once, so a user who\n# removes the library in Jellyfin keeps it removed.\nif [ -x /usr/bin/jellyfin ] && { [ -x /usr/bin/qbittorrent-nox ] || [ -x /usr/bin/aria2c ]; } && [ ! -e /var/lib/jellyfin/.downloads-library ]; then\n  mkdir -p /media/Downloads /var/lib/jellyfin/root/default/Downloads\n  cd /var/lib/jellyfin/root/default/Downloads\n  printf /media/Downloads > Downloads.mblink\n  cat > options.xml <<'XML'\n<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LibraryOptions xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\">\n  <Enabled>true</Enabled>\n  <EnablePhotos>true</EnablePhotos>\n  <EnableRealtimeMonitor>true</EnableRealtimeMonitor>\n  <EnableLUFSScan>false</EnableLUFSScan>\n  <EnableChapterImageExtraction>false</EnableChapterImageExtraction>\n  <ExtractChapterImagesDuringLibraryScan>false</ExtractChapterImagesDuringLibraryScan>\n  <EnableTrickplayImageExtraction>false</EnableTrickplayImageExtraction>\n  <ExtractTrickplayImagesDuringLibraryScan>false</ExtractTrickplayImagesDuringLibraryScan>\n  <PathInfos>\n    <MediaPathInfo>\n      <Path>/media/Downloads</Path>\n    </MediaPathInfo>\n  </PathInfos>\n  <SaveLocalMetadata>false</SaveLocalMetadata>\n  <EnableAutomaticSeriesGrouping>true</EnableAutomaticSeriesGrouping>\n  <EnableEmbeddedTitles>false</EnableEmbeddedTitles>\n  <EnableEmbeddedExtrasTitles>false</EnableEmbeddedExtrasTitles>\n  <EnableEmbeddedEpisodeInfos>false</EnableEmbeddedEpisodeInfos>\n  <AutomaticRefreshIntervalDays>0</AutomaticRefreshIntervalDays>\n  <SeasonZeroDisplayName>Specials</SeasonZeroDisplayName>\n  <DisabledLocalMetadataReaders />\n  <DisabledSubtitleFetchers />\n  <SubtitleFetcherOrder />\n  <DisabledMediaSegmentProviders />\n  <MediaSegmentProviderOrder />\n  <SkipSubtitlesIfEmbeddedSubtitlesPresent>false</SkipSubtitlesIfEmbeddedSubtitlesPresent>\n  <SkipSubtitlesIfAudioTrackMatches>true</SkipSubtitlesIfAudioTrackMatches>\n  <RequirePerfectSubtitleMatch>true</RequirePerfectSubtitleMatch>\n  <SaveSubtitlesWithMedia>true</SaveSubtitlesWithMedia>\n  <DisabledLyricFetchers />\n  <LyricFetcherOrder />\n  <CustomTagDelimiters>\n    <string>/</string>\n    <string>|</string>\n    <string>;</string>\n    <string>\\</string>\n  </CustomTagDelimiters>\n  <DelimiterWhitelist />\n  <AutomaticallyAddToCollection>false</AutomaticallyAddToCollection>\n  <AllowEmbeddedSubtitles>AllowAll</AllowEmbeddedSubtitles>\n  <TypeOptions />\n</LibraryOptions>\nXML\n  touch /var/lib/jellyfin/.downloads-library\nfi\n# Movies and Shows libraries when Radarr or Sonarr is installed (see media-stack).\n[ ! -x /usr/local/lib/homedroid/media-stack ] || /usr/local/lib/homedroid/media-stack libraries",
     "uninstall": "apk del jellyfin jellyfin-web",
@@ -302,6 +303,7 @@
     "name": "Jellyseerr (Seerr)",
     "description": "A friendly page for finding movies and shows and asking for them; requests go to Radarr and Sonarr. Jellyseerr is now called Seerr. Sign in with your Jellyfin account; Radarr and Sonarr are added for you after that.",
     "port": 5055,
+    "setupNotice": true,
     "size": "≈ 400 MB",
     "arches": [
       "arm64",
@@ -361,6 +363,7 @@
     "name": "Home Assistant",
     "description": "Home automation hub. Network and cloud integrations work; USB radios and Bluetooth need root.",
     "port": 8123,
+    "setupNotice": true,
     "size": "≈ 900 MB",
     "install": "apk add --no-cache python3 uv ffmpeg libjpeg-turbo libstdc++ tzdata ca-certificates\n# proot fakes hard links, which uv's cache linking can't cope with; copy instead.\nexport UV_LINK_MODE=copy\nrm -rf /opt/homeassistant /root/.cache/uv\nuv venv --python /usr/bin/python3 /opt/homeassistant\nuv pip install --python /opt/homeassistant/bin/python --index-strategy unsafe-best-match --extra-index-url https://wheels.home-assistant.io/musllinux-index/ homeassistant\nmkdir -p /var/lib/homeassistant",
     "uninstall": "rm -rf /opt/homeassistant",
@@ -402,6 +405,7 @@
     "name": "Immich",
     "description": "Photo and video backup with the Immich phone apps. Face and object recognition are off: too heavy for phones.",
     "port": 2283,
+    "setupNotice": true,
     "size": "≈ 1.6 GB",
     "arches": [
       "arm64",
@@ -424,9 +428,18 @@
           "POSTGRES_USER": "postgres",
           "POSTGRES_PASSWORD": "{{secret}}",
           "POSTGRES_DB": "immich",
-          "POSTGRES_INITDB_ARGS": "--data-checksums",
+          "POSTGRES_INITDB_ARGS": "--data-checksums --auth-host=scram-sha-256",
           "DB_STORAGE_TYPE": "SSD"
         },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "# initdb's default pg_hba.conf trusts every connection over 127.0.0.1 and ::1, and loopback is\n# not a trust boundary. New data folders get scram-sha-256 from POSTGRES_INITDB_ARGS; this tightens\n# the ones created before that, in place and only where a loopback line still says trust. md5 here,\n# not scram-sha-256: it accepts a password stored either way (and uses SCRAM when it is stored as\n# SCRAM), so an older database whose password hash is MD5 keeps working. The password is the one\n# the server already connects with.\nh=\"${PGDATA:-/var/lib/postgresql/data}/pg_hba.conf\"\nif [ -f \"$h\" ] && grep -Eq '^host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+trust' \"$h\"; then\n  sed -E 's,^(host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+)trust,\\1md5,' \"$h\" > \"$h.homedroid\" &&\n    cat \"$h.homedroid\" > \"$h\"\n  rm -f \"$h.homedroid\"\n  echo 'Homedroid: pg_hba.conf now requires a password on loopback'\nfi\nexec /usr/local/bin/immich-docker-entrypoint.sh \"$@\"",
+          "sh",
+          "postgres",
+          "-c",
+          "config_file=/etc/postgresql/postgresql.conf"
+        ],
         "args": [
           "-c",
           "listen_addresses=127.0.0.1",
@@ -444,10 +457,13 @@
       },
       {
         "name": "valkey",
+        "env": {
+          "VALKEY_PASSWORD": "{{secret}}"
+        },
         "run": [
           "/bin/sh",
           "-ec",
-          "mkdir -p /var/lib/valkey\nif valkey-server --check-system 2>/dev/null | grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'; then\n  exec valkey-server --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG\nfi\nexec valkey-server --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"
+          "umask 077\nmkdir -p /var/lib/valkey\n# Loopback is not a trust boundary: the job queue needs the app's generated password (private file, not argv).\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/valkey/valkey.conf\nif valkey-server --check-system 2>/dev/null | grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'; then\n  exec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG\nfi\nexec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"
         ]
       },
       {
@@ -459,6 +475,7 @@
           "DB_PASSWORD": "{{secret}}",
           "DB_DATABASE_NAME": "immich",
           "REDIS_HOSTNAME": "127.0.0.1",
+          "REDIS_PASSWORD": "{{secret}}",
           "IMMICH_MACHINE_LEARNING_ENABLED": "false",
           "IMMICH_PORT": "2283"
         },
@@ -487,7 +504,7 @@
     "description": "Network-wide ad and tracker blocking. DNS on port 1053; devices on your tailnet can use the phone as their DNS server directly. Blocklists, statistics and a query log in its web UI.",
     "port": 3000,
     "size": "≈ 40 MB",
-    "install": "apk add --no-cache adguardhome apache2-utils\nmkdir -p /var/lib/adguardhome\n# Only on first install, so the user's own settings are kept. An app can't listen below\n# port 1024: plain DNS is on 1053 (Tailscale devices reach it on 53, see Tailscale.kt) and\n# encrypted DNS, once set up, on 8443 (DoH) and 8853 (DoT). All clients may arrive from one\n# address (the router or the Tailscale relay), so there is no per-client rate limit.\nif [ ! -e /var/lib/adguardhome/AdGuardHome.yaml ]; then\n  pw=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 16)\n  printf '%s' \"$pw\" > /var/lib/adguardhome/.initial-password\n  hash=$(htpasswd -nbB -C 10 admin \"$pw\" | cut -d: -f2-)\n  cat > /var/lib/adguardhome/AdGuardHome.yaml <<YAML\nhttp:\n  address: 0.0.0.0:3000\n  session_ttl: 720h\nusers:\n  - name: admin\n    password: '$hash'\nauth_attempts: 5\nblock_auth_min: 15\ndns:\n  bind_hosts:\n    - 0.0.0.0\n  port: 1053\n  upstream_dns:\n    - https://dns.quad9.net/dns-query\n    - https://cloudflare-dns.com/dns-query\n  bootstrap_dns:\n    - 9.9.9.9\n    - 1.1.1.1\n  ratelimit: 0\ntls:\n  enabled: false\n  port_https: 8443\n  port_dns_over_tls: 8853\n  port_dns_over_quic: 8853\nfilters:\n  - enabled: true\n    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt\n    name: AdGuard DNS filter\n    id: 1\n  - enabled: true\n    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_2.txt\n    name: AdAway Default Blocklist\n    id: 2\ndhcp:\n  enabled: false\nschema_version: 29\nYAML\nfi",
+    "install": "apk add --no-cache adguardhome apache2-utils\nmkdir -p /var/lib/adguardhome\n# Only on first install, so the user's own settings are kept. An app can't listen below\n# port 1024: plain DNS is on 1053 (Tailscale devices reach it on 53, see Tailscale.kt) and\n# encrypted DNS, once set up, on 8443 (DoH) and 8853 (DoT). The rate limit is per client address\n# (queries per second) and all clients may arrive from one address (the router or the Tailscale\n# relay), so it is a generous cap against floods and amplification, not a tight one.\nif [ ! -e /var/lib/adguardhome/AdGuardHome.yaml ]; then\n  pw=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 16)\n  printf '%s' \"$pw\" > /var/lib/adguardhome/.initial-password\n  hash=$(htpasswd -nbB -C 10 admin \"$pw\" | cut -d: -f2-)\n  cat > /var/lib/adguardhome/AdGuardHome.yaml <<YAML\nhttp:\n  address: 0.0.0.0:3000\n  session_ttl: 720h\nusers:\n  - name: admin\n    password: '$hash'\nauth_attempts: 5\nblock_auth_min: 15\ndns:\n  bind_hosts:\n    - 0.0.0.0\n  port: 1053\n  upstream_dns:\n    - https://dns.quad9.net/dns-query\n    - https://cloudflare-dns.com/dns-query\n  bootstrap_dns:\n    - 9.9.9.9\n    - 1.1.1.1\n  ratelimit: 100\ntls:\n  enabled: false\n  port_https: 8443\n  port_dns_over_tls: 8853\n  port_dns_over_quic: 8853\nfilters:\n  - enabled: true\n    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt\n    name: AdGuard DNS filter\n    id: 1\n  - enabled: true\n    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_2.txt\n    name: AdAway Default Blocklist\n    id: 2\ndhcp:\n  enabled: false\nschema_version: 29\nYAML\nfi",
     "uninstall": "apk del adguardhome apache2-utils",
     "data": [
       "/var/lib/adguardhome"
@@ -579,7 +596,7 @@
     "port": 8000,
     "openable": false,
     "size": "≈ 200 MB",
-    "install": "apk add --no-cache vaultwarden vaultwarden-web-vault argon2 ca-certificates\nmkdir -p /var/lib/vaultwarden\n# Only on first install, so the user's own settings and admin token are kept.\nif [ ! -e /var/lib/vaultwarden/.env ]; then\n  (\n    umask 077\n    tok=$(tr -dc A-Za-z0-9 < /dev/urandom 2>/dev/null | head -c 24)\n    salt=$(tr -dc A-Za-z0-9 < /dev/urandom 2>/dev/null | head -c 32)\n    hash=$(printf '%s' \"$tok\" | argon2 \"$salt\" -e -id -k 19456 -t 2 -p 1)\n    printf '%s' \"$tok\" > /var/lib/vaultwarden/.admin-token\n    printf \"ADMIN_TOKEN='%s'\\n\" \"$hash\" > /var/lib/vaultwarden/.env\n  )\nfi",
+    "install": "apk add --no-cache vaultwarden vaultwarden-web-vault argon2 ca-certificates\nmkdir -p /var/lib/vaultwarden\n# Only on first install, so the user's own settings and admin token are kept.\nif [ ! -e /var/lib/vaultwarden/.env ]; then\n  (\n    umask 077\n    tok=$(tr -dc A-Za-z0-9 < /dev/urandom 2>/dev/null | head -c 24)\n    salt=$(tr -dc A-Za-z0-9 < /dev/urandom 2>/dev/null | head -c 32)\n    hash=$(printf '%s' \"$tok\" | argon2 \"$salt\" -e -id -k 19456 -t 2 -p 1)\n    printf '%s' \"$tok\" > /var/lib/vaultwarden/.admin-token\n    printf \"ADMIN_TOKEN='%s'\\n\" \"$hash\" > /var/lib/vaultwarden/.env\n    # New installs start with open sign-up off: whoever reaches the address first must not be able to register.\n    # Create the first account by inviting your email in /admin (no mail server needed: the invited address\n    # then registers normally). Existing installs keep their settings.\n    printf 'SIGNUPS_ALLOWED=false\\nINVITATIONS_ALLOWED=true\\n' >> /var/lib/vaultwarden/.env\n  )\nfi",
     "uninstall": "apk del vaultwarden vaultwarden-web-vault argon2",
     "data": [
       "/var/lib/vaultwarden"
@@ -598,7 +615,7 @@
     },
     "notice": {
       "pattern": "Rocket has launched from",
-      "text": "HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token"
+      "text": "HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token. New installs have sign-up off: open /admin and invite your own email to create the first account"
     },
     "update": {
       "kind": "apk",
@@ -750,6 +767,7 @@
     "name": "Romm",
     "description": "Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.",
     "port": 8095,
+    "setupNotice": true,
     "size": "≈ 1.1 GB",
     "arches": [
       "arm64",
@@ -788,10 +806,13 @@
       },
       {
         "name": "valkey",
+        "env": {
+          "VALKEY_PASSWORD": "{{secret}}"
+        },
         "run": [
           "/bin/sh",
           "-ec",
-          "mkdir -p /var/lib/romm-valkey\nexec valkey-server --bind 127.0.0.1 --port 6380 --dir /var/lib/romm-valkey --save '' --appendonly no"
+          "umask 077\nmkdir -p /var/lib/romm-valkey\n# Loopback is not a trust boundary (Tailscale and other apps reach 127.0.0.1), and RQ unpickles\n# jobs from this server, so it needs the app's generated password. Kept in a private file, not argv.\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/romm-valkey/valkey.conf\nexec valkey-server /var/lib/romm-valkey/valkey.conf --bind 127.0.0.1 --port 6380 --dir /var/lib/romm-valkey --save '' --appendonly no"
         ]
       },
       {
@@ -805,6 +826,7 @@
           "DB_PASSWD": "{{secret}}",
           "REDIS_HOST": "127.0.0.1",
           "REDIS_PORT": "6380",
+          "REDIS_PASSWORD": "{{secret}}",
           "ROMM_AUTH_SECRET_KEY": "{{secret}}",
           "SCAN_WORKERS": "2",
           "WEB_SERVER_CONCURRENCY": "1",
@@ -847,6 +869,7 @@
           "DB_PASSWD": "{{secret}}",
           "REDIS_HOST": "127.0.0.1",
           "REDIS_PORT": "6380",
+          "REDIS_PASSWORD": "{{secret}}",
           "ROMM_AUTH_SECRET_KEY": "{{secret}}",
           "SCAN_WORKERS": "2",
           "WEB_SERVER_CONCURRENCY": "1",
@@ -857,7 +880,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "export PYTHONPATH=/backend\nexport RQ_REDIS_URL=redis://127.0.0.1:6380/0\nexec rq worker --path /backend --worker-class handler.rq_worker.RomMWorker --connection-class handler.redis_handler.RomMRedis --results-ttl 86400 --logging_level INFO --with-scheduler high default low"
+          "export PYTHONPATH=/backend\nexport RQ_REDIS_URL=\"redis://:${REDIS_PASSWORD}@127.0.0.1:6380/0\"\nexec rq worker --path /backend --worker-class handler.rq_worker.RomMWorker --connection-class handler.redis_handler.RomMRedis --results-ttl 86400 --logging_level INFO --with-scheduler high default low"
         ],
         "binds": [
           [

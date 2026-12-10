@@ -481,6 +481,8 @@
     <string name="module_audiobookshelf_notice_local_setup">需要完成首次設定：在 Homedroid 中建立管理員登入資料前，連接埠 13378 會保持關閉。</string>
     <string name="module_audiobookshelf_notice_lan_ready">已建立管理員帳戶；現在可以從你的網路連線到 Audiobookshelf。</string>
     <string name="apps_setup_login">設定登入資料</string>
+    <string name="apps_setup_notice">請立即完成設定：第一個開啟 %1$s 的人會成為管理員。請先開啟並建立您的帳號，以免網路上的其他人搶先。</string>
+    <string name="apps_setup_notice_dismiss">知道了</string>
     <string name="apps_setup_login_title">設定 %1$s 的登入資料</string>
     <string name="apps_setup_login_hint">在你為 %1$s 建立管理員帳戶前，連接埠 %2$d 會保持關閉。</string>
     <string name="apps_setup_login_username">使用者名稱</string>

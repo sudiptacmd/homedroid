@@ -123,6 +123,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
     }
     const a = need(p.apps.find(x => x.def.id === id), 'No such module');
     if (action === 'enable' || action === 'disable') { a.enabled = action === 'enable'; return ok; }
+    if (action === 'dismiss-setup-notice') {
+      if (!a.installed) fail(409, `${a.def.name} isn't installed`);
+      a.setupNoticeDismissed = true;
+      return ok;
+    }
     if (action === 'setup-login') {
       if (!a.def.authSetup) fail(400, `${a.def.name} does not support dashboard login setup`);
       if (!a.installed) fail(409, `${a.def.name} isn't installed`);
@@ -158,6 +163,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800} =
       if (action === 'install' || action === 'clear' || (action === 'remove' && b.deleteData)) {
         a.loginPending = Boolean(a.def.authSetup);
         a.notice = null;
+        a.setupNoticeDismissed = false;
       }
       if (action === 'update') {
         a.updatedAt = Date.now();
