@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import java.net.URI
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Validation and the netbirdd command line, kept free of Android for JVM tests. */
 object NetBirdCore {
@@ -37,5 +38,31 @@ object NetBirdCore {
         val open = ports.filter { it in 1..65535 }.distinct().sorted()
         if (open.isNotEmpty()) args += "--ports=" + open.joinToString(",")
         return args
+    }
+
+    /**
+     * The last status [fetch] returned, handed out without waiting. When it's older than
+     * [maxAgeMs] one refresh is started through [run] (a background thread in the app), so a
+     * slow or hung daemon never holds up the dashboard's polling.
+     */
+    class StatusCache<T>(
+        initial: T,
+        private val maxAgeMs: Long,
+        private val clock: () -> Long = System::currentTimeMillis,
+        private val run: (() -> Unit) -> Unit = { Thread(it, "netbird-status").apply { isDaemon = true; start() } },
+        private val fetch: () -> T,
+    ) {
+        @Volatile private var value: T = initial
+        @Volatile private var fetchedAt = Long.MIN_VALUE / 2
+        private val refreshing = AtomicBoolean(false)
+
+        fun get(): T {
+            if (clock() - fetchedAt > maxAgeMs && refreshing.compareAndSet(false, true)) {
+                run {
+                    try { value = fetch(); fetchedAt = clock() } finally { refreshing.set(false) }
+                }
+            }
+            return value
+        }
     }
 }
