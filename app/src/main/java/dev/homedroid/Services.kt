@@ -3,9 +3,6 @@ package dev.homedroid
 import android.content.Context
 import java.io.File
 
-/** A daemon to supervise: its argv, extra environment and, if not the home folder, its working directory. */
-class Spec(val name: String, val command: List<String>, val env: Map<String, String> = emptyMap(), val workdir: File? = null)
-
 object Services {
     private const val WAIT_FOR_DIR =
         "[ -d \"\$1\" ] && [ -w \"\$1\" ] || " +

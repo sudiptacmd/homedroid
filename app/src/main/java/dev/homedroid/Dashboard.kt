@@ -366,17 +366,18 @@ class Dashboard(private val ctx: Context) {
     private fun daemon(name: String) = ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == name }
 
     private fun serviceJson(o: JSONObject, name: String): JSONObject {
-        val d = daemon(name) ?: return o.put("state", "stopped")
-        return o.put("state", d.state.name.lowercase()).put("restarts", d.restarts)
+        val d = daemon(name)
+        o.put("state", SupervisorCore.aggregateAppState(listOf(d?.state?.name?.lowercase())))
+        if (d != null) o.put("restarts", d.restarts)
+        return o
     }
 
     /** Aggregate state of an app's processes: the least healthy one wins. */
     private fun appState(o: JSONObject, a: AppDef): JSONObject {
         val ds = a.serviceNames.map(::daemon)
-        if (ds.any { it == null }) return o.put("state", "stopped")
-        val order = listOf("running", "starting", "stopped", "backoff")
-        val worst = ds.filterNotNull().maxByOrNull { order.indexOf(it.state.name.lowercase()) }!!
-        return o.put("state", worst.state.name.lowercase()).put("restarts", ds.sumOf { it!!.restarts })
+        o.put("state", SupervisorCore.aggregateAppState(ds.map { it?.state?.name?.lowercase() }))
+        if (ds.any { it != null }) o.put("restarts", ds.filterNotNull().sumOf { it.restarts })
+        return o
     }
 
     /** Every module the user can add or remove: built-ins and catalog apps. */
@@ -764,15 +765,21 @@ class Dashboard(private val ctx: Context) {
             ai.cfg.enabled = action == "enable"
             if (ai.cfg.enabled) ai.start() else ai.stop()
             // Starts or stops the on-phone model with the other services.
-            ServerService.restart(ctx)
+            ServerService.reconcile(ctx)
             return Response.ok()
         }
         CORE.firstOrNull { it.id == id }?.let { m ->
+            val wasTailscaleEnabled = cfg.tailscaleEnabled
+            val tailscaledPresent = daemon("tailscaled") != null
+            val prevTailscaleProxy = cfg.tailscaleProxy
             when (action) {
                 "enable", "disable" -> setCoreEnabled(m.id, action == "enable", r)?.let { return it }
                 else -> return Response.error(400, "built-in modules can only be enabled or disabled")
             }
-            ServerService.restart(ctx)
+            ServerService.reconcile(ctx)
+            if (m.id == "tailscale" && action == "enable" && (wasTailscaleEnabled || tailscaledPresent) && prevTailscaleProxy == cfg.tailscaleProxy) {
+                background { tailscale.apply() }
+            }
             return Response.ok()
         }
         val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
@@ -790,7 +797,6 @@ class Dashboard(private val ctx: Context) {
             "remove" -> r.json().let {
                 val library = it.optBoolean("deleteLibrary")
                 if (library && !LibraryDeleteCore.confirmed(it.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
-                forgetAppRoute(app.id)
                 ServerService.uninstall(ctx, app, it.optBoolean("deleteData") || library, library)
             }
             "clear" -> {
@@ -803,7 +809,7 @@ class Dashboard(private val ctx: Context) {
             "setup-login" -> return setupAppLogin(app, r)
             "enable", "disable" -> {
                 cfg.setDisabled(app.id, action == "disable")
-                ServerService.restart(ctx)
+                ServerService.reconcile(ctx)
             }
             else -> return Response.error(400, "unknown action $action")
         }
@@ -924,13 +930,6 @@ class Dashboard(private val ctx: Context) {
         TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes).forEach { put(it.app, it.mode) }
     }
 
-    /** Drops [app]'s saved route so no Serve/Funnel route lingers for a removed app. */
-    private fun forgetAppRoute(app: String) {
-        val saved = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
-        if (saved.none { it.app == app }) return
-        cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(saved.filter { it.app != app })
-    }
-
     private fun tailscaleRoute(r: Request, seg: List<String>): Response {
         if (r.method == "GET" && seg.isEmpty()) return Response.json(tailscaleJson())
         if (r.method != "POST") return Response.error(404, "No such Tailscale endpoint")
@@ -941,7 +940,7 @@ class Dashboard(private val ctx: Context) {
                 saveTailscale(r.json())?.let { return it }
                 // The proxy is a tailscaled flag, so it needs a new process (which then applies
                 // everything); the rest is applied to the running one with `tailscale up`.
-                if (proxy != cfg.tailscaleProxy) ServerService.restart(ctx) else background { tailscale.apply() }
+                if (proxy != cfg.tailscaleProxy) ServerService.reconcile(ctx) else background { tailscale.apply() }
             }
             listOf("login") -> background { tailscale.apply() }
             listOf("logout") -> tailscale.logout()?.let { return Response.error(500, it) }
@@ -950,7 +949,7 @@ class Dashboard(private val ctx: Context) {
         return Response.ok()
     }
 
-    private fun background(block: () -> Unit) = Thread(block, "tailscale-up").apply { isDaemon = true; start() }
+    private fun background(block: () -> Unit) = Thread({ runCatching(block) }, "tailscale-up").apply { isDaemon = true; start() }
 
     /** Validates and saves Tailscale settings present in [body]; returns an error, or null. */
     private fun saveTailscale(body: JSONObject): Response? {
@@ -1016,7 +1015,7 @@ class Dashboard(private val ctx: Context) {
             if (port != cfg.sshPort) {
                 if (!portFree(port) || deploys.usesPort(port)) return Response.error(409, "Another app on the phone is already using port $port")
                 cfg.sshPort = port
-                if (cfg.sshEnabled) ServerService.restart(ctx)
+                if (cfg.sshEnabled) ServerService.reconcile(ctx)
             }
         }
         if (password.isNotEmpty()) {
