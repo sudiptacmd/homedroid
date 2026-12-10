@@ -77,7 +77,7 @@ class ServerService : Service() {
         fun reconcile(ctx: Context, forceRestart: Collection<String> = emptyList()) {
             val intent = Intent(ctx, ServerService::class.java).setAction(ACTION_RECONCILE)
             if (forceRestart.isNotEmpty()) intent.putStringArrayListExtra(EXTRA_SERVICES, ArrayList(forceRestart))
-            ctx.startForegroundService(intent)
+            Notif.startService(ctx, intent)
         }
 
         fun install(ctx: Context, app: AppDef) = startJob(ctx, ACTION_INSTALL, app)
