@@ -44,4 +44,30 @@ class NetBirdCoreTest {
         // No ports means no flag, and netbirdd then opens nothing.
         assertEquals(false, NetBirdCore.command("/x", "/d", "/d/s", "h", "", proxy = false).any { it.startsWith("--ports") })
     }
+
+    @Test fun statusCacheNeverWaitsAndRefreshesOnceWhenStale() {
+        var now = 0L
+        var fetches = 0
+        val pending = mutableListOf<() -> Unit>()
+        val cache = NetBirdCore.StatusCache("starting", maxAgeMs = 2000, clock = { now }, run = { pending += it }) {
+            fetches++; "running $fetches"
+        }
+        // The first call answers at once with the initial value and queues one fetch.
+        assertEquals("starting", cache.get())
+        assertEquals("starting", cache.get())
+        assertEquals(1, pending.size)
+        pending.removeAt(0)()
+        assertEquals("running 1", cache.get())
+        // Fresh: no new fetch.
+        now = 1500
+        cache.get()
+        assertEquals(0, pending.size)
+        // Stale: the old value is returned while one refresh runs.
+        now = 2500
+        assertEquals("running 1", cache.get())
+        assertEquals("running 1", cache.get())
+        assertEquals(1, pending.size)
+        pending.removeAt(0)()
+        assertEquals("running 2", cache.get())
+    }
 }

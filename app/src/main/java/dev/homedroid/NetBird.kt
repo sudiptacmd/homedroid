@@ -24,8 +24,13 @@ class NetBird(private val p: Paths, private val c: Config) {
         return Spec(NetBirdCore.SERVICE, cmd, mapOf("NB_SETUP_KEY" to c.netbirdSetupKey))
     }
 
-    /** What the dashboard shows: state, address, name and peers; see netbirdd's /status. */
-    fun status(): JSONObject = get("/status")?.let { runCatching { JSONObject(it) }.getOrNull() }
+    /**
+     * What the dashboard shows: state, address, name and peers; see netbirdd's /status. Comes
+     * from [cache], so GET /api/modules never waits on the daemon's socket.
+     */
+    fun status(): JSONObject = cache.get()
+
+    private fun fetch(): JSONObject = get("/status")?.let { runCatching { JSONObject(it) }.getOrNull() }
         ?: JSONObject().put("state", "Stopped")
 
     /** GET over the Unix socket; netbirdd answers from memory, so a short timeout is enough. */
@@ -41,4 +46,14 @@ class NetBird(private val p: Paths, private val c: Config) {
     } catch (_: Exception) {
         null
     }
+
+    companion object {
+        // One per process: Dashboard makes a new NetBird for each request. Its socket path is fixed.
+        @Volatile private var shared: NetBirdCore.StatusCache<JSONObject>? = null
+    }
+
+    private val cache: NetBirdCore.StatusCache<JSONObject>
+        get() = shared ?: synchronized(NetBird::class) {
+            shared ?: NetBirdCore.StatusCache(JSONObject().put("state", "Starting"), maxAgeMs = 2000, fetch = ::fetch).also { shared = it }
+        }
 }
