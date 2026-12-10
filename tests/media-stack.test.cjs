@@ -410,7 +410,7 @@ test('the Cloudflare solver is an in-app module on the port the helper connects 
   const solverCore = fs.readFileSync('app/src/main/java/dev/homedroid/SolverCore.kt', 'utf8');
   assert.match(solverCore, /const val PORT = 8191/);
   const solver = fs.readFileSync('app/src/main/java/dev/homedroid/Solver.kt', 'utf8');
-  assert.match(solver, /bindAddress = InetAddress\.getLoopbackAddress\(\)/, 'it listens on loopback only');
+  assert.match(solver, /bindAddress = NetworkCore\.LOOPBACK_V4\)/, 'it listens on IPv4 loopback only, where Prowlarr connects (#136)');
   assert.match(solver, /cf-connecting-ip/, 'tunnel traffic is refused');
   const dashboard = fs.readFileSync('app/src/main/java/dev/homedroid/Dashboard.kt', 'utf8');
   assert.match(dashboard, /put\("id", "solver"\)/);

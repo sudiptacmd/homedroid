@@ -5,6 +5,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NetworkCoreTest {
+    @Test fun loopbackIsIpv4NotIpv6() {
+        assertEquals("127.0.0.1", NetworkCore.LOOPBACK_V4.hostAddress)
+        assertTrue(NetworkCore.LOOPBACK_V4 is java.net.Inet4Address)
+    }
+
     @Test fun hostsAndPortsAreValidated() {
         for (s in listOf("example.com", "printer.local", "192.168.1.10", "::1", "2001:db8::123", "fe80::1%wlan0", "::ffff:192.168.1.1")) assertEquals(s, NetworkCore.host(s))
         for (s in listOf("", "-oX", "host;id", "a b", "999.1.2.3", "192.168.1", "a..b", "a/b", "::gg", "1:2:3", "x".repeat(254)))

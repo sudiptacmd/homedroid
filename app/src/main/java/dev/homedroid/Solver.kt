@@ -54,7 +54,7 @@ class Solver(private val ctx: Context, private val cfg: Config) {
 
     @Synchronized fun start() {
         if (!cfg.solverEnabled || http != null) return
-        val server = Http(SolverCore.PORT, threads = 4, handler = ::handle, bindAddress = InetAddress.getLoopbackAddress())
+        val server = Http(SolverCore.PORT, threads = 4, handler = ::handle, bindAddress = NetworkCore.LOOPBACK_V4)
         try {
             server.start()
             http = server
