@@ -67,6 +67,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - n8n: memory 400–650 MB, CPU medium. About 400 MB idle; rises while running workflows and code nodes.
 - Romm: memory 450–800 MB, CPU medium. MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.
 - Fireshare: memory 200–400 MB, CPU medium. About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.
+- OpenTubeX Sync: memory 20–40 MB, CPU low. About 21 MB idle; a sync uses a little CPU for a moment.
 
 ## Installing other Linux software
 Homedroid includes Alpine Linux. In the dashboard, open Terminal, choose Alpine Linux and install packages with apk (for example apk add python3 git); over SSH, run alpine first. Packages persist across restarts and Homedroid updates. Video: https://homedroid.seltiv.com/#packages
@@ -89,6 +90,7 @@ filex: 5212 (web UI, login shown on its card; WebDAV at /dav/Files/). File shari
 n8n: 5678 (64-bit phones; visual workflow automation with SQLite). Initial owner login (admin@homedroid.local and a generated password) is seeded before port 5678 opens and shown under Connection details. Use on a trusted network or behind HTTPS via Domains or a tunnel for public webhooks and OAuth callbacks.
 Romm: 8095 (64-bit phones; ROM library with MariaDB and a cache inside the module). Put games in the Game library folder (the module's /romm/library), one folder per platform, then scan from Romm. The first visit creates the administrator account; there is no default password.
 Fireshare: 8010 (64-bit phones; game clips and videos as a browsable gallery). Put files in the Video library folder (the module's /videos); they are rescanned every 15 minutes and thumbnails are generated. Sign in as admin with the generated password shown under Connection details. Transcoding stays off.
+OpenTubeX Sync: 8180 (sync server for OpenTubeX; subscriptions, playlists, watch history and settings, encrypted by the app before upload). In OpenTubeX, set the sync server to http://<phone address>:8180 and register; anyone who reaches the port can register, so keep it on a trusted network or behind HTTPS via Domains or a tunnel. Before database migrations in an update, the server copies its SQLite database to db.sqlite.pre-migration-<version>.
 Wi-Fi repeater: HTTP/HTTPS proxy 8282, PAC 8283, SOCKS5 8284 on the Wi-Fi Direct network, normally 192.168.49.1.
 Cluster: mutual TLS on 8801. Pair phones, manage services, move apps/data and copy files. No automatic general app failover.
 Homedroid Desktop: local control page 127.0.0.1:8891, MJPEG stream /stream. The computer connects to the phone on 8800.
