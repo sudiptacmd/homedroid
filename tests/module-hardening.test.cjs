@@ -41,8 +41,9 @@ test('Immich Postgres refuses password-less loopback, for new and existing data 
   const sh = pg.run.join('\n');
   assert.match(sh, /sed -E/);
   assert.match(sh, /scram-sha-256/);
-  assert.match(sh, /exec docker-entrypoint\.sh "\$@"/);
-  assert.deepEqual(pg.run.slice(-2), ['sh', 'postgres']);
+  assert.match(sh, /exec \/usr\/local\/bin\/immich-docker-entrypoint\.sh "\$@"/, "the image's own entrypoint");
+  // The image's default command, including Immich's tuned postgresql.conf (checked against the image config).
+  assert.deepEqual(pg.run.slice(-4), ['sh', 'postgres', '-c', 'config_file=/etc/postgresql/postgresql.conf']);
   // The sed rule rewrites loopback trust lines only, and is idempotent.
   const rule = /sed -E '([^']+)'/.exec(sh)[1];
   const [, from, to] = /^s,(.*),(.*),$/.exec(rule);

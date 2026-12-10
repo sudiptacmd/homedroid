@@ -434,9 +434,11 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "# initdb's default pg_hba.conf trusts every connection over 127.0.0.1 and ::1, and loopback is\n# not a trust boundary. New data folders get scram-sha-256 from POSTGRES_INITDB_ARGS; this tightens\n# the ones created before that, in place and only where a loopback line still says trust. The\n# password is the one the server already connects with.\nh=\"${PGDATA:-/var/lib/postgresql/data}/pg_hba.conf\"\nif [ -f \"$h\" ] && grep -Eq '^host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+trust' \"$h\"; then\n  sed -E 's,^(host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+)trust,\\1scram-sha-256,' \"$h\" > \"$h.homedroid\" &&\n    cat \"$h.homedroid\" > \"$h\"\n  rm -f \"$h.homedroid\"\n  echo 'Homedroid: pg_hba.conf now requires a password on loopback'\nfi\nexec docker-entrypoint.sh \"$@\"",
+          "# initdb's default pg_hba.conf trusts every connection over 127.0.0.1 and ::1, and loopback is\n# not a trust boundary. New data folders get scram-sha-256 from POSTGRES_INITDB_ARGS; this tightens\n# the ones created before that, in place and only where a loopback line still says trust. The\n# password is the one the server already connects with.\nh=\"${PGDATA:-/var/lib/postgresql/data}/pg_hba.conf\"\nif [ -f \"$h\" ] && grep -Eq '^host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+trust' \"$h\"; then\n  sed -E 's,^(host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+)trust,\\1scram-sha-256,' \"$h\" > \"$h.homedroid\" &&\n    cat \"$h.homedroid\" > \"$h\"\n  rm -f \"$h.homedroid\"\n  echo 'Homedroid: pg_hba.conf now requires a password on loopback'\nfi\nexec /usr/local/bin/immich-docker-entrypoint.sh \"$@\"",
           "sh",
-          "postgres"
+          "postgres",
+          "-c",
+          "config_file=/etc/postgresql/postgresql.conf"
         ],
         "args": [
           "-c",
