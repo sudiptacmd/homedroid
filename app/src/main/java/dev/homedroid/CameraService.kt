@@ -38,6 +38,16 @@ class CameraService : Service() {
         private const val VIEWER_TIMEOUT_MS = 15_000L
         fun arm(ctx: Context) = Notif.startService(ctx, Intent(ctx, CameraService::class.java))
         fun stop(ctx: Context) = ctx.stopService(Intent(ctx, CameraService::class.java))
+
+        /** Arms the camera again when the server comes back, if the person left it armed (see [CameraArmCore]). */
+        fun rearm(ctx: Context, inForeground: Boolean) {
+            val cfg = Config(ctx)
+            val permitted = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+                .all { ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+            if (!CameraArmCore.shouldRearm(cfg.cameraEnabled, cfg.cameraArmed, instance != null, permitted,
+                    Build.VERSION.SDK_INT, inForeground)) return
+            try { arm(ctx) } catch (e: Exception) { Jobs.line("Camera could not be armed again: ${e.message}") }
+        }
         fun directory(ctx: Context) = File(ctx.filesDir, "camera").apply { mkdirs() }
         fun cameras(ctx: Context): List<JSONObject> {
             val manager = ctx.getSystemService(CameraManager::class.java)
@@ -134,8 +144,12 @@ class CameraService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) stopSelf()
-        return START_NOT_STICKY // Camera access must be armed again on the phone after a restart.
+        if (intent?.action == STOP) {
+            Config(this).cameraArmed = false // Turned off from the notification: stays off.
+            stopSelf()
+        }
+        // Not sticky: the server brings it back through rearm() when it starts.
+        return START_NOT_STICKY
     }
 
     private fun notification(text: String): Notification {

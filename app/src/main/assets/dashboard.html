@@ -148,12 +148,12 @@ h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); t
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge.plain::before { display: none; }
 .badge.running { background: var(--ok-soft); color: var(--ok); }
-.badge.starting, .badge.building { background: var(--warn-soft); color: var(--warn); }
-.badge.starting::before, .badge.building::before { animation: pulse 1.2s ease-in-out infinite; }
+.badge.starting, .badge.stopping, .badge.building { background: var(--warn-soft); color: var(--warn); }
+.badge.starting::before, .badge.stopping::before, .badge.building::before { animation: pulse 1.2s ease-in-out infinite; }
 .badge.backoff, .badge.failed { background: var(--bad-soft); color: var(--bad); }
 @keyframes pulse { 50% { opacity: .25; } }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-.dot.running { background: var(--ok); } .dot.starting { background: var(--warn); } .dot.backoff { background: var(--bad); }
+.dot.running { background: var(--ok); } .dot.starting, .dot.stopping { background: var(--warn); } .dot.backoff { background: var(--bad); }
 
 .switch { position: relative; width: 38px; height: 22px; border-radius: 99px; border: 0; background: var(--line-2); cursor: pointer; flex: none; transition: background .15s; padding: 0; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s var(--ease); }
@@ -1494,7 +1494,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div class="card pad ipcam-stack" id="updateBox"><div class="skeleton" style="width:40%"></div></div>
       <h2 id="diagTitle">Diagnostics</h2>
       <div class="card pad ipcam-stack" id="diagBox">
-        <div class="hint" id="diagHint">A report with logs for bug reports. Passwords, keys and tokens are removed; check it before sharing.</div>
+        <div class="hint" id="diagHint">A report with logs for bug reports. Passwords, keys, tokens, public IP addresses, emails and device IDs are removed; check it before sharing.</div>
         <div class="row ipcam-actions">
           <button class="btn primary" type="button" id="diagCopyBtn" data-act="diagCopy">Copy report</button>
           <button class="btn" type="button" id="diagDownloadBtn" data-act="diagDownload">Download</button></div>
@@ -3426,7 +3426,7 @@ function modCard(x) {
   const localized = localizedModules[x.id]?.[locale];
   const loginCopy = APP_LOGIN_COPY[locale] || APP_LOGIN_COPY.en;
   const notice = localizeModuleNotice(x, locale);
-  const state = !x.installed ? '<span class="badge plain">Not installed</span>' : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
+  const state = !x.installed ? '<span class="badge plain">Not installed</span>' : x.state === 'stopping' ? badge(x.state, x.restarts) : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
   const chips = [];
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
   if (x.id === 'minecraft' && x.installed && x.server?.version) chips.push(`<span class="chip">${icon('sparkle')}Paper ${esc(x.server.version)} · Java ${esc(x.server.javaMajor ?? 25)}</span>`);
@@ -8872,9 +8872,9 @@ registerPage('battery', renderBattery, 5000);
 // ---- Diagnostics -----------------------------------------------------------------------
 // A redacted plain-text report (GET /api/diagnostics, built by DiagnosticsCore.kt) for bug reports. The copy follows the browser language.
 const diagnosticsCopy = {
-  en: {title: 'Diagnostics', hint: 'A report with logs for bug reports. Passwords, keys and tokens are removed; check it before sharing.', copy: 'Copy report', download: 'Download', copied: 'Report copied', downloaded: 'Report downloaded', logsCopy: 'Copy diagnostics'},
-  'pt-BR': {title: 'Diagnóstico', hint: 'Um relatório com logs para relatos de problemas. Senhas, chaves e tokens são removidos; confira antes de compartilhar.', copy: 'Copiar relatório', download: 'Baixar', copied: 'Relatório copiado', downloaded: 'Relatório baixado', logsCopy: 'Copiar diagnóstico'},
-  ar: {title: 'التشخيص', hint: 'تقرير يتضمن السجلات لإرفاقه ببلاغات الأخطاء. تتم إزالة كلمات المرور والمفاتيح والرموز؛ راجعه قبل مشاركته.', copy: 'نسخ التقرير', download: 'تنزيل', copied: 'تم نسخ التقرير', downloaded: 'تم تنزيل التقرير', logsCopy: 'نسخ التشخيص'},
+  en: {title: 'Diagnostics', hint: 'A report with logs for bug reports. Passwords, keys, tokens, public IP addresses, emails and device IDs are removed; check it before sharing.', copy: 'Copy report', download: 'Download', copied: 'Report copied', downloaded: 'Report downloaded', logsCopy: 'Copy diagnostics'},
+  'pt-BR': {title: 'Diagnóstico', hint: 'Um relatório com logs para relatos de problemas. Senhas, chaves, tokens, endereços IP públicos, e-mails e IDs de dispositivo são removidos; confira antes de compartilhar.', copy: 'Copiar relatório', download: 'Baixar', copied: 'Relatório copiado', downloaded: 'Relatório baixado', logsCopy: 'Copiar diagnóstico'},
+  ar: {title: 'التشخيص', hint: 'تقرير يتضمن السجلات لإرفاقه ببلاغات الأخطاء. تتم إزالة كلمات المرور والمفاتيح والرموز وعناوين IP العامة وعناوين البريد الإلكتروني ومعرّفات الأجهزة؛ راجعه قبل مشاركته.', copy: 'نسخ التقرير', download: 'تنزيل', copied: 'تم نسخ التقرير', downloaded: 'تم تنزيل التقرير', logsCopy: 'نسخ التشخيص'},
 };
 const diagLocale = moduleConnectionLocale(), diagText = diagnosticsCopy[diagLocale] || diagnosticsCopy.en;
 function diagChrome() {

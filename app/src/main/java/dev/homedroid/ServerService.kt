@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicReference
 class ServerService : Service() {
     companion object {
         private const val ACTION_RESTART = "dev.homedroid.RESTART"
+        private const val ACTION_RECONCILE = "dev.homedroid.RECONCILE"
         private const val ACTION_INSTALL = "dev.homedroid.INSTALL"
         private const val ACTION_UNINSTALL = "dev.homedroid.UNINSTALL"
         private const val ACTION_CLEAR = "dev.homedroid.CLEAR"
@@ -37,6 +38,7 @@ class ServerService : Service() {
         private const val ACTION_MINECRAFT_VERSION = "dev.homedroid.MINECRAFT_VERSION"
         private const val EXTRA_APP = "app"
         private const val EXTRA_APPS = "apps"
+        private const val EXTRA_SERVICES = "services"
         private const val EXTRA_VERSION = "version"
         private const val EXTRA_DELETE_DATA = "deleteData"
         private const val EXTRA_DELETE_LIBRARY = "deleteLibrary"
@@ -48,7 +50,10 @@ class ServerService : Service() {
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
         // Keep stop/start ordered even if Android creates a new service while the old one stops.
-        private val worker = Executors.newSingleThreadExecutor()
+        @Volatile private var workerThread: Thread? = null
+        private val worker = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "homedroid-server").also { workerThread = it }
+        }
 
         @Volatile
         var supervisor: Supervisor? = null
@@ -68,12 +73,19 @@ class ServerService : Service() {
             Notif.startService(ctx, Intent(ctx, ServerService::class.java).setAction(ACTION_RESTART))
         }
 
+        /** Reconciles running daemons with current config; only added, removed, changed, or [forceRestart] daemons cycle. */
+        fun reconcile(ctx: Context, forceRestart: Collection<String> = emptyList()) {
+            val intent = Intent(ctx, ServerService::class.java).setAction(ACTION_RECONCILE)
+            if (forceRestart.isNotEmpty()) intent.putStringArrayListExtra(EXTRA_SERVICES, ArrayList(forceRestart))
+            ctx.startForegroundService(intent)
+        }
+
         fun install(ctx: Context, app: AppDef) = startJob(ctx, ACTION_INSTALL, app)
 
         /** Brings [app] to the newest version: its Alpine packages, images and install script. Data is kept. */
         fun update(ctx: Context, app: AppDef) = startJob(ctx, ACTION_UPDATE, app)
 
-        /** Updates each app in [ids] sequentially inside a single batched server restart. */
+        /** Updates each app in [ids] sequentially, pausing and restarting only the affected apps. */
         fun updateAll(ctx: Context, ids: List<String>) {
             if (ids.isEmpty()) return
             Notif.startService(ctx, 
@@ -191,6 +203,10 @@ class ServerService : Service() {
             }
         }
         current = this
+        // IPCam comes back if it was armed when the server last stopped.
+        val process = android.app.ActivityManager.RunningAppProcessInfo()
+        android.app.ActivityManager.getMyMemoryState(process)
+        CameraService.rearm(this, process.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
         worker.execute(::launch)
         scheduler.scheduleWithFixedDelay(::checkAutoDeploys, AUTO_DEPLOY_MINUTES, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Phones joining or leaving change the balancer's upstreams.
@@ -202,6 +218,10 @@ class ServerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RESTART -> worker.execute { shutdown(); launch() }
+            ACTION_RECONCILE -> {
+                val forced = intent.getStringArrayListExtra(EXTRA_SERVICES).orEmpty().toSet()
+                worker.execute { reconcileNow(forced) }
+            }
             ACTION_INSTALL, ACTION_UNINSTALL, ACTION_CLEAR, ACTION_UPDATE -> {
                 val id = intent.getStringExtra(EXTRA_APP)
                 val action = intent.action!!
@@ -266,21 +286,35 @@ class ServerService : Service() {
     private fun startSupervisor() {
         val paths = Paths(this).also { it.ensure() }
         val alpine = Alpine(this, paths)
-        if (alpine.installed) {
-            alpine.refresh()
-            val apps = Apps(this, paths)
-            for (app in apps.installed()) for (key in app.images.keys) {
-                apps.imageDir(app, key).takeIf { it.isDirectory }?.let(alpine::prepareRootfs)
-            }
-        }
+        refreshAlpine(paths, alpine)
         alpine.refreshShellRc()
         val cfg = Config(this)
+        val gated = syncDomainsAndGate(paths, alpine, cfg)
+        val next = Supervisor(paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()))
+        if (stopping) return
+        ownedSupervisor = next
+        supervisor = next
+        next.start()
+        // tailscaled keeps its own state, but settings changed while it was off still need applying.
+        if (cfg.tailscaleEnabled) Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
+    }
+
+    private fun refreshAlpine(paths: Paths, alpine: Alpine) {
+        if (!alpine.installed) return
+        alpine.refresh()
+        val apps = Apps(this, paths)
+        for (app in apps.installed()) for (key in app.images.keys) {
+            apps.imageDir(app, key).takeIf { it.isDirectory }?.let(alpine::prepareRootfs)
+        }
+    }
+
+    private fun syncDomainsAndGate(paths: Paths, alpine: Alpine, cfg: Config): Set<String> {
         val domainError = try {
             dashboard?.syncDomainsNow()
         } catch (e: Exception) {
             e.message ?: e.javaClass.simpleName
         }
-        val gated = if (domainError != null && alpine.installed) {
+        return if (domainError != null && alpine.installed) {
             val apps = Apps(this, paths)
             val blocked = apps.installed()
                 .filter { !cfg.isDisabled(it.id) && it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
@@ -291,13 +325,55 @@ class ServerService : Service() {
             }
             blocked
         } else emptySet()
-        val next = Supervisor(paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()))
+    }
+
+    private fun reconcileNow(forceRestart: Set<String> = emptySet()) {
         if (stopping) return
-        ownedSupervisor = next
-        supervisor = next
-        next.start()
-        // tailscaled keeps its own state, but settings changed while it was off still need applying.
-        if (cfg.tailscaleEnabled) Thread({ Tailscale(paths, cfg).apply() }, "tailscale-up").apply { isDaemon = true; start() }
+        try {
+            reconcileSupervisor(forceRestart)
+        } catch (e: Exception) {
+            Jobs.line("Service reconcile failed: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    private fun reconcileSync(forceRestart: Set<String> = emptySet()) = submitWorkerSync {
+        if (!stopping) reconcileSupervisor(forceRestart)
+    }
+
+    private fun removeDaemonsSync(names: Collection<String>) = submitWorkerSync {
+        supervisor?.remove(names)
+    }
+
+    private fun submitWorkerSync(block: () -> Unit) {
+        check(Thread.currentThread() !== workerThread) {
+            "reconcileSync/removeDaemonsSync must not run on the worker thread"
+        }
+        try {
+            worker.submit(block).get()
+        } catch (e: java.util.concurrent.ExecutionException) {
+            throw (e.cause as? Exception ?: e)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw IOException("Interrupted while updating services", e)
+        }
+    }
+
+    private fun reconcileSupervisor(forceRestart: Set<String> = emptySet()) {
+        val sv = supervisor
+        if (sv == null) {
+            startSupervisor()
+            return
+        }
+        val paths = Paths(this)
+        val alpine = Alpine(this, paths)
+        refreshAlpine(paths, alpine)
+        val cfg = Config(this)
+        val gated = syncDomainsAndGate(paths, alpine, cfg)
+        val desired = Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot())
+        val plan = sv.reconcile(desired, forceRestart)
+        if (cfg.tailscaleEnabled && plan.toStart.any { it.name == "tailscaled" }) {
+            Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
+        }
     }
 
     /** Builds (and pipelines, and rolls out) or deletes deployment [id]; returns the error, or null. */
@@ -316,7 +392,7 @@ class ServerService : Service() {
                 if (rc == 0) ops.runPipeline(d, "deploy") else "build exited with $rc"
             } else {
                 deploys.remove(d.id)
-                worker.submit { shutdown(); launch() }.get()
+                reconcileSync()
                 deploys.removeFiles(d, alpine)
                 null
             }
@@ -325,9 +401,12 @@ class ServerService : Service() {
         }
         // A failed build or pipeline keeps the previous version running.
         if (deploy && error == null) {
-            val running = supervisor?.daemons?.firstOrNull { it.spec.name == d.service }
-            if (running != null) running.restart() else worker.execute { shutdown(); launch() }
-            if (d.replicated) error = ops.rollout(d)
+            error = try {
+                reconcileSync(forceRestart = setOf(d.service))
+                if (d.replicated) ops.rollout(d) else null
+            } catch (e: Exception) {
+                e.message ?: e.toString()
+            }
         }
         Jobs.finish(error)
         if (!deploy || d.balance != null) runCatching { ops.refreshBalancer() }
@@ -369,6 +448,7 @@ class ServerService : Service() {
                 else -> "Removing "
             } + app.name
         )
+        var restartServices: Set<String> = app.serviceNames.toSet()
         val error = try {
             if (action == ACTION_CLEAR) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
@@ -380,11 +460,20 @@ class ServerService : Service() {
                 }
             } else if (action == ACTION_UPDATE) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
-                // Stop it first: packages and images are replaced under it. It stays installed
-                // throughout, even if the update fails half way or Android kills the app.
-                withAppStopped(app) {
+                // Single-app apk upgrades upgrade every apk package on disk and refresh global update
+                // state, so group sibling apk apps here just like Update all does.
+                val apkUpgrade = app.update.kind == "apk"
+                val group = SupervisorCore.updateRestartGroup(
+                    apps.installed().map { SupervisorCore.AppGroupInfo(it.id, it.serviceNames, it.update.kind) },
+                    setOf(app.id),
+                    apkUpgraded = apkUpgrade,
+                )
+                restartServices = group.serviceNames.toSet()
+                // Stop affected apps first: packages and images are replaced under them. They stay
+                // installed throughout, even if the update fails half way or Android kills the app.
+                withAppsStopped(group.appIds, group.serviceNames) {
                     alpine.ensure(Jobs::line)
-                    if (app.update.kind == "apk") {
+                    if (apkUpgrade) {
                         Jobs.line("Upgrading Alpine packages")
                         val rc = alpine.run("apk update && apk upgrade --no-cache", Jobs::line)
                         if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
@@ -396,7 +485,16 @@ class ServerService : Service() {
             } else {
                 // Stop it before deleting its files.
                 apps.markInstalled(app, false)
-                worker.submit { shutdown(); launch() }.get()
+                val cfg = Config(this)
+                val savedRoutes = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
+                val routeRemoved = savedRoutes.any { it.app == app.id }
+                if (routeRemoved) {
+                    cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(savedRoutes.filter { it.app != app.id })
+                }
+                reconcileSync()
+                if (routeRemoved && cfg.tailscaleEnabled) {
+                    Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
+                }
                 val rc = alpine.run(app.uninstall, Jobs::line)
                 // Images are just programs; the app's data lives in appdata/ and is kept.
                 for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))
@@ -407,10 +505,8 @@ class ServerService : Service() {
             e.message ?: e.toString()
         }
         Jobs.finish(error)
-        if (apps.isInstalled(app)) {
-            // A new app may need routes and a domain sync; an updated or cleared one only its own services.
-            if (install) worker.execute { shutdown(); launch() }
-            else if (action == ACTION_CLEAR || action == ACTION_UPDATE) startAppServices(app)
+        if (apps.isInstalled(app) && (install || action == ACTION_CLEAR || action == ACTION_UPDATE)) {
+            worker.execute { reconcileNow(forceRestart = restartServices) }
         }
         when (action) {
             ACTION_UPDATE -> {
@@ -425,22 +521,16 @@ class ServerService : Service() {
      * Runs [block] with only [app]'s services stopped; the rest of the server keeps running.
      * [PausedApps] keeps a relaunch in the meantime from starting them again.
      */
-    private fun <T> withAppStopped(app: AppDef, block: () -> T): T = PausedApps.during(listOf(app.id)) {
-        worker.submit { supervisor?.remove(app.serviceNames) }.get()
-        block()
-    }
+    private fun <T> withAppStopped(app: AppDef, block: () -> T): T =
+        withAppsStopped(listOf(app.id), app.serviceNames, block)
 
-    /** Starts [app]'s services again after [withAppStopped], from fresh specs: an update can change them. */
-    private fun startAppServices(app: AppDef) = worker.execute {
-        val sv = supervisor
-        val paths = Paths(this)
-        // The domain gate is worked out by a full launch, so leave unconfigured login apps to it.
-        if (sv == null || (app.authSetup != null && !AppAuth.isLoginConfigured(Apps(this, paths), app))) {
-            shutdown(); launch()
-            return@execute
-        }
-        val names = app.serviceNames.toSet()
-        sv.add(Services.enabled(this, paths, Config(this), skipAppIds = PausedApps.snapshot()).filter { it.name in names })
+    private fun <T> withAppsStopped(
+        appIds: Collection<String>,
+        serviceNames: Collection<String>,
+        block: () -> T,
+    ): T = PausedApps.during(appIds) {
+        removeDaemonsSync(serviceNames)
+        block()
     }
 
     private fun runMinecraftVersionJob(version: String) {
@@ -468,23 +558,30 @@ class ServerService : Service() {
         }
     }
 
-    /** Updates [requestedIds] one by one, batching the supervisor stop/start around the whole run. */
+    /** Updates [requestedIds] one by one, stopping and restarting only the affected group of apps. */
     private fun runUpdateAllJob(requestedIds: List<String>) {
         val paths = Paths(this)
         val apps = Apps(this, paths)
         val requested = requestedIds.toSet()
-        val targets = apps.installed().filter { it.id in requested }
+        val installed = apps.installed()
+        val targets = installed.filter { it.id in requested }
         if (targets.isEmpty()) return
         val alpine = Alpine(this, paths)
         Jobs.begin("Updating ${targets.size} app${if (targets.size == 1) "" else "s"}")
         val succeeded = mutableListOf<String>()
         val failed = mutableListOf<Pair<String, String>>()
-        // They stay installed throughout; only their services are held stopped.
-        PausedApps.during(targets.map { it.id }) {
+        val apkUpgrade = targets.any { it.update.kind == "apk" }
+        val group = SupervisorCore.updateRestartGroup(
+            installed.map { SupervisorCore.AppGroupInfo(it.id, it.serviceNames, it.update.kind) },
+            targets.map { it.id }.toSet(),
+            apkUpgraded = apkUpgrade,
+        )
+        // They stay installed throughout; only the affected group's services are held stopped.
+        PausedApps.during(group.appIds) {
             try {
-                worker.submit { shutdown(); launch() }.get()
+                removeDaemonsSync(group.serviceNames)
                 var apkUpgradeError: String? = null
-                if (targets.any { it.update.kind == "apk" }) {
+                if (apkUpgrade) {
                     Jobs.line("Upgrading Alpine packages")
                     try {
                         alpine.ensure(Jobs::line)
@@ -523,7 +620,7 @@ class ServerService : Service() {
             }
         }
         Jobs.finish(AppUpdatesCore.formatBatchSummary(targets.size, succeeded, failed))
-        worker.execute { shutdown(); launch() }
+        worker.execute { reconcileNow(forceRestart = group.serviceNames.toSet()) }
         AppUpdates.invalidate()
         AppUpdates.maybeCheckAsync(this, force = true)
     }
@@ -606,8 +703,6 @@ class ServerService : Service() {
         }
     }
 
-    private fun restartNow() = worker.submit { shutdown(); launch() }.get()
-
     /**
      * Takes over app [id] from cluster member [from]: installs it here if needed, turns it off
      * there, copies its data (and with [library] its library) straight from that phone, and
@@ -645,37 +740,55 @@ class ServerService : Service() {
             }
             // Off here too, so the copy doesn't race the fresh install.
             cfg.setDisabled(app.id, true)
-            restartNow()
+            reconcileSync()
 
             Jobs.line("Turning ${app.name} off on ${src.name}")
             call("POST", "/api/modules/${app.id}/disable")
             stoppedThere = true
             val deadline = System.currentTimeMillis() + 120_000
+            val svcNames = app.serviceNames.toSet()
             while (true) {
-                val m = call("GET", "/api/modules").getJSONArray("apps").let { a -> (0 until a.length()).map(a::getJSONObject) }.first { it.getString("id") == app.id }
-                if (m.optString("state") == "stopped") break
+                val overview = call("GET", "/api/overview")
+                val m = overview.getJSONObject("modules").getJSONArray("apps")
+                    .let { a -> (0 until a.length()).map(a::getJSONObject) }
+                    .first { it.getString("id") == app.id }
+                val activeServices = overview.optJSONArray("services")?.let { s ->
+                    (0 until s.length()).any { s.getJSONObject(it).optString("name") in svcNames }
+                } ?: false
+                if (m.optString("state") == "stopped" && !activeServices) break
                 if (System.currentTimeMillis() > deadline) throw java.io.IOException("${app.name} didn't stop on ${src.name}")
                 Thread.sleep(2000)
             }
 
             Jobs.line("Copying from ${src.name}…")
             val roots = apps.archiveRoots(app, cfg, alpine, library)
-            // Replace this phone's settings and database; a library is merged, never emptied.
-            for (p in app.data) alpine.removeGuest(p)
-            val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
-            apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
             val total = bytes + libraryBytes
             var shown = 0L
-            cluster.peerStream(src, "/api/modules/${app.id}/export?library=${if (library) 1 else 0}").use { res ->
-                if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} answered ${res.status}" })
-                AppArchive.read(roots, res.body) { done ->
-                    if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+            while (true) {
+                val res = cluster.peerStream(src, "/api/modules/${app.id}/export?library=${if (library) 1 else 0}")
+                try {
+                    if (res.status == 409 && System.currentTimeMillis() < deadline) {
+                        res.close()
+                        Thread.sleep(1000)
+                        continue
+                    }
+                    if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} answered ${res.status}" })
+                    // Replace this phone's settings and database; a library is merged, never emptied.
+                    for (p in app.data) alpine.removeGuest(p)
+                    val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
+                    apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
+                    AppArchive.read(roots, res.body) { done ->
+                        if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+                    }
+                    break
+                } finally {
+                    res.close()
                 }
             }
             Jobs.line("Copied ${mb(total)}")
 
             cfg.setDisabled(app.id, false)
-            restartNow()
+            reconcileSync()
             Jobs.line("${app.name} now runs on this phone")
             if (removeSource) {
                 // Never empty a library another app on that phone still uses.

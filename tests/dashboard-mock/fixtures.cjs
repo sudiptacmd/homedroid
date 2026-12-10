@@ -262,11 +262,25 @@ const installLines = title => { const name = String(title).replace(/^(Installing
   `Downloading ${name}…`, '  12% ━━━━━━━━━━━━━━━━━━', '  47% ━━━━━━━━━━━━━━━━━━', '  83% ━━━━━━━━━━━━━━━━━━', ' 100% ━━━━━━━━━━━━━━━━━━',
   'Unpacking', 'Writing configuration', `Starting ${name}`, 'Done']; };
 
+/** Service [name] is mid-halt and still visible until [stoppingUntil] expires. */
+function isStopping(p, name) {
+  const s = p.svc[name];
+  return !!(s && s.stoppingUntil > now());
+}
+
 /** A service just (re)started: "starting" for a couple of seconds, then running. */
 function bump(p, name, restart = false) {
   const s = p.svc[name] ||= {state: 'running', restarts: 0};
+  s.stoppingUntil = 0;
   s.state = 'running'; s.startingUntil = now() + 2500;
   if (restart) s.restarts++;
+}
+
+/** A service was asked to stop: "stopping" while its process finishes exiting. */
+function halt(p, name, ms = 1200) {
+  const s = p.svc[name] ||= {state: 'running', restarts: 0};
+  s.startingUntil = 0;
+  s.stoppingUntil = now() + ms;
 }
 
 // ---- Views: the JSON shapes of the Kotlin handlers ---------------------------------------------
@@ -303,11 +317,17 @@ function serviceList(p) {
   return names;
 }
 function daemon(p, name) {
+  const s = p.svc[name];
+  if (s && s.stoppingUntil > now()) return {name, state: 'stopping', restarts: s.restarts};
   if (!serviceList(p).includes(name)) return null;
-  const s = p.svc[name] ||= {state: 'running', restarts: 0};
-  return {name, state: s.startingUntil > now() ? 'starting' : s.state, restarts: s.restarts};
+  const d = p.svc[name] ||= {state: 'running', restarts: 0};
+  return {name, state: d.startingUntil > now() ? 'starting' : d.state, restarts: d.restarts};
 }
-const services = p => serviceList(p).map(n => daemon(p, n));
+const services = p => {
+  const active = serviceList(p);
+  const stopping = Object.keys(p.svc).filter(n => !active.includes(n) && isStopping(p, n));
+  return [...active, ...stopping].map(n => daemon(p, n)).filter(Boolean);
+};
 
 const PAPER_VERSIONS = ['26.3', '26.2', '26.1.2', '1.21.11', '1.21.8', '1.21.4', '1.20.6', '1.20.4', '1.19.4', '1.18.2', '1.17.1'];
 
@@ -471,8 +491,11 @@ function modules(p) {
       return {...o, state: 'backoff', restarts: 3};
     }
     const ds = o.services.map(n => daemon(p, n));
-    if (ds.some(x => !x)) return {...o, state: 'stopped'};
-    const order = ['running', 'starting', 'stopped', 'backoff'];
+    if (ds.every(x => !x)) return {...o, state: 'stopped'};
+    if (ds.some(x => !x || x.state === 'stopping')) {
+      return {...o, state: 'stopping', restarts: ds.filter(Boolean).reduce((s, x) => s + x.restarts, 0)};
+    }
+    const order = ['running', 'starting', 'backoff'];
     const worst = ds.reduce((w, x) => order.indexOf(x.state) > order.indexOf(w.state) ? x : w);
     return {...o, state: worst.state, restarts: ds.reduce((s, x) => s + x.restarts, 0)};
   });
@@ -488,7 +511,7 @@ function diagnostics(p, stamp = new Date()) {
   const iso = stamp.toISOString().replace(/\.\d+Z$/, 'Z'), mb = n => `${Math.round(n)} MB`;
   const up = Math.floor((now() - p.bootAt) / 1000), d = Math.floor(up / 86400), h = Math.floor(up % 86400 / 3600), m = Math.floor(up % 3600 / 60);
   const lines = [
-    'Homedroid diagnostics', `Generated: ${iso}`, 'Passwords, keys and tokens are removed from the logs. Read the report before you share it.', '',
+    'Homedroid diagnostics', `Generated: ${iso}`, 'Passwords, keys, tokens, public IP addresses, emails and device IDs are removed from the logs. Read the report before you share it.', '',
     '== App ==', `Version: ${p.version} (11000)`, '',
     '== Device ==', `Model: ${p.model}`, `Android: ${p.android} (SDK 34)`, 'ABI: arm64-v8a, armeabi-v7a, armeabi',
     `RAM: ${mb(p.ramTotalMb * 0.38)} free of ${mb(p.ramTotalMb)}`, `Storage: ${mb(p.storageFreeMb)} free of ${mb(p.storageTotalMb)}`,
@@ -741,7 +764,7 @@ function macroLooks() {
 module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
-  createPhone, createCluster, startJob, installLines, bump, walk, treeSize,
+  createPhone, createCluster, startJob, installLines, bump, halt, isStopping, walk, treeSize,
   status, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
