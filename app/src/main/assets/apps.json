@@ -791,6 +791,12 @@
           "MARIADB_PASSWORD": "{{secret}}",
           "MARIADB_ROOT_PASSWORD": "{{secret}}"
         },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "# MariaDB's first start runs DROP USER root@<hostname> to tidy up. Android's hostname is\n# localhost, so that drops root@localhost and the next statement fails with ERROR 1133, leaving\n# no romm user. Run a copy of the image's entrypoint that skips the drop when the host is localhost.\nd=/var/lib/mysql\n# A first start that failed that way left system tables and no romm database. Nothing of the\n# user's is in it yet, so clear it and let initialisation run again.\nif [ -d \"$d/mysql\" ] && [ ! -d \"$d/$MARIADB_DATABASE\" ]; then\n  echo 'Homedroid: clearing a MariaDB folder left by a failed first start'\n  find \"$d\" -mindepth 1 -maxdepth 1 -exec rm -rf {} +\nfi\ne=/tmp/homedroid-mariadb-entrypoint.sh\nsed \"s/@@hostname,/IF(@@hostname='localhost','',@@hostname),/\" /usr/local/bin/docker-entrypoint.sh > \"$e\"\nchmod 755 \"$e\"\nexec \"$e\" mariadbd \"$@\"",
+          "sh"
+        ],
         "args": [
           "--innodb-use-native-aio=0",
           "--innodb-buffer-pool-size=64M",
