@@ -16,6 +16,13 @@ test('every catalog app declares a valid update spec', () => {
   }
 });
 
+test('Anime installs and runs the BusyBox extras httpd applet', () => {
+  const anime = catalog.find(app => app.id === 'anime');
+  assert.ok(anime, 'Anime app must exist in the catalog');
+  assert.ok(anime.install.includes('apk add --no-cache busybox-extras'), 'Anime must install busybox-extras');
+  assert.deepEqual(anime.run.slice(0, 2), ['/bin/busybox-extras', 'httpd']);
+});
+
 test('apk apps list non-empty packages matching their install script', () => {
   for (const app of catalog.filter(a => a.update.kind === 'apk')) {
     assert.ok(Array.isArray(app.update.packages) && app.update.packages.length > 0, `${app.id} apk packages must be non-empty`);

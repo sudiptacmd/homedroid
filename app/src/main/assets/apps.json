@@ -48,13 +48,13 @@
     "bundle": "anime",
     "port": 8097,
     "size": "≈ 1 MB",
-    "install": "mkdir -p /var/lib/anime",
+    "install": "apk add --no-cache busybox-extras\nmkdir -p /var/lib/anime",
     "uninstall": "rm -rf /var/lib/anime",
     "data": [
       "/var/lib/anime"
     ],
     "run": [
-      "/bin/busybox",
+      "/bin/busybox-extras",
       "httpd",
       "-f",
       "-p",
