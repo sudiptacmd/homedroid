@@ -914,6 +914,8 @@ class Dashboard(private val ctx: Context) {
                     // Checked first so a refused request saves nothing.
                     if (cfg.netbirdSetupKey.isEmpty() && body.optString("setupKey").isBlank()) return Response.error(400, "a setup key is needed")
                     saveNetBird(body)?.let { return it }
+                    val runtime = NetBirdRuntime(ctx)
+                    if (!runtime.ready) return installNetBird(runtime)
                 }
                 cfg.netbirdEnabled = on
             }
@@ -1009,7 +1011,27 @@ class Dashboard(private val ctx: Context) {
         .put("managementUrl", cfg.netbirdManagementUrl)
         .put("proxy", cfg.netbirdProxy)
         .put("proxyPort", NetBirdCore.PROXY_PORT)
-        .put("status", if (cfg.netbirdEnabled) NetBird(paths, cfg).status() else JSONObject().put("state", "Stopped"))
+        .put("status", when {
+            !cfg.netbirdEnabled -> JSONObject().put("state", "Stopped")
+            // shortcut: after an app update the new binary isn't fetched on its own; download it at start-up if users trip on this.
+            !NetBirdRuntime(ctx).ready -> JSONObject().put("state", "Error")
+                .put("error", "This version's NetBird isn't downloaded yet. Turn NetBird off and on to download it.")
+            else -> NetBird(paths, cfg).status()
+        })
+
+    /** Downloads NetBird as the dashboard's job, then turns it on; settings are already saved. */
+    private fun installNetBird(runtime: NetBirdRuntime): Response {
+        if (!runtime.supported) return Response.error(409, "NetBird isn't available for this phone's CPU in this build")
+        if (Jobs.running) return Response.error(409, "Another job is running; wait for it to finish")
+        Jobs.begin("Installing NetBird")
+        Thread({
+            Jobs.line("Downloading ${runtime.bundle?.optString("file")} (${(runtime.bundle?.optLong("bytes") ?: 0) shr 20} MB)")
+            val error = try { runtime.download() } catch (e: Exception) { e.message ?: e.toString() }
+            if (error == null) { cfg.netbirdEnabled = true; ServerService.restart(ctx) }
+            Jobs.finish(error)
+        }, "netbird-install").apply { isDaemon = true; start() }
+        return Response.ok()
+    }
 
     private fun netbirdRoute(r: Request, seg: List<String>): Response {
         if (r.method == "GET" && seg.isEmpty()) return Response.json(netbirdJson())

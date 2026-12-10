@@ -1,0 +1,34 @@
+name: NetBird runtime
+
+# Builds the NetBird daemon (native/build-netbird.sh) on its own, for testing changes to it.
+# Releases build it in release.yml and attach it to the GitHub release.
+on:
+  push:
+    paths: [native/build-netbird.sh, 'native/netbirdd/**', .github/workflows/netbird.yml]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Install NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;30.0.16248370" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: native/build-netbird.sh arm64-v8a x86_64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: netbird-runtime
+          path: |
+            native/out/netbird-runtime-*.tar.gz
+            app/src/main/assets/netbird-runtime.json

@@ -163,7 +163,8 @@ If a module install fails after Alpine is unpacked, open a new Terminal or SSH s
 run `PROOT_VERBOSE=2 alpine` to see where PRoot fails while starting the Alpine shell.
 
 For remote access, enable **Tailscale** and follow its login link, enable **NetBird** with a
-setup key from your NetBird network (cloud or self-hosted), or set up a **Cloudflare
+setup key from your NetBird network (cloud or self-hosted; the app downloads NetBird, about
+13 MB, the first time), or set up a **Cloudflare
 Tunnel** with a hostname pointing to the service’s local port. Both work behind CGNAT without
 router port forwarding. Each module includes a setup guide. The direct LAN address is HTTP;
 use a trusted network or an encrypted tunnel. Other VPN services, such as ZeroTier, cannot run
