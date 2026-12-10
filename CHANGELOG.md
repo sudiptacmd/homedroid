@@ -5,6 +5,7 @@ What changed in each Homedroid release, newest first. Each release also has full
 
 ## Unreleased
 
+- The diagnostics report also masks public and tailnet IP addresses, email addresses, MAC addresses, UUIDs and Tailscale node keys and names, not only passwords, keys and tokens.
 - IPCam stays armed across server restarts (#141). If you armed it on the phone, it comes back when the server starts again; on Android 11 and later, after a reboot it comes back the next time Homedroid is opened. Turning it off on the phone, from its notification or by disabling IPCam keeps it off.
 - Fix Romm's database failing its first start on Android, which left Romm unable to sign in to MariaDB. Installs stuck in that state repair themselves on the next start.
 

@@ -753,7 +753,7 @@ The marketing site is static HTML/CSS/JS in [`site/`](site/), published by
 ## Contributing and feedback
 
 The most useful contribution is trying it on a phone and reporting what happened. Include the
-model, Android version and the Diagnostics report (dashboard → Settings → Diagnostics; passwords, keys and tokens are removed, but read it before you share it). [`tools/bench.py`](tools/bench.py) measures your device;
+model, Android version and the Diagnostics report (dashboard → Settings → Diagnostics; passwords, keys, tokens, public IP addresses, emails and device IDs are removed, but read it before you share it). [`tools/bench.py`](tools/bench.py) measures your device;
 emulator throughput is not evidence of real Wi-Fi performance.
 
 - 🐛 [Report a bug](https://github.com/sudiptacmd/homedroid/issues/new?template=bug_report.yml).

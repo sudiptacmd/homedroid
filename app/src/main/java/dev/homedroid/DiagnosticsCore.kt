@@ -84,13 +84,53 @@ object DiagnosticsCore {
     private val ARR_KEY = Regex("""(?i)\b(prowlarr|radarr|sonarr|lidarr|readarr|bazarr|seerr):\s*[0-9A-Za-z+/=_-]{20,}""")
     private val PRIVATE_KEY = Regex("""-----BEGIN [A-Z ]*PRIVATE KEY-----.*""")
 
+    // Identifiers: what ties a report to a person, a network or a device.
+    const val IP = "[ip]"
+    const val EMAIL = "[email]"
+    const val ID = "[id]"
+    private val EMAIL_ADDRESS = Regex("""(?i)\b[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b""")
+    private val MAC = Regex("""(?i)(?<![\w:])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![\w:])""")
+    private val UUID = Regex("""(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b""")
+    /** Tailscale node, disco and machine keys, stable node ids, and MagicDNS names (which carry the tailnet name). */
+    private val TAILSCALE_KEY = Regex("""(?i)\b(nodekey|discokey|machinekey|nlpub|privkey|mkey|dkey|nkey):\[?[0-9a-z]+]?""")
+    private val TAILSCALE_NODE_ID = Regex("""\bn[A-Za-z0-9]{5,}CNTRL\b""")
+    private val TAILNET_NAME = Regex("""(?i)\b(?:[a-z0-9-]+\.)+ts\.net\b""")
+    private val IPV4 = Regex("""(?<![\w.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\w]|\.\d)""")
+    private val IPV6 = Regex("""(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![\w:])""")
+
+    /** Private, loopback, link-local and multicast IPv4 addresses say nothing about who you are; the rest are masked. */
+    private fun localIpv4(o: List<Int>) = o[0] == 0 || o[0] == 10 || o[0] == 127 || (o[0] == 169 && o[1] == 254) ||
+        (o[0] == 172 && o[1] in 16..31) || (o[0] == 192 && o[1] == 168) || o[0] >= 224
+
+    private fun ipv6(candidate: String): Boolean {
+        val groups = candidate.split(":")
+        if (groups.any { it.length > 4 } || groups.all { it.isEmpty() }) return false
+        return candidate.contains("::") || groups.size == 8
+    }
+
+    /** [line] with public and tailnet IP addresses, emails, MAC addresses, UUIDs and Tailscale node identities masked. */
+    fun redactIdentifiers(line: String): String {
+        var s = EMAIL_ADDRESS.replace(line, EMAIL)
+        s = TAILSCALE_KEY.replace(s) { "${it.groupValues[1]}:$ID" }
+        s = TAILSCALE_NODE_ID.replace(s, ID)
+        s = TAILNET_NAME.replace(s, "[tailnet host]")
+        s = UUID.replace(s, ID)
+        s = MAC.replace(s, "[mac]")
+        s = IPV4.replace(s) { m ->
+            val octets = m.groupValues.drop(1).map { it.toInt() }
+            if (octets.any { it > 255 } || localIpv4(octets)) m.value else IP
+        }
+        s = IPV6.replace(s) { m -> if (ipv6(m.value) && m.value != "::1" && m.value != "::") IP else m.value }
+        return s
+    }
+
     private fun secretName(name: String): Boolean {
         if (name.split(NAME_SPLIT).any { it.lowercase() in SECRET_WORDS }) return true
         val joined = NAME_JOIN.replace(name, "").lowercase()
         return SECRET_SUFFIXES.any { joined.endsWith(it) }
     }
 
-    /** [line] with passwords, keys, tokens and credentials in URLs replaced by `***`; the rest is kept. */
+    /** [line] with passwords, keys, tokens and credentials in URLs replaced by `***`, and identifiers by [redactIdentifiers]; the rest is kept. */
     fun redact(line: String): String {
         var s = if (line.length > MAX_INPUT_CHARS) line.substring(0, MAX_INPUT_CHARS) else line
         s = PRIVATE_KEY.replace(s, "[private key removed]")
@@ -102,7 +142,7 @@ object DiagnosticsCore {
         s = ARR_KEY.replace(s) { "${it.groupValues[1]}: $MASK" }
         s = WHOLE_LINE_HEADER.replace(s) { it.groupValues[1] + it.groupValues[2] + MASK }
         s = FLAG.replace(s) { it.groupValues[1] + it.groupValues[2] + masked(it.groupValues[3]) }
-        return maskKeyValues(s)
+        return redactIdentifiers(maskKeyValues(s))
     }
 
     /** Masks the value of every `name=value` / `name: value` whose name is a secret's; a plain name's value is still searched. */
@@ -178,7 +218,7 @@ object DiagnosticsCore {
         }
         out.add("Homedroid diagnostics")
         out.add("Generated: ${field(report.generatedAt)}")
-        out.add("Passwords, keys and tokens are removed from the logs. Read the report before you share it.")
+        out.add("Passwords, keys, tokens, public IP addresses, emails and device IDs are removed from the logs. Read the report before you share it.")
         section("App")
         out.add("Version: ${field(report.appVersion)} (${report.versionCode})")
         section("Device")
