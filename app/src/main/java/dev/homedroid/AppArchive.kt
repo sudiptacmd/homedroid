@@ -146,7 +146,7 @@ object AppArchive {
         val root = roots[parts[0]] ?: throw IOException("unexpected data in archive: ${parts[0]}")
         var f = root.dir
         for (part in parts.drop(1)) {
-            if (FsCore.isSymlink(f)) throw IOException("archive writes through a link")
+            if (FsCore.mayBeSymlink(f)) throw IOException("archive writes through a link")
             f = File(f, part)
         }
         return f

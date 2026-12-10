@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import android.content.Context
+import android.os.Build
 import java.io.File
 
 object Services {
@@ -86,7 +87,17 @@ object Services {
         // Alpine.command passes env as `env -i NAME=value` arguments, which `ps` shows.
         val tokenFile = File(alpine.root, TUNNEL_TOKEN_FILE)
         if (c.tunnelToken.isNotEmpty() && !c.isDisabled("tunnel")) {
-            if (alpine.installed) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                // Android 8+ keeps the native launch it has always had; the token goes through
+                // the environment so it doesn't show up in `ps`.
+                add(
+                    Spec(
+                        "cloudflared",
+                        listOf(p.exe("cloudflared"), "tunnel", "--no-autoupdate", "run"),
+                        mapOf("TUNNEL_TOKEN" to c.tunnelToken),
+                    )
+                )
+            } else if (alpine.installed) {
                 // Use Alpine's resolv.conf: Android has no /etc/resolv.conf, so Go's resolver in
                 // cloudflared otherwise falls back to the unusable loopback resolver [::1]:53.
                 writeSecret(tokenFile, c.tunnelToken)

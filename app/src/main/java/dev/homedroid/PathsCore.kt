@@ -1,9 +1,7 @@
 package dev.homedroid
 
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
+import java.io.IOException
 
 /** Pure symlink maintenance helpers for [Paths], kept Android-free for JVM tests. */
 object PathsCore {
@@ -34,24 +32,20 @@ object PathsCore {
         }
     }
 
+    // FsCore instead of java.nio.file, which Android only has from 8.0 (API 26).
     private fun defaultReadLink(path: String): String? = try {
-        val p = Paths.get(path)
-        if (Files.isSymbolicLink(p)) Files.readSymbolicLink(p).toString() else null
+        val f = File(path)
+        if (FsCore.isSymlink(f)) FsCore.readlink(f) else null
     } catch (_: Exception) {
         null
     }
 
     private fun defaultCreateLink(target: String, linkPath: String) {
-        Files.createSymbolicLink(Paths.get(linkPath), Paths.get(target))
+        FsCore.symlink(target, File(linkPath))
     }
 
+    /** rename(2): atomic within one directory, and it replaces a symlink itself, never its target. */
     private fun defaultRename(from: String, to: String) {
-        val src = Paths.get(from)
-        val dst = Paths.get(to)
-        try {
-            Files.move(src, dst, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        } catch (_: UnsupportedOperationException) {
-            Files.move(src, dst, StandardCopyOption.REPLACE_EXISTING)
-        }
+        if (!File(from).renameTo(File(to))) throw IOException("could not rename $from to $to")
     }
 }
