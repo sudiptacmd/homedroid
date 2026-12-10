@@ -15,6 +15,27 @@ model, Android version, and the service's log (dashboard → Logs, or `files/log
 
 ## Development setup
 
+### Dashboard changes without a phone
+
+For dashboard-only work, run the mock server from the repository root with Node.js:
+
+```sh
+node tests/dashboard-mock/server.cjs
+```
+
+Open `http://127.0.0.1:8787` and sign in with the mock password `demo`. The
+mock serves the real dashboard with simulated phone responses and requires no
+Android SDK or emulator. To run the dashboard rendering and action tests:
+
+```sh
+node --test tests/dashboard-redesign.test.cjs
+```
+
+See the [dashboard mock guide](tests/dashboard-mock/README.md) for optional
+browser checks. Use the device setup below to verify actual Android behavior.
+
+### Android app setup
+
 1. Install JDK 21+, Go, the Android SDK and NDK; set `ANDROID_NDK_HOME`.
 2. `native/build-all.sh` builds the bundled binaries into `app/src/main/jniLibs/` (ignored by git).
 3. `./gradlew assembleDebug` and install the APK for your phone or emulator's ABI.
