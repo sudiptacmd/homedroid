@@ -15,7 +15,7 @@
 
 **[English](README.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md)**
 
-**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 1.1.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.1.0) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
+**[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 1.2.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.2.0) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
 That phone in your drawer still has a CPU, a camera, Wi-Fi and storage. It can do more than
 hold a charge badly. **Homedroid turns an old Android phone into a self-hosted home server**:
@@ -34,7 +34,7 @@ deck and a wireless webcam through Homedroid Desktop. Free software, built by Su
 <img src="docs/screenshots/dashboard-overview-dark.png" width="1000" alt="Homedroid 0.9.6 web dashboard: an old Android phone home server, Forest theme, server health and live vitals">
 
 *Phone screenshots are from an emulator. Dashboard screenshots use the actual dashboard with
-mock API data, not hardware benchmarks. Last updated: 8 December 2026.*
+mock API data, not hardware benchmarks. Last updated: 10 December 2026.*
 
 ## What’s new
 
@@ -93,24 +93,24 @@ release.
 
 ## Download
 
-Homedroid is **1.1.0**. Android 8.0+ is required. Use ARM64 for most modern phones;
+Homedroid is **1.2.0**. Android 8.0+ is required. Use ARM64 for most modern phones;
 Immich and local llama.cpp need 64-bit. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
 | Phone | APK |
 |---|---|
-| Most phones, 64-bit ARM | [homedroid-1.1.0-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-1.1.0-arm64-v8a.apk) |
-| Older 32-bit ARM phones | [homedroid-1.1.0-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-1.1.0-armeabi-v7a.apk) |
-| x86_64 emulators / compatible Chromebooks | [homedroid-1.1.0-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-1.1.0-x86_64.apk) |
-| Not sure; larger download | [homedroid-1.1.0-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-1.1.0-universal.apk) |
+| Most phones, 64-bit ARM | [homedroid-1.2.0-arm64-v8a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-1.2.0-arm64-v8a.apk) |
+| Older 32-bit ARM phones | [homedroid-1.2.0-armeabi-v7a.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-1.2.0-armeabi-v7a.apk) |
+| x86_64 emulators / compatible Chromebooks | [homedroid-1.2.0-x86_64.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-1.2.0-x86_64.apk) |
+| Not sure; larger download | [homedroid-1.2.0-universal.apk](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-1.2.0-universal.apk) |
 
 Open the APK on the phone and allow installation from your browser or file manager, or run:
 
 ```sh
-adb install homedroid-1.1.0-arm64-v8a.apk
+adb install homedroid-1.2.0-arm64-v8a.apk
 ```
 
-Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/SHA256SUMS).
+Check APK downloads against [SHA256SUMS](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/SHA256SUMS).
 Signed releases install over earlier signed releases and keep your apps and data.
 **Updating Homedroid:** dashboard → Settings → App updates. Android may ask for confirmation
 on the phone. **Updating installed server apps:** use their Update button in Apps or Modules.
@@ -123,10 +123,10 @@ it opens a local control page at `http://127.0.0.1:8891`.
 
 | Computer | 0.9.6 or newer download |
 |---|---|
-| Linux x86_64 | [homedroid-desktop-v1.1.0-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-desktop-v1.1.0-linux-x86_64.tar.gz) |
-| Linux ARM64 | [homedroid-desktop-v1.1.0-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-desktop-v1.1.0-linux-aarch64.tar.gz) |
-| Windows x86_64 | [homedroid-desktop-v1.1.0-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-desktop-v1.1.0-windows-x86_64.zip) |
-| macOS Intel + Apple Silicon | [homedroid-desktop-v1.1.0-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.1.0/homedroid-desktop-v1.1.0-macos-universal.tar.gz) |
+| Linux x86_64 | [homedroid-desktop-v1.2.0-linux-x86_64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-desktop-v1.2.0-linux-x86_64.tar.gz) |
+| Linux ARM64 | [homedroid-desktop-v1.2.0-linux-aarch64.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-desktop-v1.2.0-linux-aarch64.tar.gz) |
+| Windows x86_64 | [homedroid-desktop-v1.2.0-windows-x86_64.zip](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-desktop-v1.2.0-windows-x86_64.zip) |
+| macOS Intel + Apple Silicon | [homedroid-desktop-v1.2.0-macos-universal.tar.gz](https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-desktop-v1.2.0-macos-universal.tar.gz) |
 
 [All releases](https://github.com/sudiptacmd/homedroid/releases) ·
 [Desktop setup and permissions](desktop/README.md) ·
@@ -718,7 +718,7 @@ adb install app/build/outputs/apk/release/app-arm64-v8a-release.apk
 On Windows, `tools/dev.ps1` selects already-installed project-local tools. Native build scripts accept ABI
 arguments, for example `native/build-ffmpeg.sh arm64-v8a`. To sign with your own key, copy
 `keystore.properties.example` to `keystore.properties`; otherwise local builds use the debug
-key and cannot update an official signed release. CI tags such as `v1.1.0` publish signed
+key and cannot update an official signed release. CI tags such as `v1.2.0` publish signed
 APKs and runtime archives; the Desktop workflow publishes the companion archives.
 
 **Releasing:** download links must never point at files that don't exist yet, so the docs move
