@@ -1099,8 +1099,9 @@ html[data-skin="el-capitane"] .side { background: color-mix(in srgb, #e8e8ed 74%
 html[data-skin="el-capitane-dark"] .side { background: color-mix(in srgb, #2a2a2e 74%, transparent); }
 html[data-skin^="el-capitane"] .side { border-right: .5px solid var(--hair); }
 html[data-skin^="el-capitane"] .top { border-bottom: .5px solid var(--hair); }
-html[data-skin^="el-capitane"] .side > .brand { flex-wrap: wrap; row-gap: 14px; }
-html[data-skin^="el-capitane"] .side > .brand::before { content: ""; flex: 0 0 100%; height: 12px; background: radial-gradient(circle at 6px 6px, #ff5f57 5px, color-mix(in srgb, #ff5f57 70%, black) 5.5px, transparent 6px), radial-gradient(circle at 26px 6px, #febc2e 5px, color-mix(in srgb, #febc2e 70%, black) 5.5px, transparent 6px), radial-gradient(circle at 46px 6px, #28c840 5px, color-mix(in srgb, #28c840 70%, black) 5.5px, transparent 6px); background-repeat: no-repeat; background-size: 52px 12px; }
+/* Window controls only where the sidebar is wide enough to hold them (not rail, top bar or icons-only). */
+html[data-skin^="el-capitane"]:is(:not([data-layout]), [data-layout="sidebar"], [data-layout="split"]) body:not(.nav-collapsed) .side > .brand { flex-wrap: wrap; row-gap: 14px; }
+html[data-skin^="el-capitane"]:is(:not([data-layout]), [data-layout="sidebar"], [data-layout="split"]) body:not(.nav-collapsed) .side > .brand::before { content: ""; flex: 0 0 100%; height: 12px; background: radial-gradient(circle at 6px 6px, #ff5f57 5px, color-mix(in srgb, #ff5f57 70%, black) 5.5px, transparent 6px), radial-gradient(circle at 26px 6px, #febc2e 5px, color-mix(in srgb, #febc2e 70%, black) 5.5px, transparent 6px), radial-gradient(circle at 46px 6px, #28c840 5px, color-mix(in srgb, #28c840 70%, black) 5.5px, transparent 6px); background-repeat: no-repeat; background-size: 52px 12px; }
 html[data-skin^="el-capitane"] .nav a { border: 0; border-radius: 6px; min-height: 30px; padding: 5px 10px; color: var(--text); font-weight: 500; box-shadow: none; transition: background var(--duration-fast), color var(--duration-fast); }
 html[data-skin^="el-capitane"] .nav a svg { color: var(--accent); }
 html[data-skin^="el-capitane"] .nav a:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
