@@ -5,7 +5,6 @@ import android.graphics.Typeface
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.util.Base64
 
 /** Local images and fonts for the deck look: one small file each, referenced by id from macropads.json. */
 class MacroAssets private constructor(ctx: Context) {
@@ -55,7 +54,7 @@ class MacroAssets private constructor(ctx: Context) {
         val used = files().filter { text.contains("\"${it.nameWithoutExtension}\"") }
         if (used.isEmpty()) return JSONObject()
         if (used.sumOf { it.length() } > EXPORT_CAP) return null
-        return JSONObject().apply { used.forEach { f -> put(f.nameWithoutExtension, describe(f).put("data", Base64.getEncoder().encodeToString(f.readBytes()))) } }
+        return JSONObject().apply { used.forEach { f -> put(f.nameWithoutExtension, describe(f).put("data", Base64Codec.encode(f.readBytes()))) } }
     }
     /** Stores the assets embedded by [export]; existing ids are kept. */
     fun import(assets: JSONObject) {
@@ -64,7 +63,7 @@ class MacroAssets private constructor(ctx: Context) {
             require(MacroAssetsCore.isId(id)) { "Invalid asset id" }
             if (file(id) != null) return@forEach
             val o = assets.getJSONObject(id)
-            val bytes = Base64.getDecoder().decode(o.getString("data"))
+            val bytes = Base64Codec.decode(o.getString("data"))
             val newId = put(o.getString("kind"), bytes, o.optString("name"))
             // Keep the original id so references in the imported deck still resolve.
             val moved = file(newId) ?: return@forEach

@@ -16,7 +16,7 @@ TAILSCALE_VERSION="${TAILSCALE_VERSION:-v1.102.5}"
 TAILSCALE_TAGS="ts_include_cli,ts_omit_aws,ts_omit_bird,ts_omit_tap,ts_omit_kube,ts_omit_completion,ts_omit_ssh"
 TAILSCALE_TAGS+=",ts_omit_wakeonlan,ts_omit_capture,ts_omit_relayserver,ts_omit_systray,ts_omit_taildrop,ts_omit_tpm"
 TAILSCALE_TAGS+=",ts_omit_desktop_sessions"
-API=26
+API=24
 
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$here/.work"

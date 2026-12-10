@@ -49,7 +49,7 @@ class Tailscale(private val p: Paths, private val c: Config) {
         val out = StringBuilder()
         val reader = Thread { proc.inputStream.bufferedReader().forEachLine { synchronized(out) { out.appendLine(it) } } }
             .apply { isDaemon = true; start() }
-        val done = proc.waitFor(timeoutS, TimeUnit.SECONDS)
+        val done = Procs.waitFor(proc, timeoutS, TimeUnit.SECONDS)
         if (!done) proc.destroy()
         reader.join(1000)
         return (if (done) proc.exitValue() else -1) to synchronized(out) { out.toString().trim() }

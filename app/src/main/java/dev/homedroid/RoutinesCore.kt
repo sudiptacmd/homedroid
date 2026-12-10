@@ -6,22 +6,41 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.nio.charset.Charset
-import java.time.DayOfWeek
-import java.time.LocalTime
-import java.time.ZonedDateTime
-import java.util.Base64
 import javax.xml.parsers.DocumentBuilderFactory
 
 /** When a routine runs: daily or on weekdays at a time, or every few hours. */
-class Schedule(val type: String, val time: LocalTime, val hours: Int) {
-    /** The first run strictly after [after]. */
-    fun next(after: ZonedDateTime): ZonedDateTime {
-        if (type == "interval") return after.plusHours(hours.toLong()).withSecond(0).withNano(0)
-        var t = after.toLocalDate().atTime(time).atZone(after.zone)
-        while (!t.isAfter(after) || type == "weekdays" && t.dayOfWeek in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)) {
-            t = t.toLocalDate().plusDays(1).atTime(time).atZone(after.zone)
+class Schedule(val type: String, val time: ClockTime, val hours: Int) {
+    /**
+     * The first run strictly after [after] (epoch milliseconds), in [zone]. epoch millis and
+     * java.util.Calendar replace java.time, which only arrived in Android 8 (API 26).
+     */
+    fun next(after: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): Long {
+        val c = java.util.Calendar.getInstance(zone)
+        c.timeInMillis = after
+        if (type == "interval") {
+            c.add(java.util.Calendar.HOUR_OF_DAY, hours)
+            c.set(java.util.Calendar.SECOND, 0)
+            c.set(java.util.Calendar.MILLISECOND, 0)
+            return c.timeInMillis
         }
-        return t
+        // One run per local day, even on the night the clocks go back: the second 02:30 is an
+        // hour later in real time, and a schedule that already ran must not run again.
+        val afterYear = c.get(java.util.Calendar.YEAR)
+        val afterDay = c.get(java.util.Calendar.DAY_OF_YEAR)
+        val afterMinute = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        while (true) {
+            c.set(java.util.Calendar.HOUR_OF_DAY, time.hour)
+            c.set(java.util.Calendar.MINUTE, time.minute)
+            c.set(java.util.Calendar.SECOND, 0)
+            c.set(java.util.Calendar.MILLISECOND, 0)
+            val sameDay = c.get(java.util.Calendar.YEAR) == afterYear &&
+                c.get(java.util.Calendar.DAY_OF_YEAR) == afterDay
+            val laterToday = sameDay && time.hour * 60 + time.minute > afterMinute
+            val weekend = type == "weekdays" && (c.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SATURDAY ||
+                c.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY)
+            if (c.timeInMillis > after && !weekend && (!sameDay || laterToday)) return c.timeInMillis
+            c.add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }
     }
 
     fun toJson(): JSONObject = JSONObject().put("type", type).put("time", "%02d:%02d".format(time.hour, time.minute)).put("hours", hours)
@@ -34,9 +53,14 @@ class Schedule(val type: String, val time: LocalTime, val hours: Int) {
             require(m != null) { "Enter a time like 07:00" }
             val hours = o.optInt("hours", 3)
             require(type != "interval" || hours in 1..24) { "Run every 1 to 24 hours" }
-            return Schedule(type, LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toInt()), hours)
+            return Schedule(type, ClockTime(m.groupValues[1].toInt(), m.groupValues[2].toInt()), hours)
         }
     }
+}
+
+/** A time of day, standing in for java.time.LocalTime on Android 7. */
+class ClockTime(val hour: Int, val minute: Int) {
+    init { require(hour in 0..23 && minute in 0..59) { "Enter a time like 07:00" } }
 }
 
 /** An item from an RSS or Atom feed. */
@@ -125,7 +149,7 @@ object RoutineText {
         val cs = charset(m.groupValues[1])
         val data = m.groupValues[3]
         try {
-            if (m.groupValues[2].equals("B", true)) String(Base64.getMimeDecoder().decode(data), cs)
+            if (m.groupValues[2].equals("B", true)) String(Base64Codec.decode(data), cs)
             else String(qp(data.replace('_', ' ').toByteArray(Charsets.ISO_8859_1)), cs)
         } catch (_: Exception) { m.value }
     }.let(::clean)
@@ -191,7 +215,7 @@ object RoutineText {
         }
         if (!type.startsWith("text/")) return ""
         val bytes = when (encoding.trim().lowercase()) {
-            "base64" -> try { Base64.getMimeDecoder().decode(String(raw, Charsets.ISO_8859_1).replace(Regex("[^A-Za-z0-9+/=]"), "").let { it.substring(0, it.length / 4 * 4) }) } catch (_: Exception) { ByteArray(0) }
+            "base64" -> try { Base64Codec.decode(String(raw, Charsets.ISO_8859_1).replace(Regex("[^A-Za-z0-9+/=]"), "")) } catch (_: Exception) { ByteArray(0) }
             "quoted-printable" -> qp(raw)
             else -> raw
         }

@@ -10,12 +10,6 @@ import java.io.IOException
 import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.net.URLEncoder
-import java.nio.file.FileVisitResult
-import java.nio.file.Files
-import java.nio.file.LinkOption
-import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
-import java.nio.file.attribute.BasicFileAttributes
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -103,7 +97,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
             }
             "POST" to "move" -> {
                 val to = resolve(root, r.json().optString("to"), follow = false) ?: return Response.error(403, "outside ${root.label}")
-                if (f == root.dir.canonicalFile || !Files.exists(f.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                if (f == root.dir.canonicalFile || !FsCore.exists(f)) {
                     return Response.error(404, "nothing to move")
                 }
                 if (to.exists()) return Response.error(409, "${to.name} already exists")
@@ -113,7 +107,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
             }
             "DELETE" to null -> {
                 if (f == root.dir.canonicalFile) return Response.error(403, "can't delete ${root.label}")
-                deleteTree(f.toPath())
+                deleteTree(f)
                 Response.ok()
             }
             else -> Response.error(404, "no such endpoint")
@@ -127,7 +121,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
     fun resolve(root: FileRoot, rel: String, follow: Boolean): File? {
         val base = root.dir.canonicalFile
         fun inside(f: File) = f == base || f.path.startsWith(base.path + "/")
-        val path = File(base, rel.trimStart('/')).toPath().normalize().toFile()
+        val path = FsCore.normalize(File(base, rel.trimStart('/')))
         if (path == base || path.parentFile == null) return base.takeIf { inside(path.canonicalFile) }
         val f = File(path.parentFile!!.canonicalFile, path.name)
         if (!inside(f)) return null
@@ -206,34 +200,30 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
     private fun zip(dir: File) = Response(
         200, ByteArray(0), "application/zip",
         mapOf("Content-Disposition" to "attachment; filename*=UTF-8''" + encode(dir.name + ".zip")),
-        stream = { out -> writeZip(dir.toPath(), out) },
+        stream = { out -> writeZip(dir, out) },
     )
 
-    private fun writeZip(base: Path, out: OutputStream) {
+    private fun writeZip(base: File, out: OutputStream) {
         val zip = ZipOutputStream(out).apply { setLevel(Deflater.NO_COMPRESSION) }
-        val buf = ByteArray(1 shl 16)
-        Files.walkFileTree(base, object : SimpleFileVisitor<Path>() {
-            override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-                if (dir != base) zip.putNextEntry(ZipEntry(base.relativize(dir).toString() + "/")).also { zip.closeEntry() }
-                return FileVisitResult.CONTINUE
-            }
-
-            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                if (!attrs.isRegularFile) return FileVisitResult.CONTINUE
-                zip.putNextEntry(ZipEntry(base.relativize(file).toString()).apply { time = attrs.lastModifiedTime().toMillis() })
-                FileInputStream(file.toFile()).use { input ->
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        zip.write(buf, 0, n)
+        fun add(dir: File, rel: String) {
+            val stat = FsCore.stat(dir) ?: return
+            if (!stat.dir || stat.link) return
+            if (rel.isNotEmpty()) zip.putNextEntry(ZipEntry("$rel/")).also { zip.closeEntry() }
+            for (child in dir.listFiles()?.sortedBy { it.name }.orEmpty()) {
+                val childStat = FsCore.stat(child) ?: continue
+                val name = if (rel.isEmpty()) child.name else "$rel/${child.name}"
+                when {
+                    childStat.link -> Unit
+                    childStat.dir -> add(child, name)
+                    childStat.file -> {
+                        zip.putNextEntry(ZipEntry(name).apply { time = childStat.modified })
+                        FileInputStream(child).use { it.copyTo(zip) }
+                        zip.closeEntry()
                     }
                 }
-                zip.closeEntry()
-                return FileVisitResult.CONTINUE
             }
-
-            override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE
-        })
+        }
+        add(base, "")
         zip.finish()
     }
 
@@ -267,7 +257,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
     private fun pack(r: Request, root: FileRoot): Response {
         if (r.peer == null) return Response.error(403, "Only other phones in the cluster can do this")
         val f = resolve(root, r.query["path"].orEmpty(), follow = false) ?: return Response.error(403, "outside ${root.label}")
-        if (f == root.dir.canonicalFile || !Files.exists(f.toPath(), LinkOption.NOFOLLOW_LINKS)) return Response.error(404, "nothing to copy")
+        if (f == root.dir.canonicalFile || !FsCore.exists(f)) return Response.error(404, "nothing to copy")
         val parts = listOf(AppArchive.Root("f", f))
         if (r.query["size"] == "1") return Response.json(JSONObject().put("bytes", AppArchive.size(parts)).put("dir", f.isDirectory))
         return Response(200, ByteArray(0), "application/octet-stream", stream = { AppArchive.write(parts, it) })
@@ -285,7 +275,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
         val srcPath = body.optString("path").trim('/').takeIf { it.isNotEmpty() } ?: return Response.error(400, "pick something to copy")
         val dest = resolve(root, r.query["path"].orEmpty(), follow = false) ?: return Response.error(403, "outside ${root.label}")
         if (dest == root.dir.canonicalFile) return Response.error(400, "pick a name for the copy")
-        if (Files.exists(dest.toPath(), LinkOption.NOFOLLOW_LINKS)) return Response.error(409, "${dest.name} already exists here")
+        if (FsCore.exists(dest)) return Response.error(409, "${dest.name} already exists here")
         val move = body.optBoolean("move")
         val t = Transfers.start(dest.name, src.name, move)
         Thread({
@@ -301,14 +291,14 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
                     if (res.status != 200) throw IOException("${src.name} answered ${res.status}")
                     AppArchive.read(listOf(AppArchive.Root("f", tmp)), res.body) { t.done = it }
                 }
-                if (Files.exists(dest.toPath(), LinkOption.NOFOLLOW_LINKS) || !tmp.renameTo(dest)) throw IOException("could not save ${dest.name}")
+                if (FsCore.exists(dest) || !tmp.renameTo(dest)) throw IOException("could not save ${dest.name}")
                 if (move) {
                     val (st, o) = cluster.peerJson(src, "DELETE", "/api/files/$srcRoot$q")
                     if (st != 200) throw IOException("copied, but couldn't delete it on ${src.name}: ${o.optString("error")}")
                 }
                 t.state = "done"
             } catch (e: Exception) {
-                if (Files.exists(tmp.toPath(), LinkOption.NOFOLLOW_LINKS)) try { deleteTree(tmp.toPath()) } catch (_: IOException) {}
+                if (FsCore.exists(tmp)) try { deleteTree(tmp) } catch (_: IOException) {}
                 t.error = e.message ?: e.javaClass.simpleName
                 t.state = "failed"
             }
@@ -316,23 +306,15 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
         return Response.json(t.json())
     }
 
-    private fun deleteTree(path: Path) {
-        if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-            Files.deleteIfExists(path)
+    private fun deleteTree(f: File) {
+        val stat = FsCore.stat(f) ?: return
+        // A link to elsewhere is removed, not emptied.
+        if (!stat.dir || stat.link) {
+            f.delete()
             return
         }
-        // walkFileTree doesn't follow symlinks, so a link to elsewhere is removed, not emptied.
-        Files.walkFileTree(path, object : SimpleFileVisitor<Path>() {
-            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                Files.delete(file)
-                return FileVisitResult.CONTINUE
-            }
-
-            override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
-                Files.delete(dir)
-                return FileVisitResult.CONTINUE
-            }
-        })
+        f.listFiles()?.forEach { deleteTree(it) }
+        f.delete()
     }
 
     private fun mimeType(name: String) =

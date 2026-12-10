@@ -5,7 +5,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
 import java.security.KeyStore
-import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -28,14 +27,14 @@ object SecretEnvelope {
     fun seal(sealer: Sealer, value: String): String {
         val (iv, ct) = sealer.encrypt(value.toByteArray(Charsets.UTF_8))
         require(iv.size == IV_BYTES) { "unexpected IV length" }
-        return PREFIX + Base64.getEncoder().encodeToString(iv + ct)
+        return PREFIX + Base64Codec.encode(iv + ct)
     }
 
     /** The plaintext, or null if [stored] isn't an envelope or doesn't decrypt. */
     fun open(sealer: Sealer, stored: String): String? {
         if (!stored.startsWith(PREFIX)) return null
         return try {
-            val bytes = Base64.getDecoder().decode(stored.substring(PREFIX.length))
+            val bytes = Base64Codec.decode(stored.substring(PREFIX.length))
             if (bytes.size <= IV_BYTES) return null
             String(sealer.decrypt(bytes.copyOfRange(0, IV_BYTES), bytes.copyOfRange(IV_BYTES, bytes.size)), Charsets.UTF_8)
         } catch (_: Exception) { null }

@@ -1,7 +1,6 @@
 package dev.homedroid
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -60,7 +59,7 @@ object Updater {
             .put("done", done)
             .put("total", total)
             // Without "Install unknown apps", Android shows a settings shortcut in the prompt instead.
-            .put("allowed", ctx.packageManager.canRequestPackageInstalls())
+            .put("allowed", android.os.Build.VERSION.SDK_INT < 26 || ctx.packageManager.canRequestPackageInstalls())
             .put("silent", Build.VERSION.SDK_INT >= 31 &&
                 ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName == ctx.packageName)
     }
@@ -264,11 +263,11 @@ object Updater {
             } catch (_: Exception) {
             }
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH))
+            Notif.channel(ctx, CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH)
             val tap = PendingIntent.getActivity(ctx, 0, confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             nm.notify(
                 NOTIFICATION_ID,
-                Notification.Builder(ctx, CHANNEL)
+                Notif.builder(ctx, CHANNEL, NotificationManager.IMPORTANCE_HIGH)
                     .setSmallIcon(R.drawable.ic_stat)
                     .setContentTitle("Homedroid update ready")
                     .setContentText("Tap to install it")

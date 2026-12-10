@@ -12,8 +12,6 @@ import java.io.FileOutputStream
 import java.math.BigInteger
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.net.Socket
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
@@ -42,7 +40,7 @@ fun writeDurably(file: File, bytes: ByteArray): Boolean {
     val tmp = File(file.path + ".tmp")
     return try {
         FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        if (!FsCore.moveReplace(tmp, file)) return false
         true
     } catch (_: IOException) {
         false

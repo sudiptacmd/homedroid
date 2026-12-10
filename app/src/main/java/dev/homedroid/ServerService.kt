@@ -1,7 +1,6 @@
 package dev.homedroid
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -67,18 +66,18 @@ class ServerService : Service() {
             private set
 
         fun start(ctx: Context) {
-            ctx.startForegroundService(Intent(ctx, ServerService::class.java))
+            Notif.startService(ctx, Intent(ctx, ServerService::class.java))
         }
 
         fun restart(ctx: Context) {
-            ctx.startForegroundService(Intent(ctx, ServerService::class.java).setAction(ACTION_RESTART))
+            Notif.startService(ctx, Intent(ctx, ServerService::class.java).setAction(ACTION_RESTART))
         }
 
         /** Reconciles running daemons with current config; only added, removed, changed, or [forceRestart] daemons cycle. */
         fun reconcile(ctx: Context, forceRestart: Collection<String> = emptyList()) {
             val intent = Intent(ctx, ServerService::class.java).setAction(ACTION_RECONCILE)
             if (forceRestart.isNotEmpty()) intent.putStringArrayListExtra(EXTRA_SERVICES, ArrayList(forceRestart))
-            ctx.startForegroundService(intent)
+            Notif.startService(ctx, intent)
         }
 
         fun install(ctx: Context, app: AppDef) = startJob(ctx, ACTION_INSTALL, app)
@@ -89,7 +88,7 @@ class ServerService : Service() {
         /** Updates each app in [ids] sequentially, pausing and restarting only the affected apps. */
         fun updateAll(ctx: Context, ids: List<String>) {
             if (ids.isEmpty()) return
-            ctx.startForegroundService(
+            Notif.startService(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(ACTION_UPDATE_ALL)
                     .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids))
             )
@@ -106,7 +105,7 @@ class ServerService : Service() {
         private fun startJob(
             ctx: Context, action: String, app: AppDef, deleteData: Boolean = false, deleteLibrary: Boolean = false,
         ) {
-            ctx.startForegroundService(
+            Notif.startService(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(action).putExtra(EXTRA_APP, app.id)
                     .putExtra(EXTRA_DELETE_DATA, deleteData).putExtra(EXTRA_DELETE_LIBRARY, deleteLibrary)
             )
@@ -114,7 +113,7 @@ class ServerService : Service() {
 
         /** Takes over app or deployment [id] ([kind] "app" or "deploy") from cluster member [from]. */
         fun move(ctx: Context, kind: String, id: String, from: String, library: Boolean, removeSource: Boolean) {
-            ctx.startForegroundService(
+            Notif.startService(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(ACTION_MOVE).putExtra(EXTRA_KIND, kind)
                     .putExtra(EXTRA_APP, id).putExtra(EXTRA_FROM, from)
                     .putExtra(EXTRA_DELETE_LIBRARY, library).putExtra(EXTRA_DELETE_DATA, removeSource)
@@ -138,13 +137,13 @@ class ServerService : Service() {
 
         /** Installs Paper [version] with its required Java runtime and restarts Minecraft if enabled. */
         fun switchMinecraftVersion(ctx: Context, version: String) {
-            ctx.startForegroundService(
+            Notif.startService(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(ACTION_MINECRAFT_VERSION).putExtra(EXTRA_VERSION, version)
             )
         }
 
         private fun startDeployJob(ctx: Context, action: String, id: String) {
-            ctx.startForegroundService(
+            Notif.startService(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(action).putExtra(EXTRA_DEPLOY, id)
             )
         }
@@ -879,11 +878,11 @@ class ServerService : Service() {
 
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Server", NotificationManager.IMPORTANCE_LOW))
+        Notif.channel(this, CHANNEL, "Server", NotificationManager.IMPORTANCE_LOW)
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = Notification.Builder(this, CHANNEL)
+        val notification = Notif.builder(this, CHANNEL, NotificationManager.IMPORTANCE_LOW)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Homedroid server running")
             .setContentIntent(open)

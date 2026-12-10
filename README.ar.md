@@ -12,7 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
-![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
+![Android 7+](https://img.shields.io/badge/Android-7%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
 **[العربية](README.ar.md) | [English](README.md) | [繁體中文（台灣）](README.zh-TW.md)**
@@ -59,7 +59,7 @@ Jellyfin، ووحدة تخزين شبكية NAS لأقراص USB وبطاقات 
 
 ## التنزيل
 
-إصدار Homedroid هو **1.1.0**. يلزم أندرويد 8.0 أو أحدث. استخدم ARM64 لمعظم الهواتف الحديثة؛ إذ يحتاج Immich وllama.cpp المحلي إلى 64 بت. يتراوح حجم ملفات APK الخاصة بكل ABI بين 50 و60 MB تقريبًا، أما APK الشامل فأكبر. تُنزّل التطبيقات ونماذج الذكاء الاصطناعي على نحو منفصل.
+إصدار Homedroid هو **1.1.0**. يلزم أندرويد 7.0 أو أحدث. استخدم ARM64 لمعظم الهواتف الحديثة؛ إذ يحتاج Immich وllama.cpp المحلي إلى 64 بت. يتراوح حجم ملفات APK الخاصة بكل ABI بين 50 و60 MB تقريبًا، أما APK الشامل فأكبر. تُنزّل التطبيقات ونماذج الذكاء الاصطناعي على نحو منفصل.
 
 | الهاتف                                       | APK                                                                                                                                 |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -397,7 +397,7 @@ Settings → General → Public address**. إلى أن تعيّنه، يستخد
 
 ## المتطلبات والقيود
 
-* أندرويد 8.0 أو أحدث؛ ويوصى بهاتف 64 بت. خصص مساحة للتطبيقات والوسائط: يحتاج Jellyfin إلى نحو 420 MB (يوصى بتوفر 2 GB)، وImmich إلى نحو 1.6 GB، وHome Assistant إلى نحو 900 MB. تختلف الأحجام مع تغيّر الحزم upstream.
+* أندرويد 7.0 أو أحدث؛ ويوصى بهاتف 64 بت. خصص مساحة للتطبيقات والوسائط: يحتاج Jellyfin إلى نحو 420 MB (يوصى بتوفر 2 GB)، وImmich إلى نحو 1.6 GB، وHome Assistant إلى نحو 900 MB. تختلف الأحجام مع تغيّر الحزم upstream.
 
 * تعمل تطبيقات Linux باستخدام proot. وتترتب كلفة إضافية على العمليات كثيفة استدعاءات النظام، مثل تثبيت الحزم وقواعد البيانات. وهذا ليس بديلًا عن الوصول الكامل إلى عتاد Linux.
 

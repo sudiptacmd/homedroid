@@ -189,7 +189,7 @@ class AppsActivity : MobileActivity() {
         ModuleResources.of(this, app.id)?.let { resources ->
             box.addView(design.text(resources.summary, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-                tooltipText = resources.summary
+                tooltip(resources.summary)
             }, design.lp(top = Space.XS))
         }
         val notice = design.text("", TypeStyle.BodySmall).apply {
@@ -406,7 +406,7 @@ class AppsActivity : MobileActivity() {
             AppUpdatesCore.STATUS_ERROR -> "Couldn't check for updates: ${upd?.error ?: "check failed"}. Tap to update anyway."
             else -> "Update ${app.name}"
         }
-        if (c.update.tooltipText != tip) c.update.tooltipText = tip
+        if (Build.VERSION.SDK_INT >= 26 && c.update.tooltipText != tip) c.update.tooltipText = tip
         if (c.update.contentDescription != tip) c.update.contentDescription = tip
     }
 

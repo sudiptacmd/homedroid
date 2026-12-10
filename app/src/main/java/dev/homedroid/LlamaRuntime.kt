@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import android.content.Context
+import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -37,7 +38,12 @@ class LlamaRuntime(context: Context) {
             .optJSONObject("abis")?.optJSONObject(abi)
     } catch (_: IOException) { null }
 
-    val supported get() = bundle != null
+    /**
+     * Whether this phone can run the on-phone model. llama.cpp is built for Android 9 (API 28),
+     * so Android 7 and 8 phones get no local AI even when a bundle exists for their CPU; the
+     * dashboard asks this before offering it, and old runtimes are never started there.
+     */
+    val supported get() = Build.VERSION.SDK_INT >= 28 && bundle != null
     val installed get() = File(dir, "llama-server").isFile && stamp.isFile
     /** Installed, but from another app version: it should be replaced. */
     val outdated get() = installed && bundle != null && stamp.readText().trim() != bundle.optString("sha256")
@@ -48,6 +54,7 @@ class LlamaRuntime(context: Context) {
 
     /** Downloads this version's bundle from GitHub; returns an error, or null. */
     fun download(): String? {
+        if (Build.VERSION.SDK_INT < 28) return "On-phone models need Android 9 or newer; connect a cloud service instead"
         val b = bundle ?: return "This build has no on-phone AI runtime for this phone's CPU"
         val version = ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
         val url = "https://github.com/$REPO/releases/download/v$version/${b.getString("file")}"
@@ -123,7 +130,7 @@ class LlamaRuntime(context: Context) {
         val out = StringBuilder()
         val reader = Thread { p.inputStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < 200_000) out.append(it).append('\n') } } }
             .apply { isDaemon = true; start() }
-        if (!p.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); throw IOException("$program took too long") }
+        if (!Procs.waitFor(p, timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)) { Procs.destroyForcibly(p); throw IOException("$program took too long") }
         reader.join(2000)
         return p.exitValue() to synchronized(out) { out.toString() }
     }

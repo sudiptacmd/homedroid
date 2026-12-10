@@ -159,7 +159,7 @@ class MainActivity : MobileActivity() {
         val name = runCatching { android.provider.Settings.Global.getString(contentResolver, android.provider.Settings.Global.DEVICE_NAME) }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
         phone = design.text(name, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
-            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; tooltipText = name
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; tooltip(name)
             gravity = android.view.Gravity.END
         }
         top.addView(phone, design.lp(0, -2, 1f, start = Space.SM))

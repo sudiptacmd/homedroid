@@ -3,17 +3,10 @@ package dev.homedroid
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.nio.file.FileVisitResult
-import java.nio.file.Files
-import java.nio.file.LinkOption
-import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
-import java.nio.file.attribute.BasicFileAttributes
-import java.nio.file.attribute.FileTime
-import java.nio.file.attribute.PosixFilePermission
 
 /**
  * An app's data as one stream, for moving it to another phone in the cluster: its settings and
@@ -31,7 +24,7 @@ object AppArchive {
     /** Bytes of regular files under [roots]. */
     fun size(roots: List<Root>): Long {
         var total = 0L
-        walk(roots) { _, _, attrs -> if (attrs.isRegularFile) total += attrs.size() }
+        walk(roots) { _, _, stat -> if (stat.file) total += stat.size }
         return total
     }
 
@@ -40,15 +33,15 @@ object AppArchive {
         data.write(MAGIC)
         val buf = ByteArray(1 shl 16)
         var sent = 0L
-        walk(roots) { name, path, attrs ->
+        walk(roots) { name, path, stat ->
             when {
-                attrs.isSymbolicLink -> { data.writeByte('L'.code); data.writeUTF(name); data.writeUTF(Files.readSymbolicLink(path).toString()) }
-                attrs.isDirectory -> { data.writeByte('D'.code); data.writeUTF(name); data.writeInt(mode(path)); data.writeLong(attrs.lastModifiedTime().toMillis()) }
-                attrs.isRegularFile -> {
-                    data.writeByte('F'.code); data.writeUTF(name); data.writeInt(mode(path)); data.writeLong(attrs.lastModifiedTime().toMillis())
-                    val size = attrs.size()
+                stat.link -> { data.writeByte('L'.code); data.writeUTF(name); data.writeUTF(FsCore.readlink(path)) }
+                stat.dir -> { data.writeByte('D'.code); data.writeUTF(name); data.writeInt(stat.mode); data.writeLong(stat.modified) }
+                stat.file -> {
+                    data.writeByte('F'.code); data.writeUTF(name); data.writeInt(stat.mode); data.writeLong(stat.modified)
+                    val size = stat.size
                     data.writeLong(size)
-                    Files.newInputStream(path).use { input ->
+                    FileInputStream(path).use { input ->
                         var left = size
                         while (left > 0) {
                             val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
@@ -96,7 +89,7 @@ object AppArchive {
                     val mode = data.readInt(); val time = data.readLong(); val size = data.readLong()
                     if (size < 0) throw IOException("bad size")
                     target.parentFile!!.mkdirs()
-                    Files.deleteIfExists(target.toPath())
+                    target.delete()
                     target.outputStream().use { out ->
                         var left = size
                         while (left > 0) {
@@ -114,8 +107,8 @@ object AppArchive {
                 'L' -> {
                     val link = data.readUTF()
                     target.parentFile!!.mkdirs()
-                    Files.deleteIfExists(target.toPath())
-                    Files.createSymbolicLink(target.toPath(), File(link).toPath())
+                    target.delete()
+                    FsCore.symlink(link, target)
                 }
                 else -> throw IOException("bad archive entry")
             }
@@ -126,32 +119,24 @@ object AppArchive {
     }
 
     /** Calls [visit] with each entry's stream name, root first, never following links. */
-    private fun walk(roots: List<Root>, visit: (String, Path, BasicFileAttributes) -> Unit) {
+    private fun walk(roots: List<Root>, visit: (String, File, FsCore.Stat) -> Unit) {
         for (root in roots) {
-            val base = root.dir.toPath()
+            val base = root.dir
             // A root may also be a single file (copying one file between phones).
-            if (!Files.exists(base, LinkOption.NOFOLLOW_LINKS)) continue
-            val skip = root.skip?.canonicalFile?.toPath()
-            Files.walkFileTree(base, object : SimpleFileVisitor<Path>() {
-                override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-                    if (skip != null && dir != base && dir.toFile().canonicalFile.toPath() == skip) return FileVisitResult.SKIP_SUBTREE
-                    visit(entry(root, base, dir), dir, attrs)
-                    return FileVisitResult.CONTINUE
+            if (!FsCore.exists(base)) continue
+            val skip = root.skip?.canonicalFile
+            fun visitTree(f: File, rel: String) {
+                val stat = FsCore.stat(f) ?: return
+                if (rel.isNotEmpty() && skip != null && runCatching { f.canonicalFile }.getOrNull() == skip) return
+                visit(if (rel.isEmpty()) root.name else "${root.name}/$rel", f, stat)
+                if (stat.dir && !stat.link) {
+                    f.listFiles()?.sortedBy { it.name }?.forEach { child ->
+                        visitTree(child, if (rel.isEmpty()) child.name else "$rel/${child.name}")
+                    }
                 }
-
-                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                    visit(entry(root, base, file), file, attrs)
-                    return FileVisitResult.CONTINUE
-                }
-
-                override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE
-            })
+            }
+            visitTree(base, "")
         }
-    }
-
-    private fun entry(root: Root, base: Path, p: Path): String {
-        val rel = base.relativize(p).joinToString("/")
-        return if (rel.isEmpty()) root.name else "${root.name}/$rel"
     }
 
     /** Where entry [name] goes; only inside its root, and never through a symlink. */
@@ -161,20 +146,16 @@ object AppArchive {
         val root = roots[parts[0]] ?: throw IOException("unexpected data in archive: ${parts[0]}")
         var f = root.dir
         for (part in parts.drop(1)) {
-            if (Files.isSymbolicLink(f.toPath())) throw IOException("archive writes through a link")
+            if (FsCore.mayBeSymlink(f)) throw IOException("archive writes through a link")
             f = File(f, part)
         }
         return f
     }
 
-    private fun mode(p: Path): Int = try {
-        Files.getPosixFilePermissions(p, LinkOption.NOFOLLOW_LINKS).sumOf { 1 shl (8 - it.ordinal) }
-    } catch (_: Exception) { -1 }
-
     private fun setMode(f: File, mode: Int) {
         if (mode < 0) return
         try {
-            Files.setPosixFilePermissions(f.toPath(), PosixFilePermission.values().filter { mode and (1 shl (8 - it.ordinal)) != 0 }.toSet())
+            FsCore.chmod(f, mode)
         } catch (_: Exception) {}
     }
 }

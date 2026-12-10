@@ -10,7 +10,6 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
 
 /**
  * The dashboard's web terminal: a WebSocket from the browser, relayed to sshd's terminal
@@ -58,14 +57,14 @@ object Terminal {
         if (r.headers["upgrade"]?.lowercase() != "websocket" || key == null) return Response.error(400, "expected a WebSocket")
         // Cookies ride along on cross-site WebSockets too, so insist on this origin.
         if (!fromPeer && !AuthSecurity.browserAllowed(r.method, r.headers, websocket = true)) return Response.error(403, "wrong origin")
-        if (r.headers["sec-websocket-version"] != "13" || runCatching { Base64.getDecoder().decode(key).size }.getOrNull() != 16) {
+        if (r.headers["sec-websocket-version"] != "13" || runCatching { Base64Codec.decodeStrict(key).size }.getOrNull() != 16) {
             return Response.error(400, "invalid WebSocket handshake")
         }
         if (!running) return Response.error(409, "start the server to use the terminal")
         val cols = r.query["cols"]?.toIntOrNull() ?: 80
         val rows = r.query["rows"]?.toIntOrNull() ?: 24
         val alpine = r.query["alpine"] == "1"
-        val accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + GUID).toByteArray()))
+        val accept = Base64Codec.encode(MessageDigest.getInstance("SHA-1").digest((key + GUID).toByteArray()))
         return Response(
             101, ByteArray(0), "",
             mapOf("Upgrade" to "websocket", "Connection" to "Upgrade", "Sec-WebSocket-Accept" to accept),

@@ -2,7 +2,7 @@
 
 > Homedroid turns an old Android phone into a home server: one APK, no root, a web dashboard. Free software by Sudipta Goswami, GPL-3.0. Current documented release: 1.2.0. Last updated: 2026-12-10.
 
-Requires Android 8+. 64-bit recommended; Immich and local llama.cpp need 64-bit. Dashboard: port 8800. Homedroid Desktop is a separate Rust companion for webcam and MacroPads actions on Linux, Windows and macOS.
+Requires Android 7+. 64-bit recommended; Immich and local llama.cpp need 64-bit. Dashboard: port 8800. Homedroid Desktop is a separate Rust companion for webcam and MacroPads actions on Linux, Windows and macOS.
 
 ## Website
 - [Home](https://homedroid.seltiv.com/): features, download links and setup.

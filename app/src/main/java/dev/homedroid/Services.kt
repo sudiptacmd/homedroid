@@ -1,12 +1,24 @@
 package dev.homedroid
 
 import android.content.Context
+import android.os.Build
 import java.io.File
 
 object Services {
     private const val WAIT_FOR_DIR =
         "[ -d \"\$1\" ] && [ -w \"\$1\" ] || " +
             "{ echo \"Storage \$1 is not available (card or drive removed?)\"; exit 1; }; shift; exec \"\$@\""
+
+    /** Where the managed tunnel's token lives, relative to the Alpine root. */
+    private const val TUNNEL_TOKEN_FILE = "root/.homedroid-tunnel-token"
+
+    /** Writes [value] to [file] with 0600, only when it changed. */
+    private fun writeSecret(file: File, value: String) {
+        if (file.isFile && file.length() < 4096 && file.readText() == value) return
+        file.parentFile?.mkdirs()
+        file.writeText(value)
+        FsCore.chmod(file, 0x180)
+    }
 
     /**
      * Checked on every (re)start, so an app whose card was removed waits for it to come back
@@ -47,6 +59,7 @@ object Services {
     }
 
     fun enabled(ctx: Context, p: Paths, c: Config, skipAppIds: Set<String> = emptySet()): List<Spec> = buildList {
+        val alpine = Alpine(ctx, p)
         // sshd also serves the dashboard's terminal, so it runs even with SSH off: then it only
         // listens on loopback, on a port picked by the system.
         add(
@@ -70,18 +83,52 @@ object Services {
                 CaddyConfigCore.env(p.caddyAdminSocket.path),
             )
         )
-        if (c.tunnelToken.isNotEmpty() && !c.isDisabled("tunnel")) add(
-            // Token goes through the environment so it doesn't show up in `ps`.
-            Spec(
-                "cloudflared",
-                listOf(p.exe("cloudflared"), "tunnel", "--no-autoupdate", "run"),
-                mapOf("TUNNEL_TOKEN" to c.tunnelToken),
-            )
-        )
+        // cloudflared's token goes in a 0600 file inside Alpine rather than the environment:
+        // Alpine.command passes env as `env -i NAME=value` arguments, which `ps` shows.
+        val tokenFile = File(alpine.root, TUNNEL_TOKEN_FILE)
+        if (c.tunnelToken.isNotEmpty() && !c.isDisabled("tunnel")) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                // Android 8+ keeps the native launch it has always had; the token goes through
+                // the environment so it doesn't show up in `ps`.
+                add(
+                    Spec(
+                        "cloudflared",
+                        listOf(p.exe("cloudflared"), "tunnel", "--no-autoupdate", "run"),
+                        mapOf("TUNNEL_TOKEN" to c.tunnelToken),
+                    )
+                )
+            } else if (alpine.installed) {
+                // Use Alpine's resolv.conf: Android has no /etc/resolv.conf, so Go's resolver in
+                // cloudflared otherwise falls back to the unusable loopback resolver [::1]:53.
+                writeSecret(tokenFile, c.tunnelToken)
+                add(
+                    Spec(
+                        "cloudflared",
+                        alpine.command(
+                            listOf(
+                                p.exe("cloudflared"), "tunnel", "--no-autoupdate", "run",
+                                "--token-file", "/$TUNNEL_TOKEN_FILE",
+                            ),
+                        ),
+                        alpine.processEnv(),
+                    )
+                )
+            } else {
+                // Without Alpine, keep the native launch: cgo sends DNS to Android's resolver.
+                add(
+                    Spec(
+                        "cloudflared",
+                        listOf(p.exe("cloudflared"), "tunnel", "--no-autoupdate", "run"),
+                        mapOf("TUNNEL_TOKEN" to c.tunnelToken, "GODEBUG" to "netdns=cgo"),
+                    )
+                )
+            }
+        } else if (c.tunnelToken.isEmpty()) {
+            tokenFile.delete()
+        }
         if (c.tailscaleEnabled) add(Tailscale(p, c).spec())
         // llama.cpp is built for Android itself (LlamaRuntime), so it needs no Alpine.
         Ai.spec(ctx)?.let(::add)
-        val alpine = Alpine(ctx, p)
         if (alpine.installed) {
             val deploys = Deploys(ctx, p)
             for (d in deploys.all()) deploys.spec(d, alpine)?.let(::add)
