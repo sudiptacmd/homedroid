@@ -127,6 +127,10 @@ they do with FlareSolverr, and Cloudflare changes its checks often. It needs the
   `/usr/local/lib/homedroid/media-stack keys` prints all of them.
 - **Updates.** These apps don't update themselves; their built-in updater is off. Use
   **Update** on the app in Homedroid when a new Homedroid release brings newer versions.
+- **qBittorrent login.** Its Web UI asks for a password on every connection, including from the
+  phone itself. Homedroid generates one (user `admin`), shows it on the qBittorrent card and uses
+  it for Radarr, Sonarr, Prowlarr and the `torrent` command. If you change it in qBittorrent, put the
+  new one in `/var/lib/qbittorrent/.homedroid-webui` and in those apps' download client settings.
 - **Reconnect.** To have Homedroid make a connection again, delete its marker in the terminal
   and wait a few minutes, for example
   `rm /var/lib/radarr/.homedroid-linked-qbittorrent` for Radarr's qBittorrent connection.

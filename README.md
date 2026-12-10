@@ -451,7 +451,8 @@ Jellyfin and qBittorrent share the Media folder. Completed downloads appear in J
 Downloads library. Add **Prowlarr, Radarr, Sonarr and Jellyseerr** and the phone runs the whole
 *arr stack: request a movie or show, and it is found, downloaded, renamed and filed in a Movies
 or Shows library in Jellyfin. Homedroid connects the apps to each other and to qBittorrent and
-Jellyfin for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
+Jellyfin for you. qBittorrent's Web UI login (user `admin`) is on its module card; the apps use it
+for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
 that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
 
 For audiobooks and podcasts, install **Audiobookshelf** from Modules on a 64-bit device. Port
@@ -674,9 +675,12 @@ SSH key. Authentication attempts are rate-limited; changing the password revokes
 
 PIN/biometric app lock protects the phone UI, and Android Keystore encrypts stored secrets.
 MCP has its own token and call audit log. Desktop command execution requires local opt-in.
-Pair only computers and cluster phones you trust. Other Android apps can reach localhost;
-qBittorrent’s localhost authentication exception exists for the `torrent` helper and for
-Radarr, Sonarr and Prowlarr. Those three create an initial login only if Forms authentication is
+Pair only computers and cluster phones you trust. Other Android apps can reach localhost, and
+Tailscale, Caddy and Cloudflare traffic arrives from localhost too, so qBittorrent asks for a login
+on every connection, this phone included. Its random password is on the module card (and in
+`/var/lib/qbittorrent/.homedroid-webui`); the `torrent` helper, Radarr, Sonarr and Prowlarr use
+it. Older installs get a login when qBittorrent is next updated. Radarr, Sonarr and Prowlarr create
+an initial login only if Forms authentication is
 enabled and the app has no account. Open **Connection details** on the dashboard module card,
 then change the initial password in the app's settings after signing in. Existing logins stay
 in place.
