@@ -8631,6 +8631,7 @@ const BG_EXAMPLE = {on: 'http://192.168.1.50/relay/0?turn=on', off: 'http://192.
 /** Every sentence of the page, per browser language. Keys and {placeholders} match in all three. */
 const batteryGuardCopy = {
   en: {
+    fBearer: "Bearer token (optional)", fBearerHint: "Leave empty to keep the saved token. HTTPS is required. Bodies require POST.", fClearBearer: "Clear saved bearer token", fOnPayload: "ON request body", fOffPayload: "OFF request body", fContentType: "Content-Type", errHeaders: "Header values must not contain control characters.", errHttps: "Bearer authentication requires HTTPS for both addresses.", errPayload: "Bodies require POST and at most 65536 characters.",
     nav: 'Battery guard', title: 'Battery guard',
     sub: 'For a phone that stays plugged in: a smart plug switches the charger so the battery stays between two levels instead of sitting at 100%.',
     stOff: 'Off', stNeedsSetup: 'Needs setup', stCharging: 'Charging', stHolding: 'On battery', stWaiting: 'Switching',
@@ -8673,6 +8674,7 @@ const batteryGuardCopy = {
     errBusy: 'The plug is still answering an earlier request. Try again in a moment.', errStopped: 'Battery guard isn’t running. Start the server first.',
   },
   'pt-BR': {
+    fBearer: "Token Bearer (opcional)", fBearerHint: "Deixe vazio para manter o token salvo. HTTPS é obrigatório. Corpos exigem POST.", fClearBearer: "Apagar token Bearer salvo", fOnPayload: "Corpo da requisição ON", fOffPayload: "Corpo da requisição OFF", fContentType: "Content-Type", errHeaders: "Cabeçalhos não podem conter caracteres de controle.", errHttps: "A autenticação Bearer exige HTTPS nos dois endereços.", errPayload: "Corpos exigem POST e no máximo 65536 caracteres.",
     nav: 'Proteção da bateria', title: 'Proteção da bateria',
     sub: 'Para um telefone que fica sempre na tomada: uma tomada inteligente liga e desliga o carregador para a bateria ficar entre dois níveis, em vez de parada em 100%.',
     stOff: 'Desligada', stNeedsSetup: 'Falta configurar', stCharging: 'Carregando', stHolding: 'Na bateria', stWaiting: 'Alternando',
@@ -8715,6 +8717,7 @@ const batteryGuardCopy = {
     errBusy: 'A tomada ainda está respondendo a um pedido anterior. Tente de novo em instantes.', errStopped: 'A proteção da bateria não está em execução. Inicie o servidor primeiro.',
   },
   ar: {
+    fBearer: "رمز Bearer (اختياري)", fBearerHint: "اتركه فارغًا للاحتفاظ بالرمز المحفوظ. يلزم HTTPS، وتلزم POST لمحتوى الطلب.", fClearBearer: "حذف رمز Bearer المحفوظ", fOnPayload: "محتوى طلب التشغيل", fOffPayload: "محتوى طلب الإيقاف", fContentType: "Content-Type", errHeaders: "لا يجوز أن تحتوي الترويسات على محارف تحكم.", errHttps: "تتطلب مصادقة Bearer استخدام HTTPS لكلا العنوانين.", errPayload: "يتطلب المحتوى POST وبحد أقصى 65536 حرفًا.",
     nav: 'حماية البطارية', title: 'حماية البطارية',
     sub: 'لهاتف يبقى موصولًا بالشاحن دائمًا: مقبس ذكي يشغّل الشاحن ويطفئه لتبقى البطارية بين مستويين بدل أن تبقى عند 100%.',
     stOff: 'متوقفة', stNeedsSetup: 'تحتاج إلى إعداد', stCharging: 'جارٍ الشحن', stHolding: 'على البطارية', stWaiting: 'جارٍ التبديل',
@@ -8765,7 +8768,7 @@ const BG_STATES = {
   holding: {badge: 'running', label: 'stHolding'}, waiting: {badge: 'starting', label: 'stWaiting'},
 };
 /** The API's error and result codes (BatteryGuardCore.Invalid, BatteryGuardCore.Outcome) and their catalogue keys. */
-const BG_ERRORS = {low_range: 'errLow', high_range: 'errHigh', gap: 'errGap', method: 'errMethod', on_url: 'errOnUrl', off_url: 'errOffUrl',
+const BG_ERRORS = {headers: 'errHeaders', https: 'errHttps', payload: 'errPayload', low_range: 'errLow', high_range: 'errHigh', gap: 'errGap', method: 'errMethod', on_url: 'errOnUrl', off_url: 'errOffUrl',
   action: 'errAction', no_on_url: 'errNoOn', no_off_url: 'errNoOff', busy: 'errBusy', stopped: 'errStopped'};
 const BG_OUTCOMES = {answered: 'outAnswered', refused: 'outRefused', redirect: 'outRedirect', timeout: 'outTimeout', tls: 'outTls', unreachable: 'outUnreachable'};
 /** What the guard is doing right now, in one sentence. */
@@ -8799,7 +8802,11 @@ function bgBody(v, copy) {
   if (high - low < BG_MIN_GAP) throw new Error(bgFill(copy.errGap, {gap: BG_MIN_GAP}));
   if (onUrl && !bgUrlOk(onUrl)) throw new Error(bgFill(copy.errOnUrl, {example: BG_EXAMPLE.on}));
   if (offUrl && !bgUrlOk(offUrl)) throw new Error(bgFill(copy.errOffUrl, {example: BG_EXAMPLE.off}));
-  return {low, high, method: v.method === 'POST' ? 'POST' : 'GET', ...(onUrl ? {onUrl} : {}), ...(offUrl ? {offUrl} : {})};
+  const extra = {};
+  for (const key of ['onPayload', 'offPayload', 'contentType']) if (key in v) extra[key] = String(v[key]);
+  if (v.bearerToken) extra.bearerToken = String(v.bearerToken);
+  if (v.clearBearerToken === 'on') extra.clearBearerToken = true;
+  return {low, high, method: v.method === 'POST' ? 'POST' : 'GET', ...(onUrl ? {onUrl} : {}), ...(offUrl ? {offUrl} : {}), ...extra};
 }
 // ---- End battery guard helpers ---------------------------------------------------------
 
@@ -8863,6 +8870,11 @@ Object.assign(ACT, {
     formDialog({title: c.dlgTitle, confirm: c.save, cancel: c.cancel, locale: bgLocale,
       body: `${address('onUrl', c.fOn, s.onUrl, BG_EXAMPLE.on)}${address('offUrl', c.fOff, s.offUrl, BG_EXAMPLE.off)}
         <label class="field">${esc(c.fMethod)}<select name="method"><option value="GET" ${s.method === 'GET' ? 'selected' : ''}>${esc(c.mGet)}</option><option value="POST" ${s.method === 'POST' ? 'selected' : ''}>${esc(c.mPost)}</option></select></label>
+        <label class="field">${esc(c.fBearer)}<input type="password" name="bearerToken" value="" autocomplete="new-password" spellcheck="false" dir="ltr"><span class="hint">${esc(c.fBearerHint)}</span></label>
+        <label><input type="checkbox" name="clearBearerToken">${esc(c.fClearBearer)}</label>
+        <label class="field">${esc(c.fOnPayload)}<textarea name="onPayload" maxlength="65536" dir="ltr" spellcheck="false">${esc(s.onPayload || '')}</textarea></label>
+        <label class="field">${esc(c.fOffPayload)}<textarea name="offPayload" maxlength="65536" dir="ltr" spellcheck="false">${esc(s.offPayload || '')}</textarea></label>
+        <label class="field">${esc(c.fContentType)}<input name="contentType" value="${esc(s.contentType || 'application/json')}" dir="ltr"></label>
         <label class="field">${esc(c.fLow)}<input name="low" type="number" min="5" max="90" step="1" required value="${s.low}"></label>
         <label class="field">${esc(c.fHigh)}<input name="high" type="number" min="20" max="100" step="1" required value="${s.high}"><span class="hint">${esc(c.fHint)}</span></label>`,
       submit: async form => {

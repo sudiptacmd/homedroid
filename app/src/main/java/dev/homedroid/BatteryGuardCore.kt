@@ -14,6 +14,7 @@ object BatteryGuardCore {
     /** How long to wait before asking the plug again when the battery didn't react to the last request. */
     const val RETRY_MS = 120_000L
     val METHODS = listOf("GET", "POST")
+    fun safeHeader(value: String) = value.none { it.isISOControl() }
 
     enum class Action(val id: String) {
         ON("on"), OFF("off");
@@ -21,7 +22,7 @@ object BatteryGuardCore {
         companion object { fun of(id: String) = values().firstOrNull { it.id == id } }
     }
 
-    class Settings(val low: Int, val high: Int, val method: String, val onUrl: String, val offUrl: String) {
+    class Settings(val low: Int, val high: Int, val method: String, val onUrl: String, val offUrl: String, val bearerToken: String = "", val onPayload: String = "", val offPayload: String = "", val contentType: String = "application/json") {
         val configured get() = onUrl.isNotEmpty() && offUrl.isNotEmpty()
         fun url(action: Action) = if (action == Action.ON) onUrl else offUrl
     }
@@ -126,7 +127,16 @@ object BatteryGuardCore {
         }
         val onUrl = url("onUrl", current.onUrl, "on").getOrElse { return Result.failure(it) }
         val offUrl = url("offUrl", current.offUrl, "off").getOrElse { return Result.failure(it) }
-        return Result.success(Settings(low, high, method, onUrl, offUrl))
+        val token = if (o.optBoolean("clearBearerToken")) "" else o.optString("bearerToken").ifEmpty { current.bearerToken }
+        val contentType = if (o.has("contentType")) o.optString("contentType").ifEmpty { "application/json" } else current.contentType
+        if (!safeHeader(token) || !safeHeader(contentType)) return bad("headers", "Header values must not contain control characters")
+        if (token.isNotEmpty() && listOf(onUrl, offUrl).any { it.isNotEmpty() && URI(it).scheme.lowercase() != "https" })
+            return bad("https", "Bearer authentication requires HTTPS for both addresses")
+        val onPayload = if (o.has("onPayload")) o.optString("onPayload") else current.onPayload
+        val offPayload = if (o.has("offPayload")) o.optString("offPayload") else current.offPayload
+        if (onPayload.length > 65536 || offPayload.length > 65536) return bad("payload", "Request bodies must not exceed 65536 characters")
+        if (method != "POST" && (onPayload.isNotEmpty() || offPayload.isNotEmpty())) return bad("payload", "Request bodies require POST")
+        return Result.success(Settings(low, high, method, onUrl, offUrl, token, onPayload, offPayload, contentType))
     }
 
     /** One word for the status card: off, needs_setup, charging, holding or waiting. */
