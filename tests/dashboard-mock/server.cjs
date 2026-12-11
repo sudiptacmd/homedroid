@@ -734,7 +734,14 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           urls[k] = k in b && b[k] !== null ? String(b[k]).trim() : g[k];
           if (urls[k] && !urlOk(urls[k])) bad(400, what + '_url', `The "${what}" address should be a web address, like http://192.168.1.50/relay/0?turn=${what}`);
         }
-        Object.assign(g, {low, high, method: m, ...urls, last: null}); if ('enabled' in b) g.enabled = !!b.enabled;
+        const bearerToken = b.clearBearerToken ? '' : b.bearerToken || g.bearerToken || '';
+        const contentType = 'contentType' in b ? b.contentType || 'application/json' : g.contentType || 'application/json';
+        const onPayload = 'onPayload' in b ? String(b.onPayload) : g.onPayload || '';
+        const offPayload = 'offPayload' in b ? String(b.offPayload) : g.offPayload || '';
+        if (/[\x00-\x1f\x7f-\x9f]/.test(bearerToken + contentType)) bad(400, 'headers', 'Header values must not contain control characters');
+        if (bearerToken && Object.values(urls).some(u => u && !/^https:/i.test(u))) bad(400, 'https', 'Bearer authentication requires HTTPS for both addresses');
+        if (onPayload.length > 65536 || offPayload.length > 65536 || m !== 'POST' && (onPayload || offPayload)) bad(400, 'payload', 'Bodies require POST and at most 65536 characters');
+        Object.assign(g, {bearerToken, contentType, onPayload, offPayload, low, high, method: m, ...urls, last: null}); if ('enabled' in b) g.enabled = !!b.enabled;
         return send(res, F.batteryGuardJson(p));
       }
       if (method === 'POST' && s[1] === 'test' && s.length === 2) {

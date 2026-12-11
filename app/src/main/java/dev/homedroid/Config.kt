@@ -76,6 +76,19 @@ class Config(ctx: Context) {
         get() = secrets.get("battery_guard_on").orEmpty()
         set(v) = secrets.put("battery_guard_on", v)
 
+    var batteryGuardBearerToken: String
+        get() = secrets.get("battery_guard_bearer").orEmpty()
+        set(v) = secrets.put("battery_guard_bearer", v)
+    var batteryGuardOnPayload: String
+        get() = secrets.get("battery_guard_on_payload").orEmpty()
+        set(v) = secrets.put("battery_guard_on_payload", v)
+    var batteryGuardOffPayload: String
+        get() = secrets.get("battery_guard_off_payload").orEmpty()
+        set(v) = secrets.put("battery_guard_off_payload", v)
+    var batteryGuardContentType: String
+        get() = prefs.getString("battery_guard_content_type", "application/json")!!
+        set(v) = prefs.edit().putString("battery_guard_content_type", v).apply()
+
     var batteryGuardOffUrl: String
         get() = secrets.get("battery_guard_off").orEmpty()
         set(v) = secrets.put("battery_guard_off", v)

@@ -196,6 +196,32 @@ test('a failure from the phone is shown in the page language', async () => {
   await assert.rejects(q.dialogs[0].submit({values: {onUrl: '', offUrl: '', low: '30', high: '80'}}), /pelo menos 10%/);
 });
 
+test('generic HTTP form keeps token masked, sends bodies and supports explicit clear', async () => {
+  const p = page('en', {state: {hasBearerToken: true, onPayload: '<on>', offPayload: '<off>', contentType: 'text/plain'}});
+  await p.P.renderBattery(); p.ACT.bgEdit();
+  const dlg = p.dialogs[0];
+  assert.match(dlg.body, /type="password" name="bearerToken" value=""/);
+  assert.match(dlg.body, /&lt;on&gt;/);
+  assert.match(dlg.body, /name="clearBearerToken"/);
+  await dlg.submit({values: {low: '30', high: '80', method: 'POST', bearerToken: '', onPayload: 'on', offPayload: 'off', contentType: 'text/plain'}});
+  assert.deepEqual(plain(p.calls.at(-2)[2]), {low: 30, high: 80, method: 'POST', onPayload: 'on', offPayload: 'off', contentType: 'text/plain'});
+  assert.equal(H.bgBody({low: 30, high: 80, clearBearerToken: 'on'}, EN).clearBearerToken, true);
+});
+
+test('mock HTTP settings redact and retain token, validate HTTPS and headers', async t => {
+  const r = await mock(t), fixture = 'fixture-new-bearer';
+  const saved = await r('battery-guard', 'POST', {method: 'POST', onUrl: 'https://plug.example/on', offUrl: 'https://plug.example/off', bearerToken: fixture, onPayload: 'ON', offPayload: 'OFF', contentType: 'text/plain'});
+  assert.equal(saved.status, 200); assert.equal(saved.data.hasBearerToken, true);
+  assert.equal(saved.data.onPayload, 'ON'); assert.equal(saved.data.offPayload, 'OFF');
+  for (const response of [saved, await r('battery-guard'), await r('battery-guard', 'POST', {bearerToken: ''})]) {
+    assert.equal(response.data.hasBearerToken, true); assert.ok(!response.text.includes(fixture)); assert.ok(!('bearerToken' in response.data));
+  }
+  assert.equal((await r('battery-guard', 'POST', {onUrl: 'http://plug.example/on'})).data.code, 'https');
+  assert.equal((await r('battery-guard', 'POST', {contentType: 'text/plain\r\nInjected: x'})).data.code, 'headers');
+  assert.equal((await r('battery-guard', 'POST', {method: 'GET'})).data.code, 'payload');
+  assert.equal((await r('battery-guard', 'POST', {clearBearerToken: true})).data.hasBearerToken, false);
+});
+
 async function mock(t) {
   const server = createMockServer({log() {}, delayMs: 5, jobStepMs: 1});
   await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => { server.closeAllConnections(); server.close(); });

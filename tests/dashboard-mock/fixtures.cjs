@@ -630,7 +630,7 @@ function batteryGuardJson(p) {
   const due = (charging && level >= g.high) || (!charging && level <= g.low);
   const state = !g.enabled ? 'off' : !configured ? 'needs_setup' : due ? 'waiting' : charging ? 'charging' : 'holding';
   // Like the phone, the mock keeps the addresses to itself and answers with their masked form.
-  return {enabled: g.enabled, state, battery: {level, charging, tempC: p.metrics.batteryTemp}, low: g.low, high: g.high, method: g.method, onUrl: maskUrl(g.onUrl), offUrl: maskUrl(g.offUrl), last: g.last};
+  return {hasBearerToken: !!g.bearerToken, onPayload: g.onPayload || '', offPayload: g.offPayload || '', contentType: g.contentType || 'application/json', enabled: g.enabled, state, battery: {level, charging, tempC: p.metrics.batteryTemp}, low: g.low, high: g.high, method: g.method, onUrl: maskUrl(g.onUrl), offUrl: maskUrl(g.offUrl), last: g.last};
 }
 /** BatteryGuardCore.mask: scheme, host and port; anything after them becomes "…". */
 function maskUrl(url) {
