@@ -341,10 +341,9 @@ class Peer(
  * Who is in the cluster, and pairing requests waiting for the user. Pure state, saved through
  * [persist], so the rules can be tested off the phone.
  *
- * Pairing: phone A asks phone B; B shows a 6-digit code made from both certificates and waits
- * for the user to approve it on B. Each phone's code only matches if nobody sits in between.
- * Once approved, members vouch for each other: a phone the user added anywhere is trusted
- * everywhere.
+ * Pairing: phone A asks phone B over mutual TLS and authenticates with phone B's dashboard
+ * password. Once accepted, members vouch for each other: a phone the user added anywhere is
+ * trusted everywhere.
  */
 class ClusterState(
     saved: String,
@@ -474,7 +473,7 @@ class ClusterState(
     companion object {
         const val PORT = 8801
         /** Bumped when phones on different versions could no longer understand each other. */
-        const val PROTOCOL = 1
+        const val PROTOCOL = 2
         const val PAIR_TIMEOUT = 3 * 60_000L
         private const val MAX_PENDING = 4
         private const val RATE_LIMIT = 5

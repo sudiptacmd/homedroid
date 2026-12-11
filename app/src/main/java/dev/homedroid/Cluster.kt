@@ -27,14 +27,18 @@ import java.util.concurrent.TimeUnit
 /**
  * Several phones as one: each phone keeps running its own modules, and any phone's dashboard
  * can manage all of them. Phones talk over mutual TLS on [ClusterState.PORT], each trusting
- * the others' certificates learned during pairing (see [ClusterState]).
+ * the others' certificates learned during password-authenticated pairing (see [ClusterState]).
  *
  * The dashboard reaches another phone through /api/nodes/<id>/<path>: the browser logs in to
  * the phone it opened, and that phone forwards the request to /api/<path> on the other one.
- * A paired phone gets the same control as a logged-in browser, so every phone's dashboard
- * password protects the whole cluster.
+ * A paired phone gets the same control as a logged-in browser, so the destination phone's
+ * dashboard password protects the whole cluster.
  */
-class Cluster(context: Context, private val route: (Request, Peer) -> Response) {
+class Cluster(
+    context: Context,
+    private val route: (Request, Peer) -> Response,
+    private val panelPasswordMatches: (String) -> Boolean,
+) {
     // The application context: [instance] outlives no service this way.
     private val ctx: Context = context.applicationContext
     private val dir = File(ctx.filesDir, "cluster")
@@ -111,17 +115,18 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
         if (body.optInt("protocol") != ClusterState.PROTOCOL) {
             return Response.error(409, "Update both phones to the same Homedroid version first (this one runs ${version()})")
         }
+        if (!panelPasswordMatches(body.optString("password"))) return Response.error(401, "Incorrect dashboard password")
         state.byFingerprint(fp)?.let { return Response.json(self().put("state", "approved")) }
         val peer = Peer.from(JSONObject().put("id", body.optString("id")).put("name", body.optString("name"))
             .put("model", body.optString("model")).put("fingerprint", fp).put("address", r.remote.takeUnless(Peer::isLocal) ?: "")
             .put("port", body.optInt("port", ClusterState.PORT)))
             ?: return Response.error(400, "Invalid pairing request")
         // Too many requests is a rate limit; anything else (pairing with itself) is a bad request.
-        val code = state.request(peer, r.remote).getOrElse {
+        state.request(peer, r.remote).getOrElse {
             return Response.error(if (it is IllegalStateException) 429 else 400, it.message ?: "Try again later")
         }
-        notifyRequest(peer, code)
-        return Response.json(self().put("state", "pending").put("code", code))
+        state.approve(peer.id)
+        return Response.json(self().put("state", "approved"))
     }
 
     private fun pairStatus(fp: String): Response {
@@ -133,10 +138,10 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
 
     // --- pairing, from the dashboard ----------------------------------------------------
 
-    /** Asks the phone at [host] to join; the user then approves it there. */
-    fun pair(host: String, port: Int): Response {
+    /** Asks the phone at [host] to join using its dashboard password. */
+    fun pair(host: String, port: Int, password: String): Response {
         if (!Peer.validHost(host) || port !in 1..65535) return Response.error(400, "Enter the other phone's address, like 192.168.1.20")
-        val hello = self().toString().toByteArray()
+        val hello = self().put("password", password).toString().toByteArray()
         val (status, reply, fp) = try {
             PeerHttp.request(identity, host, port, null, "POST", "/cluster/pair", mapOf("Content-Type" to "application/json"),
                 hello.size.toLong(), { it.write(hello) }).use { res ->

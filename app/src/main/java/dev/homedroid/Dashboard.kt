@@ -24,7 +24,7 @@ class Dashboard(private val ctx: Context) {
     private val auth = AuthSecurity(cfg.dashboardAuth, persist = { cfg.dashboardAuth = it })
     // Room for live views and downloads forwarded to other phones, which hold a thread each.
     private val http = Http(cfg.dashboardPort, threads = 32, handler = ::handle)
-    private val cluster = Cluster(ctx) { r, peer -> route(r, peer) }
+    private val cluster = Cluster(ctx, { r, peer -> route(r, peer) }, ::passwordMatches)
     private val network = NetworkTools(ctx, paths)
     private val ai = Ai(ctx)
     private val solver = Solver(ctx, cfg)
@@ -113,7 +113,7 @@ class Dashboard(private val ctx: Context) {
                 // "host", "host:port" or "[v6]:port"
                 val m = Regex("""^\[?([0-9A-Za-z.:%-]+?)]?(?::(\d{1,5}))?$""").matchEntire(target)
                     ?: return Response.error(400, "Enter the other phone's address, like 192.168.1.20")
-                cluster.pair(m.groupValues[1], m.groupValues[2].toIntOrNull() ?: ClusterState.PORT)
+                cluster.pair(m.groupValues[1], m.groupValues[2].toIntOrNull() ?: ClusterState.PORT, body.optString("password"))
             }
             seg == listOf("pair", "cancel") -> { cluster.cancelPairing(); Response.ok() }
             seg.size == 3 && seg[0] == "requests" && seg[2] in setOf("approve", "reject") ->

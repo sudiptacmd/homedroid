@@ -3511,8 +3511,10 @@ function placeApp(kind, id) {
 }
 async function pairWith(address) {
   if ($('#modal').open) $('#modal').close();
+  const answer = await ask({title: 'Pair phone', text: 'Enter the dashboard password of the other phone. The connection will stay trusted after pairing.', confirm: 'Pair', input: {label: 'Dashboard password', placeholder: 'Password of the other phone', type: 'password'}});
+  if (!answer?.value) return;
   toast('Asking ' + address + '…');
-  try { await api('cluster/pair', {method: 'POST', local: true, body: {address}}); }
+  try { await api('cluster/pair', {method: 'POST', local: true, body: {address, password: answer.value}}); }
   catch (e) { toast(e.message, true); }
   if (tab !== 'cluster') location.hash = '#cluster'; else refresh();
 }

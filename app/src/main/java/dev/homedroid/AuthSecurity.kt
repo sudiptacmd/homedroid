@@ -69,7 +69,7 @@ class AuthSecurity(
         const val PEER_LIMIT = 5
         const val ACCOUNT_LIMIT = 50
         const val COOLDOWN = 15 * 60_000L
-        const val SESSION_MS = 24 * 3600_000L
+        const val SESSION_MS = 30 * 24 * 3600_000L
         private fun hash(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
         fun bearer(headers: Map<String, String>): String? {
