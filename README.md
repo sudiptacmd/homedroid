@@ -94,7 +94,7 @@ release.
 ## Download
 
 Homedroid is **1.2.0**. Android 8.0+ is required. Use ARM64 for most modern phones;
-Immich and local llama.cpp need 64-bit. Per-ABI APKs are about 50 to 60 MB and the universal
+Immich, Home Assistant and local llama.cpp need 64-bit; local llama.cpp also needs Android 10+. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
 | Phone | APK |
@@ -179,7 +179,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | Cloudflare solver | Passes Cloudflare browser checks for Prowlarr indexers with the phone's WebView (FlareSolverr-compatible); this phone only | 8191 |
 | Radarr / Sonarr | Find, download and file movies / TV shows | 7878 / 8989 |
 | Jellyseerr (Seerr) | Search and request page that feeds Radarr and Sonarr | 5055 |
-| Home Assistant | Network and cloud integrations | 8123 |
+| Home Assistant | Network and cloud integrations (64-bit phones) | 8123 |
 | IPCam | Live camera, photos, motion clips, microphone and spoken announcements | 8800 |
 | Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
 | AdGuard Home | DNS filtering, blocklists and query logs | UI 3000, DNS 1053 |
@@ -495,8 +495,9 @@ still use software. Check your phone with your actual videos before promising it
 Immich backs up photos and videos, with machine learning (faces and smart search) disabled.
 Home Assistant supports network and cloud integrations; the Linux app cannot access USB
 Zigbee/Z-Wave radios or Bluetooth. Homedroid installs **Home Assistant Core** (a Python
-environment inside Alpine). Home Assistant OS, Supervised and Container need a VM, Docker or a
-Supervisor, which an unrooted Android app cannot run, so add-ons are not available. Home Assistant
+environment inside Alpine) on 64-bit phones only: 32-bit ARM has no prebuilt Python wheels for
+it, so every dependency would compile on the phone. Home Assistant OS, Supervised and Container
+need a VM, Docker or a Supervisor, which an unrooted Android app cannot run, so add-ons are not available. Home Assistant
 shows an "unsupported installation method" repair notice for Core; it does not stop it from
 running, and the module's **Update** button keeps it current. IPCam offers live view, captures and motion-triggered clips.
 Camera/microphone access must be enabled from the phone, including again after a reboot.
@@ -557,7 +558,7 @@ Load balancing has emulator verification, not verification across two physical p
 
 ## Local AI, MCP and databases
 
-**Local AI:** install llama.cpp and a GGUF model on a 64-bit phone. Benchmark CPU and GPU to
+**Local AI:** install llama.cpp and a GGUF model on a 64-bit phone with Android 10 or newer. Benchmark CPU and GPU to
 pick the faster; GPU support depends on drivers. Chat locally or expose the keyed,
 OpenAI-compatible API at `http://<phone-ip>:8090/v1`. Optional cloud providers and scheduled
 routines can summarize feeds, email and server health. Local inference stays on the phone;

@@ -17,6 +17,15 @@ class LlamaRuntimeTest {
         assertEquals(emptyList<Pair<String, String>>(), LlamaRuntime.parseDevices("Available devices:\n"))
     }
 
+    @Test fun modelsNeedABundleAndAndroid10() {
+        assertEquals(LlamaRuntime.UNSUPPORTED_CPU, LlamaRuntime.unsupportedReason(hasBundle = false, sdk = 35))
+        assertEquals(LlamaRuntime.UNSUPPORTED_CPU, LlamaRuntime.unsupportedReason(hasBundle = false, sdk = 26))
+        assertEquals(LlamaRuntime.UNSUPPORTED_ANDROID, LlamaRuntime.unsupportedReason(hasBundle = true, sdk = 26))
+        assertEquals(LlamaRuntime.UNSUPPORTED_ANDROID, LlamaRuntime.unsupportedReason(hasBundle = true, sdk = 28))
+        assertEquals(null, LlamaRuntime.unsupportedReason(hasBundle = true, sdk = 29))
+        assertEquals(null, LlamaRuntime.unsupportedReason(hasBundle = true, sdk = 36))
+    }
+
     @Test fun libraryPathIsSetByEnvRightBeforeTheLinker() {
         val dir = File("/data/user/0/dev.homedroid/files/ai/runtime")
         assertEquals(

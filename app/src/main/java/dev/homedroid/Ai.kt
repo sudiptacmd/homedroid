@@ -112,6 +112,9 @@ class Ai(context: Context) {
 
     val modelsDir get() = dir(ctx)
     val localSupported get() = llama.supported
+    private fun unsupportedMessage() =
+        if (llama.unsupported == LlamaRuntime.UNSUPPORTED_ANDROID) "Models on this phone need Android 10 or newer; connect a cloud service instead"
+        else "Models can't run on this phone's CPU; connect a cloud service instead"
     val runtimeInstalled get() = llama.installed
     private val localAlias get() = cfg.localModel?.takeIf { File(modelsDir, it).isFile }?.let(::alias)
 
@@ -248,6 +251,7 @@ class Ai(context: Context) {
             .put("ramTotalMb", dev.ramTotalMb)
             .put("cores", Runtime.getRuntime().availableProcessors())
             .put("localSupported", localSupported)
+            .put("localUnsupported", llama.unsupported ?: JSONObject.NULL)
             .put("runtimeInstalled", runtimeInstalled)
             .put("runtimeOutdated", llama.outdated)
             .put("runtimeBytes", llama.bundle?.optLong("bytes") ?: 0)
@@ -405,7 +409,7 @@ class Ai(context: Context) {
     }
 
     private fun startDownload(body: JSONObject): Response {
-        if (!localSupported) return Response.error(409, "Models can't run on this phone's CPU; connect a cloud service instead")
+        if (!localSupported) return Response.error(409, unsupportedMessage())
         if (download?.state == "running") return Response.error(409, "Another model is downloading")
         val entry = AiCore.CATALOG.firstOrNull { it.id == body.optString("id") }
         val url = entry?.url ?: body.optString("url").trim()
@@ -492,7 +496,7 @@ class Ai(context: Context) {
 
     /** Downloads llama.cpp for this phone from this version's release. */
     private fun installRuntime(): Response {
-        if (!llama.supported) return Response.error(409, "llama.cpp isn't available for this phone's CPU in this build")
+        if (!llama.supported) return Response.error(409, unsupportedMessage())
         return job("Installing llama.cpp for this phone") {
             Jobs.line("Downloading ${llama.bundle?.optString("file")} (${(llama.bundle?.optLong("bytes") ?: 0) shr 20} MB)")
             llama.download()?.also { Jobs.line(it) } ?: run {
