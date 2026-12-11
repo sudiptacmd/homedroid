@@ -106,6 +106,8 @@ class AppsTest {
             server.binds.toMap(),
         )
 
+        // No armv7 wheels for Alpine's Python 3.14 on HA's wheel index: every dependency would build from source (#177).
+        assertEquals(listOf("arm64", "amd64"), byId.getValue("homeassistant").arches)
         val ha = byId.getValue("homeassistant").update
         assertEquals("pypi", ha.kind)
         assertEquals("homeassistant", ha.packageName)

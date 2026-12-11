@@ -183,7 +183,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
         notes: 'Faster file browser\nCluster: copy folders between phones\nAI: Gemma 4 E2B in the catalog\nFixes for Tailscale Funnel'}},
     version: VERSION,
     ai: {
-      enabled: self, key: 'hd-' + hex(40), localSupported: true, runtimeInstalled: self, runtimeOutdated: false, runtimeBytes: 17_301_504,
+      enabled: self, key: 'hd-' + hex(40), localSupported: true, localUnsupported: null, runtimeInstalled: self, runtimeOutdated: false, runtimeBytes: 17_301_504,
       device: 'auto', devices: self ? [{id: 'Vulkan0', name: 'Adreno (TM) 740'}] : [],
       benchmark: self ? {model: 'qwen2.5-1.5b-instruct-q4_k_m.gguf', bytes: 1117320736, at: now() - 6 * DAY,
         cpu: {pp: 61.4, tg: 11.8}, gpu: {pp: 142.9, tg: 17.3, device: 'Vulkan0', name: 'Adreno (TM) 740'}} : null,
@@ -602,7 +602,7 @@ function aiJson(p) {
   if (recommended) { recommended.recommended = true; recommended.reason = 'The best model this phone runs comfortably and quickly enough'; }
   return {
     enabled: a.enabled, running: a.enabled, port: 8090, key: a.key, ips: p.ips, ramTotalMb: ram, cores: p.metrics.cores,
-    localSupported: a.localSupported, runtimeInstalled: a.runtimeInstalled, runtimeOutdated: a.runtimeOutdated, runtimeBytes: a.runtimeBytes,
+    localSupported: a.localSupported, localUnsupported: a.localUnsupported, runtimeInstalled: a.runtimeInstalled, runtimeOutdated: a.runtimeOutdated, runtimeBytes: a.runtimeBytes,
     runtimeAbi: 'arm64-v8a', device: a.device, devices: a.runtimeInstalled ? a.devices : [], benchmark: a.benchmark,
     localModel: a.localModel, localState, localError: localState === 'loading' ? 'Loading model' : null,
     contextSize: a.contextSize, threads: a.threads, effectiveThreads: a.threads || 4, fallback: a.fallback,

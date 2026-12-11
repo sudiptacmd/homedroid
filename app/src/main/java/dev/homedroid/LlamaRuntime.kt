@@ -37,7 +37,9 @@ class LlamaRuntime(context: Context) {
             .optJSONObject("abis")?.optJSONObject(abi)
     } catch (_: IOException) { null }
 
-    val supported get() = bundle != null
+    /** Why models can't run here ([UNSUPPORTED_CPU] or [UNSUPPORTED_ANDROID]), or null when they can. */
+    val unsupported: String? get() = unsupportedReason(bundle != null, android.os.Build.VERSION.SDK_INT)
+    val supported get() = unsupported == null
     val installed get() = File(dir, "llama-server").isFile && stamp.isFile
     /** Installed, but from another app version: it should be replaced. */
     val outdated get() = installed && bundle != null && stamp.readText().trim() != bundle.optString("sha256")
@@ -239,6 +241,21 @@ class LlamaRuntime(context: Context) {
          * On Android 17 the system's liblog needs a newer libc++, so setsid failed with
          * "cannot locate symbol _ZNSt3__113__hash_memoryEPKvm" (#27).
          */
+        const val UNSUPPORTED_CPU = "cpu"
+        const val UNSUPPORTED_ANDROID = "android"
+        /**
+         * Running a program through the linker (see [argv]) only works on Android 10 (API 29)
+         * and newer: older linkers print "This is /system/bin/linker64, the helper program for
+         * dynamic executables" and exit 0, so the server restarts forever (#175).
+         */
+        const val MIN_SDK = 29
+
+        fun unsupportedReason(hasBundle: Boolean, sdk: Int): String? = when {
+            !hasBundle -> UNSUPPORTED_CPU
+            sdk < MIN_SDK -> UNSUPPORTED_ANDROID
+            else -> null
+        }
+
         fun argv(abi: String, dir: File, program: String, args: List<String>): List<String> =
             listOf(
                 "/system/bin/env",
