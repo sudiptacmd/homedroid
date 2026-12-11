@@ -3,6 +3,9 @@ module homedroid/netbirdd
 go 1.26.0
 
 // Same replacements as netbird's own go.mod; they don't carry over to modules importing it.
+// circl: NetBird's Rosenpass support (post-quantum key exchange) needs the Classic McEliece KEM,
+// which only cunicu's fork of cloudflare/circl provides; NetBird has replaced it since adding
+// Rosenpass (netbirdio/netbird#1153).
 replace github.com/cloudflare/circl => codeberg.org/cunicu/circl v0.0.0-20230801113412-fec58fc7b5f6
 
 replace github.com/mailru/easyjson => github.com/netbirdio/easyjson v0.9.0
