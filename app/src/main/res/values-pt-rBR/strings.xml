@@ -161,7 +161,7 @@
     <string name="lock_use_pin">Usar PIN</string>
 
     <string name="settings_language">Idioma</string>
-    <string name="settings_language_body">Idioma do app no celular. Inglês é o padrão; Português (Brasil) continua disponível em Configurações. O painel da web e as páginas de ajuda ainda estão em inglês.</string>
+    <string name="settings_language_body">Idioma do app no celular. Português (Brasil) é o padrão; inglês continua disponível em Configurações. O painel da web e as páginas de ajuda ainda estão em inglês.</string>
     <string name="settings_language_follows">O padrão do sistema segue o celular (%1$s).</string>
     <string name="settings_language_system">Padrão do sistema</string>
     <string name="settings_language_english">English</string>

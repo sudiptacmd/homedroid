@@ -97,7 +97,7 @@ test('settings submits startup preference and password then clears sensitive fie
   t.element('#settingsAppsDns').value = '1.1.1.1, 9.9.9.9';
   await t.element('#settingsForm').onsubmit({preventDefault() {}});
   const request = t.requests.find(x => x.path === '/api/settings');
-  assert.deepEqual(JSON.parse(request.options.body), {autostart: false, sshPort: 2222, appsDns: '1.1.1.1, 9.9.9.9', password: 'a-long-new-password', currentPassword: 'old-password'});
+  assert.deepEqual(JSON.parse(request.options.body), {autostart: false, sshPort: 2222, appsDns: '1.1.1.1, 9.9.9.9', fileNextApiKey: '', password: 'a-long-new-password', currentPassword: 'old-password'});
   assert.equal(t.element('#currentPassword').value, '');
   assert.equal(t.element('#newPassword').value, '');
   assert.match(t.element('#settingsMessage').textContent, /phone now shows/);

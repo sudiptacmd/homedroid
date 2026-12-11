@@ -97,6 +97,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("web", true)
         set(v) = prefs.edit().putBoolean("web", v).apply()
 
+    /** Optional FileNext API key; kept in the encrypted SecretStore and never returned by the API. */
+    var fileNextApiKey: String
+        get() = secrets.get("filenext_api_key").orEmpty()
+        set(v) = secrets.put("filenext_api_key", v.trim())
+
     var tunnelToken: String
         get() = secrets.get("tunnel_token").orEmpty()
         set(v) = secrets.put("tunnel_token", v)

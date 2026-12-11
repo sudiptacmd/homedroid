@@ -654,7 +654,7 @@ class Dashboard(private val ctx: Context) {
 
     private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled)
         .put("dashboardPort", cfg.dashboardPort).put("sshPort", cfg.sshPort).put("webPort", cfg.webPort)
-        .put("appsDns", cfg.appsDns)
+        .put("appsDns", cfg.appsDns).put("fileNextConfigured", cfg.fileNextApiKey.isNotEmpty())
 
     private fun saveSettings(r: Request): Response = synchronized(auth) {
         val body = r.json()
@@ -668,6 +668,12 @@ class Dashboard(private val ctx: Context) {
         }
         if (body.has("autostart") && body.opt("autostart") !is Boolean) return Response.error(400, "Invalid startup preference")
         if (body.has("autostart")) cfg.autostart = body.getBoolean("autostart")
+        if (body.has("fileNextApiKey")) {
+            val key = body.optString("fileNextApiKey").trim()
+            if (key.isNotEmpty() && !key.startsWith("fn_live_")) return Response.error(400, "Use a FileNext key beginning with fn_live_")
+            if (key.isNotEmpty()) cfg.fileNextApiKey = key
+            if (body.optBoolean("clearFileNextApiKey")) cfg.fileNextApiKey = ""
+        }
         if (body.has("appsDns")) {
             val dns = DnsConfig.parseCustom(body.optString("appsDns"))
                 ?: return Response.error(400, "Enter up to three IP addresses, like 1.1.1.1, 9.9.9.9")

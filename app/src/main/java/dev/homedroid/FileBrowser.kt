@@ -254,11 +254,23 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
             part.delete()
             return Response.error(400, "upload of ${f.name} was cut off")
         }
+        // FileNext is optional: a failed/unconfigured remote upload must never lose the local file.
+        val apiKey = cfg.fileNextApiKey
+        if (apiKey.isNotEmpty()) {
+            try {
+                val remote = FileNext.upload(part, f.name, mimeType(f.name), apiKey)
+                part.delete()
+                return Response.json(JSONObject().put("ok", true).put("remote", true)
+                    .put("share_url", remote.shareUrl).put("file_id", remote.fileId ?: JSONObject.NULL), 201)
+            } catch (e: Exception) {
+                Jobs.line("FileNext upload unavailable for ${f.name}; keeping a local copy: ${e.message}")
+            }
+        }
         if (!part.renameTo(f)) {
             part.delete()
             return Response.error(500, "could not save ${f.name}")
         }
-        return Response.json(JSONObject().put("ok", true), 201)
+        return Response.json(JSONObject().put("ok", true).put("remote", false), 201)
     }
 
     // --- between phones in a cluster -------------------------------------------------------

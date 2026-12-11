@@ -1393,6 +1393,9 @@ textarea.pem { min-height: 130px; resize: vertical; white-space: pre; overflow: 
           <label class="field">SSH port<input id="settingsSshPort" type="number" min="1024" max="65535" step="1" required aria-describedby="sshPortHelp"><span class="hint" id="sshPortHelp">1024–65535. Changing this restarts SSH; reconnect with the new port.</span></label>
           <label class="field">App DNS servers<input id="settingsAppsDns" placeholder="Automatic" spellcheck="false" autocomplete="off" aria-describedby="appsDnsHelp"><span class="hint" id="appsDnsHelp">If app installs fail with DNS errors, try 1.1.1.1, 9.9.9.9. Up to three IP addresses, separated by commas. Leave empty for automatic DNS.</span></label>
         </div>
+        <h2>FileNext uploads</h2>
+        <label class="field">FileNext API key<input id="settingsFileNextKey" type="password" autocomplete="new-password" placeholder="fn_live_…"><span class="hint" id="fileNextHelp">Optional. Uploads go to FileNext and return a public share link. Leave blank to keep the current key.</span></label>
+        <label class="check"><input id="settingsFileNextClear" type="checkbox" style="width:auto"> Remove the saved FileNext key and use local storage</label>
         <h2>Dashboard password</h2>
         <label class="field">Current password<input id="currentPassword" type="password" autocomplete="current-password"></label>
         <label class="field">New password<input id="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Leave blank to keep current password"></label>
@@ -7401,6 +7404,8 @@ async function renderSettings() {
     if (!settingsDirty.has('settingsAutostart')) $('#settingsAutostart').checked = data.autostart;
     if (!settingsDirty.has('settingsSshPort')) $('#settingsSshPort').value = data.sshPort || 8022;
     if (!settingsDirty.has('settingsAppsDns')) $('#settingsAppsDns').value = data.appsDns || '';
+    if (!settingsDirty.has('settingsFileNextKey')) $('#settingsFileNextKey').value = '';
+    $('#fileNextHelp').textContent = data.fileNextConfigured ? 'Connected. New uploads use FileNext; if it is unavailable, Homedroid keeps a local copy. Leave blank to keep the current key.' : 'Optional. Uploads go to FileNext and return a public share link. Leave blank to keep local storage.';
     $('#settingsConnections').textContent = `Dashboard: ${data.dashboardPort} · SSH: ${data.sshPort} · Web hosting: ${data.webPort}`;
     settingsLoaded = true;
   } catch (e) { $('#settingsMessage').textContent = e.message; }
@@ -7414,8 +7419,8 @@ $('#settingsForm').onsubmit = async e => {
   }
   $('#saveSettings').disabled = true;
   try {
-    await api('settings', {method: 'POST', body: {autostart: $('#settingsAutostart').checked, sshPort: Number($('#settingsSshPort').value), appsDns: $('#settingsAppsDns').value.trim(), password, currentPassword: $('#currentPassword').value}});
-    $('#currentPassword').value = ''; $('#newPassword').value = ''; $('#confirmPassword').value = '';
+    await api('settings', {method: 'POST', body: {autostart: $('#settingsAutostart').checked, sshPort: Number($('#settingsSshPort').value), appsDns: $('#settingsAppsDns').value.trim(), fileNextApiKey: $('#settingsFileNextKey').value.trim(), clearFileNextApiKey: $('#settingsFileNextClear').checked, password, currentPassword: $('#currentPassword').value}});
+    $('#currentPassword').value = ''; $('#newPassword').value = ''; $('#confirmPassword').value = ''; $('#settingsFileNextKey').value = ''; $('#settingsFileNextClear').checked = false;
     settingsDirty.clear(); settingsLoaded = false; await renderSettings();
     $('#settingsMessage').textContent = password ? 'Settings saved. Other sessions have been signed out. The phone now shows the new password.' : 'Settings saved';
   } catch (err) { $('#settingsMessage').textContent = err.message; }
