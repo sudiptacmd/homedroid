@@ -17,7 +17,9 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" tools:targetApi="33" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
+    <!-- Coarse is enough for the Wi-Fi repeater and for Dock's weather tile, which can follow the
+         phone's last known position on every Android version (city-level is plenty for weather). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
     <!-- Finding other Homedroid phones on the network (mDNS) for a cluster. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />

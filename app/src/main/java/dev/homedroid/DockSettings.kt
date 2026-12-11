@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.app.AlertDialog
 import android.app.NotificationManager
 import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
@@ -12,16 +13,20 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import org.json.JSONObject
 import kotlin.math.min
 
 /** The dock's customisation sheet: slides in from the right (landscape) or the bottom (portrait). */
@@ -135,6 +140,20 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         val on = prefs.tiles
         for (t in on + DockCore.Tile.entries.filter { it !in on }) tileRow(t, on)
 
+        section("Weather")
+        toggle("Follow my location", "Uses this phone's last known position, so the city follows you", prefs.weatherFollow) { on ->
+            prefs.weatherFollow = on
+            changed()
+            if (on) host.requestLocationPermission { granted ->
+                if (!granted) { prefs.weatherFollow = false; changed() }
+            }
+        }
+        action("City", prefs.weatherPlace.ifBlank { "Choose a town or city" }) { askCity() }
+        action("Use my location now", "Needs location permission; the city is only used when not following") {
+            host.requestLocationPermission { granted -> if (granted) useHere { } }
+        }
+        content.addView(text("Temperature, humidity, wind and rain chance on the Weather tile. Turn it on under Tiles.", 13f, c.muted, 400).apply { setPadding(dp(2), dp(8), 0, 0) })
+
         section("Night")
         chips(listOf(DockCore.NIGHT_OFF to "Off", DockCore.NIGHT_AUTO to "Scheduled", DockCore.NIGHT_ALWAYS to "Always"), prefs.night) { prefs.night = it; changed() }
         if (prefs.night == DockCore.NIGHT_AUTO) {
@@ -182,6 +201,63 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) {
             try { ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) {}
         }
+    }
+
+    /** The weather tile's city: typed here, geocoded once, then kept as coordinates on the phone. */
+    private fun askCity() {
+        val input = EditText(ctx).apply {
+            setText(prefs.weatherPlace)
+            hint = "Town or city"
+            setSingleLine()
+            setSelection(text.length)
+        }
+        val dlg = AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Weather city")
+            .setView(input)
+            .setPositiveButton("Look up", null)
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Use my location", null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                dlg.dismiss()
+                host.requestLocationPermission { granted -> if (granted) useHere { } }
+            }
+            val button = dlg.getButton(AlertDialog.BUTTON_POSITIVE)
+            button.setOnClickListener {
+                val name = input.text.toString().trim()
+                if (name.isEmpty()) { input.error = "Enter a town or city"; return@setOnClickListener }
+                button.isEnabled = false
+                button.text = "Looking up…"
+                Thread {
+                    val found = runCatching { DockCore.place(JSONObject(String(DockData.get(DockCore.geocodeUrl(name))))) }.getOrNull()
+                    Handler(Looper.getMainLooper()).post {
+                        if (found == null) {
+                            input.error = "No place called $name"
+                            button.isEnabled = true
+                            button.text = "Look up"
+                        } else {
+                            prefs.setPlace(found)
+                            dlg.dismiss()
+                            changed()
+                        }
+                    }
+                }.start()
+            }
+        }
+        dlg.show()
+    }
+
+    /** Saves the phone's position as the city; [then] is told whether a fix was available. */
+    private fun useHere(then: (Boolean) -> Unit) {
+        Thread {
+            val found = DockData.here(ctx, fresh = true)
+            Handler(Looper.getMainLooper()).post {
+                if (found != null) prefs.setPlace(found)
+                then(found != null)
+                changed()
+            }
+        }.start()
     }
 
     private fun pickTime(minute: Int, done: (Int) -> Unit) {

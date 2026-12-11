@@ -1,5 +1,7 @@
 package dev.homedroid
 
+import org.json.JSONObject
+import java.net.URLEncoder
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -183,13 +185,84 @@ object DockCore {
         return (hi + 0.05) / (lo + 0.05)
     }
 
+    // ---- Weather ---------------------------------------------------------------------------
+
+    /** A city for the weather tile: looked up once, then kept on the phone. */
+    data class Place(val name: String, val lat: Double, val lon: Double)
+
+    const val DEFAULT_PLACE_NAME = "Dolgoprudny"
+    const val DEFAULT_PLACE_LAT = 55.9327
+    const val DEFAULT_PLACE_LON = 37.5146
+
+    fun defaultPlace() = Place(DEFAULT_PLACE_NAME, DEFAULT_PLACE_LAT, DEFAULT_PLACE_LON)
+
+    /** What the weather tile shows, from one Open-Meteo forecast. Missing numbers are NaN / -1. */
+    data class WeatherInfo(
+        val code: Int, val tempC: Double, val humidity: Int, val windKmh: Double,
+        val precipMm: Double, val rainChance: Int, val highC: Double, val lowC: Double, val day: Boolean,
+    )
+
+    /** The current weather in [o], or null if it isn't a forecast with a reading for now. */
+    fun weather(o: JSONObject): WeatherInfo? {
+        val now = o.optJSONObject("current") ?: return null
+        val temp = now.optDouble("temperature_2m", Double.NaN)
+        if (temp.isNaN()) return null
+        val daily = o.optJSONObject("daily")
+        fun first(key: String): Double? = (daily?.optJSONArray(key)?.opt(0) as? Number)?.toDouble()
+        return WeatherInfo(
+            code = now.optInt("weather_code", -1),
+            tempC = temp,
+            humidity = now.optInt("relative_humidity_2m", -1),
+            windKmh = now.optDouble("wind_speed_10m", Double.NaN),
+            precipMm = now.optDouble("precipitation", 0.0),
+            rainChance = first("precipitation_probability_max")?.toInt() ?: -1,
+            highC = first("temperature_2m_max") ?: Double.NaN,
+            lowC = first("temperature_2m_min") ?: Double.NaN,
+            day = now.optInt("is_day", 1) != 0,
+        )
+    }
+
+    /** A few words for a WMO weather code, as short as a tile line allows. */
+    fun conditions(code: Int): String = when (code) {
+        0 -> "Clear"; 1 -> "Mostly clear"; 2 -> "Partly cloudy"; 3 -> "Overcast"
+        45, 48 -> "Fog"
+        51, 53, 55, 56, 57 -> "Drizzle"
+        61, 63, 65, 66, 67 -> "Rain"
+        71, 73, 75, 77 -> "Snow"
+        80, 81, 82 -> "Showers"
+        85, 86 -> "Snow showers"
+        95, 96, 99 -> "Thunderstorm"
+        else -> "Unknown"
+    }
+
+    /** The forecast request for [place]; no device details go with it. */
+    fun weatherUrl(place: Place): String =
+        "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
+            "&timezone=auto&forecast_days=1" +
+            "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,is_day" +
+            "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+
+    fun geocodeUrl(name: String): String =
+        "https://geocoding-api.open-meteo.com/v1/search?count=1&name=${URLEncoder.encode(name.trim(), "UTF-8")}"
+
+    /** The first match of a geocoder reply, named "Dolgoprudny, Moscow Oblast". */
+    fun place(o: JSONObject): Place? {
+        val r = o.optJSONArray("results")?.optJSONObject(0) ?: return null
+        val lat = r.optDouble("latitude", Double.NaN)
+        val lon = r.optDouble("longitude", Double.NaN)
+        if (lat.isNaN() || lon.isNaN()) return null
+        val name = r.optString("name").trim().ifEmpty { return null }
+        val region = r.optString("admin1").trim().ifEmpty { r.optString("country").trim() }
+        return Place(if (region.isEmpty()) name else "$name, $region", lat, lon)
+    }
+
     // ---- Tiles -----------------------------------------------------------------------------
 
     enum class Tile(val id: String, val title: String) {
         SERVER("server", "Server"), BATTERY("battery", "Battery"), CPU("cpu", "CPU"), RAM("ram", "Memory"),
-        STORAGE("storage", "Storage"), NETWORK("network", "Network"), UPTIME("uptime", "Uptime"),
-        ADDRESS("address", "Dashboard"), TAILSCALE("tailscale", "Tailscale"), ALARM("alarm", "Next alarm"),
-        DATE("date", "Date");
+        STORAGE("storage", "Storage"), NETWORK("network", "Network"), WEATHER("weather", "Weather"),
+        UPTIME("uptime", "Uptime"), ADDRESS("address", "Dashboard"), TAILSCALE("tailscale", "Tailscale"),
+        ALARM("alarm", "Next alarm"), DATE("date", "Date");
 
         companion object { fun of(id: String) = entries.firstOrNull { it.id == id } }
     }
@@ -222,8 +295,14 @@ object DockCore {
 
     enum class Tone { OK, WARN, BAD, NEUTRAL }
 
-    /** One tile as drawn: small caps [label], big [value], a [detail] line and an optional 0..1 bar. */
-    data class TileText(val label: String, val value: String, val detail: String, val tone: Tone, val progress: Float = -1f)
+    /**
+     * One tile as drawn: small caps [label], big [value], a [detail] line, an optional [extra]
+     * line (the weather tile fits wind and rain there) and an optional 0..1 bar.
+     */
+    data class TileText(
+        val label: String, val value: String, val detail: String, val tone: Tone,
+        val progress: Float = -1f, val extra: String = "",
+    )
 
     /** Everything the tiles show, sampled off the main thread. Unknown values are -1 / null. */
     data class Snapshot(
@@ -254,6 +333,8 @@ object DockCore {
         val alarmDetail: String? = null,
         val dateValue: String = "",
         val dateDetail: String = "",
+        val weatherPlace: String = "",
+        val weather: WeatherInfo? = null,
     )
 
     fun tile(t: Tile, s: Snapshot): TileText = when (t) {
@@ -291,6 +372,27 @@ object DockCore {
         }
         Tile.NETWORK -> if (s.rxBps < 0) TileText("NETWORK", "—", "Measuring…", Tone.NEUTRAL)
             else TileText("NETWORK", "↓ ${rate(s.rxBps)}", "↑ ${rate(s.txBps)}", Tone.NEUTRAL)
+        Tile.WEATHER -> {
+            val w = s.weather
+            when {
+                w == null && s.weatherPlace.isBlank() -> TileText("WEATHER", "—", "Choose a city in Dock settings", Tone.NEUTRAL)
+                w == null -> TileText("WEATHER", "—", "Waiting for ${s.weatherPlace}", Tone.NEUTRAL)
+                else -> TileText(
+                    if (s.weatherPlace.isBlank()) "WEATHER" else s.weatherPlace.uppercase(Locale.ROOT),
+                    "${w.tempC.roundToInt()}°",
+                    "${conditions(w.code)} · ${w.humidity}%",
+                    if (w.code >= 95 || w.tempC >= 35 || w.tempC <= -20) Tone.WARN else Tone.NEUTRAL,
+                    extra = listOfNotNull(
+                        if (w.windKmh.isNaN()) null else "${w.windKmh.roundToInt()} km/h",
+                        when {
+                            w.rainChance >= 0 -> "rain ${w.rainChance}%"
+                            w.precipMm > 0 -> "%.1f mm".format(Locale.ROOT, w.precipMm)
+                            else -> null
+                        },
+                    ).joinToString(" · "),
+                )
+            }
+        }
         Tile.UPTIME -> if (s.uptimeS < 0) TileText("UPTIME", "—", "", Tone.NEUTRAL) else TileText("UPTIME", uptime(s.uptimeS), "since last boot", Tone.NEUTRAL)
         Tile.ADDRESS -> if (s.ip == null) TileText("DASHBOARD", "Offline", "No network connection", Tone.WARN)
             else TileText("DASHBOARD", s.ip, "port ${s.port}", if (s.serverRunning) Tone.OK else Tone.NEUTRAL)
