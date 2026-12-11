@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.SystemClock
@@ -40,6 +42,24 @@ class Device(ctx: Context) {
     val hot get() = batteryTempC >= 45f
 
     companion object {
+        /** An address for another device on the LAN, rather than the first up interface. */
+        fun dashboardIpv4(ctx: Context): String? {
+            val links = runCatching {
+                val connectivity = ctx.getSystemService(ConnectivityManager::class.java)
+                val active = connectivity.activeNetwork
+                connectivity.allNetworks.mapNotNull { network ->
+                    val capabilities = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
+                    if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+                        !(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) return@mapNotNull null
+                    val addresses = connectivity.getLinkProperties(network)?.linkAddresses ?: return@mapNotNull null
+                    DashboardAddressCore.LanLink(network == active, addresses.map { it.address })
+                }
+            }.getOrDefault(emptyList())
+            // Keep addresses available for setups such as hotspots that may not appear in allNetworks.
+            return DashboardAddressCore.preferredIpv4(links, ::localIps)
+        }
+
         fun localIps(): List<String> = try {
             NetworkInterface.getNetworkInterfaces().toList()
                 .filter { it.isUp && !it.isLoopback }
