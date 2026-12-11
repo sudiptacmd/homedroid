@@ -1027,7 +1027,7 @@ class Dashboard(private val ctx: Context) {
         Thread({
             Jobs.line("Downloading ${runtime.bundle?.optString("file")} (${(runtime.bundle?.optLong("bytes") ?: 0) shr 20} MB)")
             val error = try { runtime.download() } catch (e: Exception) { e.message ?: e.toString() }
-            if (error == null) { cfg.netbirdEnabled = true; ServerService.restart(ctx) }
+            if (error == null) { cfg.netbirdEnabled = true; ServerService.reconcile(ctx) }
             Jobs.finish(error)
         }, "netbird-install").apply { isDaemon = true; start() }
         return Response.ok()
@@ -1038,8 +1038,8 @@ class Dashboard(private val ctx: Context) {
         if (r.method != "POST" || seg.isNotEmpty()) return Response.error(404, "No such NetBird endpoint")
         if (!cfg.netbirdEnabled) return Response.error(409, "Turn on the NetBird module first")
         saveNetBird(r.json())?.let { return it }
-        // Every setting is a netbirdd flag, so it takes a new process; nothing else restarts.
-        ServerService.restartService(ctx, NetBirdCore.SERVICE)
+        // Every setting is a netbirdd flag or its environment, so its spec changes and only it restarts.
+        ServerService.reconcile(ctx)
         return Response.ok()
     }
 
