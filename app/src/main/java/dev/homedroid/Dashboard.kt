@@ -512,6 +512,7 @@ class Dashboard(private val ctx: Context) {
                 DiagnosticsCore.Module(a.id, appState(JSONObject(), a).getString("state"), AppUpdates.statusFor(ctx, apps, alpine, a)?.status)
             },
             solverLog = solver.log.tail(DiagnosticsCore.MAX_SERVICE_LINES + 1),
+            memoryOnlyLogs = LogStore.memoryOnly,
         )
         return Response(
             200, DiagnosticsCore.format(report).toByteArray(Charsets.UTF_8), "text/plain; charset=utf-8",
@@ -989,7 +990,7 @@ class Dashboard(private val ctx: Context) {
 
     private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled)
         .put("dashboardPort", cfg.dashboardPort).put("sshPort", cfg.sshPort).put("webPort", cfg.webPort)
-        .put("appsDns", cfg.appsDns)
+        .put("appsDns", cfg.appsDns).put("memoryOnlyLogs", cfg.memoryOnlyLogs)
 
     private fun saveSettings(r: Request): Response = synchronized(auth) {
         val body = r.json()
@@ -1002,7 +1003,10 @@ class Dashboard(private val ctx: Context) {
             }
         }
         if (body.has("autostart") && body.opt("autostart") !is Boolean) return Response.error(400, "Invalid startup preference")
+        val memoryOnlyLogs = if (body.has("memoryOnlyLogs")) LogStoreCore.parseSetting(body.opt("memoryOnlyLogs"))
+            ?: return Response.error(400, "Invalid log storage preference") else null
         if (body.has("autostart")) cfg.autostart = body.getBoolean("autostart")
+        memoryOnlyLogs?.let { ServerService.applyLogStorage(ctx, it) }
         if (body.has("appsDns")) {
             val dns = DnsConfig.parseCustom(body.optString("appsDns"))
                 ?: return Response.error(400, "Enter up to three IP addresses, like 1.1.1.1, 9.9.9.9")

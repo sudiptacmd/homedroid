@@ -197,6 +197,8 @@
     <string name="settings_server">伺服器</string>
     <string name="settings_start_on_boot">開機時啟動</string>
     <string name="settings_start_on_boot_body">手機重新啟動後自動啟動伺服器</string>
+    <string name="settings_memory_logs">僅在記憶體中保留記錄檔</string>
+    <string name="settings_memory_logs_body">減少手機儲存空間的寫入。服務、安裝、SSH 與網頁存取記錄檔會在伺服器重新啟動後遺失</string>
     <string name="settings_services">服務與連線</string>
     <string name="settings_services_body">變更會重新啟動正在執行的服務。</string>
     <string name="settings_ssh_port">SSH 連接埠</string>

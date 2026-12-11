@@ -150,6 +150,20 @@ test('mock reads every dashboard page with Kotlin-shaped fixtures and independen
   assert.equal((await f.request('settings')).data.sshPort, 8022);
   assert.equal((await f.request(`nodes/${members[1].id}/status`)).status, 502);
 });
+test('mock validates and persists the memory-only logs setting (off by default)', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.request('settings')).data.memoryOnlyLogs, false);
+  for (const memoryOnlyLogs of ['true', 1, null]) assert.equal((await f.request('settings', 'POST', {memoryOnlyLogs})).status, 400);
+  assert.equal((await f.request('settings')).data.memoryOnlyLogs, false);
+  assert.equal((await f.request('settings', 'POST', {memoryOnlyLogs: true})).status, 200);
+  assert.equal((await f.request('settings')).data.memoryOnlyLogs, true);
+  assert.equal((await f.request('settings', 'POST', {autostart: false})).status, 200);
+  assert.equal((await f.request('settings')).data.memoryOnlyLogs, true, 'other saves leave it alone');
+  assert.deepEqual((await f.request('domains/logs')).data.entries, [], 'Caddy discards the access log');
+  await f.request('settings', 'POST', {memoryOnlyLogs: false});
+  assert.equal((await f.request('settings')).data.memoryOnlyLogs, false);
+  assert.ok((await f.request('domains/logs')).data.entries.length > 0);
+});
 test('mock validates and persists SSH/DNS settings, including server errors and password sessions', async t => {
   const f = await fixture(t);
   for (const sshPort of [22, 8800, 8080, 8801, 70000, 2222.5]) assert.equal((await f.request('settings', 'POST', {sshPort})).status, 400);
@@ -483,6 +497,9 @@ test('mock serves a redacted plain-text diagnostics report as a download, for th
   assert.match(text, /^Homedroid diagnostics\nGenerated: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\n/);
   assert.match(text, /-- sshd: running, 0 restarts --\n {2}\S/);
   assert.doesNotMatch(text, /Bearer demo|password=|rpc-secret/i);
+  assert.match(text, /\nUptime: [^\n]+\nLogs: saved to storage\n/);
+  await request('settings', 'POST', {memoryOnlyLogs: true});
+  assert.match(await (await get('diagnostics')).text(), /\nLogs: memory only\n/);
   const {data: phones} = await request('cluster');
   const other = await get(`nodes/${phones.members[0].id}/diagnostics`);
   assert.equal(other.status, 200);

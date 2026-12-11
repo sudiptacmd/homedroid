@@ -149,6 +149,12 @@ class DiagnosticsCoreTest {
     )
 
     @Test
+    fun saysWhenLogsAreKeptInMemoryOnly() {
+        val text = DiagnosticsCore.format(report().copy(memoryOnlyLogs = true))
+        assertTrue(text.contains("Uptime: 1d 2h 3m\nLogs: memory only\n"))
+    }
+
+    @Test
     fun formatsEverySection() {
         val text = DiagnosticsCore.format(
             report(
@@ -176,6 +182,7 @@ class DiagnosticsCoreTest {
             == Server ==
             Running: yes
             Uptime: 1d 2h 3m
+            Logs: saved to storage
 
             == Modules ==
             jellyfin: running, update: current

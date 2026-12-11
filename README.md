@@ -204,6 +204,16 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 Nothing you turn off needs to keep running. A foreground service supervises enabled processes,
 restarts failures with backoff, and keeps logs. Start-on-boot is optional.
 
+**Logs and storage wear.** Service and install logs are written to `files/logs/` in batches
+(every few seconds, and when a service stops) rather than line by line. To spare the phone's
+flash storage further, turn on **Settings → Keep logs in memory only** on the phone or in the
+web dashboard. Then service and install output, the web (Caddy) access log, SSH session history,
+shell command history and the MCP audit log stay in memory: the Logs views and diagnostics
+report still work for the current run, but everything is lost when the server or app restarts,
+the dashboard's request log shows nothing, and no new SSH sessions or shell commands are listed. Changing the setting restarts
+only sshd (open SSH and terminal sessions drop); Caddy reloads without a restart. Logs written
+by the apps you install, and Tailscale's own log buffer, are not covered.
+
 ## How much memory and CPU each module needs
 
 Typical figures, so you can tell what fits on your phone. Memory is what a module keeps in RAM
@@ -268,7 +278,7 @@ interface with a PIN or biometrics.
 screens are also available in Brazilian Portuguese, Arabic and Traditional Chinese (Taiwan).
 Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
 the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
-Battery guard page and the Settings Diagnostics card follow the browser language in English, Brazilian Portuguese and Arabic. Most of
+Battery guard page, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese and Arabic. Most of
 the dashboard, app library, widget content and in-app help remain in English. The website has
 English and Brazilian Portuguese routes; the [Traditional Chinese README](README.zh-TW.md) covers
 the shipped phone-app translation and its current limits.

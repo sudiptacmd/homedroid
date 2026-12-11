@@ -116,6 +116,15 @@ class Config(ctx: Context) {
         // commit(), not apply(): the process is killed as soon as the update installs.
         set(v) { prefs.edit().putBoolean("resume_after_update", v).commit() }
 
+    /**
+     * Keep Homedroid's own logs (service output, install jobs, the web access log, SSH session
+     * and shell history, the MCP audit log) in memory only, to spare the phone's flash storage.
+     * Off by default. Change it through [ServerService.applyLogStorage], which also updates [LogStore].
+     */
+    var memoryOnlyLogs: Boolean
+        get() = prefs.getBoolean("memory_only_logs", false)
+        set(v) = prefs.edit().putBoolean("memory_only_logs", v).apply()
+
     var autostart: Boolean
         get() = prefs.getBoolean("autostart", true)
         set(v) = prefs.edit().putBoolean("autostart", v).apply()

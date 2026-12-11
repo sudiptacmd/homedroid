@@ -27,6 +27,9 @@ object Jobs {
         this.error = error
         running = false
         log.add(if (error == null) "── done" else "── failed: $error")
+        // A finished job's output is written now, not at the next interval: the app may be
+        // updated or killed straight after.
+        log.flush()
     }
 
     fun line(s: String) = log.add(s)
