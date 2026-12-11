@@ -255,8 +255,10 @@ function firewallRoute(x, s, method, b, res, send) {
   x.firewall = out; return send(res, {rules: out, you, panel: false});
 }
 
-function domainsRoute(x, s, method, b, url, res, send, F2) {
+function domainsRoute(x, s, method, b, url, res, send, F2, p) {
   if (method === 'GET' && !s.length) return send(res, {domains: x.domains, error: x.domainsError, config: '/data/data/dev.homedroid/files/etc/Caddyfile.d/homedroid-domains.caddy'});
+  // Like Domains.logs: with logs kept in memory only, Caddy discards the access log.
+  if (method === 'GET' && s[0] === 'logs' && p?.memoryOnlyLogs) return send(res, {entries: []});
   if (method === 'GET' && s[0] === 'logs') {
     x.logs.push(...Array.from({length: 2}, (_, i) => ({...x.logs[(Date.now() + i) % x.logs.length], time: Date.now() - i * 900})));
     const host = url.searchParams.get('host'), status = (url.searchParams.get('status') || '').replace(/xx$/, ''), limit = Math.min(1000, +url.searchParams.get('limit') || 100);
@@ -734,7 +736,7 @@ function route(x, p, s, method, b, raw, url, res, send, ctx) {
   const area = s[0], rest = s.slice(1);
   if (area === 'db') return dbRoute(x, rest, method, b, url, res, send);
   if (area === 'docs') return docsRoute(x, rest, method, b, url, res, send);
-  if (area === 'domains') return domainsRoute(x, rest, method, b, url, res, send);
+  if (area === 'domains') return domainsRoute(x, rest, method, b, url, res, send, null, p);
   if (area === 'ddns') {
     if (method === 'GET' && !rest.length) return send(res, {entries: x.ddns.map(pub)});
     if (method === 'POST' && !rest.length) return send(res, ddnsUpsert(x, b));

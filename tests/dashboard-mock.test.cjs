@@ -159,8 +159,10 @@ test('mock validates and persists the memory-only logs setting (off by default)'
   assert.equal((await f.request('settings')).data.memoryOnlyLogs, true);
   assert.equal((await f.request('settings', 'POST', {autostart: false})).status, 200);
   assert.equal((await f.request('settings')).data.memoryOnlyLogs, true, 'other saves leave it alone');
+  assert.deepEqual((await f.request('domains/logs')).data.entries, [], 'Caddy discards the access log');
   await f.request('settings', 'POST', {memoryOnlyLogs: false});
   assert.equal((await f.request('settings')).data.memoryOnlyLogs, false);
+  assert.ok((await f.request('domains/logs')).data.entries.length > 0);
 });
 test('mock validates and persists SSH/DNS settings, including server errors and password sessions', async t => {
   const f = await fixture(t);
