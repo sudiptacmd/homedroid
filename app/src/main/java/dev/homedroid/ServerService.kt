@@ -81,6 +81,24 @@ class ServerService : Service() {
             ctx.startForegroundService(intent)
         }
 
+        /**
+         * Saves the "keep logs in memory only" setting and applies it without a full restart:
+         * service and job logs follow [LogStore] at once, the shell startup file is rewritten
+         * (new shells only), and a reconcile restarts just sshd (its session-log argument changes)
+         * while Caddy reloads its access-log setting through its admin API.
+         */
+        fun applyLogStorage(ctx: Context, memoryOnly: Boolean) {
+            val cfg = Config(ctx)
+            LogStore.setMemoryOnly(memoryOnly)
+            if (cfg.memoryOnlyLogs == memoryOnly) return
+            cfg.memoryOnlyLogs = memoryOnly
+            val app = ctx.applicationContext
+            Thread({
+                runCatching { Alpine(app, Paths(app)).refreshShellRc() }
+                if (active) reconcile(app)
+            }, "log-storage").apply { isDaemon = true; start() }
+        }
+
         fun install(ctx: Context, app: AppDef) = startJob(ctx, ACTION_INSTALL, app)
 
         /** Brings [app] to the newest version: its Alpine packages, images and install script. Data is kept. */
@@ -179,7 +197,9 @@ class ServerService : Service() {
     override fun onCreate() {
         super.onCreate()
         active = true
-        // Install and update output survives the app being killed or updated.
+        // Install and update output survives the app being killed or updated, unless the user
+        // keeps logs in memory only; set that before anything logs.
+        LogStore.setMemoryOnly(Config(this).memoryOnlyLogs)
         Jobs.log.persistTo(java.io.File(Paths(this).logs, "jobs.log"))
         startInForeground()
         // Dock mode's "open when charging" listens for the charger while the server runs.
@@ -874,6 +894,8 @@ class ServerService : Service() {
         } finally {
             ownedSupervisor = null
             if (supervisor === owned) supervisor = null
+            // Daemons flush their own logs as they exit; this writes the job log's last lines.
+            LogStore.flushAll()
         }
     }
 

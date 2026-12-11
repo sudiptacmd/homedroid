@@ -6,7 +6,6 @@ import android.system.Os
 import android.system.OsConstants.SIGKILL
 import android.system.OsConstants.SIGTERM
 import java.io.File
-import java.io.FileWriter
 import java.util.concurrent.TimeUnit
 
 /**
@@ -34,6 +33,10 @@ class Supervisor internal constructor(
     private val clockMs: () -> Long = { SystemClock.elapsedRealtime() },
     private val graceMs: Long = GRACE_MS,
     private val killWaitMs: Long = KILL_WAIT_MS,
+    /** False while logs are kept in memory only ([LogStore.memoryOnly]): no seeding from, or writing to, log files. */
+    private val persistLogs: () -> Boolean = LogStore.persisting,
+    /** Opens a daemon's output file; lines are buffered and flushed on an interval and when the output ends. */
+    private val openLog: (File) -> BufferedLogFile = { LogStore.open(it, MAX_LOG_BYTES) },
 ) {
     constructor(paths: Paths, specs: List<Spec>) : this(
         logsDir = paths.logs,
@@ -112,7 +115,7 @@ class Supervisor internal constructor(
         @Volatile var state = State.STARTING; private set
         @Volatile var restarts = 0; private set
         /** Starts with the end of the output file, so a restart (or an app update) keeps what came before. */
-        val log = LogRing(200).apply { seed(File(logsDir, "${spec.name}.log")) }
+        val log = LogRing(200).apply { if (persistLogs()) seed(File(logsDir, "${spec.name}.log")) }
 
         @Volatile private var process: Process? = null
         @Volatile private var pgid = 0
@@ -210,22 +213,12 @@ class Supervisor internal constructor(
             state = State.RUNNING
             p.outputStream.close()
 
-            val file = File(logsDir, "${spec.name}.log")
-            var out = FileWriter(file, true)
-            var written = file.length()
+            // Buffered: lines reach storage every few seconds, and the rest when the output ends.
+            val out = openLog(File(logsDir, "${spec.name}.log"))
             try {
                 p.inputStream.bufferedReader().forEachLine { line ->
                     log.add(line)
-                    if (written > MAX_LOG_BYTES) {
-                        out.close()
-                        file.renameTo(File(file.path + ".1"))
-                        out = FileWriter(file)
-                        written = 0
-                    }
-                    out.write(line)
-                    out.write("\n")
-                    out.flush()
-                    written += line.length + 1
+                    out.append(line)
                 }
             } finally {
                 out.close()

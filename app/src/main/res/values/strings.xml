@@ -199,6 +199,8 @@
     <string name="settings_server">Server</string>
     <string name="settings_start_on_boot">Start on boot</string>
     <string name="settings_start_on_boot_body">Bring the server back when this phone restarts</string>
+    <string name="settings_memory_logs">Keep logs in memory only</string>
+    <string name="settings_memory_logs_body">Spares the phone\'s storage. Service, install, SSH and web access logs are lost when the server restarts</string>
     <string name="settings_services">Services &amp; connections</string>
     <string name="settings_services_body">Changes restart services that are running.</string>
     <string name="settings_ssh_port">SSH port</string>

@@ -1471,6 +1471,8 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <form class="card pad ipcam-stack" id="settingsForm">
         <label class="check"><input id="settingsAutostart" type="checkbox" style="width:auto"> Start server when the phone boots</label>
         <div class="hint">IPCam access must be enabled on the phone after each restart.</div>
+        <label class="check"><input id="settingsMemoryLogs" type="checkbox" style="width:auto" aria-describedby="memoryLogsHelp"> <span id="memoryLogsLabel">Keep logs in memory only</span></label>
+        <div class="hint" id="memoryLogsHelp">Spares the phone's storage. Service, install, SSH and web access logs are lost when the server restarts. Changing this restarts SSH.</div>
         <h2>Connections</h2>
         <div class="ai-row">
           <label class="field">SSH port<input id="settingsSshPort" type="number" min="1024" max="65535" step="1" required aria-describedby="sshPortHelp"><span class="hint" id="sshPortHelp">1024–65535. Changing this restarts SSH; reconnect with the new port.</span></label>
@@ -8906,6 +8908,22 @@ async function diagnosticsDownload() {
   } catch (e) { toast(e.message, true); }
 }
 
+// ---- Log storage -----------------------------------------------------------------------
+// The "Keep logs in memory only" checkbox in Settings (memoryOnlyLogs in /api/settings, issue #146).
+// The copy follows the browser language, like Diagnostics.
+const logStorageCopy = {
+  en: {label: 'Keep logs in memory only', hint: "Spares the phone's storage. Service, install, SSH and web access logs are lost when the server restarts. Changing this restarts SSH."},
+  'pt-BR': {label: 'Manter logs só na memória', hint: 'Poupa o armazenamento do celular. Logs de serviços, instalações, SSH e acessos web se perdem quando o servidor reinicia. Alterar isto reinicia o SSH.'},
+  ar: {label: 'الاحتفاظ بالسجلات في الذاكرة فقط', hint: 'يقلّل الكتابة على تخزين الهاتف. تُفقد سجلات الخدمات والتثبيت وSSH والوصول إلى الويب عند إعادة تشغيل الخادم. يؤدي تغيير هذا الخيار إلى إعادة تشغيل SSH.'},
+};
+function logStorageChrome() {
+  const locale = logStorageCopy[moduleConnectionLocale()] ? moduleConnectionLocale() : 'en', text = logStorageCopy[locale];
+  for (const [id, key] of [['memoryLogsLabel', 'label'], ['memoryLogsHelp', 'hint']]) {
+    const el = $('#' + id); el.textContent = text[key]; el.lang = locale; el.dir = locale === 'ar' ? 'rtl' : 'ltr';
+  }
+}
+logStorageChrome();
+
 // ---- IPCam and settings ----------------------------------------------------------------
 function syncCameraNavigation(settings) {
   connectionSettings = settings;
@@ -8927,6 +8945,7 @@ async function renderSettings() {
     const data = await api('settings');
     connectionSettings = data;
     if (!settingsDirty.has('settingsAutostart')) $('#settingsAutostart').checked = data.autostart;
+    if (!settingsDirty.has('settingsMemoryLogs')) $('#settingsMemoryLogs').checked = !!data.memoryOnlyLogs;
     if (!settingsDirty.has('settingsSshPort')) $('#settingsSshPort').value = data.sshPort || 8022;
     if (!settingsDirty.has('settingsAppsDns')) $('#settingsAppsDns').value = data.appsDns || '';
     $('#settingsConnections').textContent = `Dashboard: ${data.dashboardPort} · SSH: ${data.sshPort} · Web hosting: ${data.webPort}`;
@@ -8942,7 +8961,7 @@ $('#settingsForm').onsubmit = async e => {
   }
   $('#saveSettings').disabled = true;
   try {
-    await api('settings', {method: 'POST', body: {autostart: $('#settingsAutostart').checked, sshPort: Number($('#settingsSshPort').value), appsDns: $('#settingsAppsDns').value.trim(), password, currentPassword: $('#currentPassword').value}});
+    await api('settings', {method: 'POST', body: {autostart: $('#settingsAutostart').checked, memoryOnlyLogs: $('#settingsMemoryLogs').checked, sshPort: Number($('#settingsSshPort').value), appsDns: $('#settingsAppsDns').value.trim(), password, currentPassword: $('#currentPassword').value}});
     $('#currentPassword').value = ''; $('#newPassword').value = ''; $('#confirmPassword').value = '';
     settingsDirty.clear(); settingsLoaded = false; await renderSettings();
     $('#settingsMessage').textContent = password ? 'Settings saved. Other sessions have been signed out. The phone now shows the new password.' : 'Settings saved';

@@ -199,6 +199,8 @@
     <string name="settings_server">Servidor</string>
     <string name="settings_start_on_boot">Iniciar al arrancar</string>
     <string name="settings_start_on_boot_body">Vuelve a iniciar el servidor cuando este teléfono se reinicie</string>
+    <string name="settings_memory_logs">Guardar registros solo en memoria</string>
+    <string name="settings_memory_logs_body">Reduce el desgaste del almacenamiento. Los registros de servicios, instalaciones, SSH y accesos web se pierden al reiniciar el servidor</string>
     <string name="settings_services">Servicios y conexiones</string>
     <string name="settings_services_body">Los cambios reinician los servicios que estén en ejecución.</string>
     <string name="settings_ssh_port">Puerto SSH</string>

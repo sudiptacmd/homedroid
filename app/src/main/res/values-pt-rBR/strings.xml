@@ -190,6 +190,8 @@
     <string name="settings_server">Servidor</string>
     <string name="settings_start_on_boot">Iniciar ao ligar</string>
     <string name="settings_start_on_boot_body">Trazer o servidor de volta quando este celular reiniciar</string>
+    <string name="settings_memory_logs">Manter logs só na memória</string>
+    <string name="settings_memory_logs_body">Poupa o armazenamento do celular. Logs de serviços, instalações, SSH e acessos web se perdem quando o servidor reinicia</string>
     <string name="settings_services">Serviços e conexões</string>
     <string name="settings_services_body">As mudanças reiniciam os serviços em execução.</string>
     <string name="settings_ssh_port">Porta SSH</string>

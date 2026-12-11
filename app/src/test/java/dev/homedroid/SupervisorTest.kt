@@ -83,8 +83,9 @@ class SupervisorTest {
         graceMs: Long = 2_000L,
         killWaitMs: Long = 1_500L,
         signals: MutableList<Pair<Int, Boolean>> = Collections.synchronizedList(mutableListOf()),
+        logs: File = tmp.newFolder("logs-${created.size}"),
+        persistLogs: Boolean = true,
     ): Supervisor {
-        val logs = tmp.newFolder("logs-${created.size}")
         val workdir = tmp.newFolder("work-${created.size}")
         return Supervisor(
             logsDir = logs,
@@ -101,7 +102,40 @@ class SupervisorTest {
             clockMs = { System.nanoTime() / 1_000_000L },
             graceMs = graceMs,
             killWaitMs = killWaitMs,
+            persistLogs = { persistLogs },
+            // A long interval: only close() can have written what reaches the file during a test.
+            openLog = { BufferedLogFile(it, 1 shl 20, persist = { persistLogs }, intervalMs = 600_000L) },
         ).also { created += it }
+    }
+
+    @Test fun stoppingWritesTheBufferedTailOfTheLog() {
+        val logs = tmp.newFolder("tail-logs")
+        val sv = newSupervisor(listOf(helperSpec("alpha", tag = "tail")), logs = logs).also { it.start() }
+        val pid = awaitReadyPid(daemon(sv, "alpha"))
+        val file = File(logs, "alpha.log")
+        assertFalse("lines are buffered, not written one by one", file.exists())
+        sv.stop()
+        awaitDead(pid)
+        // The daemon's thread closes its log as the output ends; give it a moment past the exit.
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!(file.isFile && file.readText().contains("tag=tail")) && System.nanoTime() < deadline) Thread.sleep(20)
+        assertTrue(file.readText().contains("READY pid=$pid tag=tail"))
+        // The next start shows it again.
+        val again = newSupervisor(listOf(helperSpec("alpha", tag = "next")), logs = logs)
+        assertTrue(daemon(again, "alpha").log.tail(10).any { it.contains("tag=tail") })
+    }
+
+    @Test fun memoryOnlyLogsNeverTouchTheLogFile() {
+        val logs = tmp.newFolder("memory-logs")
+        File(logs, "alpha.log").writeText("from an earlier run\n")
+        val sv = newSupervisor(listOf(helperSpec("alpha", tag = "mem")), logs = logs, persistLogs = false).also { it.start() }
+        val d = daemon(sv, "alpha")
+        val pid = awaitReadyPid(d)
+        assertFalse("no seeding from disk", d.log.tail(10).any { it.contains("earlier run") })
+        sv.stop()
+        awaitDead(pid)
+        assertEquals("from an earlier run\n", File(logs, "alpha.log").readText())
+        assertTrue(d.log.tail(10).any { it.contains("tag=mem") })
     }
 
     private fun daemon(sv: Supervisor, name: String): Supervisor.Daemon =

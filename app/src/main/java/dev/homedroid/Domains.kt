@@ -153,11 +153,16 @@ object DomainsCore {
      * the "web" firewall, then one site per domain on the existing :[port] listener, plain
      * HTTP since TLS ends at the tunnel or Tailscale. Everything sits in a `route` so it runs
      * in the order written: verification first, then the firewall, headers, longest path first.
+     * A null [logFile] (logs kept in memory only) keeps the snippet, which the user's Caddyfile
+     * may import too, but discards the access log instead of writing it.
      */
-    fun caddyConfig(sites: List<Site>, firewall: String?, logFile: String, port: Int = 8080): String = buildString {
+    fun caddyConfig(sites: List<Site>, firewall: String?, logFile: String?, port: Int = 8080): String = buildString {
         append("# Managed by Homedroid; changes here are overwritten. Edit domains in the dashboard.\n\n")
-        append("(homedroid-log) {\n\tlog {\n\t\toutput file ").append(quote(logFile)).append(" {\n")
-        append("\t\t\troll_size 5MiB\n\t\t\troll_keep 3\n\t\t}\n\t\tformat json\n\t}\n}\n\n")
+        if (logFile == null) append("(homedroid-log) {\n\tlog {\n\t\toutput discard\n\t}\n}\n\n")
+        else {
+            append("(homedroid-log) {\n\tlog {\n\t\toutput file ").append(quote(logFile)).append(" {\n")
+            append("\t\t\troll_size 5MiB\n\t\t\troll_keep 3\n\t\t}\n\t\tformat json\n\t}\n}\n\n")
+        }
         if (firewall != null) append("(homedroid-firewall) {\n").append(firewall).append("}\n\n")
         // For the default :8080 site in the user's Caddyfile.
         append("(homedroid-site) {\n\timport homedroid-log\n")
@@ -409,7 +414,8 @@ class Domains(
 
     private fun logs(r: Request): Response {
         val limit = (r.query["limit"]?.toIntOrNull() ?: 100).coerceIn(1, 1000)
-        val lines = tail(accessLog, 2 shl 20)
+        // Memory-only logs discard the access log, so an older file on disk would only be stale.
+        val lines = if (LogStore.memoryOnly) emptyList() else tail(accessLog, 2 shl 20)
         return Response.json(JSONObject().put("entries", JSONArray(DomainsCore.filterLogs(lines, r.query["host"], r.query["status"], limit))))
     }
 
@@ -479,7 +485,7 @@ class Domains(
                 resolve(d.getJSONObject("target"), blocked),
             )
         }
-        val config = DomainsCore.caddyConfig(sites, FirewallCore.caddyRules(firewall()), accessLog.path)
+        val config = DomainsCore.caddyConfig(sites, FirewallCore.caddyRules(firewall()), accessLog.path.takeUnless { LogStore.memoryOnly })
         val oldConfig = managed.takeIf { it.exists() }?.readText()
         val oldCaddyfile = paths.caddyfile.takeIf { it.exists() }?.readText() ?: return "There's no Caddyfile yet"
         val caddyfile = DomainsCore.ensureCaddyfile(oldCaddyfile)

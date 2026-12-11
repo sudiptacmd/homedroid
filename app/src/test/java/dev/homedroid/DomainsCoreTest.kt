@@ -107,6 +107,22 @@ class DomainsCoreTest {
         assertEquals(fw.count { it == '{' }, fw.count { it == '}' })
     }
 
+    @Test fun memoryOnlyLogsDiscardTheAccessLogButKeepTheSnippet() {
+        val site = Site("blog.example.com", "abc123", emptyMap(), emptyList(), Upstream.Proxy(4000))
+        val saved = DomainsCore.caddyConfig(listOf(site), null, "/data/files/logs/caddy-access.log")
+        val memory = DomainsCore.caddyConfig(listOf(site), null, null)
+        // The snippet stays defined: the default site, every domain and maybe the user's Caddyfile import it.
+        assertTrue(memory.startsWith("# Managed by Homedroid"))
+        assertTrue(memory.contains("(homedroid-log) {\n\tlog {\n\t\toutput discard\n\t}\n}\n"))
+        assertFalse(memory.contains("output file"))
+        assertFalse(memory.contains("caddy-access.log"))
+        assertTrue(memory.contains("(homedroid-site) {\n\timport homedroid-log\n}"))
+        assertTrue(memory.contains("http://blog.example.com:8080 {\n\timport homedroid-log\n"))
+        assertEquals(memory.count { it == '{' }, memory.count { it == '}' })
+        // Only the snippet differs, so switching reloads Caddy with the same sites.
+        assertEquals(saved.substringAfter("(homedroid-site)"), memory.substringAfter("(homedroid-site)"))
+    }
+
     @Test fun caddyfileImportIsAddedOnce() {
         val once = DomainsCore.ensureCaddyfile(default)
         assertEquals(once, DomainsCore.ensureCaddyfile(once))

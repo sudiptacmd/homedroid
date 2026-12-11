@@ -93,14 +93,32 @@ test('settings submits startup preference and password then clears sensitive fie
   t.element('#currentPassword').value = 'old-password';
   t.element('#newPassword').value = t.element('#confirmPassword').value = 'a-long-new-password';
   t.element('#settingsAutostart').checked = false;
+  t.element('#settingsMemoryLogs').checked = false;
   t.element('#settingsSshPort').value = '2222';
   t.element('#settingsAppsDns').value = '1.1.1.1, 9.9.9.9';
   await t.element('#settingsForm').onsubmit({preventDefault() {}});
   const request = t.requests.find(x => x.path === '/api/settings');
-  assert.deepEqual(JSON.parse(request.options.body), {autostart: false, sshPort: 2222, appsDns: '1.1.1.1, 9.9.9.9', password: 'a-long-new-password', currentPassword: 'old-password'});
+  assert.deepEqual(JSON.parse(request.options.body), {autostart: false, memoryOnlyLogs: false, sshPort: 2222, appsDns: '1.1.1.1, 9.9.9.9', password: 'a-long-new-password', currentPassword: 'old-password'});
   assert.equal(t.element('#currentPassword').value, '');
   assert.equal(t.element('#newPassword').value, '');
   assert.match(t.element('#settingsMessage').textContent, /phone now shows/);
+});
+test('settings shows and saves the memory-only logs preference', async () => {
+  const posts = [];
+  const t = setup({fetch: async (path, options) => {
+    if (options?.method === 'POST') posts.push({path, body: JSON.parse(options.body)});
+    return {status: 200, ok: true, json: async () => path === '/api/settings' && options?.method !== 'POST'
+      ? {autostart: true, memoryOnlyLogs: !posts.length, sshPort: 8022, appsDns: ''} : {}};
+  }});
+  await t.run('renderSettings()');
+  assert.equal(t.element('#settingsMemoryLogs').checked, true);
+  t.element('#settingsMemoryLogs').checked = false;
+  t.element('#settingsForm').oninput({target: {id: 'settingsMemoryLogs'}});
+  await t.element('#settingsForm').onsubmit({preventDefault() {}});
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].path, '/api/settings');
+  assert.equal(posts[0].body.memoryOnlyLogs, false);
+  assert.equal(t.element('#settingsMemoryLogs').checked, false, 'reloaded from the saved settings');
 });
 test('settings polling preserves an in-progress edit', async () => {
   const t = setup(); await t.run('renderSettings()');

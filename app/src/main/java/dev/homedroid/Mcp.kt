@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit
  *
  * Off by default. Clients use their own token ("Authorization: Bearer"), not the dashboard
  * password. Tools that change things are offered only with "allow write". Every call goes to
- * files/logs/mcp-audit.jsonl. Tools run through the dashboard's own API ([api]), so they get
+ * files/logs/mcp-audit.jsonl (or to memory, with logs kept in memory only). Tools run through the dashboard's own API ([api]), so they get
  * its checks.
  *
  * Also the dashboard's agent: a chat with the AI module's models that can use the same tools,
@@ -39,6 +39,8 @@ class Mcp(
     // Wrong tokens count like wrong passwords: a cooldown per address.
     private val guard = AuthSecurity()
     private val audit = File(Paths(ctx).logs, "mcp-audit.jsonl")
+    /** Audit lines recorded while logs are kept in memory only ([LogStore.memoryOnly]). */
+    private val memoryAudit = LogRing(1000)
     private val sessions = ConcurrentHashMap<String, Session>()
     private val pending = LinkedHashMap<String, Pending>()
     private val rnd = SecureRandom()
@@ -269,20 +271,26 @@ class Mcp(
 
     // --- the audit log ----------------------------------------------------------------------
 
+    // Each call is written as it happens (it is a security record and MCP calls are rare), unless
+    // logs are kept in memory only: then it joins [memoryAudit] and is gone after a restart.
     @Synchronized private fun record(client: String, via: String, tool: String, args: JSONObject, error: String?) {
         try {
-            audit.parentFile?.mkdirs()
-            if (audit.length() > AUDIT_BYTES) audit.renameTo(File(audit.path + ".1"))
             val line = JSONObject().put("time", System.currentTimeMillis()).put("client", client).put("via", via).put("tool", tool)
                 .put("args", McpCore.summarize(args)).put("ok", error == null)
                 .apply { error?.let { put("error", it.take(300)) } }
+            if (LogStore.memoryOnly) {
+                memoryAudit.add(line.toString())
+                return
+            }
+            audit.parentFile?.mkdirs()
+            if (audit.length() > AUDIT_BYTES) audit.renameTo(File(audit.path + ".1"))
             audit.appendText(line.toString() + "\n")
         } catch (_: Exception) {}
     }
 
     @Synchronized private fun auditTail(limit: Int): JSONArray = JSONArray().apply {
         val lines = try { audit.readLines() } catch (_: Exception) { emptyList() }
-        lines.takeLast(limit).forEach { l -> try { put(JSONObject(l)) } catch (_: Exception) {} }
+        LogStoreCore.mergeByTime(lines, memoryAudit.tail(limit), limit).forEach { l -> try { put(JSONObject(l)) } catch (_: Exception) {} }
     }
 
     // --- the agent --------------------------------------------------------------------------

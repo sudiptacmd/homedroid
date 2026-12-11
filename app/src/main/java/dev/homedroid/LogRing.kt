@@ -1,28 +1,23 @@
 package dev.homedroid
 
 import java.io.File
-import java.io.FileWriter
 import java.io.RandomAccessFile
 
 /**
  * Fixed-size tail of a log, for the UI. It can start from the end of a file ([seed]) and keep
  * a copy of every line in one ([persistTo]), so the logs shown survive a server restart, the
- * app being killed, and app updates. File errors are ignored: the log stays in memory.
+ * app being killed, and app updates. Lines reach the file in batches ([BufferedLogFile]); call
+ * [flush] at a point that must not lose them. With [LogStore.memoryOnly] on, nothing is read
+ * from or written to the file. File errors are ignored: the log stays in memory.
  */
 class LogRing(private val capacity: Int) {
     private val lines = ArrayDeque<String>(capacity)
-    private var file: File? = null
-    private var maxBytes = 0L
+    @Volatile private var sink: BufferedLogFile? = null
 
-    @Synchronized
     fun add(line: String) {
-        push(line)
-        val f = file ?: return
-        try {
-            if (f.length() > maxBytes) f.writeText(lines.joinToString("\n", postfix = "\n"))
-            else FileWriter(f, true).use { it.write(line.replace('\n', ' ') + "\n") }
-        } catch (_: Exception) {
-        }
+        synchronized(this) { push(line) }
+        // Outside the ring's lock: the sink takes its own, and the flusher thread holds that one.
+        sink?.append(line)
     }
 
     @Synchronized
@@ -36,14 +31,28 @@ class LogRing(private val capacity: Int) {
         (lastLines(f, capacity) + newer).takeLast(capacity).forEach(::push)
     }
 
-    /** Seeds from [f] and appends every later line to it, rewriting it as just the tail once it passes [max] bytes. */
+    /**
+     * Seeds from [f] (unless logs are memory only) and appends every later line to it, rewriting
+     * it as just the tail once it passes [max] bytes.
+     */
     @Synchronized
     fun persistTo(f: File, max: Long = 256 * 1024L) {
-        if (file?.path == f.path) return
-        seed(f)
-        f.parentFile?.mkdirs()
-        file = f
-        maxBytes = max
+        if (sink?.file?.path == f.path) return
+        if (!LogStore.memoryOnly) seed(f)
+        sink?.close()
+        sink = LogStore.open(f, max, BufferedLogFile.Rollover.KeepTail(capacity))
+    }
+
+    /** Writes lines still waiting for the file. */
+    fun flush() {
+        sink?.flush()
+    }
+
+    /** Writes what is waiting and stops copying lines to the file (tests reset shared rings with it). */
+    @Synchronized
+    internal fun stopPersisting() {
+        sink?.close()
+        sink = null
     }
 
     private fun push(line: String) {

@@ -23,6 +23,7 @@ class SettingsActivity : MobileActivity() {
     private lateinit var burnIn: MobileUi.SwitchRow
     private lateinit var standbyAfter: MobileUi.ListRow
     private lateinit var autostart: MobileUi.SwitchRow
+    private lateinit var memoryLogs: MobileUi.SwitchRow
     private lateinit var ssh: MobileUi.SwitchRow
     private lateinit var sshPort: MobileUi.ListRow
     private lateinit var web: MobileUi.SwitchRow
@@ -100,6 +101,10 @@ class SettingsActivity : MobileActivity() {
         val server = design.group(page, getString(R.string.settings_server))
         autostart = design.switchRow(Icon.Power, getString(R.string.settings_start_on_boot), getString(R.string.settings_start_on_boot_body), cfg.autostart) { cfg.autostart = it }
         server.item(autostart.view)
+        memoryLogs = design.switchRow(Icon.Logs, getString(R.string.settings_memory_logs), getString(R.string.settings_memory_logs_body), cfg.memoryOnlyLogs) {
+            ServerService.applyLogStorage(this, it)
+        }
+        server.item(memoryLogs.view)
 
         // Services & connections
         val services = design.group(page, getString(R.string.settings_services), getString(R.string.settings_services_body))
@@ -210,6 +215,7 @@ class SettingsActivity : MobileActivity() {
         standbyAfter.setVisible(cfg.burnInProtection)
         standbyAfter.setValue(getString(R.string.settings_minutes_short, cfg.standbyMinutes))
         autostart.set(cfg.autostart, animate = false)
+        memoryLogs.set(cfg.memoryOnlyLogs, animate = false)
         ssh.set(cfg.sshEnabled, animate = false)
         ssh.row.setSupporting(getString(R.string.settings_ssh_support, cfg.sshPort))
         sshPort.setValue(cfg.sshPort.toString())

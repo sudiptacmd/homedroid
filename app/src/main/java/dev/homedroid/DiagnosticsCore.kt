@@ -39,6 +39,8 @@ object DiagnosticsCore {
         val job: Job?,
         val modules: List<Module>,
         val solverLog: List<String> = emptyList(),
+        /** Logs kept in memory only: the report then has no history from before the last start. */
+        val memoryOnlyLogs: Boolean = false,
     )
 
     // ---- Redaction -----------------------------------------------------------------------
@@ -232,6 +234,7 @@ object DiagnosticsCore {
         section("Server")
         out.add("Running: ${if (report.serverRunning) "yes" else "no"}")
         out.add("Uptime: ${duration(report.uptimeS)}")
+        out.add("Logs: ${if (report.memoryOnlyLogs) "memory only" else "saved to storage"}")
         section("Modules")
         if (report.modules.isEmpty()) out.add("(none installed)")
         for (m in report.modules) {

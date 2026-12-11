@@ -1,6 +1,8 @@
 package dev.homedroid
 
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -9,6 +11,11 @@ import java.io.File
 
 class LogRingTest {
     @get:Rule val tmp = TemporaryFolder()
+
+    @After fun reset() {
+        LogStore.setMemoryOnly(false)
+        Jobs.log.stopPersisting()
+    }
 
     @Test fun keepsOnlyTheNewestLines() {
         val r = LogRing(3)
@@ -19,12 +26,33 @@ class LogRingTest {
 
     @Test fun aPersistedLogComesBackAfterARestart() {
         val f = File(tmp.root, "logs/jobs.log")
-        LogRing(400).apply { persistTo(f); add("── Updating Jellyfin"); add("fetch https://dl-cdn…"); add("── done") }
+        LogRing(400).apply { persistTo(f); add("── Updating Jellyfin"); add("fetch https://dl-cdn…"); add("── done"); flush() }
         // A new process (an app update) starts with what was there.
         val again = LogRing(400).apply { persistTo(f) }
         assertEquals(listOf("── Updating Jellyfin", "fetch https://dl-cdn…", "── done"), again.tail(10))
         again.add("── Installing n8n")
+        again.flush()
         assertEquals("── Installing n8n", LogRing.lastLines(f, 1).single())
+    }
+
+    @Test fun linesWaitForAFlushInsteadOfOneWritePerLine() {
+        val f = File(tmp.root, "jobs.log")
+        val r = LogRing(10).apply { persistTo(f) }
+        r.add("one")
+        r.add("two")
+        assertFalse("nothing is written per line", f.exists())
+        assertEquals(listOf("one", "two"), r.tail(10))
+        r.flush()
+        assertEquals("one\ntwo\n", f.readText())
+    }
+
+    @Test fun aFinishedJobIsOnDiskStraightAway() {
+        val f = File(tmp.root, "jobs.log")
+        Jobs.log.persistTo(f)
+        Jobs.begin("Installing Jellyfin")
+        Jobs.line("fetch")
+        Jobs.finish(null)
+        assertEquals(listOf("── Installing Jellyfin", "fetch", "── done"), LogRing.lastLines(f, 3))
     }
 
     @Test fun seedingKeepsLinesLoggedBeforeIt() {
@@ -37,10 +65,37 @@ class LogRingTest {
     @Test fun aLargeFileIsCutBackToItsTail() {
         val f = File(tmp.root, "jobs.log")
         val r = LogRing(5).apply { persistTo(f, max = 200) }
-        (1..100).forEach { r.add("line number $it") }
+        // One flush per line: the worst case for the size check.
+        (1..100).forEach { r.add("line number $it"); r.flush() }
         assertTrue(f.length() < 400)
         assertEquals("line number 100", LogRing.lastLines(f, 1).single())
         assertEquals((96..100).map { "line number $it" }, LogRing(5).apply { seed(f) }.tail(5))
+    }
+
+    @Test fun memoryOnlyNeitherReadsNorWritesTheFile() {
+        val f = tmp.newFile("jobs.log").apply { writeText("from an earlier run\n") }
+        LogStore.setMemoryOnly(true)
+        val r = LogRing(10).apply { persistTo(f) }
+        assertEquals("no seeding: memory-only logs start empty", emptyList<String>(), r.tail(10))
+        r.add("only in memory")
+        r.flush()
+        assertEquals(listOf("only in memory"), r.tail(10))
+        assertEquals("from an earlier run\n", f.readText())
+        // Turned off again, later lines are written (the memory-only ones are not).
+        LogStore.setMemoryOnly(false)
+        r.add("saved")
+        r.flush()
+        assertEquals("from an earlier run\nsaved\n", f.readText())
+    }
+
+    @Test fun switchingToMemoryOnlyWritesWhatWasWaitingFirst() {
+        val f = File(tmp.root, "jobs.log")
+        val r = LogRing(10).apply { persistTo(f) }
+        r.add("before")
+        LogStore.setMemoryOnly(true)
+        r.add("after")
+        r.flush()
+        assertEquals("before\n", f.readText())
     }
 
     @Test fun readsOnlyTheEndOfAHugeFileAndSkipsTheCutLine() {
@@ -54,6 +109,7 @@ class LogRingTest {
         assertEquals(emptyList<String>(), LogRing.lastLines(File(tmp.root, "none.log"), 5))
         val r = LogRing(5).apply { persistTo(File(tmp.root, "dir-as-file").apply { mkdirs() }) }
         r.add("still logged")
+        r.flush()
         assertEquals(listOf("still logged"), r.tail(5))
     }
 }
