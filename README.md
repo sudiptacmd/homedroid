@@ -38,6 +38,11 @@ mock API data, not hardware benchmarks. Last updated: 10 December 2026.*
 
 ## What’s new
 
+**1.2.1** restarts only the services a change affects, so installing, updating or toggling a module no
+longer restarts the whole server. It adds a **Keep logs in memory only** option and writes logs far less often, adds the OpenTubeX
+sync server module, masks IP addresses and identifiers in diagnostics reports, keeps IPCam armed across server restarts and fixes Romm's first start.
+Local AI now needs Android 10+, and Home Assistant needs a 64-bit phone. See the [release notes](docs/releases/v1.2.1.md).
+
 **1.2.0** is a security release: connections from 127.0.0.1 are no longer trusted, which tightens
 qBittorrent, Caddy, the dashboard firewall, pairing and several modules. It also adds a diagnostics report
 for bug reports, the El Capitane theme, and the Romm and Fireshare modules. If you use a dashboard
