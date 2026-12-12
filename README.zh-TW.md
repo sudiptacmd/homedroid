@@ -1,6 +1,6 @@
 # Homedroid：讓舊 Android 手機變成家用伺服器
 
-**[English](README.md) | [العربية](README.ar.md) | 繁體中文（台灣）**
+**[English](README.md) | [العربية](README.ar.md) | 繁體中文（台灣） | [简体中文](README.zh-CN.md)**
 
 [![版本](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![建置](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
