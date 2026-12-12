@@ -508,4 +508,37 @@
     <string name="apps_setup_login_err_unsupported">%1$s 不支援在這裡設定登入資料</string>
     <string name="apps_setup_login_ready">已儲存 %1$s 的登入資料，現在可以從你的網路連線</string>
     <string name="apps_setup_login_restarting">已儲存 %1$s 的登入資料，正在完成網路啟動</string>
+
+    <!-- Dock weather tile: settings, lookup dialog, the tile's own words. -->
+    <string name="dock_weather_section">天氣</string>
+    <string name="dock_weather_follow">跟隨我的位置</string>
+    <string name="dock_weather_follow_detail">使用這支手機最後已知的位置，城市會跟著你移動</string>
+    <string name="dock_weather_city">城市</string>
+    <string name="dock_weather_city_empty">選擇城市</string>
+    <string name="dock_weather_use_now">立即使用我的位置</string>
+    <string name="dock_weather_use_now_detail">需要位置權限；只有在不跟隨時才會使用城市</string>
+    <string name="dock_weather_note">天氣磚上的溫度、濕度、風速和降雨機率。天氣資料來自 Open-Meteo。請在「磚」中開啟這個磚。</string>
+    <string name="dock_weather_dialog_title">天氣城市</string>
+    <string name="dock_weather_hint">城市</string>
+    <string name="dock_weather_lookup">查詢</string>
+    <string name="dock_weather_use_location">使用我的位置</string>
+    <string name="dock_weather_looking_up">查詢中…</string>
+    <string name="dock_weather_enter_city">輸入城市</string>
+    <string name="dock_weather_no_place">找不到名為 %1$s 的地點</string>
+    <string name="dock_weather_choose_city">在 Dock 設定中選擇城市</string>
+    <string name="dock_weather_waiting">正在等待 %1$s</string>
+    <string name="dock_weather_rain">降雨 %1$d%%</string>
+    <string name="dock_weather_my_location">我的位置</string>
+    <string name="dock_weather_condition_clear">晴</string>
+    <string name="dock_weather_condition_mostly_clear">大致晴朗</string>
+    <string name="dock_weather_condition_partly_cloudy">多雲時晴</string>
+    <string name="dock_weather_condition_overcast">陰</string>
+    <string name="dock_weather_condition_fog">霧</string>
+    <string name="dock_weather_condition_drizzle">毛毛雨</string>
+    <string name="dock_weather_condition_rain">雨</string>
+    <string name="dock_weather_condition_snow">雪</string>
+    <string name="dock_weather_condition_showers">陣雨</string>
+    <string name="dock_weather_condition_snow_showers">陣雪</string>
+    <string name="dock_weather_condition_thunderstorm">雷雨</string>
+    <string name="dock_weather_condition_unknown">未知</string>
 </resources>
