@@ -83,7 +83,7 @@ to translate it later.
   under each supported locale (currently `values-pt-rBR/`) in the same change. This includes
   `strings.xml`, widget/manifest labels, descriptions and accessibility text; use `getString(R.string.key)`
   or `resources.getQuantityString(...)` at call sites. English is the source catalogue and fallback;
-  a fresh app defaults to English, and PT-BR remains selectable.
+  a fresh app follows the phone's language (English fallback), and PT-BR remains selectable.
 - Website and web UI: put copy in the surface's locale catalogue/locale route and provide the same
   UI in English and PT-BR for any new or changed page/component. Follow the route/catalogue pattern
   documented in `docs/i18n.md`; keep the language selector, canonical URLs and `hreflang` links in
