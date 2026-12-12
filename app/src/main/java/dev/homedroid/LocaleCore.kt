@@ -25,7 +25,8 @@ object LocaleCore {
      * or copied into another device.
      */
     const val ARABIC_TAG = "ar-u-nu-latn"
-    const val DEFAULT = ENGLISH
+    /** Fresh installs follow the phone until the user picks a language in Settings. */
+    const val DEFAULT = SYSTEM
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
     val offered = listOf(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH)
