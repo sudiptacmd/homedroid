@@ -3,6 +3,16 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 1.2.2
+
+- First published build with the 1.2.1 changes; the 1.2.1 build stopped at its security check and was never released.
+- Security: update the libraries in the bundled SSH server, Caddy, cloudflared and Tailscale to fix newly published vulnerabilities (`pkg/sftp`, `x/net`, `x/crypto`, `go-jose`). Caddy no longer includes go-jose v3 (#192).
+- Security: an app whose first-run login doesn't exist yet (Audiobookshelf) can't be published over Tailscale Serve or Funnel, and **Clear data** removes its Tailscale route.
+- Show the active Wi-Fi or Ethernet address as the dashboard link instead of the first network interface (#185).
+- Fix a Home Assistant reinstall stopping at `rm: can't stat ... .l2s` after an earlier failed attempt (#190).
+
+See the [1.2.2 release notes](docs/releases/v1.2.2.md).
+
 ## 1.2.1
 
 - Updating, installing, enabling or disabling a module, and most setting changes, now restart only the services they affect. Other modules, SSH sessions, streams and tunnels keep running instead of the whole server restarting.

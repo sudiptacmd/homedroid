@@ -38,6 +38,11 @@ mock API data, not hardware benchmarks. Last updated: 10 December 2026.*
 
 ## What’s new
 
+**1.2.2** is the first published build with the 1.2.1 changes. It also updates the bundled SSH server, Caddy,
+cloudflared and Tailscale libraries for newly published vulnerabilities, shows the right dashboard address on phones with
+several networks, keeps apps without an admin account off Tailscale and fixes a Home Assistant reinstall after a failed attempt.
+See the [release notes](docs/releases/v1.2.2.md).
+
 **1.2.1** restarts only the services a change affects, so installing, updating or toggling a module no
 longer restarts the whole server. It adds a **Keep logs in memory only** option and writes logs far less often, adds the OpenTubeX
 sync server module, masks IP addresses and identifiers in diagnostics reports, keeps IPCam armed across server restarts and fixes Romm's first start.

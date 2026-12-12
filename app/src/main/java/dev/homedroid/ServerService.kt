@@ -320,6 +320,31 @@ class ServerService : Service() {
         if (cfg.tailscaleEnabled) Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
     }
 
+    /** Forgets [app]'s saved Tailscale Serve/Funnel route; returns whether there was one. */
+    private fun removeTailscaleRoute(app: AppDef): Boolean {
+        val cfg = Config(this)
+        val savedRoutes = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
+        if (savedRoutes.none { it.app == app.id }) return false
+        cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(savedRoutes.filter { it.app != app.id })
+        return true
+    }
+
+    private fun applyTailscaleAsync(paths: Paths) {
+        val cfg = Config(this)
+        if (cfg.tailscaleEnabled) Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
+    }
+
+    /**
+     * Clearing an app with a first-run login resets it to "no admin yet", so its Tailscale route
+     * must go too: otherwise the first visitor on the tailnet or internet could claim the admin.
+     */
+    private fun dropTailscaleRoute(app: AppDef, paths: Paths) {
+        if (removeTailscaleRoute(app)) {
+            Jobs.line("Removed the Tailscale route for ${app.name}; publish it again after creating its login")
+            applyTailscaleAsync(paths)
+        }
+    }
+
     private fun refreshAlpine(paths: Paths, alpine: Alpine) {
         if (!alpine.installed) return
         alpine.refresh()
@@ -478,7 +503,7 @@ class ServerService : Service() {
                     // Recreates the default settings the install script writes.
                     val rc = alpine.run(app.install, Jobs::line)
                     if (rc == 0) null else "install script exited with $rc"
-                }
+                }.also { if (app.authSetup != null) dropTailscaleRoute(app, paths) }
             } else if (action == ACTION_UPDATE) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
                 // Single-app apk upgrades upgrade every apk package on disk and refresh global update
@@ -506,16 +531,9 @@ class ServerService : Service() {
             } else {
                 // Stop it before deleting its files.
                 apps.markInstalled(app, false)
-                val cfg = Config(this)
-                val savedRoutes = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
-                val routeRemoved = savedRoutes.any { it.app == app.id }
-                if (routeRemoved) {
-                    cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(savedRoutes.filter { it.app != app.id })
-                }
+                val routeRemoved = removeTailscaleRoute(app)
                 reconcileSync()
-                if (routeRemoved && cfg.tailscaleEnabled) {
-                    Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
-                }
+                if (routeRemoved) applyTailscaleAsync(paths)
                 val rc = alpine.run(app.uninstall, Jobs::line)
                 // Images are just programs; the app's data lives in appdata/ and is kept.
                 for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))

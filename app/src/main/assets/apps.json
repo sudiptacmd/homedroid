@@ -369,7 +369,7 @@
       "arm64",
       "amd64"
     ],
-    "install": "apk add --no-cache python3 uv ffmpeg libjpeg-turbo libstdc++ tzdata ca-certificates\n# proot fakes hard links, which uv's cache linking can't cope with; copy instead.\nexport UV_LINK_MODE=copy\nrm -rf /opt/homeassistant /root/.cache/uv\nuv venv --python /usr/bin/python3 /opt/homeassistant\nuv pip install --python /opt/homeassistant/bin/python --index-strategy unsafe-best-match --extra-index-url https://wheels.home-assistant.io/musllinux-index/ homeassistant\nmkdir -p /var/lib/homeassistant",
+    "install": "apk add --no-cache python3 uv ffmpeg libjpeg-turbo libstdc++ tzdata ca-certificates\n# proot fakes hard links, which uv's cache linking can't cope with; copy instead.\nexport UV_LINK_MODE=copy\n# A failed earlier attempt can leave proot hard-link files (.l2s.*) that rm cannot remove; move them aside.\nfor d in /opt/homeassistant /root/.cache/uv; do rm -rf \"$d\" 2>/dev/null || mv \"$d\" \"$d.stale-$$\" || exit 1; done\nrm -rf /opt/homeassistant.stale-* /root/.cache/uv.stale-* 2>/dev/null || true\nuv venv --python /usr/bin/python3 /opt/homeassistant\nuv pip install --python /opt/homeassistant/bin/python --index-strategy unsafe-best-match --extra-index-url https://wheels.home-assistant.io/musllinux-index/ homeassistant\nmkdir -p /var/lib/homeassistant",
     "uninstall": "rm -rf /opt/homeassistant",
     "data": [
       "/var/lib/homeassistant"
