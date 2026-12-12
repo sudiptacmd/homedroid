@@ -45,3 +45,27 @@ test('layer does not replace the English source copy', () => {
   assert.match(html, /<span class="nav-label">Overview<\/span>/);
   assert.match(html, /Enter the dashboard password shown in the Homedroid app/);
 });
+
+test('residual copy from device screenshots is translated', () => {
+  const {translateText} = load('zh-CN');
+  assert.match(translateText('AI is off on this phone. Turn it on to chat and to open the API for your other apps.'), /AI 已关闭/);
+  assert.equal(translateText('Turn on AI'), '开启 AI');
+  assert.match(translateText('No models yet: download one or connect a service below'), /尚无模型/);
+  assert.match(translateText("Pick a model and ask something. Answers stream in as they're written."), /选择一个模型/);
+  assert.equal(translateText('Ask anything…'), '随便问点什么…');
+  assert.match(translateText('Ask about your phone…'), /手机/);
+  assert.match(translateText('The agent needs a model that can call tools. Set one up in '), /智能体/);
+  assert.equal(translateText('Installed'), '已安装');
+  assert.equal(translateText('Outdated'), '有更新');
+  // Internal whitespace (wrapped markup) still matches the catalogue.
+  assert.match(translateText('AI is off on this phone.\n  Turn it on to chat and to open the API for your other apps.'), /AI 已关闭/);
+  // Module notices with interpolated secrets.
+  assert.match(translateText("Web UI login: admin / s3cret · show this phone's device ID under Actions → Show ID to pair your other devices"), /设备 ID/);
+});
+
+test('layer handles attributes, options and language override', () => {
+  assert.match(layer, /hd-lang/);
+  assert.match(layer, /aria-placeholder/);
+  assert.match(layer, /setAttribute\('value', node\.nodeValue\.trim\(\)\)/);
+  assert.match(html, /\.notice \{[^}]*align-items: center/);
+});
