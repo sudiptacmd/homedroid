@@ -171,13 +171,14 @@
     <string name="lock_use_pin">使用 PIN 碼</string>
 
     <string name="settings_language">語言</string>
-    <string name="settings_language_body">手機主要畫面的介面語言。預設為英文；也可選擇 Português (Brasil)、العربية、繁體中文（台灣）或 Español。控制台和說明頁仍為英文，部分手機畫面也尚未翻譯。</string>
+    <string name="settings_language_body">手機主要畫面的介面語言。預設為英文；也可選擇 Português (Brasil)、العربية、繁體中文（台灣）、简体中文或 Español。控制台和說明頁仍為英文，部分手機畫面也尚未翻譯。</string>
     <string name="settings_language_follows">系統預設會使用手機語言（%1$s）。</string>
     <string name="settings_language_system">系統預設</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
     <string name="settings_language_arabic">العربية</string>
     <string name="settings_language_chinese">繁體中文（台灣）</string>
+    <string name="settings_language_simplified_chinese">简体中文</string>
     <string name="settings_language_spanish">Español</string>
     <string name="settings_display">顯示</string>
     <string name="settings_theme">主題</string>

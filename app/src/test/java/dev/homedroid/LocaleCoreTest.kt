@@ -23,6 +23,12 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.normalize("zh-TW"))
         assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.normalize("zh-Hant-HK"))
         assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.normalize("繁體中文（台灣）"))
+        assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.normalize("zh-HK"))
+        assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.normalize("zh-MO"))
+        assertEquals(LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.normalize("zh"))
+        assertEquals(LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.normalize("zh-CN"))
+        assertEquals(LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.normalize("zh-Hans-CN"))
+        assertEquals(LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.normalize("简体中文"))
         assertEquals(LocaleCore.SPANISH, LocaleCore.normalize("es-MX"))
         assertEquals(LocaleCore.SPANISH, LocaleCore.normalize(" Español "))
         assertEquals(LocaleCore.SYSTEM, LocaleCore.normalize("arm"))
@@ -37,7 +43,9 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.ARABIC, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("ar-SA")))
         assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("zh-TW")))
         assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("zh-Hant-HK")))
-        assertEquals(LocaleCore.ENGLISH, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("zh-CN")))
+        assertEquals(LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("zh-CN")))
+        assertEquals(LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("zh-Hans")))
+        assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("zh-HK")))
         assertEquals(LocaleCore.SPANISH, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("es-AR")))
     }
 
@@ -57,6 +65,10 @@ class LocaleCoreTest {
         assertTrue(LocaleCore.pinned(LocaleCore.TRADITIONAL_CHINESE))
         assertEquals(LocaleCore.TRADITIONAL_CHINESE, LocaleCore.effective(LocaleCore.TRADITIONAL_CHINESE, Locale.ENGLISH))
         assertEquals("TW", LocaleCore.locale(LocaleCore.tag(LocaleCore.TRADITIONAL_CHINESE))!!.country)
+        assertEquals("zh-CN", LocaleCore.tag(LocaleCore.SIMPLIFIED_CHINESE))
+        assertTrue(LocaleCore.pinned(LocaleCore.SIMPLIFIED_CHINESE))
+        assertEquals(LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.effective(LocaleCore.SIMPLIFIED_CHINESE, Locale.ENGLISH))
+        assertEquals("CN", LocaleCore.locale(LocaleCore.tag(LocaleCore.SIMPLIFIED_CHINESE))!!.country)
         assertEquals("es", LocaleCore.tag(LocaleCore.SPANISH))
         assertEquals(LocaleCore.SPANISH, LocaleCore.effective(LocaleCore.SPANISH, Locale.ENGLISH))
         assertNull(LocaleCore.locale(null))
@@ -71,7 +83,9 @@ class LocaleCoreTest {
         assertTrue(LocaleCore.supported("ar-SA"))
         assertTrue(LocaleCore.supported("zh-TW"))
         assertTrue(LocaleCore.supported("zh-Hant-HK"))
-        assertFalse(LocaleCore.supported("zh-CN"))
+        assertTrue(LocaleCore.supported("zh-CN"))
+        assertTrue(LocaleCore.supported("zh-Hans"))
+        assertTrue(LocaleCore.supported("zh"))
         assertTrue(LocaleCore.supported("es-419"))
         assertFalse(LocaleCore.supported("fr"))
         assertFalse(LocaleCore.supported(null))
@@ -84,7 +98,8 @@ class LocaleCoreTest {
         assertNull(LocaleCore.followed(Locale.forLanguageTag("pt-BR")))
         assertEquals("zh-TW", LocaleCore.followed(Locale.forLanguageTag("zh-Hant-HK")))
         assertEquals("zh-TW", LocaleCore.followed(Locale.forLanguageTag("zh-TW")))
-        assertEquals("en", LocaleCore.followed(Locale.forLanguageTag("zh-CN")))
+        assertEquals("zh-CN", LocaleCore.followed(Locale.forLanguageTag("zh-CN")))
+        assertEquals("zh-CN", LocaleCore.followed(Locale.forLanguageTag("zh-Hans-SG")))
         val followed = Locale.forLanguageTag(LocaleCore.followed(Locale.forLanguageTag("ar-SA"))!!)
         assertEquals("ar", followed.language)
         assertEquals("SA", followed.country)
@@ -92,7 +107,7 @@ class LocaleCoreTest {
     }
 
     @Test fun offeredKeepsAStableOrder() {
-        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC, LocaleCore.TRADITIONAL_CHINESE, LocaleCore.SPANISH), LocaleCore.offered)
+        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC, LocaleCore.TRADITIONAL_CHINESE, LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.SPANISH), LocaleCore.offered)
     }
 
     @Test fun englishIsTheDefaultAndPortugueseBrazilRemainsSelectable() {
@@ -101,6 +116,7 @@ class LocaleCoreTest {
         assertTrue(LocaleCore.offered.contains(LocaleCore.PORTUGUESE_BRAZIL))
         assertTrue(LocaleCore.offered.contains(LocaleCore.ARABIC))
         assertTrue(LocaleCore.offered.contains(LocaleCore.TRADITIONAL_CHINESE))
+        assertTrue(LocaleCore.offered.contains(LocaleCore.SIMPLIFIED_CHINESE))
         assertTrue(LocaleCore.offered.contains(LocaleCore.SPANISH))
         assertTrue(LocaleCore.offered.contains(LocaleCore.SYSTEM))
     }

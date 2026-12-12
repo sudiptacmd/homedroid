@@ -12,6 +12,7 @@ const EN = path.join(root, "app/src/main/res/values/strings.xml");
 const PT = path.join(root, "app/src/main/res/values-pt-rBR/strings.xml");
 const AR = path.join(root, "app/src/main/res/values-ar/strings.xml");
 const ZH_TW = path.join(root, "app/src/main/res/values-zh-rTW/strings.xml");
+const ZH_CN = path.join(root, "app/src/main/res/values-zh-rCN/strings.xml");
 const ES = path.join(root, "app/src/main/res/values-es/strings.xml");
 
 function read(file) {
@@ -131,6 +132,23 @@ test("Traditional Chinese plurals use the locale's single category", () => {
   assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(ZH_TW)).plurals, "zh-TW");
 });
 
+test("Simplified Chinese translates every English string", () => {
+  const en = catalog(read(EN)).strings;
+  const zh = catalog(read(ZH_CN)).strings;
+  const missing = [...en.keys()].filter((k) => !zh.has(k));
+  const extra = [...zh.keys()].filter((k) => !en.has(k));
+  assert.deepEqual(missing, [], `missing zh-CN strings: ${missing.join(", ")}`);
+  assert.deepEqual(extra, [], `unknown zh-CN strings: ${extra.join(", ")}`);
+  for (const [key, body] of zh) {
+    assert.ok(body.trim().length > 0, `${key} is empty`);
+    assert.deepEqual(placeholders(body), placeholders(en.get(key)), `${key} changed its placeholders`);
+  }
+});
+
+test("Simplified Chinese plurals use the locale's single category", () => {
+  assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(ZH_CN)).plurals, "zh-CN");
+});
+
 test("Spanish translates every English string", () => {
   const en = catalog(read(EN)).strings;
   const es = catalog(read(ES)).strings;
@@ -168,13 +186,15 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
   assert.ok(fs.existsSync(AR), "values-ar/strings.xml is missing");
   assert.ok(fs.existsSync(ZH_TW), "values-zh-rTW/strings.xml is missing");
   assert.match(core, /const val TRADITIONAL_CHINESE = "zh-TW"/);
+  assert.ok(fs.existsSync(ZH_CN), "values-zh-rCN/strings.xml is missing");
+  assert.match(core, /const val SIMPLIFIED_CHINESE = "zh-CN"/);
   assert.ok(fs.existsSync(ES), "values-es/strings.xml is missing");
   assert.match(core, /const val SPANISH = "es"/);
 });
