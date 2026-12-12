@@ -98,12 +98,15 @@ object TailscaleServeCore {
      * not installed) and "off" are dropped. A
      * Funnel route keeps the listen port it already had when [current] saved the same app as
      * Funnel, and otherwise takes the first free public port. Returns the routes, or an error
-     * message when no public port is left, as `routes to error`.
+     * message when no public port is left, as `routes to error`. Apps in [pendingLogin] (a first-run
+     * login nobody has created yet, keyed by id to display name) are refused: the first visitor
+     * on the tailnet or internet would otherwise claim the admin account.
      */
     fun validateAppRoutes(
         bodyAppRoutes: JSONObject,
         catalogPorts: Map<String, Int>,
         current: List<Route>,
+        pendingLogin: Map<String, String> = emptyMap(),
     ): Pair<List<Route>, String?> {
         val wanted = bodyAppRoutes.keys().asSequence()
             .mapNotNull { app ->
@@ -113,6 +116,9 @@ object TailscaleServeCore {
             }
             .sortedBy { it.app }
             .toList()
+        wanted.firstOrNull { it.app in pendingLogin }?.let {
+            return emptyList<Route>() to pendingLoginError(pendingLogin.getValue(it.app))
+        }
         // A Funnel route that already had a public listen keeps it, so saved URLs survive a save.
         val keep = current.filter { it.mode == "funnel" && it.listen in FUNNEL_PORTS }.associate { it.app to it.listen }
         // Tailnet routes listen on their own port and the dashboard keeps 443, so neither is free.
@@ -131,6 +137,10 @@ object TailscaleServeCore {
         }
         return routes to null
     }
+
+    /** Shown when an app route is saved before the app's first-run login exists. */
+    fun pendingLoginError(appName: String) =
+        "Create the $appName login on your local network before publishing it over Tailscale"
 
     /** Shown when the two public Funnel listen ports are already spoken for. */
     const val TOO_MANY_PUBLIC_ROUTES = "Only two public app routes fit (ports 8443 and 10000)"

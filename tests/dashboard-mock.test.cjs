@@ -638,7 +638,7 @@ test('Audiobookshelf protects first-run setup until login is created via setup-l
   assert.deepEqual(before.services, ['audiobookshelf-server']);
   assert.equal((await f.request('files/audiobookshelf')).status, 404);
   assert.equal((await f.request('modules/audiobookshelf/install', 'POST')).status, 200);
-  await sleep(40);
+  await f.waitFor('job', data => !data.running);
   const pending = await find();
   assert.equal(pending.installed, true);
   assert.equal((await f.request('files/audiobookshelf')).status, 200);
@@ -689,7 +689,7 @@ test('Audiobookshelf protects first-run setup until login is created via setup-l
 
   // Clearing data resets Audiobookshelf back to pending local-only setup
   assert.equal((await f.request('modules/audiobookshelf/clear', 'POST', {deleteLibrary: false})).status, 200);
-  await sleep(40);
+  await f.waitFor('job', data => !data.running);
   const cleared = await find();
   assert.deepEqual(cleared.loginSetup, {pending: true, localOnly: true});
 });

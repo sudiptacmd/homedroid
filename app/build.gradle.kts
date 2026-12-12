@@ -41,9 +41,9 @@ android {
         applicationId = if (providers.gradleProperty("cameraTest").orNull == "true") "dev.homedroid.cameratest" else "dev.homedroid"
         minSdk = 26
         targetSdk = 36
-        // Reserve ten Android version codes per release (1.2.1 = 12010, 0.9.9 = 9090).
-        versionCode = 12010
-        versionName = "1.2.1"
+        // Reserve ten Android version codes per release (1.2.2 = 12020, 0.9.9 = 9090).
+        versionCode = 12020
+        versionName = "1.2.2"
         testInstrumentationRunner = "dev.homedroid.CameraHardwareTest"
     }
 
