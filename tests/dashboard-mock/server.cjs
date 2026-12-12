@@ -115,6 +115,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (!['enable', 'disable'].includes(action)) fail(400, 'Built-in modules can only be enabled or disabled');
       const on = action === 'enable';
       if (core) {
+        if (id === 'netbird' && on) { if (!p.netbird.hasSetupKey && !(b.setupKey || '').trim()) fail(400, 'a setup key is needed'); saveNetBird(p, b); }
         const wasOn = p.core[id];
         p.core[id] = on;
         if (wasOn && !on) F.halt(p, core.service, stopMs);
@@ -489,7 +490,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return res.end(body);
     }
     if (method === 'GET') {
-      const views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, tailscale: F.tailscaleJson};
+      const views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, tailscale: F.tailscaleJson, netbird: F.netbirdJson};
       if (views[action]) { if (action === 'update' && url.searchParams.has('refresh')) p.update.checkedAt = Math.floor(Date.now() / 1000); return send(res, views[action](p)); }
     }
     if (method === 'POST' && action === 'settings') return saveSettings(p, b, req, res);
@@ -713,6 +714,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         const entry = {type: b.key.split(' ')[0], name: b.name || '', fingerprint: 'SHA256:' + crypto.createHash('sha256').update(b.key).digest('base64')}; p.ssh.keys.push(entry); return send(res, {fingerprint: entry.fingerprint, name: entry.name}, 201);
       }
     }
+    if (s[0] === 'netbird' && method === 'POST' && s.length === 1) {
+      if (!p.core.netbird) fail(409, 'Turn on the NetBird module first');
+      saveNetBird(p, b);
+      return send(res, ok);
+    }
     if (s[0] === 'tailscale' && method === 'POST') {
       if (s.length === 1) { const {authKey, clearAuthKey, appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); }
       else if (s[1] === 'login') p.tailscale.loggedOut = false;
@@ -825,6 +831,18 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
   server.state = cluster;
   return server;
 }
+// Mirrors Dashboard.saveNetBird: validates first, saves nothing on an error, and keeps the setup key write-only.
+function saveNetBird(p, b) {
+  const n = p.netbird;
+  const host = String(b.hostname ?? n.hostname).trim().toLowerCase();
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(host)) fail(400, 'Use letters, digits and dashes for the device name');
+  const url = String(b.managementUrl ?? n.managementUrl).trim().replace(/\/+$/, '');
+  if (url && !/^https:\/\/[^/@\s]+/.test(url)) fail(400, 'Use an https:// address for the management server');
+  n.hostname = host; n.managementUrl = url;
+  if (typeof b.proxy === 'boolean') n.proxy = b.proxy;
+  if ((b.setupKey || '').trim()) n.hasSetupKey = true;
+}
+
 module.exports = {createMockServer, CSP};
 if (require.main === module) {
   const port = Number(process.env.PORT || 8787), host = process.env.HOST || '127.0.0.1';

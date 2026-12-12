@@ -289,6 +289,7 @@ class Dashboard(private val ctx: Context) {
                 else Terminal.open(r, ServerService.running) { sessionValid(r) }
             seg[0] == "ssh" -> ssh.handle(r, seg.drop(1))
             seg[0] == "tailscale" -> tailscaleRoute(r, seg.drop(1))
+            seg[0] == "netbird" -> netbirdRoute(r, seg.drop(1))
             r.method == "GET" && seg == listOf("update") -> Response.json(Updater.json(ctx, r.query["refresh"] == "1"))
             r.method == "POST" && seg == listOf("update", "install") ->
                 Updater.installLatest(ctx)?.let { Response.error(409, it) } ?: Response.ok()
@@ -392,7 +393,8 @@ class Dashboard(private val ctx: Context) {
                     .put("kind", "core")
                     .put("installed", true)
                     .put("enabled", coreEnabled(m.id))
-                    .apply { if (m.id == "tailscale") put("tailscale", tailscaleJson()) },
+                    .apply { if (m.id == "tailscale") put("tailscale", tailscaleJson()) }
+                    .apply { if (m.id == "netbird") put("netbird", netbirdJson()) },
                 m.service,
             )
         })
@@ -887,6 +889,7 @@ class Dashboard(private val ctx: Context) {
         "web" -> cfg.webEnabled
         "tunnel" -> cfg.tunnelToken.isNotEmpty() && !cfg.isDisabled("tunnel")
         "tailscale" -> cfg.tailscaleEnabled
+        "netbird" -> cfg.netbirdEnabled
         else -> false
     }
 
@@ -904,6 +907,17 @@ class Dashboard(private val ctx: Context) {
             "tailscale" -> {
                 if (on) saveTailscale(r.json())?.let { return it }
                 cfg.tailscaleEnabled = on
+            }
+            "netbird" -> {
+                if (on) {
+                    val body = r.json()
+                    // Checked first so a refused request saves nothing.
+                    if (cfg.netbirdSetupKey.isEmpty() && body.optString("setupKey").isBlank()) return Response.error(400, "a setup key is needed")
+                    saveNetBird(body)?.let { return it }
+                    val runtime = NetBirdRuntime(ctx)
+                    if (!runtime.ready) return installNetBird(runtime)
+                }
+                cfg.netbirdEnabled = on
             }
         }
         return null
@@ -987,6 +1001,61 @@ class Dashboard(private val ctx: Context) {
         // An empty key keeps the saved one; "clearAuthKey" forgets it.
         body.optString("authKey").trim().takeIf { it.isNotEmpty() }?.let { cfg.tailscaleAuthKey = it }
         if (body.optBoolean("clearAuthKey")) cfg.tailscaleAuthKey = ""
+        return null
+    }
+
+    // --- NetBird ------------------------------------------------------------------------
+
+    private fun netbirdJson() = JSONObject()
+        .put("enabled", cfg.netbirdEnabled)
+        .put("hostname", cfg.netbirdHostname)
+        .put("hasSetupKey", cfg.netbirdSetupKey.isNotEmpty())
+        .put("managementUrl", cfg.netbirdManagementUrl)
+        .put("proxy", cfg.netbirdProxy)
+        .put("proxyPort", NetBirdCore.PROXY_PORT)
+        .put("status", when {
+            !cfg.netbirdEnabled -> JSONObject().put("state", "Stopped")
+            // shortcut: after an app update the new binary isn't fetched on its own; download it at start-up if users trip on this.
+            !NetBirdRuntime(ctx).ready -> JSONObject().put("state", "Error")
+                .put("error", "This version's NetBird isn't downloaded yet. Turn NetBird off and on to download it.")
+            else -> NetBird(paths, cfg).status()
+        })
+
+    /** Downloads NetBird as the dashboard's job, then turns it on; settings are already saved. */
+    private fun installNetBird(runtime: NetBirdRuntime): Response {
+        if (!runtime.supported) return Response.error(409, "NetBird isn't available for this phone's CPU in this build")
+        if (Jobs.running) return Response.error(409, "Another job is running; wait for it to finish")
+        Jobs.begin("Installing NetBird")
+        Thread({
+            Jobs.line("Downloading ${runtime.bundle?.optString("file")} (${(runtime.bundle?.optLong("bytes") ?: 0) shr 20} MB)")
+            val error = try { runtime.download() } catch (e: Exception) { e.message ?: e.toString() }
+            if (error == null) { cfg.netbirdEnabled = true; ServerService.reconcile(ctx) }
+            Jobs.finish(error)
+        }, "netbird-install").apply { isDaemon = true; start() }
+        return Response.ok()
+    }
+
+    private fun netbirdRoute(r: Request, seg: List<String>): Response {
+        if (r.method == "GET" && seg.isEmpty()) return Response.json(netbirdJson())
+        if (r.method != "POST" || seg.isNotEmpty()) return Response.error(404, "No such NetBird endpoint")
+        if (!cfg.netbirdEnabled) return Response.error(409, "Turn on the NetBird module first")
+        saveNetBird(r.json())?.let { return it }
+        // Every setting is a netbirdd flag or its environment, so its spec changes and only it restarts.
+        ServerService.reconcile(ctx)
+        return Response.ok()
+    }
+
+    /** Validates and saves NetBird settings present in [body]; returns an error, or null. */
+    private fun saveNetBird(body: JSONObject): Response? {
+        val host = body.optString("hostname", cfg.netbirdHostname).trim().lowercase()
+        NetBirdCore.hostnameError(host)?.let { return Response.error(400, it) }
+        val url = body.optString("managementUrl", cfg.netbirdManagementUrl).trim().trimEnd('/')
+        NetBirdCore.managementUrlError(url)?.let { return Response.error(400, it) }
+        cfg.netbirdHostname = host
+        cfg.netbirdManagementUrl = url
+        if (body.has("proxy")) cfg.netbirdProxy = body.optBoolean("proxy")
+        // An empty key keeps the saved one.
+        body.optString("setupKey").trim().takeIf { it.isNotEmpty() }?.let { cfg.netbirdSetupKey = it }
         return null
     }
 
@@ -1185,6 +1254,7 @@ class Dashboard(private val ctx: Context) {
             Core("web", "Web hosting", "Caddy web server for ~/www and deployed sites.", 8080, "caddy"),
             Core("tunnel", "Cloudflare Tunnel", "Publishes services on the internet, no port forwarding.", 0, "cloudflared"),
             Core("tailscale", "Tailscale", "Private access from your own devices, anywhere. No VPN slot or root needed.", 0, "tailscaled"),
+            Core("netbird", "NetBird", "Private access over your NetBird network, cloud or self-hosted. No VPN slot or root needed.", 0, "netbirdd"),
         )
     }
 }
