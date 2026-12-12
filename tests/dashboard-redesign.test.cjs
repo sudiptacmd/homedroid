@@ -620,7 +620,7 @@ test('the app route copy is translated for every dashboard locale', () => {
   const ctx = vm.createContext({});
   vm.runInContext(script.slice(start, end) + '\nthis.copy = tailscaleServeCopy;', ctx);
   const en = ctx.copy.en;
-  for (const locale of ['pt-BR', 'ar']) {
+  for (const locale of ['pt-BR', 'ar', 'zh-CN']) {
     assert.deepEqual(Object.keys(ctx.copy[locale]).sort(), Object.keys(en).sort(), `${locale} keys must match English`);
     for (const [key, value] of Object.entries(ctx.copy[locale])) {
       assert.ok(value.trim().length > 0, `${locale}.${key} is empty`);
@@ -646,7 +646,7 @@ test('turning an app Public asks first, in the dashboard language, and the hint 
     ask: async options => { asked.push(options); return {}; },
   });
   vm.runInContext(script.slice(start, end) + '\nthis.confirm = confirmPublicRoutes; this.copy = tailscaleServeCopy;', ctx);
-  for (const locale of ['en', 'pt-BR', 'ar']) assert.match(ctx.copy[locale].appRoutesHint, locale === 'en' ? /anyone on the internet/ : /\S/, locale);
+  for (const locale of ['en', 'pt-BR', 'ar', 'zh-CN']) assert.match(ctx.copy[locale].appRoutesHint, locale === 'en' ? /anyone on the internet/ : /\S/, locale);
   assert.match(ctx.copy.en.appRoutesHint, /Only choose it for apps with their own login/);
   // Already Public (jellyfin), switched off, or only Tailnet: no prompt.
   assert.equal(await ctx.confirm({appRoutes: {jellyfin: 'funnel', filex: 'tailnet', immich: 'off'}}), true);
@@ -768,11 +768,11 @@ test('direct-link paths tolerate percent-encoding', () => {
   assert.equal(soloContext({pathname: '/files%2Fx'}).soloTab, null);
   assert.equal(soloContext({pathname: '/%E0%A4%A'}).soloTab, null, 'a malformed escape must not throw');
 });
-test('direct-link copy has the same keys in English, Portuguese and Arabic, and the menu uses it', () => {
+test('direct-link copy has the same keys in English, Portuguese, Arabic and Simplified Chinese, and the menu uses it', () => {
   const catalogue = vm.runInContext(`${soloSlice.slice(soloSlice.indexOf('const directLinkCopy'), soloSlice.indexOf('const directLinkText'))}\ndirectLinkCopy`, vm.createContext({}));
   const keys = Object.keys(catalogue.en).sort();
-  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'en', 'pt-BR']);
-  for (const lang of ['pt-BR', 'ar']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
+  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'en', 'pt-BR', 'zh-CN']);
+  for (const lang of ['pt-BR', 'ar', 'zh-CN']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
   const t = soloContext({pathname: '/', language: 'pt-BR'});
   t.contextmenu({target: {closest: () => t.link('ai')}, preventDefault() {}});
   assert.deepEqual([...t.menus[0].items].map(i => i.label), ['Abrir em nova guia', 'Copiar link direto']);

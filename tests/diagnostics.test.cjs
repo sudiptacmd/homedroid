@@ -47,12 +47,12 @@ test('the Settings page has a Diagnostics card after App updates with copy and d
   assert.doesNotMatch(html, /onclick="diagnostics/);
 });
 
-test('the Diagnostics copy exists in English, Portuguese and Arabic with the same keys', () => {
+test('the Diagnostics copy exists in English, Portuguese, Arabic and Simplified Chinese with the same keys', () => {
   const {ctx} = load('en', reply(''));
   const copy = vm.runInContext('diagnosticsCopy', ctx);
-  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'en', 'pt-BR']);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'en', 'pt-BR', 'zh-CN']);
   const keys = Object.keys(copy.en).sort();
-  for (const locale of ['pt-BR', 'ar']) {
+  for (const locale of ['pt-BR', 'ar', 'zh-CN']) {
     assert.deepEqual(Object.keys(copy[locale]).sort(), keys, locale);
     for (const k of keys) assert.ok(copy[locale][k] && copy[locale][k] !== copy.en[k], `${locale}.${k}`);
   }
