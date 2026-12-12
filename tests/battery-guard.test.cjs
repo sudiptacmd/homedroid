@@ -13,7 +13,7 @@ const names = src => [...src.matchAll(/^(?:async )?(?:function|const) (\w+)/gm)]
 const ctx = vm.createContext({});
 vm.runInContext(html.slice(a, b) + `\nthis.api = {${names(html.slice(a, b))}};`, ctx);
 const H = ctx.api, plain = x => JSON.parse(JSON.stringify(x));
-const COPY = H.batteryGuardCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar'];
+const COPY = H.batteryGuardCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'zh-CN'];
 const ON = 'http://192.168.1.50/relay/0?turn=on', OFF = 'http://192.168.1.50/relay/0?turn=off';
 const SECRET = 'https://ha.example.org/api/webhook/abc-123-secret';
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
@@ -27,7 +27,7 @@ test('markers are present and the page is wired into the dashboard', () => {
   assert.ok(html.includes('<symbol id="i-battery"'));
 });
 
-test('the three catalogues have the same keys and placeholders, and Arabic keeps Western digits', () => {
+test('the catalogues have the same keys and placeholders, and Arabic keeps Western digits', () => {
   assert.deepEqual(Object.keys(COPY), LOCALES);
   const keys = Object.keys(EN);
   assert.ok(keys.length > 60);
@@ -46,7 +46,7 @@ test('the three catalogues have the same keys and placeholders, and Arabic keeps
   const code = html.slice(a, pageEnd).replace(/const batteryGuardCopy = \{[\s\S]*?\n\};\n/, '');
   for (const k of keys) assert.ok(new RegExp(`\\b(?:c|copy|bgCopy)\\.${k}\\b|'${k}'`).test(code), `unused key ${k}`);
   for (const [, k] of code.matchAll(/\b(?:c|copy|bgCopy)\.(\w+)\b/g)) assert.ok(k in EN, `missing key ${k}`);
-  // The module card is translated from the same three languages.
+  // The module card is translated from the same languages.
   const mod = html.match(/\n  battery: \{\n([\s\S]*?)\n  \},\n/)[1];
   for (const locale of LOCALES) assert.match(mod, new RegExp(`(?:'${locale}'|${locale}): \\{name: '[^']+', description: '[^']+', note: '[^']+', open: '[^']+', setUp: '[^']+'\\}`), locale);
 });
