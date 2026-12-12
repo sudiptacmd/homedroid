@@ -140,19 +140,19 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         val on = prefs.tiles
         for (t in on + DockCore.Tile.entries.filter { it !in on }) tileRow(t, on)
 
-        section("Weather")
-        toggle("Follow my location", "Uses this phone's last known position, so the city follows you", prefs.weatherFollow) { on ->
+        section(str(R.string.dock_weather_section))
+        toggle(str(R.string.dock_weather_follow), str(R.string.dock_weather_follow_detail), prefs.weatherFollow) { on ->
             prefs.weatherFollow = on
             changed()
             if (on) host.requestLocationPermission { granted ->
                 if (!granted) { prefs.weatherFollow = false; changed() }
             }
         }
-        action("City", prefs.weatherPlace.ifBlank { "Choose a town or city" }) { askCity() }
-        action("Use my location now", "Needs location permission; the city is only used when not following") {
+        action(str(R.string.dock_weather_city), prefs.weatherPlace.ifBlank { str(R.string.dock_weather_city_empty) }) { askCity() }
+        action(str(R.string.dock_weather_use_now), str(R.string.dock_weather_use_now_detail)) {
             host.requestLocationPermission { granted -> if (granted) useHere { } }
         }
-        content.addView(text("Temperature, humidity, wind and rain chance on the Weather tile. Turn it on under Tiles.", 13f, c.muted, 400).apply { setPadding(dp(2), dp(8), 0, 0) })
+        content.addView(text(str(R.string.dock_weather_note), 13f, c.muted, 400).apply { setPadding(dp(2), dp(8), 0, 0) })
 
         section("Night")
         chips(listOf(DockCore.NIGHT_OFF to "Off", DockCore.NIGHT_AUTO to "Scheduled", DockCore.NIGHT_ALWAYS to "Always"), prefs.night) { prefs.night = it; changed() }
@@ -207,16 +207,16 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
     private fun askCity() {
         val input = EditText(ctx).apply {
             setText(prefs.weatherPlace)
-            hint = "Town or city"
+            hint = str(R.string.dock_weather_hint)
             setSingleLine()
             setSelection(text.length)
         }
         val dlg = AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Weather city")
+            .setTitle(str(R.string.dock_weather_dialog_title))
             .setView(input)
-            .setPositiveButton("Look up", null)
-            .setNegativeButton("Cancel", null)
-            .setNeutralButton("Use my location", null)
+            .setPositiveButton(str(R.string.dock_weather_lookup), null)
+            .setNegativeButton(str(R.string.common_cancel), null)
+            .setNeutralButton(str(R.string.dock_weather_use_location), null)
             .create()
         dlg.setOnShowListener {
             dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
@@ -226,16 +226,16 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
             val button = dlg.getButton(AlertDialog.BUTTON_POSITIVE)
             button.setOnClickListener {
                 val name = input.text.toString().trim()
-                if (name.isEmpty()) { input.error = "Enter a town or city"; return@setOnClickListener }
+                if (name.isEmpty()) { input.error = str(R.string.dock_weather_enter_city); return@setOnClickListener }
                 button.isEnabled = false
-                button.text = "Looking up…"
+                button.text = str(R.string.dock_weather_looking_up)
                 Thread {
                     val found = runCatching { DockCore.place(JSONObject(String(DockData.get(DockCore.geocodeUrl(name))))) }.getOrNull()
                     Handler(Looper.getMainLooper()).post {
                         if (found == null) {
-                            input.error = "No place called $name"
+                            input.error = str(R.string.dock_weather_no_place, name)
                             button.isEnabled = true
-                            button.text = "Look up"
+                            button.text = str(R.string.dock_weather_lookup)
                         } else {
                             prefs.setPlace(found)
                             dlg.dismiss()
@@ -259,6 +259,8 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
             }
         }.start()
     }
+
+    private fun str(id: Int, vararg args: Any): String = ctx.getString(id, *args)
 
     private fun pickTime(minute: Int, done: (Int) -> Unit) {
         TimePickerDialog(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, h, m -> done(h * 60 + m) },
@@ -334,12 +336,13 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
     private fun tileRow(t: DockCore.Tile, on: List<DockCore.Tile>) {
         val enabled = t in on
         val full = on.size >= DockCore.MAX_TILES
-        val (row, words) = rowBase(t.title, if (enabled) "#${on.indexOf(t) + 1}" else if (full) "Turn another off first" else null)
+        val title = tileTitle(t)
+        val (row, words) = rowBase(title, if (enabled) "#${on.indexOf(t) + 1}" else if (full) "Turn another off first" else null)
         if (!enabled && full) words.alpha = 0.5f
         if (enabled) {
             fun arrow(glyph: String, label: String, delta: Int, active: Boolean) = text(glyph, 20f, c.ink, 500).apply {
                 gravity = Gravity.CENTER
-                contentDescription = "$label ${t.title}"
+                contentDescription = "$label $title"
                 alpha = if (active) 1f else 0.25f
                 isEnabled = active
                 background = touch(c.surface, 20)
@@ -350,10 +353,14 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
             arrow("↓", "Move down", 1, on.indexOf(t) < on.size - 1)
         }
         row.addView(switchView(enabled), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4) })
-        row.contentDescription = "${t.title} tile"
+        row.contentDescription = "$title tile"
         row.accessibilityDelegate = checkedDelegate(enabled)
         row.setOnClickListener { if (enabled || !full) { prefs.tiles = DockCore.toggle(on, t, !enabled); changed() } }
     }
+
+    /** Tile names stay English except the new weather tile, which has a catalogue entry. */
+    private fun tileTitle(t: DockCore.Tile): String =
+        if (t == DockCore.Tile.WEATHER) str(R.string.dock_weather_section) else t.title
 
     private fun checkedDelegate(checked: Boolean) = object : View.AccessibilityDelegate() {
         override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {

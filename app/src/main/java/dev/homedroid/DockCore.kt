@@ -190,12 +190,6 @@ object DockCore {
     /** A city for the weather tile: looked up once, then kept on the phone. */
     data class Place(val name: String, val lat: Double, val lon: Double)
 
-    const val DEFAULT_PLACE_NAME = "Dolgoprudny"
-    const val DEFAULT_PLACE_LAT = 55.9327
-    const val DEFAULT_PLACE_LON = 37.5146
-
-    fun defaultPlace() = Place(DEFAULT_PLACE_NAME, DEFAULT_PLACE_LAT, DEFAULT_PLACE_LON)
-
     /** What the weather tile shows, from one Open-Meteo forecast. Missing numbers are NaN / -1. */
     data class WeatherInfo(
         val code: Int, val tempC: Double, val humidity: Int, val windKmh: Double,
@@ -222,17 +216,23 @@ object DockCore {
         )
     }
 
-    /** A few words for a WMO weather code, as short as a tile line allows. */
-    fun conditions(code: Int): String = when (code) {
-        0 -> "Clear"; 1 -> "Mostly clear"; 2 -> "Partly cloudy"; 3 -> "Overcast"
-        45, 48 -> "Fog"
-        51, 53, 55, 56, 57 -> "Drizzle"
-        61, 63, 65, 66, 67 -> "Rain"
-        71, 73, 75, 77 -> "Snow"
-        80, 81, 82 -> "Showers"
-        85, 86 -> "Snow showers"
-        95, 96, 99 -> "Thunderstorm"
-        else -> "Unknown"
+    /** A weather condition, named so the screen can show it in the reader's language. */
+    enum class Sky {
+        CLEAR, MOSTLY_CLEAR, PARTLY_CLOUDY, OVERCAST, FOG, DRIZZLE, RAIN, SNOW, SHOWERS, SNOW_SHOWERS,
+        THUNDERSTORM, UNKNOWN,
+    }
+
+    /** The condition for a WMO weather code, as short as a tile line allows. */
+    fun sky(code: Int): Sky = when (code) {
+        0 -> Sky.CLEAR; 1 -> Sky.MOSTLY_CLEAR; 2 -> Sky.PARTLY_CLOUDY; 3 -> Sky.OVERCAST
+        45, 48 -> Sky.FOG
+        51, 53, 55, 56, 57 -> Sky.DRIZZLE
+        61, 63, 65, 66, 67 -> Sky.RAIN
+        71, 73, 75, 77 -> Sky.SNOW
+        80, 81, 82 -> Sky.SHOWERS
+        85, 86 -> Sky.SNOW_SHOWERS
+        95, 96, 99 -> Sky.THUNDERSTORM
+        else -> Sky.UNKNOWN
     }
 
     /** The forecast request for [place]; no device details go with it. */
@@ -245,7 +245,7 @@ object DockCore {
     fun geocodeUrl(name: String): String =
         "https://geocoding-api.open-meteo.com/v1/search?count=1&name=${URLEncoder.encode(name.trim(), "UTF-8")}"
 
-    /** The first match of a geocoder reply, named "Dolgoprudny, Moscow Oblast". */
+    /** The first match of a geocoder reply, named "Berlin, Berlin". */
     fun place(o: JSONObject): Place? {
         val r = o.optJSONArray("results")?.optJSONObject(0) ?: return null
         val lat = r.optDouble("latitude", Double.NaN)
@@ -304,6 +304,15 @@ object DockCore {
         val progress: Float = -1f, val extra: String = "",
     )
 
+    /**
+     * The weather tile's words, already resolved from the app's resources (and formatted with
+     * their arguments), so this file needs no Android resources.
+     */
+    data class WeatherWords(
+        val label: String = "", val chooseCity: String = "", val waitingFor: String = "",
+        val condition: String = "", val rain: String = "",
+    )
+
     /** Everything the tiles show, sampled off the main thread. Unknown values are -1 / null. */
     data class Snapshot(
         val serverActive: Boolean = false,
@@ -337,7 +346,7 @@ object DockCore {
         val weather: WeatherInfo? = null,
     )
 
-    fun tile(t: Tile, s: Snapshot): TileText = when (t) {
+    fun tile(t: Tile, s: Snapshot, words: WeatherWords = WeatherWords()): TileText = when (t) {
         Tile.SERVER -> when {
             s.serverRunning && s.attention > 0 -> TileText("SERVER", "Online", "${s.attention} need${if (s.attention == 1) "s" else ""} attention", Tone.WARN)
             s.serverRunning -> TileText("SERVER", "Online",
@@ -375,18 +384,18 @@ object DockCore {
         Tile.WEATHER -> {
             val w = s.weather
             when {
-                w == null && s.weatherPlace.isBlank() -> TileText("WEATHER", "—", "Choose a city in Dock settings", Tone.NEUTRAL)
-                w == null -> TileText("WEATHER", "—", "Waiting for ${s.weatherPlace}", Tone.NEUTRAL)
+                w == null && s.weatherPlace.isBlank() -> TileText(words.label, "—", words.chooseCity, Tone.NEUTRAL)
+                w == null -> TileText(words.label, "—", words.waitingFor, Tone.NEUTRAL)
                 else -> TileText(
-                    if (s.weatherPlace.isBlank()) "WEATHER" else s.weatherPlace.uppercase(Locale.ROOT),
+                    if (s.weatherPlace.isBlank()) words.label else s.weatherPlace.uppercase(Locale.ROOT),
                     "${w.tempC.roundToInt()}°",
-                    "${conditions(w.code)} · ${w.humidity}%",
+                    if (words.condition.isEmpty()) "${w.humidity}%" else "${words.condition} · ${w.humidity}%",
                     if (w.code >= 95 || w.tempC >= 35 || w.tempC <= -20) Tone.WARN else Tone.NEUTRAL,
                     extra = listOfNotNull(
                         if (w.windKmh.isNaN()) null else "${w.windKmh.roundToInt()} km/h",
                         when {
-                            w.rainChance >= 0 -> "rain ${w.rainChance}%"
-                            w.precipMm > 0 -> "%.1f mm".format(Locale.ROOT, w.precipMm)
+                            words.rain.isNotEmpty() -> words.rain
+                            w.rainChance < 0 && w.precipMm > 0 -> "%.1f mm".format(Locale.ROOT, w.precipMm)
                             else -> null
                         },
                     ).joinToString(" · "),

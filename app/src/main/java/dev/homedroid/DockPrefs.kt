@@ -93,16 +93,17 @@ class DockPrefs(ctx: Context) {
 
     // ---- Weather: a city for the weather tile, kept as coordinates so no lookup runs on each refresh.
 
+    /** Empty until the user looks up a city or uses their location. */
     var weatherPlace: String
-        get() = prefs.getString("weather_place", DockCore.DEFAULT_PLACE_NAME)!!
+        get() = prefs.getString("weather_place", "")!!
         set(v) = prefs.edit().putString("weather_place", v).apply()
 
     var weatherLat: Double
-        get() = prefs.getString("weather_lat", null)?.toDoubleOrNull() ?: DockCore.DEFAULT_PLACE_LAT
+        get() = prefs.getString("weather_lat", null)?.toDoubleOrNull() ?: 0.0
         set(v) = prefs.edit().putString("weather_lat", v.toString()).apply()
 
     var weatherLon: Double
-        get() = prefs.getString("weather_lon", null)?.toDoubleOrNull() ?: DockCore.DEFAULT_PLACE_LON
+        get() = prefs.getString("weather_lon", null)?.toDoubleOrNull() ?: 0.0
         set(v) = prefs.edit().putString("weather_lon", v.toString()).apply()
 
     /** Read the phone's last known position instead of the saved city. */
@@ -110,8 +111,9 @@ class DockPrefs(ctx: Context) {
         get() = prefs.getBoolean("weather_follow", false)
         set(v) = prefs.edit().putBoolean("weather_follow", v).apply()
 
-    /** Where the weather tile reads from when it doesn't follow the phone. */
-    fun place() = DockCore.Place(weatherPlace, weatherLat, weatherLon)
+    /** Where the weather tile reads from when it doesn't follow the phone; null until a city is set. */
+    fun place(): DockCore.Place? =
+        if (weatherPlace.isBlank()) null else DockCore.Place(weatherPlace, weatherLat, weatherLon)
 
     fun setPlace(p: DockCore.Place) {
         prefs.edit().putString("weather_place", p.name).putString("weather_lat", p.lat.toString())

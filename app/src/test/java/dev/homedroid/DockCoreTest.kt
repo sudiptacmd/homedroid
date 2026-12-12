@@ -204,6 +204,10 @@ class DockCoreTest {
         assertEquals("—", DockCore.tile(Tile.CPU, DockCore.Snapshot()).value)
     }
 
+    private fun weatherWords(
+        condition: String = "Snow", rain: String = "rain 60%", waitingFor: String = "Waiting for Dolgoprudny",
+    ) = DockCore.WeatherWords("WEATHER", "Choose a city in Dock settings", waitingFor, condition, rain)
+
     @Test fun weatherTile() {
         val forecast = JSONObject("""{"current":{"temperature_2m":-3.4,"relative_humidity_2m":78,"weather_code":73,
             "wind_speed_10m":9.2,"precipitation":0.4,"is_day":1},
@@ -216,17 +220,25 @@ class DockCoreTest {
         assertEquals(1.2, w.highC, 0.001)
         assertEquals(-7.1, w.lowC, 0.001)
         val s = DockCore.Snapshot(weatherPlace = "Dolgoprudny, Moscow Oblast", weather = w)
-        val t = DockCore.tile(Tile.WEATHER, s)
+        val words = weatherWords()
+        val t = DockCore.tile(Tile.WEATHER, s, words)
         assertEquals("DOLGOPRUDNY, MOSCOW OBLAST", t.label)
         assertEquals("-3°", t.value)
         assertEquals("Snow · 78%", t.detail)
         assertEquals("9 km/h · rain 60%", t.extra)
         assertEquals(DockCore.Tone.NEUTRAL, t.tone)
+        // Every word comes from the caller, so the tile can be translated.
+        val translated = words.copy(label = "CLIMA", condition = "Neve", rain = "chuva 60%", chooseCity = "Escolha uma cidade")
+        assertEquals("Neve · 78%", DockCore.tile(Tile.WEATHER, s, translated).detail)
+        assertEquals("CLIMA", DockCore.tile(Tile.WEATHER, DockCore.Snapshot(), translated).label)
+        assertEquals("chuva 60%", DockCore.tile(Tile.WEATHER, s, translated).extra.substringAfter(" · "))
         // Storms and extremes warn; a missing city or a fetch in flight says so.
-        assertEquals(DockCore.Tone.WARN, DockCore.tile(Tile.WEATHER, s.copy(weather = w.copy(code = 95))).tone)
-        assertEquals(DockCore.Tone.WARN, DockCore.tile(Tile.WEATHER, s.copy(weather = w.copy(tempC = 36.0))).tone)
-        assertEquals("Choose a city in Dock settings", DockCore.tile(Tile.WEATHER, DockCore.Snapshot()).detail)
-        assertEquals("Waiting for Dolgoprudny", DockCore.tile(Tile.WEATHER, DockCore.Snapshot(weatherPlace = "Dolgoprudny")).detail)
+        assertEquals(DockCore.Tone.WARN, DockCore.tile(Tile.WEATHER, s.copy(weather = w.copy(code = 95)), words).tone)
+        assertEquals(DockCore.Tone.WARN, DockCore.tile(Tile.WEATHER, s.copy(weather = w.copy(tempC = 36.0)), words).tone)
+        assertEquals("Choose a city in Dock settings", DockCore.tile(Tile.WEATHER, DockCore.Snapshot(), words).detail)
+        assertEquals("Waiting for Dolgoprudny", DockCore.tile(Tile.WEATHER, DockCore.Snapshot(weatherPlace = "Dolgoprudny"), words).detail)
+        // No rain chance and some precipitation still shows millimetres.
+        assertEquals("9 km/h · 0.4 mm", DockCore.tile(Tile.WEATHER, s.copy(weather = w.copy(rainChance = -1)), weatherWords(rain = "")).extra)
         assertEquals("Weather", Tile.WEATHER.title)
         assertEquals(listOf(Tile.WEATHER), DockCore.parseTiles("weather"))
     }
@@ -242,7 +254,7 @@ class DockCoreTest {
     }
 
     @Test fun weatherLookup() {
-        val url = DockCore.weatherUrl(DockCore.defaultPlace())
+        val url = DockCore.weatherUrl(DockCore.Place("Dolgoprudny", 55.9327, 37.5146))
         assertTrue(url, url.startsWith("https://api.open-meteo.com/v1/forecast?latitude=55.9327&longitude=37.5146"))
         assertTrue(url, url.contains("relative_humidity_2m") && url.contains("precipitation_probability_max"))
         assertEquals("https://geocoding-api.open-meteo.com/v1/search?count=1&name=Dolgoprudny", DockCore.geocodeUrl(" Dolgoprudny "))
@@ -252,9 +264,10 @@ class DockCoreTest {
         assertNull(DockCore.place(JSONObject("{}")))
         assertNull(DockCore.place(JSONObject("""{"results":[]}""")))
         assertNull(DockCore.place(JSONObject("""{"results":[{"name":"Nowhere"}]}""")))
-        assertEquals("Clear", DockCore.conditions(0))
-        assertEquals("Thunderstorm", DockCore.conditions(96))
-        assertEquals("Unknown", DockCore.conditions(-1))
+        assertEquals(DockCore.Sky.CLEAR, DockCore.sky(0))
+        assertEquals(DockCore.Sky.SNOW, DockCore.sky(73))
+        assertEquals(DockCore.Sky.THUNDERSTORM, DockCore.sky(96))
+        assertEquals(DockCore.Sky.UNKNOWN, DockCore.sky(-1))
     }
 
     @Test fun unitFormatting() {

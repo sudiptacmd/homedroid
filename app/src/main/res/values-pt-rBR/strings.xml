@@ -502,4 +502,37 @@
     <string name="apps_setup_login_err_unsupported">O %1$s não oferece configuração de login por aqui</string>
     <string name="apps_setup_login_ready">Login do %1$s salvo — já acessível na sua rede</string>
     <string name="apps_setup_login_restarting">Login do %1$s salvo; concluindo inicialização na rede</string>
+
+    <!-- Dock weather tile: settings, lookup dialog, the tile's own words. -->
+    <string name="dock_weather_section">Clima</string>
+    <string name="dock_weather_follow">Seguir minha localização</string>
+    <string name="dock_weather_follow_detail">Usa a última posição conhecida deste celular, então a cidade acompanha você</string>
+    <string name="dock_weather_city">Cidade</string>
+    <string name="dock_weather_city_empty">Escolha uma cidade</string>
+    <string name="dock_weather_use_now">Usar minha localização agora</string>
+    <string name="dock_weather_use_now_detail">Precisa da permissão de localização; a cidade só é usada quando não estiver seguindo</string>
+    <string name="dock_weather_note">Temperatura, umidade, vento e chance de chuva no bloco Clima. Os dados do clima vêm do Open-Meteo. Ative o bloco em Blocos.</string>
+    <string name="dock_weather_dialog_title">Cidade do clima</string>
+    <string name="dock_weather_hint">Cidade</string>
+    <string name="dock_weather_lookup">Buscar</string>
+    <string name="dock_weather_use_location">Usar minha localização</string>
+    <string name="dock_weather_looking_up">Buscando…</string>
+    <string name="dock_weather_enter_city">Digite uma cidade</string>
+    <string name="dock_weather_no_place">Nenhum lugar chamado %1$s</string>
+    <string name="dock_weather_choose_city">Escolha uma cidade nas configurações do Dock</string>
+    <string name="dock_weather_waiting">Aguardando %1$s</string>
+    <string name="dock_weather_rain">chuva %1$d%%</string>
+    <string name="dock_weather_my_location">Minha localização</string>
+    <string name="dock_weather_condition_clear">Limpo</string>
+    <string name="dock_weather_condition_mostly_clear">Predominantemente limpo</string>
+    <string name="dock_weather_condition_partly_cloudy">Parcialmente nublado</string>
+    <string name="dock_weather_condition_overcast">Nublado</string>
+    <string name="dock_weather_condition_fog">Neblina</string>
+    <string name="dock_weather_condition_drizzle">Garoa</string>
+    <string name="dock_weather_condition_rain">Chuva</string>
+    <string name="dock_weather_condition_snow">Neve</string>
+    <string name="dock_weather_condition_showers">Pancadas de chuva</string>
+    <string name="dock_weather_condition_snow_showers">Pancadas de neve</string>
+    <string name="dock_weather_condition_thunderstorm">Tempestade</string>
+    <string name="dock_weather_condition_unknown">Desconhecido</string>
 </resources>

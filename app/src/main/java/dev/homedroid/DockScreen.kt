@@ -295,7 +295,37 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
             if (s.cpuPercent >= 0) "CPU ${s.cpuPercent.toInt()}%" else null,
         ).joinToString(" · ")
         clock.invalidate()
-        for (t in tiles) tileViews[t]?.set(DockCore.tile(t, s))
+        val words = weatherWords(s)
+        for (t in tiles) tileViews[t]?.set(DockCore.tile(t, s, words))
+    }
+
+    /** The weather tile's words for [s], from the string catalogue. */
+    private fun weatherWords(s: DockCore.Snapshot): DockCore.WeatherWords {
+        val res = ctx.resources
+        val locale = res.configuration.locales[0]
+        return DockCore.WeatherWords(
+            label = res.getString(R.string.dock_weather_section).uppercase(locale),
+            chooseCity = res.getString(R.string.dock_weather_choose_city),
+            waitingFor = res.getString(R.string.dock_weather_waiting, s.weatherPlace),
+            condition = s.weather?.let { res.getString(conditionRes(it.code)) }.orEmpty(),
+            rain = s.weather?.takeIf { it.rainChance >= 0 }
+                ?.let { res.getString(R.string.dock_weather_rain, it.rainChance) }.orEmpty(),
+        )
+    }
+
+    private fun conditionRes(code: Int): Int = when (DockCore.sky(code)) {
+        DockCore.Sky.CLEAR -> R.string.dock_weather_condition_clear
+        DockCore.Sky.MOSTLY_CLEAR -> R.string.dock_weather_condition_mostly_clear
+        DockCore.Sky.PARTLY_CLOUDY -> R.string.dock_weather_condition_partly_cloudy
+        DockCore.Sky.OVERCAST -> R.string.dock_weather_condition_overcast
+        DockCore.Sky.FOG -> R.string.dock_weather_condition_fog
+        DockCore.Sky.DRIZZLE -> R.string.dock_weather_condition_drizzle
+        DockCore.Sky.RAIN -> R.string.dock_weather_condition_rain
+        DockCore.Sky.SNOW -> R.string.dock_weather_condition_snow
+        DockCore.Sky.SHOWERS -> R.string.dock_weather_condition_showers
+        DockCore.Sky.SNOW_SHOWERS -> R.string.dock_weather_condition_snow_showers
+        DockCore.Sky.THUNDERSTORM -> R.string.dock_weather_condition_thunderstorm
+        DockCore.Sky.UNKNOWN -> R.string.dock_weather_condition_unknown
     }
 
     // ---- Controls --------------------------------------------------------------------------
@@ -644,7 +674,10 @@ object DockData {
         val fix = lm.getProviders(true)
             .mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }
             .maxByOrNull { it.time } ?: return null
-        return DockCore.Place(town(ctx, fix.latitude, fix.longitude) ?: "My location", fix.latitude, fix.longitude)
+        return DockCore.Place(
+            town(ctx, fix.latitude, fix.longitude) ?: ctx.getString(R.string.dock_weather_my_location),
+            fix.latitude, fix.longitude,
+        )
     }
 
     /** A town name for a fix; Geocoder needs its backend, so a missing answer is fine. */
