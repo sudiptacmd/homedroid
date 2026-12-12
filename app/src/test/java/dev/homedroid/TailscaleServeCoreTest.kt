@@ -213,4 +213,30 @@ class TailscaleServeCoreTest {
         assertNull(error)
         assertEquals(listOf(TailscaleServeCore.Route("filex", "funnel", 8080, 8443)), routes)
     }
+
+    @Test
+    fun anAppWhoseFirstRunLoginIsMissingCannotBePublished() {
+        for (mode in listOf("tailnet", "funnel")) {
+            val (routes, error) = TailscaleServeCore.validateAppRoutes(
+                org.json.JSONObject().put("audiobookshelf", mode).put("filex", "tailnet"),
+                mapOf("audiobookshelf" to 13378, "filex" to 8080),
+                emptyList(),
+                mapOf("audiobookshelf" to "Audiobookshelf"),
+            )
+            assertEquals(emptyList<TailscaleServeCore.Route>(), routes)
+            assertEquals(TailscaleServeCore.pendingLoginError("Audiobookshelf"), error)
+        }
+    }
+
+    @Test
+    fun aPendingLoginOnlyBlocksAppsThatAreActuallyRouted() {
+        val (routes, error) = TailscaleServeCore.validateAppRoutes(
+            org.json.JSONObject().put("audiobookshelf", "off").put("filex", "funnel"),
+            mapOf("audiobookshelf" to 13378, "filex" to 8080),
+            emptyList(),
+            mapOf("audiobookshelf" to "Audiobookshelf"),
+        )
+        assertNull(error)
+        assertEquals(listOf(TailscaleServeCore.Route("filex", "funnel", 8080, 8443)), routes)
+    }
 }
