@@ -59,6 +59,30 @@ test('the Mosquitto card localizes connection details and reads them on demand',
   dialog.onclose();
   assert.equal(form.innerHTML, '');
 });
+test('a masked login notice gets a button that reads the real text on demand', async () => {
+  const start = script.indexOf('// ---- Modules');
+  const end = script.indexOf('const findMod =', start);
+  const requests = [], errors = [], form = {innerHTML: '', replaceChildren() { this.innerHTML = ''; }};
+  const dialog = {showModal() { this.open = true; }};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? '').replaceAll('<', '&lt;'), icon: () => '', badge: () => '', GUIDES: {},
+    hostFor: () => 'remote-phone.local', toast: message => errors.push(message), navigator: {language: 'en'},
+    api: async path => { requests.push(path); return {notice: 'Web UI login: admin / s3cret-pw'}; },
+    $: selector => selector === '#modal' ? dialog : form,
+  });
+  vm.runInContext(script.slice(start, end), ctx);
+  const card = vm.runInContext(`modules = {job: {running: false}}; modCard({id: 'adguard', name: 'AdGuard Home',
+    kind: 'app', installed: true, enabled: true, port: 3000, notice: 'Web UI login: admin / \u2022\u2022\u2022\u2022\u2022\u2022', hasLoginNotice: true})`, ctx);
+  assert.match(card, /data-act="modNotice" data-id="adguard"/);
+  assert.doesNotMatch(card, /s3cret-pw/);
+  assert.deepEqual(requests, []);
+  const action = script.slice(script.indexOf('  modNotice: b =>'), script.indexOf('  dismissSetupNotice:'));
+  await vm.runInContext(`const testActions = {${action}}; testActions.modNotice({dataset: {id: 'adguard'}})`, ctx);
+  assert.deepEqual(requests, ['modules/adguard/notice']);
+  assert.equal(dialog.open, true);
+  assert.match(form.innerHTML, /admin \/ s3cret-pw/);
+  assert.deepEqual(errors, []);
+});
 test('module cards render all five update states and header Update all controls', () => {
   const start = script.indexOf('// ---- Modules');
   const end = script.indexOf('const findMod =', start);

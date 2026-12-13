@@ -50,6 +50,13 @@ const aiAlias = file => file.replace(/\.gguf$/, '').toLowerCase();
 
 // ---- Files: an in-memory tree per location ------------------------------------------------
 const DAY = 86400000;
+// Apps whose generated login is read from files (apps.json notice.fields): template + the synthetic value.
+const LOGIN_NOTICES = {
+  qbittorrent: {password: 'Xk3pQ9mZ2vB7nL4tR8cW', text: 'Web UI login: admin / {password} (also used by the torrent command, Radarr, Sonarr and Prowlarr; if you change it in Tools → Options → Web UI, update those too)'},
+  adguard: {password: 'hd7Tq2Lw', text: 'Web UI login: admin / {password} · DNS on port 1053; open the setup guide to point your devices at it'},
+  syncthing: {password: 'st9Km4Px', text: "Web UI login: admin / {password} · show this phone's device ID under Actions → Show ID to pair your other devices"},
+};
+const loginNotice = (id, masked) => LOGIN_NOTICES[id].text.replace('{password}', masked ? '\u2022\u2022\u2022\u2022\u2022\u2022' : LOGIN_NOTICES[id].password);
 const f = (name, size, ageDays = 3) => ({name, dir: false, size, modified: now() - ageDays * DAY - Math.floor(rand(0, DAY))});
 const d = (name, children = [], ageDays = 5) => ({name, dir: true, size: 0, modified: now() - ageDays * DAY, children});
 
@@ -477,9 +484,8 @@ function modules(p) {
     } else if (a.installed && a.enabled && a.notice) {
       o.notice = a.notice;
     }
-    if (a.installed && a.enabled && def.id === 'qbittorrent') o.notice = 'Web UI login: admin / Xk3pQ9mZ2vB7nL4tR8cW (also used by the torrent command, Radarr, Sonarr and Prowlarr; if you change it in Tools → Options → Web UI, update those too)';
-    if (a.installed && a.enabled && def.id === 'adguard') o.notice = 'Web UI login: admin / hd7Tq2Lw · DNS on port 1053; open the setup guide to point your devices at it';
-    if (a.installed && a.enabled && def.id === 'syncthing') o.notice = "Web UI login: admin / st9Km4Px · show this phone's device ID under Actions → Show ID to pair your other devices";
+    // Generated logins are masked in polled status (like Dashboard.modules()); GET /api/modules/<id>/notice has the real text.
+    if (a.installed && a.enabled && LOGIN_NOTICES[def.id]) { o.notice = loginNotice(def.id, true); o.hasLoginNotice = true; }
     if (a.installed && a.enabled && def.id === 'vaultwarden') o.notice = 'HTTPS required (Cloudflare Tunnel or Tailscale). See Web dashboard → Modules → Vaultwarden → Setup guide; admin token: /var/lib/vaultwarden/.admin-token. New installs have sign-up off: open /admin and invite your own email to create the first account';
     if (a.installed && def.id === 'minecraft') {
       o.server = minecraftState(p);
@@ -763,7 +769,7 @@ function macroLooks() {
 
 module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
-  ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
+  LOGIN_NOTICES, loginNotice, ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, bump, halt, isStopping, walk, treeSize,
   status, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
