@@ -882,9 +882,9 @@ class MobileUi(val activity: Activity) {
             }
             frame.addView(eye, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(4) })
             // The eye overlaps the field, so geometric focus search cannot reach it: wire it by id so a
-            // D-pad (Right at the end of the text, or Left in RTL), Tab or "next" lands on it.
+            // D-pad (Right at the end of the text, or Left in RTL) lands on it. The keyboard's Next key
+            // keeps moving to the next field (the eye is not focusable in touch mode).
             eye.id = View.generateViewId()
-            edit.nextFocusForwardId = eye.id
             if (rtl) edit.nextFocusLeftId = eye.id else edit.nextFocusRightId = eye.id
             if (rtl) eye.nextFocusRightId = edit.id else eye.nextFocusLeftId = edit.id
             box.addView(frame, lp())
