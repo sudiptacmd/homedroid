@@ -118,9 +118,28 @@ class LlamaRuntime(context: Context) {
     /** argv that runs [program] from the runtime through the system linker; see [argv]. */
     fun command(program: String, args: List<String>) = argv(abi, dir, program, args)
 
+    /**
+     * The working directory of a run that must not touch the GPU: ggml loads every backend it
+     * finds in the working directory at startup (see [LlamaBackendsCore]), and the Vulkan one
+     * aborts on old drivers. This folder links only the CPU backends; the shared libraries
+     * still come from [dir] through LD_LIBRARY_PATH. Rebuilt each time, it's a few symlinks.
+     */
+    fun cpuDir(): File {
+        val d = File(dir, LlamaBackendsCore.CPU_DIR)
+        d.mkdirs()
+        val want = LlamaBackendsCore.cpuBackendFiles(dir.list().orEmpty().toList())
+        d.listFiles()?.filter { it.name !in want }?.forEach { it.delete() }
+        for (name in want) {
+            if (File(d, name).exists()) continue
+            try { java.nio.file.Files.createSymbolicLink(File(d, name).toPath(), File(dir, name).toPath()) }
+            catch (_: Exception) { File(dir, name).copyTo(File(d, name), overwrite = true) }
+        }
+        return d
+    }
+
     /** Runs a runtime program to completion; returns its exit code and output. */
-    fun run(program: String, args: List<String>, timeoutSeconds: Long = 600): Pair<Int, String> {
-        val p = ProcessBuilder(command(program, args)).directory(dir).redirectErrorStream(true).start()
+    fun run(program: String, args: List<String>, timeoutSeconds: Long = 600, cpuOnly: Boolean = false): Pair<Int, String> {
+        val p = ProcessBuilder(command(program, args)).directory(if (cpuOnly) cpuDir() else dir).redirectErrorStream(true).start()
         p.outputStream.close()
         val out = StringBuilder()
         val reader = Thread { p.inputStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < 200_000) out.append(it).append('\n') } } }
@@ -177,14 +196,20 @@ class LlamaRuntime(context: Context) {
     }
 
     /** llama-server's device flags for the current choice. */
-    fun deviceArgs(): List<String> {
+    fun deviceArgs(): List<String> = deviceChoice().first
+
+    /** The working directory llama-server starts in: [dir], or only the CPU backends when it runs on the CPU. */
+    fun serverDir(): File = if (deviceChoice().second) cpuDir() else dir
+
+    /** The device flags, and whether the run must be kept away from the GPU backends. */
+    private fun deviceChoice(): Pair<List<String>, Boolean> {
         val useGpu = when (device) {
             "gpu" -> true
             "cpu" -> false
             else -> benchmark?.let { b -> (b.optJSONObject("gpu")?.optDouble("tg") ?: 0.0) > (b.optJSONObject("cpu")?.optDouble("tg") ?: 0.0) } ?: false
         }
         val g = if (useGpu) gpu() else null
-        return if (g != null) listOf("--device", g, "-ngl", "999") else listOf("--device", "none", "-ngl", "0")
+        return if (g != null) listOf("--device", g, "-ngl", "999") to false else listOf("--device", "none", "-ngl", "0") to true
     }
 
     /**
@@ -193,13 +218,14 @@ class LlamaRuntime(context: Context) {
      */
     fun bench(model: File, log: (String) -> Unit): JSONObject {
         val result = JSONObject().put("model", model.name).put("bytes", model.length()).put("at", System.currentTimeMillis())
-        fun one(label: String, args: List<String>): JSONObject? {
+        fun one(label: String, args: List<String>, cpuOnly: Boolean = false): JSONObject? {
             log("Benchmarking on $label…")
-            val (rc, out) = run("llama-bench", listOf("-m", model.path, "-p", "128", "-n", "48", "-r", "2", "-o", "json") + args, 900)
+            val (rc, out) = run("llama-bench", listOf("-m", model.path, "-p", "128", "-n", "48", "-r", "2", "-o", "json") + args, 900, cpuOnly)
             if (rc != 0) {
                 // The cause is rarely on the last line (backend loading is logged after it).
                 log("  $label failed (exit $rc):")
                 out.lines().filter { it.isNotBlank() && !it.startsWith("load_backend:") }.takeLast(8).forEach { log("    $it") }
+                if (!cpuOnly && LlamaBackendsCore.gpuUnsupported(rc, out)) log("  This phone's GPU driver is too old for llama.cpp; the model will run on the CPU.")
                 return null
             }
             val rows = try { JSONArray(out.substring(out.indexOf('['))) } catch (_: Exception) { log("  couldn't read the results"); return null }
@@ -211,7 +237,7 @@ class LlamaRuntime(context: Context) {
             log("  %s: reads %.1f tokens/s, writes %.1f tokens/s".format(label, pp, tg))
             return JSONObject().put("pp", pp).put("tg", tg)
         }
-        one("the CPU", listOf("-ngl", "0", "-dev", "none"))?.let { result.put("cpu", it) }
+        one("the CPU", listOf("-ngl", "0", "-dev", "none"), cpuOnly = true)?.let { result.put("cpu", it) }
         var best: JSONObject? = null
         for ((id, name) in devices()) {
             val r = one("$name ($id)", listOf("-ngl", "999", "-dev", id))

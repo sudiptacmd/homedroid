@@ -557,7 +557,7 @@ class Ai(context: Context) {
                 "--jinja",
             ) + llama.deviceArgs()
             // The key goes through the environment so it doesn't show up in the process list.
-            return Spec(SERVICE, llama.command("llama-server", args), mapOf("LLAMA_API_KEY" to c.localKey), llama.dir)
+            return Spec(SERVICE, llama.command("llama-server", args), mapOf("LLAMA_API_KEY" to c.localKey), llama.serverDir())
         }
     }
 }
