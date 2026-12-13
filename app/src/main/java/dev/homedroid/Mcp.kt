@@ -190,7 +190,9 @@ class Mcp(
             val o = JSONObject(call("GET", "/api/services/${a.getString("name")}/logs"))
             val lines = o.optJSONArray("lines") ?: JSONArray()
             val n = a.optInt("lines", 50)
-            (maxOf(0, lines.length() - n) until lines.length()).joinToString("\n") { lines.getString(it) }.ifEmpty { "(no output yet)" }
+            // Launchers print first-run logins for the dashboard's module cards; an MCP client must not get them.
+            DiagnosticsCore.redactAll(List(lines.length()) { lines.getString(it) })
+                .takeLast(n).joinToString("\n").ifEmpty { "(no output yet)" }
         }
         "restart_service" -> call("POST", "/api/services/${a.getString("name")}/restart").let { "Restarted ${a.getString("name")}" }
         "list_modules" -> {

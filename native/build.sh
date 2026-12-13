@@ -9,13 +9,8 @@
 # lookup (including cloudflared reaching Cloudflare, or tailscaled its control server) would fail.
 set -euo pipefail
 
-CADDY_VERSION="${CADDY_VERSION:-v2.11.4}"
-CLOUDFLARED_VERSION="${CLOUDFLARED_VERSION:-2026.9.3}"
-TAILSCALE_VERSION="${TAILSCALE_VERSION:-v1.102.5}"
-# Tailscale features Homedroid doesn't use (it runs in userspace mode, without root or a VPN).
-TAILSCALE_TAGS="ts_include_cli,ts_omit_aws,ts_omit_bird,ts_omit_tap,ts_omit_kube,ts_omit_completion,ts_omit_ssh"
-TAILSCALE_TAGS+=",ts_omit_wakeonlan,ts_omit_capture,ts_omit_relayserver,ts_omit_systray,ts_omit_taildrop,ts_omit_tpm"
-TAILSCALE_TAGS+=",ts_omit_desktop_sessions"
+# Pinned versions (shared with prepare-go-sources.sh, which fetches and patches the sources).
+source "$(dirname "${BASH_SOURCE[0]}")/versions.env"
 API=26
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -32,14 +27,6 @@ toolchain="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 
 if (($#)); then abis=("$@"); else abis=(arm64-v8a armeabi-v7a x86_64); fi
 
-fetch() { # url tag dir
-  if [[ -d "$work/$3" ]]; then
-    (cd "$work/$3" && git checkout -- . && git clean -fd >/dev/null)
-  else
-    git clone --quiet --depth 1 --branch "$2" "$1" "$work/$3"
-  fi
-}
-
 gobuild() { # abi srcdir package name [extra-ldflags] [tags]
   local abi=$1 src=$2 pkg=$3 name=$4 extra=${5:-} tags=${6:-} goarch goarm="" cc
   case $abi in
@@ -54,35 +41,7 @@ gobuild() { # abi srcdir package name [extra-ldflags] [tags]
     go build -mod=mod -trimpath -buildvcs=false -tags="$tags" -ldflags="-s -w $extra" -o "$out/$abi/lib$name.so" "$pkg")
 }
 
-mkdir -p "$work"
-fetch https://github.com/caddyserver/caddy.git "$CADDY_VERSION" "caddy-$CADDY_VERSION"
-fetch https://github.com/cloudflare/cloudflared.git "$CLOUDFLARED_VERSION" "cloudflared-$CLOUDFLARED_VERSION"
-fetch https://github.com/tailscale/tailscale.git "$TAILSCALE_VERSION" "tailscale-$TAILSCALE_VERSION"
-(cd "$here/sshd" && go mod tidy)
-
-# Upstream release tags can lag dependency security fixes. Use the same explicit pins
-# as the Windows builder, and module mode rather than stale upstream vendor trees.
-patchdeps() {
-  local name=$1 src=$2 service dep
-  local deps=()
-  while read -r service dep; do
-    if [[ "$service" == "$name" ]]; then deps+=("$dep"); fi
-  done < "$here/go-security-deps.txt"
-  (cd "$src" && go get "${deps[@]}")
-}
-patchdeps caddy "$work/caddy-$CADDY_VERSION"
-patchdeps cloudflared "$work/cloudflared-$CLOUDFLARED_VERSION"
-patchdeps tailscaled "$work/tailscale-$TAILSCALE_VERSION"
-(cd "$work/caddy-$CADDY_VERSION" && {
-  patch="$here/patches/caddy-cel-v2.patch"
-  if ! git apply --reverse --check "$patch" 2>/dev/null; then git apply "$patch"; fi
-})
-(cd "$work/tailscale-$TAILSCALE_VERSION" && {
-  for name in tailscale-local-port-map tailscale-android-interfaces; do
-    patch="$here/patches/$name.patch"
-    if ! git apply --reverse --check "$patch" 2>/dev/null; then git apply "$patch"; fi
-  done
-})
+"$here/prepare-go-sources.sh"
 
 for abi in "${abis[@]}"; do
   gobuild "$abi" "$here/sshd" . sshd

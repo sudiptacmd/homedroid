@@ -42,7 +42,8 @@ class AppsTest {
         assertEquals(listOf("syncthing"), syncthing.update.packages)
         assertEquals("/sync", syncthing.storagePath)
         assertNull(syncthing.storageShared)
-        assertEquals("s3cret", syncthing.noticePattern!!.find("Syncthing login: admin / s3cret")!!.groupValues[1])
+        assertNull(syncthing.noticePattern)
+        assertEquals("/var/lib/syncthing/.initial-password", syncthing.noticeFields.single().path)
 
         for (id in listOf("prowlarr", "radarr", "sonarr")) {
             val u = byId.getValue(id).update

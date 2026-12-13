@@ -46,7 +46,7 @@ function namedFile(bytes, name = 'transfer.bin') {
 
 test('direct share catalogues match, including interpolation and page labels', () => {
   const {en, ...translations} = shareCopy;
-  assert.deepEqual(Object.keys(translations).sort(), ['ar', 'pt-BR']);
+  assert.deepEqual(Object.keys(translations).sort(), ['ar', 'pt-BR', 'ru']);
   for (const copy of Object.values(translations)) {
     assert.deepEqual(Object.keys(copy).sort(), Object.keys(en).sort());
     for (const key of Object.keys(en)) {

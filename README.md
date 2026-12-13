@@ -38,6 +38,10 @@ mock API data, not hardware benchmarks. Last updated: 10 December 2026.*
 
 ## What’s new
 
+**1.2.3** keeps generated logins out of service logs (the module card reads them from their files instead), masks secrets in
+the MCP log tool, adds Russian, makes the show-password button reachable with a TV remote or keyboard, and states the Android 8.0+
+requirement more clearly. See the [release notes](docs/releases/v1.2.3.md).
+
 **1.2.2** is the first published build with the 1.2.1 changes. It also updates the bundled SSH server, Caddy,
 cloudflared and Tailscale libraries for newly published vulnerabilities, shows the right dashboard address on phones with
 several networks, keeps apps without an admin account off Tailscale and fixes a Home Assistant reinstall after a failed attempt.
@@ -103,7 +107,8 @@ release.
 
 ## Download
 
-Homedroid is **1.2.0**. Android 8.0+ is required. Use ARM64 for most modern phones;
+Homedroid is **1.2.0**. Android 8.0+ is required. On Android 7 or older, installing the APK fails with
+"There was a problem parsing the package" because the phone is too old; it is not a damaged download. Use ARM64 for most modern phones;
 Immich, Home Assistant and local llama.cpp need 64-bit; local llama.cpp also needs Android 10+. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
@@ -285,15 +290,16 @@ black themes. An idle Overview can become a dim, drifting clock. App lock protec
 interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
-screens are also available in Brazilian Portuguese, Arabic and Traditional Chinese (Taiwan).
+screens are also available in Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan), Spanish
+and Russian.
 Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
 the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
-Battery guard page, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese and Arabic. Most of
+Battery guard page, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese, Arabic and Russian. Most of
 the dashboard, app library, widget content and in-app help remain in English. The website has
-English and Brazilian Portuguese routes; the [Traditional Chinese README](README.zh-TW.md) covers
+English, Brazilian Portuguese and Russian routes; the [Traditional Chinese README](README.zh-TW.md) covers
 the shipped phone-app translation and its current limits.
 The website homepage, FAQ, and community gallery are available in English and
-Brazilian Portuguese through the language selector.
+Brazilian Portuguese and Russian through the language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick
@@ -647,7 +653,7 @@ and redirects are not followed. The addresses can hold a token, so they stay on 
 dashboard shows only the host, and to change one you type it again. A request the plug doesn't
 answer is repeated every two minutes for as long as it takes. A plug that can't be reached
 while it is off still lets the battery run down, so prefer one on your own network. The page
-follows the browser language (English, Brazilian Portuguese, Arabic).
+follows the browser language (English, Brazilian Portuguese, Arabic, Russian).
 
 **Wake on LAN** sends magic packets to saved computers from wherever you can reach the
 dashboard. **Network tools** run on the phone: discovery, ping, traceroute, DNS, nmap, HTTP
@@ -662,7 +668,8 @@ every dashboard. General app failover is not automatic.
 
 ## Requirements and limitations
 
-- Android 8.0+; a 64-bit phone is recommended. Allow space for apps as well as media:
+- Android 8.0+; a 64-bit phone is recommended. Android 7.1 and older cannot install the APK and show
+  "There was a problem parsing the package". Allow space for apps as well as media:
   Jellyfin roughly 420 MB (2 GB free recommended), Immich roughly 1.6 GB and Home Assistant
   roughly 900 MB. Sizes vary as upstream packages change.
 - Linux apps use proot. System-call-heavy work, such as package installation and databases,
