@@ -77,6 +77,8 @@ class AppDef(
     val connection: ModuleConnection? = null,
     /** The first-run wizard makes the first visitor the admin: show a dismissible "finish setup" notice. */
     val setupNotice: Boolean = false,
+    /** Values read from files into `{name}` in [noticeText]: a generated login shown without being logged. */
+    val noticeFields: List<NoticeField> = emptyList(),
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -137,6 +139,13 @@ class Apps(ctx: Context, private val paths: Paths) {
 
     fun installed() = catalog.filter(::isInstalled)
 
+    /** The app's notice with its login read from the files it keeps (never from its log); null if none or not generated yet. */
+    fun fileNotice(app: AppDef, alpineRoot: File): String? {
+        val text = app.noticeText ?: return null
+        if (app.noticeFields.isEmpty()) return null
+        return NoticeCore.render(text, app.noticeFields) { SecretFileCore.read(alpineRoot, dataDir(app), it.path, it.pattern) }
+    }
+
     fun markInstalled(app: AppDef, on: Boolean) {
         val marker = File(dir, app.id)
         if (on) marker.writeText("") else marker.delete()
@@ -162,8 +171,9 @@ class Apps(ctx: Context, private val paths: Paths) {
                     storagePath = o.optJSONObject("storage")?.getString("path"),
                     storageLabel = o.optJSONObject("storage")?.optString("label"),
                     storageShared = o.optJSONObject("storage")?.optString("shared")?.ifEmpty { null },
-                    noticePattern = o.optJSONObject("notice")?.getString("pattern")?.let(::Regex),
+                    noticePattern = o.optJSONObject("notice")?.optString("pattern")?.ifEmpty { null }?.let(::Regex),
                     noticeText = o.optJSONObject("notice")?.getString("text"),
+                    noticeFields = noticeFields(o.optJSONObject("notice")?.optJSONObject("fields")),
                     images = images,
                     services = o.optJSONArray("services")?.let { a -> (0 until a.length()).map { service(a.getJSONObject(it)) } }.orEmpty(),
                     arches = o.optJSONArray("arches")?.strings().orEmpty(),
@@ -176,6 +186,14 @@ class Apps(ctx: Context, private val paths: Paths) {
                     },
                 )
             }
+        }
+
+        private fun noticeFields(o: JSONObject?): List<NoticeField> {
+            if (o == null) return emptyList()
+            return o.keys().asSequence().sorted().map { name ->
+                val f = o.getJSONObject(name)
+                NoticeField(name, f.getString("file"), f.optString("pattern").ifEmpty { null }?.let { Regex(it, RegexOption.MULTILINE) })
+            }.toList()
         }
 
         private fun authSetupSpec(o: JSONObject?): AuthSetupSpec? {

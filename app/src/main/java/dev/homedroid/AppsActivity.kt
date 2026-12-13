@@ -1460,6 +1460,7 @@ class AppsActivity : MobileActivity() {
 
     /** The app's notice (see [AppDef.noticePattern]) from its recent output, if any. */
     private fun notice(app: AppDef, d: Supervisor.Daemon): String {
+        apps.fileNotice(app, alpine.root)?.let { return it }
         val pattern = app.noticePattern ?: return ""
         val match = d.log.tail(400).asReversed().firstNotNullOfOrNull { pattern.find(it) } ?: return ""
         val captured = match.groupValues.getOrElse(1) { "" }

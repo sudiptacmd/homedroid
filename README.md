@@ -38,6 +38,10 @@ mock API data, not hardware benchmarks. Last updated: 10 December 2026.*
 
 ## What’s new
 
+**1.2.3** keeps generated logins out of service logs (the module card reads them from their files instead), masks secrets in
+the MCP log tool, adds Russian, makes the show-password button reachable with a TV remote or keyboard, and states the Android 8.0+
+requirement more clearly. See the [release notes](docs/releases/v1.2.3.md).
+
 **1.2.2** is the first published build with the 1.2.1 changes. It also updates the bundled SSH server, Caddy,
 cloudflared and Tailscale libraries for newly published vulnerabilities, shows the right dashboard address on phones with
 several networks, keeps apps without an admin account off Tailscale and fixes a Home Assistant reinstall after a failed attempt.
@@ -103,7 +107,8 @@ release.
 
 ## Download
 
-Homedroid is **1.2.0**. Android 8.0+ is required. Use ARM64 for most modern phones;
+Homedroid is **1.2.0**. Android 8.0+ is required. On Android 7 or older, installing the APK fails with
+"There was a problem parsing the package" because the phone is too old; it is not a damaged download. Use ARM64 for most modern phones;
 Immich, Home Assistant and local llama.cpp need 64-bit; local llama.cpp also needs Android 10+. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
@@ -663,7 +668,8 @@ every dashboard. General app failover is not automatic.
 
 ## Requirements and limitations
 
-- Android 8.0+; a 64-bit phone is recommended. Allow space for apps as well as media:
+- Android 8.0+; a 64-bit phone is recommended. Android 7.1 and older cannot install the APK and show
+  "There was a problem parsing the package". Allow space for apps as well as media:
   Jellyfin roughly 420 MB (2 GB free recommended), Immich roughly 1.6 GB and Home Assistant
   roughly 900 MB. Sizes vary as upstream packages change.
 - Linux apps use proot. System-call-heavy work, such as package installation and databases,

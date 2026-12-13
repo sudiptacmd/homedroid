@@ -3,6 +3,17 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 1.2.3
+
+- Security: generated logins (AdGuard Home, qBittorrent, Syncthing, aria2, Stalwart mail) are read from their files for the module card and are no longer printed to service logs.
+- Security: the MCP `get_service_logs` tool masks logins, tokens and keys before returning log lines (#207).
+- New language: Russian in the Android app, web dashboard, Direct Share and website (#208).
+- The show-password button can be reached with a D-pad, remote or keyboard, on the phone and on the web dashboard login (#200).
+- Tailscale logs the DNS port mapping it starts with, to help diagnose tailnet DNS on port 53 (#206).
+- The README and website state that Android 8.0 or newer is required, and what older phones show when installing (#204).
+
+See the [1.2.3 release notes](docs/releases/v1.2.3.md).
+
 ## 1.2.2
 
 - First published build with the 1.2.1 changes; the 1.2.1 build stopped at its security check and was never released.
