@@ -1,5 +1,9 @@
 package dev.homedroid
 
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
 /**
  * Which of the runtime's ggml backend libraries llama.cpp may find (#213).
  *
@@ -21,4 +25,30 @@ object LlamaBackendsCore {
     /** Whether a run that ended with [exitCode] and [output] died because the GPU driver is too old for llama.cpp. */
     fun gpuUnsupported(exitCode: Int, output: String): Boolean =
         exitCode == 134 || output.contains("Vulkan 1.2 required", ignoreCase = true)
+
+    /**
+     * Makes [cpuDir] hold exactly the CPU backends of [runtimeDir]: a symlink to each, or, where
+     * the filesystem refuses symlinks, a copy. Cheap enough to run on every reconcile: it only
+     * touches what is wrong. A link that points anywhere but the current file, and a copy whose
+     * size or modification time differs from it (the runtime was replaced), are rebuilt.
+     */
+    fun syncCpuDir(runtimeDir: File, cpuDir: File) {
+        cpuDir.mkdirs()
+        val want = cpuBackendFiles(runtimeDir.list().orEmpty().toList())
+        cpuDir.listFiles()?.filter { it.name !in want }?.forEach { it.deleteRecursively() }
+        for (name in want) {
+            val src = File(runtimeDir, name)
+            val link = File(cpuDir, name)
+            if (isCurrent(src, link)) continue
+            Files.deleteIfExists(link.toPath())
+            try { Files.createSymbolicLink(link.toPath(), src.absoluteFile.toPath()) }
+            catch (_: Exception) { Files.copy(src.toPath(), link.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES) }
+        }
+    }
+
+    private fun isCurrent(src: File, link: File): Boolean {
+        val p = link.toPath()
+        if (Files.isSymbolicLink(p)) return try { Files.readSymbolicLink(p) == src.absoluteFile.toPath() && src.exists() } catch (_: Exception) { false }
+        return link.isFile && link.length() == src.length() && link.lastModified() == src.lastModified()
+    }
 }

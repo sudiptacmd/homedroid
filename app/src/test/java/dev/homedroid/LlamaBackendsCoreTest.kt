@@ -3,9 +3,40 @@ package dev.homedroid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.nio.file.Files
 
 class LlamaBackendsCoreTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun runtime(): File = tmp.newFolder("runtime").also {
+        for (n in listOf("llama-server", "libggml-vulkan.so", "libggml-cpu-a.so", "libggml-cpu-b.so")) File(it, n).writeText(n)
+    }
+
+    @Test fun syncLinksOnlyCpuBackendsAndDropsStaleEntries() {
+        val rt = runtime(); val cpu = File(rt, LlamaBackendsCore.CPU_DIR)
+        cpu.mkdirs(); File(cpu, "libggml-vulkan.so").writeText("old"); File(cpu, "libggml-cpu-gone.so").writeText("old")
+        LlamaBackendsCore.syncCpuDir(rt, cpu)
+        assertEquals(listOf("libggml-cpu-a.so", "libggml-cpu-b.so"), cpu.list()!!.sorted())
+        assertEquals("libggml-cpu-a.so", File(cpu, "libggml-cpu-a.so").readText())
+        assertTrue(Files.isSymbolicLink(File(cpu, "libggml-cpu-a.so").toPath()))
+    }
+
+    @Test fun syncReplacesStaleCopiesAndWrongLinks() {
+        val rt = runtime(); val cpu = File(rt, LlamaBackendsCore.CPU_DIR)
+        cpu.mkdirs()
+        File(cpu, "libggml-cpu-a.so").writeText("from an older runtime, longer")      // stale copy
+        Files.createSymbolicLink(File(cpu, "libggml-cpu-b.so").toPath(), File(tmp.root, "elsewhere").toPath()) // wrong target
+        LlamaBackendsCore.syncCpuDir(rt, cpu)
+        assertEquals("libggml-cpu-a.so", File(cpu, "libggml-cpu-a.so").readText())
+        assertEquals(File(rt, "libggml-cpu-b.so").toPath(), Files.readSymbolicLink(File(cpu, "libggml-cpu-b.so").toPath()))
+        LlamaBackendsCore.syncCpuDir(rt, cpu) // idempotent
+        assertEquals(2, cpu.list()!!.size)
+    }
+
     @Test fun cpuModeExposesOnlyCpuBackends() {
         val files = listOf(
             "llama-server", "libllama.so", "libggml-base.so", "libggml.so", "libc++_shared.so",
