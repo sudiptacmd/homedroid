@@ -1,14 +1,127 @@
---- a/wgengine/netstack/netstack.go	2026-10-02 04:37:06.404790300 +0600
-+++ b/wgengine/netstack/netstack.go	2026-10-02 04:37:07.181828800 +0600
-@@ -16,6 +16,7 @@
+diff --git a/wgengine/netstack/localportmap_test.go b/wgengine/netstack/localportmap_test.go
+new file mode 100644
+index 0000000..7e03988
+--- /dev/null
++++ b/wgengine/netstack/localportmap_test.go
+@@ -0,0 +1,92 @@
++package netstack
++
++import (
++	"context"
++	"net"
++	"net/netip"
++	"testing"
++	"time"
++
++	"gvisor.dev/gvisor/pkg/tcpip"
++	"gvisor.dev/gvisor/pkg/tcpip/header"
++	"tailscale.com/net/packet"
++	"tailscale.com/wgengine/filter"
++)
++
++func udp4pkt(src, dst netip.Addr, sport, dport uint16, payload []byte) []byte {
++	n := header.IPv4MinimumSize + header.UDPMinimumSize + len(payload)
++	ip := header.IPv4(make([]byte, n))
++	s, d := tcpip.AddrFrom4Slice(src.AsSlice()), tcpip.AddrFrom4Slice(dst.AsSlice())
++	ip.Encode(&header.IPv4Fields{Protocol: uint8(header.UDPProtocolNumber), TotalLength: uint16(n), TTL: 64, SrcAddr: s, DstAddr: d})
++	ip.SetChecksum(^ip.CalculateChecksum())
++	u := header.UDP(ip[header.IPv4MinimumSize:])
++	u.Encode(&header.UDPFields{SrcPort: sport, DstPort: dport, Length: uint16(header.UDPMinimumSize + len(payload))})
++	copy(u.Payload(), payload)
++	// UDP checksum 0 means "none" over IPv4.
++	return ip
++}
++
++func setPortMap(t *testing.T, m map[uint16]uint16) {
++	old := localPortMap
++	localPortMap = m
++	t.Cleanup(func() { localPortMap = old })
++}
++
++// A peer's TCP SYN to <self tailnet IP>:53 must be dialed at 127.0.0.1:<mapped>.
++func TestLocalPortMapTCP53(t *testing.T) {
++	selfIP := netip.MustParseAddr("100.64.1.2")
++	setPortMap(t, map[uint16]uint16{53: 1053})
++	impl := makeNetstack(t, func(impl *Impl) {
++		impl.ProcessLocalIPs = true
++		impl.atomicIsLocalIPFunc.Store(func(a netip.Addr) bool { return a == selfIP })
++	})
++	got := make(chan string, 1)
++	impl.forwardDialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
++		got <- addr
++		return nil, context.Canceled
++	}
++	pkt := tcp4syn(t, netip.MustParseAddr("100.101.102.103"), selfIP, 1234, 53)
++	var p packet.Parsed
++	p.Decode(pkt)
++	if r, _ := impl.injectInbound(&p, impl.tundev, nil); r != filter.DropSilently {
++		t.Fatalf("injectInbound = %v", r)
++	}
++	select {
++	case a := <-got:
++		if a != "127.0.0.1:1053" {
++			t.Fatalf("dialed %q, want 127.0.0.1:1053", a)
++		}
++	case <-time.After(5 * time.Second):
++		t.Fatal("acceptTCP never dialed the backend")
++	}
++}
++
++// A peer's UDP datagram to <self tailnet IP>:53 must reach a backend on the mapped port.
++func TestLocalPortMapUDP53(t *testing.T) {
++	selfIP := netip.MustParseAddr("100.64.1.2")
++	backend, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.ParseIP("127.0.0.1")})
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer backend.Close()
++	setPortMap(t, map[uint16]uint16{53: uint16(backend.LocalAddr().(*net.UDPAddr).Port)})
++	impl := makeNetstack(t, func(impl *Impl) {
++		impl.ProcessLocalIPs = true
++		impl.atomicIsLocalIPFunc.Store(func(a netip.Addr) bool { return a == selfIP })
++	})
++	pkt := udp4pkt(netip.MustParseAddr("100.101.102.103"), selfIP, 4321, 53, []byte("hello"))
++	var p packet.Parsed
++	p.Decode(pkt)
++	if r, _ := impl.injectInbound(&p, impl.tundev, nil); r != filter.DropSilently {
++		t.Fatalf("injectInbound = %v", r)
++	}
++	backend.SetReadDeadline(time.Now().Add(5 * time.Second))
++	buf := make([]byte, 100)
++	n, _, err := backend.ReadFromUDP(buf)
++	if err != nil {
++		t.Fatalf("backend never got the datagram: %v", err)
++	}
++	if string(buf[:n]) != "hello" {
++		t.Fatalf("got %q", buf[:n])
++	}
++}
+diff --git a/wgengine/netstack/netstack.go b/wgengine/netstack/netstack.go
+index 17ba3df..759751e 100644
+--- a/wgengine/netstack/netstack.go
++++ b/wgengine/netstack/netstack.go
+@@ -14,8 +14,10 @@
+ 	"math"
+ 	"net"
  	"net/netip"
++	"os"
  	"runtime"
  	"strconv"
 +	"strings"
  	"sync"
  	"sync/atomic"
  	"time"
-@@ -1527,6 +1528,33 @@
+@@ -642,6 +644,9 @@ func (ns *Impl) Start(b LocalBackend) error {
+ 	default:
+ 		panic(fmt.Sprintf("unexpected type for LocalBackend: %T", b))
+ 	}
++	// Homedroid: say in the daemon log whether the port map took effect, so a "port 53
++	// doesn't work" report can be told apart from a missing/unparsable TS_LOCAL_PORT_MAP.
++	ns.logf("netstack: TS_LOCAL_PORT_MAP=%q parsed as %v", os.Getenv("TS_LOCAL_PORT_MAP"), localPortMap)
+ 	tcpFwd := tcp.NewForwarder(ns.ipstack, tcpRXBufDefSize, maxInFlightConnectionAttempts(), ns.acceptTCP)
+ 	udpFwd := udp.NewForwarder(ns.ipstack, ns.acceptUDPNoICMP)
+ 	ns.ipstack.SetTransportProtocolHandler(tcp.ProtocolNumber, ns.wrapTCPProtocolHandler(tcpFwd.HandlePacket))
+@@ -1527,6 +1532,33 @@ func netaddrIPFromNetstackIP(s tcpip.Address) netip.Addr {
  	ipv6Loopback = netip.MustParseAddr("::1")
  )
  
@@ -42,7 +155,7 @@
  func (ns *Impl) acceptTCP(r *tcp.ForwarderRequest) {
  	reqDetails := r.ID()
  	if debugNetstack() {
-@@ -1727,7 +1755,11 @@
+@@ -1727,7 +1759,11 @@ func (ns *Impl) acceptTCP(r *tcp.ForwarderRequest) {
  	case isTailscaleIP:
  		dialIP = ipv4Loopback
  	}
@@ -55,7 +168,7 @@
  
  	if !ns.forwardTCP(getConnOrReset, clientRemoteIP, &wq, dialAddr, isLocal) {
  		r.Complete(true) // sends a RST
-@@ -2066,7 +2098,7 @@
+@@ -2066,7 +2102,7 @@ func (ns *Impl) forwardUDP(client *gonet.UDPConn, clientAddr, dstAddr netip.Addr
  	isLocal := ns.isLocalIP(dstAddr.Addr())
  	isLoopback := dstAddr.Addr() == ipv4Loopback || dstAddr.Addr() == ipv6Loopback
  	if isLocal {
