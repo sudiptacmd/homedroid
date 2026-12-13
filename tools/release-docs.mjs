@@ -101,7 +101,7 @@ export function releaseDownloads(releases) {
 }
 
 function putReleaseDownloads(root, total) {
-  for (const [page, locale] of [['index.html', 'en-US'], ['pt-br/index.html', 'pt-BR']]) {
+  for (const [page, locale] of [['index.html', 'en-US'], ['pt-br/index.html', 'pt-BR'], ['ru/index.html', 'ru-RU']]) {
     const file = path.join(root, 'site', page);
     const text = fs.readFileSync(file, 'utf8');
     const slot = 'data-release-downloads hidden><strong></strong>';

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вопросы и ответы о Homedroid: требования, root и приватность | Домашний сервер на Android</title>
+<meta name="description" content="Вопросы и ответы о Homedroid: требования Android 8+, установка без root, Jellyfin, удалённый доступ, забота о батарее, приватность.">
+<link rel="canonical" href="https://homedroid.seltiv.com/ru/faq/">
+<link rel="alternate" hreflang="en" href="https://homedroid.seltiv.com/faq/">
+<link rel="alternate" hreflang="pt-BR" href="https://homedroid.seltiv.com/pt-br/faq/">
+<link rel="alternate" hreflang="ru" href="https://homedroid.seltiv.com/ru/faq/">
+<link rel="alternate" hreflang="x-default" href="https://homedroid.seltiv.com/faq/">
+<meta name="theme-color" content="#0a100f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Homedroid">
+<meta property="og:title" content="Вопросы и ответы о Homedroid">
+<meta property="og:description" content="Требования, установка без root, веб-панель, удалённый доступ и приватность домашнего сервера Homedroid на Android.">
+<meta property="og:url" content="https://homedroid.seltiv.com/ru/faq/">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:image" content="https://homedroid.seltiv.com/img/social-preview.png">
+<link rel="icon" type="image/svg+xml" href="/img/homedroid-mark.svg">
+<link rel="stylesheet" href="/styles.css">
+<script src="/main.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Вопросы и ответы о Homedroid: требования, root и приватность | Домашний сервер на Android",
+  "inLanguage": "ru",
+  "description": "Homedroid запускает домашний сервер на Android 8 или новее без root. В этом FAQ — требования к телефону, удалённый доступ, забота о батарее, Jellyfin, поддержка веб-камеры, MacroPads и приватность.",
+  "url": "https://homedroid.seltiv.com/ru/faq/",
+  "dateModified": "2026-12-01",
+  "isPartOf": {
+    "@id": "https://homedroid.seltiv.com/#website"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Homedroid",
+      "item": "https://homedroid.seltiv.com/ru/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Вопросы и ответы о Homedroid: требования, root и приватность | Домашний сервер на Android",
+      "item": "https://homedroid.seltiv.com/ru/faq/"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "ru",
+  "mainEntity": [
+    {"@type":"Question","name":"Какие телефоны могут работать с Homedroid?","acceptedAnswer":{"@type":"Answer","text":"Необходим Android 8 или новее. Рекомендуется 64-битный телефон: Immich, Home Assistant и локальные модели llama.cpp требуют 64 бита, а локальным моделям также нужен Android 10 или новее."}},
+    {"@type":"Question","name":"Нужны ли root или Termux?","acceptedAnswer":{"@type":"Answer","text":"Нет. Homedroid — обычное приложение Android, оно включает необходимые инструменты и использует proot для Linux-сервисов. Root, Termux и замена прошивки не требуются."}},
+    {"@type":"Question","name":"Какие сервисы можно запускать?","acceptedAnswer":{"@type":"Answer","text":"В каталоге есть Jellyfin, filex с WebDAV на порту 5212, n8n на порту 5678, Romm на порту 8095, Fireshare на порту 8010, сервер синхронизации OpenTubeX Sync на порту 8180, веб-хостинг, сетевые инструменты и автоматизация медиа. Вы устанавливаете только то, что собираетесь использовать."}},
+    {"@type":"Question","name":"Как открыть веб-панель?","acceptedAnswer":{"@type":"Answer","text":"Запустите сервер в приложении и откройте в браузере локальный адрес, показанный на экране, на порту 8800, из сети, к которой подключён телефон."}},
+    {"@type":"Question","name":"Отправляет ли Homedroid мои данные?","acceptedAnswer":{"@type":"Answer","text":"У Homedroid нет аккаунтов, аналитики и телеметрии. Внешние сервисы используются только для функций, которые вы настроили и используете."}},
+    {"@type":"Question","name":"Можно ли пользоваться сервером вне дома?","acceptedAnswer":{"@type":"Answer","text":"Да. Настройте приватный доступ с Tailscale или опубликуйте сервисы через Cloudflare Tunnel. Эти соединения необязательны. Прямой доступ к панели по локальной сети идёт по HTTP без шифрования — используйте его только в доверенной сети."}},
+    {"@type":"Question","name":"Можно ли использовать ZeroTier вместо Tailscale?","acceptedAnswer":{"@type":"Answer","text":"На телефоне Android без root — нет. Tailscale работает, потому что его демон запущен в userspace (--tun=userspace-networking): без root, без слота VPN телефона и без устройства TUN. Сервис ZeroTier представляет сеть системе как интерфейс TUN/TAP, и его собственное руководство говорит, что ему нужен root, если он всё же подключается к сетям. Android выдаёт устройство TUN только приложению, которое занимает слот VPN телефона через VpnService, — Homedroid этого не делает. Alpine также перестал собирать zerotier-one после 3.17, а Homedroid использует Alpine 3.24. Для приватного доступа используйте Tailscale, а для публикации сервиса — Cloudflare Tunnel."}},
+    {"@type":"Question","name":"Сколько памяти используют сервисы?","acceptedAnswer":{"@type":"Answer","text":"Расход зависит от сервиса и нагрузки. Jellyfin использует около 200–450 МБ; Immich может использовать 0,8–1,5 ГБ. Телефона с 3 ГБ ОЗУ хватает для лёгких сервисов; для Immich или локального ИИ лучше 6 ГБ и больше."}},
+    {"@type":"Question","name":"Homedroid бесплатный?","acceptedAnswer":{"@type":"Answer","text":"Да. Homedroid — свободное ПО под лицензией GPL-3.0. Сторонние сервисы, домены и оборудование могут иметь собственные расходы."}}
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Перейти к содержанию</a>
+<header class="header">
+<div class="nav wrap">
+<a class="brand" href="/ru/" aria-label="Homedroid, главная"><img src="/img/homedroid-mark.svg" width="32" height="32" alt="">Homedroid</a>
+<nav aria-label="Основная навигация">
+<a href="/ru/">Главная</a>
+<a href="/ru/#vozmozhnosti">Возможности</a>
+<details class="nav-language">
+<summary aria-label="Язык: Русский">RU</summary>
+<div class="nav-language-options"><a href="/faq/" lang="en">English</a><a href="/pt-br/faq/" lang="pt-BR">Português (Brasil)</a><a href="/ru/faq/" lang="ru" aria-current="page">Русский</a></div>
+</details>
+<a class="nav-download" href="/ru/#skachat">Скачать APK <span aria-hidden="true">↗</span></a>
+</nav>
+</div>
+</header>
+<main id="main">
+<article class="wrap article">
+<nav class="breadcrumb" aria-label="Хлебные крошки"><a href="/ru/">Homedroid</a><span>/</span>Вопросы и ответы о Homedroid</nav>
+<span class="eyebrow">HOMEDROID / 1.2.0</span>
+<h1>Вопросы и ответы о Homedroid.</h1>
+<p class="lead">Требования, установка, локальная веб-панель, удалённый доступ и приватность домашнего сервера на Android.</p>
+<h2>Начните с телефона, который у вас есть.</h2>
+<details><summary>Какие телефоны могут работать с Homedroid?</summary><p>Необходим Android 8 или новее. Рекомендуется 64-битный телефон: Immich, Home Assistant и локальные модели llama.cpp требуют 64 бита, а локальным моделям также нужен Android 10 или новее. Оставьте место для приложений и файлов, которые установите.</p></details>
+<details><summary>Нужны ли root или Termux?</summary><p>Нет. Homedroid — обычное приложение Android. Оно включает необходимые инструменты и использует proot для сервисов, которым нужен Alpine Linux. Root, Termux и замена прошивки не требуются.</p></details>
+<details><summary>Какие сервисы можно запускать?</summary><p>В каталоге есть Jellyfin, filex с WebDAV на порту 5212, n8n на порту 5678, Romm на порту 8095, Fireshare на порту 8010, сервер синхронизации OpenTubeX Sync на порту 8180, веб-хостинг, сетевые инструменты и автоматизация медиа. Вы устанавливаете только то, что собираетесь использовать.</p></details>
+<details><summary>Как открыть веб-панель?</summary><p>Запустите сервер в приложении и откройте в браузере локальный адрес, показанный на экране. Панель работает на порту 8800 и доступна из той же сети, что и телефон.</p></details>
+<details><summary>Отправляет ли Homedroid мои данные?</summary><p>У Homedroid нет аккаунтов, аналитики, отслеживания и телеметрии. Внешние сервисы используются только для функций, которые вы настроили, например загрузки приложений или моделей, Tailscale или динамический DNS.</p></details>
+<details><summary>Можно ли пользоваться сервером вне дома?</summary><p>Да. Настройте приватный доступ с Tailscale или опубликуйте сервисы через Cloudflare Tunnel. Вы сами включаете нужные варианты; для Tailscale не нужно открывать порты на роутере. Прямой доступ к панели по локальной сети идёт по HTTP без шифрования — используйте его только в доверенной сети.</p></details>
+<details><summary>Можно ли использовать ZeroTier вместо Tailscale?</summary><p>На телефоне Android без root — нет. Tailscale работает, потому что его демон запущен в userspace (<code>--tun=userspace-networking</code>): без root, без слота VPN телефона и без устройства TUN. Сервис ZeroTier представляет сеть системе как интерфейс TUN/TAP, и его собственное руководство говорит, что ему нужен root, если он всё же подключается к сетям. Android выдаёт устройство TUN только приложению, которое занимает слот VPN телефона через <code>VpnService</code>, — Homedroid этого не делает. Alpine также перестал собирать <code>zerotier-one</code> после 3.17, а Homedroid использует Alpine 3.24. Для приватного доступа используйте Tailscale, а для публикации сервиса — Cloudflare Tunnel.</p></details>
+<details><summary>Сколько памяти используют сервисы?</summary><p>Расход зависит от сервиса и нагрузки. Jellyfin использует около 200–450 МБ; Immich может использовать 0,8–1,5 ГБ. Телефона с 3 ГБ ОЗУ хватает для лёгких сервисов; для Immich или локального ИИ лучше 6 ГБ и больше.</p></details>
+<details><summary>Homedroid бесплатный?</summary><p>Да. Homedroid и Homedroid Desktop — свободное ПО под лицензией GPL-3.0. Сторонние сервисы, домены и оборудование могут иметь собственные расходы.</p></details>
+<h2>Порты по умолчанию</h2>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th scope="col">Сервис</th><th scope="col">Порт</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Веб-панель / MCP / IPCam</th><td>8800</td></tr>
+<tr><th scope="row">SSH / SFTP (настраивается)</th><td>8022</td></tr>
+<tr><th scope="row">Веб-хостинг Caddy</th><td>8080</td></tr>
+<tr><th scope="row">Jellyfin</th><td>8096</td></tr>
+<tr><th scope="row">Audiobookshelf</th><td>13378</td></tr>
+<tr><th scope="row">Immich</th><td>2283</td></tr>
+<tr><th scope="row">qBittorrent</th><td>8081</td></tr>
+<tr><th scope="row">Prowlarr</th><td>9696</td></tr>
+<tr><th scope="row">Radarr / Sonarr</th><td>7878 / 8989</td></tr>
+<tr><th scope="row">Jellyseerr (Seerr)</th><td>5055</td></tr>
+<tr><th scope="row">Home Assistant</th><td>8123</td></tr>
+<tr><th scope="row">Eclipse Mosquitto (MQTT)</th><td>18830</td></tr>
+<tr><th scope="row">API ИИ</th><td>8090</td></tr>
+<tr><th scope="row">AdGuard UI / DNS</th><td>3000 / 1053</td></tr>
+<tr><th scope="row">Syncthing UI / синхронизация</th><td>8384 / 22000</td></tr>
+<tr><th scope="row">Vaultwarden</th><td>8000</td></tr>
+<tr><th scope="row">Взаимный TLS кластера</th><td>8801</td></tr>
+<tr><th scope="row">Локальное управление Homedroid Desktop / MJPEG</th><td>127.0.0.1:8891</td></tr>
+</tbody>
+</table>
+</div>
+<aside class="article-cta"><h2>Хотите начать прямо сейчас?</h2><a class="button primary" href="/ru/#skachat">Скачать Homedroid</a><a href="/ru/">Вернуться на главную</a><p class="fine">Другие языки и локализованные страницы можно добавлять по каталогу; английский по-прежнему доступен в селекторе выше.</p></aside>
+</article>
+</main>
+<footer class="wrap"><div class="footer-top"><a class="brand" href="/ru/"><img src="/img/homedroid-mark.svg" width="28" height="28" alt="">Homedroid</a><p>Сделано <a href="https://github.com/sudiptacmd">Sudipta Goswami</a>.</p></div><nav aria-label="Навигация в подвале"><a href="/ru/">Главная</a><a href="/faq/" lang="en">English FAQ</a><a href="https://github.com/sudiptacmd/homedroid">Исходный код</a></nav><p class="fine">Русский · 1.2.0</p></footer>
+</body>
+</html>
