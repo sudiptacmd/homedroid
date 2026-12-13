@@ -31,5 +31,7 @@
   "n8n": {"ram": "400–650 MB", "cpu": "medium", "note": "About 400 MB idle; rises while running workflows and code nodes."},
   "romm": {"ram": "450–800 MB", "cpu": "medium", "note": "MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while."},
   "fireshare": {"ram": "200–400 MB", "cpu": "medium", "note": "About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while."},
-  "opentubex-sync": {"ram": "20–40 MB", "cpu": "low", "note": "About 21 MB idle; a sync uses a little CPU for a moment."}
+  "opentubex-sync": {"ram": "20–40 MB", "cpu": "low", "note": "About 21 MB idle; a sync uses a little CPU for a moment."},
+  "ytptube": {"ram": "150–400 MB (estimate)", "cpu": "medium", "note": "Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed."},
+  "opencode": {"ram": "200–500 MB (estimate)", "cpu": "medium", "note": "Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise."}
 }

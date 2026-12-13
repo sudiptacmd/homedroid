@@ -74,7 +74,7 @@ test('Vaultwarden starts with open sign-up off on new installs only, invitations
 
 test('first-visitor wizards declare a setup notice and nothing else does', () => {
   const flagged = catalog.filter(a => a.setupNotice).map(a => a.id).sort();
-  assert.deepEqual(flagged, ['homeassistant', 'immich', 'jellyfin', 'romm', 'seerr']);
+  assert.deepEqual(flagged, ['homeassistant', 'immich', 'jellyfin', 'romm', 'seerr', 'ytptube']);
   for (const a of catalog) assert.ok(a.setupNotice === undefined || a.setupNotice === true, a.id);
 });
 
