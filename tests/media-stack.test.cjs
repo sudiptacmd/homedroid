@@ -281,8 +281,10 @@ test('the aria2 module is set up like the other torrent client', () => {
   assert.match(app.install, /^dir=\/media\/Downloads$/m);
   assert.match(app.install, /^rpc-listen-port=6800$/m);
   assert.match(app.install, /^rpc-secret=\$secret$/m);
-  assert.match(app.install, /echo "RPC secret: /);
-  assert.ok(new RegExp(app.notice.pattern).test('RPC secret: 0123abcd'), 'the notice finds the secret in the log');
+  assert.doesNotMatch(app.install, /echo "RPC secret/, 'the secret is never logged');
+  const f = app.notice.fields.secret;
+  assert.equal(f.file, '/var/lib/aria2/aria2.conf');
+  assert.equal(new RegExp(f.pattern, 'm').exec('dir=/x\nrpc-secret=0123abcd\n')[1], '0123abcd', 'the notice reads the secret from the config');
   // Jellyfin's Downloads library appears with either torrent client, whichever is installed last.
   for (const id of ['jellyfin', 'qbittorrent', 'aria2']) {
     assert.match(catalog.find(a => a.id === id).install, /\{ \[ -x \/usr\/bin\/qbittorrent-nox \] \|\| \[ -x \/usr\/bin\/aria2c \]; \}/, id);
