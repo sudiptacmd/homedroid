@@ -38,6 +38,10 @@ mock API data, not hardware benchmarks. Last updated: 10 December 2026.*
 
 ## What’s new
 
+**1.2.3** keeps generated logins out of service logs (the module card reads them from their files instead), masks secrets in
+the MCP log tool, adds Russian, makes the show-password button reachable with a TV remote or keyboard, and states the Android 8.0+
+requirement more clearly. See the [release notes](docs/releases/v1.2.3.md).
+
 **1.2.2** is the first published build with the 1.2.1 changes. It also updates the bundled SSH server, Caddy,
 cloudflared and Tailscale libraries for newly published vulnerabilities, shows the right dashboard address on phones with
 several networks, keeps apps without an admin account off Tailscale and fixes a Home Assistant reinstall after a failed attempt.

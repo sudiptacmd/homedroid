@@ -59,6 +59,7 @@ test('it is added once per field and localized', () => {
   const {ctx} = load('pt-BR');
   assert.equal(vm.runInContext("addPasswordToggle($('#password'))", ctx), null, 'already added at load');
   assert.equal(vm.runInContext("passwordToggleCopy['pt-BR']", ctx), 'Mostrar senha');
+  assert.equal(vm.runInContext("passwordToggleCopy.ru", ctx), 'Показать пароль');
   const ar = load('ar', []);
   const input = el('input');
   const b = vm.runInContext('addPasswordToggle', ar.ctx)(input);

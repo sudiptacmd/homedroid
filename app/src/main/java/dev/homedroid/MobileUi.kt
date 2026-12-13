@@ -919,11 +919,15 @@ class MobileUi(val activity: Activity) {
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
             scrim.setBackgroundColor(p.alpha(Color.BLACK, 0.45f)); scrim.alpha = 0f
             scrim.setOnClickListener { close() }
+            // A tap outside closes the sheet, but a D-pad or remote must start on the sheet's content:
+            // a clickable view is focusable by default, and the scrim would take focus and close on Enter.
+            scrim.isFocusable = false
             scrim.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             frame.addView(scrim, FrameLayout.LayoutParams(-1, -1))
 
             panel.background = corners(p.surfaceLow, Shape.XL, 0)
             panel.isClickable = true
+            panel.isFocusable = false // clickable only to keep taps from reaching the scrim
             val handleZone = FrameLayout(activity).apply {
                 addView(View(activity).apply { background = shape(p.alpha(p.onSurfaceVariant, 0.4f), Shape.FULL) },
                     FrameLayout.LayoutParams(dp(32), dp(4), Gravity.CENTER))
