@@ -13,7 +13,7 @@ const names = src => [...src.matchAll(/^(?:async )?(?:function|const) (\w+)/gm)]
 const ctx = vm.createContext({});
 vm.runInContext(html.slice(a, b) + `\nthis.api = {${names(html.slice(a, b))}};`, ctx);
 const H = ctx.api, plain = x => JSON.parse(JSON.stringify(x));
-const COPY = H.batteryGuardCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar'];
+const COPY = H.batteryGuardCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru'];
 const ON = 'http://192.168.1.50/relay/0?turn=on', OFF = 'http://192.168.1.50/relay/0?turn=off';
 const SECRET = 'https://ha.example.org/api/webhook/abc-123-secret';
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
@@ -27,7 +27,7 @@ test('markers are present and the page is wired into the dashboard', () => {
   assert.ok(html.includes('<symbol id="i-battery"'));
 });
 
-test('the three catalogues have the same keys and placeholders, and Arabic keeps Western digits', () => {
+test('the four catalogues have the same keys and placeholders, and Arabic keeps Western digits', () => {
   assert.deepEqual(Object.keys(COPY), LOCALES);
   const keys = Object.keys(EN);
   assert.ok(keys.length > 60);
@@ -125,12 +125,12 @@ function page(language, {state, fail} = {}) {
     },
   });
   box.answer = true;
-  vm.runInContext(`${html.slice(a, b)}\nconst moduleConnectionLocale = () => /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : 'en';\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderBattery, drawBattery, bg};`, box);
+  vm.runInContext(`${html.slice(a, b)}\nconst moduleConnectionLocale = () => /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : 'en';\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderBattery, drawBattery, bg};`, box);
   return {box, nodes, calls, toasts, asks, dialogs, P: box.P, ACT: box.ACT};
 }
 
 test('the page is drawn in the browser language, right to left in Arabic', async () => {
-  for (const [language, locale] of [['en-US', 'en'], ['pt-PT', 'pt-BR'], ['ar-SA', 'ar'], ['de-DE', 'en']]) {
+  for (const [language, locale] of [['en-US', 'en'], ['pt-PT', 'pt-BR'], ['ar-SA', 'ar'], ['ru-RU', 'ru'], ['de-DE', 'en']]) {
     const p = page(language, {state: {last: {action: 'off', time: 1_800_000_000, ok: false, code: 'redirect', status: 302}}}), c = COPY[locale];
     assert.equal(p.nodes['section[data-view="battery"]'].lang, locale); assert.equal(p.nodes['section[data-view="battery"]'].dir, locale === 'ar' ? 'rtl' : 'ltr');
     assert.equal(p.nodes['.nav-label'].textContent, c.nav); assert.equal(p.nodes['#bgTitle'].textContent, c.title); assert.equal(p.nodes['#bgSub'].textContent, c.sub);

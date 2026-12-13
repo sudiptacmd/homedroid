@@ -285,15 +285,16 @@ black themes. An idle Overview can become a dim, drifting clock. App lock protec
 interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
-screens are also available in Brazilian Portuguese, Arabic and Traditional Chinese (Taiwan).
+screens are also available in Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan), Spanish
+and Russian.
 Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
 the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
-Battery guard page, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese and Arabic. Most of
+Battery guard page, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese, Arabic and Russian. Most of
 the dashboard, app library, widget content and in-app help remain in English. The website has
-English and Brazilian Portuguese routes; the [Traditional Chinese README](README.zh-TW.md) covers
+English, Brazilian Portuguese and Russian routes; the [Traditional Chinese README](README.zh-TW.md) covers
 the shipped phone-app translation and its current limits.
 The website homepage, FAQ, and community gallery are available in English and
-Brazilian Portuguese through the language selector.
+Brazilian Portuguese and Russian through the language selector.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick
@@ -647,7 +648,7 @@ and redirects are not followed. The addresses can hold a token, so they stay on 
 dashboard shows only the host, and to change one you type it again. A request the plug doesn't
 answer is repeated every two minutes for as long as it takes. A plug that can't be reached
 while it is off still lets the battery run down, so prefer one on your own network. The page
-follows the browser language (English, Brazilian Portuguese, Arabic).
+follows the browser language (English, Brazilian Portuguese, Arabic, Russian).
 
 **Wake on LAN** sends magic packets to saved computers from wherever you can reach the
 dashboard. **Network tools** run on the phone: discovery, ping, traceroute, DNS, nmap, HTTP

@@ -13,6 +13,7 @@ const PT = path.join(root, "app/src/main/res/values-pt-rBR/strings.xml");
 const AR = path.join(root, "app/src/main/res/values-ar/strings.xml");
 const ZH_TW = path.join(root, "app/src/main/res/values-zh-rTW/strings.xml");
 const ES = path.join(root, "app/src/main/res/values-es/strings.xml");
+const RU = path.join(root, "app/src/main/res/values-ru/strings.xml");
 
 function read(file) {
   return fs.readFileSync(file, "utf8");
@@ -148,6 +149,23 @@ test("Spanish plurals use one and other", () => {
   assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(ES)).plurals, "es");
 });
 
+test("Russian translates every English string", () => {
+  const en = catalog(read(EN)).strings;
+  const ru = catalog(read(RU)).strings;
+  const missing = [...en.keys()].filter((k) => !ru.has(k));
+  const extra = [...ru.keys()].filter((k) => !en.has(k));
+  assert.deepEqual(missing, [], `missing ru strings: ${missing.join(", ")}`);
+  assert.deepEqual(extra, [], `unknown ru strings: ${extra.join(", ")}`);
+  for (const [key, body] of ru) {
+    assert.ok(body.trim().length > 0, `${key} is empty`);
+    assert.deepEqual(placeholders(body), placeholders(en.get(key)), `${key} changed its placeholders`);
+  }
+});
+
+test("Russian plurals use the locale's categories", () => {
+  assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(RU)).plurals, "ru");
+});
+
 test("Arabic is laid out right to left with digits that can be typed elsewhere", () => {
   const manifest = read(path.join(root, "app/src/main/AndroidManifest.xml"));
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
@@ -168,7 +186,7 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
@@ -177,6 +195,8 @@ test("language preference only offers shipped catalogues", () => {
   assert.match(core, /const val TRADITIONAL_CHINESE = "zh-TW"/);
   assert.ok(fs.existsSync(ES), "values-es/strings.xml is missing");
   assert.match(core, /const val SPANISH = "es"/);
+  assert.ok(fs.existsSync(RU), "values-ru/strings.xml is missing");
+  assert.match(core, /const val RUSSIAN = "ru"/);
 });
 
 test("migrated screens carry no hardcoded UI text", () => {
@@ -222,6 +242,9 @@ test("website locale routes expose a scalable language selector", () => {
     ["site/pt-br/faq/index.html", 'lang="pt-BR"', 'href="/faq/"'],
     ["site/community/index.html", 'lang="en"', 'href="/pt-br/community/"'],
     ["site/pt-br/community/index.html", 'lang="pt-BR"', 'href="/community/"'],
+    ["site/ru/index.html", 'lang="ru"', 'href="/"'],
+    ["site/ru/faq/index.html", 'lang="ru"', 'href="/faq/"'],
+    ["site/ru/community/index.html", 'lang="ru"', 'href="/community/"'],
   ];
   for (const [file, language, alternate] of pages) {
     const html = read(path.join(root, file));
