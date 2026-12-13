@@ -1,8 +1,10 @@
 package dev.homedroid
 
 import dev.homedroid.DockCore.Tile
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -200,6 +202,72 @@ class DockCoreTest {
         assertEquals("None", DockCore.tile(Tile.ALARM, s.copy(alarmLabel = null)).value)
         assertEquals("Tue 24", DockCore.tile(Tile.DATE, s).value)
         assertEquals("—", DockCore.tile(Tile.CPU, DockCore.Snapshot()).value)
+    }
+
+    private fun weatherWords(
+        condition: String = "Snow", rain: String = "rain 60%", waitingFor: String = "Waiting for Dolgoprudny",
+    ) = DockCore.WeatherWords("WEATHER", "Choose a city in Dock settings", waitingFor, condition, rain)
+
+    @Test fun weatherTile() {
+        val forecast = JSONObject("""{"current":{"temperature_2m":-3.4,"relative_humidity_2m":78,"weather_code":73,
+            "wind_speed_10m":9.2,"precipitation":0.4,"is_day":1},
+            "daily":{"temperature_2m_max":[1.2],"temperature_2m_min":[-7.1],"precipitation_probability_max":[60]}}""")
+        val w = DockCore.weather(forecast)!!
+        assertEquals(73, w.code)
+        assertEquals(-3.4, w.tempC, 0.001)
+        assertEquals(78, w.humidity)
+        assertEquals(60, w.rainChance)
+        assertEquals(1.2, w.highC, 0.001)
+        assertEquals(-7.1, w.lowC, 0.001)
+        val s = DockCore.Snapshot(weatherPlace = "Dolgoprudny, Moscow Oblast", weather = w)
+        val words = weatherWords()
+        val t = DockCore.tile(Tile.WEATHER, s, words)
+        assertEquals("DOLGOPRUDNY, MOSCOW OBLAST", t.label)
+        assertEquals("-3°", t.value)
+        assertEquals("Snow · 78%", t.detail)
+        assertEquals("9 km/h · rain 60%", t.extra)
+        assertEquals(DockCore.Tone.NEUTRAL, t.tone)
+        // Every word comes from the caller, so the tile can be translated.
+        val translated = words.copy(label = "CLIMA", condition = "Neve", rain = "chuva 60%", chooseCity = "Escolha uma cidade")
+        assertEquals("Neve · 78%", DockCore.tile(Tile.WEATHER, s, translated).detail)
+        assertEquals("CLIMA", DockCore.tile(Tile.WEATHER, DockCore.Snapshot(), translated).label)
+        assertEquals("chuva 60%", DockCore.tile(Tile.WEATHER, s, translated).extra.substringAfter(" · "))
+        // Storms and extremes warn; a missing city or a fetch in flight says so.
+        assertEquals(DockCore.Tone.WARN, DockCore.tile(Tile.WEATHER, s.copy(weather = w.copy(code = 95)), words).tone)
+        assertEquals(DockCore.Tone.WARN, DockCore.tile(Tile.WEATHER, s.copy(weather = w.copy(tempC = 36.0)), words).tone)
+        assertEquals("Choose a city in Dock settings", DockCore.tile(Tile.WEATHER, DockCore.Snapshot(), words).detail)
+        assertEquals("Waiting for Dolgoprudny", DockCore.tile(Tile.WEATHER, DockCore.Snapshot(weatherPlace = "Dolgoprudny"), words).detail)
+        // No rain chance and some precipitation still shows millimetres.
+        assertEquals("9 km/h · 0.4 mm", DockCore.tile(Tile.WEATHER, s.copy(weather = w.copy(rainChance = -1)), weatherWords(rain = "")).extra)
+        assertEquals("Weather", Tile.WEATHER.title)
+        assertEquals(listOf(Tile.WEATHER), DockCore.parseTiles("weather"))
+    }
+
+    @Test fun weatherParsingRejectsNonForecasts() {
+        assertNull(DockCore.weather(JSONObject("{}")))
+        assertNull(DockCore.weather(JSONObject("""{"current":{"weather_code":1}}""")))
+        val bare = DockCore.weather(JSONObject("""{"current":{"temperature_2m":5.0,"weather_code":0}}"""))!!
+        assertEquals(5.0, bare.tempC, 0.001)
+        assertEquals(-1, bare.humidity)
+        assertEquals(-1, bare.rainChance)
+        assertTrue(bare.windKmh.isNaN())
+    }
+
+    @Test fun weatherLookup() {
+        val url = DockCore.weatherUrl(DockCore.Place("Dolgoprudny", 55.9327, 37.5146))
+        assertTrue(url, url.startsWith("https://api.open-meteo.com/v1/forecast?latitude=55.9327&longitude=37.5146"))
+        assertTrue(url, url.contains("relative_humidity_2m") && url.contains("precipitation_probability_max"))
+        assertEquals("https://geocoding-api.open-meteo.com/v1/search?count=1&name=Dolgoprudny", DockCore.geocodeUrl(" Dolgoprudny "))
+        val reply = JSONObject("""{"results":[{"name":"Dolgoprudny","latitude":55.93,"longitude":37.51,
+            "admin1":"Moscow Oblast","country":"Russia"}]}""")
+        assertEquals(DockCore.Place("Dolgoprudny, Moscow Oblast", 55.93, 37.51), DockCore.place(reply))
+        assertNull(DockCore.place(JSONObject("{}")))
+        assertNull(DockCore.place(JSONObject("""{"results":[]}""")))
+        assertNull(DockCore.place(JSONObject("""{"results":[{"name":"Nowhere"}]}""")))
+        assertEquals(DockCore.Sky.CLEAR, DockCore.sky(0))
+        assertEquals(DockCore.Sky.SNOW, DockCore.sky(73))
+        assertEquals(DockCore.Sky.THUNDERSTORM, DockCore.sky(96))
+        assertEquals(DockCore.Sky.UNKNOWN, DockCore.sky(-1))
     }
 
     @Test fun unitFormatting() {

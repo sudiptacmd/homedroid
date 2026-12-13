@@ -43,6 +43,7 @@ class DockActivity : Activity(), DockScreen.Host {
     private lateinit var screen: DockScreen
     private var unplugged: BroadcastReceiver? = null
     private var backCallback: Any? = null
+    private var locationResult: ((Boolean) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -170,6 +171,20 @@ class DockActivity : Activity(), DockScreen.Host {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41)
         }
+    }
+
+    override fun requestLocationPermission(then: (Boolean) -> Unit) {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) return then(true)
+        locationResult = then
+        requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 42)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 42) return
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        locationResult?.invoke(granted)
+        locationResult = null
     }
 }
 

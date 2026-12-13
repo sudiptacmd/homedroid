@@ -1,8 +1,10 @@
 package dev.homedroid
 
+import android.Manifest
 import android.animation.ValueAnimator
 import android.app.AlarmManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -22,6 +24,7 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -45,6 +48,8 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         /** Runs [then] once the phone is unlocked (immediately if it isn't locked). */
         fun requestUnlock(then: () -> Unit) = then()
         fun requestNotificationPermission() {}
+        /** Asks for location (for the weather tile); [then] gets true when it is granted. */
+        fun requestLocationPermission(then: (Boolean) -> Unit) = then(false)
     }
 
     val prefs = DockPrefs(ctx)
@@ -113,7 +118,10 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         tick.run()
         sampler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "dock-sampler").apply { isDaemon = true } }.also {
             it.scheduleWithFixedDelay({
-                val s = runCatching { DockData.sample(ctx, prefs.use24h) }.getOrNull() ?: return@scheduleWithFixedDelay
+                // Only the weather tile needs the network, and only while it is on screen.
+                val place = prefs.place().takeIf { DockCore.Tile.WEATHER in prefs.tiles }
+                val s = runCatching { DockData.sample(ctx, prefs.use24h, place, prefs.weatherFollow) }.getOrNull()
+                    ?: return@scheduleWithFixedDelay
                 snapshot = s
                 ui.post { if (running) showData(s) }
             }, 0, SAMPLE_SECONDS, TimeUnit.SECONDS)
@@ -287,7 +295,37 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
             if (s.cpuPercent >= 0) "CPU ${s.cpuPercent.toInt()}%" else null,
         ).joinToString(" · ")
         clock.invalidate()
-        for (t in tiles) tileViews[t]?.set(DockCore.tile(t, s))
+        val words = weatherWords(s)
+        for (t in tiles) tileViews[t]?.set(DockCore.tile(t, s, words))
+    }
+
+    /** The weather tile's words for [s], from the string catalogue. */
+    private fun weatherWords(s: DockCore.Snapshot): DockCore.WeatherWords {
+        val res = ctx.resources
+        val locale = res.configuration.locales[0]
+        return DockCore.WeatherWords(
+            label = res.getString(R.string.dock_weather_section).uppercase(locale),
+            chooseCity = res.getString(R.string.dock_weather_choose_city),
+            waitingFor = res.getString(R.string.dock_weather_waiting, s.weatherPlace),
+            condition = s.weather?.let { res.getString(conditionRes(it.code)) }.orEmpty(),
+            rain = s.weather?.takeIf { it.rainChance >= 0 }
+                ?.let { res.getString(R.string.dock_weather_rain, it.rainChance) }.orEmpty(),
+        )
+    }
+
+    private fun conditionRes(code: Int): Int = when (DockCore.sky(code)) {
+        DockCore.Sky.CLEAR -> R.string.dock_weather_condition_clear
+        DockCore.Sky.MOSTLY_CLEAR -> R.string.dock_weather_condition_mostly_clear
+        DockCore.Sky.PARTLY_CLOUDY -> R.string.dock_weather_condition_partly_cloudy
+        DockCore.Sky.OVERCAST -> R.string.dock_weather_condition_overcast
+        DockCore.Sky.FOG -> R.string.dock_weather_condition_fog
+        DockCore.Sky.DRIZZLE -> R.string.dock_weather_condition_drizzle
+        DockCore.Sky.RAIN -> R.string.dock_weather_condition_rain
+        DockCore.Sky.SNOW -> R.string.dock_weather_condition_snow
+        DockCore.Sky.SHOWERS -> R.string.dock_weather_condition_showers
+        DockCore.Sky.SNOW_SHOWERS -> R.string.dock_weather_condition_snow_showers
+        DockCore.Sky.THUNDERSTORM -> R.string.dock_weather_condition_thunderstorm
+        DockCore.Sky.UNKNOWN -> R.string.dock_weather_condition_unknown
     }
 
     // ---- Controls --------------------------------------------------------------------------
@@ -468,18 +506,18 @@ class TileView(ctx: Context, private val colors: DockColors) : View(ctx) {
     private val detail = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = DockFaces.sans(400) }
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val rect = RectF()
-    private var shownValue = ""; private var shownDetail = ""; private var shownLabel = ""
-    private var pad = 0f; private var yLabel = 0f; private var yValue = 0f; private var yDetail = 0f; private var yBar = 0f
-    private var radius = 0f; private var dotR = 0f; private var showDetail = true
+    private var shownValue = ""; private var shownDetail = ""; private var shownExtra = ""; private var shownLabel = ""
+    private var pad = 0f; private var yLabel = 0f; private var yValue = 0f; private var yDetail = 0f; private var yExtra = 0f; private var yBar = 0f
+    private var radius = 0f; private var dotR = 0f; private var showDetail = true; private var showExtra = false
     private var valueSize = 0f
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES }
 
     fun set(t: DockCore.TileText) {
         if (t == data) return
-        val resize = t.value.length != data.value.length || t.detail != data.detail
+        val resize = t.value.length != data.value.length || t.detail != data.detail || t.extra.isNotEmpty() != data.extra.isNotEmpty()
         data = t
-        contentDescription = "${t.label.lowercase()}: ${t.value}, ${t.detail}"
+        contentDescription = "${t.label.lowercase()}: ${t.value}, ${t.detail}" + if (t.extra.isNotEmpty()) ", ${t.extra}" else ""
         if (resize) fitText() else shownValue = fitValue(t.value)
         invalidate()
     }
@@ -495,8 +533,8 @@ class TileView(ctx: Context, private val colors: DockColors) : View(ctx) {
         yLabel = pad + label.textSize * 0.8f
         yValue = yLabel + valueSize * 1.12f
         yDetail = yValue + detail.textSize * 1.45f
+        yExtra = yDetail + detail.textSize * 1.3f
         yBar = h - pad * 0.7f
-        showDetail = yDetail + detail.textSize * 0.3f < yBar - 2 * density
         dotR = 3.5f * density
         bar.strokeWidth = 3 * density
         fitText()
@@ -515,7 +553,9 @@ class TileView(ctx: Context, private val colors: DockColors) : View(ctx) {
     }
 
     private fun fitText() {
-        shownValue = fitValue(data.value); shownDetail = ellipsize(data.detail, detail)
+        shownValue = fitValue(data.value); shownDetail = ellipsize(data.detail, detail); shownExtra = ellipsize(data.extra, detail)
+        showDetail = yDetail + detail.textSize * 0.3f < yBar - 2 * density
+        showExtra = data.extra.isNotEmpty() && showDetail && yExtra + detail.textSize * 0.3f < yBar - 2 * density
         // Leave room for the status dot at the top right.
         shownLabel = if (width <= 0) data.label else TextUtils.ellipsize(data.label, label, width - pad * 2 - dotR * 3, TextUtils.TruncateAt.END).toString()
     }
@@ -538,6 +578,7 @@ class TileView(ctx: Context, private val colors: DockColors) : View(ctx) {
         value.color = colors.ink
         canvas.drawText(shownValue, pad, yValue, value)
         if (showDetail) { detail.color = colors.muted; canvas.drawText(shownDetail, pad, yDetail, detail) }
+        if (showExtra) { detail.color = colors.muted; canvas.drawText(shownExtra, pad, yExtra, detail) }
         if (data.progress >= 0f) {
             val x0 = pad; val x1 = width - pad
             bar.color = colors.faded(colors.track)
@@ -591,9 +632,78 @@ object DockData {
     private var tailscaleAt = 0L
     private var tailscale: Pair<String, Int>? = null
 
+    // The weather changes slowly, so one forecast serves ten minutes of three-second samples.
+    private const val WEATHER_MS = 10 * 60_000L
+    private var weatherAt = 0L
+    private var weatherKey = ""
+    private var weatherInfo: DockCore.WeatherInfo? = null
+
+    /** A short GET for the weather and its geocoder; same limits as routines. */
+    fun get(url: String): ByteArray {
+        require(url.startsWith("https://")) { "only https" }
+        val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 8_000; readTimeout = 8_000; instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "Homedroid/0.9 (+https://github.com/sudiptacmd/homedroid)")
+        }
+        try {
+            if (conn.responseCode !in 200..299) throw java.io.IOException("HTTP ${conn.responseCode}")
+            return conn.inputStream.use { it.readBytes() }
+        } finally { conn.disconnect() }
+    }
+
+    private var hereAt = 0L
+    private var herePlace: DockCore.Place? = null
+
+    /**
+     * The phone's own position, for a weather tile that follows the user. Coarse location is
+     * enough for a city; the Geocoder name is decoration and may be missing offline.
+     */
+    fun here(ctx: Context, fresh: Boolean = false): DockCore.Place? {
+        val now = System.currentTimeMillis()
+        if (!fresh && now - hereAt < WEATHER_MS) return herePlace
+        herePlace = resolve(ctx)
+        hereAt = if (herePlace != null) now else now - WEATHER_MS + 60_000
+        return herePlace
+    }
+
+    private fun resolve(ctx: Context): DockCore.Place? {
+        if (Build.VERSION.SDK_INT >= 23 &&
+            ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
+        ) return null
+        val lm = ctx.getSystemService(android.location.LocationManager::class.java) ?: return null
+        val fix = lm.getProviders(true)
+            .mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }
+            .maxByOrNull { it.time } ?: return null
+        return DockCore.Place(
+            town(ctx, fix.latitude, fix.longitude) ?: ctx.getString(R.string.dock_weather_my_location),
+            fix.latitude, fix.longitude,
+        )
+    }
+
+    /** A town name for a fix; Geocoder needs its backend, so a missing answer is fine. */
+    private fun town(ctx: Context, lat: Double, lon: Double): String? = runCatching {
+        if (!android.location.Geocoder.isPresent()) return null
+        @Suppress("DEPRECATION")
+        val a = android.location.Geocoder(ctx, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull() ?: return null
+        val town = a.locality ?: a.subAdminArea ?: a.adminArea ?: return null
+        val region = a.adminArea?.takeIf { it.isNotBlank() && !it.equals(town, true) }
+        if (region == null) town else "$town, $region"
+    }.getOrNull()
+
+    /** The city's weather, refreshed at most every ten minutes; a failure retries in a minute. */
+    private fun weather(place: DockCore.Place): DockCore.WeatherInfo? {
+        val key = "${place.lat},${place.lon}"
+        val now = System.currentTimeMillis()
+        if (key == weatherKey && now - weatherAt < WEATHER_MS) return weatherInfo
+        weatherInfo = runCatching { DockCore.weather(JSONObject(String(get(DockCore.weatherUrl(place))))) }.getOrNull()
+        weatherKey = key
+        weatherAt = if (weatherInfo != null) now else now - WEATHER_MS + 60_000
+        return weatherInfo
+    }
+
     fun host(ctx: Context): String = (Cluster.instance?.name ?: Build.MODEL).lowercase(Locale.ROOT).replace(Regex("[^a-z0-9-]+"), "-").trim('-').ifEmpty { "homedroid" }
 
-    fun sample(ctx: Context, use24h: Boolean): DockCore.Snapshot {
+    fun sample(ctx: Context, use24h: Boolean, place: DockCore.Place? = null, follow: Boolean = false): DockCore.Snapshot {
         val dev = Device(ctx)
         val m = Metrics.sample(ctx)
         val cfg = Config(ctx)
@@ -614,6 +724,12 @@ object DockData {
             val day = when (days) { 0 -> "Today"; 1 -> "Tomorrow"; else -> DateFormat.format("EEEE", a).toString() }
             val inMin = ((alarm - now) / 60_000).coerceAtLeast(0)
             alarmDetail = if (inMin < 24 * 60) "$day · in ${DockCore.uptime(inMin * 60)}" else day
+        }
+        // Following the phone falls back to the saved city when there is no permission or fix.
+        val forecastFor = when {
+            place == null -> null
+            follow -> here(ctx) ?: place
+            else -> place
         }
         return DockCore.Snapshot(
             serverActive = ServerService.active,
@@ -639,6 +755,8 @@ object DockData {
             alarmLabel = alarmLabel, alarmDetail = alarmDetail,
             dateValue = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEd"), cal).toString(),
             dateDetail = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "MMMMyyyy"), cal).toString(),
+            weatherPlace = forecastFor?.name.orEmpty(),
+            weather = forecastFor?.let(::weather),
         )
     }
 }
