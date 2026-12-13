@@ -434,6 +434,7 @@ class Dashboard(private val ctx: Context) {
                     }
                 }
             }
+            if (installed && !cfg.isDisabled(a.id)) apps.fileNotice(a, alpine.root)?.let { o.put("notice", it) }
             o.put("services", jsonArray(a.serviceNames))
             appState(o, a)
         })

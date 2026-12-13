@@ -142,17 +142,14 @@ test('a password the user set in the Web UI is kept, with the login still requir
   fs.rmSync(root, {recursive: true});
 });
 
-test('the module card shows the login, from a line printed when qBittorrent starts', () => {
+test('the module card reads the login from the credential file, never from the log', () => {
   assert.deepEqual(app.run.slice(0, 2), ['/bin/sh', '-c']);
   const cmd = app.run[2];
   assert.match(cmd, /exec \/usr\/bin\/qbittorrent-nox --profile=\/var\/lib\/qbittorrent --confirm-legal-notice$/);
-  const {root, cred} = dirs();
-  fs.writeFileSync(cred, 'Abc123xyz');
-  const shown = spawnSync('sh', ['-c', cmd.replaceAll('/var/lib/qbittorrent', root).replace(/exec .*$/, 'true')], {encoding: 'utf8'});
-  const m = new RegExp(app.notice.pattern).exec(shown.stdout);
-  assert.equal(m?.[1], 'Abc123xyz');
-  assert.match(app.notice.text, /\$1/);
-  fs.rmSync(root, {recursive: true});
+  assert.doesNotMatch(cmd, /echo|cat /);
+  assert.equal(app.notice.pattern, undefined);
+  assert.equal(app.notice.fields.password.file, '/var/lib/qbittorrent/.homedroid-webui');
+  assert.match(app.notice.text, /\{password\}/);
 });
 
 test('the torrent helper logs in with the stored password before it lists or adds', async () => {
