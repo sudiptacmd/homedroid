@@ -916,8 +916,8 @@ label.check.slim { padding: 6px 10px; white-space: nowrap; }
   .dtable.stack, .dtable.stack tbody, .dtable.stack tr, .dtable.stack td { display: block; width: auto; }
   .dtable.stack tr { padding: 10px 14px; border-top: 1px solid var(--line); }
   .dtable.stack tbody tr:first-child { border-top: 0; }
-  .dtable.stack td { border: 0; padding: 2px 0; max-width: none !important; text-align: left; white-space: normal; overflow-wrap: anywhere; }
-  .dtable.stack td[data-label]::before { content: attr(data-label); display: inline-block; min-width: 84px; margin-right: 8px; color: var(--muted); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; }
+  .dtable.stack td { border: 0; padding: 2px 0; max-width: none !important; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+  .dtable.stack td[data-label]::before { content: attr(data-label); display: inline-block; min-width: 84px; margin-inline-end: 8px; color: var(--muted); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; }
 }
 /* Touch screens: controls at least 40 px tall, checkboxes easy to hit. */
 @media (pointer: coarse) {
