@@ -29,4 +29,8 @@ class UpdaterTest {
         assertFalse(Updater.newer("0.9.3-beta", "0.9.3-beta"))
         assertTrue(Updater.newer("0.9.10-beta", "0.9.9-beta"))
     }
+
+    @Test fun theBuildTimeUpdateRepoIsAWellFormedSlug() {
+        assertTrue(BuildConfig.UPDATE_REPO.matches(Regex("[^\\s/]+/[^\\s/]+")))
+    }
 }

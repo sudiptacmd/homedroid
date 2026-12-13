@@ -64,6 +64,9 @@ jobs:
           HOMEDROID_KEYSTORE_PASSWORD: ${{ secrets.HOMEDROID_KEYSTORE_PASSWORD }}
           HOMEDROID_KEY_ALIAS: ${{ secrets.HOMEDROID_KEY_ALIAS }}
           HOMEDROID_KEY_PASSWORD: ${{ secrets.HOMEDROID_KEY_PASSWORD }}
+          # Optional: repo the built APK's in-app updater checks for new versions
+          # (default: sudiptacmd/homedroid). Set the REPO secret to override.
+          HOMEDROID_UPDATE_REPO: ${{ secrets.REPO }}
         run: |
           test -n "$HOMEDROID_KEYSTORE_B64" || { echo "signing secrets are missing" >&2; exit 1; }
           echo "$HOMEDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"

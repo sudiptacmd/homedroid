@@ -32,6 +32,18 @@ val releaseKey: Map<String, String>? = run {
     }
 }
 
+/**
+ * The repo the in-app updater checks for new versions (Updater.kt): HOMEDROID_UPDATE_REPO
+ * (in CI, the REPO secret) or keystore.properties "updateRepo"; without either, upstream.
+ */
+val updateRepo: String = run {
+    val fromFile = rootProject.file("keystore.properties").takeIf { it.exists() }
+        ?.let { file -> Properties().apply { file.inputStream().use(::load) }.getProperty("updateRepo") }
+    fromFile?.takeIf { it.isNotBlank() }
+        ?: System.getenv("HOMEDROID_UPDATE_REPO")?.takeIf { it.isNotBlank() }
+        ?: "sudiptacmd/homedroid"
+}
+
 android {
     namespace = "dev.homedroid"
     compileSdk = 36
@@ -45,6 +57,11 @@ android {
         versionCode = 12030
         versionName = "1.2.3"
         testInstrumentationRunner = "dev.homedroid.CameraHardwareTest"
+        buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {
