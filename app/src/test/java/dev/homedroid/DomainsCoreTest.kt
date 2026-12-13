@@ -123,12 +123,23 @@ class DomainsCoreTest {
         assertEquals(saved.substringAfter("(homedroid-site)"), memory.substringAfter("(homedroid-site)"))
     }
 
+    @Test fun earlierCfConnectingIpTrustIsRemovedInPlace() {
+        val old = default.replaceFirst("{\n", "{\n\tservers {\n\t\ttrusted_proxies static 127.0.0.1/8 ::1\n\t\tclient_ip_headers Cf-Connecting-Ip X-Forwarded-For\n\t}\n")
+        assertTrue(old.contains("Cf-Connecting-Ip"))
+        val out = DomainsCore.ensureCaddyfile(old)
+        assertFalse(out.contains("Cf-Connecting-Ip"))
+        assertTrue(out.contains("\t\tclient_ip_headers X-Forwarded-For\n"))
+        assertEquals(out, DomainsCore.ensureCaddyfile(out))
+    }
+
     @Test fun caddyfileImportIsAddedOnce() {
         val once = DomainsCore.ensureCaddyfile(default)
         assertEquals(once, DomainsCore.ensureCaddyfile(once))
         assertEquals(1, Regex("""import Caddyfile\.d/\*\.caddy""").findAll(once).count())
         assertTrue(once.contains("auto_https off"))
         assertTrue(once.contains("trusted_proxies static 127.0.0.1/8 ::1"))
+        assertTrue(once.contains("client_ip_headers X-Forwarded-For"))
+        assertFalse("a client-sent Cf-Connecting-Ip must not name the visitor", once.contains("Cf-Connecting-Ip"))
         // The import sits after the global options and before the site, which uses its snippet.
         val lines = once.lines()
         val closeGlobal = lines.indexOf("}")

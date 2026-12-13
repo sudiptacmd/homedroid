@@ -1843,7 +1843,8 @@ let connectionSettings = {};
 const sshPort = () => connectionSettings.sshPort || 8022;
 const apiBase = () => node ? `/api/nodes/${encodeURIComponent(node)}/` : '/api/';
 /** Where the managed phone's own apps are reached from this browser. */
-function hostFor() { return (node && cluster?.members.find(m => m.id === node)?.address) || location.hostname; }
+// The in-app panel is opened as localhost so its cookies stay out of modules, which are linked on 127.0.0.1.
+function hostFor() { return (node && cluster?.members.find(m => m.id === node)?.address) || (location.hostname === 'localhost' ? '127.0.0.1' : location.hostname); }
 const appUrl = port => { const h = hostFor(); return `${location.protocol === 'https:' && !node ? 'https' : 'http'}://${h.includes(':') ? `[${h}]` : h}:${port}`; };
 function ago(sec) {
   if (sec < 3600) return Math.max(1, Math.floor(sec / 60)) + ' min';
