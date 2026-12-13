@@ -125,7 +125,14 @@ class LlamaRuntime(context: Context) {
      * aborts on old drivers. This folder links only the CPU backends; the shared libraries
      * still come from [dir] through LD_LIBRARY_PATH. Rebuilt each time, it's a few symlinks.
      */
-    fun cpuDir(): File = File(dir, LlamaBackendsCore.CPU_DIR).also { LlamaBackendsCore.syncCpuDir(dir, it) }
+    /**
+     * Falls back to [dir] when the runtime has no separate CPU backend files (a build with the CPU
+     * backend linked in), so a CPU run never starts in a folder with no backend at all.
+     */
+    fun cpuDir(): File {
+        if (LlamaBackendsCore.cpuBackendFiles(dir.list().orEmpty().toList()).isEmpty()) return dir
+        return File(dir, LlamaBackendsCore.CPU_DIR).also { LlamaBackendsCore.syncCpuDir(dir, it) }
+    }
 
     /** Runs a runtime program to completion; returns its exit code and output. */
     fun run(program: String, args: List<String>, timeoutSeconds: Long = 600, cpuOnly: Boolean = false): Pair<Int, String> {
