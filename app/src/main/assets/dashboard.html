@@ -910,6 +910,21 @@ label.check.slim { padding: 6px 10px; white-space: nowrap; }
 .dtable .r { text-align: right; font-variant-numeric: tabular-nums; }
 .dtable .nowrap, .nowrap { white-space: nowrap; }
 .gridwrap { overflow: auto; max-height: 70vh; border-radius: inherit; }
+/* Phones: a wide log table becomes one block per row, each value under its column name (see stackTable). */
+@media (max-width: 600px) {
+  .dtable.stack thead { display: none; }
+  .dtable.stack, .dtable.stack tbody, .dtable.stack tr, .dtable.stack td { display: block; width: auto; }
+  .dtable.stack tr { padding: 10px 14px; border-top: 1px solid var(--line); }
+  .dtable.stack tbody tr:first-child { border-top: 0; }
+  .dtable.stack td { border: 0; padding: 2px 0; max-width: none !important; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .dtable.stack td[data-label]::before { content: attr(data-label); display: inline-block; min-width: 84px; margin-right: 8px; color: var(--muted); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; }
+}
+/* Touch screens: controls at least 40 px tall, checkboxes easy to hit. */
+@media (pointer: coarse) {
+  .fchips button, .seg button { min-height: 40px; }
+  select { min-height: 40px; }
+  input[type="checkbox"]:not([role="switch"]) { width: 20px; height: 20px; }
+}
 .reqcell { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge.s2 { background: var(--ok-soft); color: var(--ok); } .badge.s3 { background: var(--accent-soft); color: var(--accent); }
 .badge.s4 { background: var(--warn-soft); color: var(--warn); } .badge.s5, .badge.s1 { background: var(--bad-soft); color: var(--bad); }
@@ -1854,6 +1869,13 @@ function ago(sec) {
 function setHTML(el, html) {
   if (el._html === html) return false;
   el._html = html; el.innerHTML = html; return true;
+}
+/** Labels each cell with its column name so a .dtable.stack reads as one block per row on phones. */
+function stackTable(root) {
+  for (const t of root.querySelectorAll('table.dtable.stack')) {
+    const names = [...t.tHead.rows[0].cells].map(c => c.textContent.trim());
+    for (const row of t.tBodies[0].rows) [...row.cells].forEach((c, i) => { if (names[i]) c.dataset.label = names[i]; });
+  }
 }
 function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
 function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -7264,11 +7286,12 @@ async function renderRequestLogs() {
   const entries = r.entries, groups = {};
   entries.forEach(e => { const c = statusClass(e.status); groups[c] = (groups[c] || 0) + 1; });
   $('#rlSummary').textContent = entries.length ? `${entries.length} newest requests · ${['2xx', '3xx', '4xx', '5xx'].filter(c => groups[c]).map(c => `${groups[c]} ${c}`).join(' · ')}` : '';
-  setHTML($('#rlTable'), entries.length ? `<div class="gridwrap"><table class="dtable"><thead><tr><th>Time</th><th>Host</th><th>Request</th><th>Status</th><th class="r">Time taken</th><th class="r">Size</th><th>From</th></tr></thead><tbody>${entries.map(e => `<tr>
+  const rlChanged = setHTML($('#rlTable'), entries.length ? `<div class="gridwrap"><table class="dtable stack"><thead><tr><th>Time</th><th>Host</th><th>Request</th><th>Status</th><th class="r">Time taken</th><th class="r">Size</th><th>From</th></tr></thead><tbody>${entries.map(e => `<tr>
     <td class="nowrap" title="${esc(dateFmt.format(e.time))}">${esc(clock(e.time))}</td><td class="ellipsis" style="max-width:180px" title="${esc(e.host)}">${esc(e.host)}</td>
     <td class="mono reqcell" title="${esc(e.method + ' ' + e.uri)}"><b>${esc(e.method)}</b> ${esc(clip(e.uri, 70))}</td>
     <td><span class="badge s${statusClass(e.status)[0]}">${e.status}</span></td><td class="r nowrap">${fmtMs(e.duration)}</td><td class="r nowrap">${e.size ? bytes(e.size) : '—'}</td><td class="mono muted">${esc(e.remote)}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="empty">${icon('logs')}<div>No requests logged${rl.host || rl.status ? ' for this filter' : ' yet'}.<br><span class="hint">Requests to your domains and to the web port appear here once Web hosting has served them.</span></div></div>`);
+  if (rlChanged) stackTable($('#rlTable'));
   POLL['request-logs'] = rl.auto ? 4000 : 0;
 }
 CHG.rlHost = t => { rl.host = t.value; refresh(); };
@@ -7438,11 +7461,12 @@ function drawMcpTools() {
     <span class="badge plain ${x.write ? 'starting' : 'running'}" title="${x.write ? 'Changes something: needs Allow changes (or your approval in the dashboard)' : 'Only reads'}">${x.write ? 'Can change' : 'Read-only'}</span></div>`).join('')}</div>`);
 }
 function drawMcpAudit() {
-  setHTML($('#mcpAudit'), mcpx.audit.length ? `<div class="gridwrap"><table class="dtable"><thead><tr><th>Time</th><th>Client</th><th>Via</th><th>Tool</th><th>Arguments</th><th>Result</th></tr></thead><tbody>${mcpx.audit.map(a => `<tr>
+  const changed = setHTML($('#mcpAudit'), mcpx.audit.length ? `<div class="gridwrap"><table class="dtable stack"><thead><tr><th>Time</th><th>Client</th><th>Via</th><th>Tool</th><th>Arguments</th><th>Result</th></tr></thead><tbody>${mcpx.audit.map(a => `<tr>
     <td class="nowrap" title="${esc(dateFmt.format(a.time))}">${esc(clock(a.time))}</td><td class="mono muted">${esc(a.client)}</td><td>${esc(a.via)}</td><td class="mono">${esc(a.tool)}</td>
     <td class="mono muted reqcell" title="${esc(typeof a.args === 'string' ? a.args : JSON.stringify(a.args))}">${esc(clip(typeof a.args === 'string' ? a.args : JSON.stringify(a.args || {}), 60))}</td>
     <td>${a.ok ? '<span class="badge running">OK</span>' : `<span class="badge failed" title="${esc(a.error || '')}">${esc(clip(a.error || 'Failed', 40))}</span>`}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="empty">${icon('logs')}<div>No tool calls yet.</div></div>`);
+  if (changed) stackTable($('#mcpAudit'));
 }
 // The agent
 const modelOptions = () => { const groups = {}; mcpx.models.forEach(m => (groups[m.local ? 'On this phone' : 'Cloud · ' + m.label] ||= []).push(m)); return Object.entries(groups).map(([g, ms]) => `<optgroup label="${esc(g)}">${ms.map(m => `<option value="${esc(m.id)}" ${m.id === mcpx.model ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</optgroup>`).join(''); };
