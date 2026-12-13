@@ -565,7 +565,13 @@ class MobileUi(val activity: Activity) {
     fun iconButton(icon: Icon, description: String, tonal: Boolean = false, color: Int? = null, action: () -> Unit): FrameLayout =
         FrameLayout(activity).apply {
             val fg = color ?: if (tonal) p.onSecondaryContainer else p.onSurfaceVariant
-            val circle = InsetDrawable(oval(if (tonal) p.secondaryContainer else Color.TRANSPARENT), dp(4))
+            // A visible ring when a D-pad, keyboard or remote moves focus here.
+            val rest = oval(if (tonal) p.secondaryContainer else Color.TRANSPARENT)
+            val focusRing = oval(p.alpha(p.primary, 0.12f)).apply { setStroke(dp(2), p.primary) }
+            val circle = InsetDrawable(StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), focusRing)
+                addState(intArrayOf(), rest)
+            }, dp(4))
             background = RippleDrawable(ColorStateList.valueOf(p.alpha(fg, 0.12f)), circle, InsetDrawable(oval(Color.WHITE), dp(4)))
             addView(IconView(activity, icon, fg), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
             layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
@@ -875,6 +881,12 @@ class MobileUi(val activity: Activity) {
                 (eye.getChildAt(0) as IconView).alpha = if (shown) 1f else 0.7f
             }
             frame.addView(eye, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(4) })
+            // The eye overlaps the field, so geometric focus search cannot reach it: wire it by id so a
+            // D-pad (Right at the end of the text, or Left in RTL) lands on it. The keyboard's Next key
+            // keeps moving to the next field (the eye is not focusable in touch mode).
+            eye.id = View.generateViewId()
+            if (rtl) edit.nextFocusLeftId = eye.id else edit.nextFocusRightId = eye.id
+            if (rtl) eye.nextFocusRightId = edit.id else eye.nextFocusLeftId = edit.id
             box.addView(frame, lp())
         } else box.addView(edit, lp())
         val support = text(supporting.orEmpty(), TypeStyle.BodySmall, p.onSurfaceVariant).apply { visibility = if (supporting == null) View.GONE else View.VISIBLE }
