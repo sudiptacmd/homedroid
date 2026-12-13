@@ -1,0 +1,46 @@
+name: Go security
+
+# govulncheck over the bundled Go daemons (sshd, Caddy, cloudflared, tailscaled) using the exact
+# Android build tags. Runs before a release is tagged so new advisories surface early.
+on:
+  push:
+    branches: [main]
+    paths: ["native/**", ".github/workflows/go-security.yml"]
+  pull_request:
+    paths: ["native/**", ".github/workflows/go-security.yml"]
+  schedule:
+    - cron: "17 5 * * 1" # weekly, Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      # security-check.sh builds with cgo, so it needs the NDK's clang.
+      - name: Install NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;30.0.16248370" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
+
+      - name: Fetch and patch the Go daemon sources
+        run: native/prepare-go-sources.sh
+
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+          bash native/security-check.sh
