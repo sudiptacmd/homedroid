@@ -33,6 +33,7 @@ class Dashboard(private val ctx: Context) {
     private val ai = Ai(ctx)
     private val solver = Solver(ctx, cfg)
     private val wol = WakeOnLan(ctx, cfg)
+    private val ir = IrBlaster(ctx, cfg)
     private val batteryGuard = BatteryGuard(ctx, cfg)
     private val mail = Mail(cfg, apps, alpine)
     private val repeater = WifiRepeater.get(ctx)
@@ -229,6 +230,7 @@ class Dashboard(private val ctx: Context) {
             seg.firstOrNull() == "ai" && seg.getOrNull(1) in setOf("routines", "briefs", "speak") -> routines.handle(r, seg.drop(1))
             seg.firstOrNull() == "ai" -> ai.handle(r, seg.drop(1))
             seg.firstOrNull() == "wol" -> wol.handle(r, seg.drop(1))
+            seg.firstOrNull() == "ir" -> ir.handle(r, seg.drop(1))
             seg.firstOrNull() == "battery-guard" -> batteryGuard.handle(r, seg.drop(1))
             seg.firstOrNull() == "mail" -> mail.handle(r, seg.drop(1))
             seg.firstOrNull() == "repeater" -> repeater.handle(r, seg.drop(1))
@@ -450,6 +452,11 @@ class Dashboard(private val ctx: Context) {
             .put("description", "Wake computers at home from anywhere: the phone sends the magic packet on your network.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.wolEnabled)
             .put("state", if (cfg.wolEnabled) "ready" else "stopped"))
+        val irAvailable = ir.available
+        core.put(JSONObject().put("id", "ir").put("name", "IR blaster")
+            .put("description", "Send infrared codes from this phone's own emitter, for example from Home Assistant automations. Only on phones with an IR emitter.")
+            .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.irEnabled && irAvailable).put("available", irAvailable)
+            .put("state", if (!irAvailable) "no IR emitter" else if (cfg.irEnabled) "ready" else "stopped"))
         core.put(JSONObject().put("id", "battery").put("name", "Battery guard")
             .put("description", "For a phone that stays plugged in: switches a smart plug so the battery stays between two levels instead of sitting at 100%.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.batteryGuardEnabled)
@@ -742,6 +749,10 @@ class Dashboard(private val ctx: Context) {
             }
             return Response.ok()
         }
+        if (id == "ir") {
+            if (action !in setOf("enable", "disable")) return Response.error(400, "The IR blaster can only be turned on or off")
+            return ir.setEnabled(action == "enable")?.let { Response.error(409, it) } ?: Response.ok()
+        }
         if (id == "battery") {
             if (action !in setOf("enable", "disable")) return Response.error(400, "Battery guard can only be turned on or off")
             batteryGuard.setEnabled(action == "enable")
@@ -991,7 +1002,7 @@ class Dashboard(private val ctx: Context) {
         return null
     }
 
-    private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled)
+    private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled).put("irEnabled", cfg.irEnabled && ir.available)
         .put("dashboardPort", cfg.dashboardPort).put("sshPort", cfg.sshPort).put("webPort", cfg.webPort)
         .put("appsDns", cfg.appsDns).put("memoryOnlyLogs", cfg.memoryOnlyLogs)
 
