@@ -103,7 +103,8 @@ release.
 
 ## Download
 
-Homedroid is **1.2.0**. Android 8.0+ is required. Use ARM64 for most modern phones;
+Homedroid is **1.2.0**. Android 8.0+ is required. On Android 7 or older, installing the APK fails with
+"There was a problem parsing the package" because the phone is too old; it is not a damaged download. Use ARM64 for most modern phones;
 Immich, Home Assistant and local llama.cpp need 64-bit; local llama.cpp also needs Android 10+. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
@@ -663,7 +664,8 @@ every dashboard. General app failover is not automatic.
 
 ## Requirements and limitations
 
-- Android 8.0+; a 64-bit phone is recommended. Allow space for apps as well as media:
+- Android 8.0+; a 64-bit phone is recommended. Android 7.1 and older cannot install the APK and show
+  "There was a problem parsing the package". Allow space for apps as well as media:
   Jellyfin roughly 420 MB (2 GB free recommended), Immich roughly 1.6 GB and Home Assistant
   roughly 900 MB. Sizes vary as upstream packages change.
 - Linux apps use proot. System-call-heavy work, such as package installation and databases,
