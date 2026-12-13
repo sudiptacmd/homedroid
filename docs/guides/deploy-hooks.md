@@ -122,6 +122,30 @@ In the repository: Settings → Webhooks → Add webhook.
 
 The ping GitHub sends on saving answers `{"ok":true,"pong":true}`.
 
+## Git access, secrets and persistent data
+
+**Private repositories.** The repository URL stays clean (credentials in the URL are refused);
+a Git deployment instead stores an access kind next to it: `none` (public repository),
+`token`, `password` (username and password) or `ssh` (private key; its public half must be
+registered on the Git host). Use the editor's **Check access** button — it answers with the
+reachable HEAD commit or the failure — before saving. Deploy settings can be moved between
+phones with **Export settings** / **Import settings** (JSON, `kind:
+"homedroid-deploy-settings"`); the export carries the access kind and username but never the
+secret or the key.
+
+**Secrets storage.** Each deployment picks where its environment values live:
+
+- `storage` (default): encrypted into Homedroid's JSON on the phone.
+- `dotenv`: `/srv/.homedroid/<id>.env` inside Alpine, shell-quoted and rewritten on every
+  deploy; the build and start commands `set -a; . …; set +a` it, so values set there win.
+  Switching the kind in one save migrates the values automatically.
+
+**Persistent data.** `/srv/<id>/data` inside Alpine is bound to
+`files/deploys/<id>/data` on the phone's storage: whatever the application writes there
+survives rebuilds and redeploys. A failed build keeps the previous version running, so its
+data stays untouched too. Keep databases and upload folders under that path rather than
+directly in `/srv/<id>`, which the next build replaces.
+
 ## Pipelines
 
 A `.homedroid/pipeline.json` in the project (or `pipeline` in the deployment's settings, which

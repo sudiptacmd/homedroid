@@ -103,11 +103,13 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
             val log = StringBuilder()
             val t0 = System.currentTimeMillis()
             val rc = try {
+                // The step runs with the same persistent data bind the runtime spec uses.
                 alpine.run("cd \"/srv/${d.id}\"\nexec /bin/sh -c \"\$HOMEDROID_STEP\"", { line ->
                     Jobs.line(line)
                     log.append(line).append('\n')
                     if (log.length > PipelineRuns.MAX_STEP_LOG * 2) log.delete(0, log.length - PipelineRuns.MAX_STEP_LOG)
-                }, deploys.runEnv(d) + ("HOMEDROID_STEP" to step.run))
+                }, deploys.runEnv(d) + ("HOMEDROID_STEP" to step.run),
+                    binds = listOf(File(deploys.dataDir(d.id), "data").path to "/srv/${d.id}/data"))
             } catch (e: Exception) {
                 log.append(e.message ?: e.toString()).append('\n')
                 -1
@@ -282,11 +284,39 @@ class DeployApi(private val ctx: Context, private val paths: Paths) {
                 }
             }
             r.method == "POST" && action == "settings" && rest.isEmpty() -> {
+                // Kind switches move secrets between the stored JSON and the dotenv file:
+                // "storage" -> "dotenv" writes the file and empties the stored values, the
+                // other way reads the file into the JSON and deletes it. "***" sent back
+                // keeps what's already where the secrets are going, so the previous full
+                // values are captured before update() merges the masked form.
+                val before = deploys.get(id) ?: return Response.error(404, "no deployment $id")
+                val submitted = r.json().optJSONObject("env")?.let { e ->
+                    e.keys().asSequence().associateWith { e.getString(it) }
+                }.orEmpty()
                 val next = try { deploys.update(id, r.json()) } catch (e: IllegalArgumentException) {
                     return Response.error(400, e.message ?: "invalid settings")
                 }
+                try {
+                    when {
+                        next.secretKind == "dotenv" && before.secretKind != "dotenv" -> {
+                            val merged = deploys.writeDotenv(next, alpine, before.env.filterValues { it.isNotEmpty() } + submitted.filterValues { it != "***" && it.isNotEmpty() })
+                            deploys.storeEnvKeysOnly(id, merged.keys)
+                        }
+                        next.secretKind == "storage" && before.secretKind == "dotenv" -> {
+                            deploys.readDotenv(next, alpine)?.let { values ->
+                                if (values.isNotEmpty()) deploys.update(id, JSONObject().put("env", values))
+                            }
+                        }
+                        next.secretKind == "dotenv" -> {
+                            val merged = deploys.writeDotenv(next, alpine, submitted)
+                            deploys.storeEnvKeysOnly(id, merged.keys)
+                        }
+                    }
+                } catch (e: IllegalArgumentException) {
+                    return Response.error(400, e.message ?: "invalid secrets")
+                }
                 background { ops.refreshBalancer() }
-                Response.json(next.toJson(null))
+                Response.json(deploys.get(id)?.toJson(null) ?: next.toJson(null))
             }
             r.method == "POST" && action == "pipeline" && rest.isEmpty() -> {
                 val steps = try { deploys.pipeline(d, alpine) } catch (e: IllegalArgumentException) {
@@ -296,6 +326,22 @@ class DeployApi(private val ctx: Context, private val paths: Paths) {
                 val run = deploys.runs(id).create("manual", steps)
                 ServerService.submitJob { ops.manualPipeline(id, run) } ?: return Response.error(503, "The server isn't running")
                 Response.json(JSONObject().put("ok", true).put("run", run.getString("id")))
+            }
+            r.method == "GET" && action == "export" && rest.isEmpty() ->
+                Response.json(GitAuthCore.exportJson(d))
+            r.method == "POST" && action == "check" && rest.isEmpty() -> {
+                // The settings form's "Check access": verified with the stored credentials,
+                // so masked secrets never travel to the browser and back.
+                if (d.source != "git") return Response.error(409, "${d.name} deploys from an upload")
+                if (!alpine.installed) return Response.error(409, "Install the Alpine system first")
+                val head = StringBuilder()
+                val rc = try {
+                    alpine.run(deploys.remoteHeadScript(), { line -> if (head.isEmpty()) head.append(line.trim()) }, deploys.buildEnv(d))
+                } catch (e: Exception) {
+                    return Response.error(400, e.message ?: "the check couldn't run")
+                }
+                if (rc == 0 && head.length == 40) Response.json(JSONObject().put("ok", true).put("head", head.toString()))
+                else Response.error(400, "Git couldn't reach the repository with the stored credentials")
             }
             r.method == "GET" && action == "runs" && rest.isEmpty() ->
                 Response.json(JSONObject().put("runs", jsonArray(deploys.runs(id).list())))
@@ -367,6 +413,6 @@ class DeployApi(private val ctx: Context, private val paths: Paths) {
     private fun background(block: () -> Unit) = Thread({ runCatching(block) }, "deploy-balancer").apply { isDaemon = true; start() }
 
     companion object {
-        val ACTIONS = setOf("redeploy", "upload", "token", "settings", "pipeline", "runs", "replica")
+        val ACTIONS = setOf("redeploy", "upload", "token", "settings", "pipeline", "runs", "replica", "export", "check")
     }
 }

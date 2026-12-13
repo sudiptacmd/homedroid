@@ -4176,6 +4176,31 @@ const depPipelineEditor = steps => `<div><div class="row"><b class="grow">Pipeli
   <div id="depSteps" class="rows">${(steps || []).map(stepRow).join('')}</div></div>`;
 const readSteps = box => stepsClean($$('[data-row]', box).map(r => ({name: $('[data-name]', r).value, run: $('[data-run]', r).value})));
 const readBalance = f => balanceBody({on: f.elements.balOn.checked, port: f.elements.balPort.value, policy: f.elements.balPolicy.value, healthUri: f.elements.balHealth.value, interval: f.elements.balInterval.value});
+const deploysCopy = {
+  en: {access: 'Git access', kindNone: 'Public repository (no login)', kindToken: 'Access token', kindPassword: 'Username and password', kindSsh: 'SSH key', user: 'Username', token: 'Access token', password: 'Password', key: 'Private key', keyHint: 'Paste the private key; its public half must be added to the Git host.', secretSaved: 'Saved — leave empty to keep it', repoHint: 'Private repository? Pick the Git access kind below; the URL stays clean.', check: 'Check access', checking: 'Checking…', checkOk: 'Repository reachable', checkOkHead: 'Repository reachable, HEAD %1', export: 'Export settings', import: 'Import settings', imported: 'Settings imported — review and save', importFail: 'Not a deployment settings file', secrets: 'Secrets storage', secretStorage: 'Stored in Homedroid (JSON)', secretDotenv: 'Dotenv file beside the project', secretsHint: 'Values are written to /srv/.homedroid/<id>.env and survive rebuilds; the data folder /srv/<id>/data keeps whatever the app writes across deploys.'},
+  'pt-BR': {access: 'Acesso ao Git', kindNone: 'Repositório público (sem login)', kindToken: 'Token de acesso', kindPassword: 'Usuário e senha', kindSsh: 'Chave SSH', user: 'Usuário', token: 'Token de acesso', password: 'Senha', key: 'Chave privada', keyHint: 'Cole a chave privada; a metade pública precisa estar cadastrada no host do Git.', secretSaved: 'Salvo — deixe vazio para manter', repoHint: 'Repositório privado? Escolha o tipo de acesso ao Git abaixo; a URL fica limpa.', check: 'Verificar acesso', checking: 'Verificando…', checkOk: 'Repositório acessível', checkOkHead: 'Repositório acessível, HEAD %1', export: 'Exportar configurações', import: 'Importar configurações', imported: 'Configurações importadas — revise e salve', importFail: 'Não é um arquivo de configurações de deploy', secrets: 'Armazenamento dos segredos', secretStorage: 'Guardados no Homedroid (JSON)', secretDotenv: 'Arquivo dotenv ao lado do projeto', secretsHint: 'Os valores são gravados em /srv/.homedroid/<id>.env e sobrevivem às reconstruções; a pasta de dados /srv/<id>/data mantém o que o aplicativo grava entre deploys.'},
+  ar: {access: 'الوصول إلى Git', kindNone: 'مستودع عام (بدون تسجيل دخول)', kindToken: 'رمز وصول', kindPassword: 'اسم مستخدم وكلمة مرور', kindSsh: 'مفتاح SSH', user: 'اسم المستخدم', token: 'رمز الوصول', password: 'كلمة المرور', key: 'المفتاح الخاص', keyHint: 'الصق المفتاح الخاص؛ يجب إضافة النصف العام إلى مضيف Git.', secretSaved: 'محفوظ — اتركه فارغًا للاحتفاظ به', repoHint: 'مستودع خاص؟ اختر نوع الوصول إلى Git أدناه؛ يبقى عنوان URL نظيفًا.', check: 'تحقق من الوصول', checking: 'جارٍ التحقق…', checkOk: 'المستودع متاح', checkOkHead: 'المستودع متاح، HEAD %1', export: 'تصدير الإعدادات', import: 'استيراد الإعدادات', imported: 'تم استيراد الإعدادات — راجعها واحفظ', importFail: 'ليس ملف إعدادات نشر', secrets: 'مكان حفظ الأسرار', secretStorage: 'محفوظة في Homedroid (JSON)', secretDotenv: 'ملف dotenv بجانب المشروع', secretsHint: 'تُكتب القيم إلى /srv/.homedroid/<id>.env وتبقى صالحة عبر إعادة البناء؛ ومجلد البيانات /srv/<id>/data يحفظ ما يكتبه التطبيق عبر النشرات.'},
+};
+const deploysText = () => deploysCopy[moduleConnectionLocale()] || deploysCopy.en;
+function depAuthEditor(kind, has) {
+  const c = deploysText(), hid = v => v ? '' : 'hidden';
+  return `<div class="stack" data-authbox><div class="fgrid"><label class="field">${esc(c.access)}<select name="authKind" data-change="depAuthKind">${[['none', c.kindNone], ['token', c.kindToken], ['password', c.kindPassword], ['ssh', c.kindSsh]].map(([v, n]) => `<option value="${v}" ${v === kind ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>
+    <div data-auth="token" class="${hid(kind === 'token')} stack"><label class="field">${esc(c.token)}<input name="authToken" class="mono" autocomplete="off" spellcheck="false" placeholder="${has?.hasSecret ? esc(c.secretSaved) : 'ghp_…'}"></label></div>
+    <div data-auth="password" class="${hid(kind === 'password')} stack"><label class="field">${esc(c.user)}<input name="authUser" autocomplete="off" spellcheck="false" value="${esc(has?.user || '')}"></label>
+      <label class="field">${esc(c.password)}<input name="authPassword" type="password" autocomplete="new-password" placeholder="${has?.hasSecret ? esc(c.secretSaved) : ''}"></label></div>
+    <div data-auth="ssh" class="${hid(kind === 'ssh')} stack"><label class="field">${esc(c.key)}<textarea name="authKey" rows="4" class="mono" spellcheck="false" placeholder="${has?.hasKey ? esc(c.secretSaved) : '-----BEGIN OPENSSH PRIVATE KEY-----'}"></textarea><span class="hint">${esc(c.keyHint)}</span></label></div>
+    <div class="row"><button type="button" class="btn" data-act="depCheck">${esc(c.check)}</button><span id="depCheckOut" class="hint" role="status"></span></div></div>`;
+}
+const depAuthFrom = form => {
+  const f = form.elements, kind = f.authKind ? f.authKind.value : 'none';
+  return {kind, user: kind === 'password' ? f.authUser.value.trim() : '', secret: kind === 'token' ? f.authToken.value : kind === 'password' ? f.authPassword.value : '', key: kind === 'ssh' ? f.authKey.value.trim() : ''};
+};
+/** Where the env values live: the stored JSON, or a dotenv file the build and start commands source. */
+function depSecretsFields(kind) {
+  const c = deploysText();
+  return `<label class="field">${esc(c.secrets)}<select name="secretKind"><option value="storage" ${kind === 'dotenv' ? '' : 'selected'}>${esc(c.secretStorage)}</option><option value="dotenv" ${kind === 'dotenv' ? 'selected' : ''}>${esc(c.secretDotenv)}</option></select><span class="hint">${esc(c.secretsHint)}</span></label>`;
+}
+
 function depSettings(d) {
   if (d.replica) return notice('info', 'This is a copy that another phone in the cluster rolled out here, so its settings can only be changed on that phone.');
   const git = d.source === 'git';
@@ -4188,9 +4213,11 @@ function depSettings(d) {
     <div><b>Environment variables</b><div class="hint" style="margin:4px 0 8px">${Object.keys(d.env || {}).length ? `Saved: ${Object.keys(d.env).map(k => `<span class="mono">${esc(k)}</span>`).join(', ')}. The phone never shows their values.` : 'None saved.'}</div>
       <label class="check"><input type="checkbox" name="envOn" data-change="depEnv"><span>Replace the variables<br><span class="hint">Saving then replaces the whole list. Type every value you want to keep, because the old ones can’t be read back.</span></span></label>
       <div id="depEnvBox" class="hidden" style="margin-top:8px"><textarea name="env" rows="5" class="mono" spellcheck="false" placeholder="KEY=value, one per line">${esc(Object.keys(d.env || {}).map(k => k + '=').join('\n'))}</textarea></div></div>
+    ${depSecretsFields(d.secretKind || 'storage')}
     <label class="check"><input type="checkbox" name="replicated" ${d.replicated ? 'checked' : ''}><span>Replicated<br><span class="hint">After each deploy, roll it out to the other phones in your cluster, one at a time, waiting for each to answer.</span></span></label>
     ${depBalanceFields(d.balanced, !!d.balanced)}
     ${depPipelineEditor(d.pipeline)}
+    ${git ? `${depAuthEditor(d.auth?.kind || 'none', d.auth)}<div class="row"><button type="button" class="btn" data-act="depExport">${esc(deploysText().export)}</button><button type="button" class="btn" data-act="depImport">${esc(deploysText().import)}</button><input type="file" id="depImportFile" class="hidden" accept=".json,application/json" data-change="depImportFile"></div>` : ''}
     <div id="depSetErr"></div>
     <div class="row"><button class="btn primary" type="submit" id="depSave">Save settings</button><span class="hint">Changes apply the next time it deploys; a new port or balancer applies right away.</span></div></form>`;
 }
@@ -4200,7 +4227,8 @@ document.addEventListener('submit', async e => {
   const f = e.target, d = dep.cur, btn = $('#depSave'), err = $('#depSetErr');
   const body = {runtime: f.elements.runtime.value, build: f.elements.build.value.trim(), start: f.elements.start.value.trim(), replicated: f.elements.replicated.checked,
     balanced: readBalance(f), pipeline: readSteps($('#depSteps'))};
-  if (d.source === 'git') { body.branch = f.elements.branch.value.trim() || 'main'; body.autoDeploy = f.elements.autoDeploy.checked; }
+  if (d.source === 'git') { body.branch = f.elements.branch.value.trim() || 'main'; body.autoDeploy = f.elements.autoDeploy.checked; body.auth = depAuthFrom(f); }
+  if (f.elements.secretKind) body.secretKind = f.elements.secretKind.value;
   if (f.elements.envOn.checked) body.env = envToMap(f.elements.env.value);
   btn.disabled = true; err.innerHTML = '';
   try { await api(`deploys/${encodeURIComponent(d.id)}/settings`, {method: 'POST', body}); toast('Settings saved'); dep.force = true; refresh(); }
@@ -4313,21 +4341,23 @@ function newDeploy(prefill) {
     <input type="hidden" name="source" value="${x.source}">
     <div class="fgrid"><label class="field">Name<input name="name" required placeholder="my-site" value="${esc(x.name)}" autocomplete="off"></label>
       <label class="field">Port<input name="port" type="number" min="1024" max="65535" required placeholder="3000" value="${esc(x.port)}"><span class="hint">${DEP_PORT_HINT}</span></label></div>
-    <div data-src="git" class="${x.source === 'git' ? '' : 'hidden'} stack"><label class="field">Repository URL<input name="repo" placeholder="https://github.com/you/repo" value="${esc(x.repo)}" autocomplete="off" spellcheck="false"><span class="hint">Private repository? Use https://&lt;token&gt;@github.com/you/repo with a read-only token.</span></label>
-      <div class="fgrid"><label class="field">Branch<input name="branch" value="${esc(x.branch)}" placeholder="main"></label></div></div>
+    <div data-src="git" class="${x.source === 'git' ? '' : 'hidden'} stack"><label class="field">Repository URL<input name="repo" placeholder="https://github.com/you/repo" value="${esc(x.repo)}" autocomplete="off" spellcheck="false"><span class="hint">${esc(deploysText().repoHint)}</span></label>
+      <div class="fgrid"><label class="field">Branch<input name="branch" value="${esc(x.branch)}" placeholder="main"></label></div>
+      ${depAuthEditor('none')}</div>
     <div data-src="upload" class="${x.source === 'upload' ? '' : 'hidden'}">${notice('info', 'You upload the project (.zip or .tar.gz) after creating it, and again whenever you want a new version, by hand or from CI.')}</div>
     <div class="fgrid"><label class="field">Runtime<select name="runtime">${RUNTIMES.map(([v, n]) => `<option value="${v}" ${v === x.runtime ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <label class="field">Build command<input name="build" class="mono" placeholder="npm run build" value="${esc(x.build)}" spellcheck="false"></label>
       <label class="field">Start command<input name="start" class="mono" placeholder="npm start" value="${esc(x.start)}" spellcheck="false"></label></div>
     <label class="field">Environment variables<textarea name="env" rows="3" placeholder="KEY=value, one per line" class="mono" spellcheck="false">${esc(x.env)}</textarea></label>
+    ${depSecretsFields('storage')}
     <label class="check" data-src="git"><input type="checkbox" name="autoDeploy" ${x.autoDeploy ? 'checked' : ''}><span>Redeploy when the branch changes <span class="hint">(checked every 5 minutes)</span></span></label>
     <label class="check"><input type="checkbox" name="replicated" ${x.replicated ? 'checked' : ''}><span>Replicated<br><span class="hint">Roll it out to the other phones in your cluster after each deploy.</span></span></label>
     ${depBalanceFields(x.balanced, !!x.balanced)}${depPipelineEditor(x.pipeline)}`,
     submit: async form => {
       const f = form.elements, source = f.source.value;
       const body = {name: f.name.value.trim(), port: Number(f.port.value), source, runtime: f.runtime.value, build: f.build.value.trim(), start: f.start.value.trim(), env: envToMap(f.env.value),
-        replicated: f.replicated.checked, balanced: readBalance(form), pipeline: readSteps($('#depSteps', form))};
-      if (source === 'git') { if (!f.repo.value.trim()) throw new Error('Enter the repository URL'); Object.assign(body, {repo: f.repo.value.trim(), branch: f.branch.value.trim() || 'main', autoDeploy: f.autoDeploy.checked}); }
+        secretKind: f.secretKind.value || 'storage', replicated: f.replicated.checked, balanced: readBalance(form), pipeline: readSteps($('#depSteps', form))};
+      if (source === 'git') { if (!f.repo.value.trim()) throw new Error('Enter the repository URL'); Object.assign(body, {repo: f.repo.value.trim(), branch: f.branch.value.trim() || 'main', autoDeploy: f.autoDeploy.checked, auth: depAuthFrom(form)}); }
       const r = await api('deploys', {method: 'POST', body});
       dep.secrets[r.id] = {token: r.token, webhookSecret: r.webhookSecret};
       $('#modal').addEventListener('close', () => depCreated(r), {once: true});
@@ -7538,6 +7568,39 @@ registerPage('mcp', renderMcp, 0);
 // ---- End MCP ---------------------------------------------------------------------------
 
 // ---- Deployment actions ----------------------------------------------------------------
+function downloadJson(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'})), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+CHG.depAuthKind = t => $$('[data-auth]', t.closest('[data-authbox]')).forEach(x => x.classList.toggle('hidden', x.dataset.auth !== t.value));
+CHG.depImportFile = async t => {
+  try {
+    const x = JSON.parse(await t.files[0].text());
+    if (x.kind !== 'homedroid-deploy-settings') throw new Error(deploysText().importFail);
+    const d = dep.cur, merged = {...d, repo: x.repo || d.repo, branch: x.branch || d.branch, runtime: x.runtime || d.runtime, build: x.build ?? d.build, start: x.start ?? d.start,
+      autoDeploy: !!x.autoDeploy, replicated: !!x.replicated, balanced: x.balanced || null, pipeline: Array.isArray(x.pipeline) ? x.pipeline : d.pipeline,
+      auth: {kind: x.auth?.kind || 'none', user: x.auth?.user || '', hasSecret: false, hasKey: false}};
+    if ($('#depPane')) $('#depPane').innerHTML = depSettings(merged);
+    toast(deploysText().imported);
+  } catch (e) { toast(e.message, true); }
+};
+Object.assign(ACT, {
+  async depCheck(b) {
+    const form = b.closest('form'), c = deploysText(), out = $('#depCheckOut', form), settings = form.id === 'depSettings';
+    const url = settings ? `deploys/${encodeURIComponent(dep.cur.id)}/check` : 'deploys/check-git';
+    const body = settings ? {} : {repo: form.elements.repo.value.trim(), branch: form.elements.branch?.value.trim() || 'main', auth: depAuthFrom(form)};
+    b.disabled = true; const label = b.textContent; out.textContent = c.checking;
+    try { const r = await api(url, {method: 'POST', body}); out.textContent = c.checkOkHead.replace('%1', (r.head || '').slice(0, 7)); toast(c.checkOk); }
+    catch (e) { out.textContent = e.message; }
+    b.disabled = false; b.textContent = label;
+  },
+  async depExport() {
+    try { const r = await api(`deploys/${encodeURIComponent(dep.cur.id)}/export`); downloadJson(`${dep.cur.name || dep.cur.id}-deploy.json`, r); }
+    catch (e) { toast(e.message, true); }
+  },
+  depImport: () => $('#depImportFile')?.click(),
+});
 CHG.depBal = t => $('#depBal').classList.toggle('hidden', !t.checked);
 CHG.depEnv = t => { $('#depEnvBox').classList.toggle('hidden', !t.checked); };
 Object.assign(ACT, {

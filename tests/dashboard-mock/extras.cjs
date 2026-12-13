@@ -362,6 +362,7 @@ function deployExtras(x, p, s, method, b, raw, url, res, send, later, stepMs) {
     if (d.replica) fail(400, 'this is a copy of another phone\'s deployment: change it there');
     if ('env' in b) { const env = b.env || {}; if (Object.keys(env).some(k => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(k))) fail(400, 'environment variable names must be letters, digits and _'); if (Object.values(env).some(v => v === '***')) fail(400, 'masked values can\'t be saved'); d.env = env; }
     for (const k of ['branch', 'build', 'start', 'runtime', 'autoDeploy', 'replicated']) if (k in b) d[k] = b[k];
+    if ('secretKind' in b) { if (!['storage', 'dotenv'].includes(b.secretKind)) fail(400, 'unknown secrets storage'); d.secretKind = b.secretKind; }
     if (!['auto', 'node', 'python', 'go', 'php', 'bun', 'deno', 'static'].includes(d.runtime)) fail(400, `unknown runtime ${d.runtime}`);
     if ('balanced' in b) {
       if (b.balanced) {

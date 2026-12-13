@@ -572,6 +572,15 @@ variables as needed; apps receive `$PORT`. A failed build keeps the previous ver
 Auto-deploy checks the branch every five minutes. The runtime backend supports Node.js,
 Python, Go, PHP, Bun, Deno and static sites.
 
+Private repositories keep the credentials out of the URL: pick a Git access kind (access
+token, username and password, or SSH key) in the deployment's editor — the phone stores it
+separately, "Check access" verifies the repository before you save, and Export/Import
+settings move a deployment between phones with the secrets left out. Environment values
+live either in Homedroid's JSON storage (default) or in a dotenv file beside the project
+(`/srv/.homedroid/<id>.env`, sourced by the build and start commands, survives rebuilds).
+Everything the app writes to `/srv/<id>/data` is kept on the phone and bound back in on
+every build and start, so databases and uploads survive redeploys.
+
 The dashboard also has pages for verified domains and path routes, DuckDNS/Cloudflare dynamic
 DNS, firewall rules and request logs. Deploy from ZIP/tar archives or CI with per-deployment tokens. Hooks
 work with GitHub Actions, GitLab and CircleCI; GitHub push webhooks use signature verification.
