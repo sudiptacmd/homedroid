@@ -225,6 +225,8 @@ class AppsTest {
         assertEquals("/srv/opencode", opencode.storagePath)
         val ocRun = opencode.run.joinToString(" ")
         assertTrue("opencode must listen on loopback only", ocRun.contains("--hostname 127.0.0.1"))
+        assertEquals("1", opencode.env["OPENCODE_DISABLE_AUTOUPDATE"])
+        assertEquals("1", opencode.env["OPENCODE_DISABLE_FREE_MODELS"])
         assertTrue("the password stays out of the Spec env", !opencode.env.keys.any { it.contains("PASSWORD") })
     }
 

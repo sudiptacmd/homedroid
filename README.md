@@ -520,18 +520,25 @@ update yt-dlp; it does not check for its own updates.
 
 Install **opencode** on a 64-bit phone for the [opencode](https://github.com/anomalyco/opencode) coding
 agent with its web interface. **It edits files and runs commands on the phone and sends your code
-to the AI provider you configure**, so treat access to it like a shell on the phone. Homedroid
-therefore starts it on `127.0.0.1` only and with a generated password (sign in as `opencode`; the
-password is under Connection details), and the module card has no Open button. Reach it over the
-Tailscale card's **App HTTPS addresses** set to **Tailnet** for opencode, or through a private domain
-that you protect yourself. Do not set it to **Public** (Funnel). The web interface asks for a
-provider and key on first use; keys stay in the module's data folder, and Homedroid never sees them.
-Homedroid turns session sharing, self-updates and timed automations off through a system-wide
-opencode policy that project settings cannot override. opencode still fetches its model list and
-talks to the provider you choose. Its working folder is **Projects** (`/srv/opencode`), which you can
-move to other storage; that is where it starts, not a sandbox, because it runs as the module's root
-user inside Alpine and can reach anything Alpine can. The module pins one opencode release
-(checked against its SHA-256) and **Update** installs the release the catalog pins.
+to the AI provider you configure**, so treat access to it like a shell on the phone.
+
+Homedroid has no login proxy in front of module pages, so opencode's own password is the lock:
+its server refuses every request without it. Homedroid generates a long random password on install
+(sign in as `opencode`; it is under Connection details, which needs your dashboard login) and keeps
+it out of the module settings and logs. The server also listens on `127.0.0.1` only and the card
+has no Open button, so nothing on your LAN can reach it directly. Loopback alone is not a boundary:
+Tailscale, tunnels and other apps on the phone reach `127.0.0.1` too, which is why the password
+matters. Reach it over the Tailscale card's **App HTTPS addresses** set to **Tailnet** for opencode,
+or through a private domain, and never set it to **Public** (Funnel).
+
+The web interface asks for a provider and key on first use; keys stay in the module's data folder.
+Homedroid turns off opencode's free hosted models (so nothing is sent anywhere until you add a
+provider), session sharing, self-updates and timed automations. opencode still fetches its model
+list from models.dev and talks to the provider you choose. Its working folder is **Projects**
+(`/srv/opencode`), which you can move to other storage; that is where it starts, not a sandbox,
+because it runs as the module's root user inside Alpine and can reach anything Alpine can. The
+module pins one opencode release (checked against its SHA-256) and **Update** installs the release
+the catalog pins.
 
 ## Jellyfin, Immich and home automation
 
