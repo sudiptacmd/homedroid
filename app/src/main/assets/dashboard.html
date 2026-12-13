@@ -426,9 +426,21 @@ body { font-family: var(--font-sans); }
 .side > .brand { padding: 0 10px 20px; }
 .brand-name { letter-spacing: -.04em; }
 .side > .nodesel { display: none; }
-/* The menu scrolls without a visible scrollbar (the classic one is heavy next to a slim rail). A soft fade on the cut-off edge plus a chevron say "more", see syncNavScroll. */
+/* The menu scrolls independently; desktop shows a slim scrollbar, while fade and chevron indicate more content. */
 .nav { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 0 4px 16px; scrollbar-width: none; -ms-overflow-style: none; }
-.nav::-webkit-scrollbar { display: none; }
+/* Desktop: show a slim, draggable scrollbar. Keep touch UI unchanged. */
+@media (min-width: 861px) {
+  .nav { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+  .nav::-webkit-scrollbar { display: block; width: 8px; }
+  .nav::-webkit-scrollbar-track { background: transparent; }
+  .nav::-webkit-scrollbar-thumb {
+    background: var(--line-2);
+    border: 2px solid transparent;
+    border-radius: 8px;
+    background-clip: padding-box;
+  }
+  .nav::-webkit-scrollbar-thumb:hover { background-color: var(--text-2); }
+}
 .side[data-more] .nav { --fade-t: 0px; --fade-b: 0px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%); }
 .side[data-more~="up"] .nav { --fade-t: 28px; }
 .side[data-more~="down"] .nav { --fade-b: 44px; }
@@ -5247,7 +5259,11 @@ const ACT = {
       run(api(`ai/providers/${encodeURIComponent(b.dataset.id)}`, {method: 'DELETE'}), 'Disconnected');
   },
   aiShowKey: () => { const k = $('#aiKeyField'); k.type = k.type === 'password' ? 'text' : 'password'; },
-  async aiCopyKey() { try { await navigator.clipboard.writeText(aiState.s.key); toast('Key copied'); } catch (e) { $('#aiKeyField').type = 'text'; $('#aiKeyField').select(); toast('Select and copy the key', true); } },
+  async aiCopyKey() {
+    const key = $('#aiKeyField')?.value;
+    if (!key) return toast('API key not available', true);
+    await copyText(key, 'Key copied');
+  },
   async aiNewKey() {
     if (await ask({title: 'Make a new key?', text: 'Apps using the current key stop working until you give them the new one.', confirm: 'New key', danger: true}))
       run(api('ai/key', {method: 'POST'}), 'New key made');
