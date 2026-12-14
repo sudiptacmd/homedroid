@@ -59,11 +59,11 @@ object DiagnosticsCore {
     private val NAME_JOIN = Regex("""[_.\-]""")
 
     private const val VALUE = """"(?:[^"\\]|\\.)*"|'[^']*'|[^\s,;&)}\]"']+"""
-    private val KEY_VALUE = Regex("""(?<![\w.])(["']?)([A-Za-z_][\w.-]*)\1(\s*[:=]\s*)($VALUE)""")
+    private val KEY_VALUE = Regex("""(?<![\w.])(["']?)([A-Za-z_][\w.-]*)\1(\s*[=:]\s*)($VALUE)""")
     private val FLAG = Regex(
         """(?i)(--(?:[a-z0-9]+-)*(?:[a-z0-9]*(?:password|passwd|secret|token|apikey)|key|auth))(\s+|=)(?!-)($VALUE)""",
     )
-    private val WHOLE_LINE_HEADER = Regex("""(?i)(?<![\w.])((?:proxy-)?authorization|(?:set-)?cookie)(\s*[:=]\s*)(?!["'])(.+)$""")
+    private val WHOLE_LINE_HEADER = Regex("""(?i)(?<![\w.])((?:proxy-)?authorization|(?:set-)?cookie)(\s*[=:]\s*)(?!["'])(.+)$""")
     private val URL_USERINFO = Regex("""(?i)\b([a-z][a-z0-9+.-]*://)([^/\s:@]*):([^/\s@]+)@""")
     private val BEARER = Regex("""(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}""")
     private val TOKEN_SHAPES = listOf(
@@ -80,7 +80,7 @@ object DiagnosticsCore {
     private val LOGIN_PAIR = Regex("""(?i)(\blogin:\s*\S+\s*/\s*).+$""")
 
     /** qBittorrent: "A temporary password is provided for this session: abc". */
-    private val TEMP_PASSWORD = Regex("""(?i)(temporary password[^:\n]*:\s*)\S+""")
+    private val TEMP_PASSWORD = Regex("""(?i)(temporary password[^\n:]*:\s*)\S+""")
 
     /** Media stack key list: "Prowlarr: <api key>". */
     private val ARR_KEY = Regex("""(?i)\b(prowlarr|radarr|sonarr|lidarr|readarr|bazarr|seerr):\s*[0-9A-Za-z+/=_-]{20,}""")
@@ -91,7 +91,8 @@ object DiagnosticsCore {
     const val EMAIL = "[email]"
     const val ID = "[id]"
     private val EMAIL_ADDRESS = Regex("""(?i)\b[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b""")
-    private val MAC = Regex("""(?i)(?<![\w:])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![\w:])""")
+    // "-" comes first in [-:] because Android's ICU engine reads "[:" as the start of a [:property:] set.
+    private val MAC = Regex("""(?i)(?<![\w:])(?:[0-9a-f]{2}[-:]){5}[0-9a-f]{2}(?![\w:])""")
     private val UUID = Regex("""(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b""")
     /** Tailscale node, disco and machine keys, stable node ids, and MagicDNS names (which carry the tailnet name). */
     private val TAILSCALE_KEY = Regex("""(?i)\b(nodekey|discokey|machinekey|nlpub|privkey|mkey|dkey|nkey):\[?[0-9a-z]+]?""")
