@@ -1860,6 +1860,493 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
  * The router and command palette discover registered pages automatically. Use data-act
  * and ACT for actions. Preserve all ---- markers: tests extract their script regions.
  */
+// ---- Dashboard copy --------------------------------------------------------------------
+/* One lightweight catalogue for the whole dashboard (see docs/i18n.md). English is the source and the
+ * fallback: the page, and every render function, keep writing English. DASH_ROWS holds one row per
+ * English phrase, [english, pt-BR, ar, ru], in the order of DASH_LOCALES. A cell is a string, or an
+ * object with plural categories ({one, few, many, other}) chosen by the first numeric argument.
+ * %1, %2 ... are positional placeholders and must appear in every translation.
+ * A phrase is translated where it appears: text nodes, the aria-label / title / placeholder / alt
+ * attributes, and sentences with inline markup (the row key is then the markup without attributes,
+ * with text escaped, such as `Press <b>Save</b> first.`). Translated markup keeps the original elements,
+ * so listeners and links survive. Phrases without a row stay English. Pre-formatted output (logs, <pre>,
+ * <code>, <textarea>) is never translated. Per-feature tables (moduleConnectionCopy ...) keep working. */
+const DASH_LOCALES = ['pt-BR', 'ar', 'ru'];
+const DASH_ROWS = [
+// ---- rows begin
+// 01-static
+  ['Skip to content', 'Ir para o conteúdo', 'تخطَّ إلى المحتوى', 'Перейти к содержимому'],
+  ['Enter the dashboard password shown in the Homedroid app on your phone.', 'Digite a senha do painel exibida no app Homedroid do seu celular.', 'أدخل كلمة مرور لوحة التحكم الظاهرة في تطبيق Homedroid على هاتفك.', 'Введите пароль панели, показанный в приложении Homedroid на телефоне.'],
+  ['Password', 'Senha', 'كلمة المرور', 'Пароль'],
+  ['Show password', 'Mostrar senha', 'إظهار كلمة المرور', 'Показать пароль'],
+  ['Log in', 'Entrar', 'تسجيل الدخول', 'Войти'],
+  ['Close navigation', 'Fechar navegação', 'إغلاق التنقل', 'Закрыть навигацию'],
+  ['Main navigation', 'Navegação principal', 'التنقل الرئيسي', 'Главная навигация'],
+  ['Phone', 'Celular', 'الهاتف', 'Телефон'],
+  ['Phone to manage', 'Celular a gerenciar', 'الهاتف المراد إدارته', 'Управляемый телефон'],
+  ['Sections', 'Seções', 'الأقسام', 'Разделы'],
+  ['Overview', 'Visão geral', 'نظرة عامة', 'Обзор'],
+  ['Pinned', 'Fixados', 'المثبّتة', 'Закреплённые'],
+  ['Apps & Services', 'Apps e serviços', 'التطبيقات والخدمات', 'Приложения и службы'],
+  ['Modules', 'Módulos', 'الوحدات', 'Модули'],
+  ['A job is running', 'Há uma tarefa em andamento', 'توجد مهمة قيد التنفيذ', 'Выполняется задача'],
+  ['Deployments', 'Deploys', 'عمليات النشر', 'Развёртывания'],
+  ['Mail', 'E-mail', 'البريد', 'Почта'],
+  ['Files & Data', 'Arquivos e dados', 'الملفات والبيانات', 'Файлы и данные'],
+  ['Direct Share', 'Direct Share', 'Direct Share', 'Direct Share'],
+  ['Files', 'Arquivos', 'الملفات', 'Файлы'],
+  ['Databases', 'Bancos de dados', 'قواعد البيانات', 'Базы данных'],
+  ['Documents', 'Documentos', 'المستندات', 'Документы'],
+  ['Network & Access', 'Rede e acesso', 'الشبكة والوصول', 'Сеть и доступ'],
+  ['Network', 'Rede', 'الشبكة', 'Сеть'],
+  ['Wake on LAN', 'Wake on LAN', 'Wake on LAN', 'Wake on LAN'],
+  ['Domains', 'Domínios', 'النطاقات', 'Домены'],
+  ['Request logs', 'Logs de requisições', 'سجل الطلبات', 'Журнал запросов'],
+  ['Dynamic DNS', 'DNS dinâmico', 'DNS الديناميكي', 'Динамический DNS'],
+  ['Firewall', 'Firewall', 'جدار الحماية', 'Брандмауэр'],
+  ['Wi-Fi repeater', 'Repetidor Wi-Fi', 'مكرر Wi-Fi', 'Wi-Fi-репитер'],
+  ['Devices', 'Dispositivos', 'الأجهزة', 'Устройства'],
+  ['IPCam', 'IPCam', 'IPCam', 'IPCam'],
+  ['All cameras', 'Todas as câmeras', 'كل الكاميرات', 'Все камеры'],
+  ['Cluster', 'Cluster', 'المجموعة', 'Кластер'],
+  ['A phone asks to join', 'Um celular pede para entrar', 'هاتف يطلب الانضمام', 'Телефон просит присоединиться'],
+  ['Desktop & MacroPads', 'Desktop e MacroPads', 'سطح المكتب وMacroPads', 'Компьютер и MacroPads'],
+  ['Battery guard', 'Proteção da bateria', 'حماية البطارية', 'Защита батареи'],
+  ['IR blaster', 'Emissor de infravermelho', 'مرسل الأشعة تحت الحمراء', 'ИК-передатчик'],
+  ['Intelligence', 'Inteligência', 'الذكاء', 'Интеллект'],
+  ['AI', 'IA', 'الذكاء الاصطناعي', 'ИИ'],
+  ['MCP', 'MCP', 'MCP', 'MCP'],
+  ['System', 'Sistema', 'النظام', 'Система'],
+  ['Terminal & SSH', 'Terminal e SSH', 'الطرفية وSSH', 'Терминал и SSH'],
+  ['Settings', 'Configurações', 'الإعدادات', 'Настройки'],
+  ['Quick links', 'Links rápidos', 'روابط سريعة', 'Быстрые ссылки'],
+  ['Scroll the menu down', 'Rolar o menu para baixo', 'مرِّر القائمة لأسفل', 'Прокрутить меню вниз'],
+  ['Update to %1', 'Atualizar para %1', 'التحديث إلى %1', 'Обновить до %1'],
+  ['Colour mode: system, light or dark', 'Modo de cor: sistema, claro ou escuro', 'وضع الألوان: النظام أو فاتح أو داكن', 'Цветовой режим: системный, светлый или тёмный'],
+  ['Auto', 'Automático', 'تلقائي', 'Авто'],
+  ['Log out', 'Sair', 'تسجيل الخروج', 'Выйти'],
+  ['Open navigation', 'Abrir navegação', 'فتح التنقل', 'Открыть навигацию'],
+  ['Open dashboard', 'Abrir o painel', 'فتح لوحة التحكم', 'Открыть панель'],
+  ['Collapse sidebar', 'Recolher a barra lateral', 'طيّ الشريط الجانبي', 'Свернуть боковую панель'],
+  ['Workspace <b>/</b>', 'Espaço de trabalho <b>/</b>', 'مساحة العمل <b>/</b>', 'Рабочая область <b>/</b>'],
+  ['Connected', 'Conectado', 'متصل', 'Подключено'],
+  ['You are signed in with the viewer password: you can look, but not change anything.', 'Você entrou com a senha de visualização: pode ver, mas não alterar nada.', 'سجّلت الدخول بكلمة مرور العرض: يمكنك المشاهدة دون تغيير أي شيء.', 'Вы вошли с паролем для просмотра: можно смотреть, но ничего нельзя менять.'],
+  ['View only', 'Somente leitura', 'للعرض فقط', 'Только просмотр'],
+  ['Jump to a page or action', 'Ir para uma página ou ação', 'الانتقال إلى صفحة أو إجراء', 'Перейти к странице или действию'],
+  ['Jump to…', 'Ir para…', 'انتقال إلى…', 'Перейти…'],
+  ['Customize the dashboard', 'Personalizar o painel', 'تخصيص لوحة التحكم', 'Настроить панель'],
+  ['Update available', 'Atualização disponível', 'تحديث متاح', 'Доступно обновление'],
+  ['Live inspector', 'Inspetor ao vivo', 'المراقب المباشر', 'Живой инспектор'],
+  ['Live status', 'Status ao vivo', 'الحالة المباشرة', 'Состояние в реальном времени'],
+  ['Services', 'Serviços', 'الخدمات', 'Службы'],
+  ['Manage modules', 'Gerenciar módulos', 'إدارة الوحدات', 'Управление модулями'],
+  ['Several phones, one dashboard. Each phone runs its own modules; manage any of them from here.', 'Vários celulares, um só painel. Cada celular executa seus próprios módulos; gerencie qualquer um deles aqui.', 'عدة هواتف في لوحة واحدة. يشغّل كل هاتف وحداته الخاصة، ويمكنك إدارة أي منها من هنا.', 'Несколько телефонов, одна панель. Каждый телефон запускает свои модули; управлять любым из них можно отсюда.'],
+  ['Add a phone', 'Adicionar um celular', 'إضافة هاتف', 'Добавить телефон'],
+  ['This phone', 'Este celular', 'هذا الهاتف', 'Этот телефон'],
+  ['Phones in the cluster', 'Celulares no cluster', 'الهواتف في المجموعة', 'Телефоны в кластере'],
+  ['Where apps run', 'Onde os apps rodam', 'أين تعمل التطبيقات', 'Где работают приложения'],
+  ['Move an app to run it on another phone: its settings and database go with it, and its library if you choose. Deployments are rebuilt from Git on the new phone.', 'Mova um app para rodar em outro celular: as configurações e o banco de dados vão junto, e a biblioteca também, se você quiser. Os deploys são recriados a partir do Git no novo celular.', 'انقل تطبيقًا ليعمل على هاتف آخر: تنتقل إعداداته وقاعدة بياناته معه، ومكتبته أيضًا إن اخترت ذلك. تُعاد عمليات النشر من Git على الهاتف الجديد.', 'Перенесите приложение, чтобы оно работало на другом телефоне: его настройки и база данных переедут вместе с ним, а медиатека — по вашему выбору. Развёртывания пересобираются из Git на новом телефоне.'],
+  ['Phones find each other on the same Wi-Fi network. Traffic between them is encrypted, and each phone only trusts the others it was paired with.', 'Os celulares se encontram na mesma rede Wi-Fi. O tráfego entre eles é criptografado, e cada celular só confia nos outros com os quais foi pareado.', 'تعثر الهواتف على بعضها في شبكة Wi-Fi نفسها. الاتصال بينها مشفّر، ولا يثق كل هاتف إلا بالهواتف التي اقترن بها.', 'Телефоны находят друг друга в одной сети Wi-Fi. Трафик между ними шифруется, и каждый телефон доверяет только тем, с которыми он сопряжён.'],
+  ['Leave the cluster', 'Sair do cluster', 'مغادرة المجموعة', 'Покинуть кластер'],
+  ['Wake computers at home from anywhere: the phone sends the magic packet on your network.', 'Ligue computadores em casa de qualquer lugar: o celular envia o pacote mágico na sua rede.', 'شغّل أجهزة الكمبيوتر في المنزل من أي مكان: يرسل الهاتف حزمة التنبيه عبر شبكتك.', 'Включайте домашние компьютеры откуда угодно: телефон отправляет «магический пакет» в вашу сеть.'],
+  ['Add a device', 'Adicionar um dispositivo', 'إضافة جهاز', 'Добавить устройство'],
+  ['Getting a computer ready for Wake on LAN', 'Preparando um computador para o Wake on LAN', 'تجهيز جهاز كمبيوتر لـ Wake on LAN', 'Подготовка компьютера к Wake on LAN'],
+  ['Turn on <b>Wake on LAN</b> (sometimes <i>Power on by PCI-E</i>) in the computer\'s BIOS or UEFI settings.', 'Ative <b>Wake on LAN</b> (às vezes <i>Power on by PCI-E</i>) nas configurações da BIOS ou UEFI do computador.', 'فعّل <b>Wake on LAN</b> (وأحيانًا <i>Power on by PCI-E</i>) في إعدادات BIOS أو UEFI للكمبيوتر.', 'Включите <b>Wake on LAN</b> (иногда <i>Power on by PCI-E</i>) в настройках BIOS или UEFI компьютера.'],
+  ['Windows: in Device Manager, open the network adapter\'s <b>Power Management</b> and <b>Advanced</b> tabs and allow <i>Wake on Magic Packet</i>. Turning off <i>Fast startup</i> helps a shut-down PC wake.', 'Windows: no Gerenciador de Dispositivos, abra as guias <b>Gerenciamento de Energia</b> e <b>Avançado</b> do adaptador de rede e permita <i>Wake on Magic Packet</i>. Desativar a <i>Inicialização rápida</i> ajuda um PC desligado a acordar.', 'Windows: في إدارة الأجهزة افتح تبويبي <b>إدارة الطاقة</b> و<b>خيارات متقدمة</b> لمحوّل الشبكة واسمح بـ <i>Wake on Magic Packet</i>. يساعد إيقاف <i>التشغيل السريع</i> على إيقاظ جهاز مُطفأ.', 'Windows: в диспетчере устройств откройте вкладки <b>Управление электропитанием</b> и <b>Дополнительно</b> сетевого адаптера и разрешите <i>Wake on Magic Packet</i>. Отключение <i>быстрого запуска</i> помогает включить выключенный ПК.'],
+  ['Linux: <span>ethtool -s &lt;interface&gt; wol g</span>. Mac: <i>Wake for network access</i> in Energy settings.', 'Linux: <span>ethtool -s &lt;interface&gt; wol g</span>. Mac: <i>Wake for network access</i> nas configurações de Energia.', 'Linux: <span>ethtool -s &lt;interface&gt; wol g</span>. Mac: <i>Wake for network access</i> في إعدادات الطاقة.', 'Linux: <span>ethtool -s &lt;interface&gt; wol g</span>. Mac: <i>Wake for network access</i> в настройках энергопотребления.'],
+  ['Use a network cable if you can; few computers wake over Wi-Fi. The MAC address is the wired adapter\'s (<span>ipconfig /all</span>, <span>ip link</span>).', 'Use um cabo de rede, se puder; poucos computadores acordam por Wi-Fi. O endereço MAC é o do adaptador com fio (<span>ipconfig /all</span>, <span>ip link</span>).', 'استخدم كبل شبكة إن أمكن، فقليل من الأجهزة تستيقظ عبر Wi-Fi. عنوان MAC هو عنوان المحوّل السلكي (<span>ipconfig /all</span> و<span>ip link</span>).', 'По возможности используйте сетевой кабель: мало какие компьютеры включаются по Wi-Fi. MAC-адрес берётся у проводного адаптера (<span>ipconfig /all</span>, <span>ip link</span>).'],
+  ['From scripts and phone shortcuts: <span>POST /api/wol/wake</span> with <span>{"id": "…"}</span> or <span>{"mac": "…"}</span> and the dashboard password as a Bearer token.', 'Por scripts e atalhos do celular: <span>POST /api/wol/wake</span> com <span>{"id": "…"}</span> ou <span>{"mac": "…"}</span> e a senha do painel como token Bearer.', 'من السكربتات واختصارات الهاتف: <span>POST /api/wol/wake</span> مع <span>{"id": "…"}</span> أو <span>{"mac": "…"}</span> وكلمة مرور لوحة التحكم كرمز Bearer.', 'Из скриптов и ярлыков телефона: <span>POST /api/wol/wake</span> с <span>{"id": "…"}</span> или <span>{"mac": "…"}</span> и паролем панели в качестве Bearer-токена.'],
+  ['Chat with a model on this phone or a cloud service you connect, and use them from your other apps.', 'Converse com um modelo neste celular ou com um serviço na nuvem que você conectar, e use-os nos seus outros apps.', 'تحدّث مع نموذج على هذا الهاتف أو مع خدمة سحابية تربطها، واستخدمها في تطبيقاتك الأخرى.', 'Общайтесь с моделью на этом телефоне или с подключённым облачным сервисом и используйте их в других приложениях.'],
+  ['Model', 'Modelo', 'النموذج', 'Модель'],
+  ['New chat', 'Nova conversa', 'محادثة جديدة', 'Новый чат'],
+  ['Send', 'Enviar', 'إرسال', 'Отправить'],
+  ['Routines', 'Rotinas', 'المهام الروتينية', 'Рутины'],
+  ['New routine', 'Nova rotina', 'مهمة روتينية جديدة', 'Новая рутина'],
+  ['Scheduled tasks: read news, the weather, your phones and unread email, then brief you by voice, in Briefs below, or as a push to your phone. Routines only read; they can\'t send email or act for you.', 'Tarefas agendadas: leem notícias, o clima, seus celulares e e-mails não lidos e depois fazem um resumo por voz, em Resumos abaixo ou como notificação no celular. As rotinas só leem; não enviam e-mails nem agem por você.', 'مهام مجدولة: تقرأ الأخبار والطقس وهواتفك والبريد غير المقروء، ثم تعرض عليك ملخصًا بالصوت أو في «الملخصات» أدناه أو كإشعار على هاتفك. المهام الروتينية للقراءة فقط؛ لا ترسل بريدًا ولا تتصرف نيابةً عنك.', 'Запланированные задачи: читают новости, погоду, ваши телефоны и непрочитанную почту, а затем озвучивают сводку, показывают её ниже в «Сводках» или присылают пуш-уведомлением на телефон. Рутины только читают; они не отправляют письма и не действуют за вас.'],
+  ['Briefs', 'Resumos', 'الملخصات', 'Сводки'],
+  ['Clear', 'Limpar', 'مسح', 'Очистить'],
+  ['Email and push settings for routines', 'Configurações de e-mail e notificações das rotinas', 'إعدادات البريد والإشعارات للمهام الروتينية', 'Настройки почты и уведомлений для рутин'],
+  ['Email is read over IMAP with an <b>app password</b> (Gmail, Outlook, iCloud and Fastmail all offer one in their security settings). Nothing is marked as read, and email only goes to cloud models in routines where you allow it.', 'O e-mail é lido por IMAP com uma <b>senha de app</b> (Gmail, Outlook, iCloud e Fastmail oferecem uma nas configurações de segurança). Nada é marcado como lido, e o e-mail só vai para modelos na nuvem nas rotinas em que você permitir.', 'يُقرأ البريد عبر IMAP بواسطة <b>كلمة مرور التطبيق</b> (تتيحها Gmail وOutlook وiCloud وFastmail في إعدادات الأمان). لا يُعلَّم أي شيء كمقروء، ولا يُرسَل البريد إلى النماذج السحابية إلا في المهام التي تسمح بذلك.', 'Почта читается по IMAP с <b>паролем приложения</b> (его можно создать в настройках безопасности Gmail, Outlook, iCloud и Fastmail). Ничего не помечается прочитанным, а в облачные модели почта уходит только в тех рутинах, где вы это разрешили.'],
+  ['IMAP server', 'Servidor IMAP', 'خادم IMAP', 'Сервер IMAP'],
+  ['Port', 'Porta', 'المنفذ', 'Порт'],
+  ['Email address', 'Endereço de e-mail', 'عنوان البريد الإلكتروني', 'Адрес электронной почты'],
+  ['App password', 'Senha de app', 'كلمة مرور التطبيق', 'Пароль приложения'],
+  ['Look back (hours)', 'Período de busca (horas)', 'الفترة السابقة (بالساعات)', 'За какой период (часы)'],
+  ['Push to your own phone, also away from home: <b>ntfy</b> (install the ntfy app and subscribe to a hard-to-guess topic) or a <b>Telegram</b> bot (create one with @BotFather, then message it once; the chat id is your user id, from @userinfobot).', 'Notificações no seu próprio celular, também fora de casa: <b>ntfy</b> (instale o app ntfy e assine um tópico difícil de adivinhar) ou um bot do <b>Telegram</b> (crie um com @BotFather e envie uma mensagem a ele; o ID do chat é seu ID de usuário, obtido com @userinfobot).', 'إشعارات إلى هاتفك الخاص حتى خارج المنزل: <b>ntfy</b> (ثبّت تطبيق ntfy واشترك في موضوع يصعب تخمينه) أو بوت <b>Telegram</b> (أنشئ واحدًا عبر @BotFather ثم راسله مرة؛ معرّف المحادثة هو معرّف المستخدم لديك من @userinfobot).', 'Пуш-уведомления на ваш телефон, в том числе вне дома: <b>ntfy</b> (установите приложение ntfy и подпишитесь на трудно угадываемую тему) или бот <b>Telegram</b> (создайте его через @BotFather и напишите ему один раз; id чата — это ваш id пользователя, его покажет @userinfobot).'],
+  ['ntfy server', 'Servidor ntfy', 'خادم ntfy', 'Сервер ntfy'],
+  ['ntfy topic', 'Tópico ntfy', 'موضوع ntfy', 'Тема ntfy'],
+  ['ntfy token (optional)', 'Token do ntfy (opcional)', 'رمز ntfy (اختياري)', 'Токен ntfy (необязательно)'],
+  ['Telegram bot token', 'Token do bot do Telegram', 'رمز بوت Telegram', 'Токен бота Telegram'],
+  ['Telegram chat id', 'ID do chat do Telegram', 'معرّف محادثة Telegram', 'id чата Telegram'],
+  ['Save', 'Salvar', 'حفظ', 'Сохранить'],
+  ['On this phone', 'Neste celular', 'على هذا الهاتف', 'На этом телефоне'],
+  ['Model to run', 'Modelo a executar', 'النموذج المراد تشغيله', 'Запускаемая модель'],
+  ['Context', 'Contexto', 'السياق', 'Контекст'],
+  ['2k tokens', '2 mil tokens', 'ألفا رمز', '2 тыс. токенов'],
+  ['4k tokens', '4 mil tokens', '4 آلاف رمز', '4 тыс. токенов'],
+  ['8k tokens', '8 mil tokens', '8 آلاف رمز', '8 тыс. токенов'],
+  ['16k tokens', '16 mil tokens', '16 ألف رمز', '16 тыс. токенов'],
+  ['Run on', 'Executar em', 'التشغيل على', 'Запускать на'],
+  ['Auto (fastest)', 'Automático (mais rápido)', 'تلقائي (الأسرع)', 'Авто (самый быстрый)'],
+  ['CPU', 'CPU', 'المعالج', 'Процессор'],
+  ['GPU', 'GPU', 'GPU', 'GPU'],
+  ['CPU threads', 'Threads da CPU', 'خيوط المعالج', 'Потоки процессора'],
+  ['Models are kept', 'Local dos modelos', 'مكان حفظ النماذج', 'Где хранятся модели'],
+  ['Model download URL', 'URL de download do modelo', 'رابط تنزيل النموذج', 'Ссылка для загрузки модели'],
+  ['Or paste a Hugging Face link to a .gguf file', 'Ou cole um link do Hugging Face para um arquivo .gguf', 'أو الصق رابط Hugging Face لملف .gguf', 'Или вставьте ссылку Hugging Face на файл .gguf'],
+  ['Download', 'Baixar', 'تنزيل', 'Скачать'],
+  ['Models run on the phone\'s CPU with llama.cpp. Bigger models answer better but slower, use more memory and make the phone warm. You can also upload a .gguf file to <b>AI models</b> in Files.', 'Os modelos rodam na CPU do celular com llama.cpp. Modelos maiores respondem melhor, mas mais devagar, usam mais memória e aquecem o celular. Você também pode enviar um arquivo .gguf para <b>AI models</b> em Arquivos.', 'تعمل النماذج على معالج الهاتف باستخدام llama.cpp. النماذج الأكبر تجيب بشكل أفضل لكن ببطء أكثر، وتستهلك ذاكرة أكبر وتُسخّن الهاتف. يمكنك أيضًا رفع ملف .gguf إلى <b>AI models</b> في الملفات.', 'Модели работают на процессоре телефона через llama.cpp. Большие модели отвечают лучше, но медленнее, занимают больше памяти и нагревают телефон. Файл .gguf также можно загрузить в <b>AI models</b> в разделе «Файлы».'],
+  ['Cloud services', 'Serviços na nuvem', 'الخدمات السحابية', 'Облачные сервисы'],
+  ['Service', 'Serviço', 'الخدمة', 'Сервис'],
+  ['OpenAI-compatible (OpenRouter, Groq, Ollama, LM Studio…)', 'Compatível com OpenAI (OpenRouter, Groq, Ollama, LM Studio…)', 'متوافق مع OpenAI (OpenRouter وGroq وOllama وLM Studio…)', 'Совместимый с OpenAI (OpenRouter, Groq, Ollama, LM Studio…)'],
+  ['Name', 'Nome', 'الاسم', 'Название'],
+  ['My PC', 'Meu PC', 'جهازي', 'Мой ПК'],
+  ['API address', 'Endereço da API', 'عنوان API', 'Адрес API'],
+  ['API key', 'Chave da API', 'مفتاح API', 'Ключ API'],
+  ['Connect', 'Conectar', 'اتصال', 'Подключить'],
+  ['The key is checked, then stored only on this phone; the dashboard never shows it again. <b>Cloud models send your messages to that company.</b>', 'A chave é verificada e depois guardada somente neste celular; o painel nunca a mostra de novo. <b>Modelos na nuvem enviam suas mensagens a essa empresa.</b>', 'يُتحقق من المفتاح ثم يُحفظ على هذا الهاتف فقط، ولا تعرضه لوحة التحكم مرة أخرى. <b>ترسل النماذج السحابية رسائلك إلى تلك الشركة.</b>', 'Ключ проверяется и затем хранится только на этом телефоне; панель больше никогда его не показывает. <b>Облачные модели отправляют ваши сообщения этой компании.</b>'],
+  ['When the model on this phone can\'t answer (not running, or the phone is too hot)', 'Quando o modelo deste celular não puder responder (parado ou celular quente demais)', 'عندما لا يستطيع النموذج على هذا الهاتف الإجابة (متوقف أو الهاتف ساخن جدًا)', 'Если модель на этом телефоне не может ответить (не запущена или телефон слишком горячий)'],
+  ['Use from other apps', 'Usar em outros apps', 'الاستخدام من تطبيقات أخرى', 'Использовать в других приложениях'],
+  ['A live view from every phone in the cluster. Each phone streams one camera at a time.', 'Uma visualização ao vivo de cada celular do cluster. Cada celular transmite uma câmera por vez.', 'عرض مباشر من كل هاتف في المجموعة. يبث كل هاتف كاميرا واحدة في كل مرة.', 'Прямой просмотр с каждого телефона в кластере. Каждый телефон передаёт одну камеру за раз.'],
+  ['Latest captures', 'Últimas capturas', 'أحدث اللقطات', 'Последние снимки'],
+  ['The newest photos, videos and recordings from every phone. Open a phone\'s IPCam page for recording, monitoring and its settings.', 'As fotos, os vídeos e as gravações mais recentes de cada celular. Abra a página IPCam de um celular para gravar, monitorar e ver as configurações.', 'أحدث الصور ومقاطع الفيديو والتسجيلات من كل هاتف. افتح صفحة IPCam لأي هاتف للتسجيل والمراقبة وإعداداته.', 'Новейшие фото, видео и записи со всех телефонов. Откройте страницу IPCam телефона, чтобы вести запись, наблюдение и менять его настройки.'],
+  ['Rearrange, resize and add widgets', 'Reorganize, redimensione e adicione widgets', 'أعد ترتيب الأدوات وغيّر حجمها وأضف أدوات', 'Перемещайте, изменяйте размер и добавляйте виджеты'],
+  ['Edit layout', 'Editar layout', 'تحرير التخطيط', 'Изменить компоновку'],
+  ['Dashboards', 'Painéis', 'لوحات التحكم', 'Панели'],
+  ['Home', 'Início', 'الرئيسية', 'Главная'],
+  ['Some services need attention', 'Alguns serviços precisam de atenção', 'بعض الخدمات تحتاج إلى انتباه', 'Некоторые службы требуют внимания'],
+  ['Manage services', 'Gerenciar serviços', 'إدارة الخدمات', 'Управление службами'],
+  ['CPU load', 'Carga da CPU', 'حمل المعالج', 'Загрузка процессора'],
+  ['Temperature', 'Temperatura', 'درجة الحرارة', 'Температура'],
+  ['Battery', 'Bateria', 'البطارية', 'Батарея'],
+  ['Charging', 'Carregando', 'يشحن', 'Заряжается'],
+  ['Memory in use', 'Memória em uso', 'الذاكرة المستخدمة', 'Используемая память'],
+  ['Storage in use', 'Armazenamento em uso', 'التخزين المستخدم', 'Используемое хранилище'],
+  ['Reach this phone', 'Acessar este celular', 'الوصول إلى هذا الهاتف', 'Доступ к этому телефону'],
+  ['Tailscale', 'Tailscale', 'Tailscale', 'Tailscale'],
+  ['Dashboard on port 8800, SSH and SFTP on 8022 · Tailscale names work from your tailnet', 'Painel na porta 8800, SSH e SFTP na 8022 · os nomes do Tailscale funcionam na sua tailnet', 'لوحة التحكم على المنفذ 8800 وSSH وSFTP على 8022 · تعمل أسماء Tailscale من شبكة tailnet الخاصة بك', 'Панель на порту 8800, SSH и SFTP на 8022 · имена Tailscale работают из вашей tailnet'],
+  ['running', 'em execução', 'يعمل', 'работает'],
+  ['SSH & SFTP', 'SSH e SFTP', 'SSH وSFTP', 'SSH и SFTP'],
+  ['Logs', 'Logs', 'السجلات', 'Журналы'],
+  ['Restart', 'Reiniciar', 'إعادة التشغيل', 'Перезапустить'],
+  ['Web hosting', 'Hospedagem web', 'استضافة الويب', 'Веб-хостинг'],
+  ['Open', 'Abrir', 'فتح', 'Открыть'],
+  ['Open :%1', 'Abrir :%1', 'فتح :%1', 'Открыть :%1'],
+  ['backoff', 'recuo', 'تأجيل', 'пауза'],
+  ['Diagnostics from the selected phone.', 'Diagnóstico do celular selecionado.', 'تشخيص من الهاتف المحدد.', 'Диагностика выбранного телефона.'],
+  ['This phone\'s network', 'Rede deste celular', 'شبكة هذا الهاتف', 'Сеть этого телефона'],
+  ['Devices on this network', 'Dispositivos nesta rede', 'الأجهزة على هذه الشبكة', 'Устройства в этой сети'],
+  ['Discover', 'Descobrir', 'اكتشاف', 'Найти'],
+  ['Cancel', 'Cancelar', 'إلغاء', 'Отмена'],
+  ['mDNS, SSDP and TCP checks of the phone\'s local /24 or smaller. Devices that stay quiet may not be found.', 'Verificações mDNS, SSDP e TCP da sub-rede /24 local do celular, ou menor. Dispositivos que ficam quietos podem não ser encontrados.', 'فحوص mDNS وSSDP وTCP للشبكة الفرعية المحلية للهاتف من نوع /24 أو أصغر. قد لا تُكتشف الأجهزة الصامتة.', 'Проверки mDNS, SSDP и TCP в локальной подсети телефона /24 или меньше. Молчащие устройства могут не обнаружиться.'],
+  ['IP / name', 'IP / nome', 'IP / الاسم', 'IP / имя'],
+  ['Found by', 'Encontrado por', 'عُثر عليه عبر', 'Найдено через'],
+  ['Open TCP ports', 'Portas TCP abertas', 'منافذ TCP المفتوحة', 'Открытые TCP-порты'],
+  ['Last seen', 'Visto por último', 'آخر ظهور', 'Последний раз виден'],
+  ['Tools', 'Ferramentas', 'الأدوات', 'Инструменты'],
+  ['Ping', 'Ping', 'Ping', 'Ping'],
+  ['Host or IP address', 'Host ou endereço IP', 'المضيف أو عنوان IP', 'Хост или IP-адрес'],
+  ['Run', 'Executar', 'تشغيل', 'Запустить'],
+  ['This phone doesn\'t allow ping from apps; use the TCP check instead.', 'Este celular não permite ping a partir de apps; use a verificação TCP.', 'لا يسمح هذا الهاتف بإرسال ping من التطبيقات؛ استخدم فحص TCP بدلًا منه.', 'Этот телефон не разрешает ping из приложений; используйте проверку TCP.'],
+  ['Use TCP check', 'Usar verificação TCP', 'استخدام فحص TCP', 'Использовать проверку TCP'],
+  ['TCP connect latency', 'Latência de conexão TCP', 'زمن استجابة اتصال TCP', 'Задержка TCP-соединения'],
+  ['Traceroute (UDP)', 'Traceroute (UDP)', 'Traceroute (UDP)', 'Traceroute (UDP)'],
+  ['DNS lookup', 'Consulta DNS', 'استعلام DNS', 'DNS-запрос'],
+  ['DNS server (optional)', 'Servidor DNS (opcional)', 'خادم DNS (اختياري)', 'DNS-сервер (необязательно)'],
+  ['Record type', 'Tipo de registro', 'نوع السجل', 'Тип записи'],
+  ['Port scan', 'Varredura de portas', 'فحص المنافذ', 'Сканирование портов'],
+  ['Host, IP or subnet (/24 or smaller)', 'Host, IP ou sub-rede (/24 ou menor)', 'مضيف أو IP أو شبكة فرعية (/24 أو أصغر)', 'Хост, IP или подсеть (/24 или меньше)'],
+  ['Ports / ranges (empty: top 100)', 'Portas / intervalos (vazio: as 100 principais)', 'المنافذ / النطاقات (فارغ: أشهر 100)', 'Порты / диапазоны (пусто: 100 самых частых)'],
+  ['HTTP check', 'Verificação HTTP', 'فحص HTTP', 'Проверка HTTP'],
+  ['HTTP / HTTPS URL', 'URL HTTP / HTTPS', 'رابط HTTP / HTTPS', 'HTTP / HTTPS URL'],
+  ['Whois', 'Whois', 'Whois', 'Whois'],
+  ['LAN speed test', 'Teste de velocidade da LAN', 'اختبار سرعة الشبكة المحلية', 'Тест скорости LAN'],
+  ['Internet speed test', 'Teste de velocidade da internet', 'اختبار سرعة الإنترنت', 'Тест скорости интернета'],
+  ['Downloads 10 MB and uploads 2 MB to Cloudflare. Connection latency includes DNS and TCP setup.', 'Baixa 10 MB e envia 2 MB para a Cloudflare. A latência da conexão inclui DNS e o estabelecimento do TCP.', 'ينزّل 10 ميغابايت ويرفع 2 ميغابايت إلى Cloudflare. يشمل زمن الاستجابة DNS وإنشاء اتصال TCP.', 'Скачивает 10 МБ и отправляет 2 МБ в Cloudflare. Задержка соединения включает DNS и установку TCP.'],
+  ['iperf3 server :5201', 'Servidor iperf3 :5201', 'خادم iperf3 :5201', 'Сервер iperf3 :5201'],
+  ['Run iperf3 server', 'Executar servidor iperf3', 'تشغيل خادم iperf3', 'Запустить сервер iperf3'],
+  ['Runs while this page is open and asks for it. Other devices can connect to this phone on port 5201.', 'Funciona enquanto esta página estiver aberta e o solicitar. Outros dispositivos podem se conectar a este celular na porta 5201.', 'يعمل ما دامت هذه الصفحة مفتوحة وتطلبه. يمكن للأجهزة الأخرى الاتصال بهذا الهاتف على المنفذ 5201.', 'Работает, пока эта страница открыта и запрашивает его. Другие устройства могут подключаться к этому телефону по порту 5201.'],
+  ['Your server, built around you. Enable services and install apps as you need them.', 'Seu servidor, feito para você. Ative serviços e instale apps conforme precisar.', 'خادمك المصمَّم لك. فعّل الخدمات وثبّت التطبيقات حسب حاجتك.', 'Ваш сервер, созданный под вас. Включайте службы и устанавливайте приложения по мере необходимости.'],
+  ['Search modules', 'Buscar módulos', 'البحث في الوحدات', 'Поиск модулей'],
+  ['No matching modules', 'Nenhum módulo encontrado', 'لا توجد وحدات مطابقة', 'Подходящих модулей нет'],
+  ['Built-in', 'Integrados', 'مدمجة', 'Встроенные'],
+  ['Apps', 'Apps', 'التطبيقات', 'Приложения'],
+  ['Connection preferences, startup and dashboard access.', 'Preferências de conexão, inicialização e acesso ao painel.', 'تفضيلات الاتصال والتشغيل والوصول إلى لوحة التحكم.', 'Параметры подключения, запуска и доступа к панели.'],
+  ['Start server when the phone boots', 'Iniciar o servidor quando o celular ligar', 'بدء الخادم عند تشغيل الهاتف', 'Запускать сервер при включении телефона'],
+  ['IPCam access must be enabled on the phone after each restart.', 'O acesso à IPCam deve ser ativado no celular após cada reinicialização.', 'يجب تفعيل الوصول إلى IPCam على الهاتف بعد كل إعادة تشغيل.', 'Доступ к IPCam нужно включать на телефоне после каждой перезагрузки.'],
+  ['Spares the phone\'s storage. Service, install, SSH and web access logs are lost when the server restarts. Changing this restarts SSH.', 'Poupa o armazenamento do celular. Os logs de serviços, instalação, SSH e acesso web são perdidos quando o servidor reinicia. Alterar isso reinicia o SSH.', 'يوفّر مساحة تخزين الهاتف. تُفقد سجلات الخدمات والتثبيت وSSH والوصول عبر الويب عند إعادة تشغيل الخادم. يؤدي تغيير هذا الخيار إلى إعادة تشغيل SSH.', 'Экономит память телефона. Журналы служб, установки, SSH и веб-доступа теряются при перезапуске сервера. Изменение перезапускает SSH.'],
+  ['Connections', 'Conexões', 'الاتصالات', 'Подключения'],
+  ['SSH port', 'Porta SSH', 'منفذ SSH', 'Порт SSH'],
+  ['1024–65535. Changing this restarts SSH; reconnect with the new port.', '1024–65535. Alterar reinicia o SSH; reconecte-se com a nova porta.', '1024–65535. يؤدي التغيير إلى إعادة تشغيل SSH؛ أعد الاتصال بالمنفذ الجديد.', '1024–65535. Изменение перезапускает SSH; подключитесь заново с новым портом.'],
+  ['App DNS servers', 'Servidores DNS dos apps', 'خوادم DNS للتطبيقات', 'DNS-серверы приложений'],
+  ['Automatic', 'Automático', 'تلقائي', 'Автоматически'],
+  ['If app installs fail with DNS errors, try 1.1.1.1, 9.9.9.9. Up to three IP addresses, separated by commas. Leave empty for automatic DNS.', 'Se a instalação de apps falhar com erros de DNS, tente 1.1.1.1, 9.9.9.9. Até três endereços IP, separados por vírgulas. Deixe vazio para DNS automático.', 'إذا فشل تثبيت التطبيقات بأخطاء DNS، جرّب 1.1.1.1 و9.9.9.9. حتى ثلاثة عناوين IP مفصولة بفواصل. اتركه فارغًا لاستخدام DNS تلقائي.', 'Если установка приложений завершается ошибками DNS, попробуйте 1.1.1.1, 9.9.9.9. До трёх IP-адресов через запятую. Оставьте пустым для автоматического DNS.'],
+  ['Dashboard password', 'Senha do painel', 'كلمة مرور لوحة التحكم', 'Пароль панели'],
+  ['Current password', 'Senha atual', 'كلمة المرور الحالية', 'Текущий пароль'],
+  ['New password', 'Nova senha', 'كلمة المرور الجديدة', 'Новый пароль'],
+  ['Leave blank to keep current password', 'Deixe em branco para manter a senha atual', 'اتركه فارغًا للإبقاء على كلمة المرور الحالية', 'Оставьте пустым, чтобы сохранить текущий пароль'],
+  ['Confirm new password', 'Confirmar nova senha', 'تأكيد كلمة المرور الجديدة', 'Повторите новый пароль'],
+  ['Use 12–128 characters. The current password remains visible in the phone app. Changing it signs out other browser sessions.', 'Use de 12 a 128 caracteres. A senha atual continua visível no app do celular. Alterá-la desconecta as outras sessões do navegador.', 'استخدم من 12 إلى 128 حرفًا. تبقى كلمة المرور الحالية ظاهرة في تطبيق الهاتف. يؤدي تغييرها إلى تسجيل الخروج من جلسات المتصفح الأخرى.', 'Используйте от 12 до 128 символов. Текущий пароль остаётся виден в приложении на телефоне. Его смена завершает остальные сеансы в браузерах.'],
+  ['Save settings', 'Salvar configurações', 'حفظ الإعدادات', 'Сохранить настройки'],
+  ['Viewer password', 'Senha de visualização', 'كلمة مرور العرض', 'Пароль для просмотра'],
+  ['An optional second password for read-only access. Anyone who logs in with it can look at the dashboard but cannot change anything or see passwords and keys. Use 12–128 characters that differ from the dashboard password. Setting or removing it signs viewers out.', 'Uma segunda senha opcional para acesso somente leitura. Quem entrar com ela pode ver o painel, mas não altera nada nem vê senhas e chaves. Use de 12 a 128 caracteres diferentes da senha do painel. Definir ou remover essa senha desconecta os visualizadores.', 'كلمة مرور ثانية اختيارية للوصول للقراءة فقط. من يسجّل الدخول بها يستطيع مشاهدة لوحة التحكم دون تغيير أي شيء أو رؤية كلمات المرور والمفاتيح. استخدم من 12 إلى 128 حرفًا تختلف عن كلمة مرور لوحة التحكم. يؤدي تعيينها أو إزالتها إلى تسجيل خروج المشاهدين.', 'Необязательный второй пароль для доступа только на чтение. Вошедший с ним может смотреть панель, но не может ничего менять и не видит пароли и ключи. Используйте от 12 до 128 символов, отличающихся от пароля панели. Установка или удаление пароля завершает сеансы наблюдателей.'],
+  ['Current dashboard password', 'Senha atual do painel', 'كلمة مرور لوحة التحكم الحالية', 'Текущий пароль панели'],
+  ['New viewer password', 'Nova senha de visualização', 'كلمة مرور العرض الجديدة', 'Новый пароль для просмотра'],
+  ['Set viewer password', 'Definir senha de visualização', 'تعيين كلمة مرور العرض', 'Задать пароль для просмотра'],
+  ['Remove viewer password', 'Remover senha de visualização', 'إزالة كلمة مرور العرض', 'Удалить пароль для просмотра'],
+  ['Appearance', 'Aparência', 'المظهر', 'Оформление'],
+  ['Layouts, 15 themes, fonts, widgets and OLED burn-in care. Saved on this phone, so every browser gets the same look.', 'Layouts, 15 temas, fontes, widgets e proteção contra burn-in de OLED. Salvo neste celular, então todo navegador fica com a mesma aparência.', 'تخطيطات و15 سمة وخطوط وأدوات وحماية من احتراق شاشات OLED. تُحفظ على هذا الهاتف فتظهر بالمظهر نفسه في كل متصفح.', 'Макеты, 15 тем, шрифты, виджеты и защита OLED от выгорания. Сохраняется на этом телефоне, поэтому во всех браузерах вид одинаковый.'],
+  ['Customize…', 'Personalizar…', 'تخصيص…', 'Настроить…'],
+  ['Colour mode', 'Modo de cor', 'وضع الألوان', 'Цветовой режим'],
+  ['Light', 'Claro', 'فاتح', 'Светлая'],
+  ['Dark', 'Escuro', 'داكن', 'Тёмная'],
+  ['App updates', 'Atualizações de apps', 'تحديثات التطبيقات', 'Обновления приложений'],
+  ['Diagnostics', 'Diagnóstico', 'التشخيص', 'Диагностика'],
+  ['A report with logs for bug reports. Passwords, keys, tokens, public IP addresses, emails and device IDs are removed; check it before sharing.', 'Um relatório com logs para relatos de bugs. Senhas, chaves, tokens, endereços IP públicos, e-mails e IDs de dispositivo são removidos; confira antes de compartilhar.', 'تقرير مع السجلات لبلاغات الأخطاء. تُزال كلمات المرور والمفاتيح والرموز وعناوين IP العامة والبريد الإلكتروني ومعرّفات الأجهزة؛ راجعه قبل المشاركة.', 'Отчёт с журналами для сообщений об ошибках. Пароли, ключи, токены, публичные IP-адреса, адреса почты и идентификаторы устройств удаляются; проверьте отчёт перед отправкой.'],
+  ['Copy report', 'Copiar relatório', 'نسخ التقرير', 'Скопировать отчёт'],
+  ['Cameras, microphone and announcements from your phone.', 'Câmeras, microfone e avisos de voz a partir do seu celular.', 'الكاميرات والميكروفون والإعلانات الصوتية من هاتفك.', 'Камеры, микрофон и голосовые объявления с вашего телефона.'],
+  ['Enable IPCam access in the phone app, then you can turn the display off. Android privacy indicators stay active. Video and microphone audio are saved separately.', 'Ative o acesso à IPCam no app do celular; depois você pode apagar a tela. Os indicadores de privacidade do Android continuam ativos. O vídeo e o áudio do microfone são salvos separadamente.', 'فعّل الوصول إلى IPCam في تطبيق الهاتف، وبعدها يمكنك إطفاء الشاشة. تبقى مؤشرات الخصوصية في Android نشطة. يُحفظ الفيديو وصوت الميكروفون منفصلين.', 'Включите доступ к IPCam в приложении на телефоне, после этого экран можно выключить. Индикаторы конфиденциальности Android остаются активными. Видео и звук микрофона сохраняются отдельно.'],
+  ['Live', 'Ao vivo', 'مباشر', 'Прямой эфир'],
+  ['Close', 'Fechar', 'إغلاق', 'Закрыть'],
+  ['Starting the camera…', 'Iniciando a câmera…', 'جارٍ تشغيل الكاميرا…', 'Запуск камеры…'],
+  ['Live camera view', 'Visualização da câmera ao vivo', 'عرض الكاميرا المباشر', 'Прямой просмотр камеры'],
+  ['Camera settings', 'Configurações da câmera', 'إعدادات الكاميرا', 'Настройки камеры'],
+  ['Settings are saved on the phone separately for each camera. One camera can monitor continuously at a time, even with this page closed. Stop monitoring before taking a manual photo or video. Supported hardware sizes and frame rates may differ from your preset.', 'As configurações são salvas no celular separadamente para cada câmera. Uma câmera pode monitorar continuamente por vez, mesmo com esta página fechada. Pare o monitoramento antes de tirar uma foto ou gravar um vídeo manualmente. Os tamanhos e taxas de quadros compatíveis com o hardware podem diferir da sua predefinição.', 'تُحفظ الإعدادات على الهاتف بشكل منفصل لكل كاميرا. يمكن لكاميرا واحدة المراقبة باستمرار في كل مرة، حتى مع إغلاق هذه الصفحة. أوقف المراقبة قبل التقاط صورة أو تسجيل فيديو يدويًا. قد تختلف أحجام الأجهزة ومعدلات الإطارات المدعومة عن الإعداد المسبق.', 'Настройки сохраняются на телефоне отдельно для каждой камеры. Непрерывно наблюдать может только одна камера, даже при закрытой странице. Остановите наблюдение, прежде чем делать фото или видео вручную. Поддерживаемые оборудованием размеры и частота кадров могут отличаться от вашего пресета.'],
+  ['Capture storage', 'Armazenamento das capturas', 'تخزين اللقطات', 'Хранилище снимков'],
+  ['Total space for all captures (MB)', 'Espaço total para todas as capturas (MB)', 'المساحة الإجمالية لكل اللقطات (ميغابايت)', 'Общий объём для всех снимков (МБ)'],
+  ['Save storage limit', 'Salvar limite de armazenamento', 'حفظ حد التخزين', 'Сохранить лимит хранилища'],
+  ['Includes videos, photos and microphone recordings. When space fills up, the phone deletes the oldest completed captures automatically. Active recordings are protected. Reducing the limit also removes old captures; download anything you want to keep first.', 'Inclui vídeos, fotos e gravações do microfone. Quando o espaço acaba, o celular apaga automaticamente as capturas concluídas mais antigas. As gravações em andamento são protegidas. Reduzir o limite também remove capturas antigas; baixe antes o que quiser guardar.', 'يشمل مقاطع الفيديو والصور وتسجيلات الميكروفون. عند امتلاء المساحة يحذف الهاتف أقدم اللقطات المكتملة تلقائيًا. التسجيلات الجارية محمية. يؤدي خفض الحد أيضًا إلى حذف اللقطات القديمة؛ نزّل ما تريد الاحتفاظ به أولًا.', 'Включает видео, фото и записи с микрофона. Когда место заканчивается, телефон автоматически удаляет самые старые завершённые снимки. Идущие записи защищены. Уменьшение лимита тоже удаляет старые снимки; сначала скачайте то, что хотите сохранить.'],
+  ['Microphone', 'Microfone', 'الميكروفون', 'Микрофон'],
+  ['Listen', 'Ouvir', 'استماع', 'Слушать'],
+  ['Record microphone', 'Gravar microfone', 'تسجيل الميكروفون', 'Записать микрофон'],
+  ['Stop microphone', 'Parar microfone', 'إيقاف الميكروفون', 'Остановить микрофон'],
+  ['Use Stop microphone to end remote access; Stop listening only mutes this browser. Audio recordings stop after 30 minutes. Use headphones when listening to avoid feedback.', 'Use Parar microfone para encerrar o acesso remoto; Parar de ouvir apenas silencia este navegador. As gravações de áudio param após 30 minutos. Use fones de ouvido ao ouvir para evitar microfonia.', 'استخدم «إيقاف الميكروفون» لإنهاء الوصول عن بُعد؛ أما «إيقاف الاستماع» فيكتم هذا المتصفح فقط. تتوقف تسجيلات الصوت بعد 30 دقيقة. استخدم سماعات الرأس عند الاستماع لتجنب الصدى.', '«Остановить микрофон» завершает удалённый доступ; «Не слушать» лишь отключает звук в этом браузере. Аудиозаписи останавливаются через 30 минут. При прослушивании используйте наушники, чтобы избежать обратной связи.'],
+  ['Announce', 'Anunciar', 'إعلان', 'Объявить'],
+  ['Message', 'Mensagem', 'الرسالة', 'Сообщение'],
+  ['Uses the phone’s text-to-speech voice, media volume and current audio output.', 'Usa a voz de texto para fala, o volume de mídia e a saída de áudio atuais do celular.', 'يستخدم صوت تحويل النص إلى كلام ومستوى صوت الوسائط ومخرج الصوت الحالي للهاتف.', 'Использует голос синтеза речи телефона, громкость мультимедиа и текущий вывод звука.'],
+  ['Saved captures', 'Capturas salvas', 'اللقطات المحفوظة', 'Сохранённые снимки'],
+  ['Latest 100 captures. Saved in the app’s camera folder; download files to keep a copy. Clip duration follows that camera’s saved settings. Continued motion starts a new clip when the maximum length is reached.', 'Últimas 100 capturas. Salvas na pasta de câmera do app; baixe os arquivos para guardar uma cópia. A duração do clipe segue as configurações salvas dessa câmera. O movimento contínuo inicia um novo clipe quando o tamanho máximo é atingido.', 'آخر 100 لقطة. تُحفظ في مجلد الكاميرا بالتطبيق؛ نزّل الملفات للاحتفاظ بنسخة. تتبع مدة المقطع الإعدادات المحفوظة لتلك الكاميرا. تبدأ الحركة المستمرة مقطعًا جديدًا عند بلوغ الحد الأقصى للطول.', 'Последние 100 снимков. Хранятся в папке камеры приложения; скачайте файлы, чтобы сохранить копию. Длительность клипа определяется сохранёнными настройками этой камеры. Непрерывное движение начинает новый клип, когда достигнута максимальная длина.'],
+  ['Web apps from Git, built and run on the phone: Node.js, Python and static sites.', 'Apps web a partir do Git, compilados e executados no celular: Node.js, Python e sites estáticos.', 'تطبيقات ويب من Git تُبنى وتعمل على الهاتف: Node.js وPython ومواقع ثابتة.', 'Веб-приложения из Git, собираемые и запускаемые на телефоне: Node.js, Python и статические сайты.'],
+  ['New deployment', 'Novo deploy', 'عملية نشر جديدة', 'Новое развёртывание'],
+  ['Move files between this device and the phone.', 'Mova arquivos entre este dispositivo e o celular.', 'انقل الملفات بين هذا الجهاز والهاتف.', 'Переносите файлы между этим устройством и телефоном.'],
+  ['Location', 'Local', 'الموقع', 'Расположение'],
+  ['New folder', 'Nova pasta', 'مجلد جديد', 'Новая папка'],
+  ['Upload a folder', 'Enviar uma pasta', 'رفع مجلد', 'Загрузить папку'],
+  ['Upload folder', 'Enviar pasta', 'رفع المجلد', 'Загрузить папку'],
+  ['Upload', 'Enviar', 'رفع', 'Загрузить'],
+  ['Size', 'Tamanho', 'الحجم', 'Размер'],
+  ['Modified', 'Modificado', 'تاريخ التعديل', 'Изменён'],
+  ['Actions', 'Ações', 'الإجراءات', 'Действия'],
+  ['Drop files or folders on the list to upload them into the open folder. Folders download as zip files.', 'Solte arquivos ou pastas na lista para enviá-los à pasta aberta. As pastas são baixadas como arquivos zip.', 'أفلت الملفات أو المجلدات على القائمة لرفعها إلى المجلد المفتوح. تُنزَّل المجلدات كملفات zip.', 'Перетащите файлы или папки в список, чтобы загрузить их в открытую папку. Папки скачиваются как zip-архивы.'],
+  ['A shell on the phone in your browser, the keys that may log in over SSH, and who did.', 'Um shell no celular direto no navegador, as chaves que podem entrar por SSH e quem entrou.', 'واجهة أوامر على الهاتف في متصفحك، والمفاتيح المسموح لها بالدخول عبر SSH، ومن دخل.', 'Командная оболочка телефона в браузере, ключи, которым разрешён вход по SSH, и кто входил.'],
+  ['Shell', 'Shell', 'الطرفية', 'Оболочка'],
+  ['Phone shell', 'Shell do celular', 'طرفية الهاتف', 'Оболочка телефона'],
+  ['Alpine Linux', 'Alpine Linux', 'Alpine Linux', 'Alpine Linux'],
+  ['Not connected', 'Desconectado', 'غير متصل', 'Не подключено'],
+  ['Disconnect', 'Desconectar', 'قطع الاتصال', 'Отключить'],
+  ['Connect to open a shell on the phone.<br><span>Type <span>alpine</span> in the phone shell for Linux, or pick Alpine above.</span>', 'Conecte-se para abrir um shell no celular.<br><span>Digite <span>alpine</span> no shell do celular para entrar no Linux, ou escolha Alpine acima.</span>', 'اتصل لفتح طرفية على الهاتف.<br><span>اكتب <span>alpine</span> في طرفية الهاتف للدخول إلى Linux، أو اختر Alpine أعلاه.</span>', 'Подключитесь, чтобы открыть оболочку на телефоне.<br><span>Введите <span>alpine</span> в оболочке телефона, чтобы перейти в Linux, или выберите Alpine выше.</span>'],
+  ['SSH keys', 'Chaves SSH', 'مفاتيح SSH', 'SSH-ключи'],
+  ['Add a public key', 'Adicionar uma chave pública', 'إضافة مفتاح عام', 'Добавить открытый ключ'],
+  ['Key name', 'Nome da chave', 'اسم المفتاح', 'Имя ключа'],
+  ['Name (optional), e.g. Work laptop', 'Nome (opcional), p. ex. Notebook do trabalho', 'الاسم (اختياري)، مثل: حاسوب العمل', 'Имя (необязательно), например «Рабочий ноутбук»'],
+  ['Add key', 'Adicionar chave', 'إضافة المفتاح', 'Добавить ключ'],
+  ['On your computer: <span>cat ~/.ssh/id_ed25519.pub</span> (or create one with <span>ssh-keygen -t ed25519</span>). Then connect with <span>%1</span>.', 'No seu computador: <span>cat ~/.ssh/id_ed25519.pub</span> (ou crie uma com <span>ssh-keygen -t ed25519</span>). Depois conecte-se com <span>%1</span>.', 'على حاسوبك: <span>cat ~/.ssh/id_ed25519.pub</span> (أو أنشئ مفتاحًا بالأمر <span>ssh-keygen -t ed25519</span>). ثم اتصل بالأمر <span>%1</span>.', 'На компьютере: <span>cat ~/.ssh/id_ed25519.pub</span> (или создайте ключ командой <span>ssh-keygen -t ed25519</span>). Затем подключитесь командой <span>%1</span>.'],
+  ['Sessions', 'Sessões', 'الجلسات', 'Сеансы'],
+  ['History', 'Histórico', 'السجل', 'История'],
+  ['Alpine', 'Alpine', 'Alpine', 'Alpine'],
+  ['Browse the SQLite databases your apps keep: tables and relations, rows, and a SQL console. Read-only unless you switch changes on.', 'Explore os bancos de dados SQLite que seus apps mantêm: tabelas e relações, linhas e um console SQL. Somente leitura, a menos que você ative as alterações.', 'تصفّح قواعد بيانات SQLite التي تحتفظ بها تطبيقاتك: الجداول والعلاقات والصفوف ووحدة تحكم SQL. للقراءة فقط ما لم تفعّل التغييرات.', 'Просматривайте базы данных SQLite ваших приложений: таблицы и связи, строки и консоль SQL. Только чтение, пока вы не включите изменения.'],
+  ['A built-in store of free-form JSON documents in collections, for scripts and apps that need somewhere to keep data.', 'Um armazenamento integrado de documentos JSON livres em coleções, para scripts e apps que precisam de um lugar para guardar dados.', 'مخزن مدمج لمستندات JSON حرة في مجموعات، للسكربتات والتطبيقات التي تحتاج إلى مكان لحفظ البيانات.', 'Встроенное хранилище произвольных JSON-документов в коллекциях для скриптов и приложений, которым нужно где-то хранить данные.'],
+  ['New collection', 'Nova coleção', 'مجموعة جديدة', 'Новая коллекция'],
+  ['Serve your own domain names from this phone: each name points at a deployment, an app, a folder or a port.', 'Sirva seus próprios nomes de domínio a partir deste celular: cada nome aponta para um deploy, um app, uma pasta ou uma porta.', 'قدّم أسماء النطاقات الخاصة بك من هذا الهاتف: يشير كل اسم إلى عملية نشر أو تطبيق أو مجلد أو منفذ.', 'Обслуживайте собственные доменные имена с этого телефона: каждое имя указывает на развёртывание, приложение, папку или порт.'],
+  ['Add a domain', 'Adicionar um domínio', 'إضافة نطاق', 'Добавить домен'],
+  ['Who is visiting your sites: the newest requests Web hosting has served.', 'Quem está visitando seus sites: as requisições mais recentes atendidas pela Hospedagem web.', 'من يزور مواقعك: أحدث الطلبات التي خدمتها «استضافة الويب».', 'Кто посещает ваши сайты: последние запросы, обработанные веб-хостингом.'],
+  ['Host', 'Host', 'المضيف', 'Хост'],
+  ['All hosts', 'Todos os hosts', 'كل المضيفين', 'Все хосты'],
+  ['Status', 'Status', 'الحالة', 'Статус'],
+  ['All', 'Todos', 'الكل', 'Все'],
+  ['How many', 'Quantas', 'العدد', 'Сколько'],
+  ['Last 100', 'Últimas 100', 'آخر 100', 'Последние 100'],
+  ['Last 250', 'Últimas 250', 'آخر 250', 'Последние 250'],
+  ['Last 500', 'Últimas 500', 'آخر 500', 'Последние 500'],
+  ['Last 1000', 'Últimas 1000', 'آخر 1000', 'Последние 1000'],
+  ['Auto-refresh', 'Atualização automática', 'تحديث تلقائي', 'Автообновление'],
+  ['Refresh', 'Atualizar', 'تحديث', 'Обновить'],
+  ['Keep a DuckDNS or Cloudflare name pointed at your home’s public address, even when your provider changes it.', 'Mantenha um nome DuckDNS ou Cloudflare apontando para o endereço público da sua casa, mesmo quando o provedor o muda.', 'أبقِ اسمًا من DuckDNS أو Cloudflare موجّهًا إلى عنوان منزلك العام حتى عندما يغيّره مزوّدك.', 'Держите имя DuckDNS или Cloudflare направленным на публичный адрес вашего дома, даже если провайдер его меняет.'],
+  ['Add an entry', 'Adicionar uma entrada', 'إضافة إدخال', 'Добавить запись'],
+  ['Dynamic DNS only keeps the name current. To be reachable from outside you still have to <b>forward the port on your router</b> to this phone, or use a Cloudflare Tunnel under Domains instead.', 'O DNS dinâmico só mantém o nome atualizado. Para ser acessível de fora, você ainda precisa <b>encaminhar a porta no roteador</b> para este celular ou usar um Cloudflare Tunnel em Domínios.', 'يُبقي DNS الديناميكي الاسم محدّثًا فقط. وللوصول من الخارج لا يزال عليك <b>إعادة توجيه المنفذ في الموجّه</b> إلى هذا الهاتف، أو استخدام Cloudflare Tunnel من «النطاقات».', 'Динамический DNS лишь поддерживает актуальность имени. Чтобы быть доступным снаружи, нужно ещё <b>пробросить порт на роутере</b> на этот телефон или воспользоваться Cloudflare Tunnel в разделе «Домены».'],
+  ['Choose which addresses may open the dashboard and your web sites.', 'Escolha quais endereços podem abrir o painel e seus sites.', 'اختر العناوين المسموح لها بفتح لوحة التحكم ومواقعك.', 'Выберите, каким адресам разрешено открывать панель и ваши сайты.'],
+  ['Your address', 'Seu endereço', 'عنوانك', 'Ваш адрес'],
+  ['How rules are checked, in plain words:', 'Como as regras são verificadas, em palavras simples:', 'كيف تُفحص القواعد، بعبارات بسيطة:', 'Как проверяются правила, простыми словами:'],
+  ['The Homedroid control panel on this phone is <b>always let in</b>, so you can’t lock yourself out of the phone. Tunnels, Tailscale and other programs on the phone appear as <span>127.0.0.1</span> and follow the rules below, so Allow that address to let them in.', 'O painel de controle do Homedroid neste celular <b>sempre é admitido</b>, para que você não se bloqueie fora do celular. Túneis, o Tailscale e outros programas no celular aparecem como <span>127.0.0.1</span> e seguem as regras abaixo; então permita esse endereço para deixá-los entrar.', 'لوحة تحكم Homedroid على هذا الهاتف <b>مسموح لها دائمًا</b>، فلا تحجب نفسك عن الهاتف. تظهر الأنفاق وTailscale والبرامج الأخرى على الهاتف باسم <span>127.0.0.1</span> وتتبع القواعد أدناه، لذا اسمح بهذا العنوان لإدخالها.', 'Панель управления Homedroid на этом телефоне <b>пускается всегда</b>, чтобы вы не заблокировали себе доступ к телефону. Туннели, Tailscale и другие программы на телефоне видны как <span>127.0.0.1</span> и подчиняются правилам ниже, поэтому разрешите этот адрес, чтобы их пускать.'],
+  ['If a <b>Deny</b> rule matches a visitor’s address, they are blocked. Deny always wins, so the order of the rules doesn’t matter.', 'Se uma regra de <b>Bloqueio</b> corresponder ao endereço de um visitante, ele é bloqueado. O bloqueio sempre vence, então a ordem das regras não importa.', 'إذا طابقت قاعدة <b>حظر</b> عنوان زائر فإنه يُحظر. الحظر يتغلب دائمًا، فلا يهم ترتيب القواعد.', 'Если правило <b>«Запретить»</b> подходит под адрес посетителя, он блокируется. Запрет всегда главнее, поэтому порядок правил не важен.'],
+  ['If there are <b>Allow</b> rules for a part (dashboard or web sites), only addresses matching one of them get in. With no Allow rules, everyone who isn’t denied gets in.', 'Se houver regras de <b>Permissão</b> para uma parte (painel ou sites), só entram os endereços que correspondem a uma delas. Sem regras de Permissão, entram todos os que não foram bloqueados.', 'إذا وُجدت قواعد <b>سماح</b> لجزء ما (لوحة التحكم أو المواقع) فلا يدخل إلا من يطابق إحداها. وبدون قواعد سماح يدخل كل من لم يُحظر.', 'Если для части (панели или сайтов) есть правила <b>«Разрешить»</b>, пускаются только адреса, подходящие под одно из них. Без правил «Разрешить» пускают всех, кто не запрещён.'],
+  ['Try an address', 'Teste um endereço', 'جرّب عنوانًا', 'Проверить адрес'],
+  ['Address to test', 'Endereço a testar', 'العنوان المراد اختباره', 'Проверяемый адрес'],
+  ['See what your current (unsaved) rules do for any address.', 'Veja o que suas regras atuais (não salvas) fazem com qualquer endereço.', 'اعرف ما تفعله قواعدك الحالية (غير المحفوظة) بأي عنوان.', 'Посмотрите, как ваши текущие (несохранённые) правила обработают любой адрес.'],
+  ['Rules', 'Regras', 'القواعد', 'Правила'],
+  ['Action', 'Ação', 'الإجراء', 'Действие'],
+  ['Address or range', 'Endereço ou intervalo', 'عنوان أو نطاق', 'Адрес или диапазон'],
+  ['Applies to', 'Aplica-se a', 'ينطبق على', 'Применяется к'],
+  ['Note', 'Observação', 'ملاحظة', 'Заметка'],
+  ['Allow rule', 'Regra de permissão', 'قاعدة سماح', 'Правило «Разрешить»'],
+  ['Deny rule', 'Regra de bloqueio', 'قاعدة حظر', 'Правило «Запретить»'],
+  ['+ Home network', '+ Rede doméstica', '+ الشبكة المنزلية', '+ Домашняя сеть'],
+  ['+ My address', '+ Meu endereço', '+ عنواني', '+ Мой адрес'],
+  ['Revert', 'Reverter', 'تراجع', 'Отменить'],
+  ['Save rules', 'Salvar regras', 'حفظ القواعد', 'Сохранить правила'],
+  ['<b>Dashboard</b> rules guard this page (port 8800). <b>Web sites</b> rules guard the sites and domains Caddy serves (port 8080).', 'As regras de <b>Painel</b> protegem esta página (porta 8800). As regras de <b>Sites</b> protegem os sites e domínios servidos pelo Caddy (porta 8080).', 'قواعد <b>لوحة التحكم</b> تحمي هذه الصفحة (المنفذ 8800). وقواعد <b>المواقع</b> تحمي المواقع والنطاقات التي يقدّمها Caddy (المنفذ 8080).', 'Правила <b>«Панель»</b> защищают эту страницу (порт 8800). Правила <b>«Сайты»</b> защищают сайты и домены, которые обслуживает Caddy (порт 8080).'],
+  ['Let AI assistants such as Claude, Cursor and VS Code look after this phone through the Model Context Protocol, or ask the built-in agent yourself.', 'Deixe assistentes de IA como Claude, Cursor e VS Code cuidarem deste celular pelo Model Context Protocol, ou converse você mesmo com o agente integrado.', 'دع مساعدي الذكاء الاصطناعي مثل Claude وCursor وVS Code يتولّون أمر هذا الهاتف عبر Model Context Protocol، أو اسأل الوكيل المدمج بنفسك.', 'Позвольте ИИ-ассистентам вроде Claude, Cursor и VS Code управлять этим телефоном через Model Context Protocol или спросите встроенного агента сами.'],
+  ['Video guide', 'Guia em vídeo', 'دليل الفيديو', 'Видеоруководство'],
+  ['Server addresses', 'Endereços do servidor', 'عناوين الخادم', 'Адреса сервера'],
+  ['Token', 'Token', 'الرمز', 'Токен'],
+  ['Connect a client', 'Conectar um cliente', 'ربط عميل', 'Подключить клиент'],
+  ['Agent', 'Agente', 'الوكيل', 'Агент'],
+  ['Uses the same tools. Anything that changes something asks you first.', 'Usa as mesmas ferramentas. Tudo que altera algo pede sua confirmação antes.', 'يستخدم الأدوات نفسها. أي إجراء يغيّر شيئًا يطلب موافقتك أولًا.', 'Использует те же инструменты. Всё, что что-то меняет, сначала спрашивает вас.'],
+  ['Audit log', 'Log de auditoria', 'سجل التدقيق', 'Журнал аудита'],
+  ['Pair your computers with the phone: run MacroPads keys on them, and use the phone’s camera as a webcam.', 'Pareie seus computadores com o celular: execute teclas do MacroPads neles e use a câmera do celular como webcam.', 'اقرن حواسيبك بالهاتف: شغّل مفاتيح MacroPads عليها، واستخدم كاميرا الهاتف ككاميرا ويب.', 'Свяжите свои компьютеры с телефоном: запускайте на них клавиши MacroPads и используйте камеру телефона как веб-камеру.'],
+  ['Pair a computer', 'Parear um computador', 'اقتران بكمبيوتر', 'Подключить компьютер'],
+  ['Your computers', 'Seus computadores', 'حواسيبك', 'Ваши компьютеры'],
+  ['Use the phone as a webcam', 'Use o celular como webcam', 'استخدم الهاتف ككاميرا ويب', 'Телефон как веб-камера'],
+  ['Pair a computer, then on the phone open <b>MacroPads</b> → <b>Your computers</b> and choose <b>Enable Desktop webcam</b> (it asks for camera permission and keeps a notification while it is ready). Then pick the phone as the camera in Homedroid Desktop. Stop IPCam capture first: only one of them can use the camera at a time. The webcam can’t be turned on from this dashboard because the phone has to grant camera access itself.', 'Pareie um computador e, no celular, abra <b>MacroPads</b> → <b>Seus computadores</b> e escolha <b>Ativar webcam do Desktop</b> (ele pede permissão de câmera e mantém uma notificação enquanto estiver pronto). Depois escolha o celular como câmera no Homedroid Desktop. Pare antes a captura da IPCam: só uma delas pode usar a câmera por vez. A webcam não pode ser ligada por este painel porque o próprio celular precisa conceder o acesso à câmera.', 'اقرن حاسوبًا، ثم افتح على الهاتف <b>MacroPads</b> ← <b>حواسيبك</b> واختر <b>تفعيل كاميرا ويب سطح المكتب</b> (يطلب إذن الكاميرا ويُبقي إشعارًا ما دام جاهزًا). ثم اختر الهاتف ككاميرا في Homedroid Desktop. أوقف التقاط IPCam أولًا: لا يستطيع استخدام الكاميرا إلا أحدهما في كل مرة. لا يمكن تشغيل كاميرا الويب من لوحة التحكم هذه لأن الهاتف نفسه يجب أن يمنح إذن الكاميرا.', 'Подключите компьютер, затем на телефоне откройте <b>MacroPads</b> → <b>Ваши компьютеры</b> и выберите <b>Включить веб-камеру для компьютера</b> (потребуется разрешение на камеру, а пока она готова, висит уведомление). Затем выберите телефон как камеру в Homedroid Desktop. Сначала остановите съёмку IPCam: камеру может использовать только что-то одно. Включить веб-камеру из этой панели нельзя, так как доступ к камере должен выдать сам телефон.'],
+  ['MacroPads deck', 'Painel do MacroPads', 'لوحة MacroPads', 'Панель MacroPads'],
+  ['Your own email on this phone: a mail server for your domain, with the DNS records, accounts and mail app settings to go with it.', 'Seu próprio e-mail neste celular: um servidor de e-mail para o seu domínio, com os registros DNS, as contas e as configurações do app de e-mail.', 'بريدك الإلكتروني الخاص على هذا الهاتف: خادم بريد لنطاقك مع سجلات DNS والحسابات وإعدادات تطبيق البريد.', 'Собственная почта на этом телефоне: почтовый сервер для вашего домена с DNS-записями, аккаунтами и настройками почтовых приложений.'],
+  ['Guide', 'Guia', 'الدليل', 'Руководство'],
+  ['Share this phone’s internet with other devices through its own Wi-Fi network and a built-in proxy. No root needed.', 'Compartilhe a internet deste celular com outros dispositivos por uma rede Wi-Fi própria e um proxy integrado. Sem precisar de root.', 'شارك إنترنت هذا الهاتف مع أجهزة أخرى عبر شبكة Wi-Fi خاصة به وبروكسي مدمج. لا حاجة إلى صلاحيات الجذر.', 'Раздавайте интернет этого телефона другим устройствам через собственную сеть Wi-Fi и встроенный прокси. Root не нужен.'],
+  ['For a phone that stays plugged in: a smart plug switches the charger so the battery stays between two levels instead of sitting at 100%.', 'Para um celular que fica sempre na tomada: uma tomada inteligente liga e desliga o carregador para a bateria ficar entre dois níveis em vez de ficar em 100%.', 'للهاتف الذي يبقى موصولًا بالشاحن: يتحكم مقبس ذكي بالشاحن لتبقى البطارية بين مستويين بدل البقاء عند 100%.', 'Для телефона, который всегда на зарядке: умная розетка включает и выключает зарядку, чтобы батарея держалась между двумя уровнями, а не на 100%.'],
+  ['Send infrared codes from this phone\'s emitter, for example from Home Assistant automations.', 'Envie códigos infravermelhos pelo emissor deste celular, por exemplo em automações do Home Assistant.', 'أرسل رموزًا بالأشعة تحت الحمراء من مرسل هذا الهاتف، مثلًا من أتمتة Home Assistant.', 'Отправляйте ИК-коды с передатчика этого телефона, например из автоматизаций Home Assistant.'],
+  ['Copy diagnostics', 'Copiar diagnóstico', 'نسخ التشخيص', 'Скопировать диагностику'],
+  ['Back', 'Voltar', 'رجوع', 'Назад'],
+  ['Next', 'Avançar', 'التالي', 'Далее'],
+  ['Customize', 'Personalizar', 'تخصيص', 'Настройка'],
+  ['Download your layout, theme and widgets as a file', 'Baixe seu layout, tema e widgets como um arquivo', 'نزّل تخطيطك وسمتك وأدواتك كملف', 'Скачать вашу компоновку, тему и виджеты файлом'],
+  ['Export', 'Exportar', 'تصدير', 'Экспорт'],
+  ['Import', 'Importar', 'استيراد', 'Импорт'],
+  ['Reset', 'Redefinir', 'إعادة تعيين', 'Сбросить'],
+  ['Presets', 'Predefinições', 'الإعدادات المسبقة', 'Пресеты'],
+  ['Customize sections', 'Seções de personalização', 'أقسام التخصيص', 'Разделы настроек'],
+  ['Add a widget', 'Adicionar um widget', 'إضافة أداة', 'Добавить виджет'],
+  ['Search pages and actions', 'Buscar páginas e ações', 'البحث في الصفحات والإجراءات', 'Поиск страниц и действий'],
+  ['Where would you like to go?', 'Para onde você quer ir?', 'إلى أين تريد الذهاب؟', 'Куда хотите перейти?'],
+  ['Pages and actions', 'Páginas e ações', 'الصفحات والإجراءات', 'Страницы и действия'],
+  ['↑ ↓ to navigate · Enter to open · Esc to close', '↑ ↓ para navegar · Enter para abrir · Esc para fechar', '↑ ↓ للتنقل · Enter للفتح · Esc للإغلاق', '↑ ↓ — перемещение · Enter — открыть · Esc — закрыть'],
+  ['Pages', 'Páginas', 'الصفحات', 'Страницы'],
+  ['Terminal', 'Terminal', 'الطرفية', 'Терминал'],
+  ['Open the page menu', 'Abrir o menu de páginas', 'فتح قائمة الصفحات', 'Открыть меню страниц'],
+  ['Menu', 'Menu', 'القائمة', 'Меню'],
+// ---- rows end
+];
+/** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
+function dashLocale(language, saved) {
+  language = language === undefined ? (typeof navigator !== 'undefined' ? navigator.language : '') : language;
+  if (saved === undefined) { try { saved = localStorage.getItem('hd.lang'); } catch (e) { saved = null; } }
+  const l = String(saved || language || '');
+  const tag = /^pt(?:-|_|$)/i.test(l) ? 'pt-BR' : /^ar(?:-|_|$)/i.test(l) ? 'ar' : /^ru(?:-|_|$)/i.test(l) ? 'ru' : /^es(?:-|_|$)/i.test(l) ? 'es'
+    : /^zh-(?:hant|tw|hk|mo)/i.test(l) ? 'zh-TW' : 'en';
+  return DASH_LOCALES.includes(tag) ? tag : 'en';
+}
+const DASH = (() => {
+  const locale = dashLocale(), col = DASH_LOCALES.indexOf(locale) + 1, exact = new Map(), patterns = [];
+  const norm = s => String(s).replace(/\s+/g, ' ').trim();
+  if (col) for (const row of DASH_ROWS) {
+    const key = norm(row[0]), value = row[col];
+    if (value == null || value === '') continue;
+    if (/%\d/.test(key)) {
+      const parts = key.split(/%\d/), order = [...key.matchAll(/%(\d)/g)].map(m => +m[1]);
+      patterns.push({re: new RegExp('^' + parts.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$'), order, weight: parts.join('').length, value});
+    } else exact.set(key, value);
+  }
+  patterns.sort((a, b) => b.weight - a.weight);
+  const plural = (value, args) => {
+    if (typeof value === 'string') return value;
+    const n = args.map(Number).find(x => Number.isFinite(x));
+    let cat = 'other'; try { cat = new Intl.PluralRules(locale).select(n === undefined ? 2 : n); } catch (e) {}
+    return value[cat] ?? value.other ?? '';
+  };
+  const fill = (value, args, real = args) => plural(value, real).replace(/%(\d)/g, (m, i) => args[i - 1] ?? m);
+  /** The translation of one normalized English phrase, or null. */
+  const lookup = (key, sub, real) => {
+    if (exact.has(key)) return fill(exact.get(key), []);
+    for (const p of patterns) {
+      const m = p.re.exec(key); if (!m) continue;
+      const args = []; p.order.forEach((n, i) => { args[n - 1] = sub ? sub(m[i + 1]) : m[i + 1]; });
+      return fill(p.value, args, real || args);
+    }
+    return null;
+  };
+  return {locale, norm, lookup, size: exact.size + patterns.length};
+})();
+/** t('Delete %1?', name): the phrase in the dashboard language, English if it has no row. */
+function t(english, ...args) {
+  const hit = DASH.locale === 'en' ? null : DASH.lookup(DASH.norm(english), null, args);
+  return (hit ?? english).replace(/%(\d)/g, (m, i) => args[i - 1] ?? m);
+}
+const I18N_ATTRS = ['aria-label', 'title', 'placeholder', 'alt', 'data-label'];
+const I18N_INLINE = new Set(['B', 'I', 'EM', 'STRONG', 'A', 'CODE', 'KBD', 'SPAN', 'BDI', 'U', 'SMALL', 'BR', 'MARK', 'S', 'ABBR']);
+const I18N_SKIP = 'script,style,pre,code,textarea,svg,[translate="no"],[data-no-i18n]';
+/** The inline markup of an element as a catalogue key: tags without attributes, text escaped. Null if it is not plain inline content. */
+function i18nSkeleton(el) {
+  let out = '';
+  for (const c of el.childNodes) {
+    if (c.nodeType === 3) { out += c.data.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    else if (c.nodeType === 1 && I18N_INLINE.has(c.tagName) && !c.matches(I18N_SKIP.replace('code,', ''))) {
+      if (c.tagName === 'BR') out += '<br>';
+      else { const inner = i18nSkeleton(c); if (inner === null) return null; out += '<' + c.tagName.toLowerCase() + '>' + inner + '</' + c.tagName.toLowerCase() + '>'; }
+    } else if (c.nodeType === 8) continue;
+    else return null;
+    if (out.length > 1500) return null;
+  }
+  return out;
+}
+/** Replaces el's content with the translated markup, putting the original inline elements back in (listeners and attributes kept). */
+function i18nRebuild(el, html) {
+  const pool = {};
+  const collect = node => { for (const c of node.children) { (pool[c.tagName] ||= []).push(c); collect(c); } };
+  collect(el);
+  const tpl = document.createElement('template'); tpl.innerHTML = html;
+  const place = src => {
+    const out = [];
+    for (const c of src.childNodes) {
+      if (c.nodeType === 1) { const o = (pool[c.tagName] || []).shift(); if (o) { o.replaceChildren(...place(c)); out.push(o); } else out.push(document.createTextNode(c.textContent)); }
+      else out.push(document.createTextNode(c.data));
+    }
+    return out;
+  };
+  el.replaceChildren(...place(tpl.content));
+}
+function i18nAttrs(node) {
+  for (const a of I18N_ATTRS) { const v = node.getAttribute(a); if (v && /[A-Za-z]{2}/.test(v)) { const hit = DASH.lookup(DASH.norm(v), null); if (hit !== null && hit !== v) node.setAttribute(a, hit); } }
+}
+function i18nTree(node) {
+  if (node.nodeType === 3) {
+    const raw = node.data;
+    if (!/[A-Za-z]{2}/.test(raw) || node.parentNode?.closest?.(I18N_SKIP)) return;
+    const key = DASH.norm(raw), hit = DASH.lookup(key, a => DASH.lookup(a, null) ?? a);
+    if (hit !== null && hit !== raw) node.data = raw.match(/^\s*/)[0] + hit + raw.match(/\s*$/)[0];
+    return;
+  }
+  if (node.nodeType !== 1 || node.matches(I18N_SKIP)) return;
+  i18nAttrs(node);
+  if (node.firstElementChild && [...node.childNodes].some(c => c.nodeType === 3 && /[A-Za-z]{2}/.test(c.data))) {
+    const key = i18nSkeleton(node);
+    if (key !== null) { const hit = DASH.lookup(DASH.norm(key), null); if (hit !== null) { if (DASH.norm(hit) !== DASH.norm(key)) i18nRebuild(node, hit); return; } }
+  }
+  for (const c of [...node.childNodes]) i18nTree(c);
+}
+if (DASH.locale !== 'en' && typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+  document.documentElement.lang = DASH.locale; document.documentElement.dir = DASH.locale === 'ar' ? 'rtl' : 'ltr';
+  const watch = new MutationObserver(records => {
+    for (const r of records) {
+      if (r.type === 'childList') r.addedNodes.forEach(n => n.isConnected && i18nTree(n));
+      else if (r.type === 'characterData') r.target.isConnected && i18nTree(r.target);
+      else if (r.type === 'attributes') r.target.isConnected && !r.target.matches(I18N_SKIP) && i18nAttrs(r.target);
+    }
+    watch.takeRecords();
+  });
+  i18nTree(document.body); document.title = t(document.title);
+  watch.observe(document.body, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS});
+}
+// ---- End dashboard copy ----------------------------------------------------------------
+
 // ---- Utilities -------------------------------------------------------------------------
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
