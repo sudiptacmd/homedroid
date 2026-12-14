@@ -9,7 +9,7 @@ test('module update calls the selected-phone API and recovers its button after f
   const start = script.indexOf('  async updateMod(b)');
   const method = script.slice(start, script.indexOf('\n  retry:', start));
   const calls = [], button = {dataset: {id: 'jellyfin'}, disabled: false};
-  const context = vm.createContext({button, findMod: id => ({id, name: 'Jellyfin'}),
+  const context = vm.createContext({button, findMod: id => ({id, name: 'Jellyfin'}), alpineMigrationConfirm: async () => ({}),
     api: async (path, options) => { calls.push({path, options}); throw new Error('Busy'); },
     run: async promise => { try { await promise; } catch {} },
   });
@@ -218,6 +218,7 @@ test('checkModUpdates and updateAllMods call expected APIs, prompt cleanly and r
     toast: (msg, bad) => toasts.push({msg, bad: !!bad}),
     refresh: () => { refreshed++; },
     ask: async opts => { prompts.push(opts); return askResult; },
+    alpineMigrationConfirm: async () => ({}),
     run: async promise => { try { await promise; return true; } catch (e) { toasts.push({msg: e.message, bad: true}); return false; } },
     api: async (path, options) => {
       calls.push({path, options});
@@ -902,4 +903,81 @@ test('the AI page says why models cannot run on this phone', async () => {
   };
   assert.match(await notice('android'), /need Android 10 or newer/);
   assert.match(await notice('cpu'), /can't run on this phone's CPU/);
+});
+
+test('the first apk update that moves Alpine asks first, names the big jumps and sends the confirm flag only once agreed', async () => {
+  const slice = script.slice(script.indexOf('const ALPINE_MIGRATION_COPY ='), script.indexOf('function appLoginText()'));
+  const methods = script.slice(script.indexOf('  async updateMod(b)'), script.indexOf('\n  retry:'))
+    + script.slice(script.indexOf('  async updateAllMods(b)'), script.indexOf('\n  toggleMod,'));
+  const setup = (language, migration, answers) => {
+    const calls = [], prompts = [];
+    const apps = [
+      {id: 'adguard', name: 'AdGuard Home', installed: true, update: {status: 'outdated'}},
+      {id: 'mosquitto', name: 'Mosquitto', installed: true, update: {status: 'outdated'}},
+    ];
+    const ctx = vm.createContext({
+      navigator: {language}, esc: s => String(s).replaceAll('<', '&lt;'), modules: {core: [], job: {running: false}, apps, alpineMigration: migration},
+      moduleConnectionLocale: () => /^pt/i.test(language) ? 'pt-BR' : /^ar/i.test(language) ? 'ar' : /^ru/i.test(language) ? 'ru' : 'en',
+      findMod: id => apps.find(a => a.id === id),
+      ask: async o => { prompts.push(o); return answers.shift(); },
+      api: async (path, options) => { calls.push({path, body: options.body && JSON.parse(JSON.stringify(options.body))}); },
+      run: async p => { await p; },
+    });
+    vm.runInContext(slice + `\nconst ACT = {${methods}}; this.ACT = ACT;`, ctx);
+    return {ctx, calls, prompts};
+  };
+  const pending = {pending: true, from: '3.24', to: '3.25', apkApps: ['adguard'], jumps: ['jellyfin', 'adguard', 'ffmpeg']};
+
+  // Cancel changes nothing: no request at all.
+  let t = setup('en-US', pending, [null]);
+  await t.ctx.ACT.updateMod({dataset: {id: 'adguard'}, disabled: false});
+  assert.equal(t.calls.length, 0);
+  assert.match(t.prompts[0].title, /Alpine Linux to 3\.25/);
+  assert.match(t.prompts[0].text, /upgrades every installed Alpine package/);
+  assert.match(t.prompts[0].html, /Jellyfin 10\.11 → 12\.3 migrates its database and cannot be rolled back/);
+  assert.match(t.prompts[0].html, /AdGuard Home 0\.107 → 1\.0/);
+  assert.match(t.prompts[0].html, /ffmpeg gets a major update/);
+  assert.match(t.prompts[0].html, /Back up first/);
+
+  // Agreeing sends the flag.
+  t = setup('en-US', pending, [{checks: []}]);
+  await t.ctx.ACT.updateMod({dataset: {id: 'adguard'}, disabled: false});
+  assert.deepEqual(t.calls, [{path: 'modules/adguard/update', body: {confirmAlpineMigration: true}}]);
+
+  // An app that does not use the apk upgrade is not asked about it.
+  t = setup('en-US', pending, []);
+  await t.ctx.ACT.updateMod({dataset: {id: 'mosquitto'}, disabled: false});
+  assert.equal(t.prompts.length, 0); assert.equal(t.calls[0].body, undefined);
+
+  // Nothing pending: no question, no flag.
+  t = setup('en-US', {pending: false, to: '3.25', apkApps: [], jumps: []}, []);
+  await t.ctx.ACT.updateMod({dataset: {id: 'adguard'}, disabled: false});
+  assert.equal(t.prompts.length, 0); assert.equal(t.calls[0].body, undefined);
+
+  // Update all: the usual question, then the migration one; cancelling the second sends nothing.
+  t = setup('en-US', pending, [{checks: []}, null]);
+  await t.ctx.ACT.updateAllMods({disabled: false});
+  assert.equal(t.prompts.length, 2); assert.equal(t.calls.length, 0);
+  t = setup('en-US', pending, [{checks: []}, {checks: []}]);
+  await t.ctx.ACT.updateAllMods({disabled: false});
+  assert.deepEqual(t.calls, [{path: 'modules/update-all', body: {ids: ['adguard', 'mosquitto'], confirmAlpineMigration: true}}]);
+
+  // Only modules that are installed are named.
+  t = setup('en-US', {...pending, jumps: ['adguard']}, [null]);
+  await t.ctx.ACT.updateMod({dataset: {id: 'adguard'}, disabled: false});
+  assert.doesNotMatch(t.prompts[0].html, /Jellyfin 10/);
+
+  // Every locale of the module copy tables carries the whole dialog; Arabic is right to left.
+  const copy = vm.runInContext('ALPINE_MIGRATION_COPY', t.ctx);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'en', 'pt-BR', 'ru']);
+  for (const [loc, c] of Object.entries(copy)) {
+    assert.deepEqual(Object.keys(c).sort(), Object.keys(copy.en).sort(), loc);
+    assert.deepEqual(Object.keys(c.jump).sort(), ['adguard', 'ffmpeg', 'jellyfin'], loc);
+    assert.match(c.title('3.25'), /3\.25/, loc); assert.match(c.confirm('3.25'), /3\.25/, loc);
+  }
+  for (const [lang, loc] of [['pt-BR', 'pt-BR'], ['ar', 'ar'], ['ru-RU', 'ru']]) {
+    t = setup(lang, pending, [null]);
+    await t.ctx.ACT.updateMod({dataset: {id: 'adguard'}, disabled: false});
+    assert.equal(t.prompts[0].locale, loc); assert.notEqual(t.prompts[0].title, copy.en.title('3.25'));
+  }
 });

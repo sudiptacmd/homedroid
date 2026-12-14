@@ -104,6 +104,23 @@ class AlpineBranchCoreTest {
         assertTrue(AlpineBranchCore.TARGET_VERSION.startsWith(AlpineBranchCore.TARGET + "."))
     }
 
+    @Test fun confirmationOnlyWhenPendingAndApkUpgradeRuns() {
+        assertTrue(AlpineBranchCore.confirmationRequired(true, listOf("apk"), false))
+        assertTrue(AlpineBranchCore.confirmationRequired(true, listOf("stamp", "apk"), false))
+        assertFalse(AlpineBranchCore.confirmationRequired(true, listOf("apk"), true))
+        assertFalse(AlpineBranchCore.confirmationRequired(false, listOf("apk"), false))
+        assertFalse(AlpineBranchCore.confirmationRequired(true, listOf("oci", "pypi", "stamp", "manual"), false))
+        assertFalse(AlpineBranchCore.confirmationRequired(true, emptyList(), false))
+    }
+
+    @Test fun bigJumpsNameOnlyInstalledModules() {
+        assertEquals(emptyList<String>(), AlpineBranchCore.bigJumps(listOf("mosquitto", "syncthing")))
+        assertEquals(listOf("adguard"), AlpineBranchCore.bigJumps(listOf("adguard")))
+        assertEquals(listOf("jellyfin", "ffmpeg"), AlpineBranchCore.bigJumps(listOf("jellyfin")))
+        assertEquals(listOf("ffmpeg"), AlpineBranchCore.bigJumps(listOf("homeassistant")))
+        assertEquals(listOf("jellyfin", "adguard", "ffmpeg"), AlpineBranchCore.bigJumps(listOf("adguard", "jellyfin", "homeassistant")))
+    }
+
     @Test fun labelNamesBranch() {
         assertEquals("Alpine 3.24", AlpineBranchCore.label("3.24"))
         assertEquals("Alpine", AlpineBranchCore.label(null))

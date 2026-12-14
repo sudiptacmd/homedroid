@@ -500,6 +500,14 @@
     <string name="apps_setup_login_err_unreachable">Não foi possível conectar ao %1$s; aguarde ele iniciar e tente novamente</string>
     <string name="apps_setup_login_err_unexpected">Resposta inesperada do %1$s</string>
     <string name="apps_setup_login_err_rejected">O %1$s recusou as configurações de login</string>
+    <string name="apps_alpine_move_title">Mover o Alpine Linux para a versão %1$s?</string>
+    <string name="apps_alpine_move_body">Esta atualização move o Alpine Linux para a versão %1$s e atualiza todos os pacotes Alpine instalados, não apenas o que você escolheu. Os apps reiniciam ao terminar.</string>
+    <string name="apps_alpine_move_heading">Grandes saltos de versão entre os seus módulos:</string>
+    <string name="apps_alpine_move_jump_jellyfin">O Jellyfin 10.11 → 12.3 migra o banco de dados e não pode ser revertido.</string>
+    <string name="apps_alpine_move_jump_adguard">AdGuard Home 0.107 → 1.0.</string>
+    <string name="apps_alpine_move_jump_ffmpeg">O ffmpeg recebe uma atualização de versão principal (8 → 9; o do Jellyfin, 7 → 8).</string>
+    <string name="apps_alpine_move_backup">Faça um backup antes. Copie os dados dos seus apps para outro celular pela página Files do painel web, ou mova o módulo com a opção Move do painel, deixando \"Remove it from the old phone\" desmarcado.</string>
+    <string name="apps_alpine_move_confirm">Mover para o Alpine %1$s e atualizar</string>
     <string name="apps_setup_login_err_unsupported">O %1$s não oferece configuração de login por aqui</string>
     <string name="apps_setup_login_ready">Login do %1$s salvo — já acessível na sua rede</string>
     <string name="apps_setup_login_restarting">Login do %1$s salvo; concluindo inicialização na rede</string>

@@ -103,6 +103,34 @@ object AlpineBranchCore {
             "apk --repositories-file $file update && apk --repositories-file $file version -l '<'"
     }
 
+    /** JSON body flag the dashboard sends once the user has agreed to the migration. */
+    const val CONFIRM_FIELD = "confirmAlpineMigration"
+
+    const val REFUSED = "This update moves Alpine Linux to $TARGET and upgrades every installed Alpine package " +
+        "(Jellyfin, AdGuard Home and ffmpeg can jump major versions). Back up first, then confirm the update."
+
+    /**
+     * Whether an update request must be refused until the user confirms: the migration is
+     * pending, the request will run the apk upgrade (some target app uses the `apk` driver)
+     * and no explicit confirmation came with it.
+     */
+    fun confirmationRequired(pending: Boolean, targetKinds: Collection<String>, confirmed: Boolean): Boolean =
+        pending && !confirmed && targetKinds.any { it == "apk" }
+
+    /**
+     * Big package jumps worth naming in the confirmation, for the modules that are installed.
+     * Keys: "jellyfin" (10.11 to 12.3, migrates its database), "adguard" (0.107 to 1.0) and
+     * "ffmpeg" (major update, used by Jellyfin and Home Assistant).
+     */
+    fun bigJumps(installedAppIds: Collection<String>): List<String> {
+        val ids = installedAppIds.toSet()
+        return buildList {
+            if ("jellyfin" in ids) add("jellyfin")
+            if ("adguard" in ids) add("adguard")
+            if ("jellyfin" in ids || "homeassistant" in ids) add("ffmpeg")
+        }
+    }
+
     /** Version label for the user-visible log, "3.24" -> "Alpine 3.24". */
     fun label(branch: String?): String = if (branch == null) "Alpine" else "Alpine $branch"
 }

@@ -2709,6 +2709,75 @@ function moduleConnectionLocale() {
   const language = typeof navigator !== 'undefined' ? navigator.language : '';
   return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : /^ru(?:-|$)/i.test(language) ? 'ru' : 'en';
 }
+// The first apk update on a phone still on an older Alpine release moves it to this build's
+// release and upgrades every package, so the user is asked first (the phone refuses otherwise).
+const ALPINE_MIGRATION_COPY = {
+  en: {
+    title: to => `Move Alpine Linux to ${to}?`,
+    text: to => `This update moves Alpine Linux to ${to} and upgrades every installed Alpine package, not only the one you chose. Apps restart when it is done.`,
+    jumpsHead: 'Big version jumps among your modules:',
+    jump: {
+      jellyfin: 'Jellyfin 10.11 → 12.3 migrates its database and cannot be rolled back.',
+      adguard: 'AdGuard Home 0.107 → 1.0.',
+      ffmpeg: "ffmpeg gets a major update (8 → 9; Jellyfin's ffmpeg 7 → 8).",
+    },
+    backup: 'Back up first. Copy your apps\' data to another phone from Files ("Copy to another phone…") or with a module\'s "Move" option, leaving "Remove it from the old phone" unticked.',
+    confirm: to => `Move to Alpine ${to} and update`,
+    cancel: 'Cancel',
+  },
+  'pt-BR': {
+    title: to => `Mover o Alpine Linux para a versão ${to}?`,
+    text: to => `Esta atualização move o Alpine Linux para a versão ${to} e atualiza todos os pacotes Alpine instalados, não apenas o que você escolheu. Os apps reiniciam ao terminar.`,
+    jumpsHead: 'Grandes saltos de versão entre os seus módulos:',
+    jump: {
+      jellyfin: 'Jellyfin 10.11 → 12.3 migra o banco de dados e não pode ser revertido.',
+      adguard: 'AdGuard Home 0.107 → 1.0.',
+      ffmpeg: 'O ffmpeg recebe uma atualização de versão principal (8 → 9; o ffmpeg do Jellyfin, 7 → 8).',
+    },
+    backup: 'Faça um backup antes. Copie os dados dos seus apps para outro celular em Files ("Copy to another phone…") ou com a opção "Move" do módulo, deixando "Remove it from the old phone" desmarcado.',
+    confirm: to => `Mover para o Alpine ${to} e atualizar`,
+    cancel: 'Cancelar',
+  },
+  ar: {
+    title: to => `نقل Alpine Linux إلى الإصدار ${to}؟`,
+    text: to => `يقوم هذا التحديث بنقل Alpine Linux إلى الإصدار ${to} وترقية جميع حزم Alpine المثبّتة، وليس الحزمة التي اخترتها فقط. ستُعاد تشغيل التطبيقات عند الانتهاء.`,
+    jumpsHead: 'قفزات كبيرة في الإصدارات ضمن وحداتك:',
+    jump: {
+      jellyfin: 'Jellyfin 10.11 ← 12.3 يرحّل قاعدة بياناته ولا يمكن التراجع عن ذلك.',
+      adguard: 'AdGuard Home 0.107 ← 1.0.',
+      ffmpeg: 'يحصل ffmpeg على تحديث رئيسي (8 ← 9؛ وffmpeg الخاص بـ Jellyfin من 7 ← 8).',
+    },
+    backup: 'خذ نسخة احتياطية أولاً. انسخ بيانات تطبيقاتك إلى هاتف آخر من Files عبر "Copy to another phone…" أو بخيار "Move" في الوحدة مع ترك "Remove it from the old phone" غير محدد.',
+    confirm: to => `الانتقال إلى Alpine ${to} والتحديث`,
+    cancel: 'إلغاء',
+  },
+  ru: {
+    title: to => `Перевести Alpine Linux на версию ${to}?`,
+    text: to => `Это обновление переводит Alpine Linux на версию ${to} и обновляет все установленные пакеты Alpine, а не только выбранный. После завершения приложения перезапустятся.`,
+    jumpsHead: 'Крупные скачки версий среди ваших модулей:',
+    jump: {
+      jellyfin: 'Jellyfin 10.11 → 12.3 переносит свою базу данных, откатить это нельзя.',
+      adguard: 'AdGuard Home 0.107 → 1.0.',
+      ffmpeg: 'ffmpeg получает обновление основной версии (8 → 9; ffmpeg в Jellyfin: 7 → 8).',
+    },
+    backup: 'Сначала сделайте резервную копию. Скопируйте данные приложений на другой телефон в разделе Files («Copy to another phone…») или параметром модуля «Move», не отмечая «Remove it from the old phone».',
+    confirm: to => `Перейти на Alpine ${to} и обновить`,
+    cancel: 'Отмена',
+  },
+};
+/**
+ * Asks before an update that would move Alpine to a newer release. Resolves the request body
+ * to send ({} when nothing is pending, the confirm flag once agreed) or null if cancelled.
+ */
+async function alpineMigrationConfirm(ids) {
+  const mig = modules?.alpineMigration;
+  if (!mig?.pending || !ids.some(id => (mig.apkApps || []).includes(id))) return {};
+  const locale = moduleConnectionLocale(), c = ALPINE_MIGRATION_COPY[locale] || ALPINE_MIGRATION_COPY.en;
+  const jumps = (mig.jumps || []).filter(k => c.jump[k]);
+  const html = `${jumps.length ? `<div class="hint">${esc(c.jumpsHead)}</div><ul>${jumps.map(k => `<li>${esc(c.jump[k])}</li>`).join('')}</ul>` : ''}<div>${esc(c.backup)}</div>`;
+  const r = await ask({title: c.title(mig.to), text: c.text(mig.to), html, confirm: c.confirm(mig.to), cancel: c.cancel, locale});
+  return r ? {confirmAlpineMigration: true} : null;
+}
 function appLoginText() {
   const locale = moduleConnectionLocale();
   return {locale: APP_LOGIN_COPY[locale] ? locale : 'en', copy: APP_LOGIN_COPY[locale] || APP_LOGIN_COPY.en};
@@ -5259,7 +5328,10 @@ const ACT = {
   dismissSetupNotice: b => run(api(`modules/${encodeURIComponent(b.dataset.id)}/dismiss-setup-notice`, {method: 'POST'}), ''),
   async updateMod(b) {
     const x = findMod(b.dataset.id); b.disabled = true;
-    try { await run(api(`modules/${x.id}/update`, {method: 'POST'}), `Updating ${x.name}`); }
+    try {
+      const body = await alpineMigrationConfirm([x.id]);
+      if (body) await run(api(`modules/${x.id}/update`, {method: 'POST', body: body.confirmAlpineMigration ? body : undefined}), `Updating ${x.name}`);
+    }
     finally { b.disabled = false; }
   },
   retry: () => refresh(),
@@ -5282,8 +5354,10 @@ const ACT = {
       confirm: `Update all (${eligible.length})`,
     });
     if (!r) return;
+    const migration = await alpineMigrationConfirm(eligible.map(x => x.id));
+    if (!migration) return;
     b.disabled = true;
-    try { await run(api('modules/update-all', {method: 'POST', body: {ids: eligible.map(x => x.id)}}), `Updating ${eligible.length} app${eligible.length === 1 ? '' : 's'}`); }
+    try { await run(api('modules/update-all', {method: 'POST', body: {ids: eligible.map(x => x.id), ...migration}}), `Updating ${eligible.length} app${eligible.length === 1 ? '' : 's'}`); }
     finally { b.disabled = false; }
   },
   toggleMod,

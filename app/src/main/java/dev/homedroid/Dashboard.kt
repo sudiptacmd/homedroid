@@ -472,6 +472,30 @@ class Dashboard(private val ctx: Context) {
         }
         return JSONObject().put("core", core).put("apps", catalog).put("job", job())
             .put("updateChecking", AppUpdates.checking)
+            .put("alpineMigration", alpineMigrationJson())
+    }
+
+    /**
+     * Whether the next apk update moves Alpine to a newer release branch. Reads only the small
+     * local repositories file (no network, no proot), so it is safe in the polled status.
+     */
+    private fun alpineMigrationJson(): JSONObject {
+        val pending = alpine.migrationPending()
+        val installed = apps.installed()
+        return JSONObject()
+            .put("pending", pending)
+            .put("from", if (pending) alpine.branch() ?: JSONObject.NULL else JSONObject.NULL)
+            .put("to", AlpineBranchCore.TARGET)
+            .put("apkApps", jsonArray(if (pending) installed.filter { it.update.kind == "apk" }.map { it.id } else emptyList()))
+            .put("jumps", jsonArray(if (pending) AlpineBranchCore.bigJumps(installed.map { it.id }) else emptyList()))
+    }
+
+    /** 409 for an update that would migrate Alpine without the user's explicit confirmation. */
+    private fun alpineMigrationRefusal(targets: List<AppDef>, body: JSONObject): Response? {
+        val needs = AlpineBranchCore.confirmationRequired(
+            alpine.migrationPending(), targets.map { it.update.kind }, body.optBoolean(AlpineBranchCore.CONFIRM_FIELD),
+        )
+        return if (needs) Response.error(409, AlpineBranchCore.REFUSED) else null
     }
 
     private fun job() = JSONObject()
@@ -554,6 +578,7 @@ class Dashboard(private val ctx: Context) {
             requested,
         )
         if (ids.isEmpty()) return Response.error(409, "No apps have updates available")
+        alpineMigrationRefusal(apps.catalog.filter { it.id in ids }, r.json())?.let { return it }
         ServerService.updateAll(ctx, ids)
         return Response.json(JSONObject().put("ok", true).put("ids", jsonArray(ids)))
     }
@@ -794,6 +819,7 @@ class Dashboard(private val ctx: Context) {
             "install" -> ServerService.install(ctx, app)
             "update" -> {
                 if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
+                alpineMigrationRefusal(listOf(app), r.json())?.let { return it }
                 ServerService.update(ctx, app)
             }
             "remove" -> r.json().let {
