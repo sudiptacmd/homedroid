@@ -132,4 +132,25 @@ class OciTest {
             )
         }
     }
+
+    @Test fun totalLayerBytesSumsCompressedSizesAndIsNullWhenAnyIsMissing() {
+        fun layers(vararg sizes: Long?) = org.json.JSONArray().also { a ->
+            sizes.forEach { a.put(JSONObject().apply { if (it != null) put("size", it) }) }
+        }
+        assertEquals(31_000_000L, Oci.totalLayerBytes(layers(1_000_000, 30_000_000)))
+        assertEquals(5L, Oci.totalLayerBytes(layers(5)))
+        assertNull(Oci.totalLayerBytes(layers(1_000, null)))
+        assertNull(Oci.totalLayerBytes(layers(1_000, 0)))
+        assertNull(Oci.totalLayerBytes(org.json.JSONArray()))
+    }
+
+    @Test fun layerReadProgressCountsTheWholeBlobEvenWhenTheTarStopsEarly() {
+        val blob = ByteArray(200_000) { (it % 251).toByte() }
+        val digest = "sha256:" + MessageDigest.getInstance("SHA-256").digest(blob).joinToString("") { "%02x".format(it) }
+        val seen = mutableListOf<Long>()
+        val counted = JobProgressCore.CountingInputStream(ByteArrayInputStream(blob)) { seen += it }
+        Oci.extractLayer(counted, "application/vnd.oci.image.layer.v1.tar", digest, { input -> input.read(ByteArray(10)) })
+        assertEquals(blob.size.toLong(), seen.last())
+        assertTrue("running totals only grow", seen.zipWithNext().all { (a, b) -> b >= a })
+    }
 }

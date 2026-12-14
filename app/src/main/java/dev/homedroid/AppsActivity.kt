@@ -347,7 +347,11 @@ class AppsActivity : MobileActivity() {
         val last = Jobs.log.tail(1).firstOrNull()?.takeUnless { it.startsWith("──") }
         when {
             busy && title != null -> {
-                job.set(Tone.Primary, Icon.Download, "$title…", last ?: "Starting…")
+                // A download or package install that reports how far it is shows a determinate bar and
+                // "Downloading AdGuard Home · 12.4 MB / 31.0 MB"; anything else keeps the indeterminate bar and the last log line.
+                val progress = Jobs.progress
+                job.set(Tone.Primary, Icon.Download, "$title…", progress?.let(::progressText) ?: last ?: "Starting…")
+                jobProgress.fraction = progress?.fraction
                 jobProgress.setVisibleIfChanged(true)
                 job.view.setVisibleIfChanged(true)
             }
@@ -358,6 +362,25 @@ class AppsActivity : MobileActivity() {
             }
             else -> job.view.setVisibleIfChanged(false)
         }
+    }
+
+    /** "Downloading AdGuard Home · 12.4 MB / 31.0 MB", "Installing packages · 40%"; sizes follow the screen's language. */
+    private fun progressText(p: JobProgressCore.Progress): String {
+        val subject = p.subject
+        val label = when (p.phase) {
+            JobProgressCore.PHASE_PACKAGES_DOWNLOAD -> getString(R.string.job_progress_packages_download)
+            JobProgressCore.PHASE_PACKAGES_INSTALL -> getString(R.string.job_progress_packages_install)
+            JobProgressCore.PHASE_COPY -> if (subject != null) getString(R.string.job_progress_copy, subject) else getString(R.string.job_progress_copy_plain)
+            else -> if (subject != null) getString(R.string.job_progress_download, subject) else getString(R.string.job_progress_download_plain)
+        }
+        val detail = when {
+            p.unit == JobProgressCore.UNIT_BYTES -> {
+                val (done, total) = JobProgressCore.formatPair(p.done, p.total, resources.configuration.locales[0])
+                if (total != null) getString(R.string.job_progress_pair, done, total) else done
+            }
+            else -> p.percent?.let { getString(R.string.job_progress_percent, it) }
+        }
+        return if (detail == null) label else getString(R.string.job_progress_line, label, detail)
     }
 
     private fun setDisabled(app: AppDef, off: Boolean) {

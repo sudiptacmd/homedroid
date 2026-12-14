@@ -534,4 +534,13 @@
     <string name="apps_setup_login_err_unsupported">%1$s no admite configurar el acceso aquí</string>
     <string name="apps_setup_login_ready">Acceso a %1$s guardado; ya se puede usar desde tu red</string>
     <string name="apps_setup_login_restarting">Acceso a %1$s guardado; terminando el arranque de red</string>
+    <string name="job_progress_download">Descargando %1$s</string>
+    <string name="job_progress_download_plain">Descargando</string>
+    <string name="job_progress_packages_download">Descargando paquetes</string>
+    <string name="job_progress_packages_install">Instalando paquetes</string>
+    <string name="job_progress_copy">Copiando %1$s</string>
+    <string name="job_progress_copy_plain">Copiando</string>
+    <string name="job_progress_pair">%1$s / %2$s</string>
+    <string name="job_progress_percent">%1$d%%</string>
+    <string name="job_progress_line">%1$s · %2$s</string>
 </resources>
