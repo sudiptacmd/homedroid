@@ -119,6 +119,7 @@ class DiagnosticsCoreTest {
         assertEquals("logged in as [email]", redact("logged in as alice.smith+home@gmail.com"))
         assertEquals("tunnel [id] registered", redact("tunnel 6ff42ae2-765d-4adf-8112-31c55c1551ef registered"))
         assertEquals("wlan0 [mac] up", redact("wlan0 a4:5e:60:c2:11:9f up"))
+        assertEquals("wlan0 [mac] up", redact("wlan0 A4-5E-60-C2-11-9F up"))
         assertEquals("peer nodekey:[id] disco discokey:[id]", redact("peer nodekey:7f3a9c disco discokey:[ab12cd]"))
         assertEquals("node [id] is [tailnet host]", redact("node nAbC12dEf3CNTRL is phone.tail1234.ts.net"))
     }

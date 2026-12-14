@@ -91,7 +91,8 @@ object DiagnosticsCore {
     const val EMAIL = "[email]"
     const val ID = "[id]"
     private val EMAIL_ADDRESS = Regex("""(?i)\b[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b""")
-    private val MAC = Regex("""(?i)(?<![\w:])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![\w:])""")
+    // "-" comes first in [-:] because Android's ICU engine reads "[:" as the start of a [:property:] set.
+    private val MAC = Regex("""(?i)(?<![\w:])(?:[0-9a-f]{2}[-:]){5}[0-9a-f]{2}(?![\w:])""")
     private val UUID = Regex("""(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b""")
     /** Tailscale node, disco and machine keys, stable node ids, and MagicDNS names (which carry the tailnet name). */
     private val TAILSCALE_KEY = Regex("""(?i)\b(nodekey|discokey|machinekey|nlpub|privkey|mkey|dkey|nkey):\[?[0-9a-z]+]?""")
