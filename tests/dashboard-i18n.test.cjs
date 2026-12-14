@@ -11,12 +11,12 @@ const section = script.slice(script.indexOf('// ---- Dashboard copy'), script.in
 
 function load(language, saved) {
   const documentElement = {lang: 'en', dir: 'ltr'};
-  const body = {nodeType: 1, matches: () => false, getAttribute: () => null, childNodes: [], firstElementChild: null};
+  const body = {nodeType: 1, matches: () => false, closest: () => null, getAttribute: () => null, childNodes: [], firstElementChild: null};
   const observed = [];
   class MutationObserver { constructor() {} observe(...a) { observed.push(a); } takeRecords() { return []; } }
   const ctx = vm.createContext({navigator: {language}, localStorage: {getItem: () => saved ?? null}, MutationObserver,
     document: {documentElement, body, title: 'Homedroid'}, Intl});
-  const api = vm.runInContext(`${section}\n({DASH, DASH_ROWS, DASH_LOCALES, dashLocale, t})`, ctx);
+  const api = vm.runInContext(`${section}\n({DASH, DASH_ROWS, DASH_LOCALES, dashLocale, t, i18nTree})`, ctx);
   return {...api, documentElement, observed};
 }
 const base = load('en');
@@ -86,4 +86,47 @@ test('page titles, navigation and section blurbs in the static markup all have r
   const keep = new Set(['Homedroid', 'MCP', 'Tailscale', 'IPCam', 'Direct Share', 'Wake on LAN', 'Alpine', 'Shell', 'Ping', 'Whois', 'CPU', 'GPU', 'Hex']);
   const real = missing.filter(s => !keep.has(s) && !/^[\w.:/@-]+$/.test(s));
   assert.ok(real.length < 40, `static copy without a row (${real.length}): ${real.slice(0, 25).join(' | ')}`);
+});
+
+// A tiny DOM: just what i18nTree needs for plain text and attribute translation.
+function fake(tag, attrs = {}, kids = []) {
+  const el = {nodeType: 1, tagName: tag.toUpperCase(), attrs: {...attrs}, childNodes: kids, parentNode: null,
+    getAttribute: n => (n in el.attrs ? el.attrs[n] : null), setAttribute: (n, v) => { el.attrs[n] = v; },
+    get firstElementChild() { return el.childNodes.find(c => c.nodeType === 1) || null; }};
+  const skip = x => x.attrs.translate === 'no' || 'data-no-i18n' in x.attrs || ['SCRIPT', 'STYLE', 'PRE', 'CODE', 'TEXTAREA', 'SVG'].includes(x.tagName);
+  el.matches = () => skip(el);
+  el.closest = () => { for (let x = el; x; x = x.parentNode) if (skip(x)) return x; return null; };
+  kids.forEach(k => { k.parentNode = el; });
+  return el;
+}
+const text = data => ({nodeType: 3, data, parentNode: null});
+
+test('user data inside translate="no" stays as typed, while the same word in the chrome is translated', () => {
+  const pt = load('pt-BR');
+  assert.equal(pt.t('Documents'), 'Documentos');
+  const row = text('Documents'), label = text('Documents');
+  const files = fake('div', {}, [fake('a', {translate: 'no', title: 'Documents'}, [row]), fake('span', {}, [text('Home')])]);
+  const nav = fake('a', {'aria-label': 'Documents'}, [label]);
+  pt.i18nTree(files); pt.i18nTree(nav);
+  assert.equal(row.data, 'Documents', 'a folder called Documents is not translated');
+  assert.equal(files.childNodes[0].attrs.title, 'Documents');
+  assert.equal(label.data, 'Documentos', 'the navigation label is');
+  assert.equal(nav.attrs['aria-label'], 'Documentos');
+  // A node added deep inside a data container is skipped through its ancestors, not only its own element.
+  const inner = text('Documents'), deep = fake('i', {}, [inner]);
+  fake('div', {translate: 'no'}, [deep]);
+  pt.i18nTree(deep); assert.equal(inner.data, 'Documents');
+});
+
+test('the render templates for user data carry translate="no"', () => {
+  const has = needle => assert.ok(script.includes(needle), needle);
+  has('data-path="${esc(p)}" translate="no">${esc(e.name)}</a>'); // files list, folders
+  has('download title="Download ${esc(e.name)}" translate="no">${esc(e.name)}</a>'); // files list, files
+  assert.ok(html.includes('id="fCrumbs" translate="no"')); // breadcrumbs
+  has('<option translate="no" value="${esc(m.id)}">${esc(nodeLabel'); // phone selector
+  has('translate="no">${esc(localized?.name || x.name)}</div>'); // module card name
+  has('translate="no">${esc(d.name)}</div>'); // deployment card
+  has('translate="no">${esc(x.name)}</a>'); // deployment list
+  has('title="${esc(d.host)}" translate="no">${esc(d.host)}</div>'); // domain list
+  assert.ok((script.match(/translate="no"/g) || []).length >= 60);
 });

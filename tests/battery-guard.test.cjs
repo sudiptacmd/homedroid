@@ -139,7 +139,7 @@ test('the page is drawn in the browser language, right to left in Arabic', async
     for (const k of ['stCharging', 'plugTitle', 'addrOn', 'addrOff', 'addrHidden', 'change', 'remove', 'howTitle', 'how5']) assert.ok(all.includes(p.box.esc(c[k])), `${locale} ${k}`);
     assert.ok(all.includes(p.box.esc(H.bgOutcome({code: 'redirect', status: 302}, c))), `${locale} last result`);
     assert.doesNotMatch(all, /[{}]|undefined/, locale); assert.doesNotMatch(all, /[٠-٩]/, `${locale} digits`);
-    assert.match(all, /<bdi class="mono" dir="ltr">http:\/\/192\.168\.1\.50\/…<\/bdi>/);
+    assert.match(all, /<bdi class="mono" dir="ltr"( translate="no")?>http:\/\/192\.168\.1\.50\/…<\/bdi>/);
     if (locale !== 'en') for (const english of ['Keep the battery', 'The smart plug', 'How it works', 'Last request', 'Not set', 'Change']) assert.ok(!all.includes(english), `${locale} still shows "${english}"`);
   }
 });
