@@ -233,11 +233,7 @@ class Dashboard(private val ctx: Context) {
             seg.firstOrNull() == "wol" -> wol.handle(r, seg.drop(1))
             seg.firstOrNull() == "ir" -> ir.handle(r, seg.drop(1))
             seg.firstOrNull() == "battery-guard" -> batteryGuard.handle(r, seg.drop(1))
-            seg.firstOrNull() == "root" -> {
-                // The master switch going off closes the root shell: let the battery guard resume charging first.
-                if (r.method == "POST" && seg.size == 1 && r.json().has("enabled") && !r.json().optBoolean("enabled")) BatteryGuard.beforeRootOff()
-                Root.get(ctx).handle(r, seg.drop(1), peer != null)
-            }
+            seg.firstOrNull() == "root" -> Root.get(ctx).handle(r, seg.drop(1), peer != null)
             seg.firstOrNull() == "mail" -> mail.handle(r, seg.drop(1))
             seg.firstOrNull() == "repeater" -> repeater.handle(r, seg.drop(1))
             seg.firstOrNull() == "mcp" -> mcp.api(r, seg.drop(1), peer != null)

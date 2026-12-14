@@ -115,6 +115,9 @@ class Root private constructor(context: Context) {
             cfg.rootEnabled = true
             refresh()
         } else {
+            // The shell closes below: the battery guard resumes charging first if it held it back.
+            // Called on this thread, not the worker: it runs its own root command through [run].
+            if (granted == true) BatteryGuard.beforeRootOff()
             onWorker(RootCore.COMMAND_TIMEOUT_MS * 2) {
                 val s = shell?.takeIf { granted == true }
                 if (s != null) for (f in features) if (cfg.rootFeatureEnabled(f.id)) revertOne(s, f)
