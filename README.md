@@ -686,7 +686,7 @@ every dashboard. General app failover is not automatic.
   own manual says it must run as root unless you do not plan on joining networks. Android hands
   a TUN device only to an app that takes the phone’s VPN slot through `VpnService`, which
   Homedroid does not do. Alpine also stopped packaging `zerotier-one` after 3.17, and Homedroid
-  runs Alpine 3.24, so `apk add zerotier-one` has nothing to install. Use Tailscale for private
+  runs Alpine 3.25, so `apk add zerotier-one` has nothing to install. Use Tailscale for private
   access or Cloudflare Tunnel for a public hostname.
 
 A phone is useful for files, media and small services. A Raspberry Pi is a better fit for
