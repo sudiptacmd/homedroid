@@ -525,4 +525,13 @@
     <string name="apps_setup_login_err_unsupported">O %1$s não oferece configuração de login por aqui</string>
     <string name="apps_setup_login_ready">Login do %1$s salvo — já acessível na sua rede</string>
     <string name="apps_setup_login_restarting">Login do %1$s salvo; concluindo inicialização na rede</string>
+    <string name="job_progress_download">Baixando %1$s</string>
+    <string name="job_progress_download_plain">Baixando</string>
+    <string name="job_progress_packages_download">Baixando pacotes</string>
+    <string name="job_progress_packages_install">Instalando pacotes</string>
+    <string name="job_progress_copy">Copiando %1$s</string>
+    <string name="job_progress_copy_plain">Copiando</string>
+    <string name="job_progress_pair">%1$s / %2$s</string>
+    <string name="job_progress_percent">%1$d%%</string>
+    <string name="job_progress_line">%1$s · %2$s</string>
 </resources>

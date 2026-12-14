@@ -531,4 +531,13 @@
     <string name="apps_setup_login_err_unsupported">%1$s 不支援在這裡設定登入資料</string>
     <string name="apps_setup_login_ready">已儲存 %1$s 的登入資料，現在可以從你的網路連線</string>
     <string name="apps_setup_login_restarting">已儲存 %1$s 的登入資料，正在完成網路啟動</string>
+    <string name="job_progress_download">正在下載 %1$s</string>
+    <string name="job_progress_download_plain">正在下載</string>
+    <string name="job_progress_packages_download">正在下載套件</string>
+    <string name="job_progress_packages_install">正在安裝套件</string>
+    <string name="job_progress_copy">正在複製 %1$s</string>
+    <string name="job_progress_copy_plain">正在複製</string>
+    <string name="job_progress_pair">%1$s / %2$s</string>
+    <string name="job_progress_percent">%1$d%%</string>
+    <string name="job_progress_line">%1$s · %2$s</string>
 </resources>
