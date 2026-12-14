@@ -10565,7 +10565,90 @@ Object.assign(ACT, {
 // ---- End root feature: reboot ----
 
 // ---- Root feature: chroot ----
-// (settings UI for "chroot", if any)
+// Status of the experimental chroot mode (RootChroot.kt): whether it is in use, which modules run in it, which fell back to
+// proot and why, and a security warning that is always visible. There are no settings: the switch is the feature.
+ROOT_UI['chroot'] = {
+  copy: {
+    en: {
+      riskTitle: 'Experimental, and a security trade-off.',
+      risk: 'In a chroot, modules run as real root (uid 0) instead of proot’s sandbox, with full access to the phone’s files and hardware. A buggy or compromised module can read or change anything. Turn this on only for modules you trust. proot stays the default: turning this off, or losing root, puts every module back on proot.',
+      scope: 'Only module processes switch. Your shell and terminal, installs and updates, deployments, network tools, pulled container images and modules that need System V IPC stay on proot. Modules restart once when you turn this on or off.',
+      stActive: 'In use', stIdle: 'Not in use yet',
+      running: 'Running in chroot', none: 'No module is running in chroot yet.',
+      fellBack: 'Fell back to proot', retry: 'Try chroot again', retried: 'Trying chroot again',
+      reasons: {setup_failed: 'The chroot could not be set up (see the module’s log)', workdir: 'Its working folder is missing in the Alpine system', exited: 'It kept exiting right away (status {exit})'},
+      probeFail: 'The chroot check failed: {step}. Modules stay on proot.',
+      steps: {tools: 'unshare, chroot or mount is missing on this phone', rootfs: 'the Alpine system is missing or incomplete', private: 'mounts could not be kept private', bind: 'bind mounts are not allowed', chroot: 'chroot does not work here', links: 'files that proot made as hard links do not resolve'},
+      noAlpine: 'Install a module first: chroot uses its Alpine system.',
+      linksOk: 'Files that proot made as hard links resolve inside the chroot.',
+      owner: 'Files that chroot modules create belong to root. Turning this off hands them back to Homedroid so proot can use them again.',
+    },
+    'pt-BR': {
+      riskTitle: 'Experimental, e com riscos de segurança.',
+      risk: 'No chroot, os módulos rodam como root de verdade (uid 0) em vez de no isolamento do proot, com acesso total aos arquivos e ao hardware do celular. Um módulo com defeito ou comprometido pode ler ou alterar qualquer coisa. Ligue só para módulos em que você confia. O proot continua sendo o padrão: desligar isto, ou perder o root, devolve todos os módulos ao proot.',
+      scope: 'Só os processos dos módulos mudam. O shell e o terminal, instalações e atualizações, implantações, ferramentas de rede, imagens de contêiner baixadas e módulos que precisam de System V IPC continuam no proot. Os módulos reiniciam uma vez ao ligar ou desligar.',
+      stActive: 'Em uso', stIdle: 'Ainda não está em uso',
+      running: 'Rodando no chroot', none: 'Nenhum módulo está rodando no chroot ainda.',
+      fellBack: 'Voltou para o proot', retry: 'Tentar o chroot de novo', retried: 'Tentando o chroot de novo',
+      reasons: {setup_failed: 'Não foi possível preparar o chroot (veja o log do módulo)', workdir: 'A pasta de trabalho não existe no sistema Alpine', exited: 'Ele encerrava logo ao iniciar (status {exit})'},
+      probeFail: 'A verificação do chroot falhou: {step}. Os módulos continuam no proot.',
+      steps: {tools: 'faltam unshare, chroot ou mount neste celular', rootfs: 'o sistema Alpine está ausente ou incompleto', private: 'não foi possível manter as montagens privadas', bind: 'montagens bind não são permitidas', chroot: 'o chroot não funciona aqui', links: 'arquivos que o proot criou como hard links não são resolvidos'},
+      noAlpine: 'Instale um módulo primeiro: o chroot usa o sistema Alpine dele.',
+      linksOk: 'Os arquivos que o proot criou como hard links são resolvidos dentro do chroot.',
+      owner: 'Os arquivos criados pelos módulos no chroot pertencem ao root. Ao desligar, eles voltam para o Homedroid e o proot pode usá-los de novo.',
+    },
+    ar: {
+      riskTitle: 'تجريبي، وفيه مقايضة أمنية.',
+      risk: 'في chroot تعمل الوحدات بصلاحية الروت الحقيقية (uid 0) بدل عزل proot، مع وصول كامل إلى ملفات الهاتف وعتاده. قد تقرأ وحدة معطوبة أو مخترقة أي شيء أو تغيّره. شغّله فقط للوحدات التي تثق بها. يبقى proot هو الافتراضي: إيقاف هذا أو فقدان الروت يعيد كل الوحدات إلى proot.',
+      scope: 'تتغيّر عمليات الوحدات فقط. يبقى الطرف والطرفية والتثبيت والتحديث وعمليات النشر وأدوات الشبكة وصور الحاويات المسحوبة والوحدات التي تحتاج System V IPC على proot. تُعاد الوحدات مرة واحدة عند التشغيل أو الإيقاف.',
+      stActive: 'قيد الاستخدام', stIdle: 'غير مستخدم بعد',
+      running: 'تعمل في chroot', none: 'لا توجد وحدة تعمل في chroot بعد.',
+      fellBack: 'عادت إلى proot', retry: 'جرّب chroot مجددًا', retried: 'جارٍ تجربة chroot مجددًا',
+      reasons: {setup_failed: 'تعذّر إعداد chroot (راجع سجل الوحدة)', workdir: 'مجلد عملها غير موجود في نظام Alpine', exited: 'كانت تنتهي فور بدئها (الحالة {exit})'},
+      probeFail: 'فشل فحص chroot: {step}. تبقى الوحدات على proot.',
+      steps: {tools: 'unshare أو chroot أو mount غير موجود على هذا الهاتف', rootfs: 'نظام Alpine مفقود أو ناقص', private: 'تعذّر إبقاء نقاط التركيب خاصة', bind: 'نقاط التركيب bind غير مسموح بها', chroot: 'chroot لا يعمل هنا', links: 'الملفات التي أنشأها proot كروابط صلبة لا تُحلّ'},
+      noAlpine: 'ثبّت وحدة أولًا: يستخدم chroot نظام Alpine الخاص بها.',
+      linksOk: 'الملفات التي أنشأها proot كروابط صلبة تُحلّ داخل chroot.',
+      owner: 'الملفات التي تنشئها وحدات chroot تعود ملكيتها إلى الروت. عند الإيقاف تُسلَّم إلى Homedroid ليستخدمها proot من جديد.',
+    },
+    ru: {
+      riskTitle: 'Экспериментально, и это компромисс с безопасностью.',
+      risk: 'В chroot модули работают от настоящего root (uid 0), а не в песочнице proot, с полным доступом к файлам и оборудованию телефона. Неисправный или взломанный модуль может прочитать или изменить что угодно. Включайте только для модулей, которым доверяете. По умолчанию остаётся proot: выключение или потеря root возвращает все модули на proot.',
+      scope: 'Переключаются только процессы модулей. Оболочка и терминал, установка и обновление, развёртывания, сетевые инструменты, загруженные образы контейнеров и модули, которым нужен System V IPC, остаются на proot. При включении и выключении модули перезапускаются один раз.',
+      stActive: 'Используется', stIdle: 'Пока не используется',
+      running: 'Работают в chroot', none: 'Пока ни один модуль не работает в chroot.',
+      fellBack: 'Вернулись на proot', retry: 'Повторить chroot', retried: 'Повторная попытка chroot',
+      reasons: {setup_failed: 'Не удалось настроить chroot (см. журнал модуля)', workdir: 'Его рабочей папки нет в системе Alpine', exited: 'Он сразу завершался (статус {exit})'},
+      probeFail: 'Проверка chroot не пройдена: {step}. Модули остаются на proot.',
+      steps: {tools: 'на этом телефоне нет unshare, chroot или mount', rootfs: 'система Alpine отсутствует или неполна', private: 'не удалось сделать монтирования приватными', bind: 'bind-монтирование запрещено', chroot: 'chroot здесь не работает', links: 'файлы, созданные proot как жёсткие ссылки, не разрешаются'},
+      noAlpine: 'Сначала установите модуль: chroot использует его систему Alpine.',
+      linksOk: 'Файлы, созданные proot как жёсткие ссылки, разрешаются внутри chroot.',
+      owner: 'Файлы, созданные модулями в chroot, принадлежат root. При выключении они возвращаются Homedroid, и proot снова может их использовать.',
+    },
+  },
+  body(f, c) {
+    const st = f.status || {}, names = list => list.map(n => `<bdi class="mono" dir="ltr" translate="no">${esc(n)}</bdi>`).join(', ');
+    const out = [notice('bad', `<b>${esc(c.riskTitle)}</b> ${esc(c.risk)}`), `<div class="hint">${esc(c.scope)}</div>`];
+    if (!f.enabled) return out.join('');
+    out.push(`<div class="row" style="gap:8px;flex-wrap:wrap"><span class="badge ${st.active ? 'running' : ''}">${esc(st.active ? c.stActive : c.stIdle)}</span></div>`);
+    if (st.alpine === false) out.push(notice('info', esc(c.noAlpine)));
+    if (st.probe && !st.probe.ok) out.push(notice('bad', esc(rtFill(c.probeFail, {step: c.steps[st.probe.failed] || st.probe.failed || ''}))));
+    else if (st.probe?.links === 'ok') out.push(`<div class="hint">${esc(c.linksOk)}</div>`);
+    const modules = st.modules || [], fallback = st.fallback || [];
+    if (modules.length) out.push(`<div class="hint">${esc(c.running)}: ${names(modules)}</div>`);
+    else if (st.active) out.push(`<div class="hint">${esc(c.none)}</div>`);
+    if (fallback.length) {
+      const why = x => esc(rtFill(c.reasons[x.code] || c.reasons.exited, {exit: x.exit ?? ''}));
+      out.push(notice('warn', `<b>${esc(c.fellBack)}</b><ul style="margin:4px 0 0;padding-inline-start:18px">${fallback.map(x => `<li>${names([x.name])}: ${why(x)}</li>`).join('')}</ul>`));
+      out.push(`<div class="row" style="gap:8px"><button class="btn sm" data-act="rtChrootRetry">${esc(c.retry)}</button></div>`);
+    }
+    out.push(`<div class="hint">${esc(c.owner)}</div>`);
+    return out.join('');
+  },
+};
+Object.assign(ACT, {
+  async rtChrootRetry() { await rtPost('root/chroot/retry', {}, ROOT_UI.chroot.copy[rtLocale].retried); },
+});
 // ---- End root feature: chroot ----
 
 registerPage('root', renderRoot, 3000);

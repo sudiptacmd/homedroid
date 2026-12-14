@@ -37,12 +37,26 @@ class Supervisor internal constructor(
     private val persistLogs: () -> Boolean = LogStore.persisting,
     /** Opens a daemon's output file; lines are buffered and flushed on an interval and when the output ends. */
     private val openLog: (File) -> BufferedLogFile = { LogStore.open(it, MAX_LOG_BYTES) },
+    /**
+     * Signals a daemon that runs as root (the experimental chroot feature): the app can't signal root processes, so
+     * this asks root to. Returns false for every other daemon, which keeps the plain process-group kill below.
+     */
+    private val rootSignal: (spec: Spec, force: Boolean) -> Boolean = { _, _ -> false },
+    /** Told how long a daemon ran and how it exited, when it stopped on its own (not for stops and restarts we asked for). */
+    private val onExit: (spec: Spec, code: Int, ranMs: Long) -> Unit = { _, _, _ -> },
 ) {
-    constructor(paths: Paths, specs: List<Spec>) : this(
+    constructor(
+        paths: Paths,
+        specs: List<Spec>,
+        rootSignal: (Spec, Boolean) -> Boolean = { _, _ -> false },
+        onExit: (Spec, Int, Long) -> Unit = { _, _, _ -> },
+    ) : this(
         logsDir = paths.logs,
         defaultWorkdir = paths.home,
         baseEnv = paths::env,
         specs = specs,
+        rootSignal = rootSignal,
+        onExit = onExit,
     )
     enum class State { STARTING, RUNNING, BACKOFF, STOPPED }
 
@@ -167,8 +181,10 @@ class Supervisor internal constructor(
 
         /** Signals the daemon's process group; false if there's no group to signal. */
         private fun killGroup(force: Boolean): Boolean {
-            val id = pgid.takeIf { it > 0 } ?: return false
-            return signalGroup(id, force)
+            // A root daemon (chroot) first; for every other daemon this is a no-op returning false.
+            val viaRoot = try { rootSignal(spec, force) } catch (_: Exception) { false }
+            val id = pgid.takeIf { it > 0 } ?: return viaRoot
+            return signalGroup(id, force) || viaRoot
         }
 
         private fun loop() {
@@ -187,6 +203,7 @@ class Supervisor internal constructor(
                     backoff = MIN_BACKOFF_MS
                     continue
                 }
+                try { onExit(spec, rc, clockMs() - t0) } catch (_: Exception) {}
                 if (clockMs() - t0 > STABLE_MS) backoff = MIN_BACKOFF_MS
                 restarts++
                 state = State.BACKOFF
