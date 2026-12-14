@@ -800,16 +800,20 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         if (!Number.isInteger(high) || high < 20 || high > 100) bad(400, 'high_range', 'Stop charging between 20% and 100%');
         if (high - low < 10) bad(400, 'gap', 'Leave at least 10% between the two levels, so the plug isn\'t switched every few minutes');
         if (!['GET', 'POST'].includes(m)) bad(400, 'method', 'The request method must be GET or POST');
+        const control = 'control' in b ? b.control : g.control;
+        if (!['plug', 'root'].includes(control)) bad(400, 'control', 'Choose "plug" or "root" as the charging control');
+        if (control === 'root' && g.control !== 'root' && !(p.root.enabled && p.root.granted)) bad(400, 'no_root', 'Turn on root features and grant root access first');
         const urls = {};
         for (const [k, what] of [['onUrl', 'on'], ['offUrl', 'off']]) {
           urls[k] = k in b && b[k] !== null ? String(b[k]).trim() : g[k];
           if (urls[k] && !urlOk(urls[k])) bad(400, what + '_url', `The "${what}" address should be a web address, like http://192.168.1.50/relay/0?turn=${what}`);
         }
-        Object.assign(g, {low, high, method: m, ...urls, last: null}); if ('enabled' in b) g.enabled = !!b.enabled;
+        Object.assign(g, {low, high, method: m, control, ...urls, last: null}); if (control !== 'root' || ('enabled' in b && !b.enabled)) g.stopped = false; if ('enabled' in b) g.enabled = !!b.enabled;
         return send(res, F.batteryGuardJson(p));
       }
       if (method === 'POST' && s[1] === 'test' && s.length === 2) {
         if (!['on', 'off'].includes(b.action)) bad(400, 'action', 'Test "on" or "off"');
+        if (g.control === 'root') bad(409, 'control', 'The charging control is root, not a smart plug');
         const url = b.action === 'on' ? g.onUrl : g.offUrl;
         if (!url) bad(409, `no_${b.action}_url`, `Save the "${b.action}" address first`);
         // The demo plug answers. Stand-ins for the failures: a host on .invalid can't be reached, and a path

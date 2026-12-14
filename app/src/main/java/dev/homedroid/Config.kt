@@ -98,6 +98,11 @@ class Config(ctx: Context) {
         get() = secrets.get("battery_guard_off").orEmpty()
         set(v) = secrets.put("battery_guard_off", v)
 
+    /** "plug" (the smart plug, default) or "root" (stop charging through the kernel, see [BatteryGuardCore.CHARGE_CONTROLS]). */
+    var batteryGuardControl: String
+        get() = prefs.getString("battery_guard_control", BatteryGuardCore.CONTROL_PLUG)!!
+        set(v) = prefs.edit().putString("battery_guard_control", v).apply()
+
     /** The Cloudflare solver (see [Solver]): a FlareSolverr-compatible service for Prowlarr, on this phone only. */
     var solverEnabled: Boolean
         get() = prefs.getBoolean("solver", false)

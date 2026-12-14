@@ -14,6 +14,11 @@ import java.util.concurrent.TimeoutException
  * lower one. The two requests are plain web addresses the user enters (a Shelly or Tasmota
  * plug on the network, a Home Assistant webhook); nothing else is contacted.
  *
+ * With the "root" control the phone stays plugged in and the guard writes the kernel's own
+ * charging switch instead ([BatteryGuardCore.CHARGE_CONTROLS]) through [Root]; it never writes
+ * unless root features are on and granted, and it always writes "charge" again when it lets go
+ * (turned off, switched back to the plug, server stopped, or root about to be turned off).
+ *
  * Runs while the server does. Reading the status never touches the network. Every request to
  * the plug, from the clock or from a "test" button, runs on the one [clock] thread, so two
  * requests never race and each reads the settings when it starts, not when it was queued.
@@ -31,8 +36,13 @@ class BatteryGuard(context: Context, private val cfg: Config) {
     /** Counts saves, so the result of a request made with older settings is not recorded over newer ones. */
     private var generation = 0
     private var last: Sent? = null
+    /** Root control: whether charging is allowed as last written (null: not known). Under [lock]. */
+    private var allowed: Boolean? = null
+    /** The detected control file, "" when the phone has none; null until looked (and again when root is off). Under [lock]. */
+    private var controlFile: String? = null
 
     @Synchronized fun start() {
+        instance = this
         if (clock != null) return
         clock = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "battery-guard").apply { isDaemon = true } }
             .also { it.scheduleWithFixedDelay(::tick, 20, 60, TimeUnit.SECONDS) }
@@ -42,19 +52,74 @@ class BatteryGuard(context: Context, private val cfg: Config) {
     @Synchronized fun stop() {
         val s = synchronized(lock) { settings() }
         release(BatteryGuardCore.releaseUrl(cfg.batteryGuardEnabled, false, s, s), s.method)
-        clock?.shutdownNow(); clock = null
+        val c = clock
+        clock = null
+        if (instance === this) instance = null
+        val root = BatteryGuardCore.releaseRoot(cfg.batteryGuardEnabled, s, false, s)
+        if (c == null) { if (root) releaseRoot(); return }
+        // Queued behind a tick that is writing right now, so the last write is always "charge".
+        if (root) try { c.submit { releaseRoot() } } catch (_: Exception) { releaseRoot() }
+        c.shutdown()
+        try { if (!c.awaitTermination(RELEASE_WAIT_S, TimeUnit.SECONDS)) c.shutdownNow() } catch (_: InterruptedException) { c.shutdownNow() }
     }
 
     /** Turns the guard on or off (the module card's switch), switching the plug on when it goes off. */
     fun setEnabled(on: Boolean) {
-        val (url, method) = synchronized(lock) {
+        val (url, method, root) = synchronized(lock) {
             val s = settings()
             val url = BatteryGuardCore.releaseUrl(cfg.batteryGuardEnabled, on, s, s)
+            val root = BatteryGuardCore.releaseRoot(cfg.batteryGuardEnabled, s, on, s)
             cfg.batteryGuardEnabled = on
-            if (url != null) { generation++; last = null }
-            url to s.method
+            if (url != null || root) { generation++; last = null }
+            Triple(url, s.method, root)
         }
         release(url, method)
+        if (root) releaseRootSoon()
+    }
+
+    /**
+     * Root is about to be turned off (the shell closes right after): charging is resumed first, and
+     * we wait for it, because afterwards nothing could write the control any more.
+     */
+    private fun beforeRootOff() {
+        val s = synchronized(lock) { settings() }
+        if (!BatteryGuardCore.releaseRoot(cfg.batteryGuardEnabled, s, false, s)) return
+        val c = running()
+        if (c == null) { releaseRoot(); return }
+        try { c.submit { releaseRoot() }.get(RELEASE_WAIT_S, TimeUnit.SECONDS) } catch (_: Exception) { }
+    }
+
+    /** Resumes charging on the clock thread when it runs (after any write in flight), else on a thread of its own. */
+    private fun releaseRootSoon() {
+        val c = running()
+        try { if (c != null) { c.execute { releaseRoot() }; return } } catch (_: Exception) { }
+        Thread({ releaseRoot() }, "battery-guard-release").apply { isDaemon = true }.start()
+    }
+
+    /**
+     * Writes "charge" to the control file, if root is ready. Nothing is written when root is off,
+     * which can't be fixed from here: the log says so.
+     */
+    private fun releaseRoot() {
+        synchronized(lock) { allowed = null }
+        val root = Root.get(ctx)
+        if (!root.ready) { Jobs.line("Battery guard: stopped, but root isn't available to resume charging; if the phone isn't charging, unplug and replug it"); return }
+        val file = locate()
+        if (file.isEmpty()) return
+        val control = BatteryGuardCore.CHARGE_CONTROLS.first { it.path == file }
+        val o = BatteryGuardCore.writeOutcome(root.run(BatteryGuardCore.writeScript(control, BatteryGuardCore.Action.ON)).code)
+        if (o.ok) synchronized(lock) { allowed = true }
+        Jobs.line("Battery guard: stopped, resumed charging" + if (o.ok) "" else " (${o.text}); check that the phone charges")
+    }
+
+    /** The control file to use: cached, else looked up through root. "" when none exists, or when root couldn't say. */
+    private fun locate(): String {
+        synchronized(lock) { controlFile }?.let { return it }
+        val r = Root.get(ctx).run(BatteryGuardCore.detectScript())
+        if (r.code != 0) return ""
+        val found = BatteryGuardCore.pickControl(r.output)?.path ?: ""
+        synchronized(lock) { controlFile = found }
+        return found
     }
 
     /**
@@ -71,7 +136,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
 
     @Synchronized private fun running() = clock
 
-    private fun settings() = BatteryGuardCore.Settings(cfg.batteryGuardLow, cfg.batteryGuardHigh, cfg.batteryGuardMethod, cfg.batteryGuardOnUrl, cfg.batteryGuardOffUrl)
+    private fun settings() = BatteryGuardCore.Settings(cfg.batteryGuardLow, cfg.batteryGuardHigh, cfg.batteryGuardMethod, cfg.batteryGuardOnUrl, cfg.batteryGuardOffUrl, cfg.batteryGuardControl)
 
     private fun tick() {
         try {
@@ -79,6 +144,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
             val s = synchronized(lock) { settings() }
             if (!s.configured) return
             val d = Device(ctx)
+            if (s.root) { tickRoot(s, d.batteryPercent); return }
             val action = BatteryGuardCore.decide(d.batteryPercent, d.charging, s.low, s.high) ?: return
             val before = synchronized(lock) { last }
             if (!BatteryGuardCore.due(action, before?.action, before?.at ?: 0, System.currentTimeMillis())) return
@@ -88,6 +154,26 @@ class BatteryGuard(context: Context, private val cfg: Config) {
         } catch (_: Exception) {
             // A failed check is tried again on the next tick.
         }
+    }
+
+    /** One check with root control. Only called on the [clock] thread. A failed write is simply decided again on the next tick. */
+    private fun tickRoot(s: BatteryGuardCore.Settings, level: Int) {
+        if (!Root.get(ctx).ready) { synchronized(lock) { controlFile = null }; return }
+        val file = locate()
+        if (file.isEmpty()) return
+        val control = BatteryGuardCore.CHARGE_CONTROLS.first { it.path == file }
+        val (known, made) = synchronized(lock) { allowed to generation }
+        val action = BatteryGuardCore.decideRoot(level, known, s.low, s.high) ?: return
+        val before = synchronized(lock) { last }
+        val sent = Sent(action, System.currentTimeMillis(), BatteryGuardCore.writeOutcome(Root.get(ctx).run(BatteryGuardCore.writeScript(control, action)).code))
+        synchronized(lock) {
+            // What the hardware does is recorded whatever happened to the settings meanwhile; a release
+            // queued behind this tick writes "charge" after it.
+            if (sent.outcome.ok) allowed = action == BatteryGuardCore.Action.ON
+            if (made == generation) last = sent
+        }
+        if (before?.action != action || before.outcome.ok != sent.outcome.ok)
+            Jobs.line("Battery guard: $level%, ${if (action == BatteryGuardCore.Action.OFF) "stopped" else "resumed"} charging" + if (sent.outcome.ok) "" else " (${sent.outcome.text}); trying again next minute")
     }
 
     /**
@@ -109,9 +195,14 @@ class BatteryGuard(context: Context, private val cfg: Config) {
     fun json(): JSONObject {
         val (s, l) = synchronized(lock) { settings() to last }
         val d = Device(ctx)
+        val (known, file) = synchronized(lock) { allowed to controlFile }
+        val ready = Root.get(ctx).ready
+        val state = if (s.root) BatteryGuardCore.rootState(cfg.batteryGuardEnabled, ready, file, d.batteryPercent, known, s.low, s.high)
+            else BatteryGuardCore.state(cfg.batteryGuardEnabled, s.configured, d.batteryPercent, d.charging, s.low, s.high)
         return JSONObject()
             .put("enabled", cfg.batteryGuardEnabled)
-            .put("state", BatteryGuardCore.state(cfg.batteryGuardEnabled, s.configured, d.batteryPercent, d.charging, s.low, s.high))
+            .put("state", state)
+            .put("control", s.control).put("rootReady", ready).put("controlFile", file ?: JSONObject.NULL)
             .put("battery", JSONObject().put("level", d.batteryPercent).put("charging", d.charging).put("tempC", d.batteryTempC.toDouble()))
             .put("low", s.low).put("high", s.high).put("method", s.method)
             .put("onUrl", BatteryGuardCore.mask(s.onUrl)).put("offUrl", BatteryGuardCore.mask(s.offUrl))
@@ -126,25 +217,31 @@ class BatteryGuard(context: Context, private val cfg: Config) {
             r.method == "GET" && seg.isEmpty() -> Response.json(json())
             r.method == "POST" && seg.isEmpty() -> {
                 val o = r.json()
-                val (released, method) = synchronized(lock) {
+                val ready = Root.get(ctx).ready
+                // Looked up before taking the lock: going to root is checked against the files this phone has.
+                val file = if (o.optString("control") == BatteryGuardCore.CONTROL_ROOT && ready) detectNow() else null
+                val (released, method, releasedRoot) = synchronized(lock) {
                     val before = settings()
                     val wasEnabled = cfg.batteryGuardEnabled
-                    val s = BatteryGuardCore.settings(o, before).getOrElse {
+                    val s = BatteryGuardCore.settings(o, before, ready, file ?: controlFile).getOrElse {
                         return error(400, (it as? BatteryGuardCore.Invalid)?.code ?: "invalid", it.message ?: "Invalid settings")
                     }
                     if (o.has("enabled")) cfg.batteryGuardEnabled = o.optBoolean("enabled")
                     cfg.batteryGuardLow = s.low; cfg.batteryGuardHigh = s.high; cfg.batteryGuardMethod = s.method
-                    cfg.batteryGuardOnUrl = s.onUrl; cfg.batteryGuardOffUrl = s.offUrl
+                    cfg.batteryGuardOnUrl = s.onUrl; cfg.batteryGuardOffUrl = s.offUrl; cfg.batteryGuardControl = s.control
                     // New addresses or levels: the next tick acts at once instead of waiting out a retry,
                     // and a request still in flight with the old ones no longer reports here.
                     generation++; last = null
-                    BatteryGuardCore.releaseUrl(wasEnabled, cfg.batteryGuardEnabled, before, s) to before.method
+                    Triple(BatteryGuardCore.releaseUrl(wasEnabled, cfg.batteryGuardEnabled, before, s), before.method,
+                        BatteryGuardCore.releaseRoot(wasEnabled, before, cfg.batteryGuardEnabled, s))
                 }
                 release(released, method)
+                if (releasedRoot) releaseRootSoon()
                 Response.json(json())
             }
             r.method == "POST" && seg == listOf("test") -> {
                 val action = BatteryGuardCore.Action.of(r.json().optString("action")) ?: return error(400, "action", "Test \"on\" or \"off\"")
+                if (cfg.batteryGuardControl == BatteryGuardCore.CONTROL_ROOT) return error(409, "control", "The charging control is root, not a smart plug")
                 fun unset() = error(409, "no_${action.id}_url", "Save the \"${action.id}\" address first")
                 if (synchronized(lock) { settings() }.url(action).isEmpty()) return unset()
                 val clock = running() ?: return error(503, "stopped", "Battery guard isn't running")
@@ -163,8 +260,20 @@ class BatteryGuard(context: Context, private val cfg: Config) {
         }
     }
 
-    private companion object {
+    /** Looks the control file up on the clock thread, so it can't overlap a write. Null when that took too long. */
+    private fun detectNow(): String? {
+        val c = running() ?: return null
+        return try { c.submit<String> { locate() }.get(DETECT_WAIT_S, TimeUnit.SECONDS) } catch (_: Exception) { null }
+    }
+
+    companion object {
+        @Volatile private var instance: BatteryGuard? = null
+        /** Called before root features are turned off, while root can still write: resumes charging if the guard held it back. */
+        fun beforeRootOff() { instance?.beforeRootOff() }
+
+        private const val RELEASE_WAIT_S = 8L
+        private const val DETECT_WAIT_S = 25L
         /** Long enough for a test to wait out one request already in flight and then make its own. */
-        const val TEST_WAIT_S = 2L * (BatteryGuardPlug.CONNECT_MS + BatteryGuardPlug.READ_MS) / 1000 + 2
+        private const val TEST_WAIT_S = 2L * (BatteryGuardPlug.CONNECT_MS + BatteryGuardPlug.READ_MS) / 1000 + 2
     }
 }
