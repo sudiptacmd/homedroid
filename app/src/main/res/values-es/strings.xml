@@ -339,6 +339,16 @@
     <string name="settings_password_error">Usa de 12 a 128 caracteres sin caracteres de control</string>
     <string name="settings_password_mismatch">Las contraseñas no coinciden</string>
     <string name="settings_password_changed">Contraseña cambiada. Se ha cerrado la sesión de los navegadores.</string>
+    <string name="settings_viewer_password">Contraseña de solo lectura</string>
+    <string name="settings_viewer_password_body">Acceso de solo lectura al panel, con su propia contraseña</string>
+    <string name="settings_viewer_password_sheet_body">Quien inicie sesión con ella puede ver el panel, pero no cambiar nada. Al guardar se cierra la sesión de los lectores actuales.</string>
+    <string name="settings_viewer_password_changed">Contraseña de solo lectura guardada. Se cerró la sesión de los lectores.</string>
+    <string name="settings_viewer_password_same">Debe ser distinta de la contraseña del panel</string>
+    <string name="settings_viewer_password_remove">Quitar contraseña de solo lectura</string>
+    <string name="settings_viewer_password_remove_body">Detiene el acceso de solo lectura y cierra la sesión de los lectores</string>
+    <string name="settings_viewer_password_remove_sheet_body">Se cierra la sesión de los lectores y la contraseña de solo lectura deja de funcionar.</string>
+    <string name="settings_viewer_password_removed">Contraseña de solo lectura eliminada</string>
+    <string name="settings_password_viewer_clash">Debe ser distinta de la contraseña de solo lectura</string>
     <string name="settings_ssh_keys_sheet_body">Una entrada de authorized_keys por línea. Los cambios se aplican de inmediato a las conexiones nuevas.</string>
     <string name="settings_authorized_keys">Claves autorizadas</string>
     <string name="settings_keys_support">Pega solo claves públicas (el archivo .pub).</string>
@@ -481,6 +491,10 @@
     <string name="apps_fireshare_resource_note">Unos 200 MB en reposo; generar miniaturas y vistas previas transcodificadas tras una subida mantiene un núcleo ocupado durante un rato.</string>
     <string name="apps_opentubex_sync_description">Servidor de sincronización para OpenTubeX. Mantiene suscripciones, listas de reproducción, historial y ajustes iguales en todos tus dispositivos; la app los cifra antes de que salgan del dispositivo. En OpenTubeX, configura como servidor de sincronización la dirección de este teléfono en el puerto 8180, por ejemplo http://192.168.1.20:8180, y crea una cuenta.</string>
     <string name="apps_opentubex_sync_resource_note">Unos 21 MB en reposo; una sincronización usa un poco de CPU durante un momento.</string>
+    <string name="apps_ytptube_description">Interfaz web para yt-dlp: pon en cola descargas de YouTube y de muchos otros sitios, crea ajustes preestablecidos y tareas programadas, y mira o descarga los resultados desde el navegador. Crea tu cuenta de administrador la primera vez que lo abras. Las descargas van a la carpeta Downloads; yt-dlp es la versión incluida en la imagen fijada y solo cambia cuando actualizas el módulo.</string>
+    <string name="apps_ytptube_resource_note">Casi inactivo entre descargas; descargar, unir y convertir con ffmpeg ocupa un núcleo mientras se procesa un vídeo.</string>
+    <string name="apps_opencode_description">Agente de programación con IA y interfaz web. Edita archivos y ejecuta comandos en este teléfono y envía tu código al proveedor de IA que configures. Añade la clave del proveedor en la interfaz web y mantén el módulo en privado: ábrelo por HTTPS de Tailscale configurado como Tailnet (nunca Funnel) o por un dominio privado, e inicia sesión como opencode con la contraseña de Detalles de conexión. Los proyectos están en la carpeta Projects, que es solo un valor por defecto, no un entorno aislado.</string>
+    <string name="apps_opencode_resource_note">Casi inactivo entre peticiones; mientras el agente compila o indexa un proyecto o ejecuta comandos, sube el uso de CPU y de memoria.</string>
     <string name="settings_repeater_unsupported">Este teléfono no admite la función Wi-Fi Direct que necesita el repetidor</string>
     <string name="settings_repeater_error">No se pudo crear la red Wi-Fi. Consulta el registro del servicio para más detalles.</string>
     <string name="module_audiobookshelf_description">Escucha audiolibros y podcasts y sincroniza tu progreso de escucha entre dispositivos.</string>

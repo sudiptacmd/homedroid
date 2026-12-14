@@ -336,6 +336,16 @@
     <string name="settings_password_error">請使用 12 到 128 個字元，且不得包含控制字元</string>
     <string name="settings_password_mismatch">兩次輸入的密碼不相符</string>
     <string name="settings_password_changed">密碼已變更。所有瀏覽器都已登出。</string>
+    <string name="settings_viewer_password">檢視密碼</string>
+    <string name="settings_viewer_password_body">以專用密碼取得控制台的唯讀存取</string>
+    <string name="settings_viewer_password_sheet_body">使用此密碼登入的人只能檢視控制台，無法變更任何內容。儲存後，目前的檢視者會登出。</string>
+    <string name="settings_viewer_password_changed">檢視密碼已儲存。檢視者已登出。</string>
+    <string name="settings_viewer_password_same">必須與控制台密碼不同</string>
+    <string name="settings_viewer_password_remove">移除檢視密碼</string>
+    <string name="settings_viewer_password_remove_body">停止唯讀存取並登出檢視者</string>
+    <string name="settings_viewer_password_remove_sheet_body">檢視者會登出，且檢視密碼將失效。</string>
+    <string name="settings_viewer_password_removed">檢視密碼已移除</string>
+    <string name="settings_password_viewer_clash">必須與檢視密碼不同</string>
     <string name="settings_ssh_keys_sheet_body">每行輸入一組 authorized_keys 項目。變更會立即套用至新連線。</string>
     <string name="settings_authorized_keys">授權金鑰</string>
     <string name="settings_keys_support">請只貼上公開金鑰（.pub 檔案）。</string>
@@ -478,6 +488,10 @@
     <string name="apps_fireshare_resource_note">閒置時約 200 MB；上傳後產生縮圖與轉檔預覽會讓一顆核心忙碌一段時間。</string>
     <string name="apps_opentubex_sync_description">OpenTubeX 的同步伺服器。讓訂閱、播放清單、觀看紀錄與設定在你的所有裝置間保持一致；資料離開裝置前會由應用程式加密。在 OpenTubeX 中，將同步伺服器設為這支手機的位址與連接埠 8180，例如 http://192.168.1.20:8180，然後建立帳號。</string>
     <string name="apps_opentubex_sync_resource_note">閒置時約 21 MB；同步時會短暫使用少量 CPU。</string>
+    <string name="apps_ytptube_description">yt-dlp 的網頁介面：將 YouTube 與許多其他網站的下載排入佇列，建立預設組合與排程工作，並在瀏覽器中觀看或下載結果。第一次開啟時請建立管理員帳號。下載內容會存到 Downloads 資料夾；yt-dlp 為固定映像檔內附的版本，只有在你更新模組時才會改變。</string>
+    <string name="apps_ytptube_resource_note">下載之間幾乎閒置；使用 ffmpeg 下載、合併與轉檔時，處理影片期間會佔用一顆核心。</string>
+    <string name="apps_opencode_description">具網頁介面的 AI 程式設計助理。它會在這支手機上編輯檔案並執行指令，並把你的程式碼傳送給你所設定的 AI 供應商。請在網頁介面中加入供應商金鑰，並讓模組保持私人：透過設為 Tailnet 的 Tailscale HTTPS（絕不要用 Funnel）或私人網域開啟，並以 opencode 身分搭配「連線資訊」中的密碼登入。專案放在 Projects 資料夾，這只是預設位置，並非沙盒。</string>
+    <string name="apps_opencode_resource_note">請求之間幾乎閒置；當助理建置或索引專案、或執行指令時，CPU 與記憶體用量會上升。</string>
     <string name="settings_repeater_unsupported">這支手機不支援訊號延伸器所需的 Wi-Fi Direct 功能</string>
     <string name="settings_repeater_error">無法建立 Wi-Fi 網路。請查看服務記錄以瞭解詳細資訊。</string>
     <string name="module_audiobookshelf_description">串流播放有聲書與 Podcast，並在各裝置間同步收聽進度。</string>

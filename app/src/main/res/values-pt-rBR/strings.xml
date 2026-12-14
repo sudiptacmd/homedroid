@@ -330,6 +330,16 @@
     <string name="settings_password_error">Use de 12 a 128 caracteres sem caracteres de controle</string>
     <string name="settings_password_mismatch">As senhas não coincidem</string>
     <string name="settings_password_changed">Senha alterada. Os navegadores foram desconectados.</string>
+    <string name="settings_viewer_password">Senha de visualização</string>
+    <string name="settings_viewer_password_body">Acesso somente leitura ao painel, com senha própria</string>
+    <string name="settings_viewer_password_sheet_body">Quem entrar com ela vê o painel, mas não altera nada. Salvar encerra a sessão dos visualizadores atuais.</string>
+    <string name="settings_viewer_password_changed">Senha de visualização salva. As sessões dos visualizadores foram encerradas.</string>
+    <string name="settings_viewer_password_same">Ela deve ser diferente da senha do painel</string>
+    <string name="settings_viewer_password_remove">Remover senha de visualização</string>
+    <string name="settings_viewer_password_remove_body">Encerra o acesso somente leitura e as sessões dos visualizadores</string>
+    <string name="settings_viewer_password_remove_sheet_body">As sessões dos visualizadores são encerradas e a senha de visualização deixa de funcionar.</string>
+    <string name="settings_viewer_password_removed">Senha de visualização removida</string>
+    <string name="settings_password_viewer_clash">Ela deve ser diferente da senha de visualização</string>
     <string name="settings_ssh_keys_sheet_body">Uma entrada authorized_keys por linha. As mudanças valem para novas conexões imediatamente.</string>
     <string name="settings_authorized_keys">Chaves autorizadas</string>
     <string name="settings_keys_support">Cole apenas chaves públicas (o arquivo .pub).</string>
@@ -472,6 +482,10 @@
     <string name="apps_fireshare_resource_note">Cerca de 200 MB ocioso; criar miniaturas e prévias transcodificadas após um envio usa um núcleo por um tempo.</string>
     <string name="apps_opentubex_sync_description">Servidor de sincronização para o OpenTubeX. Mantém inscrições, playlists, histórico e configurações iguais em todos os seus aparelhos; o app criptografa os dados antes que saiam do aparelho. No OpenTubeX, defina o servidor de sincronização como o endereço deste celular na porta 8180, por exemplo http://192.168.1.20:8180, e crie uma conta.</string>
     <string name="apps_opentubex_sync_resource_note">Cerca de 21 MB ocioso; uma sincronização usa um pouco de CPU por um instante.</string>
+    <string name="apps_ytptube_description">Interface web para o yt-dlp: coloque na fila downloads do YouTube e de muitos outros sites, crie predefinições e tarefas agendadas e assista ou baixe os resultados pelo navegador. Crie sua conta de administrador ao abrir pela primeira vez. Os downloads vão para a pasta Downloads; o yt-dlp é a versão incluída na imagem fixada e só muda quando você atualiza o módulo.</string>
+    <string name="apps_ytptube_resource_note">Quase ocioso entre downloads; baixar, juntar e converter com o ffmpeg ocupa um núcleo enquanto um vídeo é processado.</string>
+    <string name="apps_opencode_description">Agente de programação com IA e interface web. Ele edita arquivos e executa comandos neste celular e envia seu código ao provedor de IA que você configurar. Adicione a chave do provedor na interface web e mantenha o módulo privado: abra-o pelo HTTPS do Tailscale definido como Tailnet (nunca Funnel) ou por um domínio privado e entre como opencode com a senha em Dados de conexão. Os projetos ficam na pasta Projects, que é apenas um padrão, não um sandbox.</string>
+    <string name="apps_opencode_resource_note">Quase ocioso entre solicitações; enquanto o agente compila ou indexa um projeto ou executa comandos, o uso de CPU e de memória aumenta.</string>
     <string name="settings_repeater_unsupported">Este celular não oferece o Wi-Fi Direct necessário para o repetidor</string>
     <string name="settings_repeater_error">Não foi possível criar a rede Wi-Fi. Consulte o log do serviço para ver os detalhes.</string>
     <string name="module_audiobookshelf_description">Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.</string>

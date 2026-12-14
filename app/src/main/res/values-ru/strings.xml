@@ -345,6 +345,16 @@
     <string name="settings_password_error">Используйте от 12 до 128 символов без управляющих символов</string>
     <string name="settings_password_mismatch">Пароли не совпадают</string>
     <string name="settings_password_changed">Пароль изменён. Браузеры вышли из аккаунта.</string>
+    <string name="settings_viewer_password">Пароль для просмотра</string>
+    <string name="settings_viewer_password_body">Доступ к панели только для чтения с отдельным паролем</string>
+    <string name="settings_viewer_password_sheet_body">Вошедшие с ним видят панель, но ничего не могут менять. После сохранения текущие наблюдатели выйдут из аккаунта.</string>
+    <string name="settings_viewer_password_changed">Пароль для просмотра сохранён. Наблюдатели вышли из аккаунта.</string>
+    <string name="settings_viewer_password_same">Он должен отличаться от пароля панели</string>
+    <string name="settings_viewer_password_remove">Удалить пароль для просмотра</string>
+    <string name="settings_viewer_password_remove_body">Отключить доступ только для чтения и завершить сеансы наблюдателей</string>
+    <string name="settings_viewer_password_remove_sheet_body">Наблюдатели выйдут из аккаунта, а пароль для просмотра перестанет работать.</string>
+    <string name="settings_viewer_password_removed">Пароль для просмотра удалён</string>
+    <string name="settings_password_viewer_clash">Он должен отличаться от пароля для просмотра</string>
     <string name="settings_ssh_keys_sheet_body">Одна запись authorized_keys на строку. Изменения сразу применяются к новым подключениям.</string>
     <string name="settings_authorized_keys">Авторизованные ключи</string>
     <string name="settings_keys_support">Вставляйте только открытые ключи (файл .pub).</string>
@@ -487,6 +497,10 @@
     <string name="apps_fireshare_resource_note">Около 200 МБ в простое; миниатюры и перекодированные превью после загрузки на время занимают ядро.</string>
     <string name="apps_opentubex_sync_description">Сервер синхронизации для OpenTubeX. Держит подписки, плейлисты, историю просмотра и настройки одинаковыми на всех устройствах; приложение шифрует их до отправки с устройства. В OpenTubeX укажите адрес этого телефона с портом 8180 как сервер синхронизации, например http://192.168.1.20:8180, и создайте учётную запись.</string>
     <string name="apps_opentubex_sync_resource_note">Около 21 МБ в простое; синхронизация на миг задействует немного ЦП.</string>
+    <string name="apps_ytptube_description">Веб-интерфейс для yt-dlp: ставьте в очередь загрузки с YouTube и многих других сайтов, создавайте пресеты и задачи по расписанию, смотрите или скачивайте результаты в браузере. Создайте аккаунт администратора при первом открытии. Загрузки сохраняются в папку Downloads; yt-dlp — версия из закреплённого образа, и она меняется только при обновлении модуля.</string>
+    <string name="apps_ytptube_resource_note">Почти не нагружает систему между загрузками; скачивание, склейка и конвертация в ffmpeg занимают ядро, пока обрабатывается видео.</string>
+    <string name="apps_opencode_description">ИИ-агент для программирования с веб-интерфейсом. Он правит файлы и выполняет команды на этом телефоне и отправляет ваш код выбранному вами ИИ-провайдеру. Добавьте ключ провайдера в веб-интерфейсе и держите модуль закрытым: открывайте его через HTTPS Tailscale в режиме Tailnet (никогда Funnel) или через частный домен и входите как opencode с паролем из «Деталей подключения». Проекты лежат в папке Projects — это лишь папка по умолчанию, а не песочница.</string>
+    <string name="apps_opencode_resource_note">Почти не нагружает систему между запросами; пока агент собирает или индексирует проект либо выполняет команды, нагрузка на процессор и память растёт.</string>
     <string name="settings_repeater_unsupported">Этот телефон не поддерживает Wi-Fi Direct, который нужен ретранслятору</string>
     <string name="settings_repeater_error">Не удалось создать сеть Wi-Fi. Подробности в журнале службы.</string>
     <string name="module_audiobookshelf_description">Слушайте аудиокниги и подкасты стримингом и синхронизируйте прогресс между устройствами.</string>

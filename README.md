@@ -214,6 +214,8 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | Romm | ROM library for retro games with scraping and play in the browser (64-bit phones) | 8095 |
 | Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
+| YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
+| opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -273,6 +275,8 @@ each module card, and the phone app on each app.
 | Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
+| YTPTube | 150–400 MB (estimate) | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
+| opencode | 200–500 MB (estimate) | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -313,6 +317,17 @@ and choose **Copy direct link** to bookmark that page alone, such as `http://<ph
 `http://<phone-ip>:8800/files`. A direct link opens just that menu, with **Open dashboard** to get
 back to the whole dashboard, and asks for the dashboard password like the main address. MCP keeps
 `/mcp` for AI clients, so it has no direct link.
+
+### Viewer password
+
+Set an optional second, read-only password in **Settings → Viewer password** on the dashboard, or
+**Settings → Access → Viewer password** in the phone app. Anyone who logs in with it sees a
+**View only** badge and can look at the Overview, Modules and Deployments pages, and nothing else:
+the phone refuses every other request with 403 (no terminal, files, logs, AI, MCP, cluster or any
+change), and leaves out generated logins, connection details, keys and tokens. It needs 12-128
+characters, must differ from the dashboard password, is stored only as a salted hash, shares the
+dashboard password's attempt limits, and setting or removing it signs viewers out. Scripts cannot
+use it as a bearer token.
 
 ### Direct Share
 
@@ -494,6 +509,48 @@ sends the first five characters of a new password's SHA-1 hash to Have I Been Pw
 the channel and video details that clients submit against YouTube. The account database stays in the module's data
 folder. When an update brings database changes, the server first copies the database to
 `db.sqlite.pre-migration-<version>` next to it.
+
+## YouTube and other video downloads (YTPTube)
+
+Install **YTPTube** on a 64-bit phone for a web interface to [yt-dlp](https://github.com/yt-dlp/yt-dlp):
+paste links, pick a preset, schedule channel or playlist tasks and watch or download the results.
+Open it at the phone's address on port 8480 (for example `http://192.168.1.20:8480`). The first
+person to open it creates the administrator account, so do that right after installing; the card
+says so until you dismiss the notice. Downloads go to the **Downloads** folder, which you can move to
+a USB drive or SD card under Storage; settings and the history database stay in the module's data
+folder. YTPTube runs the yt-dlp that ships in its pinned image and never fetches a newer one when
+it starts, so starting works offline and runs only code the catalog has pinned. Sites change often,
+so yt-dlp fixes arrive when Homedroid pins a newer YTPTube image: press **Update** on the card when
+it shows one. Homedroid pins the image by digest and checks it offline, so **Up to date** means the
+image matches the catalog, not that yt-dlp is the newest release. Two upstream features are off to keep it light: the bundled YouTube token helper and the
+console. YouTube downloads that need that helper can fail, which is yt-dlp's choice, not a Homedroid
+setting. The administrator can pass any yt-dlp option, including ones that run commands, so use a
+strong password and keep the module on your network or reach it over HTTPS through **Domains** or a
+tunnel. YTPTube contacts only the sites you download from; it does not check for updates itself.
+
+## AI coding agent (opencode)
+
+Install **opencode** on a 64-bit phone for the [opencode](https://github.com/anomalyco/opencode) coding
+agent with its web interface. **It edits files and runs commands on the phone and sends your code
+to the AI provider you configure**, so treat access to it like a shell on the phone.
+
+Homedroid has no login proxy in front of module pages, so opencode's own password is the lock:
+its server refuses every request without it. Homedroid generates a long random password on install
+(sign in as `opencode`; it is under Connection details, which needs your dashboard login) and keeps
+it out of the module settings and logs. The server also listens on `127.0.0.1` only and the card
+has no Open button, so nothing on your LAN can reach it directly. Loopback alone is not a boundary:
+Tailscale, tunnels and other apps on the phone reach `127.0.0.1` too, which is why the password
+matters. Reach it over the Tailscale card's **App HTTPS addresses** set to **Tailnet** for opencode,
+or through a private domain, and never set it to **Public** (Funnel).
+
+The web interface asks for a provider and key on first use; keys stay in the module's data folder.
+Homedroid turns off opencode's free hosted models (so nothing is sent anywhere until you add a
+provider), session sharing, self-updates and timed automations. opencode still fetches its model
+list from models.dev and talks to the provider you choose. Its working folder is **Projects**
+(`/srv/opencode`), which you can move to other storage; that is where it starts, not a sandbox,
+because it runs as the module's root user inside Alpine and can reach anything Alpine can. The
+module pins one opencode release (checked against its SHA-256) and **Update** installs the release
+the catalog pins.
 
 ## Jellyfin, Immich and home automation
 

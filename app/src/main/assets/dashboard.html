@@ -66,6 +66,10 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .hidden { display: none !important; }
+/* A viewer login is read-only: the phone refuses every other request; this only hides what it would refuse. */
+html[data-role="viewer"] .nav a[data-tab]:not([data-tab="overview"]):not([data-tab="modules"]):not([data-tab="deploys"]),
+html[data-role="viewer"] .ng:not(:has(a[data-tab="overview"], a[data-tab="modules"], a[data-tab="deploys"])),
+html[data-role="viewer"] [data-nodewrap], html[data-role="viewer"] #commandOpen { display: none !important; }
 .muted { color: var(--muted); }
 .mono { font-family: var(--font-mono); font-size: calc(12.5px * var(--fs)); }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1317,7 +1321,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     <span class="context-label">Workspace <b>/</b></span>
     <label class="nodesel hidden" data-nodewrap><select data-nodesel aria-label="Phone to manage"></select></label>
     <div id="kioskHead" aria-hidden="true"><b data-kclock>--:--</b><span data-kdate></span></div>
-    <div class="grow"></div><span id="refreshState" role="status"></span>
+    <div class="grow"></div><span id="refreshState" role="status"></span><span class="badge plain hidden" id="viewBadge" role="status"></span>
     <button class="btn command-trigger" id="commandOpen" aria-label="Jump to a page or action" aria-haspopup="dialog"><svg class="i"><use href="#i-terminal"/></svg><span>Jump to…</span><kbd>⌘ K / Ctrl K</kbd></button>
     <button class="btn ghost icon" data-act="customize" title="Customize the dashboard" aria-label="Customize the dashboard"><svg class="i"><use href="#i-sliders"/></svg></button>
     <a href="#settings" class="btn ghost icon hidden" data-update-pill title="Update available" aria-label="Update available" style="color:var(--accent)"><svg class="i"><use href="#i-sparkle"/></svg><span class="sr"></span></a>
@@ -1519,6 +1523,15 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <div class="row ipcam-actions"><button class="btn primary" id="saveSettings" type="submit">Save settings</button></div>
         <div id="settingsMessage" role="status"></div>
       </form>
+      <h2 data-viewer-t="title">Viewer password</h2>
+      <div class="card pad ipcam-stack" id="viewerBox">
+        <div class="hint" data-viewer-t="hint">An optional second password for read-only access. Anyone who logs in with it can look at the dashboard but cannot change anything or see passwords and keys. Use 12–128 characters that differ from the dashboard password. Setting or removing it signs viewers out.</div>
+        <div id="viewerStatus" class="hint" role="status"></div>
+        <label class="field"><span data-viewer-t="current">Current dashboard password</span><input id="viewerCurrent" type="password" autocomplete="current-password"></label>
+        <label class="field"><span data-viewer-t="new">New viewer password</span><input id="viewerNew" type="password" minlength="12" maxlength="128" autocomplete="new-password"></label>
+        <div class="row ipcam-actions"><button class="btn primary" type="button" data-act="viewerSet" data-viewer-t="set">Set viewer password</button><button class="btn" type="button" data-act="viewerClear" data-viewer-t="clear">Remove viewer password</button></div>
+        <div id="viewerMessage" role="status"></div>
+      </div>
       <h2>Appearance</h2>
       <div class="card pad ipcam-stack" id="appearanceBox">
         <div class="row"><div class="grow"><div style="font-weight:600" data-appear-summary>Theme, layout and fonts</div><div class="hint">Layouts, 15 themes, fonts, widgets and OLED burn-in care. Saved on this phone, so every browser gets the same look.</div></div>
@@ -2406,6 +2419,7 @@ function route() {
   if (tab === 'camera' && t !== 'camera') { stopListening(); closeLive(); }
   if (tab === 'cameras' && t !== 'cameras') stopWall();
   tab = t in POLL ? t : 'overview';
+  if (document.documentElement.dataset.role === 'viewer' && !['overview', 'modules', 'deploys'].includes(tab)) tab = 'overview';
   if (tab === 'settings') { settingsLoaded = false; settingsDirty.clear(); $('#settingsMessage').textContent = ''; }
   $$('[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('.nav a[aria-current="page"]')?.scrollIntoView({block: 'nearest'});
@@ -2464,11 +2478,12 @@ function showLogin() {
   setSidebar(false, false);
   stopListening(); settingsLoaded = false; modCheckedNode = Symbol();
   ['#currentPassword', '#newPassword', '#confirmPassword'].forEach(id => $(id).value = '');
-  authed = false; clearTimeout(pollTimer);
+  authed = false; clearTimeout(pollTimer); setRole('admin');
   $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden');
   $('#password').focus();
 }
-function showApp() {
+function showApp(status) {
+  if (status?.role) setRole(status.role); // a page reload keeps the role the phone gave this login
   authed = true;
   api('update', {local: true}).then(showUpdatePill).catch(() => {});
   syncPrefs();
@@ -2479,7 +2494,7 @@ function showApp() {
 $('#loginForm').onsubmit = async e => {
   e.preventDefault();
   const btn = e.submitter; if (btn) btn.disabled = true;
-  try { await api('login', {method: 'POST', body: {password: $('#password').value}}); $('#password').value = ''; $('#loginError').textContent = ''; showApp(); }
+  try { const login = await api('login', {method: 'POST', body: {password: $('#password').value}}); setRole(login.role); $('#password').value = ''; $('#loginError').textContent = ''; showApp(); }
   catch (err) { $('#loginError').textContent = err.message; }
   finally { if (btn) btn.disabled = false; }
 };
@@ -2527,8 +2542,8 @@ const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 1
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
   'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
-  'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
-  'tailscale', 'vaultwarden',
+  'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
+  'tailscale', 'vaultwarden', 'ytptube',
 ]);
 const MODULE_GLYPHS = new Map([
   ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['network', 'net'],
@@ -2656,6 +2671,18 @@ const localizedModules = {
     'pt-BR': {description: 'Servidor de sincronização para o OpenTubeX. Mantém inscrições, playlists, histórico e configurações iguais em todos os seus aparelhos; o app criptografa os dados antes que saiam do aparelho. No OpenTubeX, defina o servidor de sincronização como o endereço deste celular na porta 8180, por exemplo http://192.168.1.20:8180, e crie uma conta.', note: 'Cerca de 21 MB ocioso; uma sincronização usa um pouco de CPU por um instante.'},
     ar: {description: 'خادم مزامنة لتطبيق OpenTubeX. يُبقي الاشتراكات وقوائم التشغيل وسجل المشاهدة والإعدادات متطابقة على جميع أجهزتك؛ ويشفّرها التطبيق قبل أن تغادر الجهاز. في OpenTubeX، اضبط خادم المزامنة على عنوان هذا الهاتف والمنفذ 8180، مثل http://192.168.1.20:8180، ثم أنشئ حسابًا.', note: 'نحو 21 MB في وضع الخمول؛ وتستخدم المزامنة قليلًا من المعالج لبرهة.'},
     ru: {description: 'Сервер синхронизации для OpenTubeX. Держит подписки, плейлисты, историю просмотра и настройки одинаковыми на всех ваших устройствах; приложение шифрует их до отправки. В OpenTubeX укажите в качестве сервера синхронизации адрес этого телефона на порту 8180, например http://192.168.1.20:8180, и создайте аккаунт.', note: 'Около 21 MB в простое; синхронизация кратко и незначительно нагружает процессор.'},
+  },
+  ytptube: {
+    en: {description: 'Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp is the version bundled with the pinned image and changes only when you update the module.', note: 'Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed.'},
+    'pt-BR': {description: 'Interface web para o yt-dlp: coloque na fila downloads do YouTube e de muitos outros sites, crie predefinições e tarefas agendadas e assista ou baixe os resultados pelo navegador. Crie sua conta de administrador ao abrir pela primeira vez. Os downloads vão para a pasta Downloads; o yt-dlp é a versão incluída na imagem fixada e só muda quando você atualiza o módulo.', note: 'Quase ocioso entre downloads; baixar, juntar e converter com o ffmpeg ocupa um núcleo enquanto um vídeo é processado.'},
+    ar: {description: 'واجهة ويب لـ yt-dlp: أضف إلى قائمة الانتظار تنزيلات من YouTube ومواقع كثيرة أخرى، وأنشئ إعدادات مسبقة ومهام مجدولة، وشاهد النتائج أو نزّلها من المتصفح. أنشئ حساب المسؤول عند أول فتح. تُحفظ التنزيلات في المجلد Downloads؛ وإصدار yt-dlp هو المضمّن في الصورة المثبّتة ولا يتغير إلا عند تحديث الوحدة.', note: 'شبه خامل بين التنزيلات؛ ويشغل التنزيل والدمج والتحويل عبر ffmpeg نواة معالجة أثناء معالجة الفيديو.'},
+    ru: {description: 'Веб-интерфейс для yt-dlp: ставьте в очередь загрузки с YouTube и многих других сайтов, создавайте пресеты и задачи по расписанию, смотрите или скачивайте результаты в браузере. Создайте аккаунт администратора при первом открытии. Загрузки сохраняются в папку Downloads; yt-dlp — версия из закреплённого образа, и она меняется только при обновлении модуля.', note: 'Почти не нагружает систему между загрузками; скачивание, склейка и конвертация в ffmpeg занимают ядро, пока обрабатывается видео.'},
+  },
+  opencode: {
+    en: {description: 'AI coding agent with a web interface. It edits files and runs commands on this phone and sends your code to the AI provider you configure. Add your provider key in the web interface and keep the module private: open it over Tailscale HTTPS set to Tailnet (never Funnel) or a private domain, and sign in as opencode with the password under Connection details. Projects live in the Projects folder, which is only a default, not a sandbox.', note: 'Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.'},
+    'pt-BR': {description: 'Agente de programação com IA e interface web. Ele edita arquivos e executa comandos neste celular e envia seu código ao provedor de IA que você configurar. Adicione a chave do provedor na interface web e mantenha o módulo privado: abra-o pelo HTTPS do Tailscale definido como Tailnet (nunca Funnel) ou por um domínio privado e entre como opencode com a senha em Dados de conexão. Os projetos ficam na pasta Projects, que é apenas um padrão, não um sandbox.', note: 'Quase ocioso entre solicitações; enquanto o agente compila ou indexa um projeto ou executa comandos, o uso de CPU e de memória aumenta.'},
+    ar: {description: 'وكيل برمجة بالذكاء الاصطناعي بواجهة ويب. يعدّل الملفات وينفّذ الأوامر على هذا الهاتف ويرسل شيفرتك إلى مزوّد الذكاء الاصطناعي الذي تضبطه. أضف مفتاح المزوّد في واجهة الويب وأبقِ الوحدة خاصة: افتحها عبر HTTPS في Tailscale مضبوطًا على Tailnet (وليس Funnel أبدًا) أو عبر نطاق خاص، وسجّل الدخول باسم opencode وكلمة المرور الظاهرة في بيانات الاتصال. توجد المشاريع في المجلد Projects، وهو مجرد مجلد افتراضي وليس بيئة معزولة.', note: 'شبه خامل بين الطلبات؛ وعندما يبني الوكيل مشروعًا أو يفهرسه أو ينفّذ أوامر يرتفع استهلاك المعالج والذاكرة.'},
+    ru: {description: 'ИИ-агент для программирования с веб-интерфейсом. Он правит файлы и выполняет команды на этом телефоне и отправляет ваш код выбранному вами ИИ-провайдеру. Добавьте ключ провайдера в веб-интерфейсе и держите модуль закрытым: открывайте его через HTTPS Tailscale в режиме Tailnet (никогда Funnel) или через частный домен и входите как opencode с паролем из «Деталей подключения». Проекты лежат в папке Projects — это лишь папка по умолчанию, а не песочница.', note: 'Почти не нагружает систему между запросами; пока агент собирает или индексирует проект либо выполняет команды, нагрузка на процессор и память растёт.'},
   },
 };
 const APP_LOGIN_COPY = {
@@ -5550,6 +5577,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
   if (!t || t.disabled) return;
   e.preventDefault();
+  if (viewerBlocks(t.dataset.act)) { toast(viewerText().blocked, true); return; }
   ACT[t.dataset.act]?.(t, e);
 });
 
@@ -9410,6 +9438,7 @@ async function renderSettings() {
     if (!settingsDirty.has('settingsSshPort')) $('#settingsSshPort').value = data.sshPort || 8022;
     if (!settingsDirty.has('settingsAppsDns')) $('#settingsAppsDns').value = data.appsDns || '';
     $('#settingsConnections').textContent = `Dashboard: ${data.dashboardPort} · SSH: ${data.sshPort} · Web hosting: ${data.webPort}`;
+    globalThis.renderViewerStatus?.(data); // defined by the Viewer access section below
     settingsLoaded = true;
   } catch (e) { $('#settingsMessage').textContent = e.message; }
 }
@@ -9897,6 +9926,83 @@ $('#announceForm').onsubmit = async e => {
 
 
 api('status', {local: true}).then(showApp).catch(showLogin);
+
+
+// ---- Viewer access ---------------------------------------------------------------------
+// An optional second, read-only login. The phone picks the role from the password that matched and
+// enforces it on every request (ViewerAccessCore.kt, 403 for anything not read-only); this section only
+// shows the role and dims the controls the phone would refuse. The copy follows the browser language.
+const viewerCopy = {
+  en: {
+    badge: 'View only', badgeTitle: 'You are signed in with the viewer password: you can look, but not change anything.',
+    blocked: 'View-only login: this action is turned off',
+    title: 'Viewer password', hint: 'An optional second password for read-only access. Anyone who logs in with it can look at the dashboard but cannot change anything or see passwords and keys. Use 12–128 characters that differ from the dashboard password. Setting or removing it signs viewers out.',
+    current: 'Current dashboard password', new: 'New viewer password', set: 'Set viewer password', clear: 'Remove viewer password',
+    isSet: 'A viewer password is set.', notSet: 'No viewer password is set.',
+    saved: 'Viewer password saved. Viewers were signed out.', removed: 'Viewer password removed. Viewers were signed out.',
+    needCurrent: 'Enter your current dashboard password', needNew: 'Enter a viewer password of 12–128 characters',
+  },
+  'pt-BR': {
+    badge: 'Somente leitura', badgeTitle: 'Você entrou com a senha de visualização: pode olhar, mas não alterar nada.',
+    blocked: 'Acesso somente leitura: esta ação está desativada',
+    title: 'Senha de visualização', hint: 'Uma segunda senha opcional para acesso somente leitura. Quem entrar com ela vê o painel, mas não altera nada nem vê senhas e chaves. Use de 12 a 128 caracteres, diferentes da senha do painel. Definir ou remover encerra a sessão dos visualizadores.',
+    current: 'Senha atual do painel', new: 'Nova senha de visualização', set: 'Definir senha de visualização', clear: 'Remover senha de visualização',
+    isSet: 'Há uma senha de visualização definida.', notSet: 'Nenhuma senha de visualização definida.',
+    saved: 'Senha de visualização salva. As sessões dos visualizadores foram encerradas.', removed: 'Senha de visualização removida. As sessões dos visualizadores foram encerradas.',
+    needCurrent: 'Informe a senha atual do painel', needNew: 'Informe uma senha de visualização de 12 a 128 caracteres',
+  },
+  ar: {
+    badge: 'للعرض فقط', badgeTitle: 'سجّلت الدخول بكلمة مرور المشاهدة: يمكنك الاطلاع دون تغيير أي شيء.',
+    blocked: 'تسجيل دخول للعرض فقط: هذا الإجراء معطّل',
+    title: 'كلمة مرور المشاهدة', hint: 'كلمة مرور ثانية اختيارية للوصول للقراءة فقط. من يسجّل الدخول بها يرى لوحة التحكم دون أن يغيّر شيئًا أو يرى كلمات المرور والمفاتيح. استخدم من 12 إلى 128 حرفًا تختلف عن كلمة مرور لوحة التحكم. تعيينها أو إزالتها يسجّل خروج المشاهدين.',
+    current: 'كلمة مرور لوحة التحكم الحالية', new: 'كلمة مرور المشاهدة الجديدة', set: 'تعيين كلمة مرور المشاهدة', clear: 'إزالة كلمة مرور المشاهدة',
+    isSet: 'تم تعيين كلمة مرور للمشاهدة.', notSet: 'لم تُعيَّن كلمة مرور للمشاهدة.',
+    saved: 'تم حفظ كلمة مرور المشاهدة. سُجّل خروج المشاهدين.', removed: 'تمت إزالة كلمة مرور المشاهدة. سُجّل خروج المشاهدين.',
+    needCurrent: 'أدخل كلمة مرور لوحة التحكم الحالية', needNew: 'أدخل كلمة مرور مشاهدة من 12 إلى 128 حرفًا',
+  },
+  ru: {
+    badge: 'Только просмотр', badgeTitle: 'Вы вошли с паролем для просмотра: можно смотреть, но не менять.',
+    blocked: 'Вход только для просмотра: это действие отключено',
+    title: 'Пароль для просмотра', hint: 'Необязательный второй пароль для доступа только для чтения. Вошедшие с ним видят панель, но ничего не могут менять и не видят пароли и ключи. От 12 до 128 символов, отличных от пароля панели. После установки или удаления наблюдатели выходят из аккаунта.',
+    current: 'Текущий пароль панели', new: 'Новый пароль для просмотра', set: 'Задать пароль для просмотра', clear: 'Удалить пароль для просмотра',
+    isSet: 'Пароль для просмотра задан.', notSet: 'Пароль для просмотра не задан.',
+    saved: 'Пароль для просмотра сохранён. Наблюдатели вышли из аккаунта.', removed: 'Пароль для просмотра удалён. Наблюдатели вышли из аккаунта.',
+    needCurrent: 'Введите текущий пароль панели', needNew: 'Введите пароль для просмотра из 12–128 символов',
+  },
+};
+const viewerText = () => viewerCopy[moduleConnectionLocale()] || viewerCopy.en;
+/** Buttons a viewer may still press: look and feel, signing out and closing dialogs. */
+const VIEWER_ACTS = new Set(['theme', 'themeMode', 'logout', 'toggleJob', 'retry', 'closeLogs', 'closeGuide', 'guide', 'guideGo', 'guideStep', 'closePreview', 'liveClose']);
+const viewerBlocks = act => document.documentElement.dataset.role === 'viewer' && !VIEWER_ACTS.has(act);
+function setRole(role) {
+  const on = role === 'viewer', t = viewerText();
+  document.documentElement.dataset.role = on ? 'viewer' : 'admin';
+  let style = $('#viewerStyle');
+  if (!style) { style = document.createElement('style'); style.id = 'viewerStyle'; document.head.append(style); }
+  style.textContent = on ? `html[data-role="viewer"] [data-act]${[...VIEWER_ACTS].map(a => `:not([data-act="${a}"])`).join('')} { opacity: .45; cursor: not-allowed; }` : '';
+  const badge = $('#viewBadge');
+  badge.textContent = t.badge; badge.title = t.badgeTitle; badge.classList.toggle('hidden', !on);
+  if (on) prefsRemote = false; // the phone keeps the layout for the owner; a viewer's changes stay in this browser
+  $$('[data-viewer-t]').forEach(el => { el.textContent = t[el.dataset.viewerT]; });
+}
+function renderViewerStatus(data) { $('#viewerStatus').textContent = data.viewerPasswordSet ? viewerText().isSet : viewerText().notSet; }
+async function viewerPasswordSave(clear) {
+  const t = viewerText(), msg = $('#viewerMessage'), current = $('#viewerCurrent').value, password = $('#viewerNew').value;
+  msg.textContent = '';
+  if (!current) { msg.textContent = t.needCurrent; return; }
+  if (!clear && (password.length < 12 || password.length > 128)) { msg.textContent = t.needNew; return; }
+  try {
+    await api('settings/viewer-password', {method: 'POST', body: clear ? {currentPassword: current, clear: true} : {currentPassword: current, password}});
+    $('#viewerCurrent').value = ''; $('#viewerNew').value = '';
+    msg.textContent = clear ? t.removed : t.saved;
+    settingsLoaded = false; await renderSettings();
+  } catch (e) { msg.textContent = e.message; }
+}
+Object.assign(ACT, {viewerSet: () => viewerPasswordSave(false), viewerClear: () => viewerPasswordSave(true)});
+setRole('admin');
+// The show-password buttons come from the section below, which runs after this one.
+document.addEventListener('DOMContentLoaded', () => ['#viewerCurrent', '#viewerNew'].forEach(id => addPasswordToggle($(id))));
+// ---- End viewer access -----------------------------------------------------------------
 
 // ---- Password toggle -------------------------------------------------------------------
 // A real <button> beside a password field so a keyboard, D-pad or TV remote can reveal it
