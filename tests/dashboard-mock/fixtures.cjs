@@ -727,6 +727,50 @@ ROOT_MOCK['repeater-routing'] = {
 // ---- End root mock: repeater-routing ----
 
 // ---- Root mock: disks ----
+// Two fake USB partitions; "mounted" follows the saved settings the way RootDisks.apply would.
+const DISKS_FAKE = [
+  {name: 'sdb1', device: '/dev/block/sdb1', size: 64023257088, type: 'vfat', label: 'Photos', uuid: '1A2B-3C4D'},
+  {name: 'sdc1', device: '/dev/block/sdc1', size: 2000396321280, type: 'ext4', label: 'Media Vault', uuid: '3f9c2a51-8d44-4a0b-9f1e-0c5d7a1b2e60'},
+];
+const disksState = f => f.disksMock || (f.disksMock = {scanned: 0, ejected: new Set(), owned: new Set()});
+ROOT_MOCK['disks'] = {
+  settings(posted, current) {
+    if (!Array.isArray(posted.disks)) throw Object.assign(new Error('"disks" must be a list'), {code: 400, slug: 'invalid'});
+    if (posted.disks.length > 16) throw Object.assign(new Error('At most 16 disks'), {code: 400, slug: 'too_many'});
+    const seen = new Set();
+    for (const d of posted.disks) {
+      if (!d || typeof d.uuid !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]{2,39}$/.test(d.uuid)) throw Object.assign(new Error('Not a valid disk UUID'), {code: 400, slug: 'invalid_uuid'});
+      if (seen.has(d.uuid.toLowerCase())) throw Object.assign(new Error('Disk listed twice: ' + d.uuid), {code: 400, slug: 'duplicate'});
+      seen.add(d.uuid.toLowerCase());
+    }
+    return {disks: posted.disks.map(d => ({uuid: d.uuid, mount: !!d.mount, writable: !!d.writable}))};
+  },
+  status(p, f) {
+    const s = disksState(f);
+    if (!s.scanned) return {scanned: false, time: 0, ns: 'unknown', disks: []};
+    const cfg = id => (f.settings.disks || []).find(d => d.uuid.toLowerCase() === id.toLowerCase());
+    const disks = DISKS_FAKE.map(d => {
+      const c = cfg(d.uuid);
+      if (!c?.mount) s.ejected.delete(d.uuid); // like RootDisks.settings: saving the settings lifts an eject
+      const mounted = f.enabled && !!c?.mount && !s.ejected.has(d.uuid), ro = mounted && !c.writable;
+      const owned = s.owned.has(d.uuid) || d.type === 'vfat';
+      return {...d, mountable: true, state: mounted ? 'ours' : 'free', mounted, mountPoint: mounted ? `/data/user/0/dev.homedroid/files/disks/${d.uuid}` : '',
+        readOnly: ro, note: '', noteDetail: '', owned, hint: mounted && !ro && !owned ? 'own' : '', ejected: s.ejected.has(d.uuid)};
+    });
+    return {scanned: true, time: s.scanned, ns: 'nsenter', disks};
+  },
+  action(p, f, name, body) {
+    const s = disksState(f), now = Math.floor(Date.now() / 1000);
+    if (name === 'scan') { s.scanned = now; return {ok: true, code: 'ok'}; }
+    if (name !== 'eject' && name !== 'own') return null;
+    const d = DISKS_FAKE.find(x => x.uuid.toLowerCase() === String(body.uuid || '').toLowerCase());
+    const c = d && (f.settings.disks || []).find(x => x.uuid.toLowerCase() === d.uuid.toLowerCase());
+    if (!d || !f.enabled || !c?.mount || s.ejected.has(d.uuid)) return {ok: false, code: 'not_ours', detail: "That disk isn't mounted by Homedroid"};
+    if (name === 'eject') { s.ejected.add(d.uuid); return {ok: true, code: 'ok'}; }
+    if (!c.writable) return {ok: false, code: 'read_only', detail: 'The disk is mounted read-only'};
+    s.owned.add(d.uuid); return {ok: true, code: 'ok'};
+  },
+};
 // ---- End root mock: disks ----
 
 // ---- Root mock: cpu ----

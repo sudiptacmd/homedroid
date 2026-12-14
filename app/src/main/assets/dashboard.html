@@ -10726,7 +10726,126 @@ ROOT_UI['repeater-routing'] = {
 // ---- End root feature: repeater-routing ----
 
 // ---- Root feature: disks ----
-// (settings UI for "disks", if any)
+// Settings are {disks: [{uuid, mount, writable}]}; the scan, mount state and hints come from the phone's status.
+const rtDiskSize = n => {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0, v = Number(n) || 0;
+  while (v >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+  return `${new Intl.NumberFormat(rtLocale, {maximumFractionDigits: v >= 100 || i === 0 ? 0 : 1}).format(v)} ${u[i]}`;
+};
+/** The saved entries with [uuid] changed by [patch] (null removes it), ready to post. */
+function rtDiskList(feature, uuid, patch) {
+  const list = (feature.settings?.disks || []).map(d => ({uuid: d.uuid, mount: !!d.mount, writable: !!d.writable}));
+  const at = list.findIndex(d => d.uuid.toLowerCase() === String(uuid).toLowerCase());
+  if (patch === null) { if (at >= 0) list.splice(at, 1); return list; }
+  if (at >= 0) Object.assign(list[at], patch); else list.push({uuid, mount: false, writable: false, ...patch});
+  return list;
+}
+ROOT_UI['disks'] = {
+  copy: {
+    en: {
+      scan: 'Scan for disks', scanned: 'Scanned at {time}', neverScanned: 'Press “Scan for disks” with the drive plugged in.', none: 'No USB disks found. Only USB mass storage is listed, never the phone’s own storage.',
+      info: 'Mounted disks show up as storage volumes named “USB disk …”: move a module’s storage onto one from its settings. Mounts disappear when Homedroid stops and are restored when it starts.',
+      needOn: 'Turn this feature on to mount disks.', unnamed: 'Unnamed disk', unknownFs: 'unknown filesystem', mount: 'Mount', write: 'Allow writing', eject: 'Eject', own: 'Make writable for Homedroid', forget: 'Forget',
+      stFree: 'Not mounted', stOurs: 'Mounted by Homedroid', stRo: 'Mounted read-only', stAndroid: 'Mounted by Android', stOther: 'Mounted elsewhere', absent: 'Not connected',
+      nAndroid: 'Android already mounted this disk, so Homedroid leaves it alone.', nOther: 'Something else has mounted this disk, so Homedroid leaves it alone.', nUnsupported: 'This filesystem or disk can’t be mounted by Homedroid.',
+      nFailed: 'Could not mount:', nRo: 'Mounted read-only: this phone’s kernel can’t write to this filesystem.',
+      hOwn: 'Files on this disk belong to other users, so modules can’t write yet. “Make writable for Homedroid” creates a Homedroid folder on the disk and gives it to the app.',
+      ownTitle: 'Make a Homedroid folder writable?', ownText: 'This creates a “Homedroid” folder at the top of the disk and changes its owner to the Homedroid app. The rest of the disk is not changed.', ownConfirm: 'Make writable',
+      ejectTitle: 'Eject this disk?', ejectText: 'Modules using it will lose their files until it is mounted again. Data is flushed to the disk first.', ejectConfirm: 'Eject',
+      toastScanned: 'Scan finished', toastEjected: 'Disk ejected', toastOwned: 'Folder is writable for Homedroid',
+    },
+    'pt-BR': {
+      scan: 'Procurar discos', scanned: 'Verificado às {time}', neverScanned: 'Toque em “Procurar discos” com o drive conectado.', none: 'Nenhum disco USB encontrado. Só armazenamento em massa USB é listado, nunca o armazenamento do próprio telefone.',
+      info: 'Os discos montados aparecem como volumes de armazenamento chamados “USB disk …”: mova o armazenamento de um módulo para um deles nas configurações do módulo. As montagens somem quando o Homedroid para e voltam quando ele inicia.',
+      needOn: 'Ative este recurso para montar discos.', unnamed: 'Disco sem nome', unknownFs: 'sistema de arquivos desconhecido', mount: 'Montar', write: 'Permitir gravação', eject: 'Ejetar', own: 'Tornar gravável para o Homedroid', forget: 'Esquecer',
+      stFree: 'Não montado', stOurs: 'Montado pelo Homedroid', stRo: 'Montado somente leitura', stAndroid: 'Montado pelo Android', stOther: 'Montado por outro', absent: 'Não conectado',
+      nAndroid: 'O Android já montou este disco, então o Homedroid não mexe nele.', nOther: 'Outro programa montou este disco, então o Homedroid não mexe nele.', nUnsupported: 'O Homedroid não consegue montar este sistema de arquivos ou disco.',
+      nFailed: 'Não foi possível montar:', nRo: 'Montado somente leitura: o kernel deste telefone não grava neste sistema de arquivos.',
+      hOwn: 'Os arquivos deste disco pertencem a outros usuários, então os módulos ainda não conseguem gravar. “Tornar gravável para o Homedroid” cria uma pasta Homedroid no disco e a entrega ao app.',
+      ownTitle: 'Tornar uma pasta Homedroid gravável?', ownText: 'Isso cria uma pasta “Homedroid” no topo do disco e muda o dono dela para o app Homedroid. O resto do disco não é alterado.', ownConfirm: 'Tornar gravável',
+      ejectTitle: 'Ejetar este disco?', ejectText: 'Os módulos que o usam perderão seus arquivos até ele ser montado de novo. Os dados são gravados no disco antes.', ejectConfirm: 'Ejetar',
+      toastScanned: 'Verificação concluída', toastEjected: 'Disco ejetado', toastOwned: 'A pasta está gravável para o Homedroid',
+    },
+    ar: {
+      scan: 'البحث عن أقراص', scanned: 'آخر فحص عند {time}', neverScanned: 'اضغط «البحث عن أقراص» والقرص موصول.', none: 'لا توجد أقراص USB. تُعرض أجهزة تخزين USB فقط، وليس تخزين الهاتف نفسه.',
+      info: 'تظهر الأقراص المركّبة كوحدات تخزين باسم «USB disk …»: انقل تخزين أي وحدة إليها من إعداداتها. تختفي عمليات التركيب عند توقف Homedroid وتعود عند تشغيله.',
+      needOn: 'فعّل هذه الميزة لتركيب الأقراص.', unnamed: 'قرص بلا اسم', unknownFs: 'نظام ملفات غير معروف', mount: 'تركيب', write: 'السماح بالكتابة', eject: 'إخراج', own: 'جعله قابلاً للكتابة لـ Homedroid', forget: 'نسيان',
+      stFree: 'غير مركّب', stOurs: 'مركّب بواسطة Homedroid', stRo: 'مركّب للقراءة فقط', stAndroid: 'مركّب بواسطة Android', stOther: 'مركّب في مكان آخر', absent: 'غير متصل',
+      nAndroid: 'ركّب Android هذا القرص بالفعل، لذا يتركه Homedroid.', nOther: 'ركّب تطبيق آخر هذا القرص، لذا يتركه Homedroid.', nUnsupported: 'لا يستطيع Homedroid تركيب نظام الملفات أو القرص هذا.',
+      nFailed: 'تعذّر التركيب:', nRo: 'مركّب للقراءة فقط: نواة هذا الهاتف لا تكتب على نظام الملفات هذا.',
+      hOwn: 'ملفات هذا القرص مملوكة لمستخدمين آخرين، لذا لا تستطيع الوحدات الكتابة بعد. الزر «جعله قابلاً للكتابة لـ Homedroid» ينشئ مجلد Homedroid على القرص ويمنحه للتطبيق.',
+      ownTitle: 'جعل مجلد Homedroid قابلاً للكتابة؟', ownText: 'سيُنشأ مجلد «Homedroid» في أعلى القرص ويصبح مالكه تطبيق Homedroid. لا يتغير باقي القرص.', ownConfirm: 'جعله قابلاً للكتابة',
+      ejectTitle: 'إخراج هذا القرص؟', ejectText: 'ستفقد الوحدات التي تستخدمه ملفاتها حتى يُركَّب مجدداً. تُكتب البيانات على القرص أولاً.', ejectConfirm: 'إخراج',
+      toastScanned: 'انتهى الفحص', toastEjected: 'تم إخراج القرص', toastOwned: 'المجلد قابل للكتابة لـ Homedroid',
+    },
+    ru: {
+      scan: 'Найти диски', scanned: 'Проверено в {time}', neverScanned: 'Подключите диск и нажмите «Найти диски».', none: 'USB-диски не найдены. Показываются только USB-накопители, но не собственная память телефона.',
+      info: 'Смонтированные диски появляются как тома хранилища с именем «USB disk …»: переместите на них хранилище модуля в его настройках. Монтирование исчезает при остановке Homedroid и восстанавливается при запуске.',
+      needOn: 'Включите эту функцию, чтобы монтировать диски.', unnamed: 'Диск без имени', unknownFs: 'неизвестная файловая система', mount: 'Монтировать', write: 'Разрешить запись', eject: 'Извлечь', own: 'Сделать доступным для записи Homedroid', forget: 'Забыть',
+      stFree: 'Не смонтирован', stOurs: 'Смонтирован Homedroid', stRo: 'Смонтирован только для чтения', stAndroid: 'Смонтирован Android', stOther: 'Смонтирован в другом месте', absent: 'Не подключён',
+      nAndroid: 'Android уже смонтировал этот диск, поэтому Homedroid его не трогает.', nOther: 'Другая программа смонтировала этот диск, поэтому Homedroid его не трогает.', nUnsupported: 'Homedroid не может смонтировать эту файловую систему или диск.',
+      nFailed: 'Не удалось смонтировать:', nRo: 'Смонтирован только для чтения: ядро этого телефона не умеет писать в эту файловую систему.',
+      hOwn: 'Файлы на этом диске принадлежат другим пользователям, поэтому модули пока не могут писать. «Сделать доступным для записи Homedroid» создаёт на диске папку Homedroid и передаёт её приложению.',
+      ownTitle: 'Сделать папку Homedroid доступной для записи?', ownText: 'На верхнем уровне диска будет создана папка «Homedroid», а её владельцем станет приложение Homedroid. Остальная часть диска не меняется.', ownConfirm: 'Сделать доступной',
+      ejectTitle: 'Извлечь этот диск?', ejectText: 'Модули, которые его используют, потеряют свои файлы, пока он не будет смонтирован снова. Данные сначала записываются на диск.', ejectConfirm: 'Извлечь',
+      toastScanned: 'Поиск завершён', toastEjected: 'Диск извлечён', toastOwned: 'Папка доступна для записи Homedroid',
+    },
+  },
+  body(feature, c, root) {
+    const st = feature.status || {}, ready = root.state === 'granted', on = !!feature.enabled, usable = on && ready;
+    const configured = feature.settings?.disks || [], same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+    const live = st.disks || [];
+    const rows = live.map(d => {
+      const cfg = configured.find(x => same(x.uuid, d.uuid));
+      const ours = d.state === 'ours', stLabel = ours ? (d.readOnly ? c.stRo : c.stOurs) : d.state === 'android' ? c.stAndroid : d.state === 'other' ? c.stOther : c.stFree;
+      const name = d.label || c.unnamed, fs = d.type || c.unknownFs, uuid = esc(d.uuid), canUse = d.mountable && d.state !== 'android' && d.state !== 'other';
+      const note = d.note === 'failed' ? `${esc(c.nFailed)} <bdi class="mono" dir="ltr" translate="no">${esc(d.noteDetail)}</bdi>`
+        : d.note === 'readonly_fallback' ? esc(c.nRo) : d.state === 'android' ? esc(c.nAndroid) : d.state === 'other' ? esc(c.nOther) : !d.mountable ? esc(c.nUnsupported) : '';
+      const switches = canUse ? `<span class="row" style="gap:6px">${esc(c.mount)} ${switchBtn('rtDiskMount', !!cfg?.mount, c.mount, `data-uuid="${uuid}" ${usable ? '' : 'disabled'}`)}</span>
+          <span class="row" style="gap:6px">${esc(c.write)} ${switchBtn('rtDiskWrite', !!cfg?.writable, c.write, `data-uuid="${uuid}" ${usable ? '' : 'disabled'}`)}</span>` : '';
+      return `<div class="card pad stack" data-disk="${uuid}" style="gap:8px"><div class="row" style="gap:12px;flex-wrap:wrap">
+        <div class="grow" style="flex:1 1 200px"><div class="title"><bdi translate="no">${esc(name)}</bdi> <span class="hint"><bdi dir="ltr" translate="no">${esc(rtDiskSize(d.size))} · ${esc(fs)} · ${esc(d.device)}</bdi></span></div>
+          <div class="hint"><span class="badge ${ours ? 'running' : ''}">${esc(stLabel)}</span>${d.uuid ? ` <bdi class="mono" dir="ltr" translate="no">${uuid}</bdi>` : ''}</div></div>
+        ${switches}
+        ${ours ? `<button class="btn sm" data-act="rtDiskEject" data-uuid="${uuid}" ${ready ? '' : 'disabled'}>${esc(c.eject)}</button>` : ''}
+        ${ours && d.hint === 'own' ? `<button class="btn sm warn" data-act="rtDiskOwn" data-uuid="${uuid}" ${ready ? '' : 'disabled'}>${esc(c.own)}</button>` : ''}</div>
+        ${note ? notice('warn', note) : ''}${ours && d.hint === 'own' ? notice('info', esc(c.hOwn)) : ''}</div>`;
+    });
+    const gone = configured.filter(x => !live.some(d => same(x.uuid, d.uuid))).map(x => `<div class="row" style="gap:12px;flex-wrap:wrap" data-disk="${esc(x.uuid)}">
+        <div class="grow" style="flex:1 1 200px"><bdi class="mono" dir="ltr" translate="no">${esc(x.uuid)}</bdi> <span class="badge">${esc(c.absent)}</span></div>
+        <button class="btn sm ghost" data-act="rtDiskForget" data-uuid="${esc(x.uuid)}">${esc(c.forget)}</button></div>`);
+    const when = st.scanned && st.time ? rtFill(c.scanned, {time: rtTime(st.time)}) : '';
+    return `<div class="stack" style="gap:10px"><div class="row" style="gap:12px;flex-wrap:wrap"><button class="btn sm" data-act="rtDiskScan" ${ready ? '' : 'disabled'}>${esc(c.scan)}</button>
+        <span class="hint">${esc(when)}</span></div>
+      ${on ? '' : `<div class="hint">${esc(c.needOn)}</div>`}
+      ${st.scanned ? (rows.length ? rows.join('') : `<div class="hint">${esc(c.none)}</div>`) : `<div class="hint">${esc(c.neverScanned)}</div>`}
+      ${gone.join('')}<div class="hint">${esc(c.info)}</div></div>`;
+  },
+};
+const rtDiskCopy = () => ROOT_UI['disks'].copy[rtLocale] || ROOT_UI['disks'].copy.en;
+Object.assign(ACT, {
+  async rtDiskScan() { await rtPost('root/disks/scan', {}, rtDiskCopy().toastScanned); },
+  async rtDiskMount(b) {
+    const on = !isOn(b); setSwitch(b, on);
+    await rtPost('root/disks', {settings: {disks: rtDiskList(rt.s.features.disks, b.dataset.uuid, {mount: on})}}, rtCopy.toastSaved);
+  },
+  async rtDiskWrite(b) {
+    const on = !isOn(b); setSwitch(b, on);
+    await rtPost('root/disks', {settings: {disks: rtDiskList(rt.s.features.disks, b.dataset.uuid, {writable: on})}}, rtCopy.toastSaved);
+  },
+  async rtDiskForget(b) { await rtPost('root/disks', {settings: {disks: rtDiskList(rt.s.features.disks, b.dataset.uuid, null)}}, rtCopy.toastSaved); },
+  async rtDiskEject(b) {
+    const c = rtDiskCopy(), uuid = b.dataset.uuid;
+    if (!(await ask({title: c.ejectTitle, text: c.ejectText, confirm: c.ejectConfirm, cancel: rtCopy.cancel, locale: rtLocale}))) return;
+    // After an eject the phone keeps the disk unmounted until the saved setting agrees: save mount=false.
+    if (await rtPost('root/disks/eject', {uuid}, c.toastEjected)) await rtPost('root/disks', {settings: {disks: rtDiskList(rt.s.features.disks, uuid, {mount: false})}});
+  },
+  async rtDiskOwn(b) {
+    const c = rtDiskCopy();
+    if (!(await ask({title: c.ownTitle, text: c.ownText, confirm: c.ownConfirm, cancel: rtCopy.cancel, locale: rtLocale, danger: true}))) return;
+    await rtPost('root/disks/own', {uuid: b.dataset.uuid}, c.toastOwned);
+  },
+});
 // ---- End root feature: disks ----
 
 // ---- Root feature: cpu ----
