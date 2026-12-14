@@ -302,10 +302,15 @@ class Dashboard(private val ctx: Context) {
 
     // --- auth ---------------------------------------------------------------------------
 
-    private fun login(r: Request): Response = synchronized(auth) {
-        val password = r.json().optString("password")
+    private fun login(r: Request): Response {
+        // Read before taking the lock: a slow body must not stall every other login and session check.
+        val password = r.json(PRE_AUTH_BODY).optString("password")
+        return synchronized(auth) { loginLocked(r, password) }
+    }
+
+    private fun loginLocked(r: Request, password: String): Response {
         val result = auth.password(r.client) { passwordMatches(password) }
-        if (result.accepted) newSession(r) else authError(result)
+        return if (result.accepted) newSession(r) else authError(result)
     }
 
     private fun newSession(r: Request): Response {

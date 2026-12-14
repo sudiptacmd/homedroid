@@ -23,7 +23,7 @@ class DirectShare(
         } else null
         if (action == "create") authorize()?.let { return Response(it.status, it.body, it.contentType, it.headers + NO_STORE) }
         return try {
-            Response.json(core.handle(action, r.json(), scope), headers = NO_STORE)
+            Response.json(core.handle(action, r.json(64 * 1024), scope), headers = NO_STORE)
         } catch (e: DirectShareCore.Problem) {
             error(e.status, e.message.orEmpty())
         } catch (_: JSONException) {

@@ -365,7 +365,10 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
             .setContentText("Code $code · approve only if it matches")
             .setTimeoutAfter(ClusterState.PAIR_TIMEOUT)
             .setAutoCancel(true)
-            .addAction(Notification.Action.Builder(null, "Approve", action(ClusterReceiver.APPROVE)).build())
+            // Approving gives the other phone full control, so a locked phone must be unlocked first (API 31+).
+            .addAction(Notification.Action.Builder(null, "Approve", action(ClusterReceiver.APPROVE)).apply {
+                if (android.os.Build.VERSION.SDK_INT >= 31) setAuthenticationRequired(true)
+            }.build())
             .addAction(Notification.Action.Builder(null, "Reject", action(ClusterReceiver.REJECT)).build())
             .build()
         nm.notify(notificationId(peer.id), n)
