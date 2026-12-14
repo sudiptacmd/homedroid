@@ -140,6 +140,7 @@ echo "@@MOUNTS"
 cat /proc/mounts
 echo "@@APPMOUNTS"
 cat /proc/$appPid/mounts 2>/dev/null
+true
 """.trimIndent()
 
     private val volMount = Regex("""/dev/block/vold/\w+:(\d+),(\d+)""")
@@ -174,7 +175,7 @@ cat /proc/$appPid/mounts 2>/dev/null
         val mounts = parseMounts(sections["@@MOUNTS"]?.toString().orEmpty()) + parseMounts(sections["@@APPMOUNTS"]?.toString().orEmpty())
         val out = ArrayList<Part>()
         for (disk in usb.sorted()) {
-            val mine = partInfo.filter { it.first.startsWith(disk) && it.first != disk }.sortedBy { it.first }
+            val mine = partInfo.filter { Regex(Regex.escape(disk) + "\\d+").matches(it.first) }.sortedBy { it.first }
             val candidates = if (mine.isEmpty()) listOfNotNull(diskInfo[disk]?.let { Triple(disk, it.first, it.second) }) else mine
             for ((name, size, majMin) in candidates) {
                 val b = blk[name]
@@ -209,6 +210,9 @@ cat /proc/$appPid/mounts 2>/dev/null
     // --- mount points --------------------------------------------------------------------------------
 
     fun mountPoint(disksRoot: String, uuid: String) = "$disksRoot/$uuid"
+
+    /** Whether [path] is [mountPoint] or inside it: modules with such a library must restart once the disk is mounted. */
+    fun isUnder(path: String?, mountPoint: String) = path != null && (path == mountPoint || path.startsWith("$mountPoint/"))
 
     /** Only `<disksRoot>/<single valid uuid>` counts as ours; used before every unmount. */
     fun isOurMountPoint(path: String, disksRoot: String): Boolean {

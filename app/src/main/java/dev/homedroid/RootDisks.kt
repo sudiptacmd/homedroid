@@ -64,6 +64,7 @@ object RootDisks : RootFeature {
         val pid = android.os.Process.myPid()
         val uid = android.os.Process.myUid()
         val failures = ArrayList<String>()
+        val newlyMounted = ArrayList<String>()
         var changed = false
         notes.clear(); noteDetail.clear()
         for (e in RootDisksCore.entries(settings)) {
@@ -87,7 +88,7 @@ object RootDisks : RootFeature {
                 }
                 else -> {
                     val err = mount(shell, part, e.writable, root, pid, uid)
-                    if (err != null) { notes[e.uuid] = "failed"; noteDetail[e.uuid] = err; failures += "${name(part)}: $err" }
+                    if (err != null) { notes[e.uuid] = "failed"; noteDetail[e.uuid] = err; failures += "${name(part)}: $err" } else newlyMounted += RootDisksCore.mountPoint(root, part.uuid)
                     changed = true
                 }
             }
@@ -98,7 +99,22 @@ object RootDisks : RootFeature {
             val p = scan?.parts?.firstOrNull { it.uuid.equals(e.uuid, true) }
             if (e.mount && e.writable && p != null && p.state == RootDisksCore.State.OURS && p.readOnly && !notes.containsKey(e.uuid)) notes[e.uuid] = "readonly_fallback"
         }
+        restartModulesOn(ctx, newlyMounted)
         return if (failures.isEmpty()) RootCore.Outcome.OK else RootCore.Outcome.failed(failures.joinToString("; "))
+    }
+
+    /**
+     * Modules start before the disk is mounted (at server start) and would then write under the empty mount folder,
+     * on internal storage. Once a disk is mounted, restart just the modules whose library lives on it: the mount is
+     * a change outside their command, so only those daemons cycle.
+     */
+    private fun restartModulesOn(ctx: Context, mountPoints: List<String>) {
+        if (mountPoints.isEmpty()) return
+        val cfg = Config(ctx)
+        val names = Apps(ctx, Paths(ctx)).installed()
+            .filter { app -> mountPoints.any { RootDisksCore.isUnder(cfg.storageDir(app), it) } }
+            .flatMap { it.serviceNames }
+        if (names.isNotEmpty()) ServerService.reconcile(ctx, forceRestart = names)
     }
 
     /** Mounts [part]; null on success, else the error text. */

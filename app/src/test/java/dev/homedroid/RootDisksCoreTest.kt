@@ -17,28 +17,75 @@ class RootDisksCoreTest {
 
     private val root = "/data/user/0/dev.homedroid/files/disks"
 
-    // Captured on the test phone (Galaxy S9+, Android 15, Magisk) with the scan script's commands; UUIDs scrubbed.
+    // Real output of scanScript on the test phone (Galaxy S9+, Android 15, Magisk, no USB disk attached): five internal UFS
+    // disks sda..sde and their partitions. Only the internal UUIDs are replaced by made-up ones.
     private val internalScan = """
 B sda /sys/devices/platform/11120000.ufs/host0/target0:0:0/0:0:0:0/block/sda
-P sda3 4096 8:3
-P sda25 100000000 8:25
-S sda 125000000 8:0
+P sda1 8192 8:1
+P sda10 112640 8:10
+P sda11 133104 8:11
+P sda12 102400 8:12
+P sda13 2048 8:13
+P sda14 1024 8:14
+P sda15 2048 8:15
+P sda16 8192 259:0
+P sda17 32768 259:1
+P sda18 12288000 259:2
+P sda19 1740800 259:3
+P sda2 16384 8:2
+P sda20 1484800 259:4
+P sda21 1048576 259:5
+P sda22 20480 259:6
+P sda23 102400 259:7
+P sda24 10240 259:8
+P sda25 232643544 259:9
+P sda3 40960 8:3
+P sda4 16384 8:4
+P sda5 16384 8:5
+P sda6 16 8:6
+P sda7 16384 8:7
+P sda8 16384 8:8
+P sda9 16384 8:9
+S sda 249888768 8:0
 B sdb /sys/devices/platform/11120000.ufs/host0/target0:0:0/0:0:0:1/block/sdb
 S sdb 8192 8:16
+B sdc /sys/devices/platform/11120000.ufs/host0/target0:0:0/0:0:0:2/block/sdc
+S sdc 8192 8:32
 B sdd /sys/devices/platform/11120000.ufs/host0/target0:0:0/0:0:0:3/block/sdd
-P sdd1 4096 8:49
-S sdd 8192 8:48
+P sdd1 12288 8:49
+S sdd 16384 8:48
+B sde /sys/devices/platform/11120000.ufs/host0/target0:0:0/0:0:0:4/block/sde
+S sde 16384 8:64
 NS mnt:[4026534003] mnt:[4026534003]
 @@BLKID
-/dev/block/loop0: UUID="aaaaaaaa-0000-0000-0000-000000000001" TYPE="ext4"
-/dev/block/zram0: UUID="aaaaaaaa-0000-0000-0000-000000000002" TYPE="swap"
-/dev/block/sda3: UUID="aaaaaaaa-0000-0000-0000-000000000003" TYPE="ext4"
-/dev/block/sda17: LABEL="dqmdbg" UUID="aaaaaaaa-0000-0000-0000-000000000004" TYPE="ext4"
-/dev/block/sda25: LABEL="data" UUID="aaaaaaaa-0000-0000-0000-000000000005" TYPE="ext4"
-/dev/block/sdd1: UUID="aaaaaaaa-0000-0000-0000-000000000003" TYPE="ext4"
+/dev/block/zram0: UUID="aaaaaaaa-0000-0000-0000-000000000001" TYPE="swap" 
+/dev/block/sda3: UUID="aaaaaaaa-0000-0000-0000-000000000002" TYPE="ext4" 
+/dev/block/sda17: LABEL="dqmdbg" UUID="aaaaaaaa-0000-0000-0000-000000000003" TYPE="ext4" 
+/dev/block/sda18: UUID="aaaaaaaa-0000-0000-0000-000000000004" TYPE="ext4" 
+/dev/block/sda19: UUID="aaaaaaaa-0000-0000-0000-000000000005" TYPE="ext4" 
+/dev/block/sda20: UUID="aaaaaaaa-0000-0000-0000-000000000006" TYPE="ext4" 
+/dev/block/sda21: UUID="aaaaaaaa-0000-0000-0000-000000000007" TYPE="ext4" 
+/dev/block/sda22: UUID="aaaaaaaa-0000-0000-0000-000000000008" TYPE="ext4" 
+/dev/block/sda25: LABEL="data" UUID="aaaaaaaa-0000-0000-0000-000000000002" TYPE="ext4" 
+/dev/block/sdd1: UUID="aaaaaaaa-0000-0000-0000-000000000002" TYPE="ext4" 
 @@MOUNTS
+/dev/block/platform/11120000.ufs/by-name/SYSTEM / ext4 ro,seclabel,relatime 0 0
+/dev/block/platform/11120000.ufs/by-name/ODM /odm ext4 ro,seclabel,relatime,data=ordered 0 0
+/dev/block/platform/11120000.ufs/by-name/VENDOR /vendor ext4 ro,seclabel,relatime,data=ordered 0 0
+/dev/block/sda21 /cache ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,errors=panic,data=ordered 0 0
 /dev/block/sda25 /data ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
 /dev/block/sda3 /mnt/vendor/efs ext4 rw,seclabel,nosuid,nodev,noatime,journal_checksum,noauto_da_alloc 0 0
+/dev/block/sda3 /efs ext4 rw,seclabel,nosuid,nodev,noatime,journal_checksum,noauto_da_alloc 0 0
+tmpfs /storage tmpfs rw,seclabel,nosuid,nodev,noexec,relatime,mode=755,gid=1000 0 0
+/dev/block/sda25 /data_mirror/data_ce/null ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
+/dev/block/sda25 /data_mirror/data_de/null ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
+/dev/block/sda25 /data_mirror/misc_ce/null ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
+/dev/block/sda25 /data_mirror/misc_de/null ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
+/dev/block/sda25 /data_mirror/storage_area ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
+/dev/block/sda25 /data_mirror/cur_profiles ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
+/dev/block/sda25 /data_mirror/ref_profiles ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
+/dev/block/sda25 /data_mirror/data_ce/null/0 ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
+/dev/block/sda25 /data/user/0 ext4 rw,seclabel,nosuid,nodev,noatime,discard,journal_checksum,noauto_da_alloc,resgid=5678,errors=panic,data=ordered 0 0
 @@APPMOUNTS
 """.trim()
 
@@ -194,6 +241,21 @@ not a device line
         assertEquals(RootDisksCore.Ns.NSENTER, RootDisksCore.nsMode("mnt:[1]", "mnt:[2]"))
         assertEquals(RootDisksCore.Ns.UNKNOWN, RootDisksCore.nsMode("mnt:[1]", ""))
         assertEquals(RootDisksCore.Ns.UNKNOWN, RootDisksCore.nsMode("", "mnt:[1]"))
+    }
+
+    @Test fun partitionsBelongToTheirOwnDiskOnly() {
+        val out = "B sda /sys/devices/x/usb1/block/sda\nP sdaa1 2000000 8:161\nP sda1 2000000 8:1\nS sda 2000100 8:0\n@@BLKID\n" +
+            "/dev/block/sda1: UUID=\"AAAA-0001\" TYPE=\"vfat\"\n/dev/block/sdaa1: UUID=\"AAAA-0002\" TYPE=\"vfat\"\n@@MOUNTS\n@@APPMOUNTS\n"
+        assertEquals(listOf("sda1"), RootDisksCore.parseScan(out, root, 1).parts.map { it.name })
+    }
+
+    @Test fun modulesOnAMountedDiskAreFound() {
+        val mp = "$root/1A2B-3C4D"
+        assertTrue(RootDisksCore.isUnder("$mp/Homedroid/Media", mp))
+        assertTrue(RootDisksCore.isUnder(mp, mp))
+        assertFalse(RootDisksCore.isUnder("$mp-other/x", mp))
+        assertFalse(RootDisksCore.isUnder("/storage/emulated/0/Homedroid", mp))
+        assertFalse(RootDisksCore.isUnder(null, mp))
     }
 
     // --- settings ------------------------------------------------------------------------------------
