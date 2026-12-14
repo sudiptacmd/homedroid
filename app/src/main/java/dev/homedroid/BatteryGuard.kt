@@ -41,7 +41,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
     /** Stops the clock. A guard that was on asks the plug to switch on first, so a stopped server never leaves the charger cut. */
     @Synchronized fun stop() {
         val s = synchronized(lock) { settings() }
-        release(BatteryGuardCore.releaseUrl(cfg.batteryGuardEnabled, false, s, s), s.method)
+        release(BatteryGuardCore.releaseUrl(cfg.batteryGuardEnabled, false, s, s), s)
         clock?.shutdownNow(); clock = null
     }
 
@@ -52,7 +52,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
             val url = BatteryGuardCore.releaseUrl(cfg.batteryGuardEnabled, on, s, s)
             cfg.batteryGuardEnabled = on
             if (url != null) { generation++; last = null }
-            url to s.method
+            url to s
         }
         release(url, method)
     }
@@ -61,17 +61,17 @@ class BatteryGuard(context: Context, private val cfg: Config) {
      * Best effort, off the caller's thread: asks the plug at [url] to switch on. Runs on its own
      * thread rather than the clock, which may be shutting down.
      */
-    private fun release(url: String?, method: String) {
+    private fun release(url: String?, method: BatteryGuardCore.Settings) {
         if (url == null) return
         Thread({
-            val outcome = BatteryGuardPlug.request(url, method)
+            val outcome = BatteryGuardPlug.request(url, method.method, bearerToken = method.bearerToken, payload = method.onPayload, contentType = method.contentType)
             Jobs.line("Battery guard: stopped, asked the plug to switch on" + if (outcome.ok) "" else " (${outcome.text}); check that the charger has power")
         }, "battery-guard-release").apply { isDaemon = true }.start()
     }
 
     @Synchronized private fun running() = clock
 
-    private fun settings() = BatteryGuardCore.Settings(cfg.batteryGuardLow, cfg.batteryGuardHigh, cfg.batteryGuardMethod, cfg.batteryGuardOnUrl, cfg.batteryGuardOffUrl)
+    private fun settings() = BatteryGuardCore.Settings(cfg.batteryGuardLow, cfg.batteryGuardHigh, cfg.batteryGuardMethod, cfg.batteryGuardOnUrl, cfg.batteryGuardOffUrl, cfg.batteryGuardBearerToken, cfg.batteryGuardOnPayload, cfg.batteryGuardOffPayload, cfg.batteryGuardContentType)
 
     private fun tick() {
         try {
@@ -99,7 +99,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
         val (s, made) = synchronized(lock) { settings() to generation }
         val url = s.url(action)
         if (url.isEmpty()) return null
-        val sent = Sent(action, System.currentTimeMillis(), BatteryGuardPlug.request(url, s.method))
+        val sent = Sent(action, System.currentTimeMillis(), BatteryGuardPlug.request(url, s.method, bearerToken = s.bearerToken, payload = if (action == BatteryGuardCore.Action.ON) s.onPayload else s.offPayload, contentType = s.contentType))
         synchronized(lock) { if (made == generation) last = sent }
         return sent
     }
@@ -114,6 +114,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
             .put("state", BatteryGuardCore.state(cfg.batteryGuardEnabled, s.configured, d.batteryPercent, d.charging, s.low, s.high))
             .put("battery", JSONObject().put("level", d.batteryPercent).put("charging", d.charging).put("tempC", d.batteryTempC.toDouble()))
             .put("low", s.low).put("high", s.high).put("method", s.method)
+            .put("hasBearerToken", s.bearerToken.isNotEmpty()).put("onPayload", s.onPayload).put("offPayload", s.offPayload).put("contentType", s.contentType)
             .put("onUrl", BatteryGuardCore.mask(s.onUrl)).put("offUrl", BatteryGuardCore.mask(s.offUrl))
             .put("last", if (l == null) JSONObject.NULL else JSONObject().put("action", l.action.id).put("time", l.at / 1000)
                 .put("ok", l.outcome.ok).put("code", l.outcome.code).put("status", l.outcome.status))
@@ -135,10 +136,12 @@ class BatteryGuard(context: Context, private val cfg: Config) {
                     if (o.has("enabled")) cfg.batteryGuardEnabled = o.optBoolean("enabled")
                     cfg.batteryGuardLow = s.low; cfg.batteryGuardHigh = s.high; cfg.batteryGuardMethod = s.method
                     cfg.batteryGuardOnUrl = s.onUrl; cfg.batteryGuardOffUrl = s.offUrl
+                    cfg.batteryGuardBearerToken = s.bearerToken; cfg.batteryGuardOnPayload = s.onPayload
+                    cfg.batteryGuardOffPayload = s.offPayload; cfg.batteryGuardContentType = s.contentType
                     // New addresses or levels: the next tick acts at once instead of waiting out a retry,
                     // and a request still in flight with the old ones no longer reports here.
                     generation++; last = null
-                    BatteryGuardCore.releaseUrl(wasEnabled, cfg.batteryGuardEnabled, before, s) to before.method
+                    BatteryGuardCore.releaseUrl(wasEnabled, cfg.batteryGuardEnabled, before, s) to before
                 }
                 release(released, method)
                 Response.json(json())
