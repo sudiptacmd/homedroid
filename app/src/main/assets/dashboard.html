@@ -4007,7 +4007,7 @@ async function showModuleNotice(id) {
   catch { toast(copy.failed, true); return; }
   const dialog = $('#modal'), form = $('#modalForm');
   form.innerHTML = `<div lang="${locale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
-    <div class="dlg-body"><p class="mono" style="word-break:break-word">${esc(notice)}</p></div>
+    <div class="dlg-body"><p class="mono" style="word-break:break-word" translate="no">${esc(notice)}</p></div>
     <div class="dlg-foot"><button class="btn primary" value="cancel">${esc(copy.close)}</button></div></div>`;
   dialog.onclose = () => form.replaceChildren();
   dialog.showModal();
@@ -8225,14 +8225,14 @@ function dbSchemaHtml() {
     ${s.triggers?.length ? `<p class="hint" style="margin-top:12px">${s.triggers.length} triggers.</p>` : ''}`;
 }
 // Data
-const dbTableOptions = () => dbx.cur.schema.tables.filter(t => t.type !== 'virtual' && !t.error).map(t => `<option value="${esc(t.name)}" ${t.name === dbx.table ? 'selected' : ''}>${esc(t.name)}${t.internal ? ' (internal)' : ''}${t.type === 'view' ? ' (view)' : ''}</option>`).join('');
+const dbTableOptions = () => dbx.cur.schema.tables.filter(t => t.type !== 'virtual' && !t.error).map(t => `<option value="${esc(t.name)}" translate="no" ${t.name === dbx.table ? 'selected' : ''}>${esc(t.name)}${t.internal ? ' (internal)' : ''}${t.type === 'view' ? ' (view)' : ''}</option>`).join('');
 function dbDataShell() {
   return `<div class="toolbar"><select id="dbxTable" data-change="dbTable" aria-label="Table" style="min-width:180px">${dbTableOptions()}</select>
     <select data-change="dbLimit" aria-label="Rows per page" style="width:auto">${[50, 100, 250, 500].map(n => `<option value="${n}" ${n === dbx.limit ? 'selected' : ''}>${n} rows</option>`).join('')}</select>
     <span class="hint grow" id="dbxRange"></span>
     <button class="btn" data-act="dbPage" data-d="-1" id="dbxPrev" aria-label="Previous page">${icon('back')}Previous</button>
     <button class="btn" data-act="dbPage" data-d="1" id="dbxNext" aria-label="Next page">Next${icon('chev-right')}</button></div>
-    <div class="card" id="dbxGrid"></div>`;
+    <div class="card" id="dbxGrid" translate="no"></div>`;
 }
 async function dbLoadRows() {
   const c = dbx.cur; if (!c || !dbx.table) { dbx.rows = null; drawDbRows(); return; }
@@ -8281,7 +8281,7 @@ function dbSqlShell() {
     <label class="field">Parameters <span class="hint">Optional JSON list for ? placeholders, like [42, "text", null]. A blob is {"hex": "ff00"}.</span><input id="dbxParams" class="mono" value="${esc(dbx.params)}" data-input="dbParams" placeholder="[]" spellcheck="false" autocomplete="off"></label>
     <div class="row" style="flex-wrap:wrap;gap:12px"><button class="btn primary" id="dbxRun" data-act="dbRun">${icon('play')}<span>Run</span></button>
       <label class="row" style="gap:10px;cursor:pointer">${switchBtn('dbWrite', dbx.write, 'Allow changes to this database')}<span><b>Allow changes</b><br><span class="hint">Off: only reads (SELECT, WITH, PRAGMA, EXPLAIN).</span></span></label></div>
-    <div id="dbxWriteWarn"></div></div><div id="dbxResult" style="margin-top:16px"></div>`;
+    <div id="dbxWriteWarn"></div></div><div id="dbxResult" style="margin-top:16px" translate="no"></div>`;
 }
 function drawDbRunBar() {
   const b = $('#dbxRun'); if (!b) return;

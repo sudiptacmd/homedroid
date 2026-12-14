@@ -130,3 +130,11 @@ test('the render templates for user data carry translate="no"', () => {
   has('title="${esc(d.host)}" translate="no">${esc(d.host)}</div>'); // domain list
   assert.ok((script.match(/translate="no"/g) || []).length >= 60);
 });
+
+test('database grids, query results, table names and login notices are never translated', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app', 'src', 'main', 'assets', 'dashboard.html'), 'utf8');
+  assert.match(html, /id="dbxGrid" translate="no"/);
+  assert.match(html, /id="dbxResult" style="margin-top:16px" translate="no"/);
+  assert.match(html, /<option value="\$\{esc\(t\.name\)\}" translate="no"/);
+  assert.match(html, /translate="no">\$\{esc\(notice\)\}<\/p>/);
+});
