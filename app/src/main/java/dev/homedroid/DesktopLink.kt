@@ -84,7 +84,7 @@ class DesktopLink private constructor(private val ctx: Context) {
     fun handle(r: Request): Response {
         if (r.path == "/desktop/v1/pair") {
             if (r.method != "POST") return Response.error(405, "Use POST")
-            val body = r.json()
+            val body = r.json(PRE_AUTH_BODY)
             val name = body.getString("name"); val os = body.getString("os"); val version = body.getString("version")
             require(name.isNotBlank() && name.length <= 80 && os in setOf("windows", "linux", "macos") && version.length <= 40)
             return synchronized(this) {

@@ -50,15 +50,21 @@ object SecretFileCore {
 class NoticeField(val name: String, val path: String, val pattern: Regex?)
 
 object NoticeCore {
+    const val MASK = "\u2022\u2022\u2022\u2022\u2022\u2022"
+
     /**
      * Fills `{name}` in [text] from [fields] via [read]. Null when any field cannot be read
-     * (not generated yet, or removed), so the card shows no half-filled login.
+     * (not generated yet, or removed), so the card shows no half-filled login. With [mask] every
+     * value is replaced by [MASK]: this is what the polled module list carries; the real login
+     * comes only from the on-demand `GET /api/modules/<id>/notice`.
      */
-    fun render(text: String, fields: List<NoticeField>, read: (NoticeField) -> String?): String? {
+    fun render(text: String, fields: List<NoticeField>, mask: Boolean = false, read: (NoticeField) -> String?): String? {
         var out = text
         for (f in fields) {
             val value = read(f) ?: return null
-            out = out.replace("{${f.name}}", value)
+            // A masked render still needs the file to exist (so the card only shows a login once it is
+            // generated) but never puts the value into the string it returns.
+            out = out.replace("{${f.name}}", if (mask) MASK else value)
         }
         return out
     }

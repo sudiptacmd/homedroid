@@ -910,6 +910,21 @@ label.check.slim { padding: 6px 10px; white-space: nowrap; }
 .dtable .r { text-align: right; font-variant-numeric: tabular-nums; }
 .dtable .nowrap, .nowrap { white-space: nowrap; }
 .gridwrap { overflow: auto; max-height: 70vh; border-radius: inherit; }
+/* Phones: a wide log table becomes one block per row, each value under its column name (see stackTable). */
+@media (max-width: 600px) {
+  .dtable.stack thead { display: none; }
+  .dtable.stack, .dtable.stack tbody, .dtable.stack tr, .dtable.stack td { display: block; width: auto; }
+  .dtable.stack tr { padding: 10px 14px; border-top: 1px solid var(--line); }
+  .dtable.stack tbody tr:first-child { border-top: 0; }
+  .dtable.stack td { border: 0; padding: 2px 0; max-width: none !important; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+  .dtable.stack td[data-label]::before { content: attr(data-label); display: inline-block; min-width: 84px; margin-inline-end: 8px; color: var(--muted); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; }
+}
+/* Touch screens: controls at least 40 px tall, checkboxes easy to hit. */
+@media (pointer: coarse) {
+  .fchips button, .seg button { min-height: 40px; }
+  select { min-height: 40px; }
+  input[type="checkbox"]:not([role="switch"]) { width: 20px; height: 20px; }
+}
 .reqcell { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge.s2 { background: var(--ok-soft); color: var(--ok); } .badge.s3 { background: var(--accent-soft); color: var(--accent); }
 .badge.s4 { background: var(--warn-soft); color: var(--warn); } .badge.s5, .badge.s1 { background: var(--bad-soft); color: var(--bad); }
@@ -1178,6 +1193,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
   <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></symbol>
   <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 16l-4-4 4-4"/><path d="M6 12h10"/></symbol>
   <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2"/></symbol>
+  <symbol id="i-ir" viewBox="0 0 24 24"><rect x="8" y="10" width="8" height="12" rx="2.5"/><path d="M12 14h.01M12 18h.01M9.5 7a3.5 3.5 0 0 1 5 0M7 4.5a7 7 0 0 1 10 0"/></symbol>
   <symbol id="i-memory" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
   <symbol id="i-disk" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
   <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
@@ -1272,6 +1288,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <a title="Cluster" href="#cluster" data-tab="cluster"><svg class="i"><use href="#i-cluster"/></svg><span class="nav-label">Cluster</span><span class="count hidden" data-pairdot title="A phone asks to join"></span></a>
         <a title="Desktop & MacroPads" href="#desktop" data-tab="desktop"><svg class="i"><use href="#i-desktop"/></svg><span class="nav-label">Desktop &amp; MacroPads</span></a>
         <a title="Battery guard" href="#battery" data-tab="battery"><svg class="i"><use href="#i-battery"/></svg><span class="nav-label">Battery guard</span></a>
+        <a title="IR blaster" href="#ir" data-tab="ir" data-ir-nav class="hidden"><svg class="i"><use href="#i-ir"/></svg><span class="nav-label">IR blaster</span></a>
       </div></div>
       <div class="ng" data-group="intelligence"><div class="nav-group" id="ng-intelligence">Intelligence</div><div class="ng-items" role="group" aria-labelledby="ng-intelligence">
         <a title="AI" href="#ai" data-tab="ai"><svg class="i"><use href="#i-sparkle"/></svg><span class="nav-label">AI</span></a>
@@ -1758,6 +1775,12 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div class="stack"><div id="bgHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
         <div id="bgPlug"></div><div id="bgHow"></div></div>
     </section>
+
+    <section data-view="ir" class="hidden">
+      <div class="page-head"><div class="grow"><h1 id="irTitle">IR blaster</h1><div class="sub" id="irSub">Send infrared codes from this phone's emitter, for example from Home Assistant automations.</div></div></div>
+      <div class="stack"><div id="irHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
+        <div id="irSend"></div><div id="irHa"></div></div>
+    </section>
   </main>
 
 </div>
@@ -1843,7 +1866,8 @@ let connectionSettings = {};
 const sshPort = () => connectionSettings.sshPort || 8022;
 const apiBase = () => node ? `/api/nodes/${encodeURIComponent(node)}/` : '/api/';
 /** Where the managed phone's own apps are reached from this browser. */
-function hostFor() { return (node && cluster?.members.find(m => m.id === node)?.address) || location.hostname; }
+// The in-app panel is opened as localhost so its cookies stay out of modules, which are linked on 127.0.0.1.
+function hostFor() { return (node && cluster?.members.find(m => m.id === node)?.address) || (location.hostname === 'localhost' ? '127.0.0.1' : location.hostname); }
 const appUrl = port => { const h = hostFor(); return `${location.protocol === 'https:' && !node ? 'https' : 'http'}://${h.includes(':') ? `[${h}]` : h}:${port}`; };
 function ago(sec) {
   if (sec < 3600) return Math.max(1, Math.floor(sec / 60)) + ' min';
@@ -1854,6 +1878,13 @@ function ago(sec) {
 function setHTML(el, html) {
   if (el._html === html) return false;
   el._html = html; el.innerHTML = html; return true;
+}
+/** Labels each cell with its column name so a .dtable.stack reads as one block per row on phones. */
+function stackTable(root) {
+  for (const t of root.querySelectorAll('table.dtable.stack')) {
+    const names = [...t.tHead.rows[0].cells].map(c => c.textContent.trim());
+    for (const row of t.tBodies[0].rows) [...row.cells].forEach((c, i) => { if (names[i]) c.dataset.label = names[i]; });
+  }
 }
 function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
 function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -2501,7 +2532,7 @@ const MODULE_LOGOS = new Set([
 ]);
 const MODULE_GLYPHS = new Map([
   ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['network', 'net'],
-  ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
+  ['ir', 'ir'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
   ['web', 'globe'], ['wol', 'power'],
 ]);
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
@@ -2552,6 +2583,12 @@ function moduleAvatar(id) {
   return `<span class="avatar module-avatar" aria-hidden="true">${icon(MODULE_GLYPHS.get(id) || 'modules')}</span>`;
 }
 const localizedModules = {
+  ir: {
+    en: {name: 'IR blaster', description: "Send infrared codes from this phone's own emitter, for example from Home Assistant automations. Only on phones with an IR emitter.", note: 'Runs only while sending an infrared signal.', open: 'Open', noEmitter: 'This phone has no IR emitter.'},
+    'pt-BR': {name: 'Emissor de infravermelho', description: 'Envie códigos infravermelhos pelo emissor do próprio celular, por exemplo em automações do Home Assistant. Só em celulares com emissor de infravermelho.', note: 'Só funciona enquanto envia um sinal infravermelho.', open: 'Abrir', noEmitter: 'Este celular não tem emissor de infravermelho.'},
+    ar: {name: 'مرسل الأشعة تحت الحمراء', description: 'أرسل رموزًا بالأشعة تحت الحمراء من مرسل هذا الهاتف نفسه، مثلًا من أتمتة Home Assistant. متاح فقط على الهواتف المزوّدة بمرسل أشعة تحت حمراء.', note: 'يعمل فقط أثناء إرسال إشارة بالأشعة تحت الحمراء.', open: 'فتح', noEmitter: 'لا يحتوي هذا الهاتف على مرسل أشعة تحت حمراء.'},
+    ru: {name: 'ИК-передатчик', description: 'Отправляйте ИК-коды через собственный ИК-излучатель телефона, например из автоматизаций Home Assistant. Только на телефонах с ИК-излучателем.', note: 'Работает только во время отправки ИК-сигнала.', open: 'Открыть', noEmitter: 'В этом телефоне нет ИК-излучателя.'},
+  },
   battery: {
     en: {name: 'Battery guard', description: 'For a phone that stays plugged in: switches a smart plug so the battery stays between two levels instead of sitting at 100%.', note: 'Checks the battery once a minute and sends one request when the plug has to switch.', open: 'Open', setUp: 'Set up'},
     'pt-BR': {name: 'Proteção da bateria', description: 'Para um telefone que fica sempre na tomada: liga e desliga uma tomada inteligente para a bateria ficar entre dois níveis, em vez de parada em 100%.', note: 'Verifica a bateria uma vez por minuto e envia uma requisição quando a tomada precisa alternar.', open: 'Abrir', setUp: 'Configurar'},
@@ -2801,6 +2838,19 @@ async function showModuleConnection(id) {
   const dialog = $('#modal'), form = $('#modalForm');
   form.innerHTML = `<div lang="${locale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
     <div class="dlg-body"><dl>${details.map(([label, value]) => `<dt>${esc(label)}</dt><dd class="mono">${esc(value)}</dd>`).join('')}</dl></div>
+    <div class="dlg-foot"><button class="btn primary" value="cancel">${esc(copy.close)}</button></div></div>`;
+  dialog.onclose = () => form.replaceChildren();
+  dialog.showModal();
+}
+// Generated logins (apps.json notice.fields) are masked in the polled module list; this fetches the real text on demand.
+async function showModuleNotice(id) {
+  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale];
+  let notice;
+  try { notice = (await api(`modules/${encodeURIComponent(id)}/notice`)).notice; }
+  catch { toast(copy.failed, true); return; }
+  const dialog = $('#modal'), form = $('#modalForm');
+  form.innerHTML = `<div lang="${locale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
+    <div class="dlg-body"><p class="mono" style="word-break:break-word">${esc(notice)}</p></div>
     <div class="dlg-foot"><button class="btn primary" value="cancel">${esc(copy.close)}</button></div></div>`;
   dialog.onclose = () => form.replaceChildren();
   dialog.showModal();
@@ -3635,13 +3685,14 @@ function modCard(x) {
     <div class="mod-head">
       ${moduleAvatar(x.id)}
       <div class="grow"><div class="title ellipsis"${localized?.name ? ` lang="${locale}"` : ''}>${esc(localized?.name || x.name)}</div>${state}</div>
-      ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"></button>` : ''}
+      ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"${x.available === false ? ' disabled' : ''}></button>` : ''}
     </div>
     <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${locale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
     ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : localized ? {text: localized.note, locale} : null)}
     ${notice ? `<div class="notice"${notice.locale ? ` lang="${notice.locale}"` : ''}>${icon('alert')}<span>${esc(notice.text)}</span></div>` : ''}
     ${setupNoticeHtml(x, locale)}
+    ${x.id === 'ir' && x.available === false ? `<div class="notice" lang="${locale}">${icon('alert')}<span>${esc(localized.noEmitter)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
@@ -3649,10 +3700,12 @@ function modCard(x) {
       ${x.id === 'camera' && x.enabled ? `<a class="btn sm" href="#camera">${icon('camera')}Open IPCam</a>` : ''}
       ${x.id === 'ai' && x.enabled ? `<a class="btn sm" href="#ai">${icon('sparkle')}Open AI</a>` : ''}
       ${x.id === 'wol' && x.enabled ? `<a class="btn sm" href="#wol">${icon('power')}Open</a>` : ''}
+      ${x.id === 'ir' && x.enabled ? `<a class="btn sm" lang="${locale}" href="#ir">${icon('ir')}${esc(localized.open)}</a>` : ''}
       ${x.id === 'battery' ? `<a class="btn sm" lang="${locale}" href="#battery">${icon('battery')}${esc(x.enabled ? localized.open : localized.setUp)}</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
+      ${x.hasLoginNotice ? `<button class="btn sm" lang="${locale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
@@ -3827,6 +3880,8 @@ const tailscaleServeCopy = {
     confirmPublicTitle: 'Publish to the internet?', confirmPublicText: 'Anyone on the internet will be able to reach: %1. Only continue if each app has its own login.', confirmPublic: 'Make public', cancel: 'Cancel',
     optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)',
     publicChip: 'Public', tailnetChip: 'Tailnet',
+    vpnConflictOut: 'Another VPN app on this phone (probably the Tailscale app) is using tailnet address %1. Homedroid\'s services are not reachable at that address. Turn off the other app\'s VPN, or sign in to Homedroid\'s Tailscale module and use its own address.',
+    vpnConflictIn: 'Another VPN app on this phone (probably the Tailscale app) is using tailnet address %1. Homedroid\'s services are only reachable at Homedroid\'s own Tailscale address, not at that one. Turn off the other app\'s VPN to avoid mix-ups.',
     conflict: 'Two routes share one address: %1. Give each app its own address.',
   },
   'pt-BR': {
@@ -3835,6 +3890,8 @@ const tailscaleServeCopy = {
     confirmPublicTitle: 'Publicar na internet?', confirmPublicText: 'Qualquer pessoa na internet poderá acessar: %1. Continue apenas se cada app tiver login próprio.', confirmPublic: 'Tornar público', cancel: 'Cancelar',
     optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)',
     publicChip: 'Público', tailnetChip: 'Tailnet',
+    vpnConflictOut: 'Outro app de VPN neste celular (provavelmente o app Tailscale) está usando o endereço de tailnet %1. Os serviços do Homedroid não respondem nesse endereço. Desative a VPN do outro app ou entre no módulo Tailscale do Homedroid e use o endereço dele.',
+    vpnConflictIn: 'Outro app de VPN neste celular (provavelmente o app Tailscale) está usando o endereço de tailnet %1. Os serviços do Homedroid só respondem no endereço Tailscale do próprio Homedroid, não nesse. Desative a VPN do outro app para evitar confusão.',
     conflict: 'Duas rotas usam o mesmo endereço: %1. Dê a cada app um endereço próprio.',
   },
   ar: {
@@ -3843,6 +3900,8 @@ const tailscaleServeCopy = {
     confirmPublicTitle: 'النشر على الإنترنت؟', confirmPublicText: 'سيتمكن أي شخص على الإنترنت من الوصول إلى: %1. تابع فقط إذا كان لكل تطبيق تسجيل دخول خاص به.', confirmPublic: 'جعله عامًا', cancel: 'إلغاء',
     optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)',
     publicChip: 'عام', tailnetChip: 'Tailnet',
+    vpnConflictOut: 'يستخدم تطبيق VPN آخر على هذا الهاتف (على الأرجح تطبيق Tailscale) عنوان tailnet ‏%1. خدمات Homedroid غير متاحة على هذا العنوان. أوقف VPN في التطبيق الآخر، أو سجّل الدخول إلى وحدة Tailscale في Homedroid واستخدم عنوانها الخاص.',
+    vpnConflictIn: 'يستخدم تطبيق VPN آخر على هذا الهاتف (على الأرجح تطبيق Tailscale) عنوان tailnet ‏%1. خدمات Homedroid متاحة فقط على عنوان Tailscale الخاص بـ Homedroid وليس على هذا العنوان. أوقف VPN في التطبيق الآخر لتجنب الالتباس.',
     conflict: 'مساران يستخدمان العنوان نفسه: %1. امنح كل تطبيق عنوانًا خاصًا به.',
   },
   ru: {
@@ -3851,6 +3910,8 @@ const tailscaleServeCopy = {
     confirmPublicTitle: 'Опубликовать в интернете?', confirmPublicText: 'Доступ из интернета получит: %1. Продолжайте, только если у каждого приложения есть свой логин.', confirmPublic: 'Сделать публичным', cancel: 'Отмена',
     optOff: 'Выключено', optTailnet: 'Tailnet', optFunnel: 'Публичный (Funnel)',
     publicChip: 'Публичный', tailnetChip: 'Tailnet',
+    vpnConflictOut: 'Другое VPN-приложение на этом телефоне (вероятно, приложение Tailscale) использует адрес tailnet %1. Службы Homedroid по этому адресу недоступны. Отключите VPN в другом приложении или войдите в модуле Tailscale в Homedroid и используйте его собственный адрес.',
+    vpnConflictIn: 'Другое VPN-приложение на этом телефоне (вероятно, приложение Tailscale) использует адрес tailnet %1. Службы Homedroid доступны только по собственному адресу Tailscale в Homedroid, а не по этому. Отключите VPN в другом приложении, чтобы избежать путаницы.',
     conflict: 'Два маршрута используют один адрес: %1. Дайте каждому приложению свой адрес.',
   },
 };
@@ -3883,6 +3944,7 @@ function tailscaleInfo(t) {
     if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
+  if (st.vpnConflict) parts.push(`<div class="notice" role="status" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc((st.vpnConflict.key === 'conflictLoggedIn' ? copy.vpnConflictIn : copy.vpnConflictOut).replace('%1', st.vpnConflict.address))}</span></div>`);
   if ((st.serveWarnings || []).length) parts.push(`<div class="notice" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc(copy.conflict.replace('%1', st.serveWarnings.join('; ')))}</span></div>`);
   return `<div class="chips">${chips.join('')}</div>${parts.join('')}`;
 }
@@ -5325,6 +5387,7 @@ const ACT = {
   toggleJob(b) { const el = b.closest('#jobBox, #depJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
   install(b) { const x = findMod(b.dataset.id); run(api(`modules/${x.id}/install`, {method: 'POST'}), `Installing ${x.name}`); },
   modConnection: b => showModuleConnection(b.dataset.id),
+  modNotice: b => showModuleNotice(b.dataset.id),
   dismissSetupNotice: b => run(api(`modules/${encodeURIComponent(b.dataset.id)}/dismiss-setup-notice`, {method: 'POST'}), ''),
   async updateMod(b) {
     const x = findMod(b.dataset.id); b.disabled = true;
@@ -7338,11 +7401,12 @@ async function renderRequestLogs() {
   const entries = r.entries, groups = {};
   entries.forEach(e => { const c = statusClass(e.status); groups[c] = (groups[c] || 0) + 1; });
   $('#rlSummary').textContent = entries.length ? `${entries.length} newest requests · ${['2xx', '3xx', '4xx', '5xx'].filter(c => groups[c]).map(c => `${groups[c]} ${c}`).join(' · ')}` : '';
-  setHTML($('#rlTable'), entries.length ? `<div class="gridwrap"><table class="dtable"><thead><tr><th>Time</th><th>Host</th><th>Request</th><th>Status</th><th class="r">Time taken</th><th class="r">Size</th><th>From</th></tr></thead><tbody>${entries.map(e => `<tr>
+  const rlChanged = setHTML($('#rlTable'), entries.length ? `<div class="gridwrap"><table class="dtable stack"><thead><tr><th>Time</th><th>Host</th><th>Request</th><th>Status</th><th class="r">Time taken</th><th class="r">Size</th><th>From</th></tr></thead><tbody>${entries.map(e => `<tr>
     <td class="nowrap" title="${esc(dateFmt.format(e.time))}">${esc(clock(e.time))}</td><td class="ellipsis" style="max-width:180px" title="${esc(e.host)}">${esc(e.host)}</td>
     <td class="mono reqcell" title="${esc(e.method + ' ' + e.uri)}"><b>${esc(e.method)}</b> ${esc(clip(e.uri, 70))}</td>
     <td><span class="badge s${statusClass(e.status)[0]}">${e.status}</span></td><td class="r nowrap">${fmtMs(e.duration)}</td><td class="r nowrap">${e.size ? bytes(e.size) : '—'}</td><td class="mono muted">${esc(e.remote)}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="empty">${icon('logs')}<div>No requests logged${rl.host || rl.status ? ' for this filter' : ' yet'}.<br><span class="hint">Requests to your domains and to the web port appear here once Web hosting has served them.</span></div></div>`);
+  if (rlChanged) stackTable($('#rlTable'));
   POLL['request-logs'] = rl.auto ? 4000 : 0;
 }
 CHG.rlHost = t => { rl.host = t.value; refresh(); };
@@ -7512,11 +7576,12 @@ function drawMcpTools() {
     <span class="badge plain ${x.write ? 'starting' : 'running'}" title="${x.write ? 'Changes something: needs Allow changes (or your approval in the dashboard)' : 'Only reads'}">${x.write ? 'Can change' : 'Read-only'}</span></div>`).join('')}</div>`);
 }
 function drawMcpAudit() {
-  setHTML($('#mcpAudit'), mcpx.audit.length ? `<div class="gridwrap"><table class="dtable"><thead><tr><th>Time</th><th>Client</th><th>Via</th><th>Tool</th><th>Arguments</th><th>Result</th></tr></thead><tbody>${mcpx.audit.map(a => `<tr>
+  const changed = setHTML($('#mcpAudit'), mcpx.audit.length ? `<div class="gridwrap"><table class="dtable stack"><thead><tr><th>Time</th><th>Client</th><th>Via</th><th>Tool</th><th>Arguments</th><th>Result</th></tr></thead><tbody>${mcpx.audit.map(a => `<tr>
     <td class="nowrap" title="${esc(dateFmt.format(a.time))}">${esc(clock(a.time))}</td><td class="mono muted">${esc(a.client)}</td><td>${esc(a.via)}</td><td class="mono">${esc(a.tool)}</td>
     <td class="mono muted reqcell" title="${esc(typeof a.args === 'string' ? a.args : JSON.stringify(a.args))}">${esc(clip(typeof a.args === 'string' ? a.args : JSON.stringify(a.args || {}), 60))}</td>
     <td>${a.ok ? '<span class="badge running">OK</span>' : `<span class="badge failed" title="${esc(a.error || '')}">${esc(clip(a.error || 'Failed', 40))}</span>`}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="empty">${icon('logs')}<div>No tool calls yet.</div></div>`);
+  if (changed) stackTable($('#mcpAudit'));
 }
 // The agent
 const modelOptions = () => { const groups = {}; mcpx.models.forEach(m => (groups[m.local ? 'On this phone' : 'Cloud · ' + m.label] ||= []).push(m)); return Object.entries(groups).map(([g, ms]) => `<optgroup label="${esc(g)}">${ms.map(m => `<option value="${esc(m.id)}" ${m.id === mcpx.model ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</optgroup>`).join(''); };
@@ -9127,6 +9192,147 @@ Object.assign(ACT, {
 });
 registerPage('battery', renderBattery, 5000);
 
+// ---- IR blaster helpers ----------------------------------------------------------------
+// Pure logic for the IR blaster page (no DOM); the limits mirror IrCore.kt. tests/ir-dashboard.test.cjs runs this section on its own.
+const irCopy = {
+  en: {
+    nav: 'IR blaster', title: 'IR blaster', sub: "Send infrared codes from this phone's emitter, for example from Home Assistant automations.",
+    stOff: 'Off', stReady: 'Ready', stNone: 'No IR emitter', switchLabel: 'IR blaster on',
+    sumNone: 'This phone has no IR emitter.', sumOff: 'Off. Turn it on to let this dashboard and Home Assistant send codes.', sumReady: 'Ready. Carrier frequencies this emitter supports: {ranges}.',
+    sendTitle: 'Send test code', sendHint: 'Paste a Pronto hex code, or give a frequency and a pattern. If both are filled in, the Pronto code is used.',
+    fPronto: 'Pronto code', fFreq: 'Frequency (Hz)', fPattern: 'Pattern (microseconds, alternating on and off)', fPatternHint: 'Separate the numbers with spaces or commas, starting with an on pulse.',
+    limits: 'Limits: up to {max} values, each 1 to {us} microseconds, {sec} seconds in total.', send: 'Send',
+    toastOn: 'IR blaster on', toastOff: 'IR blaster off', toastSent: 'Signal sent ({values} values)',
+    errNothing: 'Enter a Pronto code, or a frequency and a pattern.', errPattern: 'The pattern must be whole numbers of microseconds, like 9000 4500 560 560.', errFreq: 'The frequency must be a whole number of hertz.',
+    haTitle: 'Use from Home Assistant', haHint: 'Add this to configuration.yaml and replace the placeholder with your dashboard password (keep it in secrets.yaml). Then call rest_command.homedroid_ir_pronto or rest_command.homedroid_ir_raw from an automation.',
+    copy: 'Copy', copied: 'Copied',
+  },
+  'pt-BR': {
+    nav: 'Emissor de infravermelho', title: 'Emissor de infravermelho', sub: 'Envie códigos infravermelhos pelo emissor do celular, por exemplo em automações do Home Assistant.',
+    stOff: 'Desligado', stReady: 'Pronto', stNone: 'Sem emissor de infravermelho', switchLabel: 'Emissor de infravermelho ligado',
+    sumNone: 'Este celular não tem emissor de infravermelho.', sumOff: 'Desligado. Ligue para permitir que este painel e o Home Assistant enviem códigos.', sumReady: 'Pronto. Frequências de portadora aceitas por este emissor: {ranges}.',
+    sendTitle: 'Enviar código de teste', sendHint: 'Cole um código Pronto em hexadecimal ou informe uma frequência e um padrão. Se os dois estiverem preenchidos, vale o código Pronto.',
+    fPronto: 'Código Pronto', fFreq: 'Frequência (Hz)', fPattern: 'Padrão (microssegundos, alternando ligado e desligado)', fPatternHint: 'Separe os números com espaços ou vírgulas, começando por um pulso ligado.',
+    limits: 'Limites: até {max} valores, cada um de 1 a {us} microssegundos, {sec} segundos no total.', send: 'Enviar',
+    toastOn: 'Emissor de infravermelho ligado', toastOff: 'Emissor de infravermelho desligado', toastSent: 'Sinal enviado ({values} valores)',
+    errNothing: 'Informe um código Pronto, ou uma frequência e um padrão.', errPattern: 'O padrão deve ter números inteiros de microssegundos, como 9000 4500 560 560.', errFreq: 'A frequência deve ser um número inteiro de hertz.',
+    haTitle: 'Usar no Home Assistant', haHint: 'Adicione isto ao configuration.yaml e troque o marcador pela senha do painel (guarde-a no secrets.yaml). Depois chame rest_command.homedroid_ir_pronto ou rest_command.homedroid_ir_raw em uma automação.',
+    copy: 'Copiar', copied: 'Copiado',
+  },
+  ar: {
+    nav: 'مرسل الأشعة تحت الحمراء', title: 'مرسل الأشعة تحت الحمراء', sub: 'أرسل رموزًا بالأشعة تحت الحمراء من مرسل الهاتف، مثلًا من أتمتة Home Assistant.',
+    stOff: 'متوقف', stReady: 'جاهز', stNone: 'لا يوجد مرسل أشعة تحت حمراء', switchLabel: 'تشغيل مرسل الأشعة تحت الحمراء',
+    sumNone: 'لا يحتوي هذا الهاتف على مرسل أشعة تحت حمراء.', sumOff: 'متوقف. شغّله للسماح لهذه اللوحة وHome Assistant بإرسال الرموز.', sumReady: 'جاهز. ترددات الحامل التي يدعمها هذا المرسل: {ranges}.',
+    sendTitle: 'إرسال رمز تجريبي', sendHint: 'الصق رمز Pronto بالنظام السداسي عشر، أو أدخل تردّدًا ونمطًا. إذا مُلئ الاثنان فسيُستخدم رمز Pronto.',
+    fPronto: 'رمز Pronto', fFreq: 'التردد (هرتز)', fPattern: 'النمط (بالميكروثانية، بالتناوب بين التشغيل والإيقاف)', fPatternHint: 'افصل الأرقام بمسافات أو فواصل، وابدأ بنبضة تشغيل.',
+    limits: 'الحدود: حتى {max} قيمة، كل قيمة من 1 إلى {us} ميكروثانية، و{sec} ثانيتان في المجموع.', send: 'إرسال',
+    toastOn: 'تم تشغيل مرسل الأشعة تحت الحمراء', toastOff: 'تم إيقاف مرسل الأشعة تحت الحمراء', toastSent: 'تم إرسال الإشارة ({values} قيمة)',
+    errNothing: 'أدخل رمز Pronto، أو تردّدًا ونمطًا.', errPattern: 'يجب أن يتكوّن النمط من أعداد صحيحة بالميكروثانية، مثل 9000 4500 560 560.', errFreq: 'يجب أن يكون التردد عددًا صحيحًا بالهرتز.',
+    haTitle: 'الاستخدام من Home Assistant', haHint: 'أضف هذا إلى configuration.yaml واستبدل العنصر النائب بكلمة مرور لوحة التحكم (احفظها في secrets.yaml). ثم استدعِ rest_command.homedroid_ir_pronto أو rest_command.homedroid_ir_raw من أتمتة.',
+    copy: 'نسخ', copied: 'تم النسخ',
+  },
+  ru: {
+    nav: 'ИК-передатчик', title: 'ИК-передатчик', sub: 'Отправляйте ИК-коды через излучатель телефона, например из автоматизаций Home Assistant.',
+    stOff: 'Выключен', stReady: 'Готов', stNone: 'Нет ИК-излучателя', switchLabel: 'ИК-передатчик включён',
+    sumNone: 'В этом телефоне нет ИК-излучателя.', sumOff: 'Выключен. Включите, чтобы эта панель и Home Assistant могли отправлять коды.', sumReady: 'Готов. Несущие частоты, которые поддерживает этот излучатель: {ranges}.',
+    sendTitle: 'Отправить пробный код', sendHint: 'Вставьте шестнадцатеричный код Pronto или укажите частоту и последовательность. Если заполнено и то и другое, используется код Pronto.',
+    fPronto: 'Код Pronto', fFreq: 'Частота (Гц)', fPattern: 'Последовательность (микросекунды, чередуя импульс и паузу)', fPatternHint: 'Разделяйте числа пробелами или запятыми, начиная с импульса.',
+    limits: 'Ограничения: до {max} значений, каждое от 1 до {us} микросекунд, всего {sec} секунды.', send: 'Отправить',
+    toastOn: 'ИК-передатчик включён', toastOff: 'ИК-передатчик выключен', toastSent: 'Сигнал отправлен (значений: {values})',
+    errNothing: 'Введите код Pronto или частоту и последовательность.', errPattern: 'Последовательность должна состоять из целых чисел микросекунд, например 9000 4500 560 560.', errFreq: 'Частота должна быть целым числом герц.',
+    haTitle: 'Использование в Home Assistant', haHint: 'Добавьте это в configuration.yaml и замените заполнитель паролем панели (храните его в secrets.yaml). Затем вызывайте rest_command.homedroid_ir_pronto или rest_command.homedroid_ir_raw из автоматизации.',
+    copy: 'Копировать', copied: 'Скопировано',
+  },
+};
+const irFill = (text, values) => text.replace(/\{(\w+)\}/g, (m, k) => k in values ? values[k] : m);
+/** A pattern typed as numbers separated by spaces or commas; null when it is empty or has anything else. */
+function irParsePattern(text) {
+  const parts = String(text).trim().split(/[\s,]+/).filter(Boolean);
+  if (!parts.length || parts.some(p => !/^\d{1,9}$/.test(p))) return null;
+  return parts.map(Number);
+}
+/** The request body for POST /api/ir/transmit from the form fields, or an error key of irCopy. */
+function irBuildBody({pronto, frequency, pattern}) {
+  if (String(pronto).trim()) return {body: {pronto: String(pronto).trim()}};
+  if (!String(pattern).trim() && !String(frequency).trim()) return {error: 'errNothing'};
+  if (!/^\d{1,7}$/.test(String(frequency).trim())) return {error: 'errFreq'};
+  const list = irParsePattern(pattern);
+  if (!list) return {error: 'errPattern'};
+  return {body: {frequency: Number(String(frequency).trim()), pattern: list}};
+}
+const irRangesText = s => (s.frequencies || []).map(r => r.min === r.max ? `${r.min} Hz` : `${r.min}–${r.max} Hz`).join(', ');
+/** The state badge and summary key of GET /api/ir. */
+const irState = s => !s.available ? {badge: 'plain', label: 'stNone', sum: 'sumNone'} : s.enabled ? {badge: 'ok', label: 'stReady', sum: 'sumReady'} : {badge: 'plain', label: 'stOff', sum: 'sumOff'};
+/** The Home Assistant snippet; [origin] is where this dashboard is reached, the password stays a placeholder. */
+function irHaYaml(origin) {
+  const url = `${origin}/api/ir/transmit`;
+  return `rest_command:
+  homedroid_ir_pronto:
+    url: "${url}"
+    method: POST
+    headers:
+      Authorization: "Bearer YOUR_DASHBOARD_PASSWORD"
+      Content-Type: "application/json"
+    payload: '{"pronto": "{{ pronto }}"}'
+  homedroid_ir_raw:
+    url: "${url}"
+    method: POST
+    headers:
+      Authorization: "Bearer YOUR_DASHBOARD_PASSWORD"
+      Content-Type: "application/json"
+    payload: '{"frequency": {{ frequency | default(38000) }}, "pattern": {{ pattern | tojson }}}'`;
+}
+// ---- End IR blaster helpers ------------------------------------------------------------
+
+// ---- IR blaster ------------------------------------------------------------------------
+// The module is off by default and only offered on phones with an IR emitter (GET /api/ir). The page follows the browser language (irCopy).
+const irx = {s: null};
+const irLocale = irCopy[moduleConnectionLocale()] ? moduleConnectionLocale() : 'en', irText = irCopy[irLocale];
+(() => {
+  const view = $('section[data-view="ir"]'), nav = $('a[data-tab="ir"]');
+  view.lang = nav.lang = irLocale; view.dir = irLocale === 'ar' ? 'rtl' : 'ltr';
+  nav.title = irText.nav; $('.nav-label', nav).textContent = irText.nav;
+  $('#irTitle').textContent = irText.title; $('#irSub').textContent = irText.sub;
+})();
+async function renderIr() { irx.s = await api('ir'); drawIr(); }
+function drawIr() {
+  const s = irx.s, c = irText, st = irState(s);
+  setHTML($('#irHead'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="avatar" style="background:var(--accent-soft);color:var(--accent)">${icon('ir')}</div>
+    <div class="grow" style="flex:1 1 180px"><div class="title" style="font-size:var(--text-lg);font-weight:650">${esc(c.title)}</div>
+      <div class="hint">${esc(irFill(c[st.sum], {ranges: irRangesText(s)}))}</div></div>
+    <span class="badge ${st.badge}">${esc(c[st.label])}</span>${switchBtn('irToggle', s.enabled, c.switchLabel, s.available ? '' : 'disabled')}</div></div>`);
+  const lim = s.limits || {};
+  if (!s.available || !s.enabled) { setHTML($('#irSend'), ''); }
+  else if (!$('#irProntoText')) {
+    const freq = (s.frequencies || []).some(r => r.min <= 38000 && 38000 <= r.max) ? 38000 : (s.frequencies?.[0]?.min ?? 38000);
+    setHTML($('#irSend'), `<div class="card pad stack"><div><h3 style="margin:0 0 2px">${esc(c.sendTitle)}</h3><div class="hint">${esc(c.sendHint)}</div></div>
+      <label class="field">${esc(c.fPronto)}<textarea id="irProntoText" class="mono" dir="ltr" rows="3" spellcheck="false" placeholder="0000 006D 0022 0002 …"></textarea></label>
+      <label class="field">${esc(c.fFreq)}<input id="irFreq" class="mono" dir="ltr" inputmode="numeric" value="${freq}"></label>
+      <label class="field">${esc(c.fPattern)}<textarea id="irPattern" class="mono" dir="ltr" rows="3" spellcheck="false" placeholder="9000 4500 560 560 …"></textarea><span class="hint">${esc(c.fPatternHint)}</span></label>
+      <div class="hint">${esc(irFill(c.limits, {max: lim.maxPattern ?? 1024, us: (lim.maxValueUs ?? 1000000).toLocaleString('en-US'), sec: (lim.maxTotalUs ?? 2000000) / 1e6}))}</div>
+      <div class="row"><button class="btn primary" data-act="irSend">${icon('ir')}${esc(c.send)}</button></div></div>`);
+  }
+  setHTML($('#irHa'), `<div class="card pad stack"><div><h3 style="margin:0 0 2px">${esc(c.haTitle)}</h3><div class="hint">${esc(c.haHint)}</div></div>
+    <pre class="mono" dir="ltr" style="margin:0;overflow:auto;white-space:pre">${esc(irHaYaml(location.origin))}</pre>
+    <div class="row"><button class="btn sm" data-act="irCopyHa">${icon('copy')}${esc(c.copy)}</button></div></div>`);
+}
+Object.assign(ACT, {
+  async irToggle(b) {
+    const on = !isOn(b); setSwitch(b, on);
+    try { await api(`modules/ir/${on ? 'enable' : 'disable'}`, {method: 'POST'}); toast(on ? irText.toastOn : irText.toastOff); }
+    catch (e) { toast(e.message, true); }
+    refresh();
+  },
+  async irSend() {
+    const c = irText, r = irBuildBody({pronto: $('#irProntoText').value, frequency: $('#irFreq').value, pattern: $('#irPattern').value});
+    if (r.error) { toast(c[r.error], true); return; }
+    try { const res = await api('ir/transmit', {method: 'POST', body: r.body}); toast(irFill(c.toastSent, {values: res.values})); }
+    catch (e) { toast(e.message, true); }
+  },
+  irCopyHa() { copyText(irHaYaml(location.origin), irText.copied); },
+});
+registerPage('ir', renderIr, 0);
+
 
 // ---- Diagnostics -----------------------------------------------------------------------
 // A redacted plain-text report (GET /api/diagnostics, built by DiagnosticsCore.kt) for bug reports. The copy follows the browser language.
@@ -9184,6 +9390,8 @@ function syncCameraNavigation(settings) {
   $$('[data-camera-nav]').forEach(a => a.classList.toggle('hidden', !enabled));
   $$('[data-wol-nav]').forEach(a => a.classList.toggle('hidden', !settings.wolEnabled));
   if (!settings.wolEnabled && tab === 'wol') { location.hash = '#modules'; return false; }
+  $$('[data-ir-nav]').forEach(a => a.classList.toggle('hidden', !settings.irEnabled));
+  if (!settings.irEnabled && tab === 'ir') { location.hash = '#modules'; return false; }
   if (!enabled && tab === 'camera') { stopListening(); location.hash = '#overview'; return false; }
   return true;
 }

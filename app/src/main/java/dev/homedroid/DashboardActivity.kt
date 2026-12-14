@@ -33,7 +33,7 @@ class DashboardActivity : MobileActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         port = Config(this).dashboardPort
-        base = "http://127.0.0.1:$port"
+        base = "http://${PhoneSettings.PANEL_HOST}:$port"
         val root = design.column().apply { setBackgroundColor(design.background) }
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (android.os.Build.VERSION.SDK_INT >= 30) {

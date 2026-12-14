@@ -202,6 +202,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | Network tools | Discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, speed tests | 8800 |
 | Wake on LAN | Magic packets for saved computers | 8800 |
 | Battery guard | Switches a smart plug so a plugged-in phone's battery stays between two levels | 8800 |
+| IR blaster | Sends infrared codes from the phone's own emitter (phones that have one; off by default; [guide](docs/guides/ir-blaster.md)) | 8800 |
 | Cluster | Paired phones, service management and file/app moves over mutual TLS | 8801 |
 | MCP server | Assistant tools, separate token, off by default | 8800, `/mcp` |
 | Mail (Stalwart) | SMTP, IMAP and JMAP for your own domain; web admin | 2525, 2587, 4650, 9930, 8825 |
@@ -247,6 +248,7 @@ each module card, and the phone app on each app.
 | Local AI (llama.cpp) | model size + 0.3–1 GB | high | Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB. |
 | Wake on LAN | under 1 MB | low | Runs only while sending a wake-up packet. |
 | Battery guard | under 1 MB | low | Checks the battery once a minute and sends one request when the plug has to switch. |
+| IR blaster | under 1 MB | low | Runs only while sending an infrared signal. |
 | Wi-Fi repeater | 10–30 MB | medium | Grows with the traffic of the devices on its network. |
 | Network tools | about 5 MB | low | Scans and speed tests run only when you start them. |
 | Jellyfin | 200–450 MB | high | Light when your devices play files as they are. Converting video decodes it in software and can use every core. |
@@ -294,7 +296,7 @@ screens are also available in Brazilian Portuguese, Arabic, Traditional Chinese 
 and Russian.
 Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
 the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
-Battery guard page, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese, Arabic and Russian. Most of
+Battery guard and IR blaster pages, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese, Arabic and Russian. Most of
 the dashboard, app library, widget content and in-app help remain in English. The website has
 English, Brazilian Portuguese and Russian routes; the [Traditional Chinese README](README.zh-TW.md) covers
 the shipped phone-app translation and its current limits.
@@ -658,6 +660,20 @@ follows the browser language (English, Brazilian Portuguese, Arabic, Russian).
 **Wake on LAN** sends magic packets to saved computers from wherever you can reach the
 dashboard. **Network tools** run on the phone: discovery, ping, traceroute, DNS, nmap, HTTP
 checks, whois and iperf3/internet speed tests. Packet capture needs root and is not included.
+
+**IR blaster** lets a phone with an infrared emitter (many Xiaomi and some other Android phones) send
+IR codes to TVs, air conditioners and similar gear, for example from a Home Assistant automation. It is off by
+default and appears as available only when the phone reports an emitter; otherwise its card says the phone has
+no IR emitter. It uses only Android's `ConsumerIrManager` (the normal `TRANSMIT_IR` permission): no root, and no network
+calls of its own. The dashboard's **IR blaster** page shows the emitter's carrier frequencies, sends a test code and
+shows a Home Assistant snippet. From scripts and Home Assistant, `POST /api/ir/transmit` with
+`Authorization: Bearer <dashboard password>` and either `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}`
+(microseconds, alternating on and off, starting with on) or `{"pronto": "0000 006D …"}` (a learned Pronto hex code).
+`GET /api/ir` reports availability and the frequency ranges. Requests are checked strictly (frequency inside the
+emitter's ranges, or 30–60 kHz if it does not report any; 1 to 1024 values of 1 to 1,000,000 microseconds; at most 2 seconds in
+total) and sent one at a time. The page follows the browser language (English, Brazilian Portuguese, Arabic, Russian).
+This module has only been tested with unit tests and the dashboard mock; the emulator has no IR emitter, so it
+still needs a check on a phone that has one.
 
 **Cluster → Add a phone** pairs devices with a matching code. Switch phones in one dashboard,
 move apps with their data, copy files directly between phones and view every camera together.

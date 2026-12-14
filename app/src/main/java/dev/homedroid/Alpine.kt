@@ -26,6 +26,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
      * Arguments to run [argv] as (fake) root inside Alpine, or inside another [rootfs] such as
      * a pulled container image. Pair with [processEnv]. [binds] maps host folders onto guest
      * paths; [sysvipc] emulates System V IPC, which Android kernels lack (PostgreSQL needs it).
+     * [bindHome] mounts the SSH home at /mnt/homedroid: only for the user's own interactive shell,
+     * never for modules, images or deployments (a compromised app could add an SSH key there).
      */
     fun command(
         argv: List<String>,
@@ -35,6 +37,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         workdir: String = "/root",
         baseEnv: Map<String, String> = BASE_ENV,
         sysvipc: Boolean = false,
+        bindHome: Boolean = false,
     ): List<String> = buildList {
         add(paths.exe("proot"))
         addAll(listOf("-0", "--link2symlink", "--kill-on-exit", "-r", rootfs.path, "-w", workdir))
@@ -42,7 +45,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         for (bind in BINDS) addAll(listOf("-b", bind))
         // Android hides these from apps; programs that read them get plausible stand-ins.
         for (name in FAKE_PROC.keys + "meminfo") addAll(listOf("-b", "${File(meta, "proc/$name").path}:/proc/$name"))
-        addAll(listOf("-b", "${paths.home.path}:/mnt/homedroid"))
+        addAll(homeBind(paths.home.path, bindHome))
         // Android's own userland, so bionic programs (the MediaCodec FFmpeg) run in Alpine
         // too. The lib dir keeps its real path: the linker picks its namespace from it. Not in
         // images: they may mount their own data at /data, where the lib dir would appear.
@@ -78,7 +81,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
      */
     fun shellPrefix(argv: List<String> = emptyList()): String {
         val env = processEnv().entries.joinToString(" ") { "${it.key}=${it.value}" }
-        return "$env " + command(argv).joinToString(" ")
+        return "$env " + command(argv, bindHome = true).joinToString(" ")
     }
 
     /** Updates the startup file read by new Terminal and SSH sessions. */
@@ -405,6 +408,9 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     }
 
     companion object {
+        /** proot arguments that mount the SSH [home] at /mnt/homedroid, or none. */
+        fun homeBind(home: String, bind: Boolean): List<String> = if (bind) listOf("-b", "$home:/mnt/homedroid") else emptyList()
+
         private const val BRANCH = AlpineBranchCore.TARGET
         private const val VERSION = AlpineBranchCore.TARGET_VERSION
 

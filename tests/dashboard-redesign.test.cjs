@@ -59,6 +59,38 @@ test('the Mosquitto card localizes connection details and reads them on demand',
   dialog.onclose();
   assert.equal(form.innerHTML, '');
 });
+test('a masked login notice gets a button that reads the real text on demand', async () => {
+  const start = script.indexOf('// ---- Modules');
+  const end = script.indexOf('const findMod =', start);
+  const requests = [], errors = [], form = {innerHTML: '', replaceChildren() { this.innerHTML = ''; }};
+  const dialog = {showModal() { this.open = true; }};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? '').replaceAll('<', '&lt;'), icon: () => '', badge: () => '', GUIDES: {},
+    hostFor: () => 'remote-phone.local', toast: message => errors.push(message), navigator: {language: 'en'},
+    api: async path => { requests.push(path); return {notice: 'Web UI login: admin / s3cret-pw'}; },
+    $: selector => selector === '#modal' ? dialog : form,
+  });
+  vm.runInContext(script.slice(start, end), ctx);
+  const card = vm.runInContext(`modules = {job: {running: false}}; modCard({id: 'adguard', name: 'AdGuard Home',
+    kind: 'app', installed: true, enabled: true, port: 3000, notice: 'Web UI login: admin / \u2022\u2022\u2022\u2022\u2022\u2022', hasLoginNotice: true})`, ctx);
+  assert.match(card, /data-act="modNotice" data-id="adguard"/);
+  assert.doesNotMatch(card, /s3cret-pw/);
+  assert.deepEqual(requests, []);
+  const action = script.slice(script.indexOf('  modNotice: b =>'), script.indexOf('  dismissSetupNotice:'));
+  await vm.runInContext(`const testActions = {${action}}; testActions.modNotice({dataset: {id: 'adguard'}})`, ctx);
+  assert.deepEqual(requests, ['modules/adguard/notice']);
+  assert.equal(dialog.open, true);
+  assert.match(form.innerHTML, /admin \/ s3cret-pw/);
+  assert.deepEqual(errors, []);
+});
+test('the in-app panel (localhost) links modules on 127.0.0.1 so cookies stay out of them', () => {
+  const start = script.indexOf('function hostFor()');
+  const src = script.slice(start, script.indexOf('\n', script.indexOf('const appUrl', start)));
+  const url = (hostname) => vm.runInContext(`${src}; appUrl(8123)`, vm.createContext({node: null, cluster: null, location: {hostname, protocol: 'http:'}}));
+  assert.equal(url('localhost'), 'http://127.0.0.1:8123');
+  assert.equal(url('192.168.1.5'), 'http://192.168.1.5:8123');
+  assert.equal(url('phone.tailnet.ts.net'), 'http://phone.tailnet.ts.net:8123');
+});
 test('module cards render all five update states and header Update all controls', () => {
   const start = script.indexOf('// ---- Modules');
   const end = script.indexOf('const findMod =', start);
@@ -903,6 +935,29 @@ test('the AI page says why models cannot run on this phone', async () => {
   };
   assert.match(await notice('android'), /need Android 10 or newer/);
   assert.match(await notice('cpu'), /can't run on this phone's CPU/);
+});
+
+test('the Tailscale card warns when another VPN app holds a tailnet address, in every dashboard language', () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const make = locale => {
+    const ctx = vm.createContext({
+      esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: locale},
+      moduleConnectionLocale: () => locale, findMod: id => ({id, name: id}),
+    });
+    vm.runInContext(script.slice(start, end) + '\nthis.tailscaleInfo = tailscaleInfo;', ctx);
+    return ctx.tailscaleInfo;
+  };
+  const out = make('en')({status: {state: 'NeedsLogin', authUrl: '', vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedOut'}}});
+  assert.match(out, /Another VPN app on this phone \(probably the Tailscale app\) is using tailnet address 100\.90\.80\.70/);
+  assert.match(out, /sign in to Homedroid's Tailscale module/);
+  const loggedIn = make('en')({status: {state: 'Running', ips: ['100.101.102.103'], peers: 0, peersOnline: 0, vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedIn'}}});
+  assert.match(loggedIn, /only reachable at Homedroid's own Tailscale address/);
+  assert.doesNotMatch(make('en')({status: {state: 'Running', ips: [], peers: 0, peersOnline: 0}}), /Another VPN app/);
+  for (const [locale, word] of [['pt-BR', 'Outro app de VPN'], ['ar', 'تطبيق VPN آخر'], ['ru', 'Другое VPN-приложение']]) {
+    const html = make(locale)({status: {state: 'Running', ips: [], peers: 0, peersOnline: 0, vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedIn'}}});
+    assert.ok(html.includes(word) && html.includes('100.90.80.70'), locale);
+  }
 });
 
 test('the first apk update that moves Alpine asks first, names the big jumps and sends the confirm flag only once agreed', async () => {

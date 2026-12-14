@@ -417,6 +417,22 @@ test('Mosquitto keeps its connection credentials out of polled status', async t 
   assert.deepEqual(connection.data, {port: 18830, username: 'homedroid', password: 'mock-default-password'});
 });
 
+test('generated module logins are masked in polled status and read on demand', async t => {
+  const f = await fixture(t);
+  const route = 'modules/adguard/notice';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  const polled = (await f.request('modules')).data.apps.find(a => a.id === 'adguard');
+  assert.equal(polled.hasLoginNotice, true);
+  assert.doesNotMatch(polled.notice, /hd7Tq2Lw/);
+  assert.match(polled.notice, /\u2022{6}/);
+  const overview = (await f.request('overview')).data.modules.apps.find(a => a.id === 'adguard');
+  assert.doesNotMatch(JSON.stringify(overview), /hd7Tq2Lw/);
+  const notice = await f.request(route);
+  assert.equal(notice.status, 200);
+  assert.equal(notice.headers.get('cache-control'), 'no-store');
+  assert.match(notice.data.notice, /admin \/ hd7Tq2Lw/);
+});
+
 test('n8n keeps its connection credentials out of polled status and serves them with no-store', async t => {
   const f = await fixture(t);
   const route = 'modules/n8n/connection';
@@ -817,4 +833,12 @@ test('mock surfaces transient stopping state while a disabled service exits with
   const reEnabled = (await f.request('modules')).data.apps.find(a => a.id === 'jellyfin');
   assert.equal(reEnabled.enabled, true);
   assert.ok(['starting', 'running'].includes(reEnabled.state));
+});
+
+test('the Tailscale mock reports another VPN app holding a tailnet address, logged out or in', () => {
+  const F = require('./dashboard-mock/fixtures.cjs');
+  const phone = (loggedOut, vpnConflict) => ({core: {tailscale: true}, tailscale: {hostname: 'homedroid', serve: 'off', appRoutes: {}, loggedOut, vpnConflict}, apps: []});
+  assert.deepEqual(F.tailscaleJson(phone(true, true)).status.vpnConflict, {address: '100.90.80.70', key: 'conflictLoggedOut'});
+  assert.deepEqual(F.tailscaleJson(phone(false, true)).status.vpnConflict, {address: '100.90.80.70', key: 'conflictLoggedIn'});
+  assert.equal(F.tailscaleJson(phone(false, false)).status.vpnConflict, undefined);
 });
