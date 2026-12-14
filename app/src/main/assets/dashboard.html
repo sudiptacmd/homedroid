@@ -1879,7 +1879,8 @@ let connectionSettings = {};
 const sshPort = () => connectionSettings.sshPort || 8022;
 const apiBase = () => node ? `/api/nodes/${encodeURIComponent(node)}/` : '/api/';
 /** Where the managed phone's own apps are reached from this browser. */
-function hostFor() { return (node && cluster?.members.find(m => m.id === node)?.address) || location.hostname; }
+// The in-app panel is opened as localhost so its cookies stay out of modules, which are linked on 127.0.0.1.
+function hostFor() { return (node && cluster?.members.find(m => m.id === node)?.address) || (location.hostname === 'localhost' ? '127.0.0.1' : location.hostname); }
 const appUrl = port => { const h = hostFor(); return `${location.protocol === 'https:' && !node ? 'https' : 'http'}://${h.includes(':') ? `[${h}]` : h}:${port}`; };
 function ago(sec) {
   if (sec < 3600) return Math.max(1, Math.floor(sec / 60)) + ' min';
@@ -2787,6 +2788,19 @@ async function showModuleConnection(id) {
   dialog.onclose = () => form.replaceChildren();
   dialog.showModal();
 }
+// Generated logins (apps.json notice.fields) are masked in the polled module list; this fetches the real text on demand.
+async function showModuleNotice(id) {
+  const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale];
+  let notice;
+  try { notice = (await api(`modules/${encodeURIComponent(id)}/notice`)).notice; }
+  catch { toast(copy.failed, true); return; }
+  const dialog = $('#modal'), form = $('#modalForm');
+  form.innerHTML = `<div lang="${locale}"><div class="dlg-head"><h3 id="modalTitle">${esc(copy.connection)}</h3></div>
+    <div class="dlg-body"><p class="mono" style="word-break:break-word">${esc(notice)}</p></div>
+    <div class="dlg-foot"><button class="btn primary" value="cancel">${esc(copy.close)}</button></div></div>`;
+  dialog.onclose = () => form.replaceChildren();
+  dialog.showModal();
+}
 // One-tap Paper setup: accepts the EULA gate, edits settings, and switches Paper release versions
 // with automatic Java 17/21/25 installation. Only settings changes prompt to restart a running server.
 const MINECRAFT_EULA_URL = 'https://aka.ms/MinecraftEULA';
@@ -3637,6 +3651,7 @@ function modCard(x) {
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
+      ${x.hasLoginNotice ? `<button class="btn sm" lang="${locale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
@@ -5318,6 +5333,7 @@ const ACT = {
   toggleJob(b) { const el = b.closest('#jobBox, #depJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
   install(b) { const x = findMod(b.dataset.id); run(api(`modules/${x.id}/install`, {method: 'POST'}), `Installing ${x.name}`); },
   modConnection: b => showModuleConnection(b.dataset.id),
+  modNotice: b => showModuleNotice(b.dataset.id),
   dismissSetupNotice: b => run(api(`modules/${encodeURIComponent(b.dataset.id)}/dismiss-setup-notice`, {method: 'POST'}), ''),
   async updateMod(b) {
     const x = findMod(b.dataset.id); b.disabled = true;

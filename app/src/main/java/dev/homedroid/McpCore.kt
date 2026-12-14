@@ -25,6 +25,35 @@ object McpCore {
 
     fun newToken() = "hdm_" + ByteArray(32).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
 
+    /**
+     * True for a path an assistant must not see in the SSH home: any dot-file or dot-folder
+     * (.ssh/authorized_keys, .shell_history, .env, ...). [rel] is relative to the location's
+     * root; "." and ".." segments are resolved first.
+     */
+    fun hiddenPath(rootId: String, rel: String): Boolean {
+        if (rootId != "home") return false
+        val kept = ArrayList<String>()
+        for (seg in rel.split('/')) when (seg) {
+            "", "." -> {}
+            ".." -> if (kept.isNotEmpty()) kept.removeAt(kept.size - 1)
+            else -> kept.add(seg)
+        }
+        return kept.any { it.startsWith('.') }
+    }
+
+    /** [listing] (the file browser's JSON for a folder) without the entries [hiddenPath] covers. */
+    fun filterListing(rootId: String, listing: String): String {
+        if (rootId != "home") return listing
+        val o = JSONObject(listing)
+        val entries = o.optJSONArray("entries") ?: return listing
+        val kept = JSONArray()
+        for (i in 0 until entries.length()) {
+            val e = entries.getJSONObject(i)
+            if (!e.optString("name").startsWith('.')) kept.put(e)
+        }
+        return o.put("entries", kept).toString()
+    }
+
     fun tokenMatches(given: String?, expected: String) =
         given != null && expected.isNotEmpty() && MessageDigest.isEqual(given.toByteArray(), expected.toByteArray())
 
@@ -114,7 +143,7 @@ object McpCore {
                     if (v !is String) return "$key must be a string"
                     if (p.has("maxLength") && v.length > p.getInt("maxLength")) return "$key is too long"
                     if (p.has("minLength") && v.length < p.getInt("minLength")) return "$key is too short"
-                    if (p.has("pattern") && !Regex(p.getString("pattern")).containsMatchIn(v)) return "$key has an invalid format"
+                    if (p.has("pattern") && !Regex(p.getString("pattern")).matches(v)) return "$key has an invalid format"
                 }
                 "integer", "number" -> {
                     val n = (v as? Number)?.toDouble() ?: return "$key must be a number"

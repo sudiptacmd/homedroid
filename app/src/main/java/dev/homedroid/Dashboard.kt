@@ -259,6 +259,7 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "update-all") -> updateAllModules(r)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "export" -> exportApp(seg[1], r, peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "connection" -> moduleConnection(seg[1])
+            r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "notice" -> moduleNotice(seg[1])
             r.method == "GET" && seg == listOf("modules", "minecraft", "server") -> minecraftServer()
             r.method == "POST" && seg == listOf("modules", "minecraft", "server") -> minecraftServer(r)
             r.method == "GET" && seg == listOf("modules", "minecraft", "versions") -> minecraftVersions(r)
@@ -306,14 +307,19 @@ class Dashboard(private val ctx: Context) {
 
     // --- auth ---------------------------------------------------------------------------
 
-    private fun login(r: Request): Response = synchronized(auth) {
-        val password = r.json().optString("password")
+    private fun login(r: Request): Response {
+        // Read before taking the lock: a slow body must not stall every other login and session check.
+        val password = r.json(PRE_AUTH_BODY).optString("password")
+        return synchronized(auth) { loginLocked(r, password) }
+    }
+
+    private fun loginLocked(r: Request, password: String): Response {
         // The password decides the role; both are checked under the same attempt limits.
         var role = ViewerAccessCore.ADMIN
         val result = auth.password(r.client) {
             passwordMatches(password) || viewerPasswordMatches(password).also { if (it) role = ViewerAccessCore.VIEWER }
         }
-        if (result.accepted) newSession(r, role) else authError(result)
+        return if (result.accepted) newSession(r, role) else authError(result)
     }
 
     private fun newSession(r: Request, role: String = ViewerAccessCore.ADMIN): Response {
@@ -477,7 +483,9 @@ class Dashboard(private val ctx: Context) {
                     }
                 }
             }
-            if (installed && !cfg.isDisabled(a.id)) apps.fileNotice(a, alpine.root)?.let { o.put("notice", it) }
+            // Generated logins are masked here: this list is polled every 5 s and relayed to peers. The
+            // real text comes from GET /api/modules/<id>/notice when the user asks for it.
+            if (installed && !cfg.isDisabled(a.id)) apps.fileNotice(a, alpine.root, mask = true)?.let { o.put("notice", it).put("hasLoginNotice", true) }
             o.put("services", jsonArray(a.serviceNames))
             appState(o, a)
         })
@@ -774,6 +782,14 @@ class Dashboard(private val ctx: Context) {
             ?: return Response.error(404, "Default credentials are unavailable")
         return Response.json(JSONObject().put("port", app.port).put("username", connection.username).put("password", password),
             headers = mapOf("Cache-Control" to "no-store"))
+    }
+
+    /** The unmasked generated login of a module, read from its files on request (never part of polled status). */
+    private fun moduleNotice(id: String): Response {
+        val app = apps.catalog.firstOrNull { it.id == id && it.noticeFields.isNotEmpty() && apps.isInstalled(it) && !cfg.isDisabled(it.id) }
+            ?: return Response.error(404, "No login details for this module")
+        val text = apps.fileNotice(app, alpine.root) ?: return Response.error(404, "The login has not been generated yet")
+        return Response.json(JSONObject().put("notice", text), headers = mapOf("Cache-Control" to "no-store"))
     }
 
     private fun moduleAction(id: String, action: String, r: Request): Response {

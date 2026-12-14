@@ -87,6 +87,8 @@ object Updater {
                 .put("apk", apk?.getString("browser_download_url") ?: JSONObject.NULL)
                 .put("apkName", apk?.getString("name") ?: JSONObject.NULL)
                 .put("size", apk?.optLong("size") ?: 0)
+                .put("sums", (0 until assets.length()).map { assets.getJSONObject(it) }
+                    .firstOrNull { it.getString("name") == UpdaterCore.SUMS_ASSET }?.optString("browser_download_url") ?: JSONObject.NULL)
             checkError = null
         } catch (e: Exception) {
             checkError = "Couldn't check GitHub for updates: ${e.message ?: e.javaClass.simpleName}"
@@ -98,8 +100,11 @@ object Updater {
     /** Downloads the latest release's APK and installs it; runs in the background. */
     fun installLatest(ctx: Context): String? {
         val url = latest?.optString("apk")?.takeIf { it.startsWith("https://") } ?: return "No APK in the latest release"
+        val name = latest?.optString("apkName").orEmpty()
+        val sumsUrl = latest?.optString("sums")?.takeIf { it.startsWith("https://") }
         return startJob(ctx) { apk ->
             val conn = open(url, ctx)
+            UpdaterCore.checkSize(conn.contentLengthLong, 0)
             total = conn.contentLengthLong.coerceAtLeast(0)
             conn.inputStream.use { input ->
                 apk.outputStream().use { out ->
@@ -109,9 +114,17 @@ object Updater {
                         if (n < 0) break
                         out.write(buf, 0, n)
                         done += n
+                        UpdaterCore.checkSize(-1, done)
                     }
                 }
             }
+            // Releases publish SHA256SUMS; when this one does, the download must match it.
+            val sums = sumsUrl?.let {
+                val text = open(it, ctx).inputStream.use { s -> UpdaterCore.readCapped(s, UpdaterCore.MAX_SUMS_BYTES + 1) }
+                if (text.size > UpdaterCore.MAX_SUMS_BYTES) throw IOException("SHA256SUMS is too large")
+                UpdaterCore.parseSums(text.toString(Charsets.UTF_8))
+            }
+            UpdaterCore.verify(apk, name, sums)
         }
     }
 

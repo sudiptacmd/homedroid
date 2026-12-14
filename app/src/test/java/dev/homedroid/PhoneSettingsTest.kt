@@ -17,10 +17,11 @@ class PhoneSettingsTest {
         listOf("", "-phone", "phone-", "Phone", "phone.local", "a".repeat(64), "phone name").forEach { assertFalse(it, PhoneSettings.validHostname(it)) }
     }
     @Test fun webViewAndDownloadsStayOnTheExactLoopbackOrigin() {
-        assertTrue(PhoneSettings.isPanelUrl("http://127.0.0.1:8800/#settings", 8800))
-        assertTrue(PhoneSettings.isPanelUrl("http://127.0.0.1:8800/api/files/download?q=1", 8800))
-        listOf("http://127.0.0.1:8080", "https://127.0.0.1:8800", "http://localhost:8800", "http://127.0.0.1.example.com:8800",
-            "http://127.0.0.1:8800@evil.test/", "http://user@127.0.0.1:8800", "file:///etc/passwd", "javascript:alert(1)", "not a URL").forEach {
+        assertTrue(PhoneSettings.isPanelUrl("http://localhost:8800/#settings", 8800))
+        assertTrue(PhoneSettings.isPanelUrl("http://localhost:8800/api/files/download?q=1", 8800))
+        // Modules live on 127.0.0.1, which must not share the panel's cookies.
+        listOf("http://127.0.0.1:8800", "http://localhost:8080", "https://localhost:8800", "http://localhost.example.com:8800",
+            "http://localhost:8800@evil.test/", "http://user@localhost:8800", "file:///etc/passwd", "javascript:alert(1)", "not a URL").forEach {
             assertFalse(it, PhoneSettings.isPanelUrl(it, 8800))
         }
     }

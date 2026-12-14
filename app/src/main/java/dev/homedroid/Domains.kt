@@ -195,11 +195,22 @@ object DomainsCore {
         }
     }
 
+    /**
+     * Only X-Forwarded-For is trusted, and only from loopback: Cloudflare appends the visitor to it,
+     * and Caddy takes its right-most untrusted entry, so a visitor can't forge it by sending their
+     * own. Cf-Connecting-Ip is deliberately not trusted: Tailscale Serve/Funnel and every other
+     * local app also connect from 127.0.0.1 and pass a client-sent Cf-Connecting-Ip through
+     * untouched, which would let anyone pick the address the web firewall and access log see.
+     */
+    private const val CLIENT_IP_HEADERS = "\t\tclient_ip_headers X-Forwarded-For"
+
+    /** What earlier versions wrote; replaced in place by [ensureCaddyfile]. */
+    private const val OLD_CLIENT_IP_HEADERS = "client_ip_headers Cf-Connecting-Ip X-Forwarded-For"
     private val TRUSTED = listOf(
-        "\t# Added by Homedroid: the tunnel connects from this phone and names the visitor in a header.",
+        "\t# Added by Homedroid: the tunnel connects from this phone and names the visitor in X-Forwarded-For.",
         "\tservers {",
         "\t\ttrusted_proxies static 127.0.0.1/8 ::1",
-        "\t\tclient_ip_headers Cf-Connecting-Ip X-Forwarded-For",
+        CLIENT_IP_HEADERS,
         "\t}",
     )
     private val IMPORT_LINE = Regex("""import\s+(\./)?Caddyfile\.d/\*\.caddy""")
@@ -242,6 +253,10 @@ object DomainsCore {
         val lines = text.split('\n').toMutableList()
         var i = 0
         while (i < lines.size && (lines[i].isBlank() || lines[i].trim().startsWith("#"))) i++
+        // Stop trusting the forgeable Cf-Connecting-Ip in files this app wrote earlier.
+        for (j in lines.indices) {
+            if (code(lines[j]).trim() == OLD_CLIENT_IP_HEADERS) lines[j] = CLIENT_IP_HEADERS
+        }
         var globalEnd: Int
         if (i < lines.size && code(lines[i]).trim() == "{") {
             globalEnd = blockEnd(lines, i)

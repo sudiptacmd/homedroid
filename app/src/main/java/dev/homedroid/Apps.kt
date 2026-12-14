@@ -140,10 +140,10 @@ class Apps(ctx: Context, private val paths: Paths) {
     fun installed() = catalog.filter(::isInstalled)
 
     /** The app's notice with its login read from the files it keeps (never from its log); null if none or not generated yet. */
-    fun fileNotice(app: AppDef, alpineRoot: File): String? {
+    fun fileNotice(app: AppDef, alpineRoot: File, mask: Boolean = false): String? {
         val text = app.noticeText ?: return null
         if (app.noticeFields.isEmpty()) return null
-        return NoticeCore.render(text, app.noticeFields) { SecretFileCore.read(alpineRoot, dataDir(app), it.path, it.pattern) }
+        return NoticeCore.render(text, app.noticeFields, mask) { SecretFileCore.read(alpineRoot, dataDir(app), it.path, it.pattern) }
     }
 
     fun markInstalled(app: AppDef, on: Boolean) {
