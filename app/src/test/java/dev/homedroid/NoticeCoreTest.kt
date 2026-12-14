@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +52,16 @@ class NoticeCoreTest {
         assertEquals("Login: admin / pw1", NoticeCore.render("Login: {user} / {password}", fields) { values[it.path] })
         assertNull(NoticeCore.render("Login: {user} / {password}", fields) { if (it.path == "/p") null else values[it.path] })
         assertEquals("static", NoticeCore.render("static", emptyList()) { null })
+    }
+
+    @Test fun maskedRenderNeverCarriesTheSecret() {
+        val fields = listOf(NoticeField("user", "/u", null), NoticeField("password", "/p", null))
+        val values = mapOf("/u" to "admin", "/p" to "pw1")
+        val masked = NoticeCore.render("Login: {user} / {password}", fields, mask = true) { values[it.path] }
+        assertEquals("Login: ${NoticeCore.MASK} / ${NoticeCore.MASK}", masked)
+        assertFalse(masked!!.contains("pw1") || masked.contains("admin"))
+        // Not generated yet: still no notice at all, masked or not.
+        assertNull(NoticeCore.render("Login: {user} / {password}", fields, mask = true) { if (it.path == "/p") null else values[it.path] })
     }
 
     @Test fun parsesFileBackedNoticesFromTheCatalog() {

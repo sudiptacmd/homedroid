@@ -243,23 +243,7 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
         val fetch = if (d.source == "upload") """
             |cd "${'$'}dir"
             |echo "upload ${'$'}REV"
-            """.trimMargin() else """
-            |command -v git >/dev/null || apk add --no-cache git ca-certificates
-            |# proot can only fake hard links, which git uses for new objects by default.
-            |git config --global core.createObject rename
-            |if [ -d "${'$'}dir/.git" ]; then
-            |  cd "${'$'}dir"
-            |  git remote set-url origin "${'$'}REPO"
-            |  git fetch --depth 1 origin "${'$'}BRANCH"
-            |  git reset --hard FETCH_HEAD
-            |  git clean -fdx -e node_modules -e .venv
-            |else
-            |  rm -rf "${'$'}dir"
-            |  git clone --depth 1 --branch "${'$'}BRANCH" "${'$'}REPO" "${'$'}dir"
-            |  cd "${'$'}dir"
-            |fi
-            |echo "commit ${'$'}(git rev-parse --short HEAD): ${'$'}(git log -1 --format=%s)"
-            """.trimMargin()
+            """.trimMargin() else GitDeploy.fetchScript(d.id)
         val commit = if (d.source == "upload") "echo \"${'$'}REV\"" else "git rev-parse HEAD"
         return listOf(
             """
@@ -323,7 +307,7 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
     )
 
     fun removeFiles(d: Deploy, alpine: Alpine) {
-        alpine.removeGuest("srv/${d.id}", "srv/.homedroid/${d.id}.upload")
+        alpine.removeGuest("srv/${d.id}", "srv/.homedroid/${d.id}.upload", "srv/.homedroid/${d.id}.git")
         File(alpine.root, "srv/.homedroid").listFiles { f -> f.name.startsWith("${d.id}.") }?.forEach { it.delete() }
         dataDir(d.id).deleteRecursively()
     }

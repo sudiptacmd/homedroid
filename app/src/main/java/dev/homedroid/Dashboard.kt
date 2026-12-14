@@ -33,6 +33,7 @@ class Dashboard(private val ctx: Context) {
     private val ai = Ai(ctx)
     private val solver = Solver(ctx, cfg)
     private val wol = WakeOnLan(ctx, cfg)
+    private val ir = IrBlaster(ctx, cfg)
     private val batteryGuard = BatteryGuard(ctx, cfg)
     private val mail = Mail(cfg, apps, alpine)
     private val repeater = WifiRepeater.get(ctx)
@@ -229,6 +230,7 @@ class Dashboard(private val ctx: Context) {
             seg.firstOrNull() == "ai" && seg.getOrNull(1) in setOf("routines", "briefs", "speak") -> routines.handle(r, seg.drop(1))
             seg.firstOrNull() == "ai" -> ai.handle(r, seg.drop(1))
             seg.firstOrNull() == "wol" -> wol.handle(r, seg.drop(1))
+            seg.firstOrNull() == "ir" -> ir.handle(r, seg.drop(1))
             seg.firstOrNull() == "battery-guard" -> batteryGuard.handle(r, seg.drop(1))
             seg.firstOrNull() == "mail" -> mail.handle(r, seg.drop(1))
             seg.firstOrNull() == "repeater" -> repeater.handle(r, seg.drop(1))
@@ -254,6 +256,7 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "update-all") -> updateAllModules(r)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "export" -> exportApp(seg[1], r, peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "connection" -> moduleConnection(seg[1])
+            r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "notice" -> moduleNotice(seg[1])
             r.method == "GET" && seg == listOf("modules", "minecraft", "server") -> minecraftServer()
             r.method == "POST" && seg == listOf("modules", "minecraft", "server") -> minecraftServer(r)
             r.method == "GET" && seg == listOf("modules", "minecraft", "versions") -> minecraftVersions(r)
@@ -301,10 +304,15 @@ class Dashboard(private val ctx: Context) {
 
     // --- auth ---------------------------------------------------------------------------
 
-    private fun login(r: Request): Response = synchronized(auth) {
-        val password = r.json().optString("password")
+    private fun login(r: Request): Response {
+        // Read before taking the lock: a slow body must not stall every other login and session check.
+        val password = r.json(PRE_AUTH_BODY).optString("password")
+        return synchronized(auth) { loginLocked(r, password) }
+    }
+
+    private fun loginLocked(r: Request, password: String): Response {
         val result = auth.password(r.client) { passwordMatches(password) }
-        if (result.accepted) newSession(r) else authError(result)
+        return if (result.accepted) newSession(r) else authError(result)
     }
 
     private fun newSession(r: Request): Response {
@@ -434,7 +442,9 @@ class Dashboard(private val ctx: Context) {
                     }
                 }
             }
-            if (installed && !cfg.isDisabled(a.id)) apps.fileNotice(a, alpine.root)?.let { o.put("notice", it) }
+            // Generated logins are masked here: this list is polled every 5 s and relayed to peers. The
+            // real text comes from GET /api/modules/<id>/notice when the user asks for it.
+            if (installed && !cfg.isDisabled(a.id)) apps.fileNotice(a, alpine.root, mask = true)?.let { o.put("notice", it).put("hasLoginNotice", true) }
             o.put("services", jsonArray(a.serviceNames))
             appState(o, a)
         })
@@ -450,6 +460,11 @@ class Dashboard(private val ctx: Context) {
             .put("description", "Wake computers at home from anywhere: the phone sends the magic packet on your network.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.wolEnabled)
             .put("state", if (cfg.wolEnabled) "ready" else "stopped"))
+        val irAvailable = ir.available
+        core.put(JSONObject().put("id", "ir").put("name", "IR blaster")
+            .put("description", "Send infrared codes from this phone's own emitter, for example from Home Assistant automations. Only on phones with an IR emitter.")
+            .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.irEnabled && irAvailable).put("available", irAvailable)
+            .put("state", if (!irAvailable) "no IR emitter" else if (cfg.irEnabled) "ready" else "stopped"))
         core.put(JSONObject().put("id", "battery").put("name", "Battery guard")
             .put("description", "For a phone that stays plugged in: switches a smart plug so the battery stays between two levels instead of sitting at 100%.")
             .put("port", 0).put("kind", "core").put("installed", true).put("enabled", cfg.batteryGuardEnabled)
@@ -728,6 +743,14 @@ class Dashboard(private val ctx: Context) {
             headers = mapOf("Cache-Control" to "no-store"))
     }
 
+    /** The unmasked generated login of a module, read from its files on request (never part of polled status). */
+    private fun moduleNotice(id: String): Response {
+        val app = apps.catalog.firstOrNull { it.id == id && it.noticeFields.isNotEmpty() && apps.isInstalled(it) && !cfg.isDisabled(it.id) }
+            ?: return Response.error(404, "No login details for this module")
+        val text = apps.fileNotice(app, alpine.root) ?: return Response.error(404, "The login has not been generated yet")
+        return Response.json(JSONObject().put("notice", text), headers = mapOf("Cache-Control" to "no-store"))
+    }
+
     private fun moduleAction(id: String, action: String, r: Request): Response {
         if (id == "network") {
             if (action !in setOf("enable", "disable")) return Response.error(400, "Network tools can only be turned on or off")
@@ -741,6 +764,10 @@ class Dashboard(private val ctx: Context) {
                 CameraService.stop(ctx)
             }
             return Response.ok()
+        }
+        if (id == "ir") {
+            if (action !in setOf("enable", "disable")) return Response.error(400, "The IR blaster can only be turned on or off")
+            return ir.setEnabled(action == "enable")?.let { Response.error(409, it) } ?: Response.ok()
         }
         if (id == "battery") {
             if (action !in setOf("enable", "disable")) return Response.error(400, "Battery guard can only be turned on or off")
@@ -991,7 +1018,7 @@ class Dashboard(private val ctx: Context) {
         return null
     }
 
-    private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled)
+    private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled).put("irEnabled", cfg.irEnabled && ir.available)
         .put("dashboardPort", cfg.dashboardPort).put("sshPort", cfg.sshPort).put("webPort", cfg.webPort)
         .put("appsDns", cfg.appsDns).put("memoryOnlyLogs", cfg.memoryOnlyLogs)
 
