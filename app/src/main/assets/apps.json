@@ -1096,7 +1096,7 @@
   {
     "id": "ytptube",
     "name": "YTPTube",
-    "description": "Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp updates itself each time the module starts.",
+    "description": "Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp is the version bundled with the pinned image and changes only when you update the module.",
     "port": 8480,
     "setupNotice": true,
     "size": "≈ 1.2 GB",
@@ -1127,13 +1127,13 @@
           "YTP_BGUTIL_ENABLED": "false",
           "YTP_MAX_WORKERS": "4",
           "YTP_MAX_WORKERS_PER_EXTRACTOR": "2",
-          "YTP_YTDLP_AUTO_UPDATE": "true",
+          "YTP_YTDLP_AUTO_UPDATE": "false",
           "UMASK": "0002"
         },
         "run": [
           "/bin/sh",
           "-ec",
-          "# The image's entrypoint assumes Docker's user and mounts and starts a Deno helper on 0.0.0.0:4416\n# (off here to save memory), so its two real steps run directly: the upgrader, which installs the\n# newest yt-dlp into /config so it survives restarts and image updates, and the server.\numask 0002\nmkdir -p /config /downloads/tmp\n/opt/python/bin/python /app/app/upgrader.py || echo \"Homedroid ytptube: yt-dlp update skipped\"\nexec /opt/python/bin/python /app/app/main.py --ytp-process"
+          "# The image's entrypoint assumes Docker's user and mounts and starts a Deno helper on 0.0.0.0:4416\n# (off here to save memory), so the server is started directly. The image's upgrader, which would\n# install the newest yt-dlp from PyPI, is not run: yt-dlp is the version in the pinned image and\n# changes when the catalog pins a newer image, so starting never needs the network for it.\numask 0002\nmkdir -p /config /downloads/tmp\nexec /opt/python/bin/python /app/app/main.py --ytp-process"
         ],
         "binds": [
           [

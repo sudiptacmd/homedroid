@@ -37,10 +37,12 @@ test('YTPTube is pinned by digest, keeps data and downloads apart and does not p
   assert.equal(svc.env.YTP_BGUTIL_ENABLED, 'false');
   assert.deepEqual(svc.binds, [['@data/config', '/config'], ['@storage', '/downloads']]);
   assert.equal(ytptube.storage.path, '/downloads');
-  // yt-dlp is refreshed at each start by the image's own upgrader, before the server runs.
+  // Starting never fetches code: yt-dlp is the one in the pinned image, updated by pinning a newer image.
   const run = svc.run[2];
-  assert.ok(run.indexOf('upgrader.py') > 0 && run.indexOf('upgrader.py') < run.indexOf('exec /opt/python/bin/python /app/app/main.py'));
-  assert.match(run, /upgrader\.py \|\| echo/, 'a failed yt-dlp update must not stop the server');
+  const code = run.split('\n').filter(l => !l.startsWith('#')).join('\n');
+  assert.ok(!/upgrader|pip |uv /.test(code), 'start must not install packages');
+  assert.match(code, /exec \/opt\/python\/bin\/python \/app\/app\/main\.py --ytp-process$/);
+  assert.equal(svc.env.YTP_YTDLP_AUTO_UPDATE, 'false');
 });
 
 test('opencode listens on loopback only and never takes its password from the module settings', () => {

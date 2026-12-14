@@ -504,17 +504,16 @@ paste links, pick a preset, schedule channel or playlist tasks and watch or down
 Open it at the phone's address on port 8480 (for example `http://192.168.1.20:8480`). The first
 person to open it creates the administrator account, so do that right after installing; the card
 says so until you dismiss the notice. Downloads go to the **Downloads** folder, which you can move to
-a USB drive or SD card under Storage; settings, the history database and the downloaded copy of
-yt-dlp stay in the module's data folder. Sites change often, so YTPTube installs the newest yt-dlp
-each time the module starts: restart the module (turn it off and on) to pick up a fix, and the
-**Update** button replaces the YTPTube image itself. Homedroid pins that image by digest and checks
-it offline, so **Up to date** means the image matches the catalog, not that yt-dlp is the newest
-release. Two upstream features are off to keep it light: the bundled YouTube token helper and the
+a USB drive or SD card under Storage; settings and the history database stay in the module's data
+folder. YTPTube runs the yt-dlp that ships in its pinned image and never fetches a newer one when
+it starts, so starting works offline and runs only code the catalog has pinned. Sites change often,
+so yt-dlp fixes arrive when Homedroid pins a newer YTPTube image: press **Update** on the card when
+it shows one. Homedroid pins the image by digest and checks it offline, so **Up to date** means the
+image matches the catalog, not that yt-dlp is the newest release. Two upstream features are off to keep it light: the bundled YouTube token helper and the
 console. YouTube downloads that need that helper can fail, which is yt-dlp's choice, not a Homedroid
 setting. The administrator can pass any yt-dlp option, including ones that run commands, so use a
 strong password and keep the module on your network or reach it over HTTPS through **Domains** or a
-tunnel. YTPTube contacts the sites you download from and, at start, the Python package index to
-update yt-dlp; it does not check for its own updates.
+tunnel. YTPTube contacts only the sites you download from; it does not check for updates itself.
 
 ## AI coding agent (opencode)
 
