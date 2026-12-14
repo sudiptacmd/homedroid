@@ -514,24 +514,20 @@
 
     <!-- Dock weather tile: settings, lookup dialog, the tile's own words. -->
     <string name="dock_weather_section">Weather</string>
-    <string name="dock_weather_follow">Follow my location</string>
-    <string name="dock_weather_follow_detail">Uses this phone\'s last known position, so the city follows you</string>
     <string name="dock_weather_city">City</string>
     <string name="dock_weather_city_empty">Choose a town or city</string>
-    <string name="dock_weather_use_now">Use my location now</string>
-    <string name="dock_weather_use_now_detail">Needs location permission; the city is only used when not following</string>
-    <string name="dock_weather_note">Temperature, humidity, wind and rain chance on the Weather tile. Weather data comes from Open-Meteo. Turn the tile on under Tiles.</string>
+    <string name="dock_weather_note">Temperature, humidity, wind and rain chance on the Weather tile. Only the city you choose is sent to Open-Meteo; this phone\'s location never leaves it. Turn the tile on under Tiles.</string>
     <string name="dock_weather_dialog_title">Weather city</string>
     <string name="dock_weather_hint">Town or city</string>
     <string name="dock_weather_lookup">Look up</string>
-    <string name="dock_weather_use_location">Use my location</string>
     <string name="dock_weather_looking_up">Looking up…</string>
     <string name="dock_weather_enter_city">Enter a town or city</string>
     <string name="dock_weather_no_place">No place called %1$s</string>
     <string name="dock_weather_choose_city">Choose a city in Dock settings</string>
     <string name="dock_weather_waiting">Waiting for %1$s</string>
     <string name="dock_weather_rain">rain %1$d%%</string>
-    <string name="dock_weather_my_location">My location</string>
+    <string name="dock_weather_wind">%1$d km/h</string>
+    <string name="dock_weather_precip">%1$.1f mm</string>
     <string name="dock_weather_condition_clear">Clear</string>
     <string name="dock_weather_condition_mostly_clear">Mostly clear</string>
     <string name="dock_weather_condition_partly_cloudy">Partly cloudy</string>

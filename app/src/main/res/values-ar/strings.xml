@@ -527,24 +527,20 @@
 
     <!-- Dock weather tile: settings, lookup dialog, the tile's own words. -->
     <string name="dock_weather_section">الطقس</string>
-    <string name="dock_weather_follow">متابعة موقعي</string>
-    <string name="dock_weather_follow_detail">يستخدم آخر موقع معروف لهذا الهاتف، فتتبع المدينة تنقلك</string>
     <string name="dock_weather_city">المدينة</string>
     <string name="dock_weather_city_empty">اختر مدينة</string>
-    <string name="dock_weather_use_now">استخدام موقعي الآن</string>
-    <string name="dock_weather_use_now_detail">يتطلب إذن الموقع؛ لا تُستخدم المدينة إلا عند عدم المتابعة</string>
-    <string name="dock_weather_note">درجة الحرارة والرطوبة والرياح واحتمال المطر في بطاقة الطقس. بيانات الطقس من Open-Meteo. شغّل البطاقة من البطاقات.</string>
+    <string name="dock_weather_note">درجة الحرارة والرطوبة والرياح واحتمال المطر في بطاقة الطقس. تُرسل إلى Open-Meteo المدينة التي تختارها فقط؛ ولا يغادر موقع هذا الهاتف أبدًا. شغّل البطاقة من البطاقات.</string>
     <string name="dock_weather_dialog_title">مدينة الطقس</string>
     <string name="dock_weather_hint">مدينة</string>
     <string name="dock_weather_lookup">بحث</string>
-    <string name="dock_weather_use_location">استخدام موقعي</string>
     <string name="dock_weather_looking_up">جارٍ البحث…</string>
     <string name="dock_weather_enter_city">أدخل مدينة</string>
     <string name="dock_weather_no_place">لا يوجد مكان باسم %1$s</string>
     <string name="dock_weather_choose_city">اختر مدينة من إعدادات Dock</string>
     <string name="dock_weather_waiting">في انتظار %1$s</string>
     <string name="dock_weather_rain">مطر %1$d%%</string>
-    <string name="dock_weather_my_location">موقعي</string>
+    <string name="dock_weather_wind">%1$d km/h</string>
+    <string name="dock_weather_precip">%1$.1f mm</string>
     <string name="dock_weather_condition_clear">صافٍ</string>
     <string name="dock_weather_condition_mostly_clear">صافٍ غالبًا</string>
     <string name="dock_weather_condition_partly_cloudy">غائم جزئيًا</string>

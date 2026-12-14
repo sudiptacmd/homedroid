@@ -344,7 +344,9 @@ still demonstrates media, storage, AI and clusters, but its interface predates t
 <img src="docs/screenshots/phone-dock.png" width="900" alt="Homedroid Dock mode: Android standby clock with server, battery, CPU and memory tiles">
 
 The server phone can be a clock while it charges. Pick one of five faces and add tiles for
-server status, battery, CPU, memory, storage, network, uptime, Tailscale or the next alarm.
+server status, battery, CPU, memory, storage, network, uptime, Tailscale, the next alarm or the
+weather. The Weather tile reads a city you pick from Open-Meteo; only that city's coordinates
+are sent, and the phone's location never leaves it.
 Use the red night mode at the bedside, open it when charging, or set it as Android’s screen saver.
 
 OLED care includes pixel shifts, clock/tile swaps, dimming and screen-off hours. It reduces

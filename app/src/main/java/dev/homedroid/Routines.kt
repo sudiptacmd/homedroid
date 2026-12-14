@@ -161,9 +161,8 @@ class Routines(context: Context, private val ai: Ai) {
             Section(RoutineText.title(html).ifEmpty { label(s) }, RoutineText.html(html).take(12000))
         }
         "weather" -> {
-            val q = "latitude=${s.getDouble("lat")}&longitude=${s.getDouble("lon")}&timezone=auto&forecast_days=1" +
-                "&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-            Section("Weather", RoutineText.weather(s.optString("place"), JSONObject(String(get("https://api.open-meteo.com/v1/forecast?$q")))))
+            val url = OpenMeteoCore.forecastUrl(s.getDouble("lat"), s.getDouble("lon"))
+            Section("Weather", RoutineText.weather(s.optString("place"), JSONObject(String(OpenMeteo.get(ctx, url)))))
         }
         "phone" -> Section("This phone", phoneStatus())
         "email" -> Section("Unread email", mail().ifEmpty { "No unread email in the last ${prefs.getInt("email_hours", 12)} hours." }, email = true)
@@ -174,7 +173,7 @@ class Routines(context: Context, private val ai: Ai) {
         require(url.startsWith("https://") || url.startsWith("http://")) { "only web addresses" }
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000; readTimeout = 20_000; instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Homedroid/0.9 (+https://github.com/sudiptacmd/homedroid)")
+            setRequestProperty("User-Agent", appUserAgent(ctx))
         }
         try {
             if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
@@ -424,11 +423,9 @@ class Routines(context: Context, private val ai: Ai) {
     /** Looks up a place name for the weather (Open-Meteo's geocoder). */
     private fun place(name: String): Response {
         if (name.isBlank()) return Response.error(400, "Enter a town or city")
-        val o = try { JSONObject(String(get("https://geocoding-api.open-meteo.com/v1/search?count=1&name=${URLEncoder.encode(name.trim(), "UTF-8")}"))) }
-        catch (e: Exception) { return Response.error(502, "Couldn't look it up: ${e.message}") }
-        val p = o.optJSONArray("results")?.optJSONObject(0) ?: return Response.error(404, "No place called $name")
-        return Response.json(JSONObject().put("place", listOf(p.optString("name"), p.optString("admin1"), p.optString("country")).filter { it.isNotEmpty() }.joinToString(", "))
-            .put("lat", p.getDouble("latitude")).put("lon", p.getDouble("longitude")))
+        val found = try { OpenMeteo.place(ctx, name) } catch (e: Exception) { return Response.error(502, "Couldn't look it up: ${e.message}") }
+            ?: return Response.error(404, "No place called $name")
+        return Response.json(JSONObject().put("place", found.name).put("lat", found.lat).put("lon", found.lon))
     }
 }
 

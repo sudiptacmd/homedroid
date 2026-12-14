@@ -1,10 +1,8 @@
 package dev.homedroid
 
-import android.Manifest
 import android.animation.ValueAnimator
 import android.app.AlarmManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -24,7 +22,6 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import org.json.JSONObject
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -33,6 +30,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * The dock: a clock face, vital tiles, and (when [interactive]) tap-to-show controls and the
@@ -48,8 +46,6 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         /** Runs [then] once the phone is unlocked (immediately if it isn't locked). */
         fun requestUnlock(then: () -> Unit) = then()
         fun requestNotificationPermission() {}
-        /** Asks for location (for the weather tile); [then] gets true when it is granted. */
-        fun requestLocationPermission(then: (Boolean) -> Unit) = then(false)
     }
 
     val prefs = DockPrefs(ctx)
@@ -68,6 +64,7 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
 
     private val ui = Handler(Looper.getMainLooper())
     private var sampler: ScheduledExecutorService? = null
+    private var weatherFetcher: ScheduledExecutorService? = null
     @Volatile private var snapshot = DockCore.Snapshot()
     private var running = false
     private var lastMinute = -1
@@ -118,13 +115,25 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         tick.run()
         sampler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "dock-sampler").apply { isDaemon = true } }.also {
             it.scheduleWithFixedDelay({
-                // Only the weather tile needs the network, and only while it is on screen.
                 val place = prefs.place().takeIf { DockCore.Tile.WEATHER in prefs.tiles }
-                val s = runCatching { DockData.sample(ctx, prefs.use24h, place, prefs.weatherFollow) }.getOrNull()
+                val s = runCatching { DockData.sample(ctx, prefs.use24h, place) }.getOrNull()
                     ?: return@scheduleWithFixedDelay
                 snapshot = s
                 ui.post { if (running) showData(s) }
             }, 0, SAMPLE_SECONDS, TimeUnit.SECONDS)
+        }
+        // The forecast is fetched on its own thread, so a slow network never holds up the clock,
+        // CPU and network tiles; the last good reading stays on screen if a fetch fails.
+        weatherFetcher = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "dock-weather").apply { isDaemon = true } }.also {
+            it.scheduleWithFixedDelay({
+                val place = prefs.place().takeIf { DockCore.Tile.WEATHER in prefs.tiles }
+                    ?: return@scheduleWithFixedDelay
+                val info = runCatching { DockData.refreshWeather(ctx, place) }.getOrNull()
+                    ?: return@scheduleWithFixedDelay
+                val s = snapshot.copy(weatherPlace = place.name, weather = info)
+                snapshot = s
+                ui.post { if (running) showData(s) }
+            }, 0, WEATHER_SECONDS, TimeUnit.SECONDS)
         }
         if (interactive && !prefs.hinted) showHint()
         scheduleChromeFade()
@@ -164,6 +173,7 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         running = false
         ui.removeCallbacksAndMessages(null)
         sampler?.shutdownNow(); sampler = null
+        weatherFetcher?.shutdownNow(); weatherFetcher = null
         // Finish any crossfade now, so the colours never freeze half-way.
         colorAnim?.end()
         chromeAnim?.end()
@@ -310,6 +320,10 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
             condition = s.weather?.let { res.getString(conditionRes(it.code)) }.orEmpty(),
             rain = s.weather?.takeIf { it.rainChance >= 0 }
                 ?.let { res.getString(R.string.dock_weather_rain, it.rainChance) }.orEmpty(),
+            wind = s.weather?.takeIf { !it.windKmh.isNaN() }
+                ?.let { res.getString(R.string.dock_weather_wind, it.windKmh.roundToInt()) }.orEmpty(),
+            precip = s.weather?.takeIf { it.precipMm > 0 }
+                ?.let { res.getString(R.string.dock_weather_precip, it.precipMm) }.orEmpty(),
         )
     }
 
@@ -420,6 +434,8 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
 
     companion object {
         private const val SAMPLE_SECONDS = 3L
+        /** The forecast changes slowly; [DockData] keeps it this long before fetching again. */
+        private const val WEATHER_SECONDS = 60L
         private const val BURN_IN_DP = 10f
     }
 }
@@ -632,78 +648,37 @@ object DockData {
     private var tailscaleAt = 0L
     private var tailscale: Pair<String, Int>? = null
 
-    // The weather changes slowly, so one forecast serves ten minutes of three-second samples.
+    // The weather changes slowly, so one forecast serves ten minutes; a failed fetch keeps the
+    // last good reading on screen and retries in a minute.
     private const val WEATHER_MS = 10 * 60_000L
-    private var weatherAt = 0L
-    private var weatherKey = ""
-    private var weatherInfo: DockCore.WeatherInfo? = null
-
-    /** A short GET for the weather and its geocoder; same limits as routines. */
-    fun get(url: String): ByteArray {
-        require(url.startsWith("https://")) { "only https" }
-        val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-            connectTimeout = 8_000; readTimeout = 8_000; instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Homedroid/0.9 (+https://github.com/sudiptacmd/homedroid)")
-        }
-        try {
-            if (conn.responseCode !in 200..299) throw java.io.IOException("HTTP ${conn.responseCode}")
-            return conn.inputStream.use { it.readBytes() }
-        } finally { conn.disconnect() }
-    }
-
-    private var hereAt = 0L
-    private var herePlace: DockCore.Place? = null
+    private const val WEATHER_RETRY_MS = 60_000L
+    @Volatile private var weatherAt = 0L
+    @Volatile private var weatherKey = ""
+    @Volatile private var weatherInfo: DockCore.WeatherInfo? = null
 
     /**
-     * The phone's own position, for a weather tile that follows the user. Coarse location is
-     * enough for a city; the Geocoder name is decoration and may be missing offline.
+     * A fresh forecast for [place] when the saved one is old, from the shared Open-Meteo client.
+     * It runs on its own thread (see [DockScreen]); a failure keeps the last good reading.
      */
-    fun here(ctx: Context, fresh: Boolean = false): DockCore.Place? {
-        val now = System.currentTimeMillis()
-        if (!fresh && now - hereAt < WEATHER_MS) return herePlace
-        herePlace = resolve(ctx)
-        hereAt = if (herePlace != null) now else now - WEATHER_MS + 60_000
-        return herePlace
-    }
-
-    private fun resolve(ctx: Context): DockCore.Place? {
-        if (Build.VERSION.SDK_INT >= 23 &&
-            ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
-        ) return null
-        val lm = ctx.getSystemService(android.location.LocationManager::class.java) ?: return null
-        val fix = lm.getProviders(true)
-            .mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }
-            .maxByOrNull { it.time } ?: return null
-        return DockCore.Place(
-            town(ctx, fix.latitude, fix.longitude) ?: ctx.getString(R.string.dock_weather_my_location),
-            fix.latitude, fix.longitude,
-        )
-    }
-
-    /** A town name for a fix; Geocoder needs its backend, so a missing answer is fine. */
-    private fun town(ctx: Context, lat: Double, lon: Double): String? = runCatching {
-        if (!android.location.Geocoder.isPresent()) return null
-        @Suppress("DEPRECATION")
-        val a = android.location.Geocoder(ctx, Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull() ?: return null
-        val town = a.locality ?: a.subAdminArea ?: a.adminArea ?: return null
-        val region = a.adminArea?.takeIf { it.isNotBlank() && !it.equals(town, true) }
-        if (region == null) town else "$town, $region"
-    }.getOrNull()
-
-    /** The city's weather, refreshed at most every ten minutes; a failure retries in a minute. */
-    private fun weather(place: DockCore.Place): DockCore.WeatherInfo? {
+    @Synchronized
+    fun refreshWeather(ctx: Context, place: DockCore.Place): DockCore.WeatherInfo? {
         val key = "${place.lat},${place.lon}"
         val now = System.currentTimeMillis()
         if (key == weatherKey && now - weatherAt < WEATHER_MS) return weatherInfo
-        weatherInfo = runCatching { DockCore.weather(JSONObject(String(get(DockCore.weatherUrl(place))))) }.getOrNull()
-        weatherKey = key
-        weatherAt = if (weatherInfo != null) now else now - WEATHER_MS + 60_000
-        return weatherInfo
+        val fresh = runCatching { OpenMeteo.forecast(ctx, place) }.getOrNull()
+        weatherAt = now
+        if (fresh != null) { weatherInfo = fresh; weatherKey = key }
+        else weatherAt = now - WEATHER_MS + WEATHER_RETRY_MS
+        return cachedWeather(place)
     }
+
+    /** The saved forecast for [place], if it was fetched for that place. */
+    private fun cachedWeather(place: DockCore.Place): DockCore.WeatherInfo? =
+        weatherInfo?.takeIf { weatherKey == "${place.lat},${place.lon}" }
 
     fun host(ctx: Context): String = (Cluster.instance?.name ?: Build.MODEL).lowercase(Locale.ROOT).replace(Regex("[^a-z0-9-]+"), "-").trim('-').ifEmpty { "homedroid" }
 
-    fun sample(ctx: Context, use24h: Boolean, place: DockCore.Place? = null, follow: Boolean = false): DockCore.Snapshot {
+    fun sample(ctx: Context, use24h: Boolean, place: DockCore.Place? = null): DockCore.Snapshot {
         val dev = Device(ctx)
         val m = Metrics.sample(ctx)
         val cfg = Config(ctx)
@@ -725,12 +700,7 @@ object DockData {
             val inMin = ((alarm - now) / 60_000).coerceAtLeast(0)
             alarmDetail = if (inMin < 24 * 60) "$day · in ${DockCore.uptime(inMin * 60)}" else day
         }
-        // Following the phone falls back to the saved city when there is no permission or fix.
-        val forecastFor = when {
-            place == null -> null
-            follow -> here(ctx) ?: place
-            else -> place
-        }
+        val forecastFor = place
         return DockCore.Snapshot(
             serverActive = ServerService.active,
             serverRunning = ServerService.running,
@@ -756,7 +726,7 @@ object DockData {
             dateValue = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEd"), cal).toString(),
             dateDetail = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "MMMMyyyy"), cal).toString(),
             weatherPlace = forecastFor?.name.orEmpty(),
-            weather = forecastFor?.let(::weather),
+            weather = forecastFor?.let(::cachedWeather),
         )
     }
 }

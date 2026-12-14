@@ -26,7 +26,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
-import org.json.JSONObject
 import kotlin.math.min
 
 /** The dock's customisation sheet: slides in from the right (landscape) or the bottom (portrait). */
@@ -141,17 +140,7 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         for (t in on + DockCore.Tile.entries.filter { it !in on }) tileRow(t, on)
 
         section(str(R.string.dock_weather_section))
-        toggle(str(R.string.dock_weather_follow), str(R.string.dock_weather_follow_detail), prefs.weatherFollow) { on ->
-            prefs.weatherFollow = on
-            changed()
-            if (on) host.requestLocationPermission { granted ->
-                if (!granted) { prefs.weatherFollow = false; changed() }
-            }
-        }
         action(str(R.string.dock_weather_city), prefs.weatherPlace.ifBlank { str(R.string.dock_weather_city_empty) }) { askCity() }
-        action(str(R.string.dock_weather_use_now), str(R.string.dock_weather_use_now_detail)) {
-            host.requestLocationPermission { granted -> if (granted) useHere { } }
-        }
         content.addView(text(str(R.string.dock_weather_note), 13f, c.muted, 400).apply { setPadding(dp(2), dp(8), 0, 0) })
 
         section("Night")
@@ -216,13 +205,8 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
             .setView(input)
             .setPositiveButton(str(R.string.dock_weather_lookup), null)
             .setNegativeButton(str(R.string.common_cancel), null)
-            .setNeutralButton(str(R.string.dock_weather_use_location), null)
             .create()
         dlg.setOnShowListener {
-            dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                dlg.dismiss()
-                host.requestLocationPermission { granted -> if (granted) useHere { } }
-            }
             val button = dlg.getButton(AlertDialog.BUTTON_POSITIVE)
             button.setOnClickListener {
                 val name = input.text.toString().trim()
@@ -230,7 +214,7 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
                 button.isEnabled = false
                 button.text = str(R.string.dock_weather_looking_up)
                 Thread {
-                    val found = runCatching { DockCore.place(JSONObject(String(DockData.get(DockCore.geocodeUrl(name))))) }.getOrNull()
+                    val found = runCatching { OpenMeteo.place(ctx, name) }.getOrNull()
                     Handler(Looper.getMainLooper()).post {
                         if (found == null) {
                             input.error = str(R.string.dock_weather_no_place, name)
@@ -246,18 +230,6 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
             }
         }
         dlg.show()
-    }
-
-    /** Saves the phone's position as the city; [then] is told whether a fix was available. */
-    private fun useHere(then: (Boolean) -> Unit) {
-        Thread {
-            val found = DockData.here(ctx, fresh = true)
-            Handler(Looper.getMainLooper()).post {
-                if (found != null) prefs.setPlace(found)
-                then(found != null)
-                changed()
-            }
-        }.start()
     }
 
     private fun str(id: Int, vararg args: Any): String = ctx.getString(id, *args)

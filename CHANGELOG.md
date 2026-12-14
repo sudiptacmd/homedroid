@@ -10,6 +10,7 @@ What changed in each Homedroid release, newest first. Each release also has full
 - Security: an app whose first-run login doesn't exist yet (Audiobookshelf) can't be published over Tailscale Serve or Funnel, and **Clear data** removes its Tailscale route.
 - Show the active Wi-Fi or Ethernet address as the dashboard link instead of the first network interface (#185).
 - Fix a Home Assistant reinstall stopping at `rm: can't stat ... .l2s` after an earlier failed attempt (#190).
+- Dock mode gains a Weather tile: current conditions, wind and rain chance for a city you choose. The tile is off by default, and the forecast comes from Open-Meteo, so turn it on under **Tiles**. Requests carry only the city's coordinates, never the phone's location, are capped at 64 KB and run on their own thread. A failed refresh keeps the last good forecast. Routines use the same Open-Meteo client (#187).
 
 See the [1.2.2 release notes](docs/releases/v1.2.2.md).
 

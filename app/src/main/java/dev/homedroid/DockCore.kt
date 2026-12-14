@@ -1,7 +1,5 @@
 package dev.homedroid
 
-import org.json.JSONObject
-import java.net.URLEncoder
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -196,26 +194,6 @@ object DockCore {
         val precipMm: Double, val rainChance: Int, val highC: Double, val lowC: Double, val day: Boolean,
     )
 
-    /** The current weather in [o], or null if it isn't a forecast with a reading for now. */
-    fun weather(o: JSONObject): WeatherInfo? {
-        val now = o.optJSONObject("current") ?: return null
-        val temp = now.optDouble("temperature_2m", Double.NaN)
-        if (temp.isNaN()) return null
-        val daily = o.optJSONObject("daily")
-        fun first(key: String): Double? = (daily?.optJSONArray(key)?.opt(0) as? Number)?.toDouble()
-        return WeatherInfo(
-            code = now.optInt("weather_code", -1),
-            tempC = temp,
-            humidity = now.optInt("relative_humidity_2m", -1),
-            windKmh = now.optDouble("wind_speed_10m", Double.NaN),
-            precipMm = now.optDouble("precipitation", 0.0),
-            rainChance = first("precipitation_probability_max")?.toInt() ?: -1,
-            highC = first("temperature_2m_max") ?: Double.NaN,
-            lowC = first("temperature_2m_min") ?: Double.NaN,
-            day = now.optInt("is_day", 1) != 0,
-        )
-    }
-
     /** A weather condition, named so the screen can show it in the reader's language. */
     enum class Sky {
         CLEAR, MOSTLY_CLEAR, PARTLY_CLOUDY, OVERCAST, FOG, DRIZZLE, RAIN, SNOW, SHOWERS, SNOW_SHOWERS,
@@ -233,27 +211,6 @@ object DockCore {
         85, 86 -> Sky.SNOW_SHOWERS
         95, 96, 99 -> Sky.THUNDERSTORM
         else -> Sky.UNKNOWN
-    }
-
-    /** The forecast request for [place]; no device details go with it. */
-    fun weatherUrl(place: Place): String =
-        "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}" +
-            "&timezone=auto&forecast_days=1" +
-            "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,precipitation,is_day" +
-            "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-
-    fun geocodeUrl(name: String): String =
-        "https://geocoding-api.open-meteo.com/v1/search?count=1&name=${URLEncoder.encode(name.trim(), "UTF-8")}"
-
-    /** The first match of a geocoder reply, named "Berlin, Berlin". */
-    fun place(o: JSONObject): Place? {
-        val r = o.optJSONArray("results")?.optJSONObject(0) ?: return null
-        val lat = r.optDouble("latitude", Double.NaN)
-        val lon = r.optDouble("longitude", Double.NaN)
-        if (lat.isNaN() || lon.isNaN()) return null
-        val name = r.optString("name").trim().ifEmpty { return null }
-        val region = r.optString("admin1").trim().ifEmpty { r.optString("country").trim() }
-        return Place(if (region.isEmpty()) name else "$name, $region", lat, lon)
     }
 
     // ---- Tiles -----------------------------------------------------------------------------
@@ -310,7 +267,7 @@ object DockCore {
      */
     data class WeatherWords(
         val label: String = "", val chooseCity: String = "", val waitingFor: String = "",
-        val condition: String = "", val rain: String = "",
+        val condition: String = "", val rain: String = "", val wind: String = "", val precip: String = "",
     )
 
     /** Everything the tiles show, sampled off the main thread. Unknown values are -1 / null. */
@@ -392,10 +349,10 @@ object DockCore {
                     if (words.condition.isEmpty()) "${w.humidity}%" else "${words.condition} · ${w.humidity}%",
                     if (w.code >= 95 || w.tempC >= 35 || w.tempC <= -20) Tone.WARN else Tone.NEUTRAL,
                     extra = listOfNotNull(
-                        if (w.windKmh.isNaN()) null else "${w.windKmh.roundToInt()} km/h",
+                        words.wind.ifEmpty { null },
                         when {
                             words.rain.isNotEmpty() -> words.rain
-                            w.rainChance < 0 && w.precipMm > 0 -> "%.1f mm".format(Locale.ROOT, w.precipMm)
+                            words.precip.isNotEmpty() -> words.precip
                             else -> null
                         },
                     ).joinToString(" · "),
