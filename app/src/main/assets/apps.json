@@ -1203,5 +1203,104 @@
       "username": "opencode",
       "passwordFile": "/var/lib/opencode/.homedroid-password"
     }
+  },
+  {
+    "id": "brightbean",
+    "name": "BrightBean Studio",
+    "description": "Self-hosted social media scheduling, approvals, inbox and media library across 10+ platforms. Sign in with the admin account under Connection details and change the password after first sign-in.",
+    "port": 8020,
+    "size": "≈ 450 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "# BrightBean Studio pinned to a verified GitHub commit tarball (AGPL-3.0); Alpine has no package.\nVER=14b92fc18549de47d42e62054215b38b4d994449\nSUM=a11ce87fe5e589843667aa435fedc9a469e3ace50b6abdcff4d6082b3d3f23b2\napk add --no-cache uv postgresql su-exec nodejs npm ffmpeg libpq libjpeg-turbo tzdata ca-certificates\nmkdir -p /var/lib/brightbean-studio/postgres /var/lib/brightbean-studio/config /var/lib/brightbean-studio/media\nif [ \"$(cat /opt/brightbean-studio/.homedroid-build 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/brightbeanxyz/brightbean-studio/archive/$VER.tar.gz\"\n  rm -rf /tmp/brightbean-dl /opt/brightbean-studio.new\n  mkdir -p /tmp/brightbean-dl /opt/brightbean-studio.new\n  cd /tmp/brightbean-dl\n  wget -q -O src.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  src.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf src.tgz --strip-components=1 -C /opt/brightbean-studio.new || { echo \"Could not unpack $URL\"; exit 1; }\n  cd /\n  rm -rf /tmp/brightbean-dl\n  grep -vE '^(ruff|mypy|django-stubs|types-python-dateutil|pytest|factory-boy)' /opt/brightbean-studio.new/requirements.txt > /opt/brightbean-studio.new/requirements.prod.txt\n  # proot fakes hard links, which uv's cache linking can't cope with; copy instead.\n  # Pin Python 3.12 via uv (Alpine ships Python 3.14, which lacks prebuilt wheels for Django 5.1 / Pillow 10.4).\n  export UV_LINK_MODE=copy\n  export UV_PYTHON_INSTALL_DIR=/opt/brightbean-studio-python\n  uv venv --managed-python --python 3.12 /opt/brightbean-studio.new/venv\n  uv pip install --python /opt/brightbean-studio.new/venv/bin/python -r /opt/brightbean-studio.new/requirements.prod.txt\n  (cd /opt/brightbean-studio.new/theme/static_src && npm ci && npm run build && rm -rf node_modules)\n  cat > /opt/brightbean-studio.new/config/settings/homedroid.py <<'PY'\nimport os as _os\nfrom .production import *  # noqa: F401, F403\n\n# Allow LAN HTTP alongside HTTPS via Caddy, Tailscale or Cloudflare.\nSECURE_SSL_REDIRECT = _os.environ.get(\"SECURE_SSL_REDIRECT\", \"\").lower() in (\"1\", \"true\", \"yes\")\nSECURE_HSTS_SECONDS = 31536000 if SECURE_SSL_REDIRECT else 0\nSESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT\nCSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT\nUSE_X_FORWARDED_HOST = True\nALLOWED_HOSTS = [h.strip() for h in _os.environ.get(\"ALLOWED_HOSTS\", \"*\").split(\",\") if h.strip()]\n\n_csrf_trusted = []\n_app_url = _os.environ.get(\"APP_URL\", \"\").strip().rstrip(\"/\")\nif _app_url.startswith((\"http://\", \"https://\")):\n    _csrf_trusted.append(_app_url)\n_extra_csrf = _os.environ.get(\"CSRF_TRUSTED_ORIGINS\", \"\").strip()\nif _extra_csrf:\n    _csrf_trusted.extend(o.strip() for o in _extra_csrf.split(\",\") if o.strip())\nif _csrf_trusted:\n    CSRF_TRUSTED_ORIGINS = _csrf_trusted\nPY\n  (cd /opt/brightbean-studio.new && DJANGO_SETTINGS_MODULE=config.settings.homedroid SECRET_KEY=build-placeholder DATABASE_URL=sqlite:///tmp/bb-build.db /opt/brightbean-studio.new/venv/bin/python manage.py collectstatic --noinput && rm -f /tmp/bb-build.db)\n  rm -rf /opt/brightbean-studio\n  mv /opt/brightbean-studio.new /opt/brightbean-studio\n  printf '%s' \"$VER\" > /opt/brightbean-studio/.homedroid-build.new\n  mv /opt/brightbean-studio/.homedroid-build.new /opt/brightbean-studio/.homedroid-build\n  rm -rf /root/.cache/uv /root/.npm\nfi",
+    "uninstall": "rm -rf /opt/brightbean-studio /opt/brightbean-studio-python",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "db",
+        "sysvipc": true,
+        "env": {
+          "POSTGRES_PASSWORD": "{{secret}}"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "PGDATA=/var/lib/brightbean-studio/postgres\nmkdir -p \"$PGDATA\" /run/postgresql\nchown -R postgres:postgres \"$PGDATA\" /run/postgresql\nchmod 700 \"$PGDATA\"\nif [ ! -s \"$PGDATA/PG_VERSION\" ]; then\n  pw=$(mktemp /tmp/pgpw.XXXXXX)\n  chmod 600 \"$pw\"\n  printf '%s' \"$POSTGRES_PASSWORD\" > \"$pw\"\n  chown postgres:postgres \"$pw\"\n  su-exec postgres initdb -D \"$PGDATA\" -U postgres --pwfile=\"$pw\" --auth-host=scram-sha-256 --auth-local=trust --encoding=UTF8\n  rm -f \"$pw\"\n  su-exec postgres pg_ctl -D \"$PGDATA\" -o \"-c listen_addresses='' -c unix_socket_directories=/tmp -c dynamic_shared_memory_type=mmap\" -w start\n  su-exec postgres createdb -h /tmp -U postgres brightbean\n  su-exec postgres pg_ctl -D \"$PGDATA\" -m fast -w stop\nfi\nexec su-exec postgres postgres -D \"$PGDATA\" -c listen_addresses=127.0.0.1 -c port=5433 -c dynamic_shared_memory_type=mmap -c unix_socket_directories=/tmp -c shared_buffers=32MB -c max_connections=25"
+        ],
+        "binds": [
+          [
+            "@data/postgres",
+            "/var/lib/brightbean-studio/postgres"
+          ]
+        ]
+      },
+      {
+        "name": "server",
+        "env": {
+          "POSTGRES_PASSWORD": "{{secret}}",
+          "PORT": "8020",
+          "MEDIA_ROOT": "/var/lib/brightbean-studio/media",
+          "DJANGO_SETTINGS_MODULE": "config.settings.homedroid",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "PYTHONUNBUFFERED": "1"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "cd /opt/brightbean-studio\nCFG=/var/lib/brightbean-studio/config\nmkdir -p \"$CFG\" \"$MEDIA_ROOT\"\nif [ ! -s \"$CFG/.homedroid-password\" ]; then\n  (umask 077\n   password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#password}\" -eq 24 ]\n   printf '%s\\n' \"$password\" > \"$CFG/.homedroid-password.new\"\n   mv \"$CFG/.homedroid-password.new\" \"$CFG/.homedroid-password\")\nfi\nif [ ! -s \"$CFG/env\" ]; then\n  (umask 077\n   sk=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \\n')\n   salt=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n   cat > \"$CFG/env.new\" <<ENV\nSECRET_KEY=$sk\nENCRYPTION_KEY_SALT=$salt\nAPP_URL=http://localhost:8020\nSIGNUP_MODE=invite\nEMAIL_BACKEND_TYPE=console\nENV\n   mv \"$CFG/env.new\" \"$CFG/env\")\nfi\nset -a\n. \"$CFG/env\"\nset +a\nexport DATABASE_URL=\"postgres://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5433/brightbean\"\n/opt/brightbean-studio/venv/bin/python manage.py migrate --noinput\nADMIN_PASSWORD=$(cat \"$CFG/.homedroid-password\")\nexport ADMIN_PASSWORD\n/opt/brightbean-studio/venv/bin/python manage.py shell -c \"import os; from django.contrib.auth import get_user_model; from allauth.account.models import EmailAddress; U = get_user_model(); u = U.objects.create_superuser('admin@homedroid.local', os.environ['ADMIN_PASSWORD'], name='Admin') if not U.objects.exists() else None; u and EmailAddress.objects.get_or_create(user=u, email=u.email, defaults={'primary': True, 'verified': True})\"\nunset ADMIN_PASSWORD\nexec /opt/brightbean-studio/venv/bin/python -m gunicorn config.wsgi:application --bind \"0.0.0.0:${PORT}\" --workers 1 --threads 4 --worker-tmp-dir /tmp"
+        ],
+        "binds": [
+          [
+            "@data/brightbean",
+            "/var/lib/brightbean-studio/config"
+          ],
+          [
+            "@storage",
+            "/var/lib/brightbean-studio/media"
+          ]
+        ]
+      },
+      {
+        "name": "worker",
+        "env": {
+          "POSTGRES_PASSWORD": "{{secret}}",
+          "MEDIA_ROOT": "/var/lib/brightbean-studio/media",
+          "DJANGO_SETTINGS_MODULE": "config.settings.homedroid",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "PYTHONUNBUFFERED": "1"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "cd /opt/brightbean-studio\nCFG=/var/lib/brightbean-studio/config\n[ -s \"$CFG/env\" ] || { echo \"waiting for server config\"; exit 1; }\nset -a\n. \"$CFG/env\"\nset +a\nexport DATABASE_URL=\"postgres://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5433/brightbean\"\nexec /opt/brightbean-studio/venv/bin/python manage.py run_studio_worker --duration 3600"
+        ],
+        "binds": [
+          [
+            "@data/brightbean",
+            "/var/lib/brightbean-studio/config"
+          ],
+          [
+            "@storage",
+            "/var/lib/brightbean-studio/media"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/var/lib/brightbean-studio/media",
+      "label": "Media library"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/opt/brightbean-studio/.homedroid-build",
+      "target": "14b92fc18549de47d42e62054215b38b4d994449"
+    },
+    "connection": {
+      "username": "admin@homedroid.local",
+      "passwordFile": "@data/brightbean/.homedroid-password"
+    }
   }
 ]

@@ -486,6 +486,8 @@
     <string name="apps_ytptube_resource_note">Quase ocioso entre downloads; baixar, juntar e converter com o ffmpeg ocupa um núcleo enquanto um vídeo é processado.</string>
     <string name="apps_opencode_description">Agente de programação com IA e interface web. Ele edita arquivos e executa comandos neste celular e envia seu código ao provedor de IA que você configurar. Adicione a chave do provedor na interface web e mantenha o módulo privado: abra-o pelo HTTPS do Tailscale definido como Tailnet (nunca Funnel) ou por um domínio privado e entre como opencode com a senha em Dados de conexão. Os projetos ficam na pasta Projects, que é apenas um padrão, não um sandbox.</string>
     <string name="apps_opencode_resource_note">Quase ocioso entre solicitações; enquanto o agente compila ou indexa um projeto ou executa comandos, o uso de CPU e de memória aumenta.</string>
+    <string name="apps_brightbean_description">Agendamento de redes sociais, aprovações, caixa de entrada e biblioteca de mídia em mais de 10 plataformas no seu celular. Entre com a conta de administrador em Dados de conexão e troque a senha após o primeiro acesso.</string>
+    <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn e o worker em segundo plano ficam residentes; processar mídias enviadas e publicações agendadas usa mais CPU brevemente.</string>
     <string name="settings_repeater_unsupported">Este celular não oferece o Wi-Fi Direct necessário para o repetidor</string>
     <string name="settings_repeater_error">Não foi possível criar a rede Wi-Fi. Consulte o log do serviço para ver os detalhes.</string>
     <string name="module_audiobookshelf_description">Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.</string>

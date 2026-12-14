@@ -528,6 +528,28 @@ test('opencode installs as a closed card with a generated login and no Open butt
   assert.equal(mod.hasConnection, true);
   assert.match(mod.description, /runs commands/);
 });
+
+test('brightbean runs as one card over three supervised processes and protects connection credentials', async t => {
+  const f = await fixture(t);
+  const route = 'modules/brightbean/connection';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  assert.equal((await f.request(route)).status, 404);
+  assert.equal((await f.request('modules/brightbean/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'brightbean')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'brightbean');
+  assert.deepEqual(mod.services, ['brightbean-db', 'brightbean-server', 'brightbean-worker']);
+  assert.equal(mod.state, 'running');
+  assert.equal(mod.port, 8020);
+  assert.equal(mod.hasConnection, true);
+  assert.equal(mod.openable, true);
+  assert.equal(mod.password, undefined);
+  assert.equal(mod.storageLabel, 'Media library');
+  const connection = await f.request(route);
+  assert.equal(connection.status, 200);
+  assert.equal(connection.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(connection.data, {port: 8020, username: 'admin@homedroid.local', password: 'mock-default-password'});
+});
 test('mock serves a redacted plain-text diagnostics report as a download, for this phone and others', async t => {
   const {base, request} = await fixture(t);
   const get = async (route, auth = true) => fetch(`${base}/api/${route}`, {headers: auth ? {Authorization: 'Bearer demo'} : {}});
