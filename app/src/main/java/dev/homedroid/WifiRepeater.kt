@@ -51,6 +51,9 @@ class WifiRepeater private constructor(private val app: Context) {
 
     val supported get() = app.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT) && manager != null
 
+    /** The running group's interface name and the phone's address on it, or null while there is no group (read-only; for root routing). */
+    fun groupInterface(): Pair<String, String>? = if (state == "running" && iface.isNotEmpty()) iface to address else null
+
     fun hasPermission() = app.checkSelfPermission(permission()) == PackageManager.PERMISSION_GRANTED
 
     // --- lifecycle -------------------------------------------------------------------------------------------
@@ -108,6 +111,7 @@ class WifiRepeater private constructor(private val app: Context) {
         generation++
         worker.execute { teardown() }
         state = newState; message = newMessage; clients = emptyList(); staKept = null; assigned = null
+        Root.get(app).refresh()
         if (newState == "off") refreshIdle()
     }
 
@@ -115,6 +119,7 @@ class WifiRepeater private constructor(private val app: Context) {
         if (gen != generation) return
         teardown()
         state = "error"; message = why
+        Root.get(app).refresh()
         Jobs.line("Wi-Fi repeater: $why")
         // Try again: Wi-Fi Direct is often busy for a moment, or Wi-Fi was off.
         val delay = retryDelaySec
@@ -192,6 +197,7 @@ class WifiRepeater private constructor(private val app: Context) {
         clients = clientsOf(group)
         state = "running"; message = ""
         retryDelaySec = 3
+        Root.get(app).refresh()
         Jobs.line("Wi-Fi repeater: ${group.networkName} on $address (proxy $address:${RepeaterCore.HTTP_PORT})")
         worker.schedule({ if (gen == generation) staKept = if (wifiBefore) wifiOnline() else null }, 5, TimeUnit.SECONDS)
         worker.schedule({ watch(gen) }, 5, TimeUnit.SECONDS)
