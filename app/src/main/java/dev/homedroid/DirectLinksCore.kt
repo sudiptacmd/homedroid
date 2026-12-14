@@ -13,7 +13,7 @@ object DirectLinksCore {
     val TABS = setOf(
         "overview", "modules", "deploys", "mail", "files", "databases", "documents", "network",
         "wol", "ir", "domains", "request-logs", "ddns", "firewall", "repeater", "camera", "cameras",
-        "cluster", "desktop", "battery", "ai", "ssh", "settings",
+        "cluster", "desktop", "battery", "ai", "ssh", "root", "settings",
     )
 
     /** The menu a path opens: "/ai" and "/ai/" both give "ai"; anything else is null. */

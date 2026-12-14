@@ -41,6 +41,8 @@ class SettingsActivity : MobileActivity() {
     private lateinit var lockAfter: MobileUi.ListRow
     private lateinit var background: MobileUi.ListRow
     private lateinit var backgroundPill: MobileUi.Pill
+    private lateinit var root: MobileUi.SwitchRow
+    private lateinit var rootManage: MobileUi.ListRow
 
     /** Seconds before the app lock asks for the PIN again, in the order the sheet shows them. */
     private val lockTimes = listOf(0, 60, 300, 900)
@@ -194,6 +196,15 @@ class SettingsActivity : MobileActivity() {
             s.done(); s.show()
         }.view)
 
+        // Root (opt-in; su is never run until this is on)
+        val rootGroup = design.group(page, getString(R.string.settings_root), getString(R.string.settings_root_body))
+        root = design.switchRow(Icon.Shield, getString(R.string.settings_root_switch), "", cfg.rootEnabled) { setRoot(it) }
+        rootGroup.item(root.view)
+        rootManage = design.listRow(Icon.Tune, getString(R.string.settings_root_manage), getString(R.string.settings_root_manage_body), Trailing.External) {
+            DashboardActivity.open(this, "root")
+        }
+        rootGroup.item(rootManage.view)
+
         // About
         val about = design.group(page, getString(R.string.settings_about))
         about.item(design.listRow(Icon.Download, getString(R.string.settings_updates), getString(R.string.settings_updates_body), Trailing.External) { DashboardActivity.open(this, "settings") }.view)
@@ -245,9 +256,32 @@ class SettingsActivity : MobileActivity() {
         lockAfter.setValue(lockValue(AppLock.timeoutSeconds(this)))
         biometric?.let { it.row.setVisible(locked); it.set(AppLock.biometricEnabled(this), animate = false) }
 
+        root.set(cfg.rootEnabled, animate = false)
+        root.row.setSupporting(rootStatus(Root.get(this).state()))
+        rootManage.setVisible(cfg.rootEnabled)
+
         val allowed = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         background.setSupporting(if (allowed) getString(R.string.settings_battery_ok) else getString(R.string.settings_battery_action))
         backgroundPill.set(if (allowed) getString(R.string.settings_allowed) else getString(R.string.settings_action_needed), if (allowed) Tone.Success else Tone.Warning)
+    }
+
+    private fun rootStatus(state: RootCore.State): String = getString(when (state) {
+        RootCore.State.UNAVAILABLE -> R.string.settings_root_unavailable
+        RootCore.State.OFF -> R.string.settings_root_off
+        RootCore.State.PENDING -> R.string.settings_root_pending
+        RootCore.State.GRANTED -> R.string.settings_root_granted
+        RootCore.State.DENIED -> R.string.settings_root_denied
+    })
+
+    /** Turning root on asks the root manager in the background; off undoes every root feature, so it runs off the UI thread too. */
+    private fun setRoot(on: Boolean) {
+        Thread({
+            Root.get(this).setEnabled(on)
+            ui.post { if (!isDestroyed) bind() }
+        }, "root-switch").apply { isDaemon = true }.start()
+        root.row.setSupporting(getString(if (on) R.string.settings_root_pending else R.string.settings_root_off))
+        // The grant arrives once the user answers the root manager.
+        for (delay in listOf(3_000L, 8_000L, 20_000L, 35_000L)) ui.postDelayed({ if (!isDestroyed) bind() }, delay)
     }
 
     /** A language preference as the label shown in Settings. */

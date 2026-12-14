@@ -316,6 +316,8 @@ class ServerService : Service() {
         ownedSupervisor = next
         supervisor = next
         next.start()
+        // Root features (opt-in) re-apply themselves in the background; nothing runs su while they're off.
+        Root.get(this).refresh()
         // tailscaled keeps its own state, but settings changed while it was off still need applying.
         if (cfg.tailscaleEnabled) Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
     }
@@ -417,6 +419,7 @@ class ServerService : Service() {
         val gated = syncDomainsAndGate(paths, alpine, cfg)
         val desired = Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot())
         val plan = sv.reconcile(desired, forceRestart)
+        Root.get(this).refresh()
         if (cfg.tailscaleEnabled && plan.toStart.any { it.name == "tailscaled" }) {
             Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
         }
@@ -913,6 +916,7 @@ class ServerService : Service() {
     private fun shutdown() {
         val owned = ownedSupervisor ?: return
         try {
+            Root.get(this).stop()
             owned.stop()
         } finally {
             ownedSupervisor = null

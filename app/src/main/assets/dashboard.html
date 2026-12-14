@@ -1306,6 +1306,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       </div></div>
       <div class="ng" data-group="system"><div class="nav-group" id="ng-system">System</div><div class="ng-items" role="group" aria-labelledby="ng-system">
         <a title="Terminal &amp; SSH" href="#ssh" data-tab="ssh"><svg class="i"><use href="#i-terminal"/></svg><span class="nav-label">Terminal &amp; SSH</span></a>
+        <a title="Root" href="#root" data-tab="root"><svg class="i"><use href="#i-shield"/></svg><span class="nav-label">Root</span></a>
         <a title="Settings" href="#settings" data-tab="settings"><svg class="i"><use href="#i-settings"/></svg><span class="nav-label">Settings</span></a>
       </div></div>
     </nav>
@@ -1793,6 +1794,12 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div class="page-head"><div class="grow"><h1 id="bgTitle">Battery guard</h1><div class="sub" id="bgSub">For a phone that stays plugged in: a smart plug switches the charger so the battery stays between two levels instead of sitting at 100%.</div></div></div>
       <div class="stack"><div id="bgHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
         <div id="bgPlug"></div><div id="bgHow"></div></div>
+    </section>
+
+    <section data-view="root" class="hidden">
+      <div class="page-head"><div class="grow"><h1 id="rtTitle">Root features</h1><div class="sub" id="rtSub">Extra features for phones rooted with Magisk, KernelSU or APatch. Everything is off until you turn it on, and Homedroid never roots a phone itself.</div></div></div>
+      <div class="stack"><div id="rtHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
+        <div id="rtFeatures" class="stack"></div></div>
     </section>
 
     <section data-view="ir" class="hidden">
@@ -10349,6 +10356,220 @@ Object.assign(ACT, {
   },
 });
 registerPage('battery', renderBattery, 5000);
+
+// ---- Root helpers ----------------------------------------------------------------------
+// Opt-in features for rooted phones (Root.kt, RootCore.kt). tests/root-dashboard.test.cjs runs this section on its own.
+// The page follows the browser language (rootCopy); each feature adds its own settings UI in its "Root feature" block below.
+const rootCopy = {
+  en: {
+    nav: 'Root', title: 'Root features',
+    sub: 'Extra features for phones rooted with Magisk, KernelSU or APatch. Everything is off until you turn it on, and Homedroid never roots a phone itself.',
+    switchLabel: 'Root features', stUnavailable: 'No root found', stOff: 'Off', stPending: 'Waiting for root access', stGranted: 'Root access granted', stDenied: 'Root access refused',
+    hUnavailable: 'No su was found. If the phone is rooted with KernelSU or APatch, turn this on anyway: they need no su file.',
+    hOff: 'Turn on to ask your root manager for access. Each feature below stays off until you turn it on.',
+    hPending: 'Answer the root manager’s prompt on the phone.',
+    hGranted: 'Each feature changes only what it describes, and is undone when you turn it off.',
+    hDenied: 'Your root manager refused or did not answer. Allow Homedroid there, then turn this off and on again.',
+    warn: 'Root features act with full control of the phone. Turn on only the ones you need.',
+    featuresTitle: 'Features', needRoot: 'Turn on root features first', lastOk: 'Applied at {time}', lastFail: 'Failed at {time}: {result}',
+    toastOn: 'Asking for root access…', toastOff: 'Root features are off and undone', toastFeatureOn: 'Turned on', toastFeatureOff: 'Turned off and undone', toastSaved: 'Saved',
+    errNoRoot: 'Turn on root features and grant root access first', errPeer: 'Root features can only be changed on this phone itself',
+    errTimeout: 'The command did not finish in time', errUnsupported: 'This phone doesn’t support it: {detail}', errFailed: 'It failed: {detail}',
+    askOffTitle: 'Turn off root features?', askOffText: 'Every root feature is undone and Homedroid stops using root.', askOffConfirm: 'Turn off', cancel: 'Cancel', save: 'Save',
+    f: {
+      'keep-alive': {t: 'Keep modules alive', d: 'Stops Android’s phantom process limit and battery optimization from killing module processes.'},
+      ports: {t: 'Standard ports', d: 'Answers on ports 80, 443 and 53 by redirecting them to Homedroid’s web server and DNS, which keep running without root.'},
+      'repeater-routing': {t: 'Repeater without a proxy', d: 'Routes Wi-Fi repeater clients through the phone, so they don’t have to set a proxy.'},
+      disks: {t: 'USB disks', d: 'Mounts USB drives formatted as ext4, exFAT, NTFS or F2FS so modules can keep their media there.'},
+      cpu: {t: 'CPU power profile', d: 'Chooses how the processor trades speed for heat and power use.'},
+      reboot: {t: 'Scheduled reboot', d: 'Restarts the phone at a set time so a long-running server starts fresh.'},
+      chroot: {t: 'Run modules with chroot (experimental)', d: 'Runs modules in a real chroot instead of proot: faster, but modules then run as root on the phone. Modules that need System V IPC stay on proot.'},
+    },
+  },
+  'pt-BR': {
+    nav: 'Root', title: 'Recursos root',
+    sub: 'Recursos extras para celulares com root via Magisk, KernelSU ou APatch. Tudo fica desligado até você ligar, e o Homedroid nunca faz root no celular sozinho.',
+    switchLabel: 'Recursos root', stUnavailable: 'Root não encontrado', stOff: 'Desligado', stPending: 'Aguardando acesso root', stGranted: 'Acesso root concedido', stDenied: 'Acesso root negado',
+    hUnavailable: 'Nenhum su foi encontrado. Se o celular tem root via KernelSU ou APatch, ligue mesmo assim: eles não precisam do arquivo su.',
+    hOff: 'Ligue para pedir acesso ao seu gerenciador de root. Cada recurso abaixo fica desligado até você ligá-lo.',
+    hPending: 'Responda ao pedido do gerenciador de root no celular.',
+    hGranted: 'Cada recurso muda só o que descreve e é desfeito quando você o desliga.',
+    hDenied: 'O gerenciador de root recusou ou não respondeu. Permita o Homedroid nele e depois desligue e ligue de novo.',
+    warn: 'Recursos root agem com controle total do celular. Ligue só os que você precisa.',
+    featuresTitle: 'Recursos', needRoot: 'Ligue os recursos root primeiro', lastOk: 'Aplicado às {time}', lastFail: 'Falhou às {time}: {result}',
+    toastOn: 'Pedindo acesso root…', toastOff: 'Recursos root desligados e desfeitos', toastFeatureOn: 'Ligado', toastFeatureOff: 'Desligado e desfeito', toastSaved: 'Salvo',
+    errNoRoot: 'Ligue os recursos root e conceda acesso root primeiro', errPeer: 'Recursos root só podem ser alterados no próprio celular',
+    errTimeout: 'O comando não terminou a tempo', errUnsupported: 'Este celular não suporta isso: {detail}', errFailed: 'Falhou: {detail}',
+    askOffTitle: 'Desligar os recursos root?', askOffText: 'Todos os recursos root são desfeitos e o Homedroid para de usar root.', askOffConfirm: 'Desligar', cancel: 'Cancelar', save: 'Salvar',
+    f: {
+      'keep-alive': {t: 'Manter módulos vivos', d: 'Impede que o limite de processos fantasmas e a otimização de bateria do Android encerrem os processos dos módulos.'},
+      ports: {t: 'Portas padrão', d: 'Atende nas portas 80, 443 e 53 redirecionando-as para o servidor web e o DNS do Homedroid, que continuam rodando sem root.'},
+      'repeater-routing': {t: 'Repetidor sem proxy', d: 'Roteia os clientes do repetidor Wi-Fi pelo celular, sem que precisem configurar um proxy.'},
+      disks: {t: 'Discos USB', d: 'Monta pendrives e HDs USB formatados em ext4, exFAT, NTFS ou F2FS para os módulos guardarem mídia neles.'},
+      cpu: {t: 'Perfil de energia da CPU', d: 'Escolhe como o processador equilibra velocidade, calor e consumo.'},
+      reboot: {t: 'Reinício agendado', d: 'Reinicia o celular num horário definido para um servidor que roda há muito tempo recomeçar limpo.'},
+      chroot: {t: 'Rodar módulos com chroot (experimental)', d: 'Roda os módulos num chroot real em vez do proot: mais rápido, mas os módulos passam a rodar como root no celular. Módulos que precisam de System V IPC continuam no proot.'},
+    },
+  },
+  ar: {
+    nav: 'الروت', title: 'ميزات الروت',
+    sub: 'ميزات إضافية للهواتف المروّتة عبر Magisk أو KernelSU أو APatch. كل شيء متوقف حتى تشغّله، ولا يقوم Homedroid بعمل روت للهاتف بنفسه أبدًا.',
+    switchLabel: 'ميزات الروت', stUnavailable: 'لم يُعثر على روت', stOff: 'متوقف', stPending: 'بانتظار صلاحية الروت', stGranted: 'مُنحت صلاحية الروت', stDenied: 'رُفضت صلاحية الروت',
+    hUnavailable: 'لم يُعثر على su. إذا كان الهاتف مروّتًا عبر KernelSU أو APatch فشغّل هذا على أي حال: فهما لا يحتاجان إلى ملف su.',
+    hOff: 'شغّله لطلب الصلاحية من مدير الروت. تبقى كل ميزة أدناه متوقفة حتى تشغّلها.',
+    hPending: 'أجب عن طلب مدير الروت على الهاتف.',
+    hGranted: 'كل ميزة تغيّر ما تصفه فقط، وتُلغى عند إيقافها.',
+    hDenied: 'رفض مدير الروت أو لم يجب. اسمح لـ Homedroid فيه، ثم أوقف هذا وشغّله مجددًا.',
+    warn: 'تعمل ميزات الروت بتحكم كامل في الهاتف. شغّل ما تحتاجه منها فقط.',
+    featuresTitle: 'الميزات', needRoot: 'شغّل ميزات الروت أولًا', lastOk: 'طُبّقت في {time}', lastFail: 'فشلت في {time}: {result}',
+    toastOn: 'جارٍ طلب صلاحية الروت…', toastOff: 'أوقفت ميزات الروت وأُلغيت', toastFeatureOn: 'شُغّلت', toastFeatureOff: 'أوقفت وأُلغيت', toastSaved: 'حُفظ',
+    errNoRoot: 'شغّل ميزات الروت وامنح صلاحية الروت أولًا', errPeer: 'لا يمكن تغيير ميزات الروت إلا على هذا الهاتف نفسه',
+    errTimeout: 'لم ينتهِ الأمر في الوقت المحدد', errUnsupported: 'هذا الهاتف لا يدعمها: {detail}', errFailed: 'فشلت: {detail}',
+    askOffTitle: 'إيقاف ميزات الروت؟', askOffText: 'تُلغى كل ميزات الروت ويتوقف Homedroid عن استخدام الروت.', askOffConfirm: 'إيقاف', cancel: 'إلغاء', save: 'حفظ',
+    f: {
+      'keep-alive': {t: 'إبقاء الوحدات تعمل', d: 'يمنع حدّ العمليات الشبحية في Android وتحسين البطارية من إنهاء عمليات الوحدات.'},
+      ports: {t: 'المنافذ القياسية', d: 'يستجيب على المنافذ 80 و443 و53 بتحويلها إلى خادم الويب وDNS في Homedroid، اللذين يواصلان العمل دون روت.'},
+      'repeater-routing': {t: 'مكرّر دون وكيل', d: 'يوجّه أجهزة مكرّر Wi-Fi عبر الهاتف، فلا تحتاج إلى ضبط وكيل.'},
+      disks: {t: 'أقراص USB', d: 'يركّب أقراص USB المهيأة بنظام ext4 أو exFAT أو NTFS أو F2FS لتحفظ الوحدات وسائطها عليها.'},
+      cpu: {t: 'ملف طاقة المعالج', d: 'يختار كيف يوازن المعالج بين السرعة والحرارة واستهلاك الطاقة.'},
+      reboot: {t: 'إعادة تشغيل مجدولة', d: 'يعيد تشغيل الهاتف في وقت محدد ليبدأ الخادم الذي يعمل طويلًا من جديد.'},
+      chroot: {t: 'تشغيل الوحدات عبر chroot (تجريبي)', d: 'يشغّل الوحدات في chroot حقيقي بدل proot: أسرع، لكن الوحدات تعمل حينها بصلاحية الروت على الهاتف. تبقى الوحدات التي تحتاج System V IPC على proot.'},
+    },
+  },
+  ru: {
+    nav: 'Root', title: 'Функции root',
+    sub: 'Дополнительные функции для телефонов с root через Magisk, KernelSU или APatch. Всё выключено, пока вы не включите, и Homedroid никогда сам не получает root на телефоне.',
+    switchLabel: 'Функции root', stUnavailable: 'Root не найден', stOff: 'Выключено', stPending: 'Ожидание доступа root', stGranted: 'Доступ root предоставлен', stDenied: 'В доступе root отказано',
+    hUnavailable: 'su не найден. Если root получен через KernelSU или APatch, всё равно включите: им файл su не нужен.',
+    hOff: 'Включите, чтобы запросить доступ у менеджера root. Каждая функция ниже остаётся выключенной, пока вы её не включите.',
+    hPending: 'Ответьте на запрос менеджера root на телефоне.',
+    hGranted: 'Каждая функция меняет только то, что описано, и отменяется при выключении.',
+    hDenied: 'Менеджер root отказал или не ответил. Разрешите там Homedroid, затем выключите и снова включите.',
+    warn: 'Функции root получают полный контроль над телефоном. Включайте только нужные.',
+    featuresTitle: 'Функции', needRoot: 'Сначала включите функции root', lastOk: 'Применено в {time}', lastFail: 'Ошибка в {time}: {result}',
+    toastOn: 'Запрос доступа root…', toastOff: 'Функции root выключены и отменены', toastFeatureOn: 'Включено', toastFeatureOff: 'Выключено и отменено', toastSaved: 'Сохранено',
+    errNoRoot: 'Сначала включите функции root и предоставьте доступ root', errPeer: 'Функции root можно менять только на самом этом телефоне',
+    errTimeout: 'Команда не завершилась вовремя', errUnsupported: 'Этот телефон не поддерживает это: {detail}', errFailed: 'Не удалось: {detail}',
+    askOffTitle: 'Выключить функции root?', askOffText: 'Все функции root будут отменены, и Homedroid перестанет использовать root.', askOffConfirm: 'Выключить', cancel: 'Отмена', save: 'Сохранить',
+    f: {
+      'keep-alive': {t: 'Не давать модулям завершаться', d: 'Не позволяет ограничению фантомных процессов и оптимизации батареи Android завершать процессы модулей.'},
+      ports: {t: 'Стандартные порты', d: 'Отвечает на портах 80, 443 и 53, перенаправляя их на веб-сервер и DNS Homedroid, которые продолжают работать без root.'},
+      'repeater-routing': {t: 'Повторитель без прокси', d: 'Маршрутизирует клиентов Wi-Fi-повторителя через телефон, чтобы им не нужно было настраивать прокси.'},
+      disks: {t: 'USB-диски', d: 'Монтирует USB-накопители с ext4, exFAT, NTFS или F2FS, чтобы модули хранили на них медиафайлы.'},
+      cpu: {t: 'Профиль питания процессора', d: 'Определяет, как процессор балансирует скорость, нагрев и энергопотребление.'},
+      reboot: {t: 'Перезагрузка по расписанию', d: 'Перезагружает телефон в заданное время, чтобы долго работающий сервер начинал заново.'},
+      chroot: {t: 'Запуск модулей через chroot (экспериментально)', d: 'Запускает модули в настоящем chroot вместо proot: быстрее, но модули тогда работают от root на телефоне. Модули, которым нужен System V IPC, остаются на proot.'},
+    },
+  },
+};
+/** How each state of GET /api/root is shown: a badge class, its label key and its hint key. */
+const ROOT_STATES = {
+  unavailable: {badge: '', label: 'stUnavailable', hint: 'hUnavailable'}, off: {badge: '', label: 'stOff', hint: 'hOff'},
+  pending: {badge: 'starting', label: 'stPending', hint: 'hPending'}, granted: {badge: 'running', label: 'stGranted', hint: 'hGranted'},
+  denied: {badge: 'failed', label: 'stDenied', hint: 'hDenied'},
+};
+const rtFill = (text, values) => String(text).replace(/\{(\w+)\}/g, (m, k) => values[k] ?? m);
+/** A failed API call (RootCore.Outcome codes) in the page's language; an unknown code keeps the phone's own text. */
+function rtError(e, copy) {
+  const detail = e.data?.error || e.message || '';
+  switch (e.code) {
+    case 'no_root': return copy.errNoRoot;
+    case 'peer': return copy.errPeer;
+    case 'timeout': return copy.errTimeout;
+    case 'unsupported': return rtFill(copy.errUnsupported, {detail});
+    case 'failed': return rtFill(copy.errFailed, {detail});
+    default: return e.message;
+  }
+}
+/** The last apply or revert of a feature, in one line; empty when there was none. */
+function rtLast(last, copy, time) {
+  if (!last) return '';
+  if (last.ok) return rtFill(copy.lastOk, {time: time(last.time)});
+  return rtFill(copy.lastFail, {time: time(last.time), result: rtError({code: last.code, message: last.detail, data: {error: last.detail}}, copy)});
+}
+// ---- End root helpers ------------------------------------------------------------------
+
+// ---- Root ------------------------------------------------------------------------------
+// The master switch, then one card per feature. A feature's own settings come from ROOT_UI[id] (see the blocks below):
+// {copy: {en, 'pt-BR', ar, ru}, body(feature, copy, state) -> HTML}. Its buttons register their own ACT handlers.
+const ROOT_UI = {};
+const rt = {s: null};
+const rtLocale = moduleConnectionLocale(), rtCopy = rootCopy[rtLocale];
+function rtChrome() {
+  const view = $('section[data-view="root"]'), nav = $('a[data-tab="root"]');
+  view.lang = nav.lang = rtLocale; view.dir = rtLocale === 'ar' ? 'rtl' : 'ltr';
+  nav.title = rtCopy.nav; $('.nav-label', nav).textContent = rtCopy.nav;
+  $('#rtTitle').textContent = rtCopy.title; $('#rtSub').textContent = rtCopy.sub;
+}
+rtChrome();
+const rtTime = sec => new Intl.DateTimeFormat(rtLocale, {hour: '2-digit', minute: '2-digit', numberingSystem: 'latn'}).format(new Date(sec * 1000));
+async function renderRoot() { rt.s = await api('root'); drawRoot(); }
+function drawRoot() {
+  const s = rt.s, c = rtCopy, st = ROOT_STATES[s.state] || ROOT_STATES.off, ready = s.state === 'granted';
+  setHTML($('#rtHead'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="avatar" style="background:var(--accent-soft);color:var(--accent)">${icon('shield')}</div>
+    <div class="grow" style="flex:1 1 180px"><div class="title" style="font-size:var(--text-lg);font-weight:650">${esc(c.title)}</div>
+      <div class="hint">${esc(c[st.hint])}</div></div>
+    <span class="badge ${st.badge}">${esc(c[st.label])}</span>${switchBtn('rtToggle', s.enabled, c.switchLabel)}</div>
+    ${s.state === 'denied' && s.detail ? notice('bad', `<bdi class="mono" dir="ltr" translate="no">${esc(s.detail)}</bdi>`) : ''}
+    ${notice('warn', esc(c.warn))}</div>`);
+  const cards = Object.entries(s.features || {}).map(([id, f]) => {
+    const t = c.f[id] || {t: id, d: ''}, ui = ROOT_UI[id], fc = ui?.copy?.[rtLocale] || ui?.copy?.en || {};
+    const last = rtLast(f.last, c, rtTime);
+    return `<div class="card pad stack" data-root-feature="${esc(id)}"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="grow" style="flex:1 1 180px"><h3 style="margin:0 0 2px">${esc(t.t)}</h3>
+        <div class="hint">${esc(t.d)}</div></div>
+      ${switchBtn('rtFeature', f.enabled, t.t, `data-id="${esc(id)}" ${ready || f.enabled ? '' : 'disabled'}`)}</div>
+      ${last ? notice(f.last.ok ? 'info' : 'bad', esc(last)) : ''}
+      ${ui?.body ? ui.body(f, fc, s) : ''}</div>`;
+  });
+  setHTML($('#rtFeatures'), `<h2 style="margin:8px 0 0">${esc(c.featuresTitle)}</h2>${ready ? '' : `<div class="hint">${esc(c.needRoot)}</div>`}${cards.join('')}`);
+}
+/** POST /api/root/<id> (or /api/root/<id>/<action>) and redraw; resolves to true when it worked. Used by the feature blocks too. */
+async function rtPost(path, body, done) {
+  try { rt.s = await api(path, {method: 'POST', body}); if (done) toast(done); drawRoot(); return true; }
+  catch (e) { toast(rtError(e, rtCopy), true); if (e.data?.features) { rt.s = e.data; drawRoot(); } return false; }
+}
+Object.assign(ACT, {
+  async rtToggle(b) {
+    const on = !isOn(b), c = rtCopy;
+    if (!on && !(await ask({title: c.askOffTitle, text: c.askOffText, confirm: c.askOffConfirm, cancel: c.cancel, locale: rtLocale, danger: true}))) return;
+    setSwitch(b, on); await rtPost('root', {enabled: on}, on ? c.toastOn : c.toastOff);
+  },
+  async rtFeature(b) {
+    const on = !isOn(b), id = b.dataset.id; setSwitch(b, on);
+    await rtPost(`root/${id}`, {enabled: on}, on ? rtCopy.toastFeatureOn : rtCopy.toastFeatureOff);
+  },
+});
+
+// ---- Root feature: keep-alive ----
+// (settings UI for "keep-alive", if any: ROOT_UI['keep-alive'] = {...})
+// ---- End root feature: keep-alive ----
+
+// ---- Root feature: ports ----
+// (settings UI for "ports", if any)
+// ---- End root feature: ports ----
+
+// ---- Root feature: repeater-routing ----
+// (settings UI for "repeater-routing", if any)
+// ---- End root feature: repeater-routing ----
+
+// ---- Root feature: disks ----
+// (settings UI for "disks", if any)
+// ---- End root feature: disks ----
+
+// ---- Root feature: cpu ----
+// (settings UI for "cpu", if any)
+// ---- End root feature: cpu ----
+
+// ---- Root feature: reboot ----
+// (settings UI for "reboot", if any)
+// ---- End root feature: reboot ----
+
+// ---- Root feature: chroot ----
+// (settings UI for "chroot", if any)
+// ---- End root feature: chroot ----
+
+registerPage('root', renderRoot, 3000);
+// ---- End root --------------------------------------------------------------------------
 
 // ---- IR blaster helpers ----------------------------------------------------------------
 // Pure logic for the IR blaster page (no DOM); the limits mirror IrCore.kt. tests/ir-dashboard.test.cjs runs this section on its own.

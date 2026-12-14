@@ -193,6 +193,40 @@
     <string name="settings_start_on_boot_body">Trazer o servidor de volta quando este celular reiniciar</string>
     <string name="settings_memory_logs">Manter logs só na memória</string>
     <string name="settings_memory_logs_body">Poupa o armazenamento do celular. Logs de serviços, instalações, SSH e acessos web se perdem quando o servidor reinicia</string>
+    <string name="settings_root">Root</string>
+    <string name="settings_root_body">Para celulares com root via Magisk, KernelSU ou APatch. Desligado por padrão; o Homedroid nunca faz root no celular sozinho</string>
+    <string name="settings_root_switch">Recursos root</string>
+    <string name="settings_root_manage">Gerenciar recursos root</string>
+    <string name="settings_root_manage_body">Manter módulos vivos, portas padrão, discos USB e mais</string>
+    <string name="settings_root_unavailable">Root não encontrado. Ligue mesmo assim se você usa KernelSU ou APatch</string>
+    <string name="settings_root_off">Desligado. Ao ligar, o gerenciador de root pede permissão</string>
+    <string name="settings_root_pending">Aguardando acesso root: responda ao pedido no celular</string>
+    <string name="settings_root_granted">Acesso root concedido</string>
+    <string name="settings_root_denied">Acesso root negado. Permita o Homedroid no gerenciador de root e tente de novo</string>
+    <!-- root feature: keep-alive -->
+
+    <!-- end root feature: keep-alive -->
+    <!-- root feature: ports -->
+
+    <!-- end root feature: ports -->
+    <!-- root feature: repeater-routing -->
+
+    <!-- end root feature: repeater-routing -->
+    <!-- root feature: disks -->
+
+    <!-- end root feature: disks -->
+    <!-- root feature: cpu -->
+
+    <!-- end root feature: cpu -->
+    <!-- root feature: reboot -->
+
+    <!-- end root feature: reboot -->
+    <!-- root feature: chroot -->
+
+    <!-- end root feature: chroot -->
+    <!-- root feature: charge-limit -->
+
+    <!-- end root feature: charge-limit -->
     <string name="settings_services">Serviços e conexões</string>
     <string name="settings_services_body">As mudanças reiniciam os serviços em execução.</string>
     <string name="settings_ssh_port">Porta SSH</string>

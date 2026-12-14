@@ -758,6 +758,37 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       else if (s[1] === 'logout') p.tailscale.loggedOut = true;
       else return unknown(req, res); return send(res, ok);
     }
+    if (s[0] === 'root') {
+      // Same codes as Root.kt. The mock's root manager grants at once.
+      const r = p.root, bad = (status, slug, error) => { throw Object.assign(new Error(error), {code: status, slug}); };
+      const now = () => Math.floor(Date.now() / 1000);
+      if (method === 'GET' && s.length === 1) return send(res, F.rootJson(p));
+      if (method !== 'POST') return unknown(req, res);
+      if (s.length === 1) {
+        if (!('enabled' in b)) bad(400, 'invalid', 'Send "enabled"');
+        r.enabled = !!b.enabled; r.granted = r.enabled ? true : null;
+        if (!r.enabled) for (const f of Object.values(r.features)) if (f.enabled) f.last = {ok: true, code: 'ok', detail: '', time: now()};
+        return send(res, F.rootJson(p));
+      }
+      const f = r.features[s[1]], hooks = F.ROOT_MOCK[s[1]] || {};
+      if (!f) bad(404, 'no_feature', 'No such root feature');
+      if (s.length === 2) {
+        if (b.settings) f.settings = hooks.settings ? hooks.settings(b.settings, f.settings) : f.settings;
+        const on = 'enabled' in b ? !!b.enabled : f.enabled;
+        if (on && !(r.enabled && r.granted)) bad(409, 'no_root', 'Turn on root features and grant root access first');
+        const was = f.enabled; f.enabled = on;
+        if (on || was) f.last = {ok: true, code: 'ok', detail: '', time: now()};
+        return send(res, F.rootJson(p));
+      }
+      if (s.length === 3) {
+        if (!(r.enabled && r.granted)) bad(409, 'no_root', 'Turn on root features and grant root access first');
+        const o = hooks.action ? hooks.action(p, f, s[2], b) : null;
+        if (!o) bad(404, 'not_found', 'No such action');
+        f.last = {ok: o.ok, code: o.code, detail: o.detail || '', time: now()};
+        return send(res, F.rootJson(p), o.ok ? 200 : 502);
+      }
+      return unknown(req, res);
+    }
     if (s[0] === 'battery-guard') {
       // Errors carry the same codes as BatteryGuard.kt, so the page can show them in its own language.
       const g = p.batteryGuard, urlOk = u => u.length <= 2000 && /^https?:\/\/[^\s\/?#]+\S*$/i.test(u);

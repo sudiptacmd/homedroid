@@ -202,6 +202,40 @@
     <string name="settings_start_on_boot_body">Vuelve a iniciar el servidor cuando este teléfono se reinicie</string>
     <string name="settings_memory_logs">Guardar registros solo en memoria</string>
     <string name="settings_memory_logs_body">Reduce el desgaste del almacenamiento. Los registros de servicios, instalaciones, SSH y accesos web se pierden al reiniciar el servidor</string>
+    <string name="settings_root">Root</string>
+    <string name="settings_root_body">Para teléfonos con root mediante Magisk, KernelSU o APatch. Desactivado de forma predeterminada; Homedroid nunca rootea el teléfono por sí mismo</string>
+    <string name="settings_root_switch">Funciones root</string>
+    <string name="settings_root_manage">Administrar funciones root</string>
+    <string name="settings_root_manage_body">Mantener módulos activos, puertos estándar, discos USB y más</string>
+    <string name="settings_root_unavailable">No se encontró root. Actívalo de todos modos si usas KernelSU o APatch</string>
+    <string name="settings_root_off">Desactivado. Al activarlo, tu gestor de root pide permiso</string>
+    <string name="settings_root_pending">Esperando acceso root: responde a la solicitud en el teléfono</string>
+    <string name="settings_root_granted">Acceso root concedido</string>
+    <string name="settings_root_denied">Acceso root denegado. Permite Homedroid en tu gestor de root y vuelve a intentarlo</string>
+    <!-- root feature: keep-alive -->
+
+    <!-- end root feature: keep-alive -->
+    <!-- root feature: ports -->
+
+    <!-- end root feature: ports -->
+    <!-- root feature: repeater-routing -->
+
+    <!-- end root feature: repeater-routing -->
+    <!-- root feature: disks -->
+
+    <!-- end root feature: disks -->
+    <!-- root feature: cpu -->
+
+    <!-- end root feature: cpu -->
+    <!-- root feature: reboot -->
+
+    <!-- end root feature: reboot -->
+    <!-- root feature: chroot -->
+
+    <!-- end root feature: chroot -->
+    <!-- root feature: charge-limit -->
+
+    <!-- end root feature: charge-limit -->
     <string name="settings_services">Servicios y conexiones</string>
     <string name="settings_services_body">Los cambios reinician los servicios que estén en ejecución.</string>
     <string name="settings_ssh_port">Puerto SSH</string>

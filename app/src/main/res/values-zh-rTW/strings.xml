@@ -200,6 +200,40 @@
     <string name="settings_start_on_boot_body">手機重新啟動後自動啟動伺服器</string>
     <string name="settings_memory_logs">僅在記憶體中保留記錄檔</string>
     <string name="settings_memory_logs_body">減少手機儲存空間的寫入。服務、安裝、SSH 與網頁存取記錄檔會在伺服器重新啟動後遺失</string>
+    <string name="settings_root">Root</string>
+    <string name="settings_root_body">適用於以 Magisk、KernelSU 或 APatch 取得 Root 的手機。預設關閉；Homedroid 絕不會自行 Root 手機</string>
+    <string name="settings_root_switch">Root 功能</string>
+    <string name="settings_root_manage">管理 Root 功能</string>
+    <string name="settings_root_manage_body">讓模組保持執行、標準連接埠、USB 磁碟等</string>
+    <string name="settings_root_unavailable">找不到 Root。若使用 KernelSU 或 APatch，仍可開啟</string>
+    <string name="settings_root_off">已關閉。開啟時會向 Root 管理工具要求權限</string>
+    <string name="settings_root_pending">正在等待 Root 權限：請在手機上回應提示</string>
+    <string name="settings_root_granted">已取得 Root 權限</string>
+    <string name="settings_root_denied">Root 權限遭拒。請在 Root 管理工具中允許 Homedroid 後再試一次</string>
+    <!-- root feature: keep-alive -->
+
+    <!-- end root feature: keep-alive -->
+    <!-- root feature: ports -->
+
+    <!-- end root feature: ports -->
+    <!-- root feature: repeater-routing -->
+
+    <!-- end root feature: repeater-routing -->
+    <!-- root feature: disks -->
+
+    <!-- end root feature: disks -->
+    <!-- root feature: cpu -->
+
+    <!-- end root feature: cpu -->
+    <!-- root feature: reboot -->
+
+    <!-- end root feature: reboot -->
+    <!-- root feature: chroot -->
+
+    <!-- end root feature: chroot -->
+    <!-- root feature: charge-limit -->
+
+    <!-- end root feature: charge-limit -->
     <string name="settings_services">服務與連線</string>
     <string name="settings_services_body">變更會重新啟動正在執行的服務。</string>
     <string name="settings_ssh_port">SSH 連接埠</string>

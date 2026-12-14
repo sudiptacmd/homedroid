@@ -206,6 +206,40 @@
     <string name="settings_start_on_boot_body">Поднимать сервер после перезагрузки телефона</string>
     <string name="settings_memory_logs">Хранить журналы только в памяти</string>
     <string name="settings_memory_logs_body">Бережёт память телефона. Журналы служб, установки, SSH и веб-доступа пропадают при перезапуске сервера</string>
+    <string name="settings_root">Root</string>
+    <string name="settings_root_body">Для телефонов с root через Magisk, KernelSU или APatch. По умолчанию выключено; Homedroid никогда сам не получает root на телефоне</string>
+    <string name="settings_root_switch">Функции root</string>
+    <string name="settings_root_manage">Управление функциями root</string>
+    <string name="settings_root_manage_body">Модули без завершения, стандартные порты, USB-диски и другое</string>
+    <string name="settings_root_unavailable">Root не найден. Всё равно включите, если используете KernelSU или APatch</string>
+    <string name="settings_root_off">Выключено. При включении менеджер root запросит разрешение</string>
+    <string name="settings_root_pending">Ожидание доступа root: ответьте на запрос на телефоне</string>
+    <string name="settings_root_granted">Доступ root предоставлен</string>
+    <string name="settings_root_denied">В доступе root отказано. Разрешите Homedroid в менеджере root и попробуйте снова</string>
+    <!-- root feature: keep-alive -->
+
+    <!-- end root feature: keep-alive -->
+    <!-- root feature: ports -->
+
+    <!-- end root feature: ports -->
+    <!-- root feature: repeater-routing -->
+
+    <!-- end root feature: repeater-routing -->
+    <!-- root feature: disks -->
+
+    <!-- end root feature: disks -->
+    <!-- root feature: cpu -->
+
+    <!-- end root feature: cpu -->
+    <!-- root feature: reboot -->
+
+    <!-- end root feature: reboot -->
+    <!-- root feature: chroot -->
+
+    <!-- end root feature: chroot -->
+    <!-- root feature: charge-limit -->
+
+    <!-- end root feature: charge-limit -->
     <string name="settings_services">Службы и подключения</string>
     <string name="settings_services_body">Изменения перезапускают работающие службы.</string>
     <string name="settings_ssh_port">Порт SSH</string>

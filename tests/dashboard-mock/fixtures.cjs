@@ -127,6 +127,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     autostart: true, memoryOnlyLogs: false, sshPort: 8022, appsDns: '',
     cameraEnabled: true, wolEnabled: self, solverEnabled: false,
     ir: {available: self, enabled: false, ranges: [{min: 30000, max: 60000}], sent: []},
+    root: {enabled: false, granted: null, detail: '', features: Object.fromEntries(ROOT_FEATURE_IDS.map(id => [id, {enabled: false, settings: {}, last: null}]))},
     batteryGuard: {enabled: self, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
@@ -668,6 +669,47 @@ function nextRun(s) {
   return t.getTime();
 }
 
+// ---- Root features (Root.kt) ----
+/** Same ids and order as RootFeatures.all. */
+const ROOT_FEATURE_IDS = ['keep-alive', 'ports', 'repeater-routing', 'disks', 'cpu', 'reboot', 'chroot'];
+/**
+ * Per-feature mock behaviour, filled in by each feature's block below: {settings(posted, current) -> next (throw
+ * {code: 400, slug, message} to reject), status(p, feature) -> object, action(p, feature, name, body) -> outcome or null}.
+ */
+const ROOT_MOCK = {};
+// ---- Root mock: keep-alive ----
+// ---- End root mock: keep-alive ----
+
+// ---- Root mock: ports ----
+// ---- End root mock: ports ----
+
+// ---- Root mock: repeater-routing ----
+// ---- End root mock: repeater-routing ----
+
+// ---- Root mock: disks ----
+// ---- End root mock: disks ----
+
+// ---- Root mock: cpu ----
+// ---- End root mock: cpu ----
+
+// ---- Root mock: reboot ----
+// ---- End root mock: reboot ----
+
+// ---- Root mock: chroot ----
+// ---- End root mock: chroot ----
+
+/** GET /api/root, worked out as Root.json and RootCore.state do. The mock's root manager grants at once. */
+function rootJson(p) {
+  const r = p.root, state = !r.enabled ? 'off' : r.granted === null ? 'pending' : r.granted ? 'granted' : 'denied';
+  const features = {};
+  for (const id of ROOT_FEATURE_IDS) {
+    const f = r.features[id];
+    features[id] = {enabled: f.enabled, settings: f.settings, status: ROOT_MOCK[id]?.status?.(p, f) || {}, last: f.last};
+  }
+  return {state, enabled: r.enabled, suFound: true, detail: r.detail, features};
+}
+// ---- End root features ----
+
 /** GET /api/battery-guard, with the state worked out as BatteryGuardCore.state does. */
 function batteryGuardJson(p) {
   const g = p.batteryGuard, level = p.battery, charging = p.charging, configured = !!(g.onUrl && g.offUrl);
@@ -842,6 +884,6 @@ module.exports = {
   status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
-  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
+  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };

@@ -202,6 +202,40 @@
     <string name="settings_start_on_boot_body">Bring the server back when this phone restarts</string>
     <string name="settings_memory_logs">Keep logs in memory only</string>
     <string name="settings_memory_logs_body">Spares the phone\'s storage. Service, install, SSH and web access logs are lost when the server restarts</string>
+    <string name="settings_root">Root</string>
+    <string name="settings_root_body">For phones rooted with Magisk, KernelSU or APatch. Off by default; Homedroid never roots a phone itself</string>
+    <string name="settings_root_switch">Root features</string>
+    <string name="settings_root_manage">Manage root features</string>
+    <string name="settings_root_manage_body">Keep modules alive, standard ports, USB disks and more</string>
+    <string name="settings_root_unavailable">No root found. Turn on anyway if you use KernelSU or APatch</string>
+    <string name="settings_root_off">Off. Turning on asks your root manager for access</string>
+    <string name="settings_root_pending">Waiting for root access: answer the prompt on the phone</string>
+    <string name="settings_root_granted">Root access granted</string>
+    <string name="settings_root_denied">Root access refused. Allow Homedroid in your root manager, then try again</string>
+    <!-- root feature: keep-alive -->
+
+    <!-- end root feature: keep-alive -->
+    <!-- root feature: ports -->
+
+    <!-- end root feature: ports -->
+    <!-- root feature: repeater-routing -->
+
+    <!-- end root feature: repeater-routing -->
+    <!-- root feature: disks -->
+
+    <!-- end root feature: disks -->
+    <!-- root feature: cpu -->
+
+    <!-- end root feature: cpu -->
+    <!-- root feature: reboot -->
+
+    <!-- end root feature: reboot -->
+    <!-- root feature: chroot -->
+
+    <!-- end root feature: chroot -->
+    <!-- root feature: charge-limit -->
+
+    <!-- end root feature: charge-limit -->
     <string name="settings_services">Services &amp; connections</string>
     <string name="settings_services_body">Changes restart services that are running.</string>
     <string name="settings_ssh_port">SSH port</string>

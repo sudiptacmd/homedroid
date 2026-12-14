@@ -64,6 +64,19 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("battery_guard", false)
         set(v) = prefs.edit().putBoolean("battery_guard", v).apply()
 
+    /** The master switch for root features ([Root]). Off by default: `su` is never called until it's on. */
+    var rootEnabled: Boolean
+        get() = prefs.getBoolean("root_enabled", false)
+        set(v) = prefs.edit().putBoolean("root_enabled", v).apply()
+
+    /** Whether the root feature [id] is switched on. */
+    fun rootFeatureEnabled(id: String) = prefs.getBoolean("root_feature_$id", false)
+    fun setRootFeatureEnabled(id: String, on: Boolean) = prefs.edit().putBoolean("root_feature_$id", on).apply()
+
+    /** The saved settings of root feature [id] as JSON text; "{}" when none were saved. Never holds secrets. */
+    fun rootFeatureSettings(id: String): String = prefs.getString("root_settings_$id", null) ?: "{}"
+    fun setRootFeatureSettings(id: String, json: String) = prefs.edit().putString("root_settings_$id", json).apply()
+
     var batteryGuardLow: Int
         get() = prefs.getInt("battery_guard_low", BatteryGuardCore.DEFAULT_LOW)
         set(v) = prefs.edit().putInt("battery_guard_low", v).apply()

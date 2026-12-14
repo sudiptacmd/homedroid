@@ -211,6 +211,40 @@
     <string name="settings_start_on_boot_body">إعادة تشغيل الخادم عند إعادة تشغيل هذا الهاتف</string>
     <string name="settings_memory_logs">الاحتفاظ بالسجلات في الذاكرة فقط</string>
     <string name="settings_memory_logs_body">يقلّل الكتابة على تخزين الهاتف. تُفقد سجلات الخدمات والتثبيت وSSH والوصول إلى الويب عند إعادة تشغيل الخادم</string>
+    <string name="settings_root">الروت</string>
+    <string name="settings_root_body">للهواتف المروّتة عبر Magisk أو KernelSU أو APatch. متوقف افتراضيًا، ولا يقوم Homedroid بعمل روت للهاتف بنفسه أبدًا</string>
+    <string name="settings_root_switch">ميزات الروت</string>
+    <string name="settings_root_manage">إدارة ميزات الروت</string>
+    <string name="settings_root_manage_body">إبقاء الوحدات تعمل، والمنافذ القياسية، وأقراص USB والمزيد</string>
+    <string name="settings_root_unavailable">لم يُعثر على روت. شغّله على أي حال إذا كنت تستخدم KernelSU أو APatch</string>
+    <string name="settings_root_off">متوقف. التشغيل يطلب الصلاحية من مدير الروت</string>
+    <string name="settings_root_pending">بانتظار صلاحية الروت: أجب عن الطلب على الهاتف</string>
+    <string name="settings_root_granted">مُنحت صلاحية الروت</string>
+    <string name="settings_root_denied">رُفضت صلاحية الروت. اسمح لـ Homedroid في مدير الروت ثم حاول مجددًا</string>
+    <!-- root feature: keep-alive -->
+
+    <!-- end root feature: keep-alive -->
+    <!-- root feature: ports -->
+
+    <!-- end root feature: ports -->
+    <!-- root feature: repeater-routing -->
+
+    <!-- end root feature: repeater-routing -->
+    <!-- root feature: disks -->
+
+    <!-- end root feature: disks -->
+    <!-- root feature: cpu -->
+
+    <!-- end root feature: cpu -->
+    <!-- root feature: reboot -->
+
+    <!-- end root feature: reboot -->
+    <!-- root feature: chroot -->
+
+    <!-- end root feature: chroot -->
+    <!-- root feature: charge-limit -->
+
+    <!-- end root feature: charge-limit -->
     <string name="settings_services">الخدمات والاتصالات</string>
     <string name="settings_services_body">التغييرات تعيد تشغيل الخدمات العاملة.</string>
     <string name="settings_ssh_port">منفذ SSH</string>
