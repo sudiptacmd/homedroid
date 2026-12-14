@@ -10541,7 +10541,31 @@ Object.assign(ACT, {
 });
 
 // ---- Root feature: keep-alive ----
-// (settings UI for "keep-alive", if any: ROOT_UI['keep-alive'] = {...})
+// The commands that give an unrooted phone the same effect; they match what the phone runs with root (RootKeepAliveCore.adbCommands).
+const rtKaCommands = (pkg, phantom) => [
+  ...(phantom ? ['adb shell device_config set_sync_disabled_for_tests persistent',
+    'adb shell device_config put activity_manager max_phantom_processes 2147483647',
+    'adb shell settings put global settings_enable_monitor_phantom_procs false'] : []),
+  `adb shell dumpsys deviceidle whitelist +${pkg}`,
+  `adb shell cmd appops set ${pkg} RUN_ANY_IN_BACKGROUND allow`,
+  `adb shell am set-standby-bucket ${pkg} active`];
+ROOT_UI['keep-alive'] = {
+  copy: {
+    en: {title: 'Without root', hint: 'A phone that isn’t rooted gets the same effect by running these commands once from a computer with adb.', copy: 'Copy commands', copied: 'Commands copied'},
+    'pt-BR': {title: 'Sem root', hint: 'Um telefone sem root obtém o mesmo efeito executando estes comandos uma vez, de um computador com adb.', copy: 'Copiar comandos', copied: 'Comandos copiados'},
+    ar: {title: 'بدون root', hint: 'يمكن للهاتف غير المروّت الحصول على التأثير نفسه بتشغيل هذه الأوامر مرة واحدة من حاسوب عبر adb.', copy: 'نسخ الأوامر', copied: 'تم نسخ الأوامر'},
+    ru: {title: 'Без root', hint: 'Телефон без root получит тот же эффект, если один раз выполнить эти команды с компьютера через adb.', copy: 'Копировать команды', copied: 'Команды скопированы'},
+  },
+  body(f, c) {
+    const st = f.status || {}, text = rtKaCommands(st.package || 'dev.homedroid', st.phantom !== false).join('\n');
+    return `<div class="stack" style="gap:6px"><div class="title" style="font-weight:600">${esc(c.title)}</div><div class="hint">${esc(c.hint)}</div>
+      <pre class="mono" dir="ltr" translate="no" style="white-space:pre-wrap;overflow:auto;margin:0">${esc(text)}</pre>
+      <div><button type="button" class="btn sm" data-act="rtKaCopy" data-text="${esc(text)}" data-what="${esc(c.copied)}">${icon('copy')}${esc(c.copy)}</button></div></div>`;
+  },
+};
+Object.assign(ACT, {
+  rtKaCopy: b => copyText(b.dataset.text, b.dataset.what),
+});
 // ---- End root feature: keep-alive ----
 
 // ---- Root feature: ports ----
@@ -10557,11 +10581,86 @@ Object.assign(ACT, {
 // ---- End root feature: disks ----
 
 // ---- Root feature: cpu ----
-// (settings UI for "cpu", if any)
+ROOT_UI.cpu = {
+  copy: {
+    en: {label: 'Governor', def: 'Leave the phone’s own', scan: 'Scan', save: 'Save', scanned: 'Scan finished', noScan: 'Scan the phone to see which governors it offers.',
+      only: 'This phone offers only “{name}”, so there is nothing to choose.', inUse: 'In use now', none: 'No CPU frequency policies were found.'},
+    'pt-BR': {label: 'Governador', def: 'Manter o do telefone', scan: 'Verificar', save: 'Salvar', scanned: 'Verificação concluída', noScan: 'Verifique o telefone para ver quais governadores ele oferece.',
+      only: 'Este telefone oferece apenas “{name}”, então não há o que escolher.', inUse: 'Em uso agora', none: 'Nenhuma política de frequência da CPU foi encontrada.'},
+    ar: {label: 'المنظِّم (governor)', def: 'ترك منظِّم الهاتف كما هو', scan: 'فحص', save: 'حفظ', scanned: 'اكتمل الفحص', noScan: 'افحص الهاتف لمعرفة المنظِّمات التي يوفرها.',
+      only: 'يوفّر هذا الهاتف «{name}» فقط، لذا لا يوجد ما يمكن اختياره.', inUse: 'قيد الاستخدام الآن', none: 'لم يتم العثور على أي سياسة لتردد المعالج.'},
+    ru: {label: 'Регулятор (governor)', def: 'Оставить регулятор телефона', scan: 'Сканировать', save: 'Сохранить', scanned: 'Сканирование завершено', noScan: 'Просканируйте телефон, чтобы увидеть, какие регуляторы он предлагает.',
+      only: 'Этот телефон предлагает только «{name}», поэтому выбирать не из чего.', inUse: 'Сейчас используется', none: 'Политики частоты процессора не найдены.'},
+  },
+  body(f, c) {
+    const st = f.status || {}, list = st.governors || [], chosen = f.settings?.governor || '';
+    const names = chosen && !list.includes(chosen) ? [...list, chosen] : list;
+    const inUse = [...new Set((st.policies || []).map(p => p.current).filter(Boolean))];
+    const note = !st.scanned ? c.noScan : !(st.policies || []).length ? c.none : list.length === 1 ? rtFill(c.only, {name: list[0]}) : '';
+    return `<div class="stack" style="gap:8px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+        <label class="grow" style="flex:1 1 160px"><span class="hint">${esc(c.label)}</span>
+          <select data-rt-cpu aria-label="${esc(c.label)}" translate="no"><option value="">${esc(c.def)}</option>${names.map(g => `<option value="${esc(g)}"${g === chosen ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
+        <button type="button" class="btn primary sm" data-act="rtCpuSave">${esc(c.save)}</button>
+        <button type="button" class="btn sm" data-act="rtCpuScan">${esc(c.scan)}</button></div>
+      ${note ? `<div class="hint">${esc(note)}</div>` : ''}
+      ${inUse.length ? `<div class="hint">${esc(c.inUse)}: <bdi class="mono" dir="ltr" translate="no">${esc(inUse.join(', '))}</bdi></div>` : ''}</div>`;
+  },
+};
+Object.assign(ACT, {
+  async rtCpuSave(b) { await rtPost('root/cpu', {settings: {governor: b.closest('[data-root-feature]').querySelector('[data-rt-cpu]').value}}, rtCopy.toastSaved); },
+  async rtCpuScan() { await rtPost('root/cpu/scan', {}, ROOT_UI.cpu.copy[rtLocale].scanned); },
+});
 // ---- End root feature: cpu ----
 
 // ---- Root feature: reboot ----
-// (settings UI for "reboot", if any)
+ROOT_UI.reboot = {
+  copy: {
+    en: {next: 'Next reboot: {when}', off: 'No reboot is planned while this is off.', plan: 'Every selected day at {time}, only if the phone has been on for at least {hours} h.',
+      warn: 'Homedroid does not start by itself after a reboot, so your modules stay off until you open the app. Turn on “Start on boot” in the app’s settings first.',
+      change: 'Change schedule', title: 'Scheduled reboot', time: 'Time', days: 'Days', minUptime: 'Reboot only after the phone has been on for (hours)', errDays: 'Choose at least one day.'},
+    'pt-BR': {next: 'Próxima reinicialização: {when}', off: 'Nenhuma reinicialização está planejada enquanto isto estiver desativado.', plan: 'Nos dias escolhidos às {time}, somente se o telefone estiver ligado há pelo menos {hours} h.',
+      warn: 'O Homedroid não inicia sozinho depois de reiniciar, então seus módulos ficam desligados até você abrir o app. Ative antes “Iniciar ao ligar” nas configurações do app.',
+      change: 'Alterar agenda', title: 'Reinicialização agendada', time: 'Horário', days: 'Dias', minUptime: 'Reiniciar só depois de o telefone ficar ligado por (horas)', errDays: 'Escolha pelo menos um dia.'},
+    ar: {next: 'إعادة التشغيل التالية: {when}', off: 'لا توجد إعادة تشغيل مخطط لها ما دامت هذه الميزة متوقفة.', plan: 'في الأيام المحددة عند {time}، فقط إذا كان الهاتف يعمل منذ {hours} ساعة على الأقل.',
+      warn: 'لا يبدأ Homedroid من تلقاء نفسه بعد إعادة التشغيل، لذا ستبقى وحداتك متوقفة حتى تفتح التطبيق. فعّل أولًا «التشغيل عند إقلاع الهاتف» في إعدادات التطبيق.',
+      change: 'تغيير الجدول', title: 'إعادة التشغيل المجدولة', time: 'الوقت', days: 'الأيام', minUptime: 'أعد التشغيل فقط بعد أن يعمل الهاتف لمدة (ساعات)', errDays: 'اختر يومًا واحدًا على الأقل.'},
+    ru: {next: 'Следующая перезагрузка: {when}', off: 'Пока функция выключена, перезагрузка не запланирована.', plan: 'В выбранные дни в {time}, только если телефон работает не менее {hours} ч.',
+      warn: 'Homedroid не запускается сам после перезагрузки, поэтому модули останутся выключенными, пока вы не откроете приложение. Сначала включите «Запуск при включении» в настройках приложения.',
+      change: 'Изменить расписание', title: 'Перезагрузка по расписанию', time: 'Время', days: 'Дни', minUptime: 'Перезагружать, только если телефон работает не менее (часов)', errDays: 'Выберите хотя бы один день.'},
+  },
+  body(f, c) {
+    const st = f.status || {}, when = st.nextRun ? rtWhen(st.nextRun) : '';
+    return `<div class="stack" style="gap:8px">
+      ${f.enabled && when ? `<div class="title" style="font-weight:600">${esc(rtFill(c.next, {when: '\u0001'})).replace('\u0001', `<bdi translate="no">${esc(when)}</bdi>`)}</div>` : `<div class="hint">${esc(c.off)}</div>`}
+      <div class="hint">${esc(rtFill(c.plan, {time: st.time || '04:00', hours: st.minUptimeHours ?? 12}))} <bdi translate="no">${esc(rtDays(st.days || [0, 1, 2, 3, 4, 5, 6], 'short').join(', '))}</bdi></div>
+      ${f.enabled && st.autostart === false ? notice('warn', esc(c.warn)) : ''}
+      <div><button type="button" class="btn sm" data-act="rtRebootEdit">${esc(c.change)}</button></div></div>`;
+  },
+};
+/** The weekday names for [days] (0 = Sunday), in the page language. */
+function rtDays(days, style) {
+  const fmt = new Intl.DateTimeFormat(rtLocale, {weekday: style});
+  return [...days].sort((a, b) => a - b).map(d => fmt.format(new Date(2023, 0, 1 + d)));
+}
+const rtWhen = sec => new Intl.DateTimeFormat(rtLocale, {weekday: 'short', hour: '2-digit', minute: '2-digit', numberingSystem: 'latn'}).format(new Date(sec * 1000));
+Object.assign(ACT, {
+  rtRebootEdit() {
+    const f = rt.s.features.reboot, st = f.status || {}, c = ROOT_UI.reboot.copy[rtLocale] || ROOT_UI.reboot.copy.en;
+    const days = new Set(st.days || [0, 1, 2, 3, 4, 5, 6]), names = rtDays([0, 1, 2, 3, 4, 5, 6], 'long');
+    formDialog({title: c.title, confirm: rtCopy.save, cancel: rtCopy.cancel, locale: rtLocale,
+      body: `<div class="stack" style="gap:12px">
+        <label class="field"><span>${esc(c.time)}</span><input type="time" name="time" value="${esc(st.time || '04:00')}" required dir="ltr"></label>
+        <fieldset class="field" style="border:0;padding:0;margin:0"><legend>${esc(c.days)}</legend>
+          <div class="stack" style="gap:6px">${names.map((n, d) => `<label class="check"><input type="checkbox" name="days" value="${d}"${days.has(d) ? ' checked' : ''}> ${esc(n)}</label>`).join('')}</div></fieldset>
+        <label class="field"><span>${esc(c.minUptime)}</span><input type="number" name="minUptimeHours" min="1" max="720" step="1" value="${esc(st.minUptimeHours ?? 12)}" required dir="ltr"></label></div>`,
+      async submit(form, showError) {
+        const v = [...new FormData(form)], one = k => v.find(e => e[0] === k)?.[1];
+        const chosen = v.filter(e => e[0] === 'days').map(e => Number(e[1]));
+        if (!chosen.length) { showError(c.errDays); return false; }
+        return rtPost('root/reboot', {settings: {time: String(one('time')), days: chosen, minUptimeHours: Number(one('minUptimeHours'))}}, rtCopy.toastSaved);
+      }});
+  },
+});
 // ---- End root feature: reboot ----
 
 // ---- Root feature: chroot ----

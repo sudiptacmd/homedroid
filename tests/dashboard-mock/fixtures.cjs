@@ -678,6 +678,10 @@ const ROOT_FEATURE_IDS = ['keep-alive', 'ports', 'repeater-routing', 'disks', 'c
  */
 const ROOT_MOCK = {};
 // ---- Root mock: keep-alive ----
+ROOT_MOCK['keep-alive'] = {
+  settings: (posted, current) => current,
+  status: () => ({applied: true, time: Math.floor(Date.now() / 1000), package: 'dev.homedroid', sdk: 35, phantom: true}),
+};
 // ---- End root mock: keep-alive ----
 
 // ---- Root mock: ports ----
@@ -690,9 +694,44 @@ const ROOT_MOCK = {};
 // ---- End root mock: disks ----
 
 // ---- Root mock: cpu ----
+const CPU_GOVERNORS = ['schedutil', 'performance', 'powersave'];
+ROOT_MOCK.cpu = {
+  settings(posted, current) {
+    const g = 'governor' in posted ? String(posted.governor).trim() : String(current.governor || '');
+    if (g && !/^[a-z0-9_]{1,32}$/.test(g)) throw Object.assign(new Error('A governor name is lower case letters, digits and _'), {code: 400, slug: 'invalid_governor'});
+    return {governor: g};
+  },
+  status: (p, f) => f.scanned ? {governors: CPU_GOVERNORS, policies: ['policy0', 'policy4'].map(name => ({name, current: f.enabled && f.settings.governor || 'schedutil', available: CPU_GOVERNORS})),
+    scanned: f.scanned, applied: f.enabled ? f.settings.governor || '' : ''} : {governors: [], policies: [], scanned: 0, applied: ''},
+  /** Only "scan" exists; it caches the governors, as RootCpu does. */
+  action(p, f, name) { if (name !== 'scan') return null; f.scanned = Math.floor(now() / 1000); return {ok: true, code: 'ok'}; },
+};
 // ---- End root mock: cpu ----
 
 // ---- Root mock: reboot ----
+ROOT_MOCK.reboot = {
+  settings(posted, current) {
+    const bad = (slug, msg) => { throw Object.assign(new Error(msg), {code: 400, slug}); };
+    const next = {time: '04:00', days: [0, 1, 2, 3, 4, 5, 6], minUptimeHours: 12, ...current};
+    if ('time' in posted) { if (typeof posted.time !== 'string' || !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(posted.time.trim())) bad('invalid_time', 'The time is HH:MM, 00:00 to 23:59'); next.time = posted.time.trim(); }
+    if ('days' in posted) {
+      if (!Array.isArray(posted.days) || !posted.days.length || !posted.days.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) bad('invalid_days', 'Choose at least one day, 0 (Sunday) to 6 (Saturday)');
+      next.days = [...new Set(posted.days)].sort((a, b) => a - b);
+    }
+    if ('minUptimeHours' in posted) { if (!Number.isInteger(posted.minUptimeHours) || posted.minUptimeHours < 1 || posted.minUptimeHours > 720) bad('invalid_uptime', 'minUptimeHours is a whole number of hours from 1 to 720'); next.minUptimeHours = posted.minUptimeHours; }
+    return {time: next.time, days: next.days, minUptimeHours: next.minUptimeHours};
+  },
+  /** Like RootRebootCore.nextRun, in the mock's local time zone. */
+  status(p, f) {
+    const s = {time: '04:00', days: [0, 1, 2, 3, 4, 5, 6], minUptimeHours: 12, ...f.settings}, [h, m] = s.time.split(':').map(Number);
+    let next = null;
+    for (let i = 0; i <= 8 && next === null; i++) {
+      const d = new Date(now()); d.setDate(d.getDate() + i); d.setHours(h, m, 0, 0);
+      if (s.days.includes(d.getDay()) && d.getTime() > now()) next = Math.floor(d.getTime() / 1000);
+    }
+    return {...s, nextRun: next, running: f.enabled, autostart: p.autostart};
+  },
+};
 // ---- End root mock: reboot ----
 
 // ---- Root mock: chroot ----
