@@ -1,0 +1,14 @@
+0:	from all lookup local 
+10000:	from all fwmark 0xc0000/0xd0000 lookup legacy_system 
+11000:	from all iif lo oif dummy0 uidrange 0-0 lookup dummy0 
+11000:	from all iif lo oif wlan0 uidrange 0-0 lookup wlan0 
+16000:	from all fwmark 0x10063/0x1ffff iif lo lookup local_network 
+16000:	from all fwmark 0x1008c/0x1ffff iif lo lookup wlan0 
+17000:	from all iif lo oif dummy0 lookup dummy0 
+17000:	from all iif lo oif wlan0 lookup wlan0 
+18000:	from all fwmark 0x0/0x10000 lookup legacy_system 
+19000:	from all fwmark 0x0/0x10000 lookup legacy_network 
+20000:	from all fwmark 0x0/0x10000 lookup local_network 
+23000:	from all fwmark 0x8c/0x1ffff iif lo lookup wlan0 
+31000:	from all fwmark 0x0/0xffff iif lo lookup wlan0 
+32000:	from all unreachable

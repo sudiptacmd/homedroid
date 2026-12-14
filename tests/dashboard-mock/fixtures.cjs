@@ -681,9 +681,44 @@ const ROOT_MOCK = {};
 // ---- End root mock: keep-alive ----
 
 // ---- Root mock: ports ----
+// Same rules as RootPortsCore: booleans http/https/dns, https has no listener on the phone yet, port 53 needs AdGuard Home.
+ROOT_MOCK.ports = {
+  settings(posted, current) {
+    const bad = message => { throw Object.assign(new Error(message), {code: 400, slug: 'invalid'}); };
+    for (const [k, v] of Object.entries(posted)) {
+      if (!['http', 'https', 'dns'].includes(k)) bad(`Unknown setting "${k}"`);
+      if (typeof v !== 'boolean') bad(`"${k}" must be true or false`);
+    }
+    return {http: current.http ?? true, https: current.https ?? false, dns: current.dns ?? false, ...posted};
+  },
+  status(p, f) {
+    const s = {http: f.settings.http ?? true, https: f.settings.https ?? false, dns: f.settings.dns ?? false};
+    const adguard = p.apps?.find?.(a => a.def?.id === 'adguard')?.installed ?? false;
+    const mappings = [], skipped = [];
+    if (s.http) mappings.push({proto: 'tcp', from: 80, to: 8080});
+    if (s.https) skipped.push({key: 'https', reason: 'no_https'});
+    if (s.dns) { if (adguard) mappings.push({proto: 'udp', from: 53, to: 1053}, {proto: 'tcp', from: 53, to: 1053}); else skipped.push({key: 'dns', reason: 'dns_off'}); }
+    return {mappings: f.enabled ? mappings : [], skipped: f.enabled ? skipped : [], applied: f.enabled && mappings.length > 0, https: false};
+  },
+};
 // ---- End root mock: ports ----
 
 // ---- Root mock: repeater-routing ----
+// The mock has no real Wi-Fi group (the repeater page's mock lives apart), so the feature routes through wlan0 as soon as it is on.
+// Mock-only: POST /api/root/repeater-routing/_mock {state: waiting|routing|no_upstream} shows the other states.
+ROOT_MOCK['repeater-routing'] = {
+  status(p, f) {
+    if (!f.enabled) return {state: 'waiting'};
+    const state = f.mockState || 'routing';
+    return state === 'routing' ? {state, group: 'p2p-wlan0-0', address: '192.168.49.1', upstream: 'wlan0', dns: '192.168.1.1', allowLan: false} : {state};
+  },
+  action(p, f, name, body) {
+    if (name !== '_mock') return null;
+    if (!['waiting', 'routing', 'no_upstream'].includes(body.state)) throw Object.assign(new Error('Unknown state'), {code: 400, slug: 'invalid'});
+    f.mockState = body.state;
+    return {ok: true, code: 'ok', detail: ''};
+  },
+};
 // ---- End root mock: repeater-routing ----
 
 // ---- Root mock: disks ----

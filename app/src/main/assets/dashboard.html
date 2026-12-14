@@ -10545,11 +10545,72 @@ Object.assign(ACT, {
 // ---- End root feature: keep-alive ----
 
 // ---- Root feature: ports ----
-// (settings UI for "ports", if any)
+// Settings: {http, https, dns} (booleans). Status: {mappings: [{proto, from, to}], skipped: [{key, reason}], applied, https}.
+ROOT_UI.ports = {
+  copy: {
+    en: {http: 'Port 80 (web server)', https: 'Port 443 (HTTPS)', dns: 'Port 53 (DNS, AdGuard Home)', noHttps: 'Homedroid has no HTTPS listener yet, so port 443 can’t be mapped.',
+      save: 'Save', active: 'Active now', none: 'No port is mapped right now.', map: 'Port {from} goes to {to} ({proto})',
+      web_off: 'Port 80 isn’t mapped: the web server is off.', no_https: 'Port 443 isn’t mapped: Homedroid has no HTTPS listener.', dns_off: 'Port 53 isn’t mapped: AdGuard Home isn’t installed or is switched off.',
+      note: 'Only devices on your own network are redirected; Homedroid’s servers keep running without root on their own ports.'},
+    'pt-BR': {http: 'Porta 80 (servidor web)', https: 'Porta 443 (HTTPS)', dns: 'Porta 53 (DNS, AdGuard Home)', noHttps: 'O Homedroid ainda não tem um listener HTTPS, então a porta 443 não pode ser mapeada.',
+      save: 'Salvar', active: 'Ativo agora', none: 'Nenhuma porta está mapeada agora.', map: 'A porta {from} vai para {to} ({proto})',
+      web_off: 'A porta 80 não está mapeada: o servidor web está desligado.', no_https: 'A porta 443 não está mapeada: o Homedroid não tem listener HTTPS.', dns_off: 'A porta 53 não está mapeada: o AdGuard Home não está instalado ou está desligado.',
+      note: 'Só os dispositivos da sua própria rede são redirecionados; os servidores do Homedroid continuam rodando sem root nas portas deles.'},
+    ar: {http: 'المنفذ 80 (خادم الويب)', https: 'المنفذ 443 (HTTPS)', dns: 'المنفذ 53 (DNS، AdGuard Home)', noHttps: 'ليس لدى Homedroid مستمع HTTPS بعد، لذا لا يمكن تحويل المنفذ 443.',
+      save: 'حفظ', active: 'نشط الآن', none: 'لا يوجد منفذ محوَّل حاليًا.', map: 'المنفذ {from} يُحوَّل إلى {to} ({proto})',
+      web_off: 'المنفذ 80 غير محوَّل: خادم الويب متوقف.', no_https: 'المنفذ 443 غير محوَّل: ليس لدى Homedroid مستمع HTTPS.', dns_off: 'المنفذ 53 غير محوَّل: AdGuard Home غير مثبّت أو متوقف.',
+      note: 'تُحوَّل فقط الأجهزة في شبكتك أنت؛ وتواصل خوادم Homedroid العمل دون روت على منافذها الخاصة.'},
+    ru: {http: 'Порт 80 (веб-сервер)', https: 'Порт 443 (HTTPS)', dns: 'Порт 53 (DNS, AdGuard Home)', noHttps: 'У Homedroid пока нет HTTPS-слушателя, поэтому порт 443 нельзя перенаправить.',
+      save: 'Сохранить', active: 'Сейчас действует', none: 'Сейчас ни один порт не перенаправлен.', map: 'Порт {from} ведёт на {to} ({proto})',
+      web_off: 'Порт 80 не перенаправлен: веб-сервер выключен.', no_https: 'Порт 443 не перенаправлен: у Homedroid нет HTTPS-слушателя.', dns_off: 'Порт 53 не перенаправлен: AdGuard Home не установлен или выключен.',
+      note: 'Перенаправляются только устройства вашей сети; серверы Homedroid продолжают работать без root на своих портах.'},
+  },
+  body(f, c) {
+    const s = f.settings || {}, st = f.status || {}, on = {http: s.http ?? true, https: s.https ?? false, dns: s.dns ?? false};
+    const row = (k, label, extra = '') => `<label class="check"><input type="checkbox" data-port="${k}" ${on[k] ? 'checked' : ''} ${extra}> <span>${esc(label)}</span></label>`;
+    const maps = (st.mappings || []).map(m => `<li><bdi dir="ltr" translate="no">${esc(rtFill(c.map, {from: m.from, to: m.to, proto: m.proto}))}</bdi></li>`).join('');
+    const skipped = (st.skipped || []).map(x => notice('warn', esc(c[x.reason] || x.reason))).join('');
+    return `<div class="stack" style="gap:8px">${row('http', c.http)}${row('https', c.https, st.https === false ? 'disabled' : '')}${row('dns', c.dns)}
+      ${st.https === false ? `<div class="hint">${esc(c.noHttps)}</div>` : ''}
+      <div class="row"><button class="btn primary sm" data-act="rtPortsSave">${esc(c.save)}</button></div>
+      ${f.enabled ? `<div class="hint">${esc(c.active)}</div>${maps ? `<ul style="margin:0;padding-inline-start:20px">${maps}</ul>` : `<div class="hint">${esc(c.none)}</div>`}${skipped}` : ''}
+      <div class="hint">${esc(c.note)}</div></div>`;
+  },
+};
+Object.assign(ACT, {
+  async rtPortsSave(b) {
+    const card = b.closest('[data-root-feature="ports"]'), v = k => !!card.querySelector(`input[data-port="${k}"]`)?.checked;
+    await rtPost('root/ports', {settings: {http: v('http'), https: v('https'), dns: v('dns')}}, rtCopy.toastSaved);
+  },
+});
 // ---- End root feature: ports ----
 
 // ---- Root feature: repeater-routing ----
-// (settings UI for "repeater-routing", if any)
+// No settings. Status: {state: 'waiting' | 'routing' | 'no_upstream', group, address, upstream, dns, allowLan}.
+ROOT_UI['repeater-routing'] = {
+  copy: {
+    en: {waiting: 'Waiting for the repeater: routing starts as soon as the Wi-Fi network is up.', routing: 'Routing {group} → {upstream}.', dns: 'DNS goes to {dns}.',
+      no_upstream: 'The phone has no network to route through. Connect it to Wi-Fi.', proxy: 'Devices can drop the proxy settings and just join the Wi-Fi network.',
+      lan: 'Devices on your home network stay out of reach unless “reach the home network” is on in the repeater settings.'},
+    'pt-BR': {waiting: 'Aguardando o repetidor: o roteamento começa assim que a rede Wi-Fi estiver no ar.', routing: 'Roteando {group} → {upstream}.', dns: 'O DNS vai para {dns}.',
+      no_upstream: 'O celular não tem rede para rotear. Conecte-o ao Wi-Fi.', proxy: 'Os dispositivos podem deixar de usar o proxy e apenas entrar na rede Wi-Fi.',
+      lan: 'Os dispositivos da sua rede doméstica ficam fora de alcance, a menos que “acessar a rede doméstica” esteja ligado nos ajustes do repetidor.'},
+    ar: {waiting: 'بانتظار المكرّر: يبدأ التوجيه فور تشغيل شبكة Wi-Fi.', routing: 'يجري توجيه {group} ← {upstream}.', dns: 'يذهب DNS إلى {dns}.',
+      no_upstream: 'لا توجد شبكة في الهاتف للتوجيه عبرها. صِله بشبكة Wi-Fi.', proxy: 'يمكن للأجهزة التخلي عن إعدادات الوكيل والانضمام إلى شبكة Wi-Fi فقط.',
+      lan: 'تبقى أجهزة شبكتك المنزلية بعيدة المنال ما لم يكن خيار «الوصول إلى الشبكة المنزلية» مشغّلًا في إعدادات المكرّر.'},
+    ru: {waiting: 'Ожидание повторителя: маршрутизация начнётся, как только заработает сеть Wi-Fi.', routing: 'Маршрутизация {group} → {upstream}.', dns: 'DNS направляется на {dns}.',
+      no_upstream: 'У телефона нет сети для маршрутизации. Подключите его к Wi-Fi.', proxy: 'Устройствам больше не нужны настройки прокси: достаточно подключиться к сети Wi-Fi.',
+      lan: 'Устройства домашней сети остаются недоступными, если в настройках повторителя не включён доступ к домашней сети.'},
+  },
+  body(f, c) {
+    if (!f.enabled) return '';
+    const st = f.status || {}, d = x => `<bdi dir="ltr" translate="no">${esc(x)}</bdi>`;
+    if (st.state === 'routing') return `<div class="stack" style="gap:6px"><div>${rtFill(esc(c.routing), {group: d(st.group), upstream: d(st.upstream)})}${st.dns ? ' ' + rtFill(esc(c.dns), {dns: d(st.dns)}) : ''}</div>
+      <div class="hint">${esc(c.proxy)}</div>${st.allowLan ? '' : `<div class="hint">${esc(c.lan)}</div>`}</div>`;
+    if (st.state === 'no_upstream') return notice('warn', esc(c.no_upstream));
+    return `<div class="hint">${esc(c.waiting)}</div>`;
+  },
+};
 // ---- End root feature: repeater-routing ----
 
 // ---- Root feature: disks ----
