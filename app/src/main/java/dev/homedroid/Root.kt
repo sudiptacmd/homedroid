@@ -181,6 +181,8 @@ class Root private constructor(context: Context) {
                     else -> null
                 }
             }
+            // A phone that can't do it at all keeps the switch off, so it isn't retried on every refresh.
+            if (on && o?.code == "unsupported") cfg.setRootFeatureEnabled(f.id, false)
             val out = json()
             if (o != null && !o.ok) return Response.json(out.put("error", o.detail.ifEmpty { o.code }).put("code", o.code), 502)
             return Response.json(out)

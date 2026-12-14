@@ -777,7 +777,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         const on = 'enabled' in b ? !!b.enabled : f.enabled;
         if (on && !(r.enabled && r.granted)) bad(409, 'no_root', 'Turn on root features and grant root access first');
         const was = f.enabled; f.enabled = on;
-        if (on || was) f.last = {ok: true, code: 'ok', detail: '', time: now()};
+        const o = on ? (hooks.apply ? hooks.apply(p, f) : null) || {ok: true, code: 'ok'} : {ok: true, code: 'ok'};
+        if (on || was) f.last = {ok: o.ok, code: o.code, detail: o.detail || '', time: now()};
+        // Like Root.kt: a phone that can't do it at all keeps the switch off.
+        if (on && o.code === 'unsupported') f.enabled = false;
+        if (!o.ok) return send(res, {...F.rootJson(p), error: o.detail || o.code, code: o.code}, 502);
         return send(res, F.rootJson(p));
       }
       if (s.length === 3) {

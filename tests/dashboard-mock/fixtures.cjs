@@ -674,7 +674,8 @@ function nextRun(s) {
 const ROOT_FEATURE_IDS = ['keep-alive', 'ports', 'repeater-routing', 'disks', 'cpu', 'reboot', 'chroot'];
 /**
  * Per-feature mock behaviour, filled in by each feature's block below: {settings(posted, current) -> next (throw
- * {code: 400, slug, message} to reject), status(p, feature) -> object, action(p, feature, name, body) -> outcome or null}.
+ * {code: 400, slug, message} to reject), status(p, feature) -> object, apply(p, feature) -> outcome (optional, default ok),
+ * action(p, feature, name, body) -> outcome or null}.
  */
 const ROOT_MOCK = {};
 // ---- Root mock: keep-alive ----
