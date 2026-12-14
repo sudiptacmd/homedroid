@@ -524,6 +524,14 @@
     <string name="apps_setup_login_err_unreachable">تعذّر الوصول إلى %1$s؛ انتظر حتى يعمل ثم حاول مجددًا</string>
     <string name="apps_setup_login_err_unexpected">استجابة غير متوقعة من %1$s</string>
     <string name="apps_setup_login_err_rejected">رفض %1$s إعدادات تسجيل الدخول</string>
+    <string name="apps_alpine_move_title">نقل Alpine Linux إلى الإصدار %1$s؟</string>
+    <string name="apps_alpine_move_body">يقوم هذا التحديث بنقل Alpine Linux إلى الإصدار %1$s وترقية جميع حزم Alpine المثبّتة، وليس الحزمة التي اخترتها فقط. ستُعاد تشغيل التطبيقات عند الانتهاء.</string>
+    <string name="apps_alpine_move_heading">قفزات كبيرة في الإصدارات ضمن وحداتك:</string>
+    <string name="apps_alpine_move_jump_jellyfin">Jellyfin 10.11 ← 12.3 يرحّل قاعدة بياناته ولا يمكن التراجع عن ذلك.</string>
+    <string name="apps_alpine_move_jump_adguard">AdGuard Home 0.107 ← 1.0.</string>
+    <string name="apps_alpine_move_jump_ffmpeg">يحصل ffmpeg على تحديث رئيسي (8 ← 9؛ وffmpeg الخاص بـ Jellyfin من 7 ← 8).</string>
+    <string name="apps_alpine_move_backup">خذ نسخة احتياطية أولاً. انسخ بيانات تطبيقاتك إلى هاتف آخر من صفحة Files في لوحة الويب، أو انقل الوحدة بخيار Move في اللوحة مع ترك \"Remove it from the old phone\" غير محدد.</string>
+    <string name="apps_alpine_move_confirm">الانتقال إلى Alpine %1$s والتحديث</string>
     <string name="apps_setup_login_err_unsupported">لا يدعم %1$s إعداد تسجيل الدخول من هنا</string>
     <string name="apps_setup_login_ready">تم حفظ تسجيل دخول %1$s — متاح الآن على شبكتك</string>
     <string name="apps_setup_login_restarting">تم حفظ تسجيل دخول %1$s؛ جاري إكمال التشغيل على الشبكة</string>

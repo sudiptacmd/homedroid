@@ -101,7 +101,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             val tgz = File(paths.tmp, name)
             log("Downloading Alpine $VERSION ($arch)…")
             download(base + name, tgz)
-            val want = String(fetch(base + name + ".sha256")).trim().substringBefore(' ')
+            val want = AlpineBranchCore.MINIROOTFS_SHA256[arch]
+                ?: throw IOException("no pinned Alpine checksum for $arch")
             if (sha256(tgz) != want) {
                 tgz.delete()
                 throw IOException("Alpine download is corrupt (checksum mismatch)")
@@ -123,6 +124,59 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         refresh()
         // The first module install might fail after Alpine itself was unpacked.
         if (firstInstall) refreshShellRc()
+    }
+
+    private val reposFile get() = File(root, "etc/apk/repositories")
+
+    private fun readRepositories(): String = runCatching { reposFile.readText() }.getOrDefault("")
+
+    /** Release branch this rootfs installs packages from (such as "3.24"), or null if unknown. */
+    fun branch(): String? = AlpineBranchCore.branchOf(readRepositories())
+
+    /** True when the rootfs was made by an older Homedroid and still uses an older Alpine branch. */
+    fun migrationPending(): Boolean = installed && migrationStep() != AlpineBranchCore.Step.NONE
+
+    private val migrationMarker get() = File(meta, "alpine-migrating")
+
+    private fun migrationStep() = AlpineBranchCore.step(readRepositories(), migrationMarker.exists())
+
+    /** Repositories text as it would be after the branch migration; for the update check. */
+    fun migratedRepositories(): String = AlpineBranchCore.rewriteRepositories(readRepositories())
+
+    /**
+     * Upgrades every installed apk package. A rootfs on an older Alpine branch is first moved to
+     * this build's branch (repositories rewritten, then `apk upgrade --available`, the standard
+     * release upgrade); installed modules and their data stay as they are. If the new indexes
+     * cannot be fetched the old repositories are put back, so an offline phone is left unchanged.
+     * Returns the exit code of the failing step, or 0.
+     */
+    fun upgradePackages(log: (String) -> Unit): Int {
+        val old = readRepositories()
+        when (migrationStep()) {
+            AlpineBranchCore.Step.NONE -> return run("apk update && apk upgrade --no-cache", log)
+            AlpineBranchCore.Step.MIGRATE -> {
+                log("Moving ${AlpineBranchCore.label(AlpineBranchCore.branchOf(old))} to ${AlpineBranchCore.label(AlpineBranchCore.TARGET)}")
+                meta.mkdirs()
+                migrationMarker.writeText(old)
+                reposFile.writeText(AlpineBranchCore.rewriteRepositories(old))
+                val rc = run("apk update", log)
+                if (rc != 0) {
+                    reposFile.writeText(old)
+                    migrationMarker.delete()
+                    return rc
+                }
+            }
+            AlpineBranchCore.Step.RESUME -> {
+                log("Finishing the move to ${AlpineBranchCore.label(AlpineBranchCore.TARGET)}")
+                val rc = run("apk update", log)
+                if (rc != 0) return rc
+            }
+        }
+        // The repositories now name the new branch; the marker stays until the upgrade has
+        // succeeded, so an interrupted run is finished with --available next time.
+        val rc = run("apk upgrade --available --no-cache", log)
+        if (rc == 0) migrationMarker.delete()
+        return rc
     }
 
     /**
@@ -357,8 +411,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         /** proot arguments that mount the SSH [home] at /mnt/homedroid, or none. */
         fun homeBind(home: String, bind: Boolean): List<String> = if (bind) listOf("-b", "$home:/mnt/homedroid") else emptyList()
 
-        private const val BRANCH = "3.24"
-        private const val VERSION = "3.24.2"
+        private const val BRANCH = AlpineBranchCore.TARGET
+        private const val VERSION = AlpineBranchCore.TARGET_VERSION
 
         @Volatile
         private var cachedSeccomp: Boolean? = null
@@ -404,7 +458,6 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             "vmstat" to "nr_free_pages 0\npgpgin 0\npgpgout 0\npswpin 0\npswpout 0\n",
         )
 
-        private fun fetch(url: String): ByteArray = open(url).inputStream.use { it.readBytes() }
 
         private fun download(url: String, dest: File) {
             open(url).inputStream.use { input -> dest.outputStream().use { input.copyTo(it) } }

@@ -155,6 +155,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       resourcePack: '', resourcePackSha1: '', requireResourcePack: false, resourcePackPrompt: '',
       plugins: [{name: 'EssentialsX.jar', enabled: true, sizeBytes: 2048}, {name: 'WorldEdit.jar', enabled: false, sizeBytes: 1024}]},
     updateChecking: false,
+    alpineMigrationPending: self,
     // Per-service runtime state: {state, restarts, startingUntil}
     svc: {},
     logs: {},
@@ -515,8 +516,25 @@ function modules(p) {
   // Typical memory and CPU use, as Dashboard.kt adds it from assets/resources.json.
   const res = JSON.parse(fs.readFileSync(path.join(ASSETS, 'resources.json'), 'utf8'));
   for (const m of [...core, ...apps]) if (res[m.id]) m.resources = res[m.id];
-  return {core, apps, job: job(p), updateChecking: !!p.updateChecking};
+  return {core, apps, job: job(p), updateChecking: !!p.updateChecking, alpineMigration: alpineMigration(p)};
 }
+/** As AlpineBranchCore.bigJumps: the big package jumps worth naming, for installed modules only. */
+function alpineJumps(ids) {
+  const out = [];
+  if (ids.includes('jellyfin')) out.push('jellyfin');
+  if (ids.includes('adguard')) out.push('adguard');
+  if (ids.includes('jellyfin') || ids.includes('homeassistant')) out.push('ffmpeg');
+  return out;
+}
+/** As Dashboard.alpineMigrationJson: a phone whose Alpine is still on 3.24 until its first apk update. */
+function alpineMigration(p) {
+  const pending = !!p.alpineMigrationPending;
+  const installed = p.apps.filter(a => a.installed);
+  return {pending, from: pending ? '3.24' : null, to: '3.25',
+    apkApps: pending ? installed.filter(a => a.def.update?.kind === 'apk').map(a => a.def.id) : [],
+    jumps: pending ? alpineJumps(installed.map(a => a.def.id)) : []};
+}
+const ALPINE_REFUSED = 'This update moves Alpine Linux to 3.25 and upgrades every installed Alpine package (Jellyfin, AdGuard Home and ffmpeg can jump major versions). Back up first, then confirm the update.';
 const job = p => ({title: p.job.title, running: p.job.running, error: p.job.error, log: p.job.log.slice(-200)});
 
 /** The diagnostics report as DiagnosticsCore.format lays it out; synthetic, and redacted the way the phone's report is. */
@@ -808,7 +826,7 @@ module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   LOGIN_NOTICES, loginNotice, ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, bump, halt, isStopping, walk, treeSize,
-  status, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
+  status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,

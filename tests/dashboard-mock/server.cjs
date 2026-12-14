@@ -178,8 +178,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (['remove', 'clear'].includes(action) && b.deleteLibrary && String(b.confirmLibrary ?? '').trim().toLowerCase() !== 'delete') {
       fail(400, 'Type "delete" to confirm deleting everything in the library');
     }
+    // As Dashboard.alpineMigrationRefusal: the first apk update moves Alpine and needs an explicit yes.
+    if (action === 'update' && p.alpineMigrationPending && a.def.update?.kind === 'apk' && b.confirmAlpineMigration !== true) fail(409, F.ALPINE_REFUSED);
     const verb = {install: 'Installing', update: 'Updating', remove: 'Removing', clear: 'Clearing'}[action];
     return job(p, `${verb} ${a.def.name}`, () => {
+      if (action === 'update' && a.def.update?.kind === 'apk') p.alpineMigrationPending = false;
       a.installed = action !== 'remove'; if (action === 'install') a.enabled = true;
       if (action === 'install' || action === 'clear' || (action === 'remove' && b.deleteData)) {
         a.loginPending = Boolean(a.def.authSetup);
@@ -543,9 +546,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       const requested = Array.isArray(b.ids) && b.ids.length ? new Set(b.ids) : null;
       const targets = p.apps.filter(a => a.installed && a.update?.status === 'outdated' && (!requested || requested.has(a.def.id)));
       if (!targets.length) fail(409, 'No apps have updates available');
+      if (p.alpineMigrationPending && targets.some(a => a.def.update?.kind === 'apk') && b.confirmAlpineMigration !== true) fail(409, F.ALPINE_REFUSED);
       const lines = targets.flatMap((a, i) => [`── Updating (${i + 1}/${targets.length}): ${a.def.name}`, ...F.installLines(a.def.name)]);
       job(p, `Updating ${targets.length} app${targets.length === 1 ? '' : 's'}`, () => {
         const t = Math.floor(Date.now() / 1000);
+        if (targets.some(a => a.def.update?.kind === 'apk')) p.alpineMigrationPending = false;
         for (const a of targets) {
           a.updatedAt = Date.now();
           const ver = a.update?.availableVersion || a.update?.installedVersion || 'latest';

@@ -520,6 +520,14 @@
     <string name="apps_setup_login_err_unreachable">無法連線到 %1$s；請等它開始執行後再試一次</string>
     <string name="apps_setup_login_err_unexpected">%1$s 傳回了非預期的回應</string>
     <string name="apps_setup_login_err_rejected">%1$s 拒絕了登入設定</string>
+    <string name="apps_alpine_move_title">要將 Alpine Linux 移至 %1$s 版嗎？</string>
+    <string name="apps_alpine_move_body">此更新會將 Alpine Linux 移至 %1$s 版，並升級所有已安裝的 Alpine 套件，而不只是您選擇的那一個。完成後應用程式會重新啟動。</string>
+    <string name="apps_alpine_move_heading">您的模組中有大幅度的版本躍升：</string>
+    <string name="apps_alpine_move_jump_jellyfin">Jellyfin 10.11 → 12.3 會遷移其資料庫，且無法還原。</string>
+    <string name="apps_alpine_move_jump_adguard">AdGuard Home 0.107 → 1.0。</string>
+    <string name="apps_alpine_move_jump_ffmpeg">ffmpeg 會有主版本更新（8 → 9；Jellyfin 的 ffmpeg 為 7 → 8）。</string>
+    <string name="apps_alpine_move_backup">請先備份。從網頁控制台的 Files 頁面把應用程式資料複製到另一支手機，或使用控制台的 Move 選項移動模組，並保持不勾選「Remove it from the old phone」。</string>
+    <string name="apps_alpine_move_confirm">移至 Alpine %1$s 並更新</string>
     <string name="apps_setup_login_err_unsupported">%1$s 不支援在這裡設定登入資料</string>
     <string name="apps_setup_login_ready">已儲存 %1$s 的登入資料，現在可以從你的網路連線</string>
     <string name="apps_setup_login_restarting">已儲存 %1$s 的登入資料，正在完成網路啟動</string>

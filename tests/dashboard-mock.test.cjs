@@ -553,7 +553,7 @@ test('mock serves a redacted plain-text diagnostics report as a download, for th
 
 test('module update shares the install progress job and rejects overlapping work', async t => {
   const f = await fixture(t);
-  assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 200);
+  assert.equal((await f.request('modules/jellyfin/update', 'POST', {confirmAlpineMigration: true})).status, 200);
   const started = (await f.request('job')).data; assert.equal(started.running, true); assert.match(started.title, /Updating Jellyfin/);
   assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 409);
   const finished = await f.waitFor('job', data => !data.running);
@@ -561,6 +561,28 @@ test('module update shares the install progress job and rejects overlapping work
   assert.ok(f.server.state.self.apps.find(a => a.def.id === 'jellyfin').updatedAt);
   assert.equal(f.server.state.self.apps.find(a => a.def.id === 'jellyfin').update.status, 'current');
   assert.equal((await f.request('modules/immich/update', 'POST')).status, 409);
+});
+test('the first apk update that moves Alpine is refused until confirmed, and the flag clears once it ran', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.alpineMigration;
+  assert.equal(before.pending, true);
+  assert.equal(before.from, '3.24'); assert.equal(before.to, '3.25');
+  assert.ok(before.apkApps.includes('adguard') && before.apkApps.includes('jellyfin'));
+  assert.ok(!before.apkApps.includes('homeassistant'));
+  assert.deepEqual(before.jumps, ['jellyfin', 'adguard', 'ffmpeg']);
+  // Without the flag nothing starts, single or batch.
+  const single = await f.request('modules/adguard/update', 'POST');
+  assert.equal(single.status, 409); assert.match(single.data.error, /moves Alpine Linux to 3\.25/);
+  assert.equal((await f.request('modules/update-all', 'POST', {})).status, 409);
+  assert.equal((await f.request('modules/adguard/update', 'POST', {confirmAlpineMigration: false})).status, 409);
+  assert.equal((await f.request('job')).data.running, false);
+  assert.equal(f.server.state.self.alpineMigrationPending, true);
+  // Confirmed: it runs, and the next status says nothing is pending.
+  assert.equal((await f.request('modules/adguard/update', 'POST', {confirmAlpineMigration: true})).status, 200);
+  const after = await f.waitFor('modules', data => !data.job.running);
+  assert.equal(after.alpineMigration.pending, false);
+  assert.deepEqual(after.alpineMigration.jumps, []);
+  assert.equal((await f.request('modules/jellyfin/update', 'POST')).status, 200);
 });
 test('module check-updates and update-all update only eligible outdated apps sequentially', async t => {
   const f = await fixture(t);
@@ -572,7 +594,7 @@ test('module check-updates and update-all update only eligible outdated apps seq
   assert.equal(byId('homeassistant').update.status, 'error');
   assert.equal(before.updateChecking, false);
 
-  const batch = await f.request('modules/update-all', 'POST', {});
+  const batch = await f.request('modules/update-all', 'POST', {confirmAlpineMigration: true});
   assert.equal(batch.status, 200);
   assert.deepEqual(batch.data.ids, ['jellyfin', 'adguard']);
   assert.equal((await f.request('modules/update-all', 'POST', {})).status, 409);

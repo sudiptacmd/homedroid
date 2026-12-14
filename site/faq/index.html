@@ -140,7 +140,7 @@
       "name": "Can I use ZeroTier instead of Tailscale?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (--tun=userspace-networking): no root, no VPN slot, no TUN device. ZeroTier's service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone's VPN slot through VpnService, which Homedroid does not do. Alpine also stopped packaging zerotier-one after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service."
+        "text": "Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (--tun=userspace-networking): no root, no VPN slot, no TUN device. ZeroTier's service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone's VPN slot through VpnService, which Homedroid does not do. Alpine also stopped packaging zerotier-one after 3.17, and Homedroid runs Alpine 3.25. Use Tailscale for private access, or Cloudflare Tunnel to publish a service."
       }
     },
     {
@@ -289,7 +289,7 @@
 </details>
 <details>
 <summary>Can I use ZeroTier instead of Tailscale?</summary>
-<p>Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (<code>--tun=userspace-networking</code>): no root, no VPN slot, no TUN device. ZeroTier’s service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone’s VPN slot through <code>VpnService</code>, which Homedroid does not do. Alpine also stopped packaging <code>zerotier-one</code> after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service.</p>
+<p>Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (<code>--tun=userspace-networking</code>): no root, no VPN slot, no TUN device. ZeroTier’s service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone’s VPN slot through <code>VpnService</code>, which Homedroid does not do. Alpine also stopped packaging <code>zerotier-one</code> after 3.17, and Homedroid runs Alpine 3.25. Use Tailscale for private access, or Cloudflare Tunnel to publish a service.</p>
 </details>
 <details>
 <summary>How does an old phone compare with a Raspberry Pi?</summary>

@@ -423,10 +423,39 @@ class AppsActivity : MobileActivity() {
         refresh()
     }
 
+    /**
+     * The first apk update on a phone still on an older Alpine release moves it to this build's
+     * release and upgrades every package. Asks first (instead of the usual update question) and
+     * returns true when it did; [go] runs only after the user agrees.
+     */
+    private fun confirmAlpineMove(targets: List<AppDef>, go: () -> Unit): Boolean {
+        if (!AlpineBranchCore.confirmationRequired(alpine.migrationPending(), targets.map { it.update.kind }, false)) return false
+        val to = AlpineBranchCore.TARGET
+        val jumps = AlpineBranchCore.bigJumps(apps.installed().map { it.id }).map {
+            when (it) {
+                "jellyfin" -> getString(R.string.apps_alpine_move_jump_jellyfin)
+                "adguard" -> getString(R.string.apps_alpine_move_jump_adguard)
+                else -> getString(R.string.apps_alpine_move_jump_ffmpeg)
+            }
+        }
+        val message = buildString {
+            append(getString(R.string.apps_alpine_move_body, to))
+            if (jumps.isNotEmpty()) append("\n\n").append(getString(R.string.apps_alpine_move_heading)).append(jumps.joinToString("") { "\n• $it" })
+            append("\n\n").append(getString(R.string.apps_alpine_move_backup))
+        }
+        design.confirm(getString(R.string.apps_alpine_move_title, to), message, getString(R.string.apps_alpine_move_confirm, to)) { go() }
+        return true
+    }
+
     private fun confirmUpdateAll() {
         if (Jobs.running) return
         val eligible = AppUpdates.eligibleApps(this, apps, alpine)
         if (eligible.isEmpty()) return
+        if (confirmAlpineMove(eligible) {
+            ServerService.updateAll(this, eligible.map { it.id })
+            design.snackbar("Updating ${eligible.size} app${if (eligible.size == 1) "" else "s"}…")
+            refresh()
+        }) return
         design.confirm(
             "Update ${eligible.size} app${if (eligible.size == 1) "" else "s"}?",
             "Updates one by one: ${eligible.joinToString { it.name }}. Settings and data are kept; apps restart when done.",
@@ -550,6 +579,10 @@ class AppsActivity : MobileActivity() {
     }
 
     private fun confirmUpdate(app: AppDef) {
+        if (confirmAlpineMove(listOf(app)) {
+            ServerService.update(this, app)
+            design.snackbar("Updating ${app.name}…")
+        }) return
         design.confirm("Update ${app.name}?", "Downloads the newest version. Its settings and data are kept; it restarts when the update is done.",
             "Update") {
             ServerService.update(this, app)

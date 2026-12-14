@@ -284,7 +284,7 @@ object MinecraftCore {
         return compareVersions(cleanTo, from) < 0
     }
 
-    /** Maps Paper's minimum Java requirement onto Alpine v3.24 `openjdk*-jre-headless` packages. */
+    /** Maps Paper's minimum Java requirement onto Alpine v3.25 `openjdk*-jre-headless` packages. */
     fun javaPackageForMinimum(minJava: Int): Pair<Int, String> = when {
         minJava in 1..17 -> 17 to "openjdk17-jre-headless"
         minJava in 18..21 -> 21 to "openjdk21-jre-headless"
