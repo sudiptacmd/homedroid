@@ -279,6 +279,7 @@ class SettingsActivity : MobileActivity() {
     /** Turning root on asks the root manager in the background; off undoes every root feature, so it runs off the UI thread too. */
     private fun setRoot(on: Boolean) {
         Thread({
+            if (!on) BatteryGuard.beforeRootOff()
             Root.get(this).setEnabled(on)
             ui.post { if (!isDestroyed) bind() }
         }, "root-switch").apply { isDaemon = true }.start()

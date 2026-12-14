@@ -10112,6 +10112,23 @@ const batteryGuardCopy = {
     errOnUrl: 'The “on” address should be a web address, like {example}', errOffUrl: 'The “off” address should be a web address, like {example}',
     errAction: 'Test “on” or “off”.', errNoOn: 'Save the “on” address first.', errNoOff: 'Save the “off” address first.',
     errBusy: 'The plug is still answering an earlier request. Try again in a moment.', errStopped: 'Battery guard isn’t running. Start the server first.',
+    stNeedsRoot: 'Needs root', stNoControl: 'Not supported',
+    sumNeedsRoot: 'Root control needs root access, which isn’t granted yet.',
+    sumNoControl: 'This phone has none of the charging controls the guard knows. Use a smart plug instead.',
+    sumRootCharging: 'Charging, at {level}%. Charging is stopped at {high}%.',
+    sumRootHolding: 'Charging is paused, at {level}%. It resumes at {low}%.',
+    sumRootWaitingOff: 'At {level}%: stopping charging.', sumRootWaitingOn: 'At {level}%: resuming charging.',
+    lastResume: 'Last write: resume charging, at {time}. {result}', lastStop: 'Last write: stop charging, at {time}. {result}',
+    outWritten: 'The charging control accepted the value.', outWriteFailed: 'Writing to the charging control failed.',
+    outRootTimeout: 'The root shell did not answer in time.', outRootOff: 'Root access isn’t available.',
+    rootTitle: 'Root: stop charging directly',
+    rootHint: 'The phone stays plugged in. The guard writes the kernel’s own charging switch to stop and resume charging.',
+    ctlFile: 'Control file', ctlFileUnknown: 'Looked up when the guard runs', ctlFileNone: 'None found',
+    fControl: 'Charging control', ctlPlug: 'Smart plug', ctlRoot: 'Root: stop charging directly',
+    rootNotice: 'Root control needs root features turned on and granted.', rootNoticeLink: 'Open root features',
+    errControl: 'Choose the smart plug or root as the charging control.', errNoRoot: 'Turn on root features and grant root access first.',
+    errNoControlFile: 'This phone has none of the charging controls the guard knows.',
+    how6: 'With root control the phone stays plugged in: the guard stops charging at the upper level and resumes it at the lower one by writing the kernel’s charging switch. Charging is resumed whenever the guard is turned off or the server stops, and a failed write is tried again every minute.',
   },
   'pt-BR': {
     nav: 'Proteção da bateria', title: 'Proteção da bateria',
@@ -10154,6 +10171,23 @@ const batteryGuardCopy = {
     errOnUrl: 'O endereço de “ligar” deve ser um endereço web, como {example}', errOffUrl: 'O endereço de “desligar” deve ser um endereço web, como {example}',
     errAction: 'Teste “ligar” ou “desligar”.', errNoOn: 'Salve primeiro o endereço de “ligar”.', errNoOff: 'Salve primeiro o endereço de “desligar”.',
     errBusy: 'A tomada ainda está respondendo a um pedido anterior. Tente de novo em instantes.', errStopped: 'A proteção da bateria não está em execução. Inicie o servidor primeiro.',
+    stNeedsRoot: 'Precisa de root', stNoControl: 'Sem suporte',
+    sumNeedsRoot: 'O controle por root precisa de acesso root, que ainda não foi concedido.',
+    sumNoControl: 'Este telefone não tem nenhum dos controles de carregamento que a proteção conhece. Use uma tomada inteligente.',
+    sumRootCharging: 'Carregando, em {level}%. O carregamento é interrompido em {high}%.',
+    sumRootHolding: 'Carregamento pausado, em {level}%. Ele volta em {low}%.',
+    sumRootWaitingOff: 'Em {level}%: interrompendo o carregamento.', sumRootWaitingOn: 'Em {level}%: retomando o carregamento.',
+    lastResume: 'Última gravação: retomar o carregamento, às {time}. {result}', lastStop: 'Última gravação: interromper o carregamento, às {time}. {result}',
+    outWritten: 'O controle de carregamento aceitou o valor.', outWriteFailed: 'Falha ao gravar no controle de carregamento.',
+    outRootTimeout: 'O shell root não respondeu a tempo.', outRootOff: 'O acesso root não está disponível.',
+    rootTitle: 'Root: parar o carregamento diretamente',
+    rootHint: 'O telefone continua na tomada. A proteção grava no interruptor de carregamento do próprio kernel para parar e retomar o carregamento.',
+    ctlFile: 'Arquivo de controle', ctlFileUnknown: 'Procurado quando a proteção roda', ctlFileNone: 'Nenhum encontrado',
+    fControl: 'Controle do carregamento', ctlPlug: 'Tomada inteligente', ctlRoot: 'Root: parar o carregamento diretamente',
+    rootNotice: 'O controle por root precisa que os recursos root estejam ativados e concedidos.', rootNoticeLink: 'Abrir recursos root',
+    errControl: 'Escolha a tomada inteligente ou o root como controle do carregamento.', errNoRoot: 'Ative os recursos root e conceda o acesso root primeiro.',
+    errNoControlFile: 'Este telefone não tem nenhum dos controles de carregamento que a proteção conhece.',
+    how6: 'Com o controle por root, o telefone continua na tomada: a proteção interrompe o carregamento no nível superior e o retoma no inferior gravando no interruptor de carregamento do kernel. O carregamento é retomado sempre que a proteção é desligada ou o servidor para, e uma gravação que falhar é tentada de novo a cada minuto.',
   },
   ar: {
     nav: 'حماية البطارية', title: 'حماية البطارية',
@@ -10196,6 +10230,23 @@ const batteryGuardCopy = {
     errOnUrl: 'يجب أن يكون عنوان «تشغيل» عنوان ويب، مثل {example}', errOffUrl: 'يجب أن يكون عنوان «إطفاء» عنوان ويب، مثل {example}',
     errAction: 'اختبر «تشغيل» أو «إطفاء».', errNoOn: 'احفظ عنوان «تشغيل» أولًا.', errNoOff: 'احفظ عنوان «إطفاء» أولًا.',
     errBusy: 'ما زال المقبس يردّ على طلب سابق. حاول مجددًا بعد لحظات.', errStopped: 'حماية البطارية لا تعمل. شغّل الخادم أولًا.',
+    stNeedsRoot: 'تحتاج إلى روت', stNoControl: 'غير مدعومة',
+    sumNeedsRoot: 'التحكم عبر الروت يحتاج إلى صلاحية الروت، ولم تُمنح بعد.',
+    sumNoControl: 'ليس في هذا الهاتف أي من عناصر التحكم في الشحن التي تعرفها الحماية. استخدم مقبسًا ذكيًا بدلًا من ذلك.',
+    sumRootCharging: 'جارٍ الشحن، عند {level}%. يتوقف الشحن عند {high}%.',
+    sumRootHolding: 'الشحن متوقف مؤقتًا، عند {level}%. يُستأنف عند {low}%.',
+    sumRootWaitingOff: 'عند {level}%: جارٍ إيقاف الشحن.', sumRootWaitingOn: 'عند {level}%: جارٍ استئناف الشحن.',
+    lastResume: 'آخر كتابة: استئناف الشحن، الساعة {time}. {result}', lastStop: 'آخر كتابة: إيقاف الشحن، الساعة {time}. {result}',
+    outWritten: 'قبل عنصر التحكم في الشحن القيمة.', outWriteFailed: 'فشلت الكتابة في عنصر التحكم في الشحن.',
+    outRootTimeout: 'لم تردّ صدفة الروت في الوقت المناسب.', outRootOff: 'صلاحية الروت غير متاحة.',
+    rootTitle: 'الروت: إيقاف الشحن مباشرة',
+    rootHint: 'يبقى الهاتف موصولًا بالشاحن. تكتب الحماية في مفتاح الشحن الخاص بالنواة لإيقاف الشحن واستئنافه.',
+    ctlFile: 'ملف التحكم', ctlFileUnknown: 'يُبحث عنه عند تشغيل الحماية', ctlFileNone: 'لم يُعثر على أي ملف',
+    fControl: 'التحكم في الشحن', ctlPlug: 'مقبس ذكي', ctlRoot: 'الروت: إيقاف الشحن مباشرة',
+    rootNotice: 'التحكم عبر الروت يتطلب تشغيل ميزات الروت ومنح الصلاحية.', rootNoticeLink: 'فتح ميزات الروت',
+    errControl: 'اختر المقبس الذكي أو الروت للتحكم في الشحن.', errNoRoot: 'شغّل ميزات الروت وامنح صلاحية الروت أولًا.',
+    errNoControlFile: 'ليس في هذا الهاتف أي من عناصر التحكم في الشحن التي تعرفها الحماية.',
+    how6: 'مع التحكم عبر الروت يبقى الهاتف موصولًا بالشاحن: توقف الحماية الشحن عند المستوى الأعلى وتستأنفه عند الأدنى بالكتابة في مفتاح الشحن الخاص بالنواة. يُستأنف الشحن كلما أُوقفت الحماية أو توقف الخادم، وتُعاد محاولة أي كتابة فاشلة كل دقيقة.',
   },
   ru: {
     nav: 'Защита батареи', title: 'Защита батареи',
@@ -10238,6 +10289,23 @@ const batteryGuardCopy = {
     errOnUrl: 'Адрес «вкл» должен быть веб-адресом, например {example}', errOffUrl: 'Адрес «выкл» должен быть веб-адресом, например {example}',
     errAction: 'Проверьте «вкл» или «выкл».', errNoOn: 'Сначала сохраните адрес «вкл».', errNoOff: 'Сначала сохраните адрес «выкл».',
     errBusy: 'Розетка ещё отвечает на предыдущий запрос. Повторите через минуту.', errStopped: 'Защита батареи не работает. Сначала запустите сервер.',
+    stNeedsRoot: 'Нужен root', stNoControl: 'Не поддерживается',
+    sumNeedsRoot: 'Управление через root требует root-доступа, который ещё не предоставлен.',
+    sumNoControl: 'В этом телефоне нет ни одного известного защите органа управления зарядкой. Используйте умную розетку.',
+    sumRootCharging: 'Зарядка, {level}%. Зарядка прекращается на {high}%.',
+    sumRootHolding: 'Зарядка приостановлена, {level}%. Возобновится на {low}%.',
+    sumRootWaitingOff: '{level}%: останавливаю зарядку.', sumRootWaitingOn: '{level}%: возобновляю зарядку.',
+    lastResume: 'Последняя запись: возобновить зарядку, в {time}. {result}', lastStop: 'Последняя запись: остановить зарядку, в {time}. {result}',
+    outWritten: 'Управление зарядкой приняло значение.', outWriteFailed: 'Не удалось записать в управление зарядкой.',
+    outRootTimeout: 'Root-оболочка не ответила вовремя.', outRootOff: 'Root-доступ недоступен.',
+    rootTitle: 'Root: останавливать зарядку напрямую',
+    rootHint: 'Телефон остаётся подключённым к зарядному устройству. Защита записывает значение в штатный переключатель зарядки ядра, чтобы остановить и возобновить зарядку.',
+    ctlFile: 'Файл управления', ctlFileUnknown: 'Ищется при работе защиты', ctlFileNone: 'Не найден',
+    fControl: 'Управление зарядкой', ctlPlug: 'Умная розетка', ctlRoot: 'Root: останавливать зарядку напрямую',
+    rootNotice: 'Для управления через root нужно включить root-функции и предоставить доступ.', rootNoticeLink: 'Открыть root-функции',
+    errControl: 'Выберите умную розетку или root для управления зарядкой.', errNoRoot: 'Сначала включите root-функции и предоставьте root-доступ.',
+    errNoControlFile: 'В этом телефоне нет ни одного известного защите органа управления зарядкой.',
+    how6: 'При управлении через root телефон остаётся подключённым к зарядному устройству: защита останавливает зарядку на верхнем уровне и возобновляет на нижнем, записывая значение в штатный переключатель зарядки ядра. Зарядка возобновляется, когда защита выключается или сервер останавливается, а неудачная запись повторяется каждую минуту.',
   },
 };
 /** Puts {name} values into a catalogue sentence. */
@@ -10245,17 +10313,27 @@ const bgFill = (text, values = {}) => String(text).replace(/\{(\w+)\}/g, (m, k) 
 /** How each state of GET /api/battery-guard is shown: a badge class and its catalogue key. */
 const BG_STATES = {
   off: {badge: '', label: 'stOff'}, needs_setup: {badge: 'failed', label: 'stNeedsSetup'}, charging: {badge: 'running', label: 'stCharging'},
+  needs_root: {badge: 'failed', label: 'stNeedsRoot'}, no_control_file: {badge: 'failed', label: 'stNoControl'},
   holding: {badge: 'running', label: 'stHolding'}, waiting: {badge: 'starting', label: 'stWaiting'},
 };
 /** The API's error and result codes (BatteryGuardCore.Invalid, BatteryGuardCore.Outcome) and their catalogue keys. */
 const BG_ERRORS = {low_range: 'errLow', high_range: 'errHigh', gap: 'errGap', method: 'errMethod', on_url: 'errOnUrl', off_url: 'errOffUrl',
-  action: 'errAction', no_on_url: 'errNoOn', no_off_url: 'errNoOff', busy: 'errBusy', stopped: 'errStopped'};
-const BG_OUTCOMES = {answered: 'outAnswered', refused: 'outRefused', redirect: 'outRedirect', timeout: 'outTimeout', tls: 'outTls', unreachable: 'outUnreachable'};
+  action: 'errAction', no_on_url: 'errNoOn', no_off_url: 'errNoOff', busy: 'errBusy', stopped: 'errStopped',
+  control: 'errControl', no_root: 'errNoRoot', no_control_file: 'errNoControlFile'};
+const BG_OUTCOMES = {answered: 'outAnswered', refused: 'outRefused', redirect: 'outRedirect', timeout: 'outTimeout', tls: 'outTls', unreachable: 'outUnreachable',
+  written: 'outWritten', write_failed: 'outWriteFailed', root_timeout: 'outRootTimeout', root_off: 'outRootOff'};
 /** What the guard is doing right now, in one sentence. */
 function bgSummary(s, copy) {
-  const b = s.battery, v = {level: b.level, low: s.low, high: s.high};
+  const b = s.battery, v = {level: b.level, low: s.low, high: s.high}, root = s.control === 'root';
   switch (s.state) {
     case 'needs_setup': return copy.sumNeedsSetup;
+    case 'needs_root': return copy.sumNeedsRoot;
+    case 'no_control_file': return copy.sumNoControl;
+    case 'charging': if (root) return bgFill(copy.sumRootCharging, v); break;
+    case 'holding': if (root) return bgFill(copy.sumRootHolding, v); break;
+    case 'waiting': if (root) return bgFill(b.level >= s.high ? copy.sumRootWaitingOff : copy.sumRootWaitingOn, v); break;
+  }
+  switch (s.state) {
     case 'charging': return bgFill(copy.sumCharging, v);
     case 'holding': return bgFill(copy.sumHolding, v);
     case 'waiting': return bgFill(b.charging ? copy.sumWaitingOff : copy.sumWaitingOn, v);
@@ -10276,13 +10354,14 @@ const bgUrlOk = u => typeof u === 'string' && u.length <= 2000 && /^https?:\/\/[
  * has the saved addresses, so an address left empty is left out and the phone keeps its own.
  */
 function bgBody(v, copy) {
-  const low = Number(v.low), high = Number(v.high), onUrl = String(v.onUrl ?? '').trim(), offUrl = String(v.offUrl ?? '').trim();
+  const control = v.control === 'root' ? 'root' : 'plug';
+  const low = Number(v.low), high = Number(v.high), onUrl = control === 'root' ? '' : String(v.onUrl ?? '').trim(), offUrl = control === 'root' ? '' : String(v.offUrl ?? '').trim();
   if (!Number.isInteger(low) || low < 5 || low > 90) throw new Error(copy.errLow);
   if (!Number.isInteger(high) || high < 20 || high > 100) throw new Error(copy.errHigh);
   if (high - low < BG_MIN_GAP) throw new Error(bgFill(copy.errGap, {gap: BG_MIN_GAP}));
   if (onUrl && !bgUrlOk(onUrl)) throw new Error(bgFill(copy.errOnUrl, {example: BG_EXAMPLE.on}));
   if (offUrl && !bgUrlOk(offUrl)) throw new Error(bgFill(copy.errOffUrl, {example: BG_EXAMPLE.off}));
-  return {low, high, method: v.method === 'POST' ? 'POST' : 'GET', ...(onUrl ? {onUrl} : {}), ...(offUrl ? {offUrl} : {})};
+  return {low, high, method: v.method === 'POST' ? 'POST' : 'GET', ...('control' in v ? {control} : {}), ...(onUrl ? {onUrl} : {}), ...(offUrl ? {offUrl} : {})};
 }
 // ---- End battery guard helpers ---------------------------------------------------------
 
@@ -10302,15 +10381,20 @@ bgChrome();
 const bgTime = sec => new Intl.DateTimeFormat(bgLocale, {hour: '2-digit', minute: '2-digit', numberingSystem: 'latn'}).format(new Date(sec * 1000));
 async function renderBattery() { bg.s = await api('battery-guard'); drawBattery(); }
 function drawBattery() {
-  const s = bg.s, c = bgCopy, st = BG_STATES[s.state] || BG_STATES.off, l = s.last, set = !!(s.onUrl && s.offUrl);
-  const last = l ? bgFill(l.action === 'off' ? c.lastOff : c.lastOn, {time: bgTime(l.time), result: bgOutcome(l, c)}) : '';
+  const s = bg.s, c = bgCopy, st = BG_STATES[s.state] || BG_STATES.off, l = s.last, set = !!(s.onUrl && s.offUrl), root = s.control === 'root';
+  const last = l ? bgFill(root ? (l.action === 'off' ? c.lastStop : c.lastResume) : l.action === 'off' ? c.lastOff : c.lastOn, {time: bgTime(l.time), result: bgOutcome(l, c)}) : '';
   setHTML($('#bgHead'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="avatar" style="background:var(--accent-soft);color:var(--accent)">${icon('battery')}</div>
     <div class="grow" style="flex:1 1 180px"><div class="title" style="font-size:var(--text-lg);font-weight:650">${esc(bgFill(c.headline, {low: s.low, high: s.high}))}</div>
       <div class="hint">${esc(bgSummary(s, c))}</div></div>
     <span class="badge ${st.badge}">${esc(c[st.label])}</span>${switchBtn('bgToggle', s.enabled, c.switchLabel)}</div>
+    ${root && !s.rootReady ? notice('warn', esc(c.rootNotice), `<a href="#root">${esc(c.rootNoticeLink)}</a>`) : ''}
     ${l ? notice(l.ok ? 'info' : 'bad', esc(last)) : ''}</div>`);
   const addr = (label, url) => `<div class="row" style="gap:12px"><span class="hint" style="flex:0 0 90px">${esc(label)}</span><span class="grow ellipsis" style="min-width:0">${url ? `<bdi class="mono" dir="ltr" translate="no">${esc(url)}</bdi>` : `<span class="hint">${esc(c.notSet)}</span>`}</span></div>`;
-  setHTML($('#bgPlug'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="grow" style="flex:1 1 180px"><h3 style="margin:0 0 2px">${esc(c.plugTitle)}</h3>
+  if (root) setHTML($('#bgPlug'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="grow" style="flex:1 1 180px"><h3 style="margin:0 0 2px">${esc(c.rootTitle)}</h3>
+      <div class="hint">${esc(c.rootHint)}</div></div>
+      <button class="btn" data-act="bgEdit">${icon('edit')}${esc(c.change)}</button></div>
+    <div class="row" style="gap:12px"><span class="hint" style="flex:0 0 90px">${esc(c.ctlFile)}</span><span class="grow ellipsis" style="min-width:0">${s.controlFile ? `<bdi class="mono" dir="ltr" translate="no">${esc(s.controlFile)}</bdi>` : `<span class="hint">${esc(s.controlFile === '' ? c.ctlFileNone : c.ctlFileUnknown)}</span>`}</span></div></div>`);
+  else setHTML($('#bgPlug'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="grow" style="flex:1 1 180px"><h3 style="margin:0 0 2px">${esc(c.plugTitle)}</h3>
       <div class="hint">${esc(bgFill(c.plugHint, {method: s.method}))}</div></div>
       <button class="btn" data-act="bgEdit">${icon('edit')}${esc(set ? c.change : c.setUp)}</button></div>
     ${addr(c.addrOn, s.onUrl)}${addr(c.addrOff, s.offUrl)}
@@ -10321,7 +10405,7 @@ function drawBattery() {
   const example = (name, on, off) => `<li>${esc(name)}: <bdi class="mono" dir="ltr">${esc(on)}</bdi>${off ? ` · <bdi class="mono" dir="ltr">${esc(off)}</bdi>` : ''}</li>`;
   setHTML($('#bgHow'), `<div class="card pad"><h3 style="margin:0 0 6px">${esc(c.howTitle)}</h3>${mailBullets([esc(c.how1), esc(c.how2),
     `${esc(c.how3)}<ul class="plainlist">${example('Shelly', 'http://<plug>/relay/0?turn=on', 'turn=off')}${example('Tasmota', 'http://<plug>/cm?cmnd=Power%20On', 'Power%20Off')}<li>Home Assistant: ${esc(c.howHa)}</li></ul>`,
-    esc(c.how4), esc(c.how5)])}</div>`);
+    esc(c.how4), esc(c.how5), esc(c.how6)])}</div>`);
 }
 async function bgPost(body, done) {
   try { bg.s = await api('battery-guard', {method: 'POST', body}); if (done) toast(done); } catch (e) { toast(bgError(e, bgCopy), true); }
@@ -10343,9 +10427,11 @@ Object.assign(ACT, {
   bgEdit() {
     const s = bg.s, c = bgCopy;
     const address = (name, label, saved, example) => `<label class="field">${esc(label)}<input name="${name}" value="" class="mono" dir="ltr" maxlength="2000" spellcheck="false" autocomplete="off" placeholder="${esc(example)}">${saved ? `<span class="hint">${esc(bgFill(c.fKeep, {masked: '⁨' + saved + '⁩'}))}</span>` : ''}</label>`;
+    const root = s.control === 'root';
     formDialog({title: c.dlgTitle, confirm: c.save, cancel: c.cancel, locale: bgLocale,
-      body: `${address('onUrl', c.fOn, s.onUrl, BG_EXAMPLE.on)}${address('offUrl', c.fOff, s.offUrl, BG_EXAMPLE.off)}
-        <label class="field">${esc(c.fMethod)}<select name="method"><option value="GET" ${s.method === 'GET' ? 'selected' : ''}>${esc(c.mGet)}</option><option value="POST" ${s.method === 'POST' ? 'selected' : ''}>${esc(c.mPost)}</option></select></label>
+      body: `<label class="field">${esc(c.fControl)}<select name="control" data-input="bgControl"><option value="plug" ${root ? '' : 'selected'}>${esc(c.ctlPlug)}</option><option value="root" ${root ? 'selected' : ''}>${esc(c.ctlRoot)}</option></select></label>
+        <div id="bgAddr" class="stack" ${root ? 'style="display:none"' : ''}>${address('onUrl', c.fOn, s.onUrl, BG_EXAMPLE.on)}${address('offUrl', c.fOff, s.offUrl, BG_EXAMPLE.off)}
+        <label class="field">${esc(c.fMethod)}<select name="method"><option value="GET" ${s.method === 'GET' ? 'selected' : ''}>${esc(c.mGet)}</option><option value="POST" ${s.method === 'POST' ? 'selected' : ''}>${esc(c.mPost)}</option></select></label></div>
         <label class="field">${esc(c.fLow)}<input name="low" type="number" min="5" max="90" step="1" required value="${s.low}"></label>
         <label class="field">${esc(c.fHigh)}<input name="high" type="number" min="20" max="100" step="1" required value="${s.high}"><span class="hint">${esc(c.fHint)}</span></label>`,
       submit: async form => {
@@ -10355,6 +10441,8 @@ Object.assign(ACT, {
       }});
   },
 });
+/** The plug's addresses only matter with the plug. */
+INP.bgControl = t => { const box = $('#bgAddr'); if (box) box.style.display = t.value === 'root' ? 'none' : ''; };
 registerPage('battery', renderBattery, 5000);
 
 // ---- Root helpers ----------------------------------------------------------------------

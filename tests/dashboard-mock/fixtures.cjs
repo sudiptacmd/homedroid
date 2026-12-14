@@ -128,7 +128,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     cameraEnabled: true, wolEnabled: self, solverEnabled: false,
     ir: {available: self, enabled: false, ranges: [{min: 30000, max: 60000}], sent: []},
     root: {enabled: false, granted: null, detail: '', features: Object.fromEntries(ROOT_FEATURE_IDS.map(id => [id, {enabled: false, settings: {}, last: null}]))},
-    batteryGuard: {enabled: self, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
+    batteryGuard: {enabled: self, control: 'plug', stopped: false, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
     tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, exitNode: false,
@@ -752,11 +752,18 @@ function rootJson(p) {
 
 /** GET /api/battery-guard, with the state worked out as BatteryGuardCore.state does. */
 function batteryGuardJson(p) {
-  const g = p.batteryGuard, level = p.battery, charging = p.charging, configured = !!(g.onUrl && g.offUrl);
-  const due = (charging && level >= g.high) || (!charging && level <= g.low);
-  const state = !g.enabled ? 'off' : !configured ? 'needs_setup' : due ? 'waiting' : charging ? 'charging' : 'holding';
-  // Like the phone, the mock keeps the addresses to itself and answers with their masked form.
-  return {enabled: g.enabled, state, battery: {level, charging, tempC: p.metrics.batteryTemp}, low: g.low, high: g.high, method: g.method, onUrl: maskUrl(g.onUrl), offUrl: maskUrl(g.offUrl), last: g.last};
+  const g = p.batteryGuard, level = p.battery, charging = p.charging, root = g.control === 'root';
+  const ready = !!(p.root.enabled && p.root.granted), controlFile = root && ready ? '/sys/class/power_supply/battery/batt_slate_mode' : null;
+  let state;
+  if (root) {
+    // BatteryGuardCore.rootState: charging allowed unless the guard stopped it; a stop is due at the upper level, a resume at the lower.
+    const due = level >= g.high ? !g.stopped : level <= g.low ? g.stopped : false;
+    state = !g.enabled ? 'off' : !ready ? 'needs_root' : due ? 'waiting' : g.stopped ? 'holding' : 'charging';
+  } else {
+    const configured = !!(g.onUrl && g.offUrl), due = charging ? level >= g.high : level <= g.low;
+    state = !g.enabled ? 'off' : !configured ? 'needs_setup' : due ? 'waiting' : charging ? 'charging' : 'holding';
+  }
+  return {enabled: g.enabled, state, control: g.control, rootReady: ready, controlFile, battery: {level, charging, tempC: p.metrics.batteryTemp}, low: g.low, high: g.high, method: g.method, onUrl: maskUrl(g.onUrl), offUrl: maskUrl(g.offUrl), last: g.last};
 }
 /** BatteryGuardCore.mask: scheme, host and port; anything after them becomes "…". */
 function maskUrl(url) {
