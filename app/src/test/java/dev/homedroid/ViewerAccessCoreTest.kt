@@ -33,6 +33,7 @@ class ViewerAccessCoreTest {
             "firewall", "network", "wol", "battery-guard", "repeater", "camera", "cluster", "cluster/pair", "cluster/leave",
             "nodes/abc/status", "nodes/abc/terminal", "nodes/abc/files", "deploys/x/config", "deploys/x/deploy", "diagnostics",
             "ui/prefs", "desktop/computers", "macropads", "login", "unknown", "",
+            "ir", "ir/transmit", "ir/settings", "modules/ir/enable", "modules/ir/disable", "modules/tailscale/disable",
         )
         paths.forEach { p ->
             assertFalse("GET $p", ok("GET", "/api/$p"))
@@ -60,7 +61,8 @@ class ViewerAccessCoreTest {
     @Test fun modulesLoseGeneratedLoginsAndTailscaleSecrets() {
         val body = JSONObject()
             .put("core", JSONArray().put(JSONObject().put("id", "tailscale").put("name", "Tailscale")
-                .put("tailscale", JSONObject().put("hasAuthKey", true).put("status", JSONObject().put("authUrl", "https://login.tailscale.com/a/secret")))))
+                .put("tailscale", JSONObject().put("hasAuthKey", true).put("status", JSONObject().put("authUrl", "https://login.tailscale.com/a/secret")
+                    .put("vpnConflict", JSONObject().put("address", "100.90.80.70").put("key", "conflictLoggedIn"))))))
             .put("apps", JSONArray().put(JSONObject().put("id", "vaultwarden").put("name", "Vaultwarden")
                 .put("notice", "Admin token: abcd").put("setupNotice", "Password: hunter2hunter2").put("loginSetup", JSONObject().put("pending", true))
                 .put("hasConnection", true).put("state", "running")))
@@ -68,6 +70,7 @@ class ViewerAccessCoreTest {
         val out = JSONObject(redacted("/api/modules", body.toString()))
         val tailscale = out.getJSONArray("core").getJSONObject(0)
         assertFalse(tailscale.has("tailscale"))
+        assertFalse("vpnConflict lives inside the stripped object", out.toString().contains("vpnConflict"))
         val app = out.getJSONArray("apps").getJSONObject(0)
         listOf("notice", "setupNotice", "loginSetup").forEach { assertFalse(it, app.has(it)) }
         assertTrue(app.getBoolean("hasConnection"))

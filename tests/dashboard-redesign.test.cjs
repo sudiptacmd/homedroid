@@ -903,3 +903,26 @@ test('the AI page says why models cannot run on this phone', async () => {
   assert.match(await notice('android'), /need Android 10 or newer/);
   assert.match(await notice('cpu'), /can't run on this phone's CPU/);
 });
+
+test('the Tailscale card warns when another VPN app holds a tailnet address, in every dashboard language', () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const make = locale => {
+    const ctx = vm.createContext({
+      esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: locale},
+      moduleConnectionLocale: () => locale, findMod: id => ({id, name: id}),
+    });
+    vm.runInContext(script.slice(start, end) + '\nthis.tailscaleInfo = tailscaleInfo;', ctx);
+    return ctx.tailscaleInfo;
+  };
+  const out = make('en')({status: {state: 'NeedsLogin', authUrl: '', vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedOut'}}});
+  assert.match(out, /Another VPN app on this phone \(probably the Tailscale app\) is using tailnet address 100\.90\.80\.70/);
+  assert.match(out, /sign in to Homedroid's Tailscale module/);
+  const loggedIn = make('en')({status: {state: 'Running', ips: ['100.101.102.103'], peers: 0, peersOnline: 0, vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedIn'}}});
+  assert.match(loggedIn, /only reachable at Homedroid's own Tailscale address/);
+  assert.doesNotMatch(make('en')({status: {state: 'Running', ips: [], peers: 0, peersOnline: 0}}), /Another VPN app/);
+  for (const [locale, word] of [['pt-BR', 'Outro app de VPN'], ['ar', 'تطبيق VPN آخر'], ['ru', 'Другое VPN-приложение']]) {
+    const html = make(locale)({status: {state: 'Running', ips: [], peers: 0, peersOnline: 0, vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedIn'}}});
+    assert.ok(html.includes(word) && html.includes('100.90.80.70'), locale);
+  }
+});

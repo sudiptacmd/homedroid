@@ -1,0 +1,52 @@
+Stops PRoot from swallowing an outer-policy SIGSYS for a syscall number it has no name for,
+which broke the clock inside 32-bit ARM guests (the Galaxy A13 reports `date` = "Jan  0 1900"
+and apk "Operation timed out").
+
+musl on 32-bit ARM is time64: clock_gettime() calls syscall 403 (clock_gettime64) and only
+falls back to the old 32-bit syscall when the result is exactly -ENOSYS. PRoot's ARM syscall
+table has no entry for 403 (nor the other *_time64 numbers, 398..434), and get_sysnum()
+returns PR_void for every number missing from a table. The SIGSYS bookkeeping in event.c used
+`get_sysnum() == PR_void` to mean "PRoot itself voided this syscall into the avoider", so an
+Android seccomp filter trapping syscall 403 was taken for PRoot's own avoider, the SIGSYS was
+swallowed, and the tracee resumed with r0 (= SYSARG_1 = the clock id, 0 for CLOCK_REALTIME)
+as the "result": a bogus success with an untouched timespec. musl never fell back and time()
+returned garbage. 64-bit guests never hit it: aarch64 has no time64 syscalls.
+
+Compare the raw number with the avoider (is_voided_syscall), as the rest of PRoot already does.
+A trapped unnamed syscall now reaches handle_seccomp_event(), which answers -ENOSYS, so libc
+falls back. Also fixes the table bound check in translate_sysnum() (index == length read one
+entry past the end).
+
+--- a/src/tracee/event.c
++++ b/src/tracee/event.c
+@@ -624,8 +624,18 @@
+ 					 * SIGSYS (delivered before any sysenter stop on old
+ 					 * syscall-order kernels) is not wrongly swallowed.  */
+ 					if (was_sysenter) {
++						/* Compare the raw syscall number with the avoider
++						 * (is_voided_syscall), not get_sysnum() with
++						 * PR_void: get_sysnum() also yields PR_void for
++						 * every number missing from the arch's table, such
++						 * as the *_time64 syscalls on 32-bit ARM.  An outer
++						 * policy trapping one of those was then swallowed as
++						 * "ours" and the tracee resumed with its first
++						 * argument as the "result" (a bogus success) instead
++						 * of -ENOSYS, so musl never fell back to the 32-bit
++						 * syscall and the clock read as the year 1900.  */
+ 						tracee->skip_next_seccomp_signal =
+-								(get_sysnum(tracee, CURRENT) == PR_void);
++								is_voided_syscall(tracee, CURRENT);
+ 					}
+ 					else {
+ 						tracee->skip_next_seccomp_signal = false;
+--- a/src/syscall/sysnum.c
++++ b/src/syscall/sysnum.c
+@@ -92,7 +92,7 @@
+ 	index = sysnum - sysnums.offset;
+ 
+ 	/* Sanity checks.  */
+-	if (index > sysnums.length)
++	if (index >= sysnums.length)
+ 		return PR_void;
+ 
+ 	return sysnums.table[index];

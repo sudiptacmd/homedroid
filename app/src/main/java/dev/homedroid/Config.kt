@@ -54,6 +54,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("wol", false)
         set(v) = prefs.edit().putBoolean("wol", v).apply()
 
+    /** IR blaster (see [IrBlaster]): sends infrared codes through the phone's emitter. */
+    var irEnabled: Boolean
+        get() = prefs.getBoolean("ir", false)
+        set(v) = prefs.edit().putBoolean("ir", v).apply()
+
     /** Battery guard (see [BatteryGuard]): switches a smart plug to keep the battery between two levels. */
     var batteryGuardEnabled: Boolean
         get() = prefs.getBoolean("battery_guard", false)

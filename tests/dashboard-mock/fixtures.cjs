@@ -119,6 +119,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     metrics: {cpu: 6, cpuTemp: 41, batteryTemp: 33.5, rx: 42_000, tx: 9_000, cores: 8},
     autostart: true, memoryOnlyLogs: false, sshPort: 8022, appsDns: '',
     cameraEnabled: true, wolEnabled: self, solverEnabled: false,
+    ir: {available: self, enabled: false, ranges: [{min: 30000, max: 60000}], sent: []},
     batteryGuard: {enabled: self, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
@@ -393,8 +394,9 @@ function tailscaleJson(p) {
   return {enabled: p.core.tailscale, hostname: t.hostname, hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
     serve: t.serve, appRoutes: {...(t.appRoutes || {})}, proxy: t.proxy, proxyPort: 1055,
     status: !p.core.tailscale ? {state: 'Stopped'} : t.loggedOut
-      ? {error: null, state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1a2b3c4d5e6f', ips: [], dnsName: '', tailnet: '', peers: 0, peersOnline: 0, version: '1.90.4'}
+      ? {error: null, ...(t.vpnConflict ? {vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedOut'}} : {}), state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1a2b3c4d5e6f', ips: [], dnsName: '', tailnet: '', peers: 0, peersOnline: 0, version: '1.90.4'}
       : {error: null, state: 'Running', authUrl: '', ips: ['100.101.102.103', 'fd7a:115c:a1e0::6a01:6667'], dnsName: `${t.hostname}.tail1234.ts.net.`.replace(/\.$/, ''),
+        ...(t.vpnConflict ? {vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedIn'}} : {}),
         tailnet: 'you@example.com', peers: 5, peersOnline: 3, version: '1.90.4', ...(t.serve !== 'off' ? {serveUrl: `https://${t.hostname}.tail1234.ts.net`} : {}),
         ...tailscaleServeRoutes(p)}};
 }
@@ -460,6 +462,9 @@ function modules(p) {
     port: 8090, kind: 'core', installed: true, enabled: p.ai.enabled, state: p.ai.enabled ? 'running' : 'stopped'});
   core.push({id: 'wol', name: 'Wake on LAN', description: 'Wake computers at home from anywhere: the phone sends the magic packet on your network.',
     port: 0, kind: 'core', installed: true, enabled: p.wolEnabled, state: p.wolEnabled ? 'ready' : 'stopped'});
+  core.push({id: 'ir', name: 'IR blaster', description: "Send infrared codes from this phone's own emitter, for example from Home Assistant automations. Only on phones with an IR emitter.",
+    port: 0, kind: 'core', installed: true, enabled: p.ir.enabled && p.ir.available, available: p.ir.available,
+    state: !p.ir.available ? 'no IR emitter' : p.ir.enabled ? 'ready' : 'stopped'});
   core.push({id: 'battery', name: 'Battery guard', description: 'For a phone that stays plugged in: switches a smart plug so the battery stays between two levels instead of sitting at 100%.',
     port: 0, kind: 'core', installed: true, enabled: p.batteryGuard.enabled, state: p.batteryGuard.enabled ? 'ready' : 'stopped'});
   core.push({id: 'solver', name: 'Cloudflare solver', description: "Passes Cloudflare's browser checks for Prowlarr with this phone's own WebView, so indexers behind them work. A FlareSolverr stand-in that only this phone can reach; Prowlarr and its indexers are connected to it for you.",
@@ -554,7 +559,7 @@ function deployJson(p, x, withState = true) {
 }
 const deploys = p => p.deploys.map(x => deployJson(p, x));
 
-const settings = p => ({autostart: p.autostart, memoryOnlyLogs: p.memoryOnlyLogs, cameraEnabled: p.cameraEnabled, wolEnabled: p.wolEnabled, dashboardPort: 8800, sshPort: p.sshPort, appsDns: p.appsDns, webPort: 8080, viewerPasswordSet: Boolean(p.viewerPassword)});
+const settings = p => ({autostart: p.autostart, memoryOnlyLogs: p.memoryOnlyLogs, cameraEnabled: p.cameraEnabled, wolEnabled: p.wolEnabled, irEnabled: p.ir.enabled && p.ir.available, dashboardPort: 8800, sshPort: p.sshPort, appsDns: p.appsDns, webPort: 8080, viewerPasswordSet: Boolean(p.viewerPassword)});
 
 const LOG_LINES = {
   sshd: () => pick(['Accepted publickey for u0_a312 from 192.168.1.23', 'session opened', 'sftp subsystem started', 'Connection closed by 192.168.1.23']),
@@ -660,6 +665,36 @@ function networkJson(p) {
   };
 }
 
+/** GET /api/ir (IrCore.status). */
+function irJson(p) {
+  return {available: p.ir.available, enabled: p.ir.enabled && p.ir.available, frequencies: p.ir.ranges,
+    limits: {maxPattern: 1024, maxValueUs: 1_000_000, maxTotalUs: 2_000_000}};
+}
+/** The request checks of IrCore.parseRequest for {frequency, pattern}; Pronto is accepted when it is four-digit hex words with a matching length. */
+function irParse(b, ranges) {
+  let frequency, pattern;
+  const err = error => ({error});
+  if (b.pronto !== undefined && (b.frequency !== undefined || b.pattern !== undefined)) return err('Send either a Pronto code or a frequency and pattern, not both');
+  if (b.pronto !== undefined) {
+    if (typeof b.pronto !== 'string') return err('pronto must be a string');
+    const w = b.pronto.trim().split(/\s+/).filter(Boolean);
+    if (w.length < 6 || !w.every(x => /^[0-9a-fA-F]{4}$/.test(x))) return err('Pronto words are four hex digits, like 006D');
+    const v = w.map(x => parseInt(x, 16));
+    if (v[0] !== 0 || v[1] === 0 || w.length !== 4 + 2 * (v[2] + v[3]) || v[2] + v[3] === 0) return err("The Pronto code's header doesn't match");
+    const period = v[1] * 0.241246;
+    frequency = Math.round(1e6 / period);
+    pattern = v.slice(4, 4 + 2 * (v[2] || v[3])).map(x => Math.max(1, Math.round(x * period)));
+  } else {
+    ({frequency, pattern} = b);
+    if (!Number.isInteger(frequency)) return err('The frequency must be a whole number of hertz');
+    if (!Array.isArray(pattern) || !pattern.every(Number.isInteger)) return err('The pattern must be a list of microsecond durations');
+  }
+  if (!ranges.some(r => frequency >= r.min && frequency <= r.max)) return err("The frequency must be within the emitter's range");
+  if (!pattern.length || pattern.length > 1024) return err('The pattern needs 1 to 1024 values');
+  if (pattern.some(x => x < 1 || x > 1_000_000)) return err('Each pattern value must be 1–1000000 microseconds');
+  if (pattern.reduce((a, c) => a + c, 0) > 2_000_000) return err('The whole signal can last at most 2 seconds');
+  return {frequency, pattern};
+}
 function cameraJson(p) {
   const c = p.camera;
   return {armed: c.armed, busy: c.busy, recording: c.recording, selected: c.live ? null : c.selected, torch: c.torch, live: c.live,
@@ -770,6 +805,6 @@ module.exports = {
   status, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
-  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, updateJson,
+  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };

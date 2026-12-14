@@ -123,8 +123,15 @@ class Tailscale(private val p: Paths, private val c: Config) {
     /** What the dashboard shows: login state, addresses, peers and the Serve address. */
     fun status(): JSONObject {
         val o = JSONObject().put("error", lastError ?: JSONObject.NULL)
-        val raw = get("/localapi/v0/status") ?: return o.put("state", "Stopped")
+        val raw = get("/localapi/v0/status")
+        // Another VPN app holding a tailnet address (issue #206); a local interface scan, no network I/O.
+        fun conflict(ips: List<String>) = TailscaleConflictCore.detect(deviceAddresses(), ips)?.let {
+            o.put("vpnConflict", JSONObject().put("address", it.address).put("key", it.messageKey))
+        }
+        if (raw == null) { conflict(emptyList()); return o.put("state", "Stopped") }
         val s = JSONObject(raw)
+        val own = s.optJSONArray("TailscaleIPs")
+        conflict((0 until (own?.length() ?: 0)).map { own!!.getString(it) })
         val self = s.optJSONObject("Self")
         val dns = self?.optString("DNSName").orEmpty().trimEnd('.')
         val peers = s.optJSONObject("Peer")
@@ -169,6 +176,14 @@ class Tailscale(private val p: Paths, private val c: Config) {
     }
 
     companion object {
+        /** Addresses of every up interface; fast and local (no network I/O). Empty if the scan fails. */
+        private fun deviceAddresses(): List<String> = try {
+            java.net.NetworkInterface.getNetworkInterfaces().toList().filter { runCatching { it.isUp }.getOrDefault(false) }
+                .flatMap { n -> n.inetAddresses.toList().mapNotNull { it.hostAddress } }
+        } catch (_: Exception) {
+            emptyList()
+        }
+
         const val PROXY_PORT = 1055
         /** Where AdGuard Home serves plain DNS; see apps.json. */
         const val DNS_PORT = 1053

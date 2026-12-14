@@ -46,7 +46,7 @@ test('a viewer may read the dashboard and nothing else', async t => {
   }
   const denied = [
     ['modules?check=1'], ['update?refresh=1'], ['terminal'], ['files'], ['files/storage/x'], ['ssh/sessions'], ['ai'], ['mcp/token'], ['tailscale'],
-    ['cluster'], ['nodes/q3f8d2c6e1a7/status'], ['nodes/q3f8d2c6e1a7/terminal'], ['diagnostics'], ['services/web/logs'], ['modules/mosquitto/connection'],
+    ['cluster'], ['ir'], ['ir', {method: 'POST', body: {}}], ['ir/transmit', {method: 'POST', body: {}}], ['modules/ir/enable', {method: 'POST', body: {}}], ['modules/ir/disable', {method: 'POST', body: {}}], ['nodes/q3f8d2c6e1a7/status'], ['nodes/q3f8d2c6e1a7/terminal'], ['diagnostics'], ['services/web/logs'], ['modules/mosquitto/connection'],
     ['modules/mosquitto/export'], ['ui/prefs'], ['modules/'], ['deploys/x/config'], ['unknown'],
     ['settings', {method: 'POST', body: {password: 'a-brand-new-password', currentPassword: 'viewer-demo-1'}}],
     ['settings/viewer-password', {method: 'POST', body: {currentPassword: 'viewer-demo-1', clear: true}}],
@@ -79,6 +79,7 @@ test('answers for a viewer carry no secrets', async t => {
   const overview = (await f.call('overview', {cookie: viewer.cookie})).data;
   for (const m of [...overview.modules.apps, ...overview.modules.core]) for (const k of ['notice', 'setupNotice', 'loginSetup', 'tailscale']) assert.ok(!(k in m), `${m.id} ${k}`);
   for (const d of overview.deploys) for (const k of ['env', 'repo', 'build', 'start', 'hooks', 'hasToken', 'hasWebhookSecret']) assert.ok(!(k in d), `${d.id} ${k}`);
+  assert.ok(!JSON.stringify(overview).includes('vpnConflict'));
   assert.deepEqual(overview.modules.job.log, []);
   assert.ok(!('viewerPasswordSet' in (await f.call('settings', {cookie: viewer.cookie})).data));
   assert.equal(overview.status.role, 'viewer');

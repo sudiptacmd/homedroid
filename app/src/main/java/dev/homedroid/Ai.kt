@@ -321,7 +321,10 @@ class Ai(context: Context) {
             r.method == "POST" && seg == listOf("download", "cancel") -> { download?.cancelled = true; Response.ok() }
             r.method == "DELETE" && seg.size == 2 && seg[0] == "files" -> deleteModel(seg[1])
             r.method == "POST" && seg == listOf("runtime", "install") -> installRuntime()
-            r.method == "POST" && seg == listOf("runtime", "upload") -> llama.upload(r)?.let { Response.error(400, it) } ?: Response.ok().also { if (cfg.enabled) ServerService.reconcile(ctx, forceRestart = setOf(SERVICE)) }
+            r.method == "POST" && seg == listOf("runtime", "upload") -> llama.upload(r)?.let { Response.error(400, it) } ?: Response.ok().also {
+                // Listing devices runs the runtime for seconds: off the request thread, before the restart.
+                Thread({ llama.refreshDevices(); if (cfg.enabled) ServerService.reconcile(ctx, forceRestart = setOf(SERVICE)) }, "ai-runtime").apply { isDaemon = true; start() }
+            }
             r.method == "POST" && seg == listOf("benchmark") -> benchmark()
             r.method == "POST" && seg == listOf("runtime", "remove") -> { llama.remove(); if (cfg.enabled) ServerService.reconcile(ctx); Response.ok() }
             else -> Response.error(404, "No such AI endpoint")
@@ -500,7 +503,7 @@ class Ai(context: Context) {
         return job("Installing llama.cpp for this phone") {
             Jobs.line("Downloading ${llama.bundle?.optString("file")} (${(llama.bundle?.optLong("bytes") ?: 0) shr 20} MB)")
             llama.download()?.also { Jobs.line(it) } ?: run {
-                val devices = llama.devices()
+                val devices = llama.refreshDevices()
                 Jobs.line(if (devices.isEmpty()) "Installed. No GPU that llama.cpp can use was found; models run on the CPU."
                     else "Installed. GPU: " + devices.joinToString { "${it.second} (${it.first})" })
                 null
@@ -546,7 +549,7 @@ class Ai(context: Context) {
             val llama = LlamaRuntime(ctx)
             if (!c.enabled || benchmarking || !model.isFile || !llama.installed) return null
             val args = listOf(
-                "-m", model.path, "--alias", alias(file),
+                "-m", model.absolutePath, "--alias", alias(file),
                 "--host", "127.0.0.1", "--port", AiCore.LOCAL_PORT.toString(),
                 "-c", c.contextSize.toString(), "-t", c.effectiveThreads.toString(),
                 // llama.cpp's threads busy-wait for work by default (poll 50): on a phone that kept
@@ -557,7 +560,7 @@ class Ai(context: Context) {
                 "--jinja",
             ) + llama.deviceArgs()
             // The key goes through the environment so it doesn't show up in the process list.
-            return Spec(SERVICE, llama.command("llama-server", args), mapOf("LLAMA_API_KEY" to c.localKey), llama.dir)
+            return Spec(SERVICE, llama.command("llama-server", args), mapOf("LLAMA_API_KEY" to c.localKey), llama.serverDir())
         }
     }
 }
