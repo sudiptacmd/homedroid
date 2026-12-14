@@ -15,7 +15,7 @@ const CSP = "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-
 const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.wav': 'audio/wav', '.webm': 'video/webm'};
 // Direct links: a dashboard menu is also served on its own path (mirrors DirectLinksCore.kt).
 // "mcp" is left out because /mcp belongs to MCP clients, not to a dashboard page.
-const TAB_PATHS = ['overview', 'modules', 'deploys', 'mail', 'files', 'databases', 'documents', 'network', 'wol',
+const TAB_PATHS = ['overview', 'modules', 'deploys', 'mail', 'files', 'databases', 'documents', 'network', 'wol', 'ir',
   'domains', 'request-logs', 'ddns', 'firewall', 'repeater', 'camera', 'cameras', 'cluster', 'desktop', 'battery', 'ai', 'ssh', 'settings'];
 const isTabPath = pathname => TAB_PATHS.includes(pathname.replace(/\/$/, '').slice(1));
 const fail = (code, message) => { throw Object.assign(new Error(message), {code}); };
@@ -111,7 +111,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return job(p, `Moving ${to.def.name}`, () => { to.installed = to.enabled = true; from.enabled = false; if (b.removeSource) from.installed = false; });
     }
     const core = F.CORE.find(c => c.id === id);
-    if (core || ['ai', 'camera', 'wol', 'battery', 'solver', 'network'].includes(id)) {
+    if (core || ['ai', 'camera', 'wol', 'ir', 'battery', 'solver', 'network'].includes(id)) {
       if (!['enable', 'disable'].includes(action)) fail(400, 'Built-in modules can only be enabled or disabled');
       const on = action === 'enable';
       if (core) {
@@ -124,6 +124,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       }
       else if (id === 'camera') p.cameraEnabled = on;
       else if (id === 'wol') p.wolEnabled = on;
+      else if (id === 'ir') { if (on && !p.ir.available) fail(409, 'This phone has no IR emitter'); p.ir.enabled = on; }
       else if (id === 'battery') p.batteryGuard.enabled = on;
       else if (id === 'solver') p.solverEnabled = on;
       else p[id].enabled = on;
@@ -753,6 +754,19 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         return outcome.ok ? send(res, F.batteryGuardJson(p)) : send(res, {...F.batteryGuardJson(p), error: outcome.text, code: outcome.code}, 502);
       }
       bad(404, 'not_found', 'No such battery guard endpoint');
+    }
+    if (s[0] === 'ir') {
+      // Mirrors IrBlaster.kt / IrCore.kt: status is always served, transmitting needs the module on and an emitter.
+      if (method === 'GET' && s.length === 1) return send(res, F.irJson(p));
+      if (method === 'POST' && s[1] === 'transmit' && s.length === 2) {
+        if (!p.ir.enabled) fail(409, 'Turn on the IR blaster in Modules first');
+        if (!p.ir.available) fail(409, 'This phone has no IR emitter');
+        const signal = F.irParse(b, p.ir.ranges);
+        if (signal.error) fail(400, signal.error);
+        p.ir.sent.push({frequency: signal.frequency, values: signal.pattern.length, time: Date.now()});
+        return send(res, {ok: true, frequency: signal.frequency, values: signal.pattern.length, durationUs: signal.pattern.reduce((a, c) => a + c, 0)});
+      }
+      fail(404, 'No such endpoint');
     }
     if (s[0] === 'wol') {
       if (!p.wolEnabled) fail(409, 'Enable Wake on LAN first');
