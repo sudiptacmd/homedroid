@@ -26,11 +26,11 @@ test('the Settings form has the memory-only logs checkbox, off unless the phone 
   assert.ok(section.length > 0, 'the section marker exists');
 });
 
-test('the copy exists in English, Portuguese, Arabic and Russian with the same keys', () => {
+test('the copy exists in English, Portuguese, Arabic, Russian and Simplified Chinese with the same keys', () => {
   const copy = vm.runInContext('logStorageCopy', load('en').ctx);
-  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'en', 'pt-BR', 'ru']);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'en', 'pt-BR', 'ru', 'zh-CN']);
   const keys = Object.keys(copy.en).sort();
-  for (const locale of ['pt-BR', 'ar', 'ru']) {
+  for (const locale of ['pt-BR', 'ar', 'ru', 'zh-CN']) {
     assert.deepEqual(Object.keys(copy[locale]).sort(), keys, locale);
     for (const k of keys) assert.ok(copy[locale][k] && copy[locale][k] !== copy.en[k], `${locale}.${k}`);
   }

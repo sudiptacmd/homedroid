@@ -706,19 +706,19 @@ test('the short preset label and the Advanced copy are translated in every local
   const en = M.minecraftServerCopy.en;
   for (const key of ['profileLowRam', 'advancedTitle', 'advancedHint']) {
     assert.ok(en[key], `en.${key} is missing`);
-    for (const locale of ['pt-BR', 'ar']) {
+    for (const locale of ['pt-BR', 'ar', 'zh-CN']) {
       assert.ok(M.minecraftServerCopy[locale][key], `${locale}.${key} is missing`);
       assert.notEqual(M.minecraftServerCopy[locale][key], en[key], `${locale}.${key} is still English`);
     }
   }
   // Short enough never to wrap inside a third of the bar, and Western digits only.
-  for (const locale of ['en', 'pt-BR', 'ar']) {
+  for (const locale of ['en', 'pt-BR', 'ar', 'zh-CN']) {
     const label = M.minecraftServerCopy[locale].profileLowRam;
     assert.ok(label.length <= 16, `${locale}.profileLowRam is too long for one line`);
     assert.doesNotMatch(label, /[\u0660-\u0669]/, `${locale}.profileLowRam uses Arabic-Indic digits`);
   }
   // The phone guidance moved into the hint, with Western digits in Arabic too.
-  for (const locale of ['en', 'pt-BR', 'ar']) {
+  for (const locale of ['en', 'pt-BR', 'ar', 'zh-CN']) {
     const hint = M.minecraftServerCopy[locale].profileLowRamHint;
     assert.match(hint, /3-4 GB/, `${locale}.profileLowRamHint lost the phone size`);
     assert.match(hint, /A12/, `${locale}.profileLowRamHint lost the phone model`);
@@ -940,7 +940,7 @@ test('the new plugin and pack copy exists in every locale and stays translated',
     'pluginRemoveFailed']) {
     assert.ok(en[key], `en.${key} is missing`);
   }
-  for (const locale of ['pt-BR', 'ar']) {
+  for (const locale of ['pt-BR', 'ar', 'zh-CN']) {
     for (const key of ['perfSection', 'advancedTitle', 'advancedHint', 'packSection', 'packActive', 'packNone', 'packRemove',
       'pluginAdd', 'pluginAddHint', 'pluginUploading', 'pluginUploaded', 'pluginRemove', 'pluginRemoveTitle',
       'pluginRemoveText', 'pluginRemoved']) {

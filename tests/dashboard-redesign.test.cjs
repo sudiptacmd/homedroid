@@ -653,7 +653,7 @@ test('the app route copy is translated for every dashboard locale', () => {
   const ctx = vm.createContext({});
   vm.runInContext(script.slice(start, end) + '\nthis.copy = tailscaleServeCopy;', ctx);
   const en = ctx.copy.en;
-  for (const locale of ['pt-BR', 'ar', 'ru']) {
+  for (const locale of ['pt-BR', 'ar', 'ru', 'zh-CN']) {
     assert.deepEqual(Object.keys(ctx.copy[locale]).sort(), Object.keys(en).sort(), `${locale} keys must match English`);
     for (const [key, value] of Object.entries(ctx.copy[locale])) {
       assert.ok(value.trim().length > 0, `${locale}.${key} is empty`);
@@ -679,7 +679,7 @@ test('turning an app Public asks first, in the dashboard language, and the hint 
     ask: async options => { asked.push(options); return {}; },
   });
   vm.runInContext(script.slice(start, end) + '\nthis.confirm = confirmPublicRoutes; this.copy = tailscaleServeCopy;', ctx);
-  for (const locale of ['en', 'pt-BR', 'ar', 'ru']) assert.match(ctx.copy[locale].appRoutesHint, locale === 'en' ? /anyone on the internet/ : /\S/, locale);
+  for (const locale of ['en', 'pt-BR', 'ar', 'ru', 'zh-CN']) assert.match(ctx.copy[locale].appRoutesHint, locale === 'en' ? /anyone on the internet/ : /\S/, locale);
   assert.match(ctx.copy.en.appRoutesHint, /Only choose it for apps with their own login/);
   // Already Public (jellyfin), switched off, or only Tailnet: no prompt.
   assert.equal(await ctx.confirm({appRoutes: {jellyfin: 'funnel', filex: 'tailnet', immich: 'off'}}), true);
@@ -801,11 +801,11 @@ test('direct-link paths tolerate percent-encoding', () => {
   assert.equal(soloContext({pathname: '/files%2Fx'}).soloTab, null);
   assert.equal(soloContext({pathname: '/%E0%A4%A'}).soloTab, null, 'a malformed escape must not throw');
 });
-test('direct-link copy has the same keys in English, Portuguese, Arabic and Russian, and the menu uses it', () => {
+test('direct-link copy has the same keys in English, Portuguese, Arabic, Russian and Simplified Chinese, and the menu uses it', () => {
   const catalogue = vm.runInContext(`${soloSlice.slice(soloSlice.indexOf('const directLinkCopy'), soloSlice.indexOf('const directLinkText'))}\ndirectLinkCopy`, vm.createContext({}));
   const keys = Object.keys(catalogue.en).sort();
-  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'en', 'pt-BR', 'ru']);
-  for (const lang of ['pt-BR', 'ar', 'ru']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
+  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'en', 'pt-BR', 'ru', 'zh-CN']);
+  for (const lang of ['pt-BR', 'ar', 'ru', 'zh-CN']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
   const t = soloContext({pathname: '/', language: 'pt-BR'});
   t.contextmenu({target: {closest: () => t.link('ai')}, preventDefault() {}});
   assert.deepEqual([...t.menus[0].items].map(i => i.label), ['Abrir em nova guia', 'Copiar link direto']);
@@ -954,7 +954,7 @@ test('the Tailscale card warns when another VPN app holds a tailnet address, in 
   const loggedIn = make('en')({status: {state: 'Running', ips: ['100.101.102.103'], peers: 0, peersOnline: 0, vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedIn'}}});
   assert.match(loggedIn, /only reachable at Homedroid's own Tailscale address/);
   assert.doesNotMatch(make('en')({status: {state: 'Running', ips: [], peers: 0, peersOnline: 0}}), /Another VPN app/);
-  for (const [locale, word] of [['pt-BR', 'Outro app de VPN'], ['ar', 'تطبيق VPN آخر'], ['ru', 'Другое VPN-приложение']]) {
+  for (const [locale, word] of [['pt-BR', 'Outro app de VPN'], ['ar', 'تطبيق VPN آخر'], ['ru', 'Другое VPN-приложение'], ['zh-CN', '另一个 VPN 应用']]) {
     const html = make(locale)({status: {state: 'Running', ips: [], peers: 0, peersOnline: 0, vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedIn'}}});
     assert.ok(html.includes(word) && html.includes('100.90.80.70'), locale);
   }
@@ -972,7 +972,7 @@ test('the first apk update that moves Alpine asks first, names the big jumps and
     ];
     const ctx = vm.createContext({
       navigator: {language}, esc: s => String(s).replaceAll('<', '&lt;'), modules: {core: [], job: {running: false}, apps, alpineMigration: migration},
-      moduleConnectionLocale: () => /^pt/i.test(language) ? 'pt-BR' : /^ar/i.test(language) ? 'ar' : /^ru/i.test(language) ? 'ru' : 'en',
+      moduleConnectionLocale: () => /^pt/i.test(language) ? 'pt-BR' : /^ar/i.test(language) ? 'ar' : /^ru/i.test(language) ? 'ru' : /^zh(?:-(?:cn|sg|my)(?:-|$)|-hans(?:-|$)|$)/i.test(language) ? 'zh-CN' : 'en',
       findMod: id => apps.find(a => a.id === id),
       ask: async o => { prompts.push(o); return answers.shift(); },
       api: async (path, options) => { calls.push({path, body: options.body && JSON.parse(JSON.stringify(options.body))}); },
@@ -1024,13 +1024,13 @@ test('the first apk update that moves Alpine asks first, names the big jumps and
 
   // Every locale of the module copy tables carries the whole dialog; Arabic is right to left.
   const copy = vm.runInContext('ALPINE_MIGRATION_COPY', t.ctx);
-  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'en', 'pt-BR', 'ru']);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'en', 'pt-BR', 'ru', 'zh-CN']);
   for (const [loc, c] of Object.entries(copy)) {
     assert.deepEqual(Object.keys(c).sort(), Object.keys(copy.en).sort(), loc);
     assert.deepEqual(Object.keys(c.jump).sort(), ['adguard', 'ffmpeg', 'jellyfin'], loc);
     assert.match(c.title('3.25'), /3\.25/, loc); assert.match(c.confirm('3.25'), /3\.25/, loc);
   }
-  for (const [lang, loc] of [['pt-BR', 'pt-BR'], ['ar', 'ar'], ['ru-RU', 'ru']]) {
+  for (const [lang, loc] of [['pt-BR', 'pt-BR'], ['ar', 'ar'], ['ru-RU', 'ru'], ['zh-CN', 'zh-CN']]) {
     t = setup(lang, pending, [null]);
     await t.ctx.ACT.updateMod({dataset: {id: 'adguard'}, disabled: false});
     assert.equal(t.prompts[0].locale, loc); assert.notEqual(t.prompts[0].title, copy.en.title('3.25'));

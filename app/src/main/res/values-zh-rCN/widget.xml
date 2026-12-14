@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_status_label">Homedroid 状态</string>
+    <string name="widget_clock_label">Dock 时钟</string>
+    <string name="widget_clock_description">显示服务器状态的时钟。点按以打开 Dock 模式。</string>
+    <string name="dock_dream_label">Homedroid Dock</string>
+</resources>
