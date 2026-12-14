@@ -330,6 +330,16 @@
     <string name="settings_password_error">Use de 12 a 128 caracteres sem caracteres de controle</string>
     <string name="settings_password_mismatch">As senhas não coincidem</string>
     <string name="settings_password_changed">Senha alterada. Os navegadores foram desconectados.</string>
+    <string name="settings_viewer_password">Senha de visualização</string>
+    <string name="settings_viewer_password_body">Acesso somente leitura ao painel, com senha própria</string>
+    <string name="settings_viewer_password_sheet_body">Quem entrar com ela vê o painel, mas não altera nada. Salvar encerra a sessão dos visualizadores atuais.</string>
+    <string name="settings_viewer_password_changed">Senha de visualização salva. As sessões dos visualizadores foram encerradas.</string>
+    <string name="settings_viewer_password_same">Ela deve ser diferente da senha do painel</string>
+    <string name="settings_viewer_password_remove">Remover senha de visualização</string>
+    <string name="settings_viewer_password_remove_body">Encerra o acesso somente leitura e as sessões dos visualizadores</string>
+    <string name="settings_viewer_password_remove_sheet_body">As sessões dos visualizadores são encerradas e a senha de visualização deixa de funcionar.</string>
+    <string name="settings_viewer_password_removed">Senha de visualização removida</string>
+    <string name="settings_password_viewer_clash">Ela deve ser diferente da senha de visualização</string>
     <string name="settings_ssh_keys_sheet_body">Uma entrada authorized_keys por linha. As mudanças valem para novas conexões imediatamente.</string>
     <string name="settings_authorized_keys">Chaves autorizadas</string>
     <string name="settings_keys_support">Cole apenas chaves públicas (o arquivo .pub).</string>

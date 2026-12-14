@@ -66,6 +66,10 @@ a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .hidden { display: none !important; }
+/* A viewer login is read-only: the phone refuses every other request; this only hides what it would refuse. */
+html[data-role="viewer"] .nav a[data-tab]:not([data-tab="overview"]):not([data-tab="modules"]):not([data-tab="deploys"]),
+html[data-role="viewer"] .ng:not(:has(a[data-tab="overview"], a[data-tab="modules"], a[data-tab="deploys"])),
+html[data-role="viewer"] [data-nodewrap], html[data-role="viewer"] #commandOpen { display: none !important; }
 .muted { color: var(--muted); }
 .mono { font-family: var(--font-mono); font-size: calc(12.5px * var(--fs)); }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1300,7 +1304,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     <span class="context-label">Workspace <b>/</b></span>
     <label class="nodesel hidden" data-nodewrap><select data-nodesel aria-label="Phone to manage"></select></label>
     <div id="kioskHead" aria-hidden="true"><b data-kclock>--:--</b><span data-kdate></span></div>
-    <div class="grow"></div><span id="refreshState" role="status"></span>
+    <div class="grow"></div><span id="refreshState" role="status"></span><span class="badge plain hidden" id="viewBadge" role="status"></span>
     <button class="btn command-trigger" id="commandOpen" aria-label="Jump to a page or action" aria-haspopup="dialog"><svg class="i"><use href="#i-terminal"/></svg><span>Jump to…</span><kbd>⌘ K / Ctrl K</kbd></button>
     <button class="btn ghost icon" data-act="customize" title="Customize the dashboard" aria-label="Customize the dashboard"><svg class="i"><use href="#i-sliders"/></svg></button>
     <a href="#settings" class="btn ghost icon hidden" data-update-pill title="Update available" aria-label="Update available" style="color:var(--accent)"><svg class="i"><use href="#i-sparkle"/></svg><span class="sr"></span></a>
@@ -1502,6 +1506,15 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <div class="row ipcam-actions"><button class="btn primary" id="saveSettings" type="submit">Save settings</button></div>
         <div id="settingsMessage" role="status"></div>
       </form>
+      <h2 data-viewer-t="title">Viewer password</h2>
+      <div class="card pad ipcam-stack" id="viewerBox">
+        <div class="hint" data-viewer-t="hint">An optional second password for read-only access. Anyone who logs in with it can look at the dashboard but cannot change anything or see passwords and keys. Use 12–128 characters that differ from the dashboard password. Setting or removing it signs viewers out.</div>
+        <div id="viewerStatus" class="hint" role="status"></div>
+        <label class="field"><span data-viewer-t="current">Current dashboard password</span><input id="viewerCurrent" type="password" autocomplete="current-password"></label>
+        <label class="field"><span data-viewer-t="new">New viewer password</span><input id="viewerNew" type="password" minlength="12" maxlength="128" autocomplete="new-password"></label>
+        <div class="row ipcam-actions"><button class="btn primary" type="button" data-act="viewerSet" data-viewer-t="set">Set viewer password</button><button class="btn" type="button" data-act="viewerClear" data-viewer-t="clear">Remove viewer password</button></div>
+        <div id="viewerMessage" role="status"></div>
+      </div>
       <h2>Appearance</h2>
       <div class="card pad ipcam-stack" id="appearanceBox">
         <div class="row"><div class="grow"><div style="font-weight:600" data-appear-summary>Theme, layout and fonts</div><div class="hint">Layouts, 15 themes, fonts, widgets and OLED burn-in care. Saved on this phone, so every browser gets the same look.</div></div>
@@ -2375,6 +2388,7 @@ function route() {
   if (tab === 'camera' && t !== 'camera') { stopListening(); closeLive(); }
   if (tab === 'cameras' && t !== 'cameras') stopWall();
   tab = t in POLL ? t : 'overview';
+  if (document.documentElement.dataset.role === 'viewer' && !['overview', 'modules', 'deploys'].includes(tab)) tab = 'overview';
   if (tab === 'settings') { settingsLoaded = false; settingsDirty.clear(); $('#settingsMessage').textContent = ''; }
   $$('[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('.nav a[aria-current="page"]')?.scrollIntoView({block: 'nearest'});
@@ -2433,11 +2447,12 @@ function showLogin() {
   setSidebar(false, false);
   stopListening(); settingsLoaded = false; modCheckedNode = Symbol();
   ['#currentPassword', '#newPassword', '#confirmPassword'].forEach(id => $(id).value = '');
-  authed = false; clearTimeout(pollTimer);
+  authed = false; clearTimeout(pollTimer); setRole('admin');
   $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden');
   $('#password').focus();
 }
-function showApp() {
+function showApp(status) {
+  if (status?.role) setRole(status.role); // a page reload keeps the role the phone gave this login
   authed = true;
   api('update', {local: true}).then(showUpdatePill).catch(() => {});
   syncPrefs();
@@ -2448,7 +2463,7 @@ function showApp() {
 $('#loginForm').onsubmit = async e => {
   e.preventDefault();
   const btn = e.submitter; if (btn) btn.disabled = true;
-  try { await api('login', {method: 'POST', body: {password: $('#password').value}}); $('#password').value = ''; $('#loginError').textContent = ''; showApp(); }
+  try { const login = await api('login', {method: 'POST', body: {password: $('#password').value}}); setRole(login.role); $('#password').value = ''; $('#loginError').textContent = ''; showApp(); }
   catch (err) { $('#loginError').textContent = err.message; }
   finally { if (btn) btn.disabled = false; }
 };
@@ -5413,6 +5428,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-act]');
   if (!t || t.disabled) return;
   e.preventDefault();
+  if (viewerBlocks(t.dataset.act)) { toast(viewerText().blocked, true); return; }
   ACT[t.dataset.act]?.(t, e);
 });
 
@@ -9128,6 +9144,7 @@ async function renderSettings() {
     if (!settingsDirty.has('settingsSshPort')) $('#settingsSshPort').value = data.sshPort || 8022;
     if (!settingsDirty.has('settingsAppsDns')) $('#settingsAppsDns').value = data.appsDns || '';
     $('#settingsConnections').textContent = `Dashboard: ${data.dashboardPort} · SSH: ${data.sshPort} · Web hosting: ${data.webPort}`;
+    globalThis.renderViewerStatus?.(data); // defined by the Viewer access section below
     settingsLoaded = true;
   } catch (e) { $('#settingsMessage').textContent = e.message; }
 }
@@ -9615,6 +9632,83 @@ $('#announceForm').onsubmit = async e => {
 
 
 api('status', {local: true}).then(showApp).catch(showLogin);
+
+
+// ---- Viewer access ---------------------------------------------------------------------
+// An optional second, read-only login. The phone picks the role from the password that matched and
+// enforces it on every request (ViewerAccessCore.kt, 403 for anything not read-only); this section only
+// shows the role and dims the controls the phone would refuse. The copy follows the browser language.
+const viewerCopy = {
+  en: {
+    badge: 'View only', badgeTitle: 'You are signed in with the viewer password: you can look, but not change anything.',
+    blocked: 'View-only login: this action is turned off',
+    title: 'Viewer password', hint: 'An optional second password for read-only access. Anyone who logs in with it can look at the dashboard but cannot change anything or see passwords and keys. Use 12–128 characters that differ from the dashboard password. Setting or removing it signs viewers out.',
+    current: 'Current dashboard password', new: 'New viewer password', set: 'Set viewer password', clear: 'Remove viewer password',
+    isSet: 'A viewer password is set.', notSet: 'No viewer password is set.',
+    saved: 'Viewer password saved. Viewers were signed out.', removed: 'Viewer password removed. Viewers were signed out.',
+    needCurrent: 'Enter your current dashboard password', needNew: 'Enter a viewer password of 12–128 characters',
+  },
+  'pt-BR': {
+    badge: 'Somente leitura', badgeTitle: 'Você entrou com a senha de visualização: pode olhar, mas não alterar nada.',
+    blocked: 'Acesso somente leitura: esta ação está desativada',
+    title: 'Senha de visualização', hint: 'Uma segunda senha opcional para acesso somente leitura. Quem entrar com ela vê o painel, mas não altera nada nem vê senhas e chaves. Use de 12 a 128 caracteres, diferentes da senha do painel. Definir ou remover encerra a sessão dos visualizadores.',
+    current: 'Senha atual do painel', new: 'Nova senha de visualização', set: 'Definir senha de visualização', clear: 'Remover senha de visualização',
+    isSet: 'Há uma senha de visualização definida.', notSet: 'Nenhuma senha de visualização definida.',
+    saved: 'Senha de visualização salva. As sessões dos visualizadores foram encerradas.', removed: 'Senha de visualização removida. As sessões dos visualizadores foram encerradas.',
+    needCurrent: 'Informe a senha atual do painel', needNew: 'Informe uma senha de visualização de 12 a 128 caracteres',
+  },
+  ar: {
+    badge: 'للعرض فقط', badgeTitle: 'سجّلت الدخول بكلمة مرور المشاهدة: يمكنك الاطلاع دون تغيير أي شيء.',
+    blocked: 'تسجيل دخول للعرض فقط: هذا الإجراء معطّل',
+    title: 'كلمة مرور المشاهدة', hint: 'كلمة مرور ثانية اختيارية للوصول للقراءة فقط. من يسجّل الدخول بها يرى لوحة التحكم دون أن يغيّر شيئًا أو يرى كلمات المرور والمفاتيح. استخدم من 12 إلى 128 حرفًا تختلف عن كلمة مرور لوحة التحكم. تعيينها أو إزالتها يسجّل خروج المشاهدين.',
+    current: 'كلمة مرور لوحة التحكم الحالية', new: 'كلمة مرور المشاهدة الجديدة', set: 'تعيين كلمة مرور المشاهدة', clear: 'إزالة كلمة مرور المشاهدة',
+    isSet: 'تم تعيين كلمة مرور للمشاهدة.', notSet: 'لم تُعيَّن كلمة مرور للمشاهدة.',
+    saved: 'تم حفظ كلمة مرور المشاهدة. سُجّل خروج المشاهدين.', removed: 'تمت إزالة كلمة مرور المشاهدة. سُجّل خروج المشاهدين.',
+    needCurrent: 'أدخل كلمة مرور لوحة التحكم الحالية', needNew: 'أدخل كلمة مرور مشاهدة من 12 إلى 128 حرفًا',
+  },
+  ru: {
+    badge: 'Только просмотр', badgeTitle: 'Вы вошли с паролем для просмотра: можно смотреть, но не менять.',
+    blocked: 'Вход только для просмотра: это действие отключено',
+    title: 'Пароль для просмотра', hint: 'Необязательный второй пароль для доступа только для чтения. Вошедшие с ним видят панель, но ничего не могут менять и не видят пароли и ключи. От 12 до 128 символов, отличных от пароля панели. После установки или удаления наблюдатели выходят из аккаунта.',
+    current: 'Текущий пароль панели', new: 'Новый пароль для просмотра', set: 'Задать пароль для просмотра', clear: 'Удалить пароль для просмотра',
+    isSet: 'Пароль для просмотра задан.', notSet: 'Пароль для просмотра не задан.',
+    saved: 'Пароль для просмотра сохранён. Наблюдатели вышли из аккаунта.', removed: 'Пароль для просмотра удалён. Наблюдатели вышли из аккаунта.',
+    needCurrent: 'Введите текущий пароль панели', needNew: 'Введите пароль для просмотра из 12–128 символов',
+  },
+};
+const viewerText = () => viewerCopy[moduleConnectionLocale()] || viewerCopy.en;
+/** Buttons a viewer may still press: look and feel, signing out and closing dialogs. */
+const VIEWER_ACTS = new Set(['theme', 'themeMode', 'logout', 'toggleJob', 'retry', 'closeLogs', 'closeGuide', 'guide', 'guideGo', 'guideStep', 'closePreview', 'liveClose']);
+const viewerBlocks = act => document.documentElement.dataset.role === 'viewer' && !VIEWER_ACTS.has(act);
+function setRole(role) {
+  const on = role === 'viewer', t = viewerText();
+  document.documentElement.dataset.role = on ? 'viewer' : 'admin';
+  let style = $('#viewerStyle');
+  if (!style) { style = document.createElement('style'); style.id = 'viewerStyle'; document.head.append(style); }
+  style.textContent = on ? `html[data-role="viewer"] [data-act]${[...VIEWER_ACTS].map(a => `:not([data-act="${a}"])`).join('')} { opacity: .45; cursor: not-allowed; }` : '';
+  const badge = $('#viewBadge');
+  badge.textContent = t.badge; badge.title = t.badgeTitle; badge.classList.toggle('hidden', !on);
+  if (on) prefsRemote = false; // the phone keeps the layout for the owner; a viewer's changes stay in this browser
+  $$('[data-viewer-t]').forEach(el => { el.textContent = t[el.dataset.viewerT]; });
+}
+function renderViewerStatus(data) { $('#viewerStatus').textContent = data.viewerPasswordSet ? viewerText().isSet : viewerText().notSet; }
+async function viewerPasswordSave(clear) {
+  const t = viewerText(), msg = $('#viewerMessage'), current = $('#viewerCurrent').value, password = $('#viewerNew').value;
+  msg.textContent = '';
+  if (!current) { msg.textContent = t.needCurrent; return; }
+  if (!clear && (password.length < 12 || password.length > 128)) { msg.textContent = t.needNew; return; }
+  try {
+    await api('settings/viewer-password', {method: 'POST', body: clear ? {currentPassword: current, clear: true} : {currentPassword: current, password}});
+    $('#viewerCurrent').value = ''; $('#viewerNew').value = '';
+    msg.textContent = clear ? t.removed : t.saved;
+    settingsLoaded = false; await renderSettings();
+  } catch (e) { msg.textContent = e.message; }
+}
+Object.assign(ACT, {viewerSet: () => viewerPasswordSave(false), viewerClear: () => viewerPasswordSave(true)});
+setRole('admin');
+// The show-password buttons come from the section below, which runs after this one.
+document.addEventListener('DOMContentLoaded', () => ['#viewerCurrent', '#viewerNew'].forEach(id => addPasswordToggle($(id))));
+// ---- End viewer access -----------------------------------------------------------------
 
 // ---- Password toggle -------------------------------------------------------------------
 // A real <button> beside a password field so a keyboard, D-pad or TV remote can reveal it

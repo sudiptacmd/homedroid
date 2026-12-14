@@ -203,6 +203,14 @@ class Config(ctx: Context) {
             ?: if (secrets.unreadable("dashboard_password")) "" else randomPassword().also { secrets.put("dashboard_password", it) }
         set(value) = secrets.put("dashboard_password", value)
 
+    /**
+     * Salted hash of the optional read-only viewer password (see [ViewerAccessCore]); empty when
+     * there is none. Only the hash is stored, so the phone cannot show the viewer password again.
+     */
+    var viewerPasswordHash: String
+        get() = secrets.get("viewer_password_hash").orEmpty()
+        set(value) = secrets.put("viewer_password_hash", value)
+
     private fun randomPassword(): String {
         val alphabet = "abcdefghijkmnpqrstuvwxyz23456789"
         val rnd = java.security.SecureRandom()

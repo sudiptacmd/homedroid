@@ -352,6 +352,16 @@
     <string name="settings_password_error">استخدم من 12 إلى 128 حرفًا بلا رموز تحكّم</string>
     <string name="settings_password_mismatch">كلمتا المرور غير متطابقتين</string>
     <string name="settings_password_changed">تم تغيير كلمة المرور. سُجّل خروج المتصفحات.</string>
+    <string name="settings_viewer_password">كلمة مرور المشاهدة</string>
+    <string name="settings_viewer_password_body">وصول للقراءة فقط إلى لوحة التحكم بكلمة مرور خاصة</string>
+    <string name="settings_viewer_password_sheet_body">من يسجّل الدخول بها يرى لوحة التحكم دون أن يغيّر شيئًا. الحفظ يسجّل خروج المشاهدين الحاليين.</string>
+    <string name="settings_viewer_password_changed">تم حفظ كلمة مرور المشاهدة. سُجّل خروج المشاهدين.</string>
+    <string name="settings_viewer_password_same">يجب أن تختلف عن كلمة مرور لوحة التحكم</string>
+    <string name="settings_viewer_password_remove">إزالة كلمة مرور المشاهدة</string>
+    <string name="settings_viewer_password_remove_body">إيقاف وصول القراءة فقط وتسجيل خروج المشاهدين</string>
+    <string name="settings_viewer_password_remove_sheet_body">يُسجَّل خروج المشاهدين وتتوقف كلمة مرور المشاهدة عن العمل.</string>
+    <string name="settings_viewer_password_removed">تمت إزالة كلمة مرور المشاهدة</string>
+    <string name="settings_password_viewer_clash">يجب أن تختلف عن كلمة مرور المشاهدة</string>
     <string name="settings_ssh_keys_sheet_body">مدخل authorized_keys واحد في كل سطر. تُطبَّق التغييرات فورًا على الاتصالات الجديدة.</string>
     <string name="settings_authorized_keys">المفاتيح المصرّح لها</string>
     <string name="settings_keys_support">الصق المفاتيح العامة فقط (ملف pub).</string>

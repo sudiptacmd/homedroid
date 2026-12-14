@@ -339,6 +339,16 @@
     <string name="settings_password_error">Use 12 to 128 characters without control characters</string>
     <string name="settings_password_mismatch">The passwords don\'t match</string>
     <string name="settings_password_changed">Password changed. Browsers were signed out.</string>
+    <string name="settings_viewer_password">Viewer password</string>
+    <string name="settings_viewer_password_body">Read-only dashboard access with its own password</string>
+    <string name="settings_viewer_password_sheet_body">Anyone who signs in with it can see the dashboard but change nothing. Saving signs out current viewers.</string>
+    <string name="settings_viewer_password_changed">Viewer password saved. Viewers were signed out.</string>
+    <string name="settings_viewer_password_same">It must differ from the dashboard password</string>
+    <string name="settings_viewer_password_remove">Remove viewer password</string>
+    <string name="settings_viewer_password_remove_body">Stop read-only access and sign out viewers</string>
+    <string name="settings_viewer_password_remove_sheet_body">Viewers are signed out and the viewer password stops working.</string>
+    <string name="settings_viewer_password_removed">Viewer password removed</string>
+    <string name="settings_password_viewer_clash">It must differ from the viewer password</string>
     <string name="settings_ssh_keys_sheet_body">One authorized_keys entry per line. Changes apply to new connections right away.</string>
     <string name="settings_authorized_keys">Authorized keys</string>
     <string name="settings_keys_support">Paste public keys only (the .pub file).</string>

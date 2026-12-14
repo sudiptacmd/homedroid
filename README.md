@@ -312,6 +312,17 @@ and choose **Copy direct link** to bookmark that page alone, such as `http://<ph
 back to the whole dashboard, and asks for the dashboard password like the main address. MCP keeps
 `/mcp` for AI clients, so it has no direct link.
 
+### Viewer password
+
+Set an optional second, read-only password in **Settings → Viewer password** on the dashboard, or
+**Settings → Access → Viewer password** in the phone app. Anyone who logs in with it sees a
+**View only** badge and can look at the Overview, Modules and Deployments pages, and nothing else:
+the phone refuses every other request with 403 (no terminal, files, logs, AI, MCP, cluster or any
+change), and leaves out generated logins, connection details, keys and tokens. It needs 12-128
+characters, must differ from the dashboard password, is stored only as a salted hash, shares the
+dashboard password's attempt limits, and setting or removing it signs viewers out. Scripts cannot
+use it as a bearer token.
+
 ### Direct Share
 
 Open **Files & Data → Direct Share** or go straight to `http://<phone-ip>:8800/share/` on each

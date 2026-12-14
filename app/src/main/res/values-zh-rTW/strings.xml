@@ -336,6 +336,16 @@
     <string name="settings_password_error">請使用 12 到 128 個字元，且不得包含控制字元</string>
     <string name="settings_password_mismatch">兩次輸入的密碼不相符</string>
     <string name="settings_password_changed">密碼已變更。所有瀏覽器都已登出。</string>
+    <string name="settings_viewer_password">檢視密碼</string>
+    <string name="settings_viewer_password_body">以專用密碼取得控制台的唯讀存取</string>
+    <string name="settings_viewer_password_sheet_body">使用此密碼登入的人只能檢視控制台，無法變更任何內容。儲存後，目前的檢視者會登出。</string>
+    <string name="settings_viewer_password_changed">檢視密碼已儲存。檢視者已登出。</string>
+    <string name="settings_viewer_password_same">必須與控制台密碼不同</string>
+    <string name="settings_viewer_password_remove">移除檢視密碼</string>
+    <string name="settings_viewer_password_remove_body">停止唯讀存取並登出檢視者</string>
+    <string name="settings_viewer_password_remove_sheet_body">檢視者會登出，且檢視密碼將失效。</string>
+    <string name="settings_viewer_password_removed">檢視密碼已移除</string>
+    <string name="settings_password_viewer_clash">必須與檢視密碼不同</string>
     <string name="settings_ssh_keys_sheet_body">每行輸入一組 authorized_keys 項目。變更會立即套用至新連線。</string>
     <string name="settings_authorized_keys">授權金鑰</string>
     <string name="settings_keys_support">請只貼上公開金鑰（.pub 檔案）。</string>

@@ -339,6 +339,16 @@
     <string name="settings_password_error">Usa de 12 a 128 caracteres sin caracteres de control</string>
     <string name="settings_password_mismatch">Las contraseñas no coinciden</string>
     <string name="settings_password_changed">Contraseña cambiada. Se ha cerrado la sesión de los navegadores.</string>
+    <string name="settings_viewer_password">Contraseña de solo lectura</string>
+    <string name="settings_viewer_password_body">Acceso de solo lectura al panel, con su propia contraseña</string>
+    <string name="settings_viewer_password_sheet_body">Quien inicie sesión con ella puede ver el panel, pero no cambiar nada. Al guardar se cierra la sesión de los lectores actuales.</string>
+    <string name="settings_viewer_password_changed">Contraseña de solo lectura guardada. Se cerró la sesión de los lectores.</string>
+    <string name="settings_viewer_password_same">Debe ser distinta de la contraseña del panel</string>
+    <string name="settings_viewer_password_remove">Quitar contraseña de solo lectura</string>
+    <string name="settings_viewer_password_remove_body">Detiene el acceso de solo lectura y cierra la sesión de los lectores</string>
+    <string name="settings_viewer_password_remove_sheet_body">Se cierra la sesión de los lectores y la contraseña de solo lectura deja de funcionar.</string>
+    <string name="settings_viewer_password_removed">Contraseña de solo lectura eliminada</string>
+    <string name="settings_password_viewer_clash">Debe ser distinta de la contraseña de solo lectura</string>
     <string name="settings_ssh_keys_sheet_body">Una entrada de authorized_keys por línea. Los cambios se aplican de inmediato a las conexiones nuevas.</string>
     <string name="settings_authorized_keys">Claves autorizadas</string>
     <string name="settings_keys_support">Pega solo claves públicas (el archivo .pub).</string>

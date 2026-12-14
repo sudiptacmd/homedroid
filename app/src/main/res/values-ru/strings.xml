@@ -345,6 +345,16 @@
     <string name="settings_password_error">Используйте от 12 до 128 символов без управляющих символов</string>
     <string name="settings_password_mismatch">Пароли не совпадают</string>
     <string name="settings_password_changed">Пароль изменён. Браузеры вышли из аккаунта.</string>
+    <string name="settings_viewer_password">Пароль для просмотра</string>
+    <string name="settings_viewer_password_body">Доступ к панели только для чтения с отдельным паролем</string>
+    <string name="settings_viewer_password_sheet_body">Вошедшие с ним видят панель, но ничего не могут менять. После сохранения текущие наблюдатели выйдут из аккаунта.</string>
+    <string name="settings_viewer_password_changed">Пароль для просмотра сохранён. Наблюдатели вышли из аккаунта.</string>
+    <string name="settings_viewer_password_same">Он должен отличаться от пароля панели</string>
+    <string name="settings_viewer_password_remove">Удалить пароль для просмотра</string>
+    <string name="settings_viewer_password_remove_body">Отключить доступ только для чтения и завершить сеансы наблюдателей</string>
+    <string name="settings_viewer_password_remove_sheet_body">Наблюдатели выйдут из аккаунта, а пароль для просмотра перестанет работать.</string>
+    <string name="settings_viewer_password_removed">Пароль для просмотра удалён</string>
+    <string name="settings_password_viewer_clash">Он должен отличаться от пароля для просмотра</string>
     <string name="settings_ssh_keys_sheet_body">Одна запись authorized_keys на строку. Изменения сразу применяются к новым подключениям.</string>
     <string name="settings_authorized_keys">Авторизованные ключи</string>
     <string name="settings_keys_support">Вставляйте только открытые ключи (файл .pub).</string>
