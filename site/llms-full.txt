@@ -69,8 +69,8 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - Romm: memory 450–800 MB, CPU medium. MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.
 - Fireshare: memory 200–400 MB, CPU medium. About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.
 - OpenTubeX Sync: memory 20–40 MB, CPU low. About 21 MB idle; a sync uses a little CPU for a moment.
-- YTPTube: memory 150–400 MB (estimate), CPU medium. Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed.
-- opencode: memory 200–500 MB (estimate), CPU medium. Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.
+- YTPTube: memory 135–400 MB, CPU medium. Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed.
+- opencode: memory 340–600 MB, CPU medium. Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.
 
 ## Installing other Linux software
 Homedroid includes Alpine Linux. In the dashboard, open Terminal, choose Alpine Linux and install packages with apk (for example apk add python3 git); over SSH, run alpine first. Packages persist across restarts and Homedroid updates. Video: https://homedroid.seltiv.com/#packages

@@ -38,6 +38,11 @@ mock API data, not hardware benchmarks. Last updated: 13 December 2026.*
 
 ## What’s new
 
+**1.3.0** moves to Alpine Linux 3.25 (AdGuard Home 1.0), adds a read-only viewer password, a download progress bar,
+an IR blaster module and the YTPTube and opencode modules, translates most of the web dashboard into Portuguese, Arabic
+and Russian, fixes a crash in diagnostics, and closes the findings of a security audit. See the
+[release notes](docs/releases/v1.3.0.md).
+
 **1.2.3** keeps generated logins out of service logs (the module card reads them from their files instead), masks secrets in
 the MCP log tool, adds Russian, makes the show-password button reachable with a TV remote or keyboard, and states the Android 8.0+
 requirement more clearly. See the [release notes](docs/releases/v1.2.3.md).
@@ -275,8 +280,8 @@ each module card, and the phone app on each app.
 | Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
-| YTPTube | 150–400 MB (estimate) | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
-| opencode | 200–500 MB (estimate) | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
+| YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
+| opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
