@@ -54,7 +54,7 @@ class DashboardActivity : MobileActivity() {
         // A slim app bar: back to the native screens, the title and "open in browser".
         val bar = design.row().apply { minimumHeight = design.dp(56); setPadding(design.dp(4), 0, design.dp(4), 0) }
         bar.addView(design.iconButton(Icon.ChevronRight, "Back to Homedroid") { finish() }.apply { rotation = design.backRotation })
-        bar.addView(design.text("Control panel", TypeStyle.TitleLarge), design.lp(0, -2, 1f, start = Space.XS))
+        bar.addView(design.text(getString(R.string.label_dashboard), TypeStyle.TitleLarge), design.lp(0, -2, 1f, start = Space.XS))
         bar.addView(design.iconButton(Icon.OpenExternal, "Open in browser") { openInBrowser() })
         root.addView(bar)
         message = design.text("Connecting to your phone…", TypeStyle.BodyLarge, design.muted).apply {
