@@ -56,6 +56,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         }
         // With storage access, expose each volume at the path Android makes accessible.
         if (Storage.hasAccess(ctx)) for (v in Storage.volumes(ctx)) addAll(listOf("-b", v.root.path))
+        // Root feature "disks": USB disks are mounted under this folder after modules start, so bind the folder itself.
+        if (Config(ctx).rootFeatureEnabled("disks")) File(ctx.filesDir, RootDisksCore.DIR_NAME).also { it.mkdirs() }.let { addAll(listOf("-b", it.path)) }
         for ((host, guest) in binds) addAll(listOf("-b", "$host:$guest"))
         add("/usr/bin/env")
         add("-i")
