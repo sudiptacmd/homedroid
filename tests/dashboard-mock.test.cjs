@@ -595,6 +595,47 @@ test('mock network jobs, AI streaming/downloads/routines and deployments complet
   assert.equal((await f.request('deploys', 'POST', {name: 'test', repo: 'https://example.com/test', port: 3300, runtime: 'node', env: {}})).status, 200);
   await waitFor('deploys', data => data.find(d => d.id === 'test')?.commit);
 });
+test('mock check-git and per-deploy check validate Git access, and export keeps credentials out', async t => {
+  const f = await fixture(t);
+  const hex40 = /^[0-9a-f]{40}$/, SECRET = 'supersecret-token-42';
+  // The create form's check-git route mirrors GitAuthCore's validation and answers with a HEAD commit.
+  const checkGit = body => f.request('deploys/check-git', 'POST', {branch: 'main', ...body});
+  const ok = (await checkGit({repo: 'https://example.com/you/repo', auth: {kind: 'token', secret: SECRET}})).data;
+  assert.equal(ok.ok, true); assert.match(ok.head, hex40);
+  assert.equal((await checkGit({repo: ''})).status, 400);
+  assert.equal((await checkGit({repo: 'git@example.com:you/repo', auth: {kind: 'token', secret: SECRET}})).status, 400, 'token access needs https://');
+  assert.equal((await checkGit({repo: 'https://example.com/you/repo', auth: {kind: 'token'}})).status, 400, 'token access needs the token');
+  assert.equal((await checkGit({repo: 'https://example.com/you/repo', auth: {kind: 'password', user: 'me'}})).status, 400, 'password access needs the password');
+  assert.equal((await checkGit({repo: 'https://example.com/you/repo', auth: {kind: 'ssh', key: '-----BEGIN OPENSSH PRIVATE KEY-----'}})).status, 400, 'ssh access needs a git@ URL');
+  assert.equal((await checkGit({repo: 'git@example.com:you/repo', auth: {kind: 'ssh', key: 'BEGIN PRIVATE KEY'}})).status, 200);
+  // A deploy created with Git access reports only the kind and the user; the secret never leaves the server.
+  const priv = (await f.request('deploys', 'POST', {name: 'priv', repo: 'https://example.com/you/priv', port: 3301, runtime: 'node', env: {A: 'B'}, auth: {kind: 'token', secret: SECRET}})).data;
+  assert.deepEqual(priv.auth, {kind: 'token', user: '', hasSecret: true, hasKey: false});
+  assert.ok(!JSON.stringify(priv).includes(SECRET), 'the created deploy must not echo the secret');
+  const listed = (await f.request('deploys')).data.find(d => d.id === 'priv');
+  assert.deepEqual(listed.auth, {kind: 'token', user: '', hasSecret: true, hasKey: false});
+  assert.ok(!JSON.stringify(listed).includes(SECRET), 'polled status must not carry the secret');
+  // Check with the stored credentials, and the shareable export carries no secrets.
+  const checked = (await f.request('deploys/priv/check', 'POST', {})).data;
+  assert.equal(checked.ok, true); assert.match(checked.head, hex40);
+  const exp = (await f.request('deploys/priv/export')).data;
+  assert.equal(exp.kind, 'homedroid-deploy-settings');
+  assert.deepEqual(exp.auth, {kind: 'token', user: ''});
+  assert.deepEqual(exp.envKeys, ['A']);
+  assert.equal(exp.repo, 'https://example.com/you/priv');
+  assert.ok(!JSON.stringify(exp).includes(SECRET), 'the export must not carry the secret');
+  // Secrets storage round-trips: created as dotenv, switched back to storage in the settings.
+  await f.waitFor('job', data => !data.running);
+  const dot = (await f.request('deploys', 'POST', {name: 'dot', repo: 'https://example.com/you/dot', port: 3303, runtime: 'node', env: {V: 'x'}, secretKind: 'dotenv'})).data;
+  assert.equal(dot.secretKind, 'dotenv');
+  assert.equal((await f.request('deploys/dot/settings', 'POST', {secretKind: 'storage'})).data.secretKind, 'storage');
+  // An upload deploy has no Git access to check. The deploy jobs must finish first.
+  await f.waitFor('job', data => !data.running);
+  assert.equal((await f.request('deploys', 'POST', {name: 'up', source: 'upload', port: 3302, env: {}})).status, 200);
+  const refused = await f.request('deploys/up/check', 'POST', {});
+  assert.equal(refused.status, 409);
+  assert.match(refused.data.error, /deploys from an upload/);
+});
 test('mock refuses to delete a library without the typed confirmation word', async t => {
   const f = await fixture(t);
   for (const [action, body] of [['remove', {deleteData: true, deleteLibrary: true}], ['clear', {deleteLibrary: true}],

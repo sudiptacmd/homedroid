@@ -127,10 +127,11 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
      * If an apk script fails with a TLS trust error (#28), the rootfs trust is repaired
      * ([repairTrust]) and the script runs once more.
      */
-    fun run(script: String, log: (String) -> Unit, env: Map<String, String> = emptyMap()): Int {
+    fun run(script: String, log: (String) -> Unit, env: Map<String, String> = emptyMap(),
+            binds: List<Pair<String, String>> = emptyList()): Int {
         val seen = StringBuilder()
         val tee: (String) -> Unit = { line -> if (seen.length < 64 * 1024) seen.append(line).append('\n'); log(line) }
-        var rc = runOnce(script, tee, env)
+        var rc = runOnce(script, tee, env, binds)
         var stage = 0
         while (rc != 0 && stage < 2 && AlpineTrustCore.runsApk(script) &&
             AlpineTrustCore.isTlsTrustError(seen.toString())
@@ -138,13 +139,14 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             stage++
             if (!repairTrust(stage, log)) continue
             seen.setLength(0)
-            rc = runOnce(script, tee, env)
+            rc = runOnce(script, tee, env, binds)
         }
         return rc
     }
 
-    private fun runOnce(script: String, log: (String) -> Unit, env: Map<String, String>): Int {
-        val pb = ProcessBuilder(command(listOf("/bin/sh", "-euc", script), env))
+    private fun runOnce(script: String, log: (String) -> Unit, env: Map<String, String>,
+                        binds: List<Pair<String, String>> = emptyList()): Int {
+        val pb = ProcessBuilder(command(listOf("/bin/sh", "-euc", script), env, binds))
             .directory(paths.home)
             .redirectErrorStream(true)
         pb.environment().putAll(processEnv())

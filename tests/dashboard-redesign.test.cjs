@@ -633,6 +633,25 @@ test('the app route copy is translated for every dashboard locale', () => {
   }
 });
 
+test('the deployment Git access copy is translated for every dashboard locale', () => {
+  const start = script.indexOf('const deploysCopy =');
+  const end = script.indexOf('const deploysText', start);
+  const ctx = vm.createContext({});
+  vm.runInContext(script.slice(start, end) + '\nthis.copy = deploysCopy;', ctx);
+  const en = ctx.copy.en;
+  for (const locale of ['pt-BR', 'ar']) {
+    assert.deepEqual(Object.keys(ctx.copy[locale]).sort(), Object.keys(en).sort(), `${locale} keys must match English`);
+    for (const [key, value] of Object.entries(ctx.copy[locale])) {
+      assert.ok(value.trim().length > 0, `${locale}.${key} is empty`);
+      assert.equal(value.includes('%1'), en[key].includes('%1'), `${locale}.${key} must keep the placeholder`);
+    }
+    // Product wording stays, everything the user reads is translated.
+    for (const key of ['kindNone', 'kindToken', 'kindPassword', 'kindSsh', 'keyHint', 'secretSaved', 'repoHint', 'checkOkHead', 'importFail']) {
+      assert.notEqual(ctx.copy[locale][key], en[key], `${locale}.${key} is still English`);
+    }
+  }
+});
+
 test('turning an app Public asks first, in the dashboard language, and the hint warns about it', async () => {
   const start = script.indexOf('// ---- Tailscale');
   const end = script.indexOf('// ---- Setup guides', start);

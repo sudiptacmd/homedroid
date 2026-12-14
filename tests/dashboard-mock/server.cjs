@@ -702,6 +702,23 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         return send(res, job(p, `Moving ${d.name}`, () => { p.deploys.push(structuredClone(d)); if (b.removeSource) from.deploys = from.deploys.filter(x => x !== d); }));
       }
       if (method === 'POST' && s[2] === 'redeploy') { const d = need(p.deploys.find(x => x.id === s[1])); return send(res, job(p, `Deploying ${d.name}`, () => { d.commit = F.hex(40); d.error = null; F.bump(p, 'deploy-' + d.id); })); }
+      if (method === 'POST' && s[1] === 'check-git' && s.length === 2) {
+        const repo = b.repo, auth = b.auth || {};
+        if (!repo?.trim()) fail(400, 'Enter the repository URL');
+        if ((auth.kind === 'token' || auth.kind === 'password') && !repo.startsWith('https://')) fail(400, 'token access needs an https:// repository URL');
+        if (auth.kind === 'token' && !auth.secret) fail(400, 'enter the access token');
+        if (auth.kind === 'password' && (!auth.user || !auth.secret)) fail(400, 'enter the username and password');
+        if (auth.kind === 'ssh' && !(repo.startsWith('git@') || repo.startsWith('ssh://'))) fail(400, 'SSH access needs a git@ or ssh:// repository URL');
+        if (auth.kind === 'ssh' && !/PRIVATE KEY/.test(auth.key || '')) fail(400, 'paste an OpenSSH private key');
+        return send(res, {ok: true, head: F.hex(40)});
+      }
+      if (method === 'POST' && s[2] === 'check') { const d = need(p.deploys.find(x => x.id === s[1])); if (d.source !== 'git') fail(409, `${d.name} deploys from an upload`); return send(res, {ok: true, head: F.hex(40)}); }
+      if (method === 'GET' && s[2] === 'export') {
+        const d = need(p.deploys.find(x => x.id === s[1]));
+        return send(res, {kind: 'homedroid-deploy-settings', version: 1, name: d.name, source: d.source || 'git', repo: d.source === 'git' ? (d.repo || '').replace(/:\/\/[^@/]+@/, '://') : '', branch: d.branch,
+          port: d.port, runtime: d.runtime, build: d.build, start: d.start, envKeys: Object.keys(d.env || {}).sort(), auth: {kind: d.auth?.kind || 'none', user: d.auth?.user || ''},
+          autoDeploy: !!d.autoDeploy, secretKind: d.secretKind || 'storage', replicated: !!d.replicated, balanced: d.balanced || null, pipeline: d.pipeline || []});
+      }
       if (method === 'DELETE' && s.length === 2) { need(p.deploys.find(x => x.id === s[1])); p.deploys = p.deploys.filter(x => x.id !== s[1]); return send(res, ok); }
     }
     if (s[0] === 'ssh' && s.length === 2 && ['keys', 'sessions', 'history'].includes(s[1])) {

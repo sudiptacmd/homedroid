@@ -279,6 +279,7 @@ class Dashboard(private val ctx: Context) {
             r.method == "GET" && seg == listOf("services") -> Response.json(servicesJson())
             r.method == "GET" && seg == listOf("deploys") -> Response.json(deploysJson())
             r.method == "POST" && seg == listOf("deploys") -> createDeploy(r)
+            r.method == "POST" && seg == listOf("deploys", "check-git") -> checkGit(r)
             r.method == "POST" && seg.size == 3 && seg[0] == "deploys" -> deployAction(seg[1], seg[2])
             r.method == "DELETE" && seg.size == 2 && seg[0] == "deploys" -> deleteDeploy(seg[1])
             seg.firstOrNull() == "db" -> databases.handle(r, seg.drop(1).filter { it.isNotEmpty() })
@@ -1105,16 +1106,55 @@ class Dashboard(private val ctx: Context) {
         return Response.error(404, "No such IPCam endpoint")
     }
 
+    /**
+     * POST /api/deploys/check-git: the "Check access" button of the create form. Runs
+     * git ls-remote against [repo] with the credentials the form shows, so they are
+     * verified before a deployment exists.
+     */
+    private fun checkGit(r: Request): Response {
+        if (!alpine.installed) return Response.error(409, "Install the Alpine system first")
+        val o = r.json()
+        val repo = o.optString("repo").trim()
+        if (repo.isEmpty()) return Response.error(400, "Enter the repository URL")
+        val branch = o.optString("branch", "main").ifEmpty { "main" }
+        val auth = try {
+            GitAuthCore.parse(o.optJSONObject("auth") ?: JSONObject(), repo)
+        } catch (e: IllegalArgumentException) {
+            return Response.error(400, e.message ?: "invalid Git access")
+        }
+        val head = StringBuilder()
+        val rc = try {
+            alpine.run(deploys.remoteHeadScript(), { line -> if (head.isEmpty()) head.append(line.trim()) },
+                mapOf("REPO" to repo, "BRANCH" to branch) + GitAuthCore.env(auth, repo))
+        } catch (e: Exception) {
+            return Response.error(400, e.message ?: "the check couldn't run")
+        }
+        return if (rc == 0 && head.length == 40)
+            Response.json(JSONObject().put("ok", true).put("head", head.toString()))
+        else
+            Response.error(400, "Git couldn't reach the repository with these credentials")
+    }
+
     private fun createDeploy(r: Request): Response {
         val d = try {
             deploys.create(r.json())
         } catch (e: IllegalArgumentException) {
             return Response.error(400, e.message ?: "invalid deployment")
         }
+        // "dotenv" secrets go to the file beside the project right away; the stored JSON
+        // keeps only the keys, so nothing shows up twice when the settings are exported.
+        if (d.secretKind == "dotenv") try {
+            val merged = deploys.writeDotenv(d, alpine, d.env)
+            deploys.storeEnvKeysOnly(d.id, merged.keys)
+        } catch (e: IllegalArgumentException) {
+            deploys.remove(d.id)
+            return Response.error(400, e.message ?: "invalid environment variables")
+        }
         // An uploaded project deploys once its archive arrives.
         if (d.source == "git") ServerService.deploy(ctx, d.id)
         // The hook secrets are shown this once; only the token's hash is kept.
-        return Response.json(d.toJson(null).put("token", deploys.issueToken(d.id)).put("webhookSecret", d.webhookSecret))
+        val fresh = deploys.get(d.id) ?: d
+        return Response.json(fresh.toJson(null).put("token", deploys.issueToken(d.id)).put("webhookSecret", fresh.webhookSecret))
     }
 
     private fun deployAction(id: String, action: String): Response {

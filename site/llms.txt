@@ -19,7 +19,7 @@ Requires Android 8+. 64-bit recommended; Immich and local llama.cpp need 64-bit.
 - [1.2.3 release](https://github.com/sudiptacmd/homedroid/releases/tag/v1.2.3): APKs and Desktop downloads.
 - [Release notes](https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v1.2.3.md): changes and verification limits.
 - [MacroPads guide](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/macropads.md): actions and permissions.
-- [Deploy hooks](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/deploy-hooks.md): CI and pipelines.
+- [Deploy hooks](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/deploy-hooks.md): CI, pipelines, Git access, secrets storage and persistent data.
 - [MCP guide](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mcp.md): assistant connection and client setup.
 - [Mail server guide](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mail.md): setup, relays and troubleshooting.
 - [Wi-Fi repeater guide](https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/wifi-repeater.md): Wi-Fi Direct and the built-in proxy.
