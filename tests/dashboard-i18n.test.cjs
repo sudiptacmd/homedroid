@@ -1,0 +1,89 @@
+'use strict';
+// Guards for the dashboard copy catalogue (DASH_ROWS in dashboard.html): row shape, placeholder and
+// markup parity across locales, language selection, RTL, and coverage of the static page copy.
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8');
+const script = html.split('<script>')[1].split('</script>')[0];
+const section = script.slice(script.indexOf('// ---- Dashboard copy'), script.indexOf('// ---- End dashboard copy'));
+
+function load(language, saved) {
+  const documentElement = {lang: 'en', dir: 'ltr'};
+  const body = {nodeType: 1, matches: () => false, getAttribute: () => null, childNodes: [], firstElementChild: null};
+  const observed = [];
+  class MutationObserver { constructor() {} observe(...a) { observed.push(a); } takeRecords() { return []; } }
+  const ctx = vm.createContext({navigator: {language}, localStorage: {getItem: () => saved ?? null}, MutationObserver,
+    document: {documentElement, body, title: 'Homedroid'}, Intl});
+  const api = vm.runInContext(`${section}\n({DASH, DASH_ROWS, DASH_LOCALES, dashLocale, t})`, ctx);
+  return {...api, documentElement, observed};
+}
+const base = load('en');
+const ph = s => (String(s).match(/%\d/g) || []).sort().join(',');
+const tags = s => (String(s).match(/<\/?[a-z0-9]+>/g) || []).sort().join(',');
+const cells = cell => typeof cell === 'string' ? [cell] : Object.values(cell);
+
+test('every catalogue row has one cell per locale, with the same placeholders and markup', () => {
+  assert.deepEqual([...base.DASH_LOCALES], ['pt-BR', 'ar', 'ru']);
+  assert.ok(base.DASH_ROWS.length > 800, 'the catalogue is populated');
+  const seen = new Set();
+  for (const row of base.DASH_ROWS) {
+    assert.equal(row.length, 1 + base.DASH_LOCALES.length, row[0]);
+    assert.ok(!seen.has(row[0]), `duplicate key ${row[0]}`); seen.add(row[0]);
+    for (const cell of row.slice(1)) {
+      assert.ok(cell && typeof cell !== 'number', `missing translation for ${row[0]}`);
+      if (typeof cell === 'object') assert.ok(cell.other, `plural without other: ${row[0]}`);
+      for (const v of cells(cell)) {
+        assert.ok(String(v).trim(), `empty translation for ${row[0]}`);
+        assert.equal(tags(v), tags(row[0]), `markup differs in ${row[0]}`);
+        if (typeof cell === 'string') assert.equal(ph(v), ph(row[0]), `placeholders differ in ${row[0]}`);
+      }
+    }
+  }
+});
+
+test('the dashboard language follows the saved choice or the browser, and unknown languages stay English', () => {
+  const pick = (l, saved) => base.dashLocale(l, saved === undefined ? null : saved);
+  assert.equal(pick('pt-BR'), 'pt-BR'); assert.equal(pick('pt-PT'), 'pt-BR');
+  assert.equal(pick('ar-EG'), 'ar'); assert.equal(pick('ru-RU'), 'ru');
+  assert.equal(pick('en-US'), 'en'); assert.equal(pick('fr'), 'en');
+  // No Spanish or Traditional Chinese catalogue yet: they fall back to English instead of a partial page.
+  assert.equal(pick('es-MX'), 'en'); assert.equal(pick('zh-TW'), 'en'); assert.equal(pick('zh-CN'), 'en');
+  assert.equal(pick('en-US', 'ru'), 'ru');
+});
+
+test('t() translates, fills placeholders, falls back to English and picks plural forms', () => {
+  assert.equal(load('en').t('Save'), 'Save');
+  assert.equal(load('en').t('Delete %1?', 'x'), 'Delete x?');
+  assert.equal(load('pt-BR').t('Save'), 'Salvar');
+  assert.equal(load('pt-BR').t('Delete %1?', 'a.txt'), 'Excluir a.txt?');
+  assert.equal(load('ru').t('Delete %1?', 'a.txt'), 'Удалить a.txt?');
+  assert.equal(load('ar').t('Settings'), 'الإعدادات');
+  assert.equal(load('ru').t('A phrase nobody translated %1', 3), 'A phrase nobody translated 3');
+  const ru = load('ru');
+  // Arguments that are themselves phrases (units, states) are translated too.
+  assert.equal(ru.DASH.lookup('backoff · 4 restarts', a => ru.DASH.lookup(a, null) ?? a), 'пауза · перезапусков: 4');
+  assert.equal(ru.DASH.lookup('Services · 11 of 12 running · <span>some keep crashing</span>', null),
+    'Службы · работает 11 из 12 · <span>некоторые постоянно падают</span>');
+});
+
+test('Arabic switches the page to right to left, others stay left to right', () => {
+  const ar = load('ar'), ru = load('ru'), en = load('en');
+  assert.equal(ar.documentElement.dir, 'rtl'); assert.equal(ar.documentElement.lang, 'ar');
+  assert.equal(ru.documentElement.dir, 'ltr'); assert.equal(ru.documentElement.lang, 'ru');
+  assert.equal(en.documentElement.lang, 'en'); assert.equal(en.observed.length, 0);
+  assert.equal(ar.observed.length, 1, 'the translator watches the page');
+});
+
+test('page titles, navigation and section blurbs in the static markup all have rows', () => {
+  const body = html.slice(html.indexOf('<body'), html.indexOf('<script>\n'));
+  const texts = new Set();
+  for (const m of body.matchAll(/<(?:h1|h2|a|button|b)\b[^>]*>([^<>]{3,80})</g)) texts.add(m[1].replace(/&amp;/g, '&').trim());
+  for (const m of body.matchAll(/class="sub"[^>]*>([^<>]{10,300})</g)) texts.add(m[1].replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim());
+  const missing = [...texts].filter(s => /[A-Za-z]{3}/.test(s) && !base.DASH.has(s));
+  // Technical names and placeholders that stay as they are.
+  const keep = new Set(['Homedroid', 'MCP', 'Tailscale', 'IPCam', 'Direct Share', 'Wake on LAN', 'Alpine', 'Shell', 'Ping', 'Whois', 'CPU', 'GPU', 'Hex']);
+  const real = missing.filter(s => !keep.has(s) && !/^[\w.:/@-]+$/.test(s));
+  assert.ok(real.length < 40, `static copy without a row (${real.length}): ${real.slice(0, 25).join(' | ')}`);
+});
