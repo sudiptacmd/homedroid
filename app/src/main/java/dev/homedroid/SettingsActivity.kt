@@ -174,9 +174,10 @@ class SettingsActivity : MobileActivity() {
         val phone = design.group(page, getString(R.string.settings_phone))
         background = design.listRow(Icon.Bolt, getString(R.string.settings_background), "") {
             val pm = getSystemService(PowerManager::class.java)
-            val intent = if (pm.isIgnoringBatteryOptimizations(packageName)) Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                else Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
-            systemSettings(intent)
+            if (pm.isIgnoringBatteryOptimizations(packageName)) systemSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            else design.disclose(DisclosureCore.Kind.BATTERY) {
+                systemSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            }
         }
         backgroundPill = design.pill()
         background.end.addView(backgroundPill.view, 0, design.lp(-2, -2, start = Space.SM))
@@ -184,7 +185,9 @@ class SettingsActivity : MobileActivity() {
         phone.item(design.listRow(Icon.Bell, getString(R.string.settings_permissions), getString(R.string.settings_permissions_body), Trailing.External) {
             systemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }.view)
-        phone.item(design.listRow(Icon.Folder, getString(R.string.settings_storage), getString(R.string.settings_storage_body), Trailing.External) { Storage.requestAccess(this) }.view)
+        phone.item(design.listRow(Icon.Folder, getString(R.string.settings_storage), getString(R.string.settings_storage_body), Trailing.External) {
+            if (Storage.hasAccess(this)) Storage.requestAccess(this) else design.disclose(DisclosureCore.Kind.STORAGE) { Storage.requestAccess(this) }
+        }.view)
         if (Build.VERSION.SDK_INT >= 31) phone.item(design.listRow(Icon.Info, getString(R.string.settings_phantom), getString(R.string.settings_phantom_body)) {
             val s = design.sheet(getString(R.string.settings_phantom), getString(R.string.settings_phantom_sheet_body))
             s.body.addView(design.text(getString(R.string.phantom_tip), TypeStyle.BodyMedium, p.onSurfaceVariant).apply {
@@ -286,8 +289,10 @@ class SettingsActivity : MobileActivity() {
     private fun setRepeater(on: Boolean) {
         val r = WifiRepeater.get(this)
         if (on && !r.hasPermission()) {
-            repeaterPending = true
-            requestPermissions(arrayOf(WifiRepeater.permission()), REQUEST_REPEATER)
+            design.disclose(DisclosureCore.Kind.NEARBY_WIFI) {
+                repeaterPending = true
+                requestPermissions(arrayOf(WifiRepeater.permission()), REQUEST_REPEATER)
+            }
             return
         }
         applyRepeater(on)

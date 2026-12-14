@@ -540,4 +540,18 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="disclosure_continue">繼續</string>
+    <string name="disclosure_not_now">暫時不要</string>
+    <string name="disclosure_camera_mic_title">相機與麥克風</string>
+    <string name="disclosure_camera_mic_body">Homedroid 僅會在你開啟 IP 攝影機時使用相機與麥克風：影像與聲音只會串流到你自己的網路，片段則儲存在這支手機上。不會傳送任何資料給 Homedroid 或任何第三方。接下來 Android 會詢問你。你可以隨時關閉相機，或在 Android 設定中撤銷權限。</string>
+    <string name="disclosure_camera_title">桌面網路攝影機的相機</string>
+    <string name="disclosure_camera_body">Homedroid 僅會使用相機，將這支手機作為網路攝影機分享給執行 Homedroid Desktop 的你自己的電腦。影像會透過你的網路直接傳到那台電腦，不會傳送到其他地方。接下來 Android 會詢問你。你可以隨時關閉網路攝影機，或在 Android 設定中撤銷權限。</string>
+    <string name="disclosure_battery_title">在背景執行</string>
+    <string name="disclosure_battery_body">當 Android 讓 Homedroid 進入休眠時，你的伺服器就會停止。允許 Homedroid 忽略電池最佳化，可讓它們在螢幕關閉時持續執行。這不會讀取或分享任何內容，只會在你的模組執行期間耗電。接下來 Android 會詢問你。你可以隨時在 Android 設定中關閉。</string>
+    <string name="disclosure_storage_title">檔案存取</string>
+    <string name="disclosure_storage_body">Homedroid 僅會使用檔案存取權，將模組資料、媒體庫與備份存放在你選擇的 USB 隨身碟、SD 卡或共用資料夾。檔案會留在這支手機與你選擇的儲存空間，不會上傳任何內容。接下來 Android 會詢問你。你可以隨時在 Android 設定中撤銷。</string>
+    <string name="disclosure_full_screen_title">顯示在鎖定畫面上方</string>
+    <string name="disclosure_full_screen_body">手機開始充電時，Dock 模式可自動開啟，甚至顯示在鎖定畫面上方。這只用來顯示時鐘與你的 Dock 畫面，不會收集或分享任何資料。接下來 Android 會開啟它的設定。你可以隨時在該處關閉。</string>
+    <string name="disclosure_nearby_wifi_title">附近的 Wi-Fi 裝置</string>
+    <string name="disclosure_nearby_wifi_body">Wi-Fi 中繼器需要此權限，才能在這支手機上建立並管理無線基地台。它不會用來取得你的位置或追蹤你，也不會傳送任何資料到任何地方。接下來 Android 會詢問你。你可以隨時關閉中繼器，或在 Android 設定中撤銷權限。</string>
 </resources>

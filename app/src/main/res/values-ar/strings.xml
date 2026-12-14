@@ -556,4 +556,18 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="disclosure_continue">متابعة</string>
+    <string name="disclosure_not_now">ليس الآن</string>
+    <string name="disclosure_camera_mic_title">الكاميرا والميكروفون</string>
+    <string name="disclosure_camera_mic_body">يستخدم Homedroid الكاميرا والميكروفون فقط لكاميرا IP التي تقوم بتشغيلها: يبث الفيديو والصوت إلى شبكتك الخاصة ويحفظ المقاطع على هذا الهاتف. لا يُرسل أي شيء إلى Homedroid أو إلى أي طرف ثالث. سيسألك Android بعد ذلك. يمكنك إيقاف الكاميرا في أي وقت أو سحب الإذن من إعدادات Android.</string>
+    <string name="disclosure_camera_title">الكاميرا لكاميرا ويب Desktop</string>
+    <string name="disclosure_camera_body">يستخدم Homedroid الكاميرا فقط لمشاركة هذا الهاتف ككاميرا ويب مع حاسوبك الذي يشغّل Homedroid Desktop. ينتقل الفيديو مباشرة إلى ذلك الحاسوب عبر شبكتك ولا يُرسل إلى أي مكان آخر. سيسألك Android بعد ذلك. يمكنك إيقاف كاميرا الويب في أي وقت أو سحب الإذن من إعدادات Android.</string>
+    <string name="disclosure_battery_title">التشغيل في الخلفية</string>
+    <string name="disclosure_battery_body">تتوقف خوادمك عندما يضع Android تطبيق Homedroid في وضع السكون. السماح لـ Homedroid بتجاهل تحسين البطارية يُبقيها تعمل والشاشة مطفأة. لا يقرأ ذلك شيئًا ولا يشاركه، ولا يستهلك الطاقة إلا أثناء تشغيل وحداتك. سيسألك Android بعد ذلك. يمكنك إيقاف ذلك في أي وقت من إعدادات Android.</string>
+    <string name="disclosure_storage_title">الوصول إلى الملفات</string>
+    <string name="disclosure_storage_body">يستخدم Homedroid الوصول إلى الملفات فقط لحفظ بيانات الوحدات ومكتبات الوسائط والنسخ الاحتياطية على محركات USB أو بطاقات SD أو المجلدات المشتركة التي تختارها. تبقى الملفات على هذا الهاتف وفي وحدة التخزين التي تختارها، ولا يُرفع أي شيء. سيسألك Android بعد ذلك. يمكنك سحب الإذن في أي وقت من إعدادات Android.</string>
+    <string name="disclosure_full_screen_title">العرض فوق شاشة القفل</string>
+    <string name="disclosure_full_screen_body">يمكن لوضع Dock أن يفتح تلقائيًا عند بدء شحن الهاتف، حتى فوق شاشة القفل. يُستخدم ذلك فقط لعرض الساعة وشاشة Dock. لا يُجمع شيء ولا يُشارك. سيفتح Android إعداداته بعد ذلك. يمكنك إيقاف ذلك في أي وقت من هناك.</string>
+    <string name="disclosure_nearby_wifi_title">أجهزة Wi-Fi القريبة</string>
+    <string name="disclosure_nearby_wifi_body">يحتاج مكرر Wi-Fi إلى هذا الإذن لإنشاء نقطة اتصال على هذا الهاتف وإدارتها. لا يُستخدم لمعرفة موقعك ولا لتتبعك. لا يُرسل أي شيء إلى أي مكان. سيسألك Android بعد ذلك. يمكنك إيقاف المكرر في أي وقت أو سحب الإذن من إعدادات Android.</string>
 </resources>

@@ -419,7 +419,7 @@ class MacroPadActivity : MobileActivity() {
         sheet.body.addView(design.button("Pair a computer", ButtonKind.Filled, Icon.Plus) { sheet.close(); pairing() }, design.lp(top = 16))
         sheet.body.addView(design.button(if (DesktopWebcamService.instance == null) "Enable Desktop webcam" else "Disable Desktop webcam", ButtonKind.Tonal, Icon.Camera) {
             if (DesktopWebcamService.instance != null) DesktopWebcamService.stop(this)
-            else if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.CAMERA), 42)
+            else if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) design.disclose(DisclosureCore.Kind.CAMERA) { requestPermissions(arrayOf(Manifest.permission.CAMERA), 42) }
             else { DesktopWebcamService.arm(this); toast("Webcam enabled; connect from Homedroid Desktop") }
             sheet.close()
         }, design.lp(top = 12))

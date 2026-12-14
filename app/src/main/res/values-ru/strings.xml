@@ -549,4 +549,18 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="disclosure_continue">Продолжить</string>
+    <string name="disclosure_not_now">Не сейчас</string>
+    <string name="disclosure_camera_mic_title">Камера и микрофон</string>
+    <string name="disclosure_camera_mic_body">Homedroid использует камеру и микрофон только для IP-камеры, которую вы включаете: видео и звук передаются в вашу собственную сеть, а клипы сохраняются на этом телефоне. Ничего не отправляется ни в Homedroid, ни третьим лицам. Далее Android задаст вопрос. Камеру можно выключить в любой момент или отозвать разрешение в настройках Android.</string>
+    <string name="disclosure_camera_title">Камера для веб-камеры Desktop</string>
+    <string name="disclosure_camera_body">Homedroid использует камеру только для того, чтобы передавать этот телефон как веб-камеру на ваш компьютер с Homedroid Desktop. Видео идёт напрямую на этот компьютер по вашей сети и больше никуда не отправляется. Далее Android задаст вопрос. Веб-камеру можно выключить в любой момент или отозвать разрешение в настройках Android.</string>
+    <string name="disclosure_battery_title">Работа в фоновом режиме</string>
+    <string name="disclosure_battery_body">Ваши серверы останавливаются, когда Android усыпляет Homedroid. Если разрешить Homedroid игнорировать оптимизацию батареи, они продолжат работать при выключенном экране. Это ничего не читает и не передаёт и расходует энергию, только пока работают ваши модули. Далее Android задаст вопрос. Отключить это можно в любой момент в настройках Android.</string>
+    <string name="disclosure_storage_title">Доступ к файлам</string>
+    <string name="disclosure_storage_body">Homedroid использует доступ к файлам только для хранения данных модулей, медиатек и резервных копий на USB-накопителях, SD-картах или общих папках, которые вы выберете. Файлы остаются на этом телефоне и в выбранном вами хранилище, ничего не загружается. Далее Android задаст вопрос. Отозвать доступ можно в любой момент в настройках Android.</string>
+    <string name="disclosure_full_screen_title">Показ поверх экрана блокировки</string>
+    <string name="disclosure_full_screen_body">Режим Dock может открываться сам, когда телефон начинает заряжаться, в том числе поверх экрана блокировки. Это нужно только для показа часов и экрана Dock. Ничего не собирается и не передаётся. Далее Android откроет свои настройки. Отключить это можно в любой момент там.</string>
+    <string name="disclosure_nearby_wifi_title">Устройства Wi-Fi поблизости</string>
+    <string name="disclosure_nearby_wifi_body">Ретранслятору Wi-Fi нужно это разрешение, чтобы создавать точку доступа на этом телефоне и управлять ею. Оно не используется для определения вашего местоположения или слежки. Ничего никуда не отправляется. Далее Android задаст вопрос. Ретранслятор можно выключить в любой момент или отозвать разрешение в настройках Android.</string>
 </resources>
