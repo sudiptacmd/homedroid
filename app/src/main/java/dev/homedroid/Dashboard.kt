@@ -558,6 +558,7 @@ class Dashboard(private val ctx: Context) {
         .put("title", Jobs.title ?: JSONObject.NULL)
         .put("running", Jobs.running)
         .put("error", Jobs.error ?: JSONObject.NULL)
+        .put("progress", Jobs.progress?.toJson() ?: JSONObject.NULL)
         .put("log", jsonArray(Jobs.log.tail(200)))
 
     /**

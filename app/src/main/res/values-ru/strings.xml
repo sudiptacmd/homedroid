@@ -540,4 +540,13 @@
     <string name="apps_setup_login_err_unsupported">%1$s не поддерживает настройку входа здесь</string>
     <string name="apps_setup_login_ready">Вход в %1$s сохранён — теперь доступен в вашей сети</string>
     <string name="apps_setup_login_restarting">Вход в %1$s сохранён; завершаем запуск сети</string>
+    <string name="job_progress_download">Загрузка %1$s</string>
+    <string name="job_progress_download_plain">Загрузка</string>
+    <string name="job_progress_packages_download">Загрузка пакетов</string>
+    <string name="job_progress_packages_install">Установка пакетов</string>
+    <string name="job_progress_copy">Копирование %1$s</string>
+    <string name="job_progress_copy_plain">Копирование</string>
+    <string name="job_progress_pair">%1$s / %2$s</string>
+    <string name="job_progress_percent">%1$d%%</string>
+    <string name="job_progress_line">%1$s · %2$s</string>
 </resources>

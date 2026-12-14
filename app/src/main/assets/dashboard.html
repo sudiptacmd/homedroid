@@ -266,6 +266,12 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
 .job { margin-bottom: 20px; overflow: hidden; }
 .job-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; }
 .job pre { border-radius: 0; max-height: 260px; border-top: 1px solid var(--line); }
+.job-progress { padding: 0 16px 14px; }
+.job-progress-text { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; margin-bottom: 6px; }
+.job-progress progress { display: block; width: 100%; height: 6px; border: 0; border-radius: 99px; background: var(--code); overflow: hidden; accent-color: var(--accent); -webkit-appearance: none; appearance: none; }
+.job-progress progress::-webkit-progress-bar { background: var(--code); border-radius: 99px; }
+.job-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; transition: width .4s var(--ease); }
+.job-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
 
 /* Files */
 .toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
@@ -2503,6 +2509,58 @@ function noteJob(job) {
   busyJob = !!job?.running;
   $$('[data-jobdot]').forEach(c => c.classList.toggle('hidden', !busyJob));
 }
+// ---- Job progress ----------------------------------------------------------------------
+// The bar under a running install or update: what is downloading and how much of it (GET /api/job's
+// `progress`: phase, subject, unit "bytes" or "ratio", done, total or null, percent or null). Without a
+// reading (a script step, nothing reports bytes) the bar is indeterminate. The copy follows the browser
+// language and has its own table; sizes are binary (1 MB = 1024 KB) like the phone's.
+const jobProgressCopy = {
+  en: {download: 'Downloading %1', downloadPlain: 'Downloading', packagesDownload: 'Downloading packages', packagesInstall: 'Installing packages', copy: 'Copying %1', copyPlain: 'Copying', working: 'Working…', pair: '%1 / %2'},
+  'pt-BR': {download: 'Baixando %1', downloadPlain: 'Baixando', packagesDownload: 'Baixando pacotes', packagesInstall: 'Instalando pacotes', copy: 'Copiando %1', copyPlain: 'Copiando', working: 'Trabalhando…', pair: '%1 / %2'},
+  ar: {download: 'جارٍ تنزيل %1', downloadPlain: 'جارٍ التنزيل', packagesDownload: 'جارٍ تنزيل الحزم', packagesInstall: 'جارٍ تثبيت الحزم', copy: 'جارٍ نسخ %1', copyPlain: 'جارٍ النسخ', working: 'جارٍ العمل…', pair: '%1 / %2'},
+  ru: {download: 'Загрузка %1', downloadPlain: 'Загрузка', packagesDownload: 'Загрузка пакетов', packagesInstall: 'Установка пакетов', copy: 'Копирование %1', copyPlain: 'Копирование', working: 'Выполняется…', pair: '%1 / %2'},
+  es: {download: 'Descargando %1', downloadPlain: 'Descargando', packagesDownload: 'Descargando paquetes', packagesInstall: 'Instalando paquetes', copy: 'Copiando %1', copyPlain: 'Copiando', working: 'Trabajando…', pair: '%1 / %2'},
+  'zh-TW': {download: '正在下載 %1', downloadPlain: '正在下載', packagesDownload: '正在下載套件', packagesInstall: '正在安裝套件', copy: '正在複製 %1', copyPlain: '正在複製', working: '處理中…', pair: '%1 / %2'},
+};
+function jobProgressLocale() {
+  const language = typeof navigator !== 'undefined' ? navigator.language || '' : '';
+  return /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : /^ru(?:-|$)/i.test(language) ? 'ru'
+    : /^es(?:-|$)/i.test(language) ? 'es' : /^zh-(?:tw|hk|mo|hant)/i.test(language) ? 'zh-TW' : 'en';
+}
+/** "12.4 MB"; [unitOf] picks the unit so "0.3 MB / 31.0 MB" shares one. */
+function jobProgressSize(n, unitOf, locale) {
+  const KB = 1024, MB = KB * KB, GB = MB * KB, b = Math.max(0, Number(n) || 0), u = unitOf ?? b;
+  const num = (v, d) => new Intl.NumberFormat(locale, {minimumFractionDigits: d, maximumFractionDigits: d}).format(v);
+  return u >= GB ? `${num(b / GB, 1)} GB` : u >= MB ? `${num(b / MB, 1)} MB` : u >= KB ? `${num(b / KB, 0)} KB` : `${num(b, 0)} B`;
+}
+/** What to draw for a job: {label, detail, value (null = indeterminate), max, text (for screen readers)}. */
+function jobProgressView(job, locale = jobProgressLocale()) {
+  const c = jobProgressCopy[locale] || jobProgressCopy.en, p = job?.progress, subject = p?.subject || '';
+  const named = (withName, plain) => subject ? withName.replace('%1', subject) : plain;
+  let label = c.working, detail = '', value = null, max = 100;
+  if (p) {
+    label = p.phase === 'packages-download' ? c.packagesDownload : p.phase === 'packages-install' ? c.packagesInstall
+      : p.phase === 'copy' ? named(c.copy, c.copyPlain) : named(c.download, c.downloadPlain);
+    const done = Math.max(0, Number(p.done) || 0), total = Number(p.total) > 0 ? Number(p.total) : null;
+    if (p.unit === 'bytes') {
+      const unitOf = total ?? done;
+      detail = total ? c.pair.replace('%1', jobProgressSize(done, unitOf, locale)).replace('%2', jobProgressSize(total, unitOf, locale)) : jobProgressSize(done, unitOf, locale);
+      if (total) { value = Math.min(done, total); max = total; }
+    } else if (total) {
+      const pct = Math.min(100, Math.floor(100 * Math.min(done, total) / total));
+      detail = new Intl.NumberFormat(locale, {style: 'percent', maximumFractionDigits: 0}).format(pct / 100); value = pct;
+    }
+  }
+  return {label, detail, value, max, text: detail ? `${label} · ${detail}` : label, locale};
+}
+function jobProgressHtml(job) {
+  const v = jobProgressView(job);
+  return `<div class="job-progress" lang="${v.locale}" dir="${v.locale === 'ar' ? 'rtl' : 'ltr'}">
+    <div class="job-progress-text"><span>${esc(v.label)}</span>${v.detail ? `<span class="muted" dir="ltr">${esc(v.detail)}</span>` : ''}</div>
+    <progress max="${v.max}"${v.value == null ? '' : ` value="${v.value}"`} aria-label="${esc(v.label)}" aria-valuetext="${esc(v.text)}"></progress></div>`;
+}
+// ---- End job progress ------------------------------------------------------------------
+
 function renderJob(job, el) {
   noteJob(job);
   if (!job?.title) return setHTML(el, '');
@@ -2515,6 +2573,7 @@ function renderJob(job, el) {
       <div class="grow"><div style="font-weight:600">${esc(title)}</div>${job.error ? `<div class="hint" style="color:var(--bad)">${esc(job.error)}</div>` : ''}</div>
       <button class="btn ghost sm" data-act="toggleJob">${open ? 'Hide log' : 'Show log'}</button>
     </div>
+    ${job.running ? jobProgressHtml(job) : ''}
     ${open ? `<pre>${esc(job.log.join('\n'))}</pre>` : ''}</div>`);
   const p = el.querySelector('pre'); if (p && atEnd) p.scrollTop = p.scrollHeight;
 }

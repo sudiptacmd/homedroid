@@ -159,7 +159,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     // Per-service runtime state: {state, restarts, startingUntil}
     svc: {},
     logs: {},
-    job: {title: null, running: false, error: null, log: []},
+    job: {title: null, running: false, error: null, log: [], progress: null},
     deploys: self ? [
       {id: 'my-blog', name: 'my-blog', repo: 'https://github.com/example/my-blog', branch: 'main', port: 3000, runtime: 'auto',
         build: 'npm run build', start: 'npm start', env: {NODE_ENV: '***'}, autoDeploy: true, replicated: true, token: 'hd_demo', webhookSecret: 'whsec_demo', pipeline: [{name: 'Install', run: 'npm ci'}, {name: 'Test', run: 'npm test'}, {name: 'Lint', run: 'npm run lint'}], commit: '9f3c2a1d4b5e6f708192a3b4c5d6e7f809102b3c', detected: 'node', error: null},
@@ -257,17 +257,30 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
 /** Runs a fake job (the Modules/Deployments log card); returns an error message if one runs already. */
 function startJob(p, title, lines, {stepMs = 450, fail = null, onDone} = {}) {
   if (p.job.running) return 'another install is running';
-  p.job = {title, running: true, error: null, log: []};
+  p.job = {title, running: true, error: null, log: [], progress: null};
   const job = p.job;
   let i = 0;
   const t = setInterval(() => {
-    if (i < lines.length) { job.log.push(lines[i++]); return; }
+    if (i < lines.length) { job.log.push(lines[i]); job.progress = jobProgress(title, lines[i++]); return; }
     clearInterval(t);
     job.running = false;
+    job.progress = null;
     if (fail) { job.error = fail; job.log.push('error: ' + fail); }
     else onDone?.();
   }, stepMs);
   return null;
+}
+/**
+ * What GET /api/job's `progress` would say while [line] is the newest output: the percentage lines of a download are
+ * bytes of a 31.0 MB image (the phone reports real byte counts); any other step has none (the page shows an
+ * indeterminate bar). Shape: JobProgressCore.Progress.toJson.
+ */
+const MOCK_DOWNLOAD_BYTES = 32505856;
+function jobProgress(title, line) {
+  const m = /^\s*(\d+)% /.exec(line);
+  if (!m) return null;
+  const pct = Number(m[1]), name = String(title).replace(/^(Installing|Updating|Removing|Clearing|Moving)\s+/, '');
+  return {phase: 'download', subject: name, unit: 'bytes', done: Math.floor(MOCK_DOWNLOAD_BYTES * pct / 100), total: MOCK_DOWNLOAD_BYTES, percent: pct};
 }
 const installLines = title => { const name = String(title).replace(/^(Installing|Updating|Removing|Clearing|Moving)\s+/, ''); return [`==> ${/^Removing/.test(title) ? 'Removing' : 'Installing'} ${name}`, 'Alpine: up to date', 'fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/main/aarch64/APKINDEX.tar.gz',
   `Downloading ${name}…`, '  12% ━━━━━━━━━━━━━━━━━━', '  47% ━━━━━━━━━━━━━━━━━━', '  83% ━━━━━━━━━━━━━━━━━━', ' 100% ━━━━━━━━━━━━━━━━━━',
@@ -535,7 +548,7 @@ function alpineMigration(p) {
     jumps: pending ? alpineJumps(installed.map(a => a.def.id)) : []};
 }
 const ALPINE_REFUSED = 'This update moves Alpine Linux to 3.25 and upgrades every installed Alpine package (Jellyfin, AdGuard Home and ffmpeg can jump major versions). Back up first, then confirm the update.';
-const job = p => ({title: p.job.title, running: p.job.running, error: p.job.error, log: p.job.log.slice(-200)});
+const job = p => ({title: p.job.title, running: p.job.running, error: p.job.error, progress: p.job.running ? p.job.progress ?? null : null, log: p.job.log.slice(-200)});
 
 /** The diagnostics report as DiagnosticsCore.format lays it out; synthetic, and redacted the way the phone's report is. */
 function diagnostics(p, stamp = new Date()) {
@@ -825,7 +838,7 @@ function macroLooks() {
 module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   LOGIN_NOTICES, loginNotice, ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
-  createPhone, createCluster, startJob, installLines, bump, halt, isStopping, walk, treeSize,
+  createPhone, createCluster, startJob, installLines, jobProgress, MOCK_DOWNLOAD_BYTES, bump, halt, isStopping, walk, treeSize,
   status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
