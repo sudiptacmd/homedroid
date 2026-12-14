@@ -172,7 +172,15 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         }
         if (prefs.openOnCharge && Build.VERSION.SDK_INT >= 34 && !ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
             action("Allow full-screen", "Needed to open over the lock screen") {
-                launch(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${ctx.packageName}")))
+                val go = { launch(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${ctx.packageName}"))) }
+                if (ctx is android.app.Activity) {
+                    android.app.AlertDialog.Builder(ctx)
+                        .setTitle(R.string.disclosure_full_screen_title)
+                        .setMessage(R.string.disclosure_full_screen_body)
+                        .setPositiveButton(R.string.disclosure_continue) { _, _ -> go() }
+                        .setNegativeButton(R.string.disclosure_not_now, null)
+                        .show()
+                } else go()
             }
         }
         action("Use as screen saver", "Most reliable: shows whenever the phone charges") { launch(Intent(Settings.ACTION_DREAM_SETTINGS)) }

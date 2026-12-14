@@ -742,6 +742,14 @@ move apps with their data, copy files directly between phones and view every cam
 Cluster traffic uses mutual TLS on 8801. Paired phones can control one another, so protect
 every dashboard. General app failover is not automatic.
 
+## Permissions
+
+Homedroid asks only for the permissions its features need, and explains each sensitive one in the app
+(camera, microphone, storage, battery, full-screen, nearby Wi-Fi) before Android's own prompt appears.
+You can say **Not now** and keep using everything else. See [docs/permissions.md](docs/permissions.md)
+for every permission, what uses it and how to avoid granting it. If Google Play Protect warns about a
+sideloaded build, see [docs/guides/play-protect.md](docs/guides/play-protect.md).
+
 <a id="known-limitations"></a>
 
 ## Requirements and limitations

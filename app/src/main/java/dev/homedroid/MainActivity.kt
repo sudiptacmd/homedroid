@@ -95,8 +95,10 @@ class MainActivity : MobileActivity() {
 
         doze = design.banner(Tone.Warning, Icon.Bolt, getString(R.string.home_doze_title),
             getString(R.string.home_doze_body), getString(R.string.home_doze_action)) {
-            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                android.net.Uri.parse("package:$packageName")))
+            design.disclose(DisclosureCore.Kind.BATTERY) {
+                startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:$packageName")))
+            }
         }
         doze.view.visibility = View.GONE
         page.addView(doze.view)
@@ -302,7 +304,7 @@ class MainActivity : MobileActivity() {
         } else {
             val permissions = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
             if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) armCamera()
-            else requestPermissions(permissions, 2)
+            else design.disclose(DisclosureCore.Kind.CAMERA_MIC) { requestPermissions(permissions, 2) }
         }
         ui.postDelayed(::refresh, 400)
     }

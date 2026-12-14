@@ -1438,7 +1438,7 @@ class AppsActivity : MobileActivity() {
             } else {
                 pending = app to dir
                 design.snackbar("Allow file access so ${app.name} can use $dir", long = true)
-                Storage.requestAccess(this)
+                design.disclose(DisclosureCore.Kind.STORAGE) { Storage.requestAccess(this) }
             }
         }
     }

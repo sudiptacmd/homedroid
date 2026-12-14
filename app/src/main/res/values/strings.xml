@@ -577,4 +577,18 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="disclosure_continue">Continue</string>
+    <string name="disclosure_not_now">Not now</string>
+    <string name="disclosure_camera_mic_title">Camera and microphone</string>
+    <string name="disclosure_camera_mic_body">Homedroid uses the camera and microphone only for the IP camera you turn on: it streams video and audio to your own network and saves clips on this phone. Nothing is sent to Homedroid or any third party. Android will ask next. You can turn the camera off at any time, or revoke the permission in Android settings.</string>
+    <string name="disclosure_camera_title">Camera for Desktop webcam</string>
+    <string name="disclosure_camera_body">Homedroid uses the camera only to share this phone as a webcam with your own computer running Homedroid Desktop. The video goes straight to that computer over your network and nothing is sent anywhere else. Android will ask next. You can turn the webcam off at any time, or revoke the permission in Android settings.</string>
+    <string name="disclosure_battery_title">Run in the background</string>
+    <string name="disclosure_battery_body">Your servers stop when Android puts Homedroid to sleep. Allowing Homedroid to ignore battery optimization keeps them running with the screen off. It does not read or share anything and uses power only while your modules run. Android will ask next. You can turn it off at any time in Android settings.</string>
+    <string name="disclosure_storage_title">Access to files</string>
+    <string name="disclosure_storage_body">Homedroid uses file access only to keep module data, media libraries and backups on USB drives, SD cards or shared folders you choose. Files stay on this phone and storage you pick, and nothing is uploaded. Android will ask next. You can revoke it at any time in Android settings.</string>
+    <string name="disclosure_full_screen_title">Show over the lock screen</string>
+    <string name="disclosure_full_screen_body">Dock mode can open on its own when the phone starts charging, even over the lock screen. This is used only to show the clock and your Dock screen. Nothing is collected or shared. Android will open its settings next. You can turn it off at any time there.</string>
+    <string name="disclosure_nearby_wifi_title">Nearby Wi-Fi devices</string>
+    <string name="disclosure_nearby_wifi_body">The Wi-Fi repeater needs this permission to create and manage a hotspot on this phone. It is not used to find your location or track you. Nothing is sent anywhere. Android will ask next. You can turn the repeater off at any time, or revoke the permission in Android settings.</string>
 </resources>

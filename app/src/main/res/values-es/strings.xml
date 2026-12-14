@@ -577,4 +577,18 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="disclosure_continue">Continuar</string>
+    <string name="disclosure_not_now">Ahora no</string>
+    <string name="disclosure_camera_mic_title">Cámara y micrófono</string>
+    <string name="disclosure_camera_mic_body">Homedroid usa la cámara y el micrófono solo para la cámara IP que actives: transmite vídeo y audio a tu propia red y guarda clips en este teléfono. No se envía nada a Homedroid ni a terceros. Android preguntará a continuación. Puedes apagar la cámara en cualquier momento o revocar el permiso en los ajustes de Android.</string>
+    <string name="disclosure_camera_title">Cámara para la webcam de Desktop</string>
+    <string name="disclosure_camera_body">Homedroid usa la cámara solo para compartir este teléfono como webcam con tu propio ordenador que ejecuta Homedroid Desktop. El vídeo va directamente a ese ordenador por tu red y no se envía a ningún otro sitio. Android preguntará a continuación. Puedes apagar la webcam en cualquier momento o revocar el permiso en los ajustes de Android.</string>
+    <string name="disclosure_battery_title">Ejecutar en segundo plano</string>
+    <string name="disclosure_battery_body">Tus servidores se detienen cuando Android pone Homedroid en suspensión. Permitir que Homedroid ignore la optimización de batería los mantiene en marcha con la pantalla apagada. No lee ni comparte nada y solo consume energía mientras tus módulos están en ejecución. Android preguntará a continuación. Puedes desactivarlo en cualquier momento en los ajustes de Android.</string>
+    <string name="disclosure_storage_title">Acceso a archivos</string>
+    <string name="disclosure_storage_body">Homedroid usa el acceso a archivos solo para guardar los datos de los módulos, las bibliotecas multimedia y las copias de seguridad en unidades USB, tarjetas SD o carpetas compartidas que elijas. Los archivos permanecen en este teléfono y en el almacenamiento que elijas, y no se sube nada. Android preguntará a continuación. Puedes revocarlo en cualquier momento en los ajustes de Android.</string>
+    <string name="disclosure_full_screen_title">Mostrar sobre la pantalla de bloqueo</string>
+    <string name="disclosure_full_screen_body">El modo Dock puede abrirse solo cuando el teléfono empieza a cargarse, incluso sobre la pantalla de bloqueo. Se usa únicamente para mostrar el reloj y tu pantalla Dock. No se recopila ni se comparte nada. Android abrirá sus ajustes a continuación. Puedes desactivarlo en cualquier momento allí.</string>
+    <string name="disclosure_nearby_wifi_title">Dispositivos Wi-Fi cercanos</string>
+    <string name="disclosure_nearby_wifi_body">El repetidor Wi-Fi necesita este permiso para crear y gestionar un punto de acceso en este teléfono. No se usa para averiguar tu ubicación ni para rastrearte. No se envía nada a ninguna parte. Android preguntará a continuación. Puedes apagar el repetidor en cualquier momento o revocar el permiso en los ajustes de Android.</string>
 </resources>
