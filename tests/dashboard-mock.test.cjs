@@ -796,3 +796,11 @@ test('mock surfaces transient stopping state while a disabled service exits with
   assert.equal(reEnabled.enabled, true);
   assert.ok(['starting', 'running'].includes(reEnabled.state));
 });
+
+test('the Tailscale mock reports another VPN app holding a tailnet address, logged out or in', () => {
+  const F = require('./dashboard-mock/fixtures.cjs');
+  const phone = (loggedOut, vpnConflict) => ({core: {tailscale: true}, tailscale: {hostname: 'homedroid', serve: 'off', appRoutes: {}, loggedOut, vpnConflict}, apps: []});
+  assert.deepEqual(F.tailscaleJson(phone(true, true)).status.vpnConflict, {address: '100.90.80.70', key: 'conflictLoggedOut'});
+  assert.deepEqual(F.tailscaleJson(phone(false, true)).status.vpnConflict, {address: '100.90.80.70', key: 'conflictLoggedIn'});
+  assert.equal(F.tailscaleJson(phone(false, false)).status.vpnConflict, undefined);
+});

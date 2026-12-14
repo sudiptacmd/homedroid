@@ -3758,6 +3758,8 @@ const tailscaleServeCopy = {
     confirmPublicTitle: 'Publish to the internet?', confirmPublicText: 'Anyone on the internet will be able to reach: %1. Only continue if each app has its own login.', confirmPublic: 'Make public', cancel: 'Cancel',
     optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)',
     publicChip: 'Public', tailnetChip: 'Tailnet',
+    vpnConflictOut: 'Another VPN app on this phone (probably the Tailscale app) is using tailnet address %1. Homedroid\'s services are not reachable at that address. Turn off the other app\'s VPN, or sign in to Homedroid\'s Tailscale module and use its own address.',
+    vpnConflictIn: 'Another VPN app on this phone (probably the Tailscale app) is using tailnet address %1. Homedroid\'s services are only reachable at Homedroid\'s own Tailscale address, not at that one. Turn off the other app\'s VPN to avoid mix-ups.',
     conflict: 'Two routes share one address: %1. Give each app its own address.',
   },
   'pt-BR': {
@@ -3766,6 +3768,8 @@ const tailscaleServeCopy = {
     confirmPublicTitle: 'Publicar na internet?', confirmPublicText: 'Qualquer pessoa na internet poderá acessar: %1. Continue apenas se cada app tiver login próprio.', confirmPublic: 'Tornar público', cancel: 'Cancelar',
     optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)',
     publicChip: 'Público', tailnetChip: 'Tailnet',
+    vpnConflictOut: 'Outro app de VPN neste celular (provavelmente o app Tailscale) está usando o endereço de tailnet %1. Os serviços do Homedroid não respondem nesse endereço. Desative a VPN do outro app ou entre no módulo Tailscale do Homedroid e use o endereço dele.',
+    vpnConflictIn: 'Outro app de VPN neste celular (provavelmente o app Tailscale) está usando o endereço de tailnet %1. Os serviços do Homedroid só respondem no endereço Tailscale do próprio Homedroid, não nesse. Desative a VPN do outro app para evitar confusão.',
     conflict: 'Duas rotas usam o mesmo endereço: %1. Dê a cada app um endereço próprio.',
   },
   ar: {
@@ -3774,6 +3778,8 @@ const tailscaleServeCopy = {
     confirmPublicTitle: 'النشر على الإنترنت؟', confirmPublicText: 'سيتمكن أي شخص على الإنترنت من الوصول إلى: %1. تابع فقط إذا كان لكل تطبيق تسجيل دخول خاص به.', confirmPublic: 'جعله عامًا', cancel: 'إلغاء',
     optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)',
     publicChip: 'عام', tailnetChip: 'Tailnet',
+    vpnConflictOut: 'يستخدم تطبيق VPN آخر على هذا الهاتف (على الأرجح تطبيق Tailscale) عنوان tailnet ‏%1. خدمات Homedroid غير متاحة على هذا العنوان. أوقف VPN في التطبيق الآخر، أو سجّل الدخول إلى وحدة Tailscale في Homedroid واستخدم عنوانها الخاص.',
+    vpnConflictIn: 'يستخدم تطبيق VPN آخر على هذا الهاتف (على الأرجح تطبيق Tailscale) عنوان tailnet ‏%1. خدمات Homedroid متاحة فقط على عنوان Tailscale الخاص بـ Homedroid وليس على هذا العنوان. أوقف VPN في التطبيق الآخر لتجنب الالتباس.',
     conflict: 'مساران يستخدمان العنوان نفسه: %1. امنح كل تطبيق عنوانًا خاصًا به.',
   },
   ru: {
@@ -3782,6 +3788,8 @@ const tailscaleServeCopy = {
     confirmPublicTitle: 'Опубликовать в интернете?', confirmPublicText: 'Доступ из интернета получит: %1. Продолжайте, только если у каждого приложения есть свой логин.', confirmPublic: 'Сделать публичным', cancel: 'Отмена',
     optOff: 'Выключено', optTailnet: 'Tailnet', optFunnel: 'Публичный (Funnel)',
     publicChip: 'Публичный', tailnetChip: 'Tailnet',
+    vpnConflictOut: 'Другое VPN-приложение на этом телефоне (вероятно, приложение Tailscale) использует адрес tailnet %1. Службы Homedroid по этому адресу недоступны. Отключите VPN в другом приложении или войдите в модуле Tailscale в Homedroid и используйте его собственный адрес.',
+    vpnConflictIn: 'Другое VPN-приложение на этом телефоне (вероятно, приложение Tailscale) использует адрес tailnet %1. Службы Homedroid доступны только по собственному адресу Tailscale в Homedroid, а не по этому. Отключите VPN в другом приложении, чтобы избежать путаницы.',
     conflict: 'Два маршрута используют один адрес: %1. Дайте каждому приложению свой адрес.',
   },
 };
@@ -3814,6 +3822,7 @@ function tailscaleInfo(t) {
     if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
+  if (st.vpnConflict) parts.push(`<div class="notice" role="status" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc((st.vpnConflict.key === 'conflictLoggedIn' ? copy.vpnConflictIn : copy.vpnConflictOut).replace('%1', st.vpnConflict.address))}</span></div>`);
   if ((st.serveWarnings || []).length) parts.push(`<div class="notice" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc(copy.conflict.replace('%1', st.serveWarnings.join('; ')))}</span></div>`);
   return `<div class="chips">${chips.join('')}</div>${parts.join('')}`;
 }
