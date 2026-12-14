@@ -150,4 +150,29 @@ class McpCoreTest {
         assertEquals("function", a.getJSONObject(0).getString("type"))
         assertEquals("object", f.getJSONObject("parameters").getString("type"))
     }
+
+    @Test fun sshHomeDotFilesAreHiddenFromAssistants() {
+        for (p in listOf(".ssh/authorized_keys", ".shell_history", "/.ssh", "www/../.ssh/id", "./.env", "a/.hidden/b")) {
+            assertTrue(p, McpCore.hiddenPath("home", p))
+        }
+        for (p in listOf("", ".", "www/index.html", "www/a..b", "notes/readme.txt", "sub/../www/x")) assertFalse(p, McpCore.hiddenPath("home", p))
+        // Other locations are the user's own libraries and are unaffected.
+        assertFalse(McpCore.hiddenPath("phone", ".ssh/authorized_keys"))
+    }
+
+    @Test fun listingsOfTheHomeOmitDotEntries() {
+        val listing = JSONObject().put("root", "home").put("entries", JSONArray()
+            .put(JSONObject().put("name", ".ssh").put("dir", true))
+            .put(JSONObject().put("name", ".shell_history").put("dir", false))
+            .put(JSONObject().put("name", "www").put("dir", true))).toString()
+        val names = JSONObject(McpCore.filterListing("home", listing)).getJSONArray("entries").let { a -> (0 until a.length()).map { a.getJSONObject(it).getString("name") } }
+        assertEquals(listOf("www"), names)
+        assertEquals(listing, McpCore.filterListing("phone", listing))
+    }
+
+    @Test fun patternsMatchTheWholeValueSoATrailingNewlineIsRejected() {
+        val schema = McpCore.tools(false).first { it.name == "get_service_logs" }.schema
+        assertNull(McpCore.validate(schema, JSONObject().put("name", "caddy")))
+        assertNotNull(McpCore.validate(schema, JSONObject().put("name", "caddy\n")))
+    }
 }

@@ -23,23 +23,30 @@ class AiConfig(ctx: Context) {
         get() = prefs.getBoolean("enabled", false)
         set(v) = prefs.edit().putBoolean("enabled", v).apply()
 
+    /**
+     * Cloud provider keys and the API keys, encrypted with the keystore like the other secrets.
+     * Plaintext values an earlier version left in these preferences are encrypted on first read.
+     */
+    private val secrets = SecretStore(prefs)
+
     /** The key other apps use for the API on port 8090, made on first use. */
     var key: String
-        get() = prefs.getString("key", null) ?: newKey().also { key = it }
-        set(v) { prefs.edit().putString("key", v).commit() }
+        // An unreadable key is not replaced; the API refuses an empty one.
+        get() = secrets.get("key") ?: if (secrets.unreadable("key")) "" else newKey().also { secrets.put("key", it) }
+        set(v) = secrets.put("key", v)
 
     /**
      * The key llama-server's loopback port requires (LLAMA_API_KEY) and our own proxy sends, so a
      * program on the phone or a tailnet peer can't use the model by connecting to 127.0.0.1:8091.
      */
     val localKey: String
-        get() = prefs.getString("local_key", null) ?: newKey().also { prefs.edit().putString("local_key", it).commit() }
+        get() = secrets.get("local_key") ?: if (secrets.unreadable("local_key")) "" else newKey().also { secrets.put("local_key", it) }
 
     var providers: List<Provider>
         get() = try {
-            JSONArray(prefs.getString("providers", "[]")).let { a -> (0 until a.length()).map { Provider.from(a.getJSONObject(it)) } }
+            JSONArray(secrets.get("providers") ?: "[]").let { a -> (0 until a.length()).map { Provider.from(a.getJSONObject(it)) } }
         } catch (_: Exception) { emptyList() }
-        set(v) { prefs.edit().putString("providers", JSONArray().apply { v.forEach { put(it.toStored()) } }.toString()).commit() }
+        set(v) = secrets.put("providers", JSONArray().apply { v.forEach { put(it.toStored()) } }.toString())
 
     /** The downloaded model file the phone runs, if any. */
     var localModel: String?
@@ -220,7 +227,7 @@ class Ai(context: Context) {
     private fun handleApi(r: Request): Response {
         if (r.method == "GET" && r.path == "/") return Response(200, "Homedroid AI: OpenAI-compatible API at /v1\n".toByteArray(), "text/plain")
         val given = AuthSecurity.bearer(r.headers) ?: return Response.error(401, "Send the Homedroid AI key as: Authorization: Bearer <key>")
-        val result = guard.password(r.remote) { MessageDigest.isEqual(given.toByteArray(), cfg.key.toByteArray()) }
+        val result = guard.password(r.remote) { cfg.key.let { it.isNotEmpty() && MessageDigest.isEqual(given.toByteArray(), it.toByteArray()) } }
         if (!result.accepted) {
             return if (result.retrySeconds > 0) Response.json(JSONObject().put("error", "Too many wrong keys; try again in ${result.retrySeconds} seconds"), 429)
             else Response.error(401, "Wrong key")

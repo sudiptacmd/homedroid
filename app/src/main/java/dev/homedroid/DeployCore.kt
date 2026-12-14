@@ -512,3 +512,44 @@ object UploadArchive {
         return if (s.isEmpty()) 0 else s.toLongOrNull(8) ?: -1
     }
 }
+
+/**
+ * The git half of a deploy build. The repository lives in `/srv/.homedroid/<id>.git`, outside the
+ * served tree, because Static and PHP deployments publish the whole project directory and
+ * `/.git/config` (remote URL, possibly with an access token) and the full history would be
+ * downloadable from the deployment's port. The project keeps only a `.git` pointer file
+ * (`gitdir: ...`), and the token is never stored: it is passed on the fetch command line and the
+ * stored remote URL has its userinfo removed. Deployments built before this change are migrated
+ * in place on their next build.
+ */
+object GitDeploy {
+    fun gitDir(id: String, meta: String = "/srv/.homedroid") = "$meta/$id.git"
+
+    /** Needs `$dir`, `$meta`, `$REPO`, `$BRANCH` set; leaves the shell in the project directory. */
+    fun fetchScript(id: String, meta: String = "/srv/.homedroid"): String = """
+        |command -v git >/dev/null || apk add --no-cache git ca-certificates
+        |# proot can only fake hard links, which git uses for new objects by default.
+        |git config --global core.createObject rename
+        |gd=${gitDir(id, meta)}
+        |# The URL without any user:token@ part, which is all that is kept on disk.
+        |clean=§(printf '%s' "§REPO" | sed -E 's#^(https?://)[^/]*@#\1#')
+        |if [ -d "§dir/.git" ] && [ ! -L "§dir/.git" ]; then
+        |  # Built before the repository moved out of the served tree: move it and drop the token.
+        |  rm -rf "§gd"
+        |  (cd "§dir" && git init -q --separate-git-dir="§gd" >/dev/null)
+        |fi
+        |if [ -f "§dir/.git" ] && [ -d "§gd" ]; then
+        |  cd "§dir"
+        |  git remote set-url origin "§clean"
+        |  git fetch --depth 1 "§REPO" "§BRANCH"
+        |  git reset --hard FETCH_HEAD
+        |  git clean -fdx -e node_modules -e .venv
+        |else
+        |  rm -rf "§dir" "§gd"
+        |  git clone --depth 1 --branch "§BRANCH" --separate-git-dir="§gd" "§REPO" "§dir"
+        |  cd "§dir"
+        |  git remote set-url origin "§clean"
+        |fi
+        |echo "commit §(git rev-parse --short HEAD): §(git log -1 --format=%s)"
+    """.trimMargin().replace('§', '$')
+}
