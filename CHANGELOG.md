@@ -3,6 +3,20 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 1.3.0
+
+- Alpine Linux 3.25 with AdGuard Home 1.0.0; existing installs move over on their first Alpine-package update, after a confirmation (#199).
+- New: optional read-only viewer password for the dashboard (#219).
+- New: download progress bar for module installs and updates, on the dashboard and the phone.
+- New modules: IR blaster (#216), YTPTube (#191) and opencode (#218).
+- New: the Tailscale card warns when another VPN app holds a tailnet address (#206).
+- Most of the web dashboard is translated into Portuguese (Brazil), Arabic and Russian.
+- Security: logins out of the polled status, no `.git` in served deploys, no forged visitor IP, no SSH home in modules, separate panel cookie, body limits, unlock to approve pairing, encrypted AI keys, checked app updates.
+- Fix a crash in diagnostics and the MCP log tool on Android (#235).
+- Fix the clock in 32-bit Alpine on older kernels (#203), local AI in CPU mode on phones with old Vulkan drivers (#213), and Jellyfin on 32-bit phones (#238).
+
+See the [1.3.0 release notes](docs/releases/v1.3.0.md).
+
 ## 1.2.3
 
 - Security: generated logins (AdGuard Home, qBittorrent, Syncthing, aria2, Stalwart mail) are read from their files for the module card and are no longer printed to service logs.
