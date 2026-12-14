@@ -499,6 +499,35 @@ test('opentubex-sync installs as one closed card without a web page or connectio
   assert.equal(mod.hasConnection, false);
   assert.equal(mod.resources.ram, '20–40 MB');
 });
+test('ytptube installs as one card with a first-run notice and the downloads folder', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'ytptube');
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8480);
+  assert.equal(before.openable, true);
+  assert.equal((await f.request('modules/ytptube/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'ytptube')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'ytptube');
+  assert.deepEqual(mod.services, ['ytptube-server']);
+  assert.equal(mod.setupNotice, true);
+  assert.equal(mod.hasConnection, false);
+  assert.equal(mod.resources.cpu, 'medium');
+});
+
+test('opencode installs as a closed card with a generated login and no Open button', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'opencode');
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 4096);
+  assert.equal(before.openable, false);
+  assert.equal((await f.request('modules/opencode/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'opencode')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'opencode');
+  assert.equal(mod.hasConnection, true);
+  assert.match(mod.description, /runs commands/);
+});
 test('mock serves a redacted plain-text diagnostics report as a download, for this phone and others', async t => {
   const {base, request} = await fixture(t);
   const get = async (route, auth = true) => fetch(`${base}/api/${route}`, {headers: auth ? {Authorization: 'Bearer demo'} : {}});

@@ -1092,5 +1092,112 @@
     "update": {
       "kind": "oci"
     }
+  },
+  {
+    "id": "ytptube",
+    "name": "YTPTube",
+    "description": "Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp is the version bundled with the pinned image and changes only when you update the module.",
+    "port": 8480,
+    "setupNotice": true,
+    "size": "≈ 1.2 GB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/arabcoders/ytptube@sha256:7dc43e637ba1bc514a6b38646e1bfe681e9d631beef0a0ac991032acbd5c9ff6"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "YTP_HOST": "0.0.0.0",
+          "YTP_PORT": "8480",
+          "YTP_CONFIG_PATH": "/config",
+          "YTP_DOWNLOAD_PATH": "/downloads",
+          "YTP_TEMP_PATH": "/downloads/tmp",
+          "YTP_CHECK_FOR_UPDATES": "false",
+          "YTP_CONSOLE_ENABLED": "false",
+          "YTP_BROWSER_CONTROL_ENABLED": "false",
+          "YTP_BGUTIL_ENABLED": "false",
+          "YTP_MAX_WORKERS": "4",
+          "YTP_MAX_WORKERS_PER_EXTRACTOR": "2",
+          "YTP_YTDLP_AUTO_UPDATE": "false",
+          "UMASK": "0002"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "# The image's entrypoint assumes Docker's user and mounts and starts a Deno helper on 0.0.0.0:4416\n# (off here to save memory), so the server is started directly. The image's upgrader, which would\n# install the newest yt-dlp from PyPI, is not run: yt-dlp is the version in the pinned image and\n# changes when the catalog pins a newer image, so starting never needs the network for it.\numask 0002\nmkdir -p /config /downloads/tmp\nexec /opt/python/bin/python /app/app/main.py --ytp-process"
+        ],
+        "binds": [
+          [
+            "@data/config",
+            "/config"
+          ],
+          [
+            "@storage",
+            "/downloads"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/downloads",
+      "label": "Downloads"
+    },
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
+    "id": "opencode",
+    "name": "opencode",
+    "description": "AI coding agent with a web interface. It edits files and runs commands on this phone and sends your code to the AI provider you configure. Add your provider key in the web interface and keep the module private: open it over Tailscale HTTPS set to Tailnet (never Funnel) or a private domain, and sign in as opencode with the password under Connection details. Projects live in the Projects folder, which is only a default, not a sandbox.",
+    "port": 4096,
+    "openable": false,
+    "size": "≈ 400 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "# opencode's static musl release builds from GitHub, pinned and checked against their SHA-256\n# (Alpine has no opencode package). The binary is the whole program, web interface included.\nVER=2.5.1\napk add --no-cache ca-certificates git ripgrep bash libgcc libstdc++\ncase \"$(apk --print-arch)\" in\n  aarch64) T=linux-arm64-musl; SUM=befa94dd732dbb13cfc10c01bb5c84cba25885ee82b4fa8edf656d6958ff96d7 ;;\n  x86_64)  T=linux-x64-musl; SUM=f63eb18f629813fa5a79585c054964bbb85d28423a70ca2602d1949b43c16ed2 ;;\n  *) echo \"opencode has no build for this CPU\"; exit 1 ;;\nesac\nmkdir -p /var/lib/opencode/home /srv/opencode /etc/opencode /usr/local/bin /usr/local/share\nchmod 700 /var/lib/opencode\n# System policy that opencode reads before any project or user setting and that they cannot override:\n# no sharing of sessions to opencode's servers and no timed automations that would run commands on\n# their own. Self-update is switched off by OPENCODE_DISABLE_AUTOUPDATE in the module's environment,\n# because opencode reads its \"update\" setting only from the user's own config folder; the module's\n# Update button replaces the pinned binary instead.\ncat > /etc/opencode/opencode.json.new <<'JSON'\n{\n  \"share\": \"disabled\",\n  \"update\": \"disable\",\n  \"automations\": false\n}\nJSON\nmv /etc/opencode/opencode.json.new /etc/opencode/opencode.json\n# The server refuses every request without this password. It is made once and kept in a file that\n# only root reads, and the module card shows it.\nif [ ! -s /var/lib/opencode/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#password}\" -eq 48 ]\n   printf '%s\\n' \"$password\" > /var/lib/opencode/.homedroid-password.new\n   mv /var/lib/opencode/.homedroid-password.new /var/lib/opencode/.homedroid-password)\nfi\nif [ \"$(cat /usr/local/share/opencode.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/anomalyco/opencode/releases/download/v$VER/opencode-$T.tar.gz\"\n  rm -rf /usr/local/share/opencode-dl\n  mkdir -p /usr/local/share/opencode-dl\n  cd /usr/local/share/opencode-dl\n  wget -q -O opencode.tgz \"$URL\" || { echo \"Download failed: $URL\"; cd /; rm -rf /usr/local/share/opencode-dl; exit 1; }\n  echo \"$SUM  opencode.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; cd /; rm -rf /usr/local/share/opencode-dl; exit 1; }\n  tar xzf opencode.tgz opencode || { echo \"Could not unpack $URL\"; cd /; rm -rf /usr/local/share/opencode-dl; exit 1; }\n  chmod 755 opencode\n  mv opencode /usr/local/bin/opencode.new\n  mv /usr/local/bin/opencode.new /usr/local/bin/opencode\n  cd /\n  rm -rf /usr/local/share/opencode-dl\n  printf '%s' \"$VER\" > /usr/local/share/opencode.version.new\n  mv /usr/local/share/opencode.version.new /usr/local/share/opencode.version\nfi",
+    "uninstall": "rm -f /usr/local/bin/opencode /usr/local/share/opencode.version /etc/opencode/opencode.json",
+    "data": [
+      "/var/lib/opencode"
+    ],
+    "run": [
+      "/bin/sh",
+      "-ec",
+      "pw=/var/lib/opencode/.homedroid-password\n[ -s \"$pw\" ] || { echo \"Missing the opencode password: reinstall the module\"; exit 1; }\n# Read from the file, never from the module's settings, so it stays out of logs and process listings.\nOPENCODE_PASSWORD=$(cat \"$pw\")\nexport OPENCODE_PASSWORD\nmkdir -p /var/lib/opencode/home /srv/opencode\ncd /srv/opencode\nexec /usr/local/bin/opencode serve --hostname 127.0.0.1 --port 4096"
+    ],
+    "env": {
+      "HOME": "/var/lib/opencode/home",
+      "XDG_CONFIG_HOME": "/var/lib/opencode/home/.config",
+      "XDG_DATA_HOME": "/var/lib/opencode/home/.local/share",
+      "XDG_STATE_HOME": "/var/lib/opencode/home/.local/state",
+      "XDG_CACHE_HOME": "/var/lib/opencode/home/.cache",
+      "SHELL": "/bin/bash",
+      "OPENCODE_DISABLE_AUTOUPDATE": "1",
+      "OPENCODE_DISABLE_FREE_MODELS": "1"
+    },
+    "storage": {
+      "path": "/srv/opencode",
+      "label": "Projects"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/opencode.version",
+      "target": "2.5.1"
+    },
+    "connection": {
+      "username": "opencode",
+      "passwordFile": "/var/lib/opencode/.homedroid-password"
+    }
   }
 ]
