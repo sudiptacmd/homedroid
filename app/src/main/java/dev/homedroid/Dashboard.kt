@@ -124,6 +124,7 @@ class Dashboard(private val ctx: Context) {
             return Response.error(403, "Use the dashboard from its own address")
         }
         if (r.path == "/api/login" && r.method == "POST") return login(r)
+        if (auth.viewerSession(r.cookie(COOKIE)) && !auth.session(r.cookie(COOKIE))) return viewerRoute(r)
         authorized(r)?.let { return it }
         val seg = r.path.removePrefix("/api/").split('/')
         if (seg[0] == "nodes" && seg.size >= 3) return cluster.proxy(r, seg[1], seg.drop(2)) { sessionValid(r) }
@@ -247,6 +248,8 @@ class Dashboard(private val ctx: Context) {
             )
             r.method == "GET" && seg == listOf("diagnostics") -> diagnostics()
             r.method == "GET" && seg == listOf("settings") -> Response.json(settings())
+            r.method == "GET" && seg == listOf("session") -> Response.json(JSONObject().put("role", ViewerAccessCore.ADMIN))
+            r.method == "POST" && seg == listOf("settings", "viewer-password") -> saveViewerPassword(r)
             r.method == "POST" && seg == listOf("settings") -> saveSettings(r)
             r.method == "GET" && seg == listOf("modules") -> {
                 if (r.query["check"] == "1") AppUpdates.maybeCheckAsync(ctx, force = false)
@@ -311,14 +314,18 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun loginLocked(r: Request, password: String): Response {
-        val result = auth.password(r.client) { passwordMatches(password) }
-        return if (result.accepted) newSession(r) else authError(result)
+        // The password decides the role; both are checked under the same attempt limits.
+        var role = ViewerAccessCore.ADMIN
+        val result = auth.password(r.client) {
+            passwordMatches(password) || viewerPasswordMatches(password).also { if (it) role = ViewerAccessCore.VIEWER }
+        }
+        return if (result.accepted) newSession(r, role) else authError(result)
     }
 
-    private fun newSession(r: Request): Response {
-        val token = auth.newSession()
+    private fun newSession(r: Request, role: String = ViewerAccessCore.ADMIN): Response {
+        val token = if (role == ViewerAccessCore.VIEWER) auth.newViewerSession() else auth.newSession()
         return Response.json(
-            JSONObject().put("ok", true),
+            JSONObject().put("ok", true).put("role", role),
             headers = mapOf("Set-Cookie" to "$COOKIE=$token; Max-Age=${AuthSecurity.SESSION_MS / 1000}; Path=/; HttpOnly; SameSite=Strict" +
                 if (AuthSecurity.secureCookie(r.headers)) "; Secure" else ""),
         )
@@ -338,6 +345,40 @@ class Dashboard(private val ctx: Context) {
 
     private fun passwordMatches(given: String) = cfg.dashboardPassword.let { pw ->
         pw.isNotEmpty() && MessageDigest.isEqual(given.toByteArray(), pw.toByteArray())
+    }
+
+    private fun viewerPasswordMatches(given: String) =
+        cfg.viewerPasswordHash.let { it.isNotEmpty() && ViewerAccessCore.verifyPassword(given, it) }
+
+    /**
+     * A viewer session: only the read-only GETs in [ViewerAccessCore.allowed], with secrets
+     * removed from the answers. Everything else (including cluster forwarding, terminals and
+     * every other phone's API) is refused here, before any handler runs.
+     */
+    private fun viewerRoute(r: Request): Response {
+        if (!ViewerAccessCore.allowed(r.method, r.path, r.query)) return Response.error(403, "This login is view-only")
+        if (r.method == "POST") return route(r)
+        if (r.path == "/api/session") return Response.json(JSONObject().put("role", ViewerAccessCore.VIEWER))
+        val res = route(r)
+        if (res.status != 200 || res.stream != null || !res.contentType.startsWith("application/json")) {
+            return if (res.status in 400..599 && res.stream == null) res else Response.error(502, "Could not prepare a view-only answer")
+        }
+        val body = ViewerAccessCore.redact(r.path, res.body) ?: return Response.error(502, "Could not prepare a view-only answer")
+        return Response(res.status, body, res.contentType, res.headers)
+    }
+
+    private fun saveViewerPassword(r: Request): Response = synchronized(auth) {
+        val body = r.json()
+        val result = auth.password(r.client) { passwordMatches(body.optString("currentPassword")) }
+        if (!result.accepted) return authError(result, 403)
+        if (body.optBoolean("clear")) {
+            cfg.viewerPasswordHash = ""
+        } else {
+            ViewerAccessCore.passwordError(body.optString("password"), cfg.dashboardPassword)?.let { return Response.error(400, it) }
+            cfg.viewerPasswordHash = ViewerAccessCore.hashPassword(body.optString("password"))
+        }
+        auth.revokeViewerSessions()
+        Response.ok()
     }
 
     // --- views --------------------------------------------------------------------------
@@ -1021,6 +1062,7 @@ class Dashboard(private val ctx: Context) {
     private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled).put("irEnabled", cfg.irEnabled && ir.available)
         .put("dashboardPort", cfg.dashboardPort).put("sshPort", cfg.sshPort).put("webPort", cfg.webPort)
         .put("appsDns", cfg.appsDns).put("memoryOnlyLogs", cfg.memoryOnlyLogs)
+        .put("viewerPasswordSet", cfg.viewerPasswordHash.isNotEmpty())
 
     private fun saveSettings(r: Request): Response = synchronized(auth) {
         val body = r.json()
@@ -1030,6 +1072,9 @@ class Dashboard(private val ctx: Context) {
             if (!result.accepted) return authError(result, 403)
             if (password.length !in 12..128 || password.any { it.isISOControl() }) {
                 return Response.error(400, "Use 12–128 characters without control characters")
+            }
+            if (ViewerAccessCore.clashesWithViewer(password, cfg.viewerPasswordHash)) {
+                return Response.error(400, "The dashboard password must differ from the viewer password")
             }
         }
         if (body.has("autostart") && body.opt("autostart") !is Boolean) return Response.error(400, "Invalid startup preference")
@@ -1188,6 +1233,7 @@ class Dashboard(private val ctx: Context) {
         /** The private, non-exported phone settings screen is already trusted. */
         fun changePasswordFromPhone(ctx: Context, password: String) {
             require(PhoneSettings.validPassword(password)) { "Use 12–128 characters without control characters" }
+            require(!ViewerAccessCore.clashesWithViewer(password, Config(ctx).viewerPasswordHash)) { "Must differ from the viewer password" }
             val live = phoneInstance
             if (live != null) synchronized(live.auth) {
                 live.cfg.dashboardPassword = password
@@ -1196,6 +1242,27 @@ class Dashboard(private val ctx: Context) {
                 val config = Config(ctx)
                 config.dashboardPassword = password
                 AuthSecurity(config.dashboardAuth, persist = { config.dashboardAuth = it }).revokeSessions()
+            }
+        }
+
+        /** True when [password] equals the saved viewer password, so it cannot also be the admin password. */
+        fun clashesWithViewerPassword(ctx: Context, password: String) =
+            ViewerAccessCore.clashesWithViewer(password, Config(ctx).viewerPasswordHash)
+
+        /** Sets (or, with null, removes) the read-only viewer password from the phone; viewer sessions end. */
+        fun changeViewerPasswordFromPhone(ctx: Context, password: String?) {
+            val config = Config(ctx)
+            require(password == null || ViewerAccessCore.passwordError(password, config.dashboardPassword) == null) {
+                "Use 12–128 characters that differ from the dashboard password"
+            }
+            val live = phoneInstance
+            val hash = password?.let(ViewerAccessCore::hashPassword).orEmpty()
+            if (live != null) synchronized(live.auth) {
+                live.cfg.viewerPasswordHash = hash
+                live.auth.revokeViewerSessions()
+            } else {
+                config.viewerPasswordHash = hash
+                AuthSecurity(config.dashboardAuth, persist = { config.dashboardAuth = it }).revokeViewerSessions()
             }
         }
 

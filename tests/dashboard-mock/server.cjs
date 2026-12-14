@@ -11,6 +11,7 @@ const zlib = require('node:zlib');
 const F = require('./fixtures.cjs');
 const X = require('./extras.cjs');
 const S = require('./direct-share.cjs');
+const V = require('./viewer.cjs');
 const CSP = "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.wav': 'audio/wav', '.webm': 'video/webm'};
 // Direct links: a dashboard menu is also served on its own path (mirrors DirectLinksCore.kt).
@@ -67,7 +68,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
   const session = req => /(?:^|;\s*)homedroid_session=([^;]+)/.exec(req.headers.cookie || '')?.[1];
   const authorized = req => cluster.self.sessions.has(session(req)) || req.headers.authorization === 'Bearer ' + cluster.self.password;
   const cookie = token => `homedroid_session=${token}; Path=/; HttpOnly; SameSite=Strict${token ? '' : '; Max-Age=0'}`;
-  const newSession = res => { const token = F.hex(40); cluster.self.sessions.add(token); send(res, ok, 200, {'Set-Cookie': cookie(token)}); };
+  const newSession = (res, role = 'admin') => { const token = F.hex(40); (role === 'viewer' ? cluster.self.viewerSessions : cluster.self.sessions).add(token); send(res, {ok: true, role}, 200, {'Set-Cookie': cookie(token)}); };
+  const isViewer = req => cluster.self.viewerSessions.has(session(req)) && !cluster.self.sessions.has(session(req));
   const job = (p, title, done, lines = F.installLines(title)) => {
     const error = F.startJob(p, title, lines, {stepMs: jobStepMs, onDone: done});
     if (error) fail(409, error); return ok;
@@ -81,6 +83,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
   function saveSettings(p, b, req, res) {
     if (b.password && b.currentPassword !== p.password) fail(403, 'Wrong current password');
     if (b.password && (b.password.length < 12 || b.password.length > 128 || /[\x00-\x1f\x7f]/.test(b.password))) fail(400, 'Use 12–128 characters without control characters');
+    if (b.password && b.password === p.viewerPassword) fail(400, 'The dashboard password must differ from the viewer password');
     if ('autostart' in b && typeof b.autostart !== 'boolean') fail(400, 'Invalid startup preference');
     if ('memoryOnlyLogs' in b && typeof b.memoryOnlyLogs !== 'boolean') fail(400, 'Invalid log storage preference');
     if ('sshPort' in b) {
@@ -445,7 +448,20 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return send(res, gzip ? entry.gzip : entry.raw, 200, headers);
     }
     const {body: b, raw} = await readBody(req);
-    if (url.pathname === '/api/login' && method === 'POST') { if (b.password !== cluster.self.password) fail(401, 'Wrong password'); return newSession(res); }
+    if (url.pathname === '/api/login' && method === 'POST') {
+      const viewer = cluster.self.viewerPassword && b.password === cluster.self.viewerPassword;
+      if (b.password !== cluster.self.password && !viewer) fail(401, 'Wrong password');
+      return newSession(res, b.password === cluster.self.password ? 'admin' : 'viewer');
+    }
+    if (isViewer(req)) {
+      // A viewer session: read-only GETs with secrets removed, everything else 403 (mirrors Dashboard.viewerRoute).
+      if (!V.allowed(method, url.pathname, url.searchParams)) fail(403, 'This login is view-only');
+      if (method === 'POST') { cluster.self.viewerSessions.delete(session(req)); return send(res, ok, 200, {'Set-Cookie': cookie('')}); }
+      const view = url.pathname.slice(5);
+      if (view === 'session') return send(res, {role: 'viewer'});
+      const p = cluster.self, views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson};
+      return send(res, V.redact(view, views[view](p)));
+    }
     if (!authorized(req)) fail(401, 'Log in first');
     let s = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent), p = cluster.self;
     if (s[0] === 'nodes') { p = phoneById(s[1]); if (!p.online) fail(502, `${p.name} is offline or unreachable`); s = s.slice(2); }
@@ -492,6 +508,19 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (method === 'GET') {
       const views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, tailscale: F.tailscaleJson};
       if (views[action]) { if (action === 'update' && url.searchParams.has('refresh')) p.update.checkedAt = Math.floor(Date.now() / 1000); return send(res, views[action](p)); }
+    }
+    if (method === 'GET' && action === 'session') return send(res, {role: 'admin'});
+    if (method === 'POST' && action === 'settings/viewer-password') {
+      if (b.currentPassword !== p.password) fail(403, 'Incorrect password');
+      if (b.clear) p.viewerPassword = '';
+      else {
+        const pw = String(b.password ?? '');
+        if (pw.length < 12 || pw.length > 128 || /[\x00-\x1f\x7f]/.test(pw)) fail(400, 'Use 12–128 characters without control characters');
+        if (pw === p.password) fail(400, 'The viewer password must differ from the admin password');
+        p.viewerPassword = pw;
+      }
+      p.viewerSessions.clear();
+      return send(res, ok);
     }
     if (method === 'POST' && action === 'settings') return saveSettings(p, b, req, res);
     if (method === 'POST' && action === 'modules/check-updates') {
