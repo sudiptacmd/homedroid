@@ -565,13 +565,13 @@ Install **Hermes Agent** on a 64-bit phone for the [Hermes Agent](https://github
 web interface. **It can run commands and tools on the phone and sends your prompts to the AI
 provider you configure**, so treat access to it like a shell on the phone.
 
-Hermes requires password sign-in (`hermes` and the generated password under **Connection details**)
-on every request and has no Open button (`openable: false`). Reach it over the Tailscale card's
-**App HTTPS addresses** set to **Tailnet** (never **Public** / Funnel) or through a private HTTPS
-domain on a trusted network, then choose a model provider in Hermes Settings. Conversations, model
-settings and credentials live in the module's private data directory. Homedroid pulls the pinned
-upstream image and supervises the gateway. The download is about 1.2 GB and unpacks to about 4.1 GB
-on disk.
+Hermes listens on all interfaces (`0.0.0.0:9120`) so its mandatory password login gate is engaged
+on every request (`hermes` and the generated password under **Connection details**), and the card
+has no Open button (`openable: false`). Keep it off untrusted LANs and reach it over the Tailscale
+card's **App HTTPS addresses** set to **Tailnet** (never **Public** / Funnel) or through a private
+HTTPS domain, then choose a model provider in Hermes Settings. Conversations, model settings and
+credentials live in the module's private data directory. Homedroid pulls the pinned upstream image
+and supervises the gateway. The download is about 1.2 GB and unpacks to about 4.1 GB on disk.
 
 ## Jellyfin, Immich and home automation
 
