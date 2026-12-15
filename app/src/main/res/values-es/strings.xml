@@ -340,6 +340,9 @@
     <string name="settings_tailscale_sheet_body">Sin clave de autenticación, usa el enlace de inicio de sesión en Panel de control → Modules → Tailscale.</string>
     <string name="settings_device_name">Nombre del dispositivo</string>
     <string name="settings_auth_key">Clave de autenticación (opcional)</string>
+    <string name="settings_login_server">Servidor de inicio de sesión (opcional)</string>
+    <string name="settings_login_server_support">Déjalo vacío para usar Tailscale. Para un servidor Headscale propio, escribe su dirección https://. Cambiarlo cierra la sesión de este teléfono, así que tendrás que iniciarla de nuevo.</string>
+    <string name="settings_login_server_error">Usa una dirección https:// con un host, como https://headscale.example.com, sin usuario, consulta ni #.</string>
     <string name="settings_hostname_error">Usa 1–63 letras, números o guiones; empieza y termina con una letra o un número</string>
     <string name="settings_mcp_token_sheet_body">Los asistentes lo envían como token bearer. Guárdalo en privado, como una contraseña.</string>
     <string name="settings_token">Token</string>

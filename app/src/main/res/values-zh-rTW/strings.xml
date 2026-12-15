@@ -337,6 +337,9 @@
     <string name="settings_tailscale_sheet_body">若沒有驗證金鑰，請使用網頁控制台 **Modules → Tailscale** 中的登入連結。</string>
     <string name="settings_device_name">裝置名稱</string>
     <string name="settings_auth_key">驗證金鑰（選填）</string>
+    <string name="settings_login_server">登入伺服器（選填）</string>
+    <string name="settings_login_server_support">留空即使用 Tailscale。若使用自行架設的 Headscale 伺服器，請輸入其 https:// 位址。變更後此手機會登出，需要重新登入。</string>
+    <string name="settings_login_server_error">請使用含主機的 https:// 位址，例如 https://headscale.example.com，且不含使用者名稱、查詢字串或 #。</string>
     <string name="settings_hostname_error">請使用 1–63 個英文字母、數字或連字號；開頭和結尾須為英文字母或數字</string>
     <string name="settings_mcp_token_sheet_body">助理會將此權杖作為 Bearer 權杖傳送。請像密碼一樣妥善保管。</string>
     <string name="settings_token">權杖</string>

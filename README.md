@@ -183,6 +183,8 @@ router port forwarding. Each module includes a setup guide. The direct LAN addre
 use a trusted network or an encrypted tunnel. Other VPN services, such as ZeroTier, cannot run
 the same way; see [Requirements and limitations](#requirements-and-limitations).
 
+To use a self-hosted Headscale server instead of Tailscale's own, enter its `https://` address as the **Login server** in the Tailscale settings (dashboard or phone). Changing it signs the phone out of the old server, so log in again afterwards; leave it empty for Tailscale.
+
 ## What runs on the phone
 
 | Service | What it does | Default port |

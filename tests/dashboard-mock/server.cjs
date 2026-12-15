@@ -108,6 +108,15 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (error) fail(400, error);
     p.tailscale.appRoutes = routes;
   }
+  /** TailscaleLoginCore.normalize: '' for Tailscale's own server, else a clean https URL with a host; null when rejected. */
+  function normalizeLoginServer(raw) {
+    const s = String(raw ?? '').trim();
+    if (!s) return '';
+    if (s.length > 255 || /[\u0000-\u0020\u007f-\uffff\\?#@]/.test(s)) return null;
+    const m = /^https:\/\/((?:[a-z0-9-]+\.)*[a-z0-9-]+|\[[0-9a-f:]+\])(?::([0-9]{1,5}))?((?:\/[^/]*)*)$/i.exec(s);
+    if (!m || (m[2] && (Number(m[2]) < 1 || Number(m[2]) > 65535))) return null;
+    return `https://${m[1].toLowerCase()}${m[2] ? ':' + m[2] : ''}${m[3].replace(/\/+$/, '')}`;
+  }
   function moduleAction(p, id, action, b) {
     if (action === 'move') {
       const source = phoneById(b.from), from = need(source.apps.find(a => a.def.id === id && a.installed)), to = need(p.apps.find(a => a.def.id === id));
@@ -753,7 +762,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       }
     }
     if (s[0] === 'tailscale' && method === 'POST') {
-      if (s.length === 1) { const {authKey, clearAuthKey, appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); }
+      if (s.length === 1) {
+        if ('loginServer' in b) { const server = normalizeLoginServer(b.loginServer); if (server === null) fail(400, 'Use an https:// address with a host for the login server, like https://headscale.example.com (no username, query or #)'); b.loginServer = server; }
+        const {authKey, clearAuthKey, appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; if (appRoutes) saveTailscaleAppRoutes(p, appRoutes);
+      }
       else if (s[1] === 'login') p.tailscale.loggedOut = false;
       else if (s[1] === 'logout') p.tailscale.loggedOut = true;
       else return unknown(req, res); return send(res, ok);

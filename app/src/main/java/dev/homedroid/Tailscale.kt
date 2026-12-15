@@ -14,7 +14,8 @@ import java.util.concurrent.TimeUnit
  * DNS is the exception: an app can't listen on 53, so our tailscaled (patched, see
  * native/patches/tailscale-local-port-map.patch) sends port 53 to [DNS_PORT], where AdGuard
  * Home answers. Tailnet devices can then use the phone as their DNS server.
- * Settings are applied with `tailscale up --reset`, so the dashboard is the source of truth;
+ * Settings are applied with `tailscale up --reset`, so the dashboard is the source of truth (an optional
+ * login server, such as Headscale, is passed with --login-server; changing it logs out and in again);
  * status is read straight from tailscaled's local API over its Unix socket.
  */
 class Tailscale(private val p: Paths, private val c: Config) {
@@ -66,8 +67,13 @@ class Tailscale(private val p: Paths, private val c: Config) {
             authKeyFile.writeText(key)
             authKeyFile.setReadable(false, false); authKeyFile.setReadable(true, true)
         } else authKeyFile.delete()
+        // A different login server needs a new login: sign out of the old one first. The logout may fail when
+        // the old server is gone; `up --reset` below still switches, so its result is ignored.
+        val server = TailscaleLoginCore.normalize(c.tailscaleLoginServer).orEmpty()
+        if (TailscaleLoginCore.logoutFirst(c.tailscaleLoginServerApplied, server, state().optString("BackendState"))) cli(listOf("logout"), 20)
         val args = mutableListOf("up", "--reset", "--timeout=${if (key.isEmpty()) 5 else 45}s", "--hostname=${c.tailscaleHostname}")
         if (key.isNotEmpty()) args += "--auth-key=file:${authKeyFile.path}"
+        if (server.isNotEmpty()) args += "--login-server=$server"
         if (c.tailscaleExitNode) args += "--advertise-exit-node"
         c.tailscaleRoutes.takeIf { it.isNotEmpty() }?.let { args += "--advertise-routes=$it" }
         c.tailscaleTags.takeIf { it.isNotEmpty() }?.let { args += "--advertise-tags=$it" }
@@ -75,6 +81,7 @@ class Tailscale(private val p: Paths, private val c: Config) {
         // A timeout while waiting for the user to log in is expected.
         val loginPending = "To authenticate" in out || "timeout waiting" in out
         if (rc != 0 && !loginPending) return remember(out.lines().lastOrNull { it.isNotBlank() } ?: "tailscale up failed ($rc)")
+        c.tailscaleLoginServerApplied = server
         return remember(applyServe())
     }
 

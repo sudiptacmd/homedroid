@@ -803,6 +803,21 @@ test('the Cloudflare solver has its own log for the Logs button', async t => {
   assert.ok(lines.some(l => /answered in \d+ ms/.test(l)));
 });
 
+test('Tailscale login server: empty by default, saved normalized, bad values rejected', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.request('tailscale')).data.loginServer, '');
+  const ok = await f.request('tailscale', 'POST', {hostname: 'homedroid', loginServer: ' HTTPS://HS.Example.com:8443/ '});
+  assert.equal(ok.status, 200);
+  assert.equal((await f.request('tailscale')).data.loginServer, 'https://hs.example.com:8443');
+  for (const bad of ['http://hs.example.com', 'hs.example.com', 'https://u:p@hs.example.com', 'https://hs.example.com/?a=1', 'https://hs.example.com/#x', 'https://', 'https://hs.example.com:99999', 'https://' + 'a'.repeat(260) + '.com']) {
+    const r = await f.request('tailscale', 'POST', {loginServer: bad});
+    assert.equal(r.status, 400, bad);
+  }
+  assert.equal((await f.request('tailscale')).data.loginServer, 'https://hs.example.com:8443', 'a rejected value changes nothing');
+  assert.equal((await f.request('tailscale', 'POST', {hostname: 'homedroid', loginServer: ''})).status, 200);
+  assert.equal((await f.request('tailscale')).data.loginServer, '');
+});
+
 test('Tailscale app routes are saved per phone, validated, and dropped when an app is removed', async t => {
   const f = await fixture(t);
   // The phone starts with one saved route, so the card and dialog have something to show.

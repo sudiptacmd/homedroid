@@ -353,6 +353,9 @@
     <string name="settings_tailscale_sheet_body">بدون مفتاح مصادقة، استخدم رابط تسجيل الدخول في لوحة التحكم ثم Modules ثم Tailscale.</string>
     <string name="settings_device_name">اسم الجهاز</string>
     <string name="settings_auth_key">مفتاح المصادقة (اختياري)</string>
+    <string name="settings_login_server">خادم تسجيل الدخول (اختياري)</string>
+    <string name="settings_login_server_support">اتركه فارغًا لاستخدام Tailscale. لخادم Headscale مستضاف ذاتيًا، أدخل عنوانه https://. تغييره يسجّل خروج هذا الهاتف، لذا ستسجّل الدخول من جديد.</string>
+    <string name="settings_login_server_error">استخدم عنوان https:// مع مضيف، مثل https://headscale.example.com، بدون اسم مستخدم أو استعلام أو #.</string>
     <string name="settings_hostname_error">استخدم من 1 إلى 63 حرفًا لاتينيًا أو رقمًا أو شرطة، على أن يبدأ وينتهي بحرف أو رقم</string>
     <string name="settings_mcp_token_sheet_body">ترسله المساعدات كرمز bearer. أبقِه سرًّا مثل كلمة المرور.</string>
     <string name="settings_token">الرمز</string>
