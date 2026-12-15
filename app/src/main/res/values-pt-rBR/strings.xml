@@ -535,5 +535,5 @@
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
     <string name="apps_hermes_agent_description">Agente de IA com interface web para conversas e configurações. Ele pode executar comandos e ferramentas neste celular e envia seus prompts ao provedor de IA que você configurar. Mantenha-o privado: abra pelo HTTPS do Tailscale definido como Tailnet (nunca Funnel) ou por um domínio privado, entre como hermes com a senha em Dados de conexão e configure um provedor de modelos.</string>
-    <string name="apps_hermes_agent_resource_note">O projeto recomenda 2–4 GB de RAM para o contêiner. O consumo no celular varia conforme as ferramentas usadas.</string>
+    <string name="apps_hermes_agent_resource_note">Cerca de 250 MB ocioso; aumenta ao executar ferramentas do agente ou tarefas de navegador.</string>
 </resources>

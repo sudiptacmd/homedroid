@@ -544,5 +544,5 @@
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
     <string name="apps_hermes_agent_description">AI agent with a web interface for chats and settings. It can run commands and tools on this phone and sends your prompts to the AI provider you configure. Keep it private: open it over Tailscale HTTPS set to Tailnet (never Funnel) or a private domain, sign in as hermes with the password under Connection details, then configure a model provider.</string>
-    <string name="apps_hermes_agent_resource_note">Upstream recommends 2–4 GB of RAM for the container. Actual phone usage varies with the tools in use.</string>
+    <string name="apps_hermes_agent_resource_note">About 250 MB idle; rises while running agent tools or browser tasks.</string>
 </resources>

@@ -11,7 +11,7 @@ const apps = require('../app/src/main/assets/apps.json');
 const app = apps.find(a => a.id === 'hermes-agent');
 const [service] = app.services;
 
-test('Hermes Agent is pinned by digest, listens on loopback only, and discloses its capabilities', () => {
+test('Hermes Agent is pinned by digest, engages its login gate under PRoot, and discloses its capabilities', () => {
   assert.match(app.images.server, /^docker\.io\/nousresearch\/hermes-agent@sha256:[0-9a-f]{64}$/);
   assert.equal(app.update.kind, 'oci');
   assert.equal(app.openable, false);
@@ -19,9 +19,11 @@ test('Hermes Agent is pinned by digest, listens on loopback only, and discloses 
   assert.equal(app.port, 9120);
   assert.equal(app.size, '≈ 1.2 GB');
   assert.deepEqual(app.connection, {username: 'hermes', passwordFile: '@data/state/.homedroid-password'});
+  assert.equal(service.env.HERMES_ALLOW_ROOT_GATEWAY, '1', 'official image refuses root gateway under proot without this');
+  assert.equal(service.env.HERMES_DOCKER_EXEC_AS_ROOT, '1');
   assert.ok(!Object.keys(service.env).some(k => /PASSWORD|SECRET|KEY|TOKEN/i.test(k)), 'secrets stay out of Spec.env');
-  assert.doesNotMatch(service.run[2], /0\.0\.0\.0/, 'gateway must bind loopback only');
-  assert.match(service.run[2], /host: 127\.0\.0\.1/);
+  // Hermes disables its login gate and rejects Tailscale/domain Host headers on 127.0.0.1.
+  assert.match(service.run[2], /host: 0\.0\.0\.0/);
   assert.match(app.description, /run commands/);
   assert.match(app.description, /AI provider you configure/);
   assert.match(app.description, /Tailnet \(never Funnel\)/);
@@ -50,7 +52,7 @@ test "$HERMES_DASHBOARD_BASIC_AUTH_SECRET" != "$HERMES_DASHBOARD_BASIC_AUTH_PASS
   const first = launch();
   const config = path.join(home, 'config.yaml');
   const configText = fs.readFileSync(config, 'utf8');
-  assert.match(configText, /host: 127\.0\.0\.1\b/);
+  assert.match(configText, /host: 0\.0\.0\.0\b/);
   assert.match(configText, new RegExp(`port: ${app.port}\\b`));
   const passwordPath = path.join(home, path.basename(app.connection.passwordFile));
   const password = fs.readFileSync(passwordPath, 'utf8');

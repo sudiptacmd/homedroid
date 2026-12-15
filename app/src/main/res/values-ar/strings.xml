@@ -557,5 +557,5 @@
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
     <string name="apps_hermes_agent_description">وكيل ذكاء اصطناعي بواجهة ويب للمحادثات والإعدادات. يمكنه تشغيل الأوامر والأدوات على هذا الهاتف ويرسل رسائلك إلى مزوّد الذكاء الاصطناعي الذي تضبطه. أبقِه خاصًا: افتحه عبر Tailscale HTTPS المضبوط على Tailnet (وليس Funnel أبدًا) أو عبر نطاق خاص، وسجّل الدخول باسم hermes وكلمة المرور في بيانات الاتصال ثم اضبط مزوّد النماذج.</string>
-    <string name="apps_hermes_agent_resource_note">يوصي المشروع بذاكرة RAM بسعة 2–4 GB للحاوية. يختلف الاستخدام على الهاتف حسب الأدوات المستخدمة.</string>
+    <string name="apps_hermes_agent_resource_note">نحو 250 MB في وضع الخمول؛ يرتفع أثناء تشغيل أدوات الوكيل أو مهام المتصفح.</string>
 </resources>
