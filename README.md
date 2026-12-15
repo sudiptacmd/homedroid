@@ -742,6 +742,15 @@ move apps with their data, copy files directly between phones and view every cam
 Cluster traffic uses mutual TLS on 8801. Paired phones can control one another, so protect
 every dashboard. General app failover is not automatic.
 
+## Root features (optional)
+
+On a phone rooted with Magisk, KernelSU or APatch, Homedroid can do more: keep modules from being
+killed by Android, answer on ports 80 and 53, route Wi-Fi repeater clients without a proxy, mount USB
+disks formatted as ext4, f2fs, exFAT or NTFS, stop charging directly for Battery guard, set the CPU
+governor, reboot on a schedule, and (experimental) run modules in a chroot instead of proot. All of it
+is off until you turn on **Root features** in Settings; Homedroid never roots a phone or ships `su`.
+See [docs/guides/root.md](docs/guides/root.md).
+
 ## Permissions
 
 Homedroid asks only for the permissions its features need, and explains each sensitive one in the app
