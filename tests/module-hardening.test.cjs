@@ -26,6 +26,17 @@ test('every valkey/redis service in the catalog requires the generated password'
   }
 });
 
+test('every Alpine valkey service installs and loads the Lua module (Valkey 9 split it out)', () => {
+  // Immich's job queue runs EVAL; Alpine 3.25's valkey 9 answers "Could not find scripting engine 'lua'"
+  // unless valkey-lua is installed and loaded (#253).
+  for (const {app, svc, script: sh} of valkeys().filter(v => !v.svc.image)) {
+    assert.match(app.install, /\bapk add\b.*\bvalkey-lua\b/, `${app.id} installs valkey-lua`);
+    const conf = sh.match(/requirepass %s\\n' "\$VALKEY_PASSWORD" > (\S+)/)[1];
+    assert.ok(sh.includes(`printf 'loadmodule %s\\n' "$m" >> ${conf}`), `${app.id} ${svc.name} loads lua.so into its config`);
+    assert.match(sh, /if \[ -f "\$m" \]/, `${app.id}: a rootfs without valkey-lua still starts`);
+  }
+});
+
 test('Romm and Immich pass the Valkey password to their clients', () => {
   for (const svc of byId.romm.services.filter(s => s.name === 'api' || s.name === 'worker')) {
     assert.equal(svc.env.REDIS_PASSWORD, '{{secret}}', `romm ${svc.name}`);

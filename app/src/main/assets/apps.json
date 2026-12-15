@@ -427,7 +427,7 @@
       "server": "ghcr.io/immich-app/immich-server:v3.2.4",
       "postgres": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0"
     },
-    "install": "apk add --no-cache valkey",
+    "install": "apk add --no-cache valkey valkey-lua",
     "uninstall": "true",
     "data": [],
     "run": [],
@@ -475,7 +475,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "umask 077\nmkdir -p /var/lib/valkey\n# Loopback is not a trust boundary: the job queue needs the app's generated password (private file, not argv).\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/valkey/valkey.conf\nif valkey-server --check-system 2>/dev/null | grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'; then\n  exec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG\nfi\nexec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"
+          "umask 077\nmkdir -p /var/lib/valkey\n# Loopback is not a trust boundary: the job queue needs the app's generated password (private file, not argv).\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/valkey/valkey.conf\n# Valkey 9 (Alpine 3.25) ships Lua as the separate valkey-lua module; without it EVAL fails\n# (\"Could not find scripting engine 'lua'\"). Load it when installed; Valkey 8 has Lua built in.\nm=/usr/lib/valkey/modules/lua.so\nif [ -f \"$m\" ]; then\n  printf 'loadmodule %s\\n' \"$m\" >> /var/lib/valkey/valkey.conf\nelse\n  case \"$(valkey-server --version 2>/dev/null)\" in\n    *v=[0-8].*) ;;\n    *) echo 'Homedroid: valkey-lua is not installed, Lua scripts (EVAL) will fail; update or reinstall this module' ;;\n  esac\nfi\nif valkey-server --check-system 2>/dev/null | grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'; then\n  exec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG\nfi\nexec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"
         ]
       },
       {
@@ -796,7 +796,7 @@
       "server": "rommapp/romm:5.5.2",
       "db": "mariadb:11.4.8"
     },
-    "install": "apk add --no-cache valkey",
+    "install": "apk add --no-cache valkey valkey-lua",
     "uninstall": "true",
     "data": [],
     "run": [],
@@ -837,7 +837,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "umask 077\nmkdir -p /var/lib/romm-valkey\n# Loopback is not a trust boundary (Tailscale and other apps reach 127.0.0.1), and RQ unpickles\n# jobs from this server, so it needs the app's generated password. Kept in a private file, not argv.\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/romm-valkey/valkey.conf\nexec valkey-server /var/lib/romm-valkey/valkey.conf --bind 127.0.0.1 --port 6380 --dir /var/lib/romm-valkey --save '' --appendonly no"
+          "umask 077\nmkdir -p /var/lib/romm-valkey\n# Loopback is not a trust boundary (Tailscale and other apps reach 127.0.0.1), and RQ unpickles\n# jobs from this server, so it needs the app's generated password. Kept in a private file, not argv.\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/romm-valkey/valkey.conf\n# Valkey 9 (Alpine 3.25) ships Lua as the separate valkey-lua module; without it EVAL fails\n# (\"Could not find scripting engine 'lua'\"). Load it when installed; Valkey 8 has Lua built in.\nm=/usr/lib/valkey/modules/lua.so\nif [ -f \"$m\" ]; then\n  printf 'loadmodule %s\\n' \"$m\" >> /var/lib/romm-valkey/valkey.conf\nelse\n  case \"$(valkey-server --version 2>/dev/null)\" in\n    *v=[0-8].*) ;;\n    *) echo 'Homedroid: valkey-lua is not installed, Lua scripts (EVAL) will fail; update or reinstall this module' ;;\n  esac\nfi\nexec valkey-server /var/lib/romm-valkey/valkey.conf --bind 127.0.0.1 --port 6380 --dir /var/lib/romm-valkey --save '' --appendonly no"
         ]
       },
       {
