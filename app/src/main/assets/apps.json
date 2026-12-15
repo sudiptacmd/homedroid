@@ -1100,7 +1100,7 @@
   {
     "id": "ytptube",
     "name": "YTPTube",
-    "description": "Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp is the version bundled with the pinned image and changes only when you update the module.",
+    "description": "Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp is the version bundled with the pinned image and changes only when you update the module. File actions in the browser (rename, delete) are off; set YTP_BROWSER_CONTROL_ENABLED=true in config/.env to allow them.",
     "port": 8480,
     "setupNotice": true,
     "size": "≈ 1.2 GB",
@@ -1127,7 +1127,6 @@
           "YTP_TEMP_PATH": "/downloads/tmp",
           "YTP_CHECK_FOR_UPDATES": "false",
           "YTP_CONSOLE_ENABLED": "false",
-          "YTP_BROWSER_CONTROL_ENABLED": "false",
           "YTP_BGUTIL_ENABLED": "false",
           "YTP_MAX_WORKERS": "4",
           "YTP_MAX_WORKERS_PER_EXTRACTOR": "2",

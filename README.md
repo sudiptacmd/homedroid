@@ -533,6 +533,8 @@ setting. The administrator can pass any yt-dlp option, including ones that run c
 strong password and keep the module on your network or reach it over HTTPS through **Domains** or a
 tunnel. YTPTube contacts only the sites you download from; it does not check for updates itself.
 
+YTPTube's file-browser actions (rename, delete) are off, as upstream ships them; to allow them add `YTP_BROWSER_CONTROL_ENABLED=true` to `appdata/ytptube/config/.env` in the module's data folder and restart the module. Anyone who can open YTPTube can then change files in its download folder.
+
 ## AI coding agent (opencode)
 
 Install **opencode** on a 64-bit phone for the [opencode](https://github.com/anomalyco/opencode) coding
