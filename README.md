@@ -221,7 +221,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
-| Hermes Agent | AI agent with a password-protected web interface (64-bit phones) | 9120 |
+| Hermes Agent | AI agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 9120 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -283,7 +283,7 @@ each module card, and the phone app on each app.
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
-| Hermes Agent | 2–4 GB recommended | medium | Upstream recommends 2–4 GB of RAM for the container. Actual phone usage varies with the tools in use. |
+| Hermes Agent | 2–4 GB | medium | Upstream recommends 2–4 GB of RAM for the container. Actual phone usage varies with the tools in use. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -561,11 +561,17 @@ the catalog pins.
 
 ## Hermes Agent
 
-Install Hermes Agent on a 64-bit phone and sign in as `hermes` using the generated password
-under **Connection details**. Use a trusted network or private HTTPS access. Choose a model
-provider in Hermes Settings. Conversations, model settings and credentials live in the module's
-private data directory. Homedroid pulls the pinned upstream image and supervises the gateway.
-The download is about 1.2 GB and the unpacked image takes additional disk space.
+Install **Hermes Agent** on a 64-bit phone for the [Hermes Agent](https://github.com/NousResearch/hermes-agent)
+web interface. **It can run commands and tools on the phone and sends your prompts to the AI
+provider you configure**, so treat access to it like a shell on the phone.
+
+Hermes listens on `127.0.0.1` only (`openable: false`, no Open button) and requires a generated
+password (sign in as `hermes`; find it under **Connection details**). Reach it over the Tailscale
+card's **App HTTPS addresses** set to **Tailnet** (never **Public** / Funnel) or through a private
+HTTPS domain, then choose a model provider in Hermes Settings. Conversations, model settings and
+credentials live in the module's private data directory. Homedroid pulls the pinned upstream image
+and supervises the gateway. The download is about 1.2 GB and the unpacked image takes additional
+disk space.
 
 ## Jellyfin, Immich and home automation
 

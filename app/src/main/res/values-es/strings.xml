@@ -543,6 +543,6 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
-    <string name="apps_hermes_agent_description">Agente de IA con interfaz web para chats y ajustes. Inicia sesión como hermes con la contraseña de los datos de conexión y configura un proveedor de modelos. Usa una red de confianza o acceso HTTPS privado.</string>
+    <string name="apps_hermes_agent_description">Agente de IA con interfaz web para chats y ajustes. Puede ejecutar comandos y herramientas en este teléfono y envía tus indicaciones al proveedor de IA que configures. Mantenlo privado: ábrelo por Tailscale HTTPS en modo Tailnet (nunca Funnel) o mediante un dominio privado, inicia sesión como hermes con la contraseña en Datos de conexión y configura un proveedor de modelos.</string>
     <string name="apps_hermes_agent_resource_note">El proyecto recomienda 2–4 GB de RAM para el contenedor. El consumo en el teléfono depende de las herramientas utilizadas.</string>
 </resources>

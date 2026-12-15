@@ -528,6 +528,26 @@ test('opencode installs as a closed card with a generated login and no Open butt
   assert.equal(mod.hasConnection, true);
   assert.match(mod.description, /runs commands/);
 });
+
+test('Hermes Agent installs as a closed card with a generated login and no Open button', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'hermes-agent');
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 9120);
+  assert.equal(before.openable, false);
+  assert.equal((await f.request('modules/hermes-agent/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'hermes-agent')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'hermes-agent');
+  assert.deepEqual(mod.services, ['hermes-agent-gateway']);
+  assert.equal(mod.hasConnection, true);
+  assert.match(mod.description, /run commands/);
+  const conn = await f.request('modules/hermes-agent/connection');
+  assert.equal(conn.status, 200);
+  assert.equal(conn.data.username, 'hermes');
+  assert.equal(conn.data.port, 9120);
+  assert.ok(conn.data.password);
+});
 test('mock serves a redacted plain-text diagnostics report as a download, for this phone and others', async t => {
   const {base, request} = await fixture(t);
   const get = async (route, auth = true) => fetch(`${base}/api/${route}`, {headers: auth ? {Authorization: 'Bearer demo'} : {}});
