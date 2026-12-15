@@ -782,6 +782,56 @@
     }
   },
   {
+    "id": "node-red",
+    "name": "Node-RED",
+    "description": "Low-code flow editor for IoT and home automation. Wire MQTT, HTTP, webhooks, schedules and devices together in the browser. Sign in as admin with the password under Connection details; to use Mosquitto, add an MQTT broker at 127.0.0.1:18830 with its credentials.",
+    "port": 1880,
+    "size": "≈ 120 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "nodered/node-red:5.0.10-minimal"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p /data && chmod 700 /data\n# The editor can run any code on the phone (function and exec nodes), so the admin login is set up\n# before port 1880 opens. settings.js is written only once: edits made to it later are kept.\nif [ ! -s /data/.homedroid-password ]; then\n  /usr/local/bin/node -e '\nconst fs = require(\"node:fs\");\nconst crypto = require(\"node:crypto\");\nconst pw = crypto.randomBytes(12).toString(\"hex\");\nfs.writeFileSync(\"/data/.homedroid-password.new\", pw + \"\\n\", { mode: 0o600 });\nfs.renameSync(\"/data/.homedroid-password.new\", \"/data/.homedroid-password\");\n'\nfi\nif [ ! -f /data/settings.js ]; then\n  /usr/local/bin/node -e '\nconst fs = require(\"node:fs\");\nconst bcrypt = require(\"/usr/src/node-red/node_modules/bcryptjs\");\nconst pw = fs.readFileSync(\"/data/.homedroid-password\", \"utf8\").trim();\nif (!pw) throw new Error(\"missing password\");\nconst hash = bcrypt.hashSync(pw, 10);\nconst src = `// Written by Homedroid on the first start; Homedroid never changes it again.\n// Node-RED defaults come from the installed image, so they follow updates; the values below\n// override them. To change the admin password, run: node-red admin hash-pw\nconst defaults = require(\"/usr/src/node-red/node_modules/node-red/settings.js\");\nmodule.exports = {\n  ...defaults,\n  uiHost: \"0.0.0.0\",\n  uiPort: 1880,\n  flowFile: \"flows.json\",\n  credentialSecret: process.env.NODE_RED_CREDENTIAL_SECRET,\n  adminAuth: {\n    type: \"credentials\",\n    users: [{ username: \"admin\", password: ${JSON.stringify(hash)}, permissions: \"*\" }],\n  },\n  telemetry: { enabled: false, updateNotification: false },\n};\n`;\nfs.writeFileSync(\"/data/settings.js.new\", src, { mode: 0o600 });\nfs.renameSync(\"/data/settings.js.new\", \"/data/settings.js\");\n'\nfi\ncd /usr/src/node-red\nexec /usr/local/bin/node node_modules/node-red/red.js --userDir /data"
+        ],
+        "env": {
+          "HOME": "/data",
+          "NODE_RED_CREDENTIAL_SECRET": "{{secret}}",
+          "NODE_OPTIONS": "--max-old-space-size=256",
+          "npm_config_cache": "/data/.npm",
+          "npm_config_update_notifier": "false",
+          "npm_config_fund": "false"
+        },
+        "binds": [
+          [
+            "@data/node-red",
+            "/data"
+          ]
+        ]
+      }
+    ],
+    "update": {
+      "kind": "oci"
+    },
+    "connection": {
+      "username": "admin",
+      "passwordFile": "@data/node-red/.homedroid-password"
+    }
+  },
+  {
     "id": "romm",
     "name": "Romm",
     "description": "Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.",
