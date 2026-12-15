@@ -437,12 +437,15 @@ class SettingsActivity : MobileActivity() {
     private fun editTailscale() = editor(getString(R.string.settings_tailscale_setup), getString(R.string.settings_tailscale_sheet_body)) { s ->
         val host = design.field(s.body, getString(R.string.settings_device_name), cfg.tailscaleHostname)
         val key = design.field(s.body, getString(R.string.settings_auth_key), cfg.tailscaleAuthKey, secret = true)
+        val server = design.field(s.body, getString(R.string.settings_login_server), cfg.tailscaleLoginServer, supporting = getString(R.string.settings_login_server_support))
         val save: () -> Boolean = {
-            host.error(null)
+            host.error(null); server.error(null)
             val value = host.value.trim().lowercase()
+            val loginServer = TailscaleLoginCore.normalize(server.value)
             if (!PhoneSettings.validHostname(value)) { host.error(getString(R.string.settings_hostname_error)); false }
+            else if (loginServer == null) { server.error(getString(R.string.settings_login_server_error)); false }
             else {
-                cfg.tailscaleHostname = value; cfg.tailscaleAuthKey = key.value.trim()
+                cfg.tailscaleHostname = value; cfg.tailscaleLoginServer = loginServer; cfg.tailscaleAuthKey = key.value.trim()
                 if (ServerService.active && cfg.tailscaleEnabled) {
                     val appCtx = applicationContext
                     Thread({ runCatching { Tailscale(Paths(appCtx), Config(appCtx)).apply() } }, "tailscale-up")

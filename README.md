@@ -183,6 +183,8 @@ router port forwarding. Each module includes a setup guide. The direct LAN addre
 use a trusted network or an encrypted tunnel. Other VPN services, such as ZeroTier, cannot run
 the same way; see [Requirements and limitations](#requirements-and-limitations).
 
+To use a self-hosted Headscale server instead of Tailscale's own, enter its `https://` address as the **Login server** in the Tailscale settings (dashboard or phone). Changing it signs the phone out of the old server, so log in again afterwards; leave it empty for Tailscale.
+
 ## What runs on the phone
 
 | Service | What it does | Default port |
@@ -532,6 +534,8 @@ console. YouTube downloads that need that helper can fail, which is yt-dlp's cho
 setting. The administrator can pass any yt-dlp option, including ones that run commands, so use a
 strong password and keep the module on your network or reach it over HTTPS through **Domains** or a
 tunnel. YTPTube contacts only the sites you download from; it does not check for updates itself.
+
+YTPTube's file-browser actions (rename, delete) are off, as upstream ships them; to allow them add `YTP_BROWSER_CONTROL_ENABLED=true` to `appdata/ytptube/config/.env` in the module's data folder and restart the module. Anyone who can open YTPTube can then change files in its download folder.
 
 ## AI coding agent (opencode)
 

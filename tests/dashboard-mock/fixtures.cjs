@@ -131,7 +131,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     batteryGuard: {enabled: self, control: 'plug', stopped: false, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
-    tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, exitNode: false,
+    tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, loginServer: '', exitNode: false,
       routes: '', tags: '', serve: 'tailnet', proxy: false,
       // One saved app route on the phone serving the dashboard, so the card and dialog show one.
       appRoutes: self ? {jellyfin: 'tailnet'} : {}},
@@ -413,7 +413,7 @@ function minecraftVersions(p) {
 
 function tailscaleJson(p) {
   const t = p.tailscale;
-  return {enabled: p.core.tailscale, hostname: t.hostname, hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
+  return {enabled: p.core.tailscale, hostname: t.hostname, loginServer: t.loginServer || '', hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
     serve: t.serve, appRoutes: {...(t.appRoutes || {})}, proxy: t.proxy, proxyPort: 1055,
     status: !p.core.tailscale ? {state: 'Stopped'} : t.loggedOut
       ? {error: null, ...(t.vpnConflict ? {vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedOut'}} : {}), state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1a2b3c4d5e6f', ips: [], dnsName: '', tailnet: '', peers: 0, peersOnline: 0, version: '1.90.4'}

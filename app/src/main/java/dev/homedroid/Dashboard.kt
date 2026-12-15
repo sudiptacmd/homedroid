@@ -1013,6 +1013,7 @@ class Dashboard(private val ctx: Context) {
     private fun tailscaleJson() = JSONObject()
         .put("enabled", cfg.tailscaleEnabled)
         .put("hostname", cfg.tailscaleHostname)
+        .put("loginServer", cfg.tailscaleLoginServer)
         .put("hasAuthKey", cfg.tailscaleAuthKey.isNotEmpty())
         .put("exitNode", cfg.tailscaleExitNode)
         .put("routes", cfg.tailscaleRoutes)
@@ -1060,6 +1061,9 @@ class Dashboard(private val ctx: Context) {
         routes.firstOrNull { !cidr.matches(it) }?.let { return Response.error(400, "$it isn't a subnet like 192.168.1.0/24") }
         val tags = body.optString("tags", cfg.tailscaleTags).split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() }
             .map { if (it.startsWith("tag:")) it else "tag:$it" }
+        val loginServer = if (body.has("loginServer")) TailscaleLoginCore.normalize(body.optString("loginServer"))
+            ?: return Response.error(400, "Use an https:// address with a host for the login server, like https://headscale.example.com (no username, query or #)")
+        else cfg.tailscaleLoginServer
         val serve = body.optString("serve", cfg.tailscaleServe)
         if (serve !in setOf("off", "tailnet", "funnel")) return Response.error(400, "Unknown Serve mode")
         // Per-app Serve/Funnel routes; a body without the key keeps what Settings already saved.
@@ -1075,6 +1079,7 @@ class Dashboard(private val ctx: Context) {
             TailscaleServeCore.routesJson(appRouteList)
         } else cfg.tailscaleAppRoutes
         cfg.tailscaleHostname = host
+        cfg.tailscaleLoginServer = loginServer
         cfg.tailscaleRoutes = routes.joinToString(",")
         cfg.tailscaleTags = tags.joinToString(",")
         cfg.tailscaleServe = serve

@@ -340,6 +340,9 @@
     <string name="settings_tailscale_sheet_body">Without an auth key, use the login link in Control panel → Modules → Tailscale.</string>
     <string name="settings_device_name">Device name</string>
     <string name="settings_auth_key">Auth key (optional)</string>
+    <string name="settings_login_server">Login server (optional)</string>
+    <string name="settings_login_server_support">Leave empty to use Tailscale. For a self-hosted Headscale server enter its https:// address. Changing it signs this phone out, so you log in again.</string>
+    <string name="settings_login_server_error">Use an https:// address with a host, like https://headscale.example.com, without a username, query or #.</string>
     <string name="settings_hostname_error">Use 1–63 letters, numbers or hyphens; start and end with a letter or number</string>
     <string name="settings_mcp_token_sheet_body">Assistants send this as a bearer token. Keep it private, like a password.</string>
     <string name="settings_token">Token</string>

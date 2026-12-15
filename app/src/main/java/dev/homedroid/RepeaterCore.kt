@@ -20,6 +20,39 @@ object RepeaterCore {
     const val SOCKS_PORT = 8284
     const val DEFAULT_NAME = "DIRECT-hd-Homedroid"
     const val MAX_NAME_BYTES = 32
+    /** Every group name [networkName] builds starts with this, so a group carrying it is one Homedroid made. */
+    const val OWN_PREFIX = "DIRECT-hd-"
+    const val CLEANUP_ATTEMPTS = 2
+    const val RETRY_FIRST_SEC = 3L
+    const val RETRY_MAX_SEC = 60L
+
+    /** Whether a Wi-Fi Direct group is Homedroid's: it has our name prefix, or the name the user configured. */
+    fun isOurGroup(groupName: String?, configuredName: String? = null): Boolean {
+        val n = groupName?.trim().orEmpty()
+        if (n.isEmpty()) return false
+        val c = configuredName?.trim().orEmpty()
+        return n.startsWith(OWN_PREFIX) || (c.isNotEmpty() && n == c)
+    }
+
+    enum class Cleanup { NOTHING, LEAVE, REMOVE, GIVE_UP }
+
+    /**
+     * What teardown does next, given what the framework reports. [attempt] counts removals already tried:
+     * a group that is ours is removed and checked again, up to [CLEANUP_ATTEMPTS] times; others are left alone.
+     */
+    fun cleanupStep(hasGroup: Boolean, ours: Boolean, attempt: Int): Cleanup = when {
+        !hasGroup -> Cleanup.NOTHING
+        !ours -> Cleanup.LEAVE
+        attempt < CLEANUP_ATTEMPTS -> Cleanup.REMOVE
+        else -> Cleanup.GIVE_UP
+    }
+
+    /** The wait before the next try after a failure: doubles from 3 s up to 60 s. */
+    fun nextBackoff(current: Long): Long = (current * 2).coerceIn(RETRY_FIRST_SEC, RETRY_MAX_SEC)
+
+    /** Whether a scheduled retry may still create a group: only for the run that scheduled it, and only while the switch is on. */
+    fun shouldRetry(running: Boolean, enabled: Boolean, scheduledGen: Int, currentGen: Int) =
+        running && enabled && scheduledGen == currentGen
 
     // --- the Wi-Fi group ---------------------------------------------------------------------------------
 

@@ -173,6 +173,16 @@ class Config(ctx: Context) {
         get() = secrets.get("tailscale_authkey").orEmpty()
         set(v) = secrets.put("tailscale_authkey", v)
 
+    /** Optional Headscale-style login server (https URL); empty is Tailscale's own. See TailscaleLoginCore. */
+    var tailscaleLoginServer: String
+        get() = prefs.getString("tailscale_login_server", "")!!
+        set(v) = prefs.edit().putString("tailscale_login_server", v).apply()
+
+    /** The login server the node was last brought up with, to know when a change needs a fresh login. */
+    var tailscaleLoginServerApplied: String
+        get() = prefs.getString("tailscale_login_server_applied", "")!!
+        set(v) = prefs.edit().putString("tailscale_login_server_applied", v).apply()
+
     var tailscaleHostname: String
         get() = prefs.getString("tailscale_hostname", null) ?: "homedroid"
         set(v) = prefs.edit().putString("tailscale_hostname", v).apply()

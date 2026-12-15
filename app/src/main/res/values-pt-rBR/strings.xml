@@ -331,6 +331,9 @@
     <string name="settings_tailscale_sheet_body">Sem uma chave de autenticação, use o link de login em Painel de controle → Módulos → Tailscale.</string>
     <string name="settings_device_name">Nome do dispositivo</string>
     <string name="settings_auth_key">Chave de autenticação (opcional)</string>
+    <string name="settings_login_server">Servidor de login (opcional)</string>
+    <string name="settings_login_server_support">Deixe vazio para usar o Tailscale. Para um servidor Headscale próprio, informe o endereço https://. Alterar isso desconecta este celular, então você precisa entrar de novo.</string>
+    <string name="settings_login_server_error">Use um endereço https:// com um host, como https://headscale.example.com, sem usuário, consulta ou #.</string>
     <string name="settings_hostname_error">Use de 1 a 63 letras, números ou hífens; comece e termine com letra ou número</string>
     <string name="settings_mcp_token_sheet_body">Assistentes enviam isto como token bearer. Mantenha em segredo, como uma senha.</string>
     <string name="settings_token">Token</string>

@@ -586,7 +586,7 @@ test('Tailscale settings list every installed app and save each app route', asyn
   const start = script.indexOf('// ---- Tailscale');
   const end = script.indexOf('// ---- Setup guides', start);
   const elements = {
-    hostname: {value: '', oninput: null, focus() { this.focused = true; }}, authKey: {value: ''}, clearAuthKey: {checked: false},
+    hostname: {value: '', oninput: null, focus() { this.focused = true; }}, authKey: {value: ''}, loginServer: {value: ''}, clearAuthKey: {checked: false},
     serve: {value: 'tailnet'}, exitNode: {checked: false}, routes: {value: ''}, tags: {value: ''}, proxy: {checked: false},
     route_vaultwarden: {value: 'tailnet'}, route_jellyfin: {value: 'off'}, route_filex: {value: 'funnel'},
   };
@@ -599,7 +599,7 @@ test('Tailscale settings list every installed app and save each app route', asyn
     {id: 'immich', name: 'Immich', installed: false, port: 2283},
     {id: 'camera', name: 'IPCam', installed: true, port: 0},
   ];
-  const tailscale = {hostname: 'homedroid', hasAuthKey: false, exitNode: false, routes: '', tags: '', serve: 'tailnet',
+  const tailscale = {hostname: 'homedroid', loginServer: 'https://hs.example.com', hasAuthKey: false, exitNode: false, routes: '', tags: '', serve: 'tailnet',
     proxy: false, proxyPort: 1055, appRoutes: {vaultwarden: 'tailnet', filex: 'funnel'}};
   const ctx = vm.createContext({
     esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: 'en-US'},
@@ -618,10 +618,18 @@ test('Tailscale settings list every installed app and save each app route', asyn
   assert.doesNotMatch(form.innerHTML, /route_immich/, 'a route needs an installed app');
   assert.doesNotMatch(form.innerHTML, /route_camera/, 'a route needs an app with a port');
   assert.match(form.innerHTML, /Homedroid restores these routes after every restart and update/);
+  // The optional login server (Headscale) is shown with its re-login warning and its saved value.
+  assert.match(form.innerHTML, /<input name="loginServer" type="url" maxlength="255"/);
+  assert.match(form.innerHTML, /Login server \(optional\)/);
+  assert.match(form.innerHTML, /signs this phone out of the old server, so you need to log in again/);
+  assert.equal(elements.loginServer.value, 'https://hs.example.com');
+  elements.loginServer.value = '  https://hs2.example.com ';
   dialog.returnValue = 'ok';
   dialog.onclose();
   // "off" is sent too, so switching a route off is saved like switching one on.
-  assert.deepEqual(JSON.parse(JSON.stringify((await body).appRoutes)), {vaultwarden: 'tailnet', jellyfin: 'off', filex: 'funnel'});
+  const sent = await body;
+  assert.deepEqual(JSON.parse(JSON.stringify(sent.appRoutes)), {vaultwarden: 'tailnet', jellyfin: 'off', filex: 'funnel'});
+  assert.equal(sent.loginServer, 'https://hs2.example.com', 'the login server is sent trimmed');
 });
 
 test('the Tailscale card links each app route and warns about port conflicts', () => {
@@ -660,7 +668,7 @@ test('the app route copy is translated for every dashboard locale', () => {
       assert.equal(value.includes('%1'), en[key].includes('%1'), `${locale}.${key} must keep the placeholder`);
     }
     // Product wording stays, everything the user reads is translated.
-    for (const key of ['appRoutes', 'appRoutesHint', 'optOff', 'optFunnel', 'conflict']) {
+    for (const key of ['appRoutes', 'appRoutesHint', 'optOff', 'optFunnel', 'conflict', 'loginServer', 'loginServerHint']) {
       assert.notEqual(ctx.copy[locale][key], en[key], `${locale}.${key} is still English`);
     }
   }

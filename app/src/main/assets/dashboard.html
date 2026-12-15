@@ -5040,6 +5040,8 @@ const TS_STATE = {Running: 'Connected', NeedsLogin: 'Needs login', NeedsMachineA
 const tailscaleServeCopy = {
   en: {
     appRoutes: 'App HTTPS addresses',
+    loginServer: 'Login server (optional)',
+    loginServerHint: 'Leave empty to use Tailscale. For a self-hosted Headscale server, enter its https:// address. Changing it signs this phone out of the old server, so you need to log in again.',
     appRoutesHint: 'Tailnet keeps an app private on your tailnet at https://<host>:<port>; Public publishes it on the internet with Funnel on port 8443 or 10000. Homedroid restores these routes after every restart and update. Public makes the app reachable by anyone on the internet. Only choose it for apps with their own login.',
     confirmPublicTitle: 'Publish to the internet?', confirmPublicText: 'Anyone on the internet will be able to reach: %1. Only continue if each app has its own login.', confirmPublic: 'Make public', cancel: 'Cancel',
     optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)',
@@ -5050,6 +5052,8 @@ const tailscaleServeCopy = {
   },
   'pt-BR': {
     appRoutes: 'Endereços HTTPS dos apps',
+    loginServer: 'Servidor de login (opcional)',
+    loginServerHint: 'Deixe vazio para usar o Tailscale. Para um servidor Headscale próprio, informe o endereço https://. Alterar isso desconecta este celular do servidor antigo, então você precisa entrar de novo.',
     appRoutesHint: 'Tailnet mantém o app privado na sua tailnet em https://<host>:<porta>; Público publica o app na internet pelo Funnel, na porta 8443 ou 10000. O Homedroid restaura essas rotas após cada reinício e atualização. Público deixa o app acessível a qualquer pessoa na internet. Escolha essa opção apenas para apps com login próprio.',
     confirmPublicTitle: 'Publicar na internet?', confirmPublicText: 'Qualquer pessoa na internet poderá acessar: %1. Continue apenas se cada app tiver login próprio.', confirmPublic: 'Tornar público', cancel: 'Cancelar',
     optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)',
@@ -5060,6 +5064,8 @@ const tailscaleServeCopy = {
   },
   ar: {
     appRoutes: 'عناوين HTTPS للتطبيقات',
+    loginServer: 'خادم تسجيل الدخول (اختياري)',
+    loginServerHint: 'اتركه فارغًا لاستخدام Tailscale. لخادم Headscale مستضاف ذاتيًا، أدخل عنوانه https://. تغييره يسجّل خروج هذا الهاتف من الخادم القديم، لذا ستحتاج إلى تسجيل الدخول من جديد.',
     appRoutesHint: 'يُبقي Tailnet التطبيق خاصًا داخل شبكتك على https://<host>:<port>؛ و«عام» ينشر التطبيق على الإنترنت عبر Funnel على المنفذ 8443 أو 10000. يعيد Homedroid إنشاء هذه المسارات بعد كل إعادة تشغيل أو تحديث. «عام» يجعل التطبيق متاحًا لأي شخص على الإنترنت. اختره فقط للتطبيقات التي لها تسجيل دخول خاص بها.',
     confirmPublicTitle: 'النشر على الإنترنت؟', confirmPublicText: 'سيتمكن أي شخص على الإنترنت من الوصول إلى: %1. تابع فقط إذا كان لكل تطبيق تسجيل دخول خاص به.', confirmPublic: 'جعله عامًا', cancel: 'إلغاء',
     optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)',
@@ -5070,6 +5076,8 @@ const tailscaleServeCopy = {
   },
   ru: {
     appRoutes: 'HTTPS-адреса приложений',
+    loginServer: 'Сервер входа (необязательно)',
+    loginServerHint: 'Оставьте пустым, чтобы использовать Tailscale. Для собственного сервера Headscale укажите его адрес https://. После изменения телефон выйдет из старого сервера, и нужно будет войти снова.',
     appRoutesHint: 'Tailnet держит приложение приватным в вашей tailnet на https://<host>:<port>; «Публичный» публикует его в интернете через Funnel на порту 8443 или 10000. Homedroid восстанавливает эти маршруты после каждого перезапуска и обновления. «Публичный» делает приложение доступным любому в интернете. Выбирайте его только для приложений со своим логином.',
     confirmPublicTitle: 'Опубликовать в интернете?', confirmPublicText: 'Доступ из интернета получит: %1. Продолжайте, только если у каждого приложения есть свой логин.', confirmPublic: 'Сделать публичным', cancel: 'Отмена',
     optOff: 'Выключено', optTailnet: 'Tailnet', optFunnel: 'Публичный (Funnel)',
@@ -5131,6 +5139,8 @@ function tailscaleDialog(turnOn) {
         <span class="hint" style="font-weight:400">How the phone shows up in your tailnet. With MagicDNS, other devices reach it as <span class="mono">http://<span data-host></span>:8800</span>.</span></label>
       <label class="field">Auth key (optional)<input name="authKey" type="password" autocomplete="off" spellcheck="false" placeholder="${t.hasAuthKey ? 'Saved; leave empty to keep it' : 'tskey-auth-…, or leave empty to log in with a link'}"></label>
       ${t.hasAuthKey ? `<label class="check"><input type="checkbox" name="clearAuthKey"><span>Forget the saved auth key</span></label>` : ''}
+      <label class="field" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${esc(copy.loginServer)}<input name="loginServer" type="url" maxlength="255" placeholder="https://headscale.example.com" spellcheck="false" autocomplete="off" translate="no">
+        <span class="hint" style="font-weight:400">${esc(copy.loginServerHint)}</span></label>
       <label class="field">HTTPS address for this dashboard<select name="serve">
         <option value="off">Off</option>
         <option value="tailnet">Tailnet only (Tailscale Serve)</option>
@@ -5153,13 +5163,13 @@ function tailscaleDialog(turnOn) {
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
     </div>`;
   const f = form.elements;
-  f.hostname.value = t.hostname; f.serve.value = t.serve; f.exitNode.checked = t.exitNode;
+  f.hostname.value = t.hostname; f.loginServer.value = t.loginServer || ''; f.serve.value = t.serve; f.exitNode.checked = t.exitNode;
   f.routes.value = t.routes.replaceAll(',', ', '); f.tags.value = t.tags; f.proxy.checked = t.proxy;
   const host = () => $('[data-host]', form).textContent = f.hostname.value || 'homedroid';
   f.hostname.oninput = host; host();
   return new Promise(resolve => {
     dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
-      hostname: f.hostname.value.trim(), authKey: f.authKey.value.trim(), clearAuthKey: !!f.clearAuthKey?.checked,
+      hostname: f.hostname.value.trim(), authKey: f.authKey.value.trim(), loginServer: f.loginServer.value.trim(), clearAuthKey: !!f.clearAuthKey?.checked,
       serve: f.serve.value, exitNode: f.exitNode.checked, routes: f.routes.value, tags: f.tags.value, proxy: f.proxy.checked,
       // "off" is sent too, so turning a route off is saved like turning one on.
       appRoutes: Object.fromEntries(routeApps.map(a => [a.id, f[`route_${a.id}`]?.value || 'off'])),

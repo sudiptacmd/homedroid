@@ -346,6 +346,9 @@
     <string name="settings_tailscale_sheet_body">Без ключа авторизации используйте ссылку входа в Панели управления → Модули → Tailscale.</string>
     <string name="settings_device_name">Имя устройства</string>
     <string name="settings_auth_key">Ключ авторизации (необязательно)</string>
+    <string name="settings_login_server">Сервер входа (необязательно)</string>
+    <string name="settings_login_server_support">Оставьте пустым, чтобы использовать Tailscale. Для собственного сервера Headscale укажите его адрес https://. После изменения этот телефон выйдет из аккаунта, и нужно будет войти снова.</string>
+    <string name="settings_login_server_error">Укажите адрес https:// с хостом, например https://headscale.example.com, без имени пользователя, запроса и #.</string>
     <string name="settings_hostname_error">Используйте 1–63 буквы, цифры или дефисы; начинайте и заканчивайте буквой или цифрой</string>
     <string name="settings_mcp_token_sheet_body">Ассистенты передают это как bearer-токен. Храните в тайне, как пароль.</string>
     <string name="settings_token">Токен</string>
