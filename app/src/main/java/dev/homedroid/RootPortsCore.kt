@@ -29,7 +29,13 @@ object RootPortsCore {
     val HTTPS_LISTEN_PORT: Int? = null
 
     /** Interfaces whose traffic is never redirected. */
-    val EXCLUDED_INTERFACES = listOf("lo", "tailscale0")
+    /**
+     * Traffic arriving on these is never redirected: loopback, Tailscale (tailscaled maps its own 53), and the
+     * interfaces Android forwards for (Wi-Fi Direct repeater groups, USB/Bluetooth tethering, hotspot), whose
+     * clients' web and DNS traffic is meant for the internet, not for this phone. iptables allows one -i per
+     * rule, so each gets a RETURN at the top of the chain.
+     */
+    val EXCLUDED_INTERFACES = listOf("lo", "tailscale0", "p2p+", "rndis+", "ncm+", "ap+", "swlan+", "bt-pan")
     /** Only private sources are redirected, so a public address can't reach 53 through the phone. */
     const val SOURCES_V4 = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16"
     const val SOURCES_V6 = "fc00::/7,fe80::/10"
@@ -107,30 +113,19 @@ object RootPortsCore {
     // --- commands --------------------------------------------------------------------------------
 
     /** Never edit other chains: the only thing added to PREROUTING is one jump to [CHAIN]. */
-    private fun family(bin: String, sources: String, v6: Boolean, maps: List<Mapping>): String {
-        val ex = EXCLUDED_INTERFACES.joinToString(" ") { "! -i $it" }
+    private fun family(bin: String, sources: String, maps: List<Mapping>): String {
+        val returns = EXCLUDED_INTERFACES.joinToString("\n") { "\$t -A $CHAIN -i $it -j RETURN" }
         val rules = maps.joinToString("\n") {
-            "\$t -A $CHAIN \$dst -s $sources $ex -p ${it.proto} --dport ${it.from} -j REDIRECT --to-ports ${it.to}"
+            "\$t -A $CHAIN -s $sources -p ${it.proto} --dport ${it.from} -j REDIRECT --to-ports ${it.to}"
         }
-        val addrs = if (v6) "ip -6 -o addr show scope global | sed -n 's/.* inet6 \\([0-9a-fA-F:]*\\)\\/.*/\\1/p'"
-        else "ip -4 -o addr show | sed -n 's/.* inet \\([0-9.]*\\)\\/.*/\\1/p' | grep -v '^127\\.'"
         return """
             |fam_${bin}() (
             |set -e
             |t="$bin -w -t nat"
             |${'$'}t -N $CHAIN 2>/dev/null || true
             |${'$'}t -F $CHAIN
-            |# Only traffic for the phone itself: the addrtype match where the kernel has it, else the phone's own addresses.
-            |dst=""; ok=0
-            |if ${'$'}t -N HD_PROBE 2>/dev/null; then
-            |  ${'$'}t -A HD_PROBE -m addrtype --dst-type LOCAL -j RETURN 2>/dev/null && ok=1 || true
-            |  ${'$'}t -F HD_PROBE; ${'$'}t -X HD_PROBE
-            |fi
-            |if [ "${'$'}ok" = 1 ]; then dst="-m addrtype --dst-type LOCAL"
-            |else a=${'$'}($addrs | tr '\n' ',' | sed 's/,${'$'}//'); [ -n "${'$'}a" ] && dst="-d ${'$'}a" || true; fi
-            |if [ -n "${'$'}dst" ]; then
+            |$returns
             |$rules
-            |fi
             |${'$'}t -C PREROUTING -j $CHAIN 2>/dev/null || ${'$'}t -I PREROUTING 1 -j $CHAIN
             |)
         """.trimMargin()
@@ -138,13 +133,16 @@ object RootPortsCore {
 
     /** The script that makes [maps] the active mapping: flushes and refills the chain, so running it twice changes nothing. */
     fun applyScript(maps: List<Mapping>): String =
-        family("iptables", SOURCES_V4, false, maps) + "\n" +
-            family("ip6tables", SOURCES_V6, true, maps) + "\n" +
+        family("iptables", SOURCES_V4, maps) + "\n" +
+            family("ip6tables", SOURCES_V6, maps) + "\n" +
             "fam_iptables\nr=\$?\n[ \"\$r\" = 0 ] || exit 1\nfam_ip6tables\n[ \$? = 0 ] || echo 'ip6tables: IPv6 NAT is not available, only IPv4 was mapped'\nexit 0\n"
 
-    /** Exits 0 only when the chain is hooked and holds exactly [count] rules, so apply can be skipped. */
+    /** Lines `iptables -S HD_PORTS` prints for [count] mappings: the -N line, the RETURNs, and one rule per source range (iptables splits "-s a,b"). */
+    fun checkLines(count: Int) = 1 + EXCLUDED_INTERFACES.size + count * SOURCES_V4.split(',').size
+
+    /** Exits 0 only when the chain is hooked and holds exactly [count] mappings' rules, so apply can be skipped. */
     fun checkScript(count: Int): String =
-        "t='iptables -w -t nat'\n[ \"\$(\$t -S $CHAIN 2>/dev/null | wc -l)\" = ${count + 1} ] && \$t -C PREROUTING -j $CHAIN 2>/dev/null\n"
+        "t='iptables -w -t nat'\n[ \"\$(\$t -S $CHAIN 2>/dev/null | wc -l)\" = ${checkLines(count)} ] && \$t -C PREROUTING -j $CHAIN 2>/dev/null\n"
 
     /** Removes the jumps and the chains (both families). Safe when nothing was applied. */
     fun revertScript(): String = listOf("iptables", "ip6tables").joinToString("\n") { bin ->

@@ -62,11 +62,14 @@ class RootPortsCoreTest {
         assertTrue(s.contains("-p udp --dport 53 -j REDIRECT --to-ports 1053"))
         assertTrue(s.contains("-p tcp --dport 53 -j REDIRECT --to-ports 1053"))
         assertFalse(s.contains("--dport 443"))
-        assertTrue(s.contains("! -i lo ! -i tailscale0"))
+        // iptables takes one -i per rule: exclusions are RETURNs at the top of the chain, before any REDIRECT.
+        assertFalse(s.contains("! -i"))
+        for (i in listOf("lo", "tailscale0", "p2p+", "rndis+", "ap+")) assertTrue(i, s.contains("-A HD_PORTS -i $i -j RETURN"))
+        assertTrue(s.indexOf("-i p2p+ -j RETURN") < s.indexOf("-j REDIRECT"))
         assertTrue(s.contains("-s ${RootPortsCore.SOURCES_V4}")); assertTrue(s.contains("-s ${RootPortsCore.SOURCES_V6}"))
-        // Never touches Android's chains; only traffic for the phone itself is mapped.
+        // Never touches Android's chains, and doesn't depend on the phone's addresses (they change; addrtype is often missing).
         assertFalse(s.contains("tetherctrl")); assertFalse(s.contains("oem_"))
-        assertTrue(s.contains("--dst-type LOCAL"))
+        assertFalse(s.contains("addrtype")); assertFalse(s.contains(" -d "))
         assertEquals(2 * maps.size, Regex("-j REDIRECT").findAll(s).count())
         // IPv6 failing must not fail the script, IPv4 failing must.
         assertTrue(s.contains("[ \"\$r\" = 0 ] || exit 1")); assertTrue(s.contains("ip6tables: IPv6 NAT is not available"))
@@ -77,7 +80,7 @@ class RootPortsCoreTest {
         for (bin in listOf("iptables", "ip6tables")) assertTrue(r.contains("t='$bin -w -t nat'"))
         assertTrue(r.contains("-D PREROUTING -j HD_PORTS")); assertTrue(r.contains("-X HD_PORTS")); assertTrue(r.trim().endsWith("exit 0"))
         val c = RootPortsCore.checkScript(3)
-        assertTrue(c.contains("= 4 ]")); assertTrue(c.contains("-C PREROUTING -j HD_PORTS"))
+        assertTrue(c.contains("= ${1 + RootPortsCore.EXCLUDED_INTERFACES.size + 3 * 4} ]")); assertTrue(c.contains("-C PREROUTING -j HD_PORTS"))
     }
 
     @Test fun statusListsMappings() {
