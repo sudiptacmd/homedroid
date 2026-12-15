@@ -19,6 +19,38 @@ object RootChrootCore {
     /** Present while the last probe passed; lets the next start use chroot at once instead of starting under proot first. */
     const val READY_FILE = "ready"
 
+    /**
+     * Root runs the launcher from here, not from the app's files: anything running as the app (proot modules,
+     * deployments, the SSH user) can write the app's files, and must never be able to change what root executes.
+     * /data/adb is root-only on Magisk, KernelSU and APatch. The pid files live beside the launcher.
+     */
+    const val ROOT_HOME = "/data/adb/homedroid"
+
+    fun validPackage(pkg: String) = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(pkg)
+
+    /** The launcher root runs: root-owned, outside anything the app can write. */
+    fun rootLauncherPath(pkg: String): String {
+        require(validPackage(pkg)) { "bad package name" }
+        return "$ROOT_HOME/$pkg/$DIR/$LAUNCHER_FILE"
+    }
+
+    /**
+     * Copies the app's launcher to [rootPath] as root, but only if its SHA-256 is [sha256] (the APK's own asset):
+     * a copy the app's files hold may have been changed by a module. Root-owned and private when done.
+     */
+    fun installCommand(appCopy: String, rootPath: String, sha256: String): String {
+        require(Regex("[0-9a-f]{64}").matches(sha256)) { "bad hash" }
+        val dst = RootCore.quote(rootPath)
+        val tmp = RootCore.quote("$rootPath.new")
+        val home = RootCore.quote(rootPath.substringBeforeLast("/$DIR/"))
+        return "d=\$(dirname $dst)\n" +
+            "mkdir -p \"\$d\" && chown -R 0:0 $home && chmod -R go-rwx $home || exit 1\n" +
+            "[ -f $dst ] && [ \"\$(sha256sum $dst | cut -d' ' -f1)\" = $sha256 ] && exit 0\n" +
+            "rm -f $tmp; cp ${RootCore.quote(appCopy)} $tmp &&\n" +
+            "[ \"\$(sha256sum $tmp | cut -d' ' -f1)\" = $sha256 ] && chmod 700 $tmp && mv -f $tmp $dst ||\n" +
+            "{ rm -f $tmp; echo 'The launcher copy did not match the app'; exit 1; }\n"
+    }
+
     /** A command line that runs the launcher always contains this. */
     const val LAUNCHER_MARK = "/$DIR/$LAUNCHER_FILE"
 

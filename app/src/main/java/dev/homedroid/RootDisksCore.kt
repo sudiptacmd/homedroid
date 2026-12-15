@@ -260,9 +260,18 @@ true
     /** Mounts [device] on [dir], trying each attempt in turn. Exit status 0 when one worked; else the last error is printed. */
     fun mountScript(ns: Ns, appPid: Int, device: String, dir: String, attempts: List<Attempt>): String {
         if (attempts.isEmpty()) return "echo 'Unsupported filesystem'; exit 1"
-        return attempts.joinToString(" || ") { a ->
+        return realDirCheck(dir) + " && { " + attempts.joinToString(" || ") { a ->
             inNs(ns, appPid, "mount -t ${a.fsType} -o ${RootCore.quote(a.options)} ${RootCore.quote(device)} ${RootCore.quote(dir)}")
-        }
+        } + "; }"
+    }
+
+    /**
+     * Mount points live in the app's files, which anything running as the app can change: root mounts only on a real
+     * folder whose canonical path is [dir] itself, never through a symlink planted in its place or above it.
+     */
+    fun realDirCheck(dir: String): String {
+        val d = RootCore.quote(dir)
+        return "{ [ -d $d ] && [ ! -L $d ] && [ \"\$(readlink -f $d)\" = $d ] || { echo 'The mount point is not a plain folder'; false; }; }"
     }
 
     /** Switches an existing mount between read-write and read-only without unmounting. */
@@ -278,8 +287,10 @@ true
         val home = RootCore.quote("$dir/$HOME_DIR")
         // vfat, exFAT and NTFS already show every file as the app's (mount options); only Unix filesystems need chown.
         val steps = buildList {
+            // A crafted disk can hold a "Homedroid" symlink to anywhere: never follow one as root.
             add(inNs(ns, appPid, "mkdir -p $home"))
-            if (fsType in UNIX_OWNERS) { add(inNs(ns, appPid, "chown $uid:$gid $home")); add(inNs(ns, appPid, "chmod 770 $home")) }
+            add("[ ! -L $home ] && [ -d $home ]")
+            if (fsType in UNIX_OWNERS) { add(inNs(ns, appPid, "chown -h $uid:$gid $home")); add("[ ! -L $home ]"); add(inNs(ns, appPid, "chmod 770 $home")) }
         }
         return steps.joinToString(" && ")
     }
@@ -301,11 +312,8 @@ true
             .distinctBy { it.point }.map { DiskVolume(it.point.removePrefix("$disksRoot/"), it.point, it.type, it.readOnly) }
             .sortedBy { it.uuid }
 
-    /** Storage picker name: "USB disk Photos", or the UUID when the disk has no label. */
-    fun volumeLabel(label: String?, uuid: String): String {
-        val l = label?.trim().orEmpty()
-        return "USB disk ${l.ifEmpty { uuid }}"
-    }
+    /** The disk's name in the storage picker (shown as "USB disk %1$s", R.string.storage_usb_disk): its label, or the UUID. */
+    fun volumeLabel(label: String?, uuid: String): String = label?.trim().orEmpty().ifEmpty { uuid }
 
     // --- status --------------------------------------------------------------------------------------
 

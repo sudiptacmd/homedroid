@@ -231,6 +231,7 @@
 
     <!-- end root feature: repeater-routing -->
     <!-- root feature: disks -->
+    <string name="storage_usb_disk">قرص USB %1$s</string>
 
     <!-- end root feature: disks -->
     <!-- root feature: cpu -->

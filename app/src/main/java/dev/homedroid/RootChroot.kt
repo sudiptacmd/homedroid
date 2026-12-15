@@ -65,7 +65,7 @@ object RootChroot : RootFeature {
         prepareMountPoints(alpine.root, chrootBinds, aliasesFor(alpine.root))
         val su = RootCore.SU_PATHS.firstOrNull { File(it).exists() } ?: RootCore.SU_PATHS.first()
         return RootChrootCore.launchCommand(
-            su, launcher.path, name, alpine.root.path, workdir, aliasesFor(alpine.root), chrootBinds,
+            su, RootChrootCore.rootLauncherPath(ctx.packageName), name, alpine.root.path, workdir, aliasesFor(alpine.root), chrootBinds,
             baseEnv.plus(env).map { (k, v) -> "$k=$v" } + argv,
         )
     }
@@ -90,6 +90,12 @@ object RootChroot : RootFeature {
     }
 
     /** Writes the launcher once per app process (the asset is the only source; edits on the phone are overwritten). */
+    /** SHA-256 of the launcher in the APK: what root checks the copy against before installing it. */
+    private fun launcherSha(ctx: Context): String {
+        val bytes = ctx.assets.open("chroot-launcher.sh").use { it.readBytes() }
+        return java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    }
+
     @Synchronized private fun ensureLauncher(ctx: Context): File? {
         val f = File(dir(ctx), RootChrootCore.LAUNCHER_FILE)
         if (launcherWritten && f.isFile) return f
@@ -114,7 +120,7 @@ object RootChroot : RootFeature {
         val sh = shell ?: return@hook false
         // Never open `su` on our own: after the master switch is turned off nothing may call it.
         if (!Root.get(ctx).ready) return@hook false
-        val launcher = File(dir(ctx), RootChrootCore.LAUNCHER_FILE).path
+        val launcher = RootChrootCore.rootLauncherPath(ctx.packageName)
         sh.run(RootChrootCore.stopCommand(launcher, if (force) "KILL" else "TERM", listOf(spec.name)), 10_000).ok
     }
 
@@ -141,11 +147,15 @@ object RootChroot : RootFeature {
             if (was) ServerService.reconcile(app)
             return RootCore.Outcome.unsupported("Alpine isn't installed yet: install a module first")
         }
-        val launcher = ensureLauncher(app) ?: return RootCore.Outcome.failed("Could not write the launcher")
+        val appCopy = ensureLauncher(app) ?: return RootCore.Outcome.failed("Could not write the launcher")
+        val launcher = RootChrootCore.rootLauncherPath(app.packageName)
+        val installed = shell.run(RootChrootCore.installCommand(appCopy.path, launcher, launcherSha(app)), 15_000)
+        if (installed.code == RootCore.NO_SHELL_CODE) return RootCore.Outcome.NO_ROOT
+        if (!installed.ok) return RootCore.Outcome.failed(installed.output.ifEmpty { "Could not install the launcher" })
         runCatching { aliasesFor(alpine.root).forEach { File(alpine.root, it.trimStart('/')).mkdirs() } }
         val result = shell.run(
             RootChrootCore.probeCommand(
-                launcher.path, alpine.root.path, File(dir(app), RootChrootCore.PROBE_DIR).path, aliasesFor(alpine.root),
+                launcher, alpine.root.path, File(dir(app), RootChrootCore.PROBE_DIR).path, aliasesFor(alpine.root),
             ),
             30_000,
         )
@@ -161,10 +171,10 @@ object RootChroot : RootFeature {
         runCatching { File(dir(app), RootChrootCore.READY_FILE).writeText("1\n") }
         // Daemons of an earlier app process that no longer exist: end them (gently, then for good).
         val keep = chrootDaemonNames()
-        shell.run(RootChrootCore.sweepCommand(launcher.path, "TERM", keep), 10_000)
+        shell.run(RootChrootCore.sweepCommand(launcher, "TERM", keep), 10_000)
         Thread({
             Thread.sleep(5_000)
-            runCatching { shell.run(RootChrootCore.sweepCommand(launcher.path, "KILL", chrootDaemonNames()), 10_000) }
+            runCatching { shell.run(RootChrootCore.sweepCommand(launcher, "KILL", chrootDaemonNames()), 10_000) }
         }, "chroot-sweep").apply { isDaemon = true; start() }
         // apply runs again after every reconcile: only a real change may cause one.
         if (!was) {
@@ -177,7 +187,7 @@ object RootChroot : RootFeature {
     override fun revert(ctx: Context, shell: RootShell, settings: JSONObject): RootCore.Outcome {
         val app = ctx.applicationContext
         this.shell = shell
-        val launcher = File(dir(app), RootChrootCore.LAUNCHER_FILE).path
+        val launcher = RootChrootCore.rootLauncherPath(app.packageName)
         markNotReady(app)
         fallback.clear()
         // Back to proot. The Root master switch closes the shell right after this returns and the

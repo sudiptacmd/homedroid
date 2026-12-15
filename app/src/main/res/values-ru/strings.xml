@@ -226,6 +226,7 @@
 
     <!-- end root feature: repeater-routing -->
     <!-- root feature: disks -->
+    <string name="storage_usb_disk">USB-диск %1$s</string>
 
     <!-- end root feature: disks -->
     <!-- root feature: cpu -->

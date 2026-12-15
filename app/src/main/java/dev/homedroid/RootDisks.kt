@@ -206,7 +206,7 @@ object RootDisks : RootFeature {
         val text = try { File("/proc/self/mounts").readText() } catch (_: Exception) { return emptyList() }
         return RootDisksCore.mountedVolumes(text, root).map { v ->
             val dir = File(v.dir)
-            Volume(RootDisksCore.volumeLabel(labels[v.uuid], v.uuid), dir, removable = true, appDir = dir, appDirOnly = false, privateMount = true)
+            Volume(ctx.getString(R.string.storage_usb_disk, RootDisksCore.volumeLabel(labels[v.uuid], v.uuid)), dir, removable = true, appDir = dir, appDirOnly = false, privateMount = true)
         }
     }
 }

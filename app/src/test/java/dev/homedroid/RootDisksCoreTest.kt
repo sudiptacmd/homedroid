@@ -316,11 +316,11 @@ not a device line
     @Test fun mountCommandIsQuotedAndUsesNsenterWhenNeeded() {
         val a = RootDisksCore.attempts("ntfs", false, 1, 1, ctx)
         val plain = RootDisksCore.mountScript(RootDisksCore.Ns.SAME, 99, "/dev/block/sdb1", "$root/UUID", a)
-        assertTrue(plain.startsWith("mount -t ntfs3 -o 'ro,"))
+        assertTrue(plain.startsWith(RootDisksCore.realDirCheck("$root/UUID") + " && { mount -t ntfs3 -o 'ro,"))
         assertTrue(" || mount -t ntfs " in plain)
         assertFalse("nsenter" in plain)
         val ns = RootDisksCore.mountScript(RootDisksCore.Ns.NSENTER, 99, "/dev/block/sdb1", "$root/UUID", a)
-        assertTrue(ns.startsWith("nsenter -t 99 -m mount -t ntfs3"))
+        assertTrue(" && { nsenter -t 99 -m mount -t ntfs3" in ns)
         assertEquals(2, Regex("nsenter -t 99 -m").findAll(ns).count())
         assertTrue("'/dev/block/sdb1' '$root/UUID'" in ns)
     }
@@ -334,7 +334,10 @@ not a device line
     @Test fun ownTouchesOnlyTheHomedroidFolder() {
         val s = RootDisksCore.ownScript(RootDisksCore.Ns.SAME, 7, "$root/X-1", 10293, 10293, "ext4")
         assertTrue("mkdir -p '$root/X-1/Homedroid'" in s)
-        assertTrue("chown 10293:10293 '$root/X-1/Homedroid'" in s)
+        assertTrue("chown -h 10293:10293 '$root/X-1/Homedroid'" in s)
+        // Never follows a "Homedroid" symlink planted on a crafted disk.
+        assertTrue("[ ! -L '$root/X-1/Homedroid' ]" in s)
+        assertTrue(s.indexOf("[ ! -L") < s.indexOf("chown"))
         assertFalse(Regex("chown [^']*'$root/X-1'").containsMatchIn(s))
         assertFalse("-R" in s)
         assertFalse("chown" in RootDisksCore.ownScript(RootDisksCore.Ns.SAME, 7, "$root/X-1", 1, 1, "vfat"))
@@ -393,10 +396,10 @@ not a device line
     }
 
     @Test fun volumeLabelsAreClear() {
-        assertEquals("USB disk Media", RootDisksCore.volumeLabel("Media", "X"))
-        assertEquals("USB disk Media", RootDisksCore.volumeLabel("  Media ", "X"))
-        assertEquals("USB disk 1A2B-3C4D", RootDisksCore.volumeLabel("", "1A2B-3C4D"))
-        assertEquals("USB disk 1A2B-3C4D", RootDisksCore.volumeLabel(null, "1A2B-3C4D"))
+        assertEquals("Media", RootDisksCore.volumeLabel("Media", "X"))
+        assertEquals("Media", RootDisksCore.volumeLabel("  Media ", "X"))
+        assertEquals("1A2B-3C4D", RootDisksCore.volumeLabel("", "1A2B-3C4D"))
+        assertEquals("1A2B-3C4D", RootDisksCore.volumeLabel(null, "1A2B-3C4D"))
     }
 
     @Test fun hintsAskForOwnershipOnlyWhereItMatters() {
@@ -405,5 +408,24 @@ not a device line
         assertEquals("", RootDisksCore.hint("ext4", true, true, false))
         assertEquals("", RootDisksCore.hint("ext4", false, false, false))
         assertEquals("", RootDisksCore.hint("vfat", true, false, false))
+    }
+
+    @Test fun mountsOnlyOnARealFolder() {
+        val a = RootDisksCore.attempts("ext4", true, 1, 1, "u:object_r:app_data_file:s0")
+        assertTrue(RootDisksCore.mountScript(RootDisksCore.Ns.SAME, 9, "/dev/block/sdb1", "$root/U", a).startsWith(RootDisksCore.realDirCheck("$root/U")))
+        val base = kotlin.io.path.createTempDirectory("disks").toFile().canonicalFile
+        try {
+            val real = File(base, "real").apply { mkdirs() }
+            val elsewhere = File(base, "elsewhere").apply { mkdirs() }
+            val link = File(base, "link")
+            java.nio.file.Files.createSymbolicLink(link.toPath(), elsewhere.toPath())
+            val viaLinkedParent = File(link, "x").apply { mkdirs() }
+            fun check(dir: String) = ProcessBuilder("/bin/sh", "-c", RootDisksCore.realDirCheck(dir)).start().waitFor()
+            assertEquals(0, check(real.path))
+            assertEquals(1, check(link.path))
+            assertEquals(1, check(viaLinkedParent.path))
+            assertEquals(1, check(File(base, "missing").path))
+            assertEquals(1, check("$base/real/../real"))
+        } finally { base.deleteRecursively() }
     }
 }

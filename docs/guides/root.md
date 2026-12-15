@@ -22,7 +22,9 @@ its own dashboard, never by another phone in a cluster, and the read-only viewer
 Battery guard also gains a **Root** control: instead of switching a smart plug, it stops and resumes
 charging through the kernel's charging control (Samsung `batt_slate_mode`, Qualcomm
 `input_suspend`/`charging_enabled`, MediaTek `current_cmd` and others). Charging is resumed whenever
-the guard, root features or the server stop.
+the guard, root features or the server stop normally, and the guard writes "charge" first whenever it
+starts. If Android kills Homedroid outright while charging is held (force stop, crash) and it isn't
+started again, charging stays off until Homedroid starts or the phone reboots.
 
 ## Notes
 

@@ -221,4 +221,41 @@ class RootChrootCoreTest {
         assertEquals(0, rc)
         assertTrue(run.resolve("keepme.pid").exists())
     }
+
+    @Test fun rootRunsALauncherTheAppCannotWrite() {
+        val path = RootChrootCore.rootLauncherPath("dev.homedroid")
+        assertEquals("/data/adb/homedroid/dev.homedroid/run/chroot/launcher.sh", path)
+        assertTrue(RootChrootCore.isChroot(listOf("su", "-c", "exec unshare -m /system/bin/sh '$path' x")))
+        assertFalse(RootChrootCore.validPackage("../etc"))
+        assertFalse(RootChrootCore.validPackage("dev.homedroid; rm"))
+        val sha = "a".repeat(64)
+        val c = RootChrootCore.installCommand("/data/user/0/dev.homedroid/files/run/chroot/launcher.sh", path, sha)
+        assertTrue("chown -R 0:0 '/data/adb/homedroid/dev.homedroid'" in c)
+        assertTrue("chmod -R go-rwx '/data/adb/homedroid/dev.homedroid'" in c)
+        // The copy is checked against the APK's hash before it replaces the launcher.
+        assertTrue(c.indexOf("sha256sum '$path.new'") < c.indexOf("mv -f '$path.new' '$path'"))
+        assertTrue("exit 1" in c)
+        assertEquals(false, runCatching { RootChrootCore.installCommand("a", path, "nothex") }.isSuccess)
+    }
+
+    /** Runs the real install script as "root" in a user namespace (skipped where unshare -r isn't allowed). */
+    @Test fun installOnlyAcceptsTheAppsOwnLauncher() {
+        if (ProcessBuilder("unshare", "-r", "true").start().waitFor() != 0) return
+        val base = tmp.newFolder("install")
+        val good = "#!/system/bin/sh\necho launcher\n".toByteArray()
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(good).joinToString("") { "%02x".format(it) }
+        val appCopy = File(base, "app-launcher.sh").apply { writeBytes(good) }
+        val dst = File(base, "adb/homedroid/dev.homedroid/run/chroot/launcher.sh")
+        fun install(): Int = ProcessBuilder("unshare", "-r", "/bin/sh", "-c", RootChrootCore.installCommand(appCopy.path, dst.path, sha))
+            .redirectErrorStream(true).start().let { it.inputStream.readBytes(); it.waitFor() }
+        assertEquals(0, install())
+        assertTrue(dst.readBytes().contentEquals(good))
+        // A module rewrote the app's copy: root refuses it and keeps the verified launcher.
+        appCopy.writeText("#!/system/bin/sh\nevil\n")
+        assertEquals(0, install())
+        assertTrue(dst.readBytes().contentEquals(good))
+        dst.delete()
+        assertEquals(1, install())
+        assertFalse(dst.exists()); assertFalse(File(dst.path + ".new").exists())
+    }
 }
