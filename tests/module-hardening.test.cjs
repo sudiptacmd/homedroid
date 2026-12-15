@@ -118,3 +118,10 @@ test('THIRD_PARTY lists llama.cpp and the n8n license note', () => {
   assert.match(t, /llama\.cpp[^\n]*MIT/);
   assert.match(t, /n8n is not open source[\s\S]*Sustainable\s+Use License/);
 });
+
+test('the Node-RED logo is attributed and its Apache-2.0 license is bundled', () => {
+  assert.ok(fs.existsSync('app/src/main/assets/module-icons/node-red.png'));
+  assert.match(fs.readFileSync('THIRD_PARTY.md', 'utf8'), /\| node-red\.png \|[^\n]*\| Apache-2\.0 \|/);
+  assert.match(fs.readFileSync('app/src/main/assets/module-icons/LICENSES.txt', 'utf8'), /Home Assistant, Node-RED\n=+\n[\s\S]*?Apache License/);
+  assert.match(fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8'), /'node-red', 'opencode'/);
+});

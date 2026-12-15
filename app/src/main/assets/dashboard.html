@@ -3679,7 +3679,7 @@ const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 1
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
   'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
-  'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
+  'node-red', 'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
   'tailscale', 'vaultwarden', 'ytptube',
 ]);
 const MODULE_GLYPHS = new Map([
@@ -3790,6 +3790,12 @@ const localizedModules = {
     'pt-BR': {description: 'Plataforma visual de automação de fluxos. Conecte apps, webhooks, APIs e agendamentos em um editor visual. Entre com o login inicial em Dados de conexão e troque a senha após o primeiro acesso.', note: 'Cerca de 400 MB ocioso; sobe ao executar fluxos e nós de código.'},
     ar: {description: 'منصة بصرية لأتمتة سير العمل. اربط التطبيقات والـ webhooks وواجهات API والجداول الزمنية عبر محرر السحب والإفلات. سجّل الدخول أول مرة بالبيانات الظاهرة في بيانات الاتصال وغيّر كلمة المرور بعدها.', note: 'نحو 400 MB في وضع الخمول؛ ويرتفع أثناء تشغيل التدفقات وعُقد البرمجة.'},
     ru: {description: 'Визуальная платформа автоматизации рабочих процессов. Соединяйте приложения, webhooks, API и расписания в наглядном редакторе. Войдите с начальным логином из «Данных подключения» и смените пароль после первого входа.', note: 'Около 400 MB в простое; нагрузка растёт при выполнении сценариев и кодовых узлов.'},
+  },
+  'node-red': {
+    en: {description: 'Low-code flow editor for IoT and home automation. Wire MQTT, HTTP, webhooks, schedules and devices together in the browser. Sign in as admin with the password under Connection details; to use Mosquitto, add an MQTT broker at 127.0.0.1:18830 with its credentials.', note: 'About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette.'},
+    'pt-BR': {description: 'Editor de fluxos low-code para IoT e automação residencial. Conecte MQTT, HTTP, webhooks, agendamentos e dispositivos no navegador. Entre como admin com a senha em Dados de conexão; para usar o Mosquitto, adicione um broker MQTT em 127.0.0.1:18830 com as credenciais dele.', note: 'Cerca de 115 MB ocioso; sobe com fluxos movimentados e nós extras da paleta. Nós que exigem compilação nativa não podem ser instalados pela paleta.'},
+    ar: {description: 'محرر تدفقات منخفض الشيفرة لإنترنت الأشياء وأتمتة المنزل. اربط MQTT وHTTP والـ webhooks والجداول الزمنية والأجهزة معًا من المتصفح. سجّل الدخول باسم admin بكلمة المرور الظاهرة في بيانات الاتصال؛ ولاستخدام Mosquitto أضف وسيط MQTT على 127.0.0.1:18830 ببيانات اعتماده.', note: 'نحو 115 MB في وضع الخمول؛ ويرتفع مع التدفقات النشطة وعُقد اللوحة الإضافية. لا يمكن تثبيت العُقد التي تحتاج إلى بناء أصلي من اللوحة.'},
+    ru: {description: 'Low-code редактор потоков для IoT и умного дома. Соединяйте MQTT, HTTP, webhooks, расписания и устройства прямо в браузере. Войдите как admin с паролем из «Данных подключения»; чтобы использовать Mosquitto, добавьте MQTT-брокер 127.0.0.1:18830 с его учётными данными.', note: 'Около 115 MB в простое; растёт при активных потоках и дополнительных узлах из палитры. Узлы, требующие нативной сборки, нельзя установить из палитры.'},
   },
   romm: {
     en: {description: 'Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.', note: 'MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.'},

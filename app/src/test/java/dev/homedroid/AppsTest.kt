@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(23, catalog.size)
+        assertEquals(24, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -144,6 +144,23 @@ class AppsTest {
         assertEquals("0.0.0.0", n8nSvc.env["N8N_LISTEN_ADDRESS"])
         assertEquals("{{secret}}", n8nSvc.env["N8N_ENCRYPTION_KEY"])
         assertEquals(listOf("@data/n8n" to "/home/node/.n8n"), n8nSvc.binds)
+
+        val nodeRed = byId.getValue("node-red")
+        assertEquals(1880, nodeRed.port)
+        assertTrue(nodeRed.openable)
+        assertEquals(listOf("arm64", "amd64"), nodeRed.arches)
+        assertEquals("nodered/node-red:5.0.10-minimal", nodeRed.images["server"])
+        assertEquals("oci", nodeRed.update.kind)
+        assertEquals("admin", nodeRed.connection?.username)
+        assertEquals("@data/node-red/.homedroid-password", nodeRed.connection?.passwordPath)
+        val nodeRedSvc = nodeRed.services.single { it.name == "server" }
+        assertEquals("{{secret}}", nodeRedSvc.env["NODE_RED_CREDENTIAL_SECRET"])
+        assertEquals(listOf("@data/node-red" to "/data"), nodeRedSvc.binds)
+        val nodeRedRun = nodeRedSvc.run!!.last()
+        // The admin login exists before Node-RED opens its port, and telemetry stays off.
+        assertTrue(nodeRedRun.indexOf("adminAuth") in 0 until nodeRedRun.indexOf("exec /usr/local/bin/node"))
+        assertTrue("telemetry: { enabled: false, updateNotification: false }" in nodeRedRun)
+        assertTrue("[ ! -f /data/settings.js ]" in nodeRedRun)
 
         val romm = byId.getValue("romm")
         assertEquals(8095, romm.port)
