@@ -567,7 +567,7 @@ provider you configure**, so treat access to it like a shell on the phone.
 
 Hermes listens on all interfaces (`0.0.0.0:9120`) so its mandatory password login gate is engaged
 on every request (`hermes` and the generated password under **Connection details**), and the card
-has no Open button (`openable: false`). Keep it off untrusted LANs and reach it over the Tailscale
+has no Open button. Keep it off untrusted LANs and reach it over the Tailscale
 card's **App HTTPS addresses** set to **Tailnet** (never **Public** / Funnel) or through a private
 HTTPS domain, then choose a model provider in Hermes Settings. Conversations, model settings and
 credentials live in the module's private data directory. Homedroid pulls the pinned upstream image
