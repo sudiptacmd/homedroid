@@ -222,6 +222,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
+| BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -284,6 +285,7 @@ each module card, and the phone app on each app.
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
+| BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -569,6 +571,17 @@ list from models.dev and talks to the provider you choose. Its working folder is
 because it runs as the module's root user inside Alpine and can reach anything Alpine can. The
 module pins one opencode release (checked against its SHA-256) and **Update** installs the release
 the catalog pins.
+
+## Social media studio (BrightBean Studio)
+
+Install **BrightBean Studio** on a 64-bit phone to schedule posts, manage approvals, and organize
+your media across 10+ social platforms. It runs PostgreSQL, Gunicorn and a background worker
+inside the module, keeping uploaded assets in the card's **Media library** folder (the module's
+`/var/lib/brightbean-studio/media`). Sign in as `admin@homedroid.local` with the generated
+password under **Connection details** (or **Manage** in the phone app) and change it after first
+sign-in. Open sign-up starts off (`SIGNUP_MODE=invite`); edit `/var/lib/brightbean-studio/config/env`
+to set your public `APP_URL`, SMTP, or platform OAuth credentials when exposing it behind
+**Domains** or a tunnel for OAuth callbacks and webhooks.
 
 ## Jellyfin, Immich and home automation
 

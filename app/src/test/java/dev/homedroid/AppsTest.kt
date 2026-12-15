@@ -245,6 +245,34 @@ class AppsTest {
         assertEquals("1", opencode.env["OPENCODE_DISABLE_AUTOUPDATE"])
         assertEquals("1", opencode.env["OPENCODE_DISABLE_FREE_MODELS"])
         assertTrue("the password stays out of the Spec env", !opencode.env.keys.any { it.contains("PASSWORD") })
+
+        val brightbean = byId.getValue("brightbean")
+        assertEquals(8020, brightbean.port)
+        assertTrue(brightbean.openable)
+        assertEquals(listOf("arm64", "amd64"), brightbean.arches)
+        assertEquals("stamp", brightbean.update.kind)
+        assertEquals("/opt/brightbean-studio/.homedroid-build", brightbean.update.file)
+        assertEquals("admin@homedroid.local", brightbean.connection?.username)
+        assertEquals("@data/brightbean/.homedroid-password", brightbean.connection?.passwordPath)
+        assertEquals("/var/lib/brightbean-studio/media", brightbean.storagePath)
+        assertEquals(listOf("db", "server", "worker"), brightbean.services.map { it.name })
+        assertEquals(listOf("brightbean-db", "brightbean-server", "brightbean-worker"), brightbean.serviceNames)
+        val bbDb = brightbean.services.single { it.name == "db" }
+        assertTrue(bbDb.sysvipc)
+        assertEquals("{{secret}}", bbDb.env["POSTGRES_PASSWORD"])
+        assertTrue(bbDb.run!!.joinToString(" ").contains("--auth-host=scram-sha-256"))
+        assertTrue(bbDb.run!!.joinToString(" ").contains("port=5433"))
+        val bbServer = brightbean.services.single { it.name == "server" }
+        assertEquals("8020", bbServer.env["PORT"])
+        assertEquals("{{secret}}", bbServer.env["POSTGRES_PASSWORD"])
+        assertTrue(bbServer.binds.contains("@storage" to "/var/lib/brightbean-studio/media"))
+        assertTrue(bbServer.run!!.joinToString(" ").contains("SIGNUP_MODE=invite"))
+        assertTrue(bbServer.run!!.joinToString(" ").contains("manage.py migrate --noinput"))
+        assertTrue("gunicorn's heartbeat file cannot live in Android's /dev/shm",
+            bbServer.run!!.joinToString(" ").contains("--worker-tmp-dir /tmp"))
+        val bbWorker = brightbean.services.single { it.name == "worker" }
+        assertEquals("{{secret}}", bbWorker.env["POSTGRES_PASSWORD"])
+        assertTrue(bbWorker.run!!.joinToString(" ").contains("run_studio_worker"))
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {
