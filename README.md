@@ -575,8 +575,10 @@ the catalog pins.
 ## Social media studio (BrightBean Studio)
 
 Install **BrightBean Studio** on a 64-bit phone to schedule posts, manage approvals, and organize
-your media across 10+ social platforms. It runs PostgreSQL, Gunicorn and a background worker
-inside the module, keeping uploaded assets in the card's **Media library** folder (the module's
+your media across 10+ social platforms. The first install takes a while (about 450 MB, including
+building the web assets). It runs PostgreSQL, Gunicorn and a background worker
+inside the module (PostgreSQL listens on 127.0.0.1 only and every connection needs a password;
+its unix socket sits in a private directory), keeping uploaded assets in the card's **Media library** folder (the module's
 `/var/lib/brightbean-studio/media`). Sign in as `admin@homedroid.local` with the generated
 password under **Connection details** (or **Manage** in the phone app) and change it after first
 sign-in. Open sign-up starts off (`SIGNUP_MODE=invite`); edit `/var/lib/brightbean-studio/config/env`

@@ -262,6 +262,19 @@ class AppsTest {
         assertEquals("{{secret}}", bbDb.env["POSTGRES_PASSWORD"])
         assertTrue(bbDb.run!!.joinToString(" ").contains("--auth-host=scram-sha-256"))
         assertTrue(bbDb.run!!.joinToString(" ").contains("port=5433"))
+        val bbDbScript = bbDb.run!!.joinToString(" ")
+        assertTrue("local socket connections need the password too", bbDbScript.contains("--auth-local=scram-sha-256"))
+        assertTrue("no trust auth anywhere", !bbDbScript.contains("trust"))
+        assertTrue("the socket lives in a private directory", bbDbScript.contains("SOCK=/run/brightbean-postgres"))
+        assertTrue(bbDbScript.contains("chmod 700 \"\$PGDATA\" \"\$SOCK\""))
+        assertTrue("the shared /tmp and /run/postgresql are not used for the socket",
+            !bbDbScript.contains("unix_socket_directories=/tmp") && !bbDbScript.contains("/run/postgresql"))
+        assertTrue(bbDbScript.contains("PGPASSWORD=\"\$POSTGRES_PASSWORD\" su-exec postgres createdb -h \"\$SOCK\""))
+        assertTrue(brightbean.description.contains("first install takes a while"))
+        assertTrue("the venv is built at a .new path, so only venv/bin/python is invoked",
+            brightbean.install.contains("Only ever invoke it as venv/bin/python"))
+        assertTrue(!Regex("""venv/bin/(?!python)\w""").containsMatchIn(
+            brightbean.services.joinToString(" ") { it.run!!.joinToString(" ") }))
         val bbServer = brightbean.services.single { it.name == "server" }
         assertEquals("8020", bbServer.env["PORT"])
         assertEquals("{{secret}}", bbServer.env["POSTGRES_PASSWORD"])
