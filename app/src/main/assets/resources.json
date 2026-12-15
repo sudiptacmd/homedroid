@@ -34,5 +34,6 @@
   "fireshare": {"ram": "200–400 MB", "cpu": "medium", "note": "About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while."},
   "opentubex-sync": {"ram": "20–40 MB", "cpu": "low", "note": "About 21 MB idle; a sync uses a little CPU for a moment."},
   "ytptube": {"ram": "135–400 MB", "cpu": "medium", "note": "Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed."},
-  "opencode": {"ram": "340–600 MB", "cpu": "medium", "note": "Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise."}
+  "opencode": {"ram": "340–600 MB", "cpu": "medium", "note": "Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise."},
+  "hermes-agent": {"ram": "2–4 GB recommended", "cpu": "medium", "note": "Upstream recommends 2–4 GB of RAM for the container. Actual phone usage varies with the tools in use."}
 }

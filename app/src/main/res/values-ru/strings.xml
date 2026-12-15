@@ -549,4 +549,6 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="apps_hermes_agent_description">ИИ-агент с веб-интерфейсом для чатов и настроек. Войдите как hermes с паролем из «Деталей подключения» и настройте поставщика моделей. Используйте доверенную сеть или частный доступ по HTTPS.</string>
+    <string name="apps_hermes_agent_resource_note">Проект рекомендует 2–4 GB оперативной памяти для контейнера. Расход памяти на телефоне зависит от используемых инструментов.</string>
 </resources>

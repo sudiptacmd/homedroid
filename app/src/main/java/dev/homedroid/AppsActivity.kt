@@ -185,6 +185,7 @@ class AppsActivity : MobileActivity() {
             "opentubex-sync" -> getString(R.string.apps_opentubex_sync_description)
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
+            "hermes-agent" -> getString(R.string.apps_hermes_agent_description)
             else -> appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }
         box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
@@ -636,6 +637,7 @@ class AppsActivity : MobileActivity() {
                 "opentubex-sync" -> getString(R.string.apps_opentubex_sync_resource_note)
                 "ytptube" -> getString(R.string.apps_ytptube_resource_note)
                 "opencode" -> getString(R.string.apps_opencode_resource_note)
+                "hermes-agent" -> getString(R.string.apps_hermes_agent_resource_note)
                 else -> resources.note
             }
             if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),

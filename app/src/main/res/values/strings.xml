@@ -543,4 +543,6 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="apps_hermes_agent_description">AI agent with a web interface for chats and settings. Configure a model provider after signing in as hermes with the password in Connection details. Use a trusted network or private HTTPS access.</string>
+    <string name="apps_hermes_agent_resource_note">Upstream recommends 2–4 GB of RAM for the container. Actual phone usage varies with the tools in use.</string>
 </resources>

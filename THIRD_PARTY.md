@@ -35,6 +35,7 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 | immich.png | [immich-app/immich/design/immich-logo.svg](https://github.com/immich-app/immich/blob/97d81caa805c5ef512d7a4b838cf9abee49b3f05/design/immich-logo.svg) | AGPL-3.0 |
 | jellyfin.png | [jellyfin/jellyfin-ux/branding/SVG/icon-transparent.svg](https://github.com/jellyfin/jellyfin-ux/blob/69a2b7b1237732a134dd501ff55b9404cf2d1601/branding/SVG/icon-transparent.svg) | CC BY-SA 4.0 |
 | mosquitto.png | [eclipse-mosquitto/mosquitto/logo/mosquitto-logo-only.svg](https://github.com/eclipse-mosquitto/mosquitto/blob/6e68a2bd405bd8c87313e865ada9c954ded7ca32/logo/mosquitto-logo-only.svg) | EPL-2.0 or BSD-3-Clause |
+| hermes-agent.png | [NousResearch/hermes-agent/assets/icon-master.svg](https://github.com/NousResearch/hermes-agent/blob/v1.0.4/assets/icon-master.svg) | MIT |
 | opencode.png | [anomalyco/opencode/packages/ui/src/assets/favicon/favicon.svg](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/ui/src/assets/favicon/favicon.svg) | MIT |
 | opentubex-sync.png | [OpenTubeX/OpenTubeX/_icons/icon.svg](https://github.com/OpenTubeX/OpenTubeX/blob/ece46535319d8cffb81766a944b06e7580a17731/_icons/icon.svg) | AGPL-3.0-or-later |
 | prowlarr.png | [Prowlarr/Prowlarr/Logo/64.png](https://github.com/Prowlarr/Prowlarr/blob/a5cc0a70c5560b4ff1b5c4857dcab765fb8b27c2/Logo/64.png) | GPL-3.0 |
@@ -72,3 +73,5 @@ user installs the corresponding app, and remain under their own licenses:
 - OpenTubeX sync server container image (AGPL-3.0): https://github.com/OpenTubeX/sync-server
 - YTPTube container image (MIT, with Debian, Python, ffmpeg and yt-dlp inside under their own licenses): https://github.com/arabcoders/ytptube
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
+
+- Hermes Agent image (MIT; bundled components have their own licenses): https://github.com/NousResearch/hermes-agent.

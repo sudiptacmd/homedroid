@@ -3671,7 +3671,7 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
+  'adguard', 'audiobookshelf', 'filex', 'fireshare', 'hermes-agent', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
   'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
   'tailscale', 'vaultwarden', 'ytptube',
 ]);
@@ -3807,6 +3807,12 @@ const localizedModules = {
     'pt-BR': {description: 'Interface web para o yt-dlp: coloque na fila downloads do YouTube e de muitos outros sites, crie predefinições e tarefas agendadas e assista ou baixe os resultados pelo navegador. Crie sua conta de administrador ao abrir pela primeira vez. Os downloads vão para a pasta Downloads; o yt-dlp é a versão incluída na imagem fixada e só muda quando você atualiza o módulo.', note: 'Quase ocioso entre downloads; baixar, juntar e converter com o ffmpeg ocupa um núcleo enquanto um vídeo é processado.'},
     ar: {description: 'واجهة ويب لـ yt-dlp: أضف إلى قائمة الانتظار تنزيلات من YouTube ومواقع كثيرة أخرى، وأنشئ إعدادات مسبقة ومهام مجدولة، وشاهد النتائج أو نزّلها من المتصفح. أنشئ حساب المسؤول عند أول فتح. تُحفظ التنزيلات في المجلد Downloads؛ وإصدار yt-dlp هو المضمّن في الصورة المثبّتة ولا يتغير إلا عند تحديث الوحدة.', note: 'شبه خامل بين التنزيلات؛ ويشغل التنزيل والدمج والتحويل عبر ffmpeg نواة معالجة أثناء معالجة الفيديو.'},
     ru: {description: 'Веб-интерфейс для yt-dlp: ставьте в очередь загрузки с YouTube и многих других сайтов, создавайте пресеты и задачи по расписанию, смотрите или скачивайте результаты в браузере. Создайте аккаунт администратора при первом открытии. Загрузки сохраняются в папку Downloads; yt-dlp — версия из закреплённого образа, и она меняется только при обновлении модуля.', note: 'Почти не нагружает систему между загрузками; скачивание, склейка и конвертация в ffmpeg занимают ядро, пока обрабатывается видео.'},
+  },
+  'hermes-agent': {
+    "en": {"description": "AI agent with a web interface for chats and settings. Configure a model provider after signing in as hermes with the password in Connection details. Use a trusted network or private HTTPS access.", "note": "Upstream recommends 2–4 GB of RAM for the container. Actual phone usage varies with the tools in use."},
+    "pt-BR": {"description": "Agente de IA com interface web para conversas e configurações. Entre como hermes com a senha em Dados de conexão e configure um provedor de modelos. Use uma rede confiável ou acesso HTTPS privado.", "note": "O projeto recomenda 2–4 GB de RAM para o contêiner. O consumo no celular varia conforme as ferramentas usadas."},
+    "ar": {"description": "وكيل ذكاء اصطناعي بواجهة ويب للمحادثات والإعدادات. سجّل الدخول باسم hermes وكلمة المرور في بيانات الاتصال ثم اضبط مزوّد النماذج. استخدم شبكة موثوقة أو وصول HTTPS خاصًا.", "note": "يوصي المشروع بذاكرة RAM بسعة 2–4 GB للحاوية. يختلف الاستخدام على الهاتف حسب الأدوات المستخدمة."},
+    "ru": {"description": "ИИ-агент с веб-интерфейсом для чатов и настроек. Войдите как hermes с паролем из «Деталей подключения» и настройте поставщика моделей. Используйте доверенную сеть или частный доступ по HTTPS.", "note": "Проект рекомендует 2–4 GB оперативной памяти для контейнера. Расход памяти на телефоне зависит от используемых инструментов."},
   },
   opencode: {
     en: {description: 'AI coding agent with a web interface. It edits files and runs commands on this phone and sends your code to the AI provider you configure. Add your provider key in the web interface and keep the module private: open it over Tailscale HTTPS set to Tailnet (never Funnel) or a private domain, and sign in as opencode with the password under Connection details. Projects live in the Projects folder, which is only a default, not a sandbox.', note: 'Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.'},
