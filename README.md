@@ -278,7 +278,7 @@ each module card, and the phone app on each app.
 | filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
 | Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings. |
 | n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
-| Node-RED | 70–200 MB | low | About 75 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette. |
+| Node-RED | 110–150 MB | low | About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette. |
 | Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |

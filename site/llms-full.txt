@@ -66,7 +66,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - vaultwarden: memory 30–90 MB, CPU low. About 32 MB idle; rises briefly during Argon2 logins or vault sync.
 - filex: memory 70–200 MB, CPU medium. About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while.
 - n8n: memory 400–650 MB, CPU medium. About 400 MB idle; rises while running workflows and code nodes.
-- node-red: memory 70–200 MB, CPU low. About 75 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette.
+- node-red: memory 110–150 MB, CPU low. About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette.
 - Romm: memory 450–800 MB, CPU medium. MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.
 - Fireshare: memory 200–400 MB, CPU medium. About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.
 - OpenTubeX Sync: memory 20–40 MB, CPU low. About 21 MB idle; a sync uses a little CPU for a moment.
