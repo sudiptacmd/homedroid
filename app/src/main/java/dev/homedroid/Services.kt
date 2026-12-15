@@ -36,8 +36,8 @@ object Services {
             path to guest
         }
         val usesStorage = svc.binds.any { it.first == "@storage" }
-        val command = alpine.command(
-            argv, env, binds,
+        val command = alpine.daemonCommand(
+            "${app.id}-${svc.name}", argv, env, binds,
             rootfs = rootfs,
             workdir = image?.workdir ?: "/root",
             baseEnv = image?.env ?: Alpine.BASE_ENV,
@@ -91,7 +91,7 @@ object Services {
                 val dir = app.storagePath?.let { c.storageDir(app) }
                 if (app.services.isEmpty()) {
                     val binds = if (dir != null) listOf(dir to app.storagePath!!) else emptyList()
-                    add(Spec(app.id, waitFor(dir, alpine.command(app.run, app.env, binds)), procEnv))
+                    add(Spec(app.id, waitFor(dir, alpine.daemonCommand(app.id, app.run, app.env, binds)), procEnv))
                 } else {
                     for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv))
                 }

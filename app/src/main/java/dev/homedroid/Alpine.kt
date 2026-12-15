@@ -66,6 +66,38 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         addAll(argv)
     }
 
+    /**
+     * [command] for a supervised module daemon. With the experimental chroot root feature on (see [RootChroot]) and the
+     * daemon eligible (Alpine rootfs, no System V IPC), this is the launcher that runs it in a real chroot as root;
+     * otherwise, and whenever root isn't ready, it is exactly [command]. The decision uses cached flags only.
+     * [name] is the daemon's name in the Supervisor. Everything else (shell, installs, deployments) uses [command].
+     */
+    fun daemonCommand(
+        name: String,
+        argv: List<String>,
+        env: Map<String, String> = emptyMap(),
+        binds: List<Pair<String, String>> = emptyList(),
+        rootfs: File = root,
+        workdir: String = "/root",
+        baseEnv: Map<String, String> = BASE_ENV,
+        sysvipc: Boolean = false,
+    ): List<String> {
+        if (RootChroot.wants(ctx, name, rootfs == root, sysvipc)) {
+            RootChroot.launchCommand(ctx, paths, this, name, argv, env, binds, workdir, baseEnv)?.let { return it }
+        }
+        return command(argv, env, binds, rootfs, workdir, baseEnv, sysvipc)
+    }
+
+    /** The folders a chroot daemon sees: what proot gets through -b in [command]. */
+    fun chrootBinds(binds: List<Pair<String, String>>): List<RootChrootCore.Bind> = RootChrootCore.binds(
+        systemDirs = BINDS,
+        androidDirs = ANDROID_DIRS.filter { File(it).exists() },
+        linkerConfig = LINKER_CONFIG.takeIf { File(it).canRead() },
+        libDir = paths.libDir.path,
+        volumeRoots = if (Storage.hasAccess(ctx)) Storage.volumes(ctx).map { it.root.path } else emptyList(),
+        specBinds = binds,
+    )
+
     /** Environment for the proot process itself. */
     fun processEnv(): Map<String, String> = buildMap {
         put("PROOT_LOADER", paths.exe("proot-loader"))

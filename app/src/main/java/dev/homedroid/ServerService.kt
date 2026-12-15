@@ -311,7 +311,10 @@ class ServerService : Service() {
         alpine.refreshShellRc()
         val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
-        val next = Supervisor(paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()))
+        val next = Supervisor(
+            paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
+            rootSignal = RootChroot.stopHook(this), onExit = RootChroot.exitHook(this),
+        )
         if (stopping) return
         ownedSupervisor = next
         supervisor = next

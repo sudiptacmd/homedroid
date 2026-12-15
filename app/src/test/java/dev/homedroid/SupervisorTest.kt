@@ -22,6 +22,12 @@ object SupervisorTestHelper {
     fun main(args: Array<String>) {
         val mode = args.getOrElse(0) { "normal" }
         val tag = args.getOrElse(1) { "" }
+        if (mode == "exit3") {
+            println("READY pid=${ProcessHandle.current().pid()} tag=$tag")
+            System.out.flush()
+            Thread.sleep(150)
+            System.exit(3)
+        }
         if (mode == "stubborn") {
             Runtime.getRuntime().addShutdownHook(Thread {
                 try {
@@ -85,6 +91,8 @@ class SupervisorTest {
         signals: MutableList<Pair<Int, Boolean>> = Collections.synchronizedList(mutableListOf()),
         logs: File = tmp.newFolder("logs-${created.size}"),
         persistLogs: Boolean = true,
+        rootSignal: (Spec, Boolean) -> Boolean = { _, _ -> false },
+        onExit: (Spec, Int, Long) -> Unit = { _, _, _ -> },
     ): Supervisor {
         val workdir = tmp.newFolder("work-${created.size}")
         return Supervisor(
@@ -105,6 +113,8 @@ class SupervisorTest {
             persistLogs = { persistLogs },
             // A long interval: only close() can have written what reaches the file during a test.
             openLog = { BufferedLogFile(it, 1 shl 20, persist = { persistLogs }, intervalMs = 600_000L) },
+            rootSignal = rootSignal,
+            onExit = onExit,
         ).also { created += it }
     }
 
@@ -136,6 +146,47 @@ class SupervisorTest {
         awaitDead(pid)
         assertEquals("from an earlier run\n", File(logs, "alpha.log").readText())
         assertTrue(d.log.tail(10).any { it.contains("tag=mem") })
+    }
+
+    @Test fun rootDaemonsAreSignalledThroughTheRootHookAndOthersAreNot() {
+        val asked = Collections.synchronizedList(mutableListOf<Pair<String, Boolean>>())
+        val signals = Collections.synchronizedList(mutableListOf<Pair<Int, Boolean>>())
+        val chroot = helperSpec("chroot-one").let { it.copy(command = it.command + "/files/run/chroot/launcher.sh") }
+        val plain = helperSpec("plain-one")
+        val sv = newSupervisor(
+            listOf(chroot, plain), signals = signals,
+            rootSignal = { spec, force -> asked += spec.name to force; RootChrootCore.isChroot(spec.command) },
+        ).also { it.start() }
+        val pidC = awaitReadyPid(daemon(sv, "chroot-one"))
+        val pidP = awaitReadyPid(daemon(sv, "plain-one"))
+        sv.stop()
+        awaitDead(pidC)
+        awaitDead(pidP)
+        assertTrue(asked.contains("chroot-one" to false))
+        // The hook is asked about every daemon; it answers false for proot ones, which are signalled as before.
+        assertTrue(asked.contains("plain-one" to false))
+        assertTrue("the su client's group is still signalled", signals.any { it.first == pidC.toInt() })
+        assertTrue(signals.any { it.first == pidP.toInt() })
+    }
+
+    @Test fun exitHookHearsOfDaemonsThatStopOnTheirOwnOnly() {
+        val exits = Collections.synchronizedList(mutableListOf<Triple<String, Int, Long>>())
+        val sv = newSupervisor(
+            listOf(helperSpec("quitter", mode = "exit3")),
+            onExit = { spec, code, ranMs -> exits += Triple(spec.name, code, ranMs) },
+        ).also { it.start() }
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (exits.isEmpty() && System.nanoTime() < deadline) Thread.sleep(20)
+        assertEquals("quitter", exits.first().first)
+        assertEquals(3, exits.first().second)
+        assertTrue(exits.first().third in 0..5_000)
+        sv.stop()
+        val before = exits.size
+        val sv2 = newSupervisor(listOf(helperSpec("steady")), onExit = { spec, code, ranMs -> exits += Triple(spec.name, code, ranMs) }).also { it.start() }
+        awaitReadyPid(daemon(sv2, "steady"))
+        sv2.stop()
+        Thread.sleep(200)
+        assertTrue("a stop we asked for isn't reported", exits.drop(before).none { it.first == "steady" })
     }
 
     private fun daemon(sv: Supervisor, name: String): Supervisor.Daemon =

@@ -815,6 +815,26 @@ ROOT_MOCK.reboot = {
 // ---- End root mock: reboot ----
 
 // ---- Root mock: chroot ----
+// Like RootChroot.status: a daemon runs in the chroot when the feature is on, unless it fell back to proot. The mock's
+// "sonarr" has fallen back (it exited right away three times) until the page asks to retry; a module that needs
+// System V IPC is never listed because it stays on proot.
+ROOT_MOCK['chroot'] = {
+  status(p, f) {
+    const on = f.enabled && p.root.enabled && p.root.granted;
+    const fallback = on && !f.retried ? [{name: 'sonarr', code: 'exited', exit: 127}] : [];
+    return {
+      active: !!on, ready: !!on, alpine: true,
+      probe: on ? {ok: true, failed: null, links: 'ok'} : null,
+      modules: on ? ['jellyfin', 'qbittorrent', ...(f.retried ? ['sonarr'] : [])] : [],
+      fallback,
+    };
+  },
+  action(p, f, name) {
+    if (name !== 'retry') return null;
+    f.retried = true;
+    return {ok: true, code: 'ok'};
+  },
+};
 // ---- End root mock: chroot ----
 
 /** GET /api/root, worked out as Root.json and RootCore.state do. The mock's root manager grants at once. */
