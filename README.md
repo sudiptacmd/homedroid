@@ -216,6 +216,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | filex | File sharing with links, file requests and accounts; WebDAV at `/dav/Files/` | 5212 |
 | Minecraft (Paper) | Minecraft Java Edition server on 64-bit phones | TCP 25565 |
 | n8n | Visual workflow automation with webhooks, schedules and API integrations | 5678 |
+| Node-RED | Low-code flow editor for IoT, MQTT and home automation | 1880 |
 | Romm | ROM library for retro games with scraping and play in the browser (64-bit phones) | 8095 |
 | Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
@@ -277,6 +278,7 @@ each module card, and the phone app on each app.
 | filex | 70–200 MB | medium | About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while. |
 | Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings. |
 | n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
+| Node-RED | 70–200 MB | low | About 75 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette. |
 | Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
@@ -481,6 +483,17 @@ Homedroid seeds the owner account before opening port 5678: get the initial logi
 and the generated password) from **Connection details** on the n8n card (or **Manage** in the phone
 app) and change it under **Settings → Personal** after signing in. Use n8n on a trusted network,
 or expose it over HTTPS via **Domains** or a tunnel for public webhooks and OAuth callbacks.
+
+## Flow-based automation (Node-RED)
+
+Install **Node-RED** on a 64-bit phone to wire MQTT, HTTP, webhooks, schedules and devices together
+in a browser flow editor on port 1880. The editor can run code on the phone, so Homedroid sets up an
+`admin` login before the port opens: the generated password is under **Connection details** on the
+Node-RED card (or **Manage** in the phone app). Flows, credentials and palette nodes live in the
+module's data and survive restarts and updates; `settings.js` is written once and never overwritten,
+so edit it to change the login (`node-red admin hash-pw`). To use **Eclipse Mosquitto**, add an MQTT
+broker at `127.0.0.1:18830` with the user and password from the Mosquitto card. The image has no
+compiler, so palette nodes that need native builds (for example `serialport`) cannot be installed.
 
 ## Retro games (Romm) and video clips (Fireshare)
 
