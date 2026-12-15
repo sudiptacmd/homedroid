@@ -1207,9 +1207,8 @@
   {
     "id": "hermes-agent",
     "name": "Hermes Agent",
-    "description": "AI agent with a web interface for chats and settings. It can run commands and tools on this phone and sends your prompts to the AI provider you configure. Keep it private: open it over Tailscale HTTPS set to Tailnet (never Funnel) or a private domain, sign in as hermes with the password under Connection details, then configure a model provider.",
+    "description": "AI agent with a web interface for chats and settings. It can run commands and tools on this phone and sends your prompts to the AI provider you configure. Sign in as hermes with the password under Connection details, then configure a model provider. Use on a trusted network or behind private HTTPS (Tailscale Tailnet, never Funnel, or a private domain).",
     "port": 9120,
-    "openable": false,
     "size": "≈ 1.2 GB",
     "arches": [
       "arm64",
@@ -1237,7 +1236,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "# Homedroid supervises the foreground gateway directly under proot.\n# Bind 0.0.0.0 so Hermes engages its mandatory login gate (auth_required=true) and accepts\n# Tailscale/domain Host headers; openable=false keeps the dashboard from offering plain HTTP.\numask 077\ncd /opt/hermes\nmkdir -p \"$HERMES_HOME\" \"$XDG_RUNTIME_DIR\"\npassword=\"$HERMES_HOME/.homedroid-password\"\nsecret=\"$HERMES_HOME/.homedroid-signing-secret\"\nfor file in \"$password\" \"$secret\"; do\n  if [ ! -s \"$file\" ]; then\n    value=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \\n')\n    [ \"${#value}\" -eq 64 ] || exit 1\n    printf '%s\\n' \"$value\" > \"$file.new\"\n    mv -f \"$file.new\" \"$file\"\n  fi\ndone\nconfig=\"$HERMES_HOME/config.yaml\"\nif [ ! -e \"$config\" ]; then\n  cat > \"$config.new\" <<'YAML'\nwebapp:\n  enabled: true\n  host: 0.0.0.0\n  port: 9120\nYAML\n  mv -f \"$config.new\" \"$config\"\nfi\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=$(cat \"$password\")\nHERMES_DASHBOARD_BASIC_AUTH_SECRET=$(cat \"$secret\")\nexport HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET\nexec /opt/hermes/.venv/bin/hermes gateway run"
+          "# Homedroid supervises the foreground gateway directly under proot.\n# Bind 0.0.0.0 so Hermes engages its mandatory login gate (auth_required=true) and accepts\n# LAN, Tailscale, and private-domain Host headers.\numask 077\ncd /opt/hermes\nmkdir -p \"$HERMES_HOME\" \"$XDG_RUNTIME_DIR\"\npassword=\"$HERMES_HOME/.homedroid-password\"\nsecret=\"$HERMES_HOME/.homedroid-signing-secret\"\nfor file in \"$password\" \"$secret\"; do\n  if [ ! -s \"$file\" ]; then\n    value=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \\n')\n    [ \"${#value}\" -eq 64 ] || exit 1\n    printf '%s\\n' \"$value\" > \"$file.new\"\n    mv -f \"$file.new\" \"$file\"\n  fi\ndone\nconfig=\"$HERMES_HOME/config.yaml\"\nif [ ! -e \"$config\" ]; then\n  cat > \"$config.new\" <<'YAML'\nwebapp:\n  enabled: true\n  host: 0.0.0.0\n  port: 9120\nYAML\n  mv -f \"$config.new\" \"$config\"\nfi\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=$(cat \"$password\")\nHERMES_DASHBOARD_BASIC_AUTH_SECRET=$(cat \"$secret\")\nexport HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET\nexec /opt/hermes/.venv/bin/hermes gateway run"
         ],
         "binds": [
           [

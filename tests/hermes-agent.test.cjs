@@ -14,7 +14,7 @@ const [service] = app.services;
 test('Hermes Agent is pinned by digest, engages its login gate under PRoot, and discloses its capabilities', () => {
   assert.match(app.images.server, /^docker\.io\/nousresearch\/hermes-agent@sha256:[0-9a-f]{64}$/);
   assert.equal(app.update.kind, 'oci');
-  assert.equal(app.openable, false);
+  assert.notEqual(app.openable, false);
   assert.deepEqual(app.arches, ['arm64', 'amd64']);
   assert.equal(app.port, 9120);
   assert.equal(app.size, '≈ 1.2 GB');
@@ -26,7 +26,7 @@ test('Hermes Agent is pinned by digest, engages its login gate under PRoot, and 
   assert.match(service.run[2], /host: 0\.0\.0\.0/);
   assert.match(app.description, /run commands/);
   assert.match(app.description, /AI provider you configure/);
-  assert.match(app.description, /Tailnet \(never Funnel\)/);
+  assert.match(app.description, /Tailscale Tailnet, never Funnel/);
 });
 
 test('Hermes keeps credentials stable across restarts and launches the foreground gateway', t => {

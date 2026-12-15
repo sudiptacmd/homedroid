@@ -221,7 +221,7 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
-| Hermes Agent | AI agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 9120 |
+| Hermes Agent | AI agent with a password-protected web interface (64-bit phones) | 9120 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -566,12 +566,12 @@ web interface. **It can run commands and tools on the phone and sends your promp
 provider you configure**, so treat access to it like a shell on the phone.
 
 Hermes listens on all interfaces (`0.0.0.0:9120`) so its mandatory password login gate is engaged
-on every request (`hermes` and the generated password under **Connection details**), and the card
-has no Open button. Keep it off untrusted LANs and reach it over the Tailscale
-card's **App HTTPS addresses** set to **Tailnet** (never **Public** / Funnel) or through a private
-HTTPS domain, then choose a model provider in Hermes Settings. Conversations, model settings and
-credentials live in the module's private data directory. Homedroid pulls the pinned upstream image
-and supervises the gateway. The download is about 1.2 GB and unpacks to about 4.1 GB on disk.
+on every request (`hermes` and the generated password under **Connection details**). Use it on a
+trusted network or behind private HTTPS (the Tailscale card's **App HTTPS addresses** set to
+**Tailnet**, never **Public** / Funnel, or a private domain), then choose a model provider in
+Hermes Settings. Conversations, model settings and credentials live in the module's private data
+directory. Homedroid pulls the pinned upstream image and supervises the gateway. The download is
+about 1.2 GB and unpacks to about 4.1 GB on disk.
 
 ## Jellyfin, Immich and home automation
 

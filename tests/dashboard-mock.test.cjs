@@ -529,12 +529,12 @@ test('opencode installs as a closed card with a generated login and no Open butt
   assert.match(mod.description, /runs commands/);
 });
 
-test('Hermes Agent installs as a closed card with a generated login and no Open button', async t => {
+test('Hermes Agent installs with a generated login and Open button', async t => {
   const f = await fixture(t);
   const before = (await f.request('modules')).data.apps.find(a => a.id === 'hermes-agent');
   assert.equal(before.installed, false);
   assert.equal(before.port, 9120);
-  assert.equal(before.openable, false);
+  assert.equal(before.openable, true);
   assert.equal((await f.request('modules/hermes-agent/install', 'POST')).status, 200);
   await f.waitFor('job', data => !data.running);
   await f.waitFor('modules', data => data.apps.find(a => a.id === 'hermes-agent')?.state === 'running');

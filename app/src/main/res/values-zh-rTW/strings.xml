@@ -540,6 +540,6 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
-    <string name="apps_hermes_agent_description">提供聊天與設定網頁介面的 AI 代理。它可在此手機上執行指令與工具，並將你的提示傳送至所設定的 AI 供應商。請保持私密：透過設為 Tailnet（切勿使用 Funnel）的 Tailscale HTTPS 或私人網域開啟，以連線詳細資訊中的密碼以 hermes 登入，再設定模型供應商。</string>
+    <string name="apps_hermes_agent_description">提供聊天與設定網頁介面的 AI 代理。它可在此手機上執行指令與工具，並將你的提示傳送至所設定的 AI 供應商。以連線詳細資訊中的密碼以 hermes 登入，再設定模型供應商。請在信任的網路或私人 HTTPS 後使用（Tailscale Tailnet，切勿使用 Funnel，或私人網域）。</string>
     <string name="apps_hermes_agent_resource_note">閒置約 250 MB；執行代理工具或瀏覽器工作時會增加。</string>
 </resources>
