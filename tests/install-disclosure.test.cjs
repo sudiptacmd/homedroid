@@ -15,7 +15,7 @@ function render(allowed) {
   const u = {version: '1.0.0', latest: {version: '1.1.0', apk: 'x.apk', size: 10, notes: ''}, available: true, state: 'idle',
     done: 0, total: 0, checkedAt: 0, checkError: null, error: null, allowed, silent: false};
   const ctx = vm.createContext({$: () => ({}), $$: () => [], api: async () => u, icon: n => `<i-${n}/>`, esc: s => String(s), bytes: n => `${n}B`,
-    setHTML: (_, h) => { out = h; }, clearTimeout() {}, setTimeout() {}, tab: 'settings', waitForNewVersion() {}, toast() {}, showUpdatePill() {}});
+    setHTML: (_, h) => { out = h; }, clearTimeout() {}, setTimeout() {}, tab: 'settings', waitForNewVersion() {}, toast() {}, showUpdatePill() {}, autoUpdateMarkup: () => '', t: s => s});
   return vm.runInContext(`let update = null, updateTimer = 0, updateVersion = null, waitingForUpdate = false;
     ${script.slice(start, end)}; renderUpdate().then(() => 0)`, ctx).then(() => out);
 }
