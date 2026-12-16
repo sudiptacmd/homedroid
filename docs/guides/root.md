@@ -32,5 +32,8 @@ started again, charging stays off until Homedroid starts or the phone reboots.
 - Features are re-applied when the server starts and whenever its services are reconciled.
 - On phones whose root manager runs `su` in a separate mount namespace, disks are mounted inside
   Homedroid's namespace with `nsenter`.
-- Chroot mode trades isolation for speed. A compromised module running in chroot mode is a
-  compromised phone. Leave it off unless you need the performance.
+- Chroot mode trades isolation for speed. While it is on, root runs programs from Homedroid's Alpine
+  files, and anything that runs as Homedroid (any module, including ones still on proot, a deployment,
+  or the SSH user) can change those files. So with chroot mode on, **any compromised module or
+  deployment can take over the whole phone**. Leave it off unless you trust everything you run and
+  need the performance.
