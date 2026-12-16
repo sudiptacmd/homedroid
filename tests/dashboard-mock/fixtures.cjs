@@ -499,6 +499,8 @@ function modules(p) {
     const o = {id: def.id, name: def.name, description: def.description, port: def.port, openable: def.openable !== false, size: def.size || '', kind: 'app',
       installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared};
     o.setupNotice = a.installed && !!def.setupNotice && !a.setupNoticeDismissed;
+    o.startAfterCatalog = def.after || [];
+    o.startAfterUser = a.startAfter || [];
     if (a.installed) o.update = a.update || {status: 'unknown', installedVersion: null, availableVersion: null, error: null, checkedAt: Math.floor(now() / 1000)};
     if (a.installed && a.enabled && def.authSetup && a.loginPending) {
       o.loginSetup = {pending: true, localOnly: true};

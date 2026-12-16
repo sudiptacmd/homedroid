@@ -314,6 +314,7 @@ class ServerService : Service() {
         val next = Supervisor(
             paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
             rootSignal = RootChroot.stopHook(this), onExit = RootChroot.exitHook(this),
+            startWaits = Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
         )
         if (stopping) return
         ownedSupervisor = next
@@ -421,7 +422,7 @@ class ServerService : Service() {
         val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
         val desired = Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot())
-        val plan = sv.reconcile(desired, forceRestart)
+        val plan = sv.reconcile(desired, forceRestart, Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()))
         Root.get(this).refresh()
         if (cfg.tailscaleEnabled && plan.toStart.any { it.name == "tailscaled" }) {
             Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }

@@ -79,6 +79,8 @@ class AppDef(
     val setupNotice: Boolean = false,
     /** Values read from files into `{name}` in [noticeText]: a generated login shown without being logged. */
     val noticeFields: List<NoticeField> = emptyList(),
+    /** Modules this one starts after: it waits for their [port] (see [StartOrderCore]). */
+    val after: List<String> = emptyList(),
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -181,6 +183,7 @@ class Apps(ctx: Context, private val paths: Paths) {
                     openable = o.optBoolean("openable", true),
                     authSetup = authSetupSpec(o.optJSONObject("authSetup")),
                     setupNotice = o.optBoolean("setupNotice", false),
+                    after = o.optJSONArray("after")?.strings().orEmpty(),
                     connection = o.optJSONObject("connection")?.let { connection ->
                         ModuleConnection(connection.getString("username"), connection.getString("passwordFile"))
                     },

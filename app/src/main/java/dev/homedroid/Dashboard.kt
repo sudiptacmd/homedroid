@@ -462,6 +462,8 @@ class Dashboard(private val ctx: Context) {
                 .put("storageLabel", a.storageLabel ?: JSONObject.NULL)
                 .put("storageDir", cfg.storageDir(a) ?: JSONObject.NULL)
                 .put("sharedWith", jsonArray(apps.sharing(a).map { it.name }))
+                .put("startAfterCatalog", jsonArray(a.after))
+                .put("startAfterUser", jsonArray(cfg.startAfter(a.id)))
                 .put("setupNotice", SetupNoticeCore.visible(a.setupNotice, installed, apps.dataDir(a)))
             var mcState: MinecraftCore.State? = null
             if (installed) {
@@ -905,12 +907,44 @@ class Dashboard(private val ctx: Context) {
                 ServerService.clearData(ctx, app, library)
             }
             "setup-login" -> return setupAppLogin(app, r)
+            "start-after" -> return setStartAfter(app, r)
             "enable", "disable" -> {
                 cfg.setDisabled(app.id, action == "disable")
                 ServerService.reconcile(ctx)
             }
             else -> return Response.error(400, "unknown action $action")
         }
+        return Response.ok()
+    }
+
+    /**
+     * Saves which modules [app] waits for before it starts (the user's list, on top of the catalog's). Nothing
+     * restarts: the choice is read the next time the module starts.
+     */
+    private fun setStartAfter(app: AppDef, r: Request): Response {
+        if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
+        val body = try {
+            r.json()
+        } catch (_: Exception) {
+            return Response.error(400, "Invalid request body")
+        }
+        val raw = body.optJSONArray("after") ?: return Response.error(400, "Choose the modules to start after")
+        val wanted = (0 until raw.length()).map { raw.optString(it) }
+        val known = apps.catalog.map { it.id }.toSet()
+        val checked = StartOrderCore.check(
+            app.id, wanted, known,
+            apps.catalog.associate { it.id to it.after },
+            known.associateWith { cfg.startAfter(it) }.filterValues { it.isNotEmpty() },
+        )
+        val name = { id: String -> apps.catalog.firstOrNull { it.id == id }?.name ?: id }
+        when (checked.problem) {
+            StartOrderCore.Problem.SELF -> return Response.error(400, "${app.name} can't start after itself")
+            StartOrderCore.Problem.UNKNOWN -> return Response.error(400, "No module ${checked.culprit}")
+            StartOrderCore.Problem.CYCLE -> return Response.error(400, "${name(checked.culprit.orEmpty())} already starts after ${app.name}, directly or through other modules")
+            null -> {}
+        }
+        cfg.setStartAfter(app.id, checked.list)
+        ServerService.reconcile(ctx)
         return Response.ok()
     }
 

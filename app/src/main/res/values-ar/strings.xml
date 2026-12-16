@@ -541,6 +541,7 @@
     <string name="apps_setup_login">إعداد تسجيل الدخول</string>
     <string name="apps_setup_notice">أكمل الإعداد الآن: أول شخص يفتح %1$s يصبح المسؤول عنه. افتحه وأنشئ حسابك قبل أن يفعل ذلك أي شخص آخر على شبكتك.</string>
     <string name="apps_setup_notice_dismiss">فهمت</string>
+    <string name="apps_starts_after">يبدأ بعد %1$s</string>
     <string name="apps_setup_login_title">إعداد تسجيل دخول %1$s</string>
     <string name="apps_setup_login_hint">يبقى المنفذ %2$d مغلقًا حتى تُنشئ حساب المسؤول لـ %1$s.</string>
     <string name="apps_setup_login_username">اسم المستخدم</string>

@@ -44,12 +44,18 @@ class Supervisor internal constructor(
     private val rootSignal: (spec: Spec, force: Boolean) -> Boolean = { _, _ -> false },
     /** Told how long a daemon ran and how it exited, when it stopped on its own (not for stops and restarts we asked for). */
     private val onExit: (spec: Spec, code: Int, ranMs: Long) -> Unit = { _, _, _ -> },
+    /** What each daemon waits for before its first start (see [StartOrderCore]); replaced by every [reconcile]. */
+    startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
+    private val portOpen: (Int) -> Boolean = ::loopbackOpen,
+    private val waitTimeoutMs: Long = StartOrderCore.TIMEOUT_MS,
+    private val waitPollMs: Long = StartOrderCore.POLL_MS,
 ) {
     constructor(
         paths: Paths,
         specs: List<Spec>,
         rootSignal: (Spec, Boolean) -> Boolean = { _, _ -> false },
         onExit: (Spec, Int, Long) -> Unit = { _, _, _ -> },
+        startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
     ) : this(
         logsDir = paths.logs,
         defaultWorkdir = paths.home,
@@ -57,11 +63,13 @@ class Supervisor internal constructor(
         specs = specs,
         rootSignal = rootSignal,
         onExit = onExit,
+        startWaits = startWaits,
     )
     enum class State { STARTING, RUNNING, BACKOFF, STOPPED }
 
     @Volatile var daemons: List<Daemon> = specs.map { Daemon(it) }; private set
     private var stopped = false
+    @Volatile private var waits: Map<String, List<StartOrderCore.Wait>> = startWaits
 
     fun start() = daemons.forEach { it.start() }
 
@@ -89,8 +97,11 @@ class Supervisor internal constructor(
     @Synchronized fun reconcile(
         desired: List<Spec>,
         forceRestart: Set<String> = emptySet(),
+        startWaits: Map<String, List<StartOrderCore.Wait>> = waits,
     ): SupervisorCore.ReconcilePlan {
         if (stopped) return SupervisorCore.ReconcilePlan(emptyList(), emptyList(), emptyList())
+        // Read when a daemon first starts, never part of its Spec: a change here restarts nothing.
+        waits = startWaits
         val plan = SupervisorCore.plan(daemons.map { it.spec }, desired, forceRestart)
         if (plan.isEmpty) return plan
         val stopSet = plan.toStop.toSet()
@@ -189,6 +200,7 @@ class Supervisor internal constructor(
 
         private fun loop() {
             var backoff = MIN_BACKOFF_MS
+            if (!stopping) waitForDependencies()
             while (!stopping) {
                 val t0 = clockMs()
                 val rc = try {
@@ -216,6 +228,23 @@ class Supervisor internal constructor(
                 backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
             }
             state = State.STOPPED
+        }
+
+        /** Before the first start only: waits for the modules this one starts after, then starts anyway. */
+        private fun waitForDependencies() {
+            val deps = waits[spec.name].orEmpty()
+            if (deps.isEmpty() || deps.all { portOpen(it.port) }) return
+            log.add("! waiting for ${deps.joinToString { "${it.id} (port ${it.port})" }}")
+            val out = StartOrderCore.await(
+                deps, waitTimeoutMs, waitPollMs, portOpen, clockMs,
+                sleep = { ms -> try { Thread.sleep(ms) } catch (_: InterruptedException) { } },
+                cancelled = { stopping },
+            )
+            if (out.cancelled) return
+            log.add(
+                if (out.timedOut.isEmpty()) "! ${deps.joinToString { it.id }} ready after ${out.waitedMs / 1000}s, starting"
+                else "! ${out.timedOut.joinToString { it.id }} not ready after ${out.waitedMs / 1000}s, starting anyway"
+            )
         }
 
         private fun runOnce(): Int {
@@ -266,6 +295,13 @@ class Supervisor internal constructor(
     companion object {
         // Android has no Process.pid(); its Process.toString() is "Process[pid=123, ...]".
         private val PID = Regex("""pid=(\d+)""")
+
+        /** True when something accepts a TCP connection on 127.0.0.1:[port]. */
+        fun loopbackOpen(port: Int): Boolean = try {
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", port), 300); true }
+        } catch (_: java.io.IOException) {
+            false
+        }
 
         private fun pidOf(p: Process) = PID.find(p.toString())?.groupValues?.get(1)?.toInt() ?: 0
 
