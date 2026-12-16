@@ -257,6 +257,8 @@
     <string name="settings_dns_body">Чинит установку приложений при ошибках DNS</string>
     <string name="settings_all_modules">Все модули</string>
     <string name="settings_all_modules_body">ИИ, камера и продвинутые сетевые настройки</string>
+    <string name="settings_backups">Резервные копии модулей</string>
+    <string name="settings_backups_body">Резервное копирование выбранных модулей по расписанию в папку или на USB-диск</string>
     <string name="settings_mcp">Сервер MCP</string>
     <string name="settings_mcp_body">Позвольте ИИ-ассистентам вроде Claude следить за телефоном и управлять им.</string>
     <string name="settings_mcp_on_snackbar">Сервер MCP включён. Скопируйте токен в ассистента.</string>

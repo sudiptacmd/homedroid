@@ -37,6 +37,9 @@ class ServerService : Service() {
         private const val ACTION_DEPLOY = "dev.homedroid.DEPLOY"
         private const val ACTION_UNDEPLOY = "dev.homedroid.UNDEPLOY"
         private const val ACTION_MINECRAFT_VERSION = "dev.homedroid.MINECRAFT_VERSION"
+        private const val ACTION_BACKUP = "dev.homedroid.BACKUP"
+        private const val EXTRA_SCHEDULED = "scheduled"
+        private const val BACKUP_CHECK_SECONDS = 30L
         private const val EXTRA_APP = "app"
         private const val EXTRA_APPS = "apps"
         private const val EXTRA_SERVICES = "services"
@@ -110,6 +113,14 @@ class ServerService : Service() {
             ctx.startForegroundService(
                 Intent(ctx, ServerService::class.java).setAction(ACTION_UPDATE_ALL)
                     .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids))
+            )
+        }
+
+        /** Backs up modules [ids] now, as one job queued behind any install or update running. */
+        fun backup(ctx: Context, ids: List<String>, scheduled: Boolean) {
+            ctx.startForegroundService(
+                Intent(ctx, ServerService::class.java).setAction(ACTION_BACKUP)
+                    .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids)).putExtra(EXTRA_SCHEDULED, scheduled)
             )
         }
 
@@ -234,6 +245,8 @@ class ServerService : Service() {
         scheduler.scheduleWithFixedDelay({ runCatching { DeployOps(this, Paths(this)).refreshBalancer() } }, 1, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Home-screen widgets, if any are placed. A failure must not cancel the schedule.
         scheduler.scheduleWithFixedDelay({ runCatching { StatusWidget.refresh(this) } }, 5, 60, TimeUnit.SECONDS)
+        // Scheduled module backups: only queues the job; it runs behind installs and updates. Stops with the server.
+        scheduler.scheduleWithFixedDelay(::checkBackups, 45, BACKUP_CHECK_SECONDS, TimeUnit.SECONDS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -267,6 +280,11 @@ class ServerService : Service() {
                 val id = intent.getStringExtra(EXTRA_DEPLOY)
                 val deploy = intent.action == ACTION_DEPLOY
                 installer.execute { runDeployJob(id, deploy) }
+            }
+            ACTION_BACKUP -> {
+                val ids = intent.getStringArrayListExtra(EXTRA_APPS).orEmpty()
+                val scheduled = intent.getBooleanExtra(EXTRA_SCHEDULED, false)
+                installer.execute { runBackupJob(ids, scheduled) }
             }
             ACTION_MINECRAFT_VERSION -> {
                 val version = intent.getStringExtra(EXTRA_VERSION) ?: return START_STICKY
@@ -577,6 +595,27 @@ class ServerService : Service() {
     ): T = PausedApps.during(appIds) {
         removeDaemonsSync(serviceNames)
         block()
+    }
+
+    /** Queues the scheduled backups that are due; each slot is marked handled first, so it runs once. */
+    private fun checkBackups() {
+        if (stopping) return
+        val due = runCatching { Backups(this).due() }.getOrDefault(emptyList())
+        if (due.isNotEmpty()) try { installer.execute { runBackupJob(due, true) } } catch (_: java.util.concurrent.RejectedExecutionException) {}
+    }
+
+    /** Backs up [ids]; each module's own services are stopped only while its archive is written, and always started again. */
+    private fun runBackupJob(ids: List<String>, scheduled: Boolean) {
+        val cfg = Config(this)
+        Backups(this).run(ids, scheduled) { app, block ->
+            // A module the user turned off isn't running: back it up as it is and leave it off.
+            if (cfg.isDisabled(app.id)) block()
+            else try {
+                withAppStopped(app, block)
+            } finally {
+                runCatching { reconcileSync() }.onFailure { Jobs.line("Couldn't restart ${app.name}: ${it.message ?: it.javaClass.simpleName}") }
+            }
+        }
     }
 
     private fun runMinecraftVersionJob(version: String) {

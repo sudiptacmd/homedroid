@@ -251,6 +251,8 @@
     <string name="settings_dns_body">修正常因 DNS 錯誤而失敗的應用程式安裝</string>
     <string name="settings_all_modules">所有模組</string>
     <string name="settings_all_modules_body">AI、相機與進階網路選項</string>
+    <string name="settings_backups">模組備份</string>
+    <string name="settings_backups_body">依排程將選定的模組備份到資料夾或 USB 磁碟</string>
     <string name="settings_mcp">MCP 伺服器</string>
     <string name="settings_mcp_body">讓 Claude 等 AI 助理查看並管理這支手機。</string>
     <string name="settings_mcp_on_snackbar">MCP 伺服器已啟動。請將權杖複製到助理中。</string>
