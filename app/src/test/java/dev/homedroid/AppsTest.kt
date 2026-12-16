@@ -13,7 +13,7 @@ class AppsTest {
         val byId = catalog.associateBy { it.id }
         val hermes = byId.getValue("hermes-agent")
         assertEquals("oci", hermes.update.kind)
-        assertTrue(hermes.openable)
+        assertFalse(hermes.openable)
         assertEquals(listOf("hermes-agent-gateway"), hermes.serviceNames)
         assertEquals("@data/state/.homedroid-password", hermes.connection?.passwordPath)
         assertEquals("apk", byId.getValue("jellyfin").update.kind)

@@ -468,6 +468,23 @@ test('fireshare keeps its connection credentials out of polled status and serves
   assert.deepEqual(connection.data, {port: 8010, username: 'admin', password: 'mock-default-password'});
 });
 
+test('Hermes offers connection details without a direct LAN Open action', async t => {
+  const f = await fixture(t);
+  const route = 'modules/hermes-agent/connection';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  assert.equal((await f.request(route)).status, 404);
+  assert.equal((await f.request('modules/hermes-agent/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+
+  const module = (await f.request('modules')).data.apps.find(a => a.id === 'hermes-agent');
+  assert.equal(module.openable, false);
+  assert.equal(module.hasConnection, true);
+  assert.equal(module.password, undefined);
+  const connection = await f.request(route);
+  assert.equal(connection.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(connection.data, {port: 9120, username: 'hermes', password: 'mock-default-password'});
+});
+
 test('romm runs as one card over five supervised processes', async t => {
   const f = await fixture(t);
   const before = (await f.request('modules')).data.apps.find(a => a.id === 'romm');
@@ -527,26 +544,6 @@ test('opencode installs as a closed card with a generated login and no Open butt
   const mod = (await f.request('modules')).data.apps.find(a => a.id === 'opencode');
   assert.equal(mod.hasConnection, true);
   assert.match(mod.description, /runs commands/);
-});
-
-test('Hermes Agent installs with a generated login and Open button', async t => {
-  const f = await fixture(t);
-  const before = (await f.request('modules')).data.apps.find(a => a.id === 'hermes-agent');
-  assert.equal(before.installed, false);
-  assert.equal(before.port, 9120);
-  assert.equal(before.openable, true);
-  assert.equal((await f.request('modules/hermes-agent/install', 'POST')).status, 200);
-  await f.waitFor('job', data => !data.running);
-  await f.waitFor('modules', data => data.apps.find(a => a.id === 'hermes-agent')?.state === 'running');
-  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'hermes-agent');
-  assert.deepEqual(mod.services, ['hermes-agent-gateway']);
-  assert.equal(mod.hasConnection, true);
-  assert.match(mod.description, /run commands/);
-  const conn = await f.request('modules/hermes-agent/connection');
-  assert.equal(conn.status, 200);
-  assert.equal(conn.data.username, 'hermes');
-  assert.equal(conn.data.port, 9120);
-  assert.ok(conn.data.password);
 });
 test('mock serves a redacted plain-text diagnostics report as a download, for this phone and others', async t => {
   const {base, request} = await fixture(t);

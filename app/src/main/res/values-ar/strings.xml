@@ -556,6 +556,6 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
-    <string name="apps_hermes_agent_description">وكيل ذكاء اصطناعي بواجهة ويب للمحادثات والإعدادات. يمكنه تشغيل الأوامر والأدوات على هذا الهاتف ويرسل رسائلك إلى مزوّد الذكاء الاصطناعي الذي تضبطه. سجّل الدخول باسم hermes وكلمة المرور في بيانات الاتصال ثم اضبط مزوّد النماذج. استخدمه على شبكة موثوقة أو خلف HTTPS خاص (Tailscale Tailnet وليس Funnel أبدًا، أو نطاق خاص).</string>
-    <string name="apps_hermes_agent_resource_note">نحو 250 MB في وضع الخمول؛ يرتفع أثناء تشغيل أدوات الوكيل أو مهام المتصفح.</string>
+    <string name="apps_hermes_agent_description">وكيل ذكاء اصطناعي بواجهة ويب. يمكن لـ Hermes تنفيذ أوامر والوصول إلى ملفات الهاتف وإرسال طلباتك وبيانات الأدوات إلى مزوّد النماذج الذي تضبطه. سجّل الدخول باسم hermes وكلمة المرور في بيانات الاتصال. استخدم HTTPS خاصًا عبر Tailnet في Tailscale أو نطاقًا خاصًا.</string>
+    <string name="apps_hermes_agent_resource_note">تم قياس PSS في وضع الخمول على محاكي Android 14 بمعمارية x86_64؛ لم يُقَس استهلاك الذاكرة أثناء العمل.</string>
 </resources>

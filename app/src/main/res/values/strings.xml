@@ -543,6 +543,6 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
-    <string name="apps_hermes_agent_description">AI agent with a web interface for chats and settings. It can run commands and tools on this phone and sends your prompts to the AI provider you configure. Sign in as hermes with the password under Connection details, then configure a model provider. Use on a trusted network or behind private HTTPS (Tailscale Tailnet, never Funnel, or a private domain).</string>
-    <string name="apps_hermes_agent_resource_note">About 250 MB idle; rises while running agent tools or browser tasks.</string>
+    <string name="apps_hermes_agent_description">AI agent with a web interface. Hermes can run commands and access files on this phone, and sends prompts and tool data to the model provider you configure. Sign in as hermes with the password in Connection details. Use private HTTPS over Tailscale Tailnet or a private domain.</string>
+    <string name="apps_hermes_agent_resource_note">Idle PSS measured on an Android 14 x86_64 emulator; active-workload memory has not been measured.</string>
 </resources>

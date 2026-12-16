@@ -1207,9 +1207,9 @@
   {
     "id": "hermes-agent",
     "name": "Hermes Agent",
-    "description": "AI agent with a web interface for chats and settings. It can run commands and tools on this phone and sends your prompts to the AI provider you configure. Sign in as hermes with the password under Connection details, then configure a model provider. Use on a trusted network or behind private HTTPS (Tailscale Tailnet, never Funnel, or a private domain).",
+    "description": "AI agent with a web interface. Hermes can run commands and access files on this phone, and sends prompts and tool data to the model provider you configure. Sign in as hermes with the password in Connection details. Use private HTTPS over Tailscale Tailnet or a private domain.",
     "port": 9120,
-    "size": "≈ 1.2 GB",
+    "size": "≈ 4.2 GB",
     "arches": [
       "arm64",
       "amd64"
@@ -1228,15 +1228,15 @@
         "env": {
           "HOME": "/opt/data",
           "HERMES_HOME": "/opt/data",
-          "HERMES_ALLOW_ROOT_GATEWAY": "1",
           "HERMES_DOCKER_EXEC_AS_ROOT": "1",
+          "HERMES_ALLOW_ROOT_GATEWAY": "1",
           "HERMES_DASHBOARD_BASIC_AUTH_USERNAME": "hermes",
           "XDG_RUNTIME_DIR": "/opt/data/run"
         },
         "run": [
           "/bin/sh",
           "-ec",
-          "# Homedroid supervises the foreground gateway directly under proot.\n# Bind 0.0.0.0 so Hermes engages its mandatory login gate (auth_required=true) and accepts\n# LAN, Tailscale, and private-domain Host headers.\numask 077\ncd /opt/hermes\nmkdir -p \"$HERMES_HOME\" \"$XDG_RUNTIME_DIR\"\npassword=\"$HERMES_HOME/.homedroid-password\"\nsecret=\"$HERMES_HOME/.homedroid-signing-secret\"\nfor file in \"$password\" \"$secret\"; do\n  if [ ! -s \"$file\" ]; then\n    value=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \\n')\n    [ \"${#value}\" -eq 64 ] || exit 1\n    printf '%s\\n' \"$value\" > \"$file.new\"\n    mv -f \"$file.new\" \"$file\"\n  fi\ndone\nconfig=\"$HERMES_HOME/config.yaml\"\nif [ ! -e \"$config\" ]; then\n  cat > \"$config.new\" <<'YAML'\nwebapp:\n  enabled: true\n  host: 0.0.0.0\n  port: 9120\nYAML\n  mv -f \"$config.new\" \"$config\"\nfi\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=$(cat \"$password\")\nHERMES_DASHBOARD_BASIC_AUTH_SECRET=$(cat \"$secret\")\nexport HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET\nexec /opt/hermes/.venv/bin/hermes gateway run"
+          "# Homedroid supervises the foreground gateway directly under proot.\n# The image sees a fake root UID; Android runs it as Homedroid’s app UID.\numask 077\ncd /opt/hermes\nmkdir -p \"$HERMES_HOME\" \"$XDG_RUNTIME_DIR\"\npassword=\"$HERMES_HOME/.homedroid-password\"\nsecret=\"$HERMES_HOME/.homedroid-signing-secret\"\nfor file in \"$password\" \"$secret\"; do\n  if [ ! -s \"$file\" ]; then\n    value=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \\n')\n    [ \"${#value}\" -eq 64 ] || exit 1\n    printf '%s\\n' \"$value\" > \"$file.new\"\n    mv -f \"$file.new\" \"$file\"\n  fi\ndone\n# Keep the listener on loopback even when reusing a config from the draft.\n# A non-loopback public URL enables Hermes password auth on a loopback bind.\n# The reserved placeholder allows local login until the operator sets a private HTTPS URL.\n/opt/hermes/.venv/bin/python - <<'PYCONFIG'\nimport os\nfrom pathlib import Path\nfrom urllib.parse import urlsplit\n\nfrom hermes_yaml import roundtrip_yaml\n\npath = Path(os.environ[\"HERMES_HOME\"]) / \"config.yaml\"\nyaml = roundtrip_yaml()\nconfig = yaml.load(path.read_text()) if path.exists() else {}\nif config is None:\n    config = {}\nwebapp = config.setdefault(\"webapp\", {})\npublic_url = webapp.get(\"public_url\") or \"https://hermes.invalid\"\nurl = urlsplit(public_url)\nif url.scheme != \"https\" or not url.hostname or url.username is not None or url.hostname in {\"localhost\", \"127.0.0.1\", \"::1\"}:\n    raise SystemExit(\"Set webapp.public_url to a private HTTPS URL.\")\nwebapp.update(enabled=True, host=\"127.0.0.1\", port=9120, public_url=public_url)\nconfig.setdefault(\"updates\", {})[\"check\"] = False\nconfig.setdefault(\"plugins\", {}).update(auto_update_check_hours=0, auto_apply=False)\nconfig.setdefault(\"telemetry\", {}).setdefault(\"shared_metrics\", {}).update(enabled=False, send=False)\ntemp = path.with_suffix(\".yaml.new\")\nwith temp.open(\"w\") as stream:\n    yaml.dump(config, stream)\ntemp.replace(path)\nPYCONFIG\nHERMES_DASHBOARD_BASIC_AUTH_PASSWORD=$(cat \"$password\")\nHERMES_DASHBOARD_BASIC_AUTH_SECRET=$(cat \"$secret\")\nexport HERMES_DASHBOARD_BASIC_AUTH_PASSWORD HERMES_DASHBOARD_BASIC_AUTH_SECRET\nexec /opt/hermes/.venv/bin/hermes gateway run"
         ],
         "binds": [
           [
@@ -1252,6 +1252,7 @@
     },
     "update": {
       "kind": "oci"
-    }
+    },
+    "openable": false
   }
 ]

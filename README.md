@@ -283,7 +283,7 @@ each module card, and the phone app on each app.
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
-| Hermes Agent | 250–600 MB | medium | About 250 MB idle; rises while running agent tools or browser tasks. |
+| Hermes Agent | ≈250 MB idle | medium | Idle PSS measured on an Android 14 x86_64 emulator; active-workload memory has not been measured. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -561,17 +561,18 @@ the catalog pins.
 
 ## Hermes Agent
 
-Install **Hermes Agent** on a 64-bit phone for the [Hermes Agent](https://github.com/NousResearch/hermes-agent)
-web interface. **It can run commands and tools on the phone and sends your prompts to the AI
-provider you configure**, so treat access to it like a shell on the phone.
+Install Hermes Agent on a 64-bit phone. Its web app listens only on `127.0.0.1:9120`.
+Use **Tailnet** in Tailscale's **App HTTPS addresses**, or set up a private HTTPS domain. Avoid
+Funnel. In Homedroid's terminal (the Android shell), open
+`../appdata/hermes-agent/state/config.yaml` from the default home directory and set
+`webapp.public_url` to the exact HTTPS address you will open (including the port if required).
+Toggle Hermes off and back on to apply it, then sign in as `hermes` using the password under
+**Connection details** and choose a model provider in Hermes Settings.
 
-Hermes listens on all interfaces (`0.0.0.0:9120`) so its mandatory password login gate is engaged
-on every request (`hermes` and the generated password under **Connection details**). Use it on a
-trusted network or behind private HTTPS (the Tailscale card's **App HTTPS addresses** set to
-**Tailnet**, never **Public** / Funnel, or a private domain), then choose a model provider in
-Hermes Settings. Conversations, model settings and credentials live in the module's private data
-directory. Homedroid pulls the pinned upstream image and supervises the gateway. The download is
-about 1.2 GB and unpacks to about 4.1 GB on disk.
+Hermes can run commands and access files available to Homedroid on the phone. It sends prompts
+and tool data to your configured provider. Conversations, model settings and credentials live
+in the module's private data directory. Homedroid pulls the pinned upstream image and supervises
+the gateway. The x86_64 image downloads about 1.2 GB and unpacked to about 4.2 GiB on the emulator.
 
 ## Jellyfin, Immich and home automation
 

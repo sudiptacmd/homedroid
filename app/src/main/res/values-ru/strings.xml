@@ -549,6 +549,6 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
-    <string name="apps_hermes_agent_description">ИИ-агент с веб-интерфейсом для чатов и настроек. Он может выполнять команды и инструменты на этом телефоне и отправляет запросы выбранному вами поставщику ИИ. Войдите как hermes с паролем из «Деталей подключения» и настройте поставщика моделей. Используйте в доверенной сети или за частным HTTPS (Tailscale Tailnet, никогда не Funnel, или частный домен).</string>
-    <string name="apps_hermes_agent_resource_note">Около 250 MB в простое; растёт при выполнении инструментов агента или задач браузера.</string>
+    <string name="apps_hermes_agent_description">ИИ-агент с веб-интерфейсом. Hermes может выполнять команды, работать с файлами телефона и отправлять запросы и данные инструментов выбранному поставщику моделей. Войдите как hermes с паролем из «Деталей подключения». Используйте частный HTTPS через Tailnet в Tailscale или частный домен.</string>
+    <string name="apps_hermes_agent_resource_note">PSS в простое измерен на эмуляторе Android 14 x86_64; память при активной работе не измерялась.</string>
 </resources>
