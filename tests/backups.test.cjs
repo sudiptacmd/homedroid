@@ -33,7 +33,7 @@ test('markers are present and the page is wired into the dashboard', () => {
   assert.match(html, /<a title="Backups" href="#backups" data-tab="backups">/);
   assert.match(html, /<section data-view="backups" class="hidden">/);
   for (const id of ['bkHead', 'bkJob', 'bkForm', 'bkResults', 'bkHow']) assert.ok(html.includes(`id="${id}"`), id);
-  for (const act of ['bkSave', 'bkRevert', 'bkRun']) { assert.ok(html.includes(`data-act="${act}"`), act); assert.match(pageCode, new RegExp(`\\b${act}\\b`), act); }
+  for (const act of ['bkSave', 'bkRevert', 'bkRun', 'bkFiles', 'bkRestore']) { assert.ok(html.includes(`data-act="${act}"`), act); assert.match(pageCode, new RegExp(`\\b${act}\\b`), act); }
   assert.ok(html.includes("registerPage('backups', renderBackups, 4000);"));
   assert.ok(html.includes('<symbol id="i-archive"'));
   assert.ok(html.includes("'#jobBox, #depJob, #bkJob'"), 'the job log can be folded here');
@@ -76,7 +76,7 @@ test('every phrase the page can show has a row in all four languages', () => {
   for (const m of pageCode.matchAll(/\? '([A-Z][^']{2,200})' : '([A-Z][^']{2,200})'/g)) { add(m[1]); add(m[2]); }
   for (const m of pageCode.matchAll(/ '(<(?:div|span)[^']*>)([A-Z][^<]+)</g)) add(m[2]);
   for (const m of pageCode.matchAll(/^\s+'([A-Z][^']{20,300})'[,\]]/gm)) add(m[1]);
-  for (const k of ['Backups', 'Next backup', 'Back up now', 'Schedule', 'Backups kept for each module', 'Restoring from a backup file is not built in yet. Keep the files safe, or copy them to another drive or a computer.']) add(k);
+  for (const k of ['Backups', 'Next backup', 'Back up now', 'Schedule', 'Backups kept for each module', 'Show backups', 'Restore', 'Restore started', 'Type the module’s name to confirm']) add(k);
   assert.ok(found.size > 35, `found ${found.size} phrases`);
   for (const junk of ['bad', 'info', 'warn', '']) found.delete(junk);
   const missing = [...found].filter(s => !EN.DASH.has(s));
@@ -115,11 +115,14 @@ test('weekday names and times follow the page language, with Western digits in A
 });
 
 /** The page section in node:vm with a small stand-in DOM, talking to [calls] instead of the phone. */
-function page(language, {fail, settings, results, running = false, job} = {}) {
-  const calls = [], toasts = [], nodes = new Proxy({}, {get: (t, k) => t[k] ||= {innerHTML: '', _html: null}});
+const FILES = [{name: 'jellyfin-20261216T033000Z.hdmove', time: Date.UTC(2026, 11, 16, 3, 30), bytes: 25165824, preRestore: false},
+  {name: 'jellyfin-20261215T033000Z.pre-restore.hdmove', time: Date.UTC(2026, 11, 15, 3, 30), bytes: 1048576, preRestore: true}];
+function page(language, {fail, settings, results, running = false, job, files} = {}) {
+  const calls = [], toasts = [], asks = [], nodes = new Proxy({}, {get: (t, k) => t[k] ||= {innerHTML: '', _html: null}});
   const state = {
     settings: {enabled: true, modules: ['jellyfin', 'filex'], destination: '/storage/7A1B-22F0/Backups', keep: 7, library: false,
       schedule: {kind: 'weekly', days: [1, 5], time: '03:30'}, ...settings},
+    names: {jellyfin: 'Jellyfin', filex: 'filex', ntfy: 'ntfy', sonarr: 'Sonarr'}, restores: {filex: {module: 'filex', time: Date.now() - 60_000, ok: false, error: 'archive cut off', file: 'x', bytes: 0, scheduled: false}},
     modules: [{id: 'jellyfin', name: 'Jellyfin', library: true}, {id: 'filex', name: 'filex', library: false}, {id: 'ntfy', name: 'ntfy', library: false}],
     volumes: [{label: 'Phone storage', path: '/storage/emulated/0', removable: false, free: 98e9, needsAccess: false},
       {label: 'USB drive', path: '/storage/7A1B-22F0', removable: true, free: 12e9, needsAccess: true}],
@@ -134,16 +137,19 @@ function page(language, {fail, settings, results, running = false, job} = {}) {
     notice: (kind, text) => `<div class="notice ${kind}">${text}</div>`, mailBullets: items => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`,
     bytes: n => `${(n / 1048576).toFixed(0)} MB`, renderJob: (j, el) => { el.job = j; }, toast: (m, bad = false) => toasts.push([m, bad]), refresh: () => calls.push(['refresh']),
     registerPage: (id, fn, ms) => { box.registered = [id, ms]; }, ACT: {}, INP: {}, CHG: {},
+    ask: async o => { asks.push(o); return box.answer; },
     api: async (path, o = {}) => {
       calls.push([path, o.method || 'GET', o.body]);
       if (path === 'job') return job ?? {running: false, title: null, log: []};
+      if (path.startsWith('backups/files')) return {files: files ?? FILES};
       if (fail && o.method === 'POST') throw Object.assign(new Error('English from the phone'), fail);
       if (path === 'backups' && o.method === 'POST') { state.settings = {...state.settings, ...o.body}; }
       return structuredClone(state);
     },
   });
   vm.runInContext(`${copySection}\n${helpers}\n${pageCode}\nthis.P = {bk, renderBackups, drawBackups, bkSave, bkValues, bkFormHtml};`, box);
-  return {box, nodes, calls, toasts, P: box.P, ACT: box.ACT, state};
+  box.answer = null;
+  return {box, nodes, calls, toasts, asks, P: box.P, ACT: box.ACT, state};
 }
 
 test('the page is drawn in each language: status, form, results and where backups are', async () => {
@@ -227,6 +233,42 @@ test('saving sends the form as the phone expects it, and Back up now saves first
   assert.deepEqual(p.toasts.at(-1), ['Backup started', false]);
   await p.ACT.bkRun({dataset: {}});
   assert.deepEqual(plain(p.calls.findLast(c => c[0] === 'backups/run')[2]), {});
+});
+
+test('a module lists its backup files with Restore, and shows the last restore', async () => {
+  const p = page('en'); await p.P.renderBackups();
+  assert.doesNotMatch(p.nodes['#bkResults'].innerHTML, /data-act="bkRestore"/, 'closed until asked');
+  assert.match(p.nodes['#bkResults'].innerHTML, /Restore failed.*archive cut off/s);
+  p.ACT.bkFiles({dataset: {id: 'jellyfin'}});
+  await p.P.renderBackups();
+  const r = p.nodes['#bkResults'].innerHTML;
+  assert.ok(p.calls.some(c => c[0] === 'backups/files?module=jellyfin'));
+  assert.equal((r.match(/data-act="bkRestore"/g) || []).length, 2);
+  assert.match(r, /data-file="jellyfin-20261216T033000Z\.hdmove"/); assert.match(r, /Before a restore/); assert.match(r, /Hide backups/);
+  assert.match(r, /class="hint mono ellipsis" dir="ltr" translate="no">jellyfin-20261216T033000Z\.hdmove/);
+  const busy = page('en', {running: true}); busy.ACT.bkFiles({dataset: {id: 'jellyfin'}}); await busy.P.renderBackups();
+  assert.equal((busy.nodes['#bkResults'].innerHTML.match(/data-act="bkRestore"[^>]*disabled/g) || []).length, 2);
+  const empty = page('en', {files: []}); empty.ACT.bkFiles({dataset: {id: 'jellyfin'}}); await empty.P.renderBackups();
+  assert.match(empty.nodes['#bkResults'].innerHTML, /No backup files found/);
+  p.ACT.bkFiles({dataset: {id: 'jellyfin'}}); await p.P.renderBackups();
+  assert.doesNotMatch(p.nodes['#bkResults'].innerHTML, /data-act="bkRestore"/, 'hidden again');
+});
+
+test('Restore asks for the typed module name first, then starts the job', async () => {
+  const p = page('en'); await p.P.renderBackups();
+  const b = {dataset: {id: 'jellyfin', file: 'jellyfin-20261216T033000Z.hdmove'}};
+  await p.ACT.bkRestore(b);
+  assert.equal(p.asks.length, 1); assert.equal(p.asks[0].danger, true); assert.equal(p.asks[0].title, 'Restore Jellyfin?'); assert.equal(p.asks[0].input.placeholder, 'Jellyfin');
+  assert.ok(!p.calls.some(c => c[0] === 'backups/restore'), 'cancelled: nothing sent');
+  p.box.answer = {value: 'jellyfin'};
+  await p.ACT.bkRestore(b);
+  assert.deepEqual(plain(p.calls.findLast(c => c[0] === 'backups/restore')), ['backups/restore', 'POST', {module: 'jellyfin', file: 'jellyfin-20261216T033000Z.hdmove', confirm: 'jellyfin'}]);
+  assert.deepEqual(p.toasts.at(-1), ['Restore started', false]);
+  // A module that is not installed is asked for by its catalogue name.
+  await p.ACT.bkRestore({dataset: {id: 'sonarr', file: 'sonarr-20260101T000000Z.hdmove'}});
+  assert.equal(p.asks.at(-1).input.placeholder, 'Sonarr');
+  const ru = page('ru-RU'); ru.box.answer = null; await ru.P.renderBackups();
+  await ru.ACT.bkRestore(b); assert.equal(ru.asks[0].title, 'Восстановить «Jellyfin»?');
 });
 
 test('a failure from the phone is shown as a toast', async () => {
@@ -314,4 +356,42 @@ test('mock: the page is served on its own path, is per phone, and is closed to t
   }
   const pw = await fetch(m.base + '/api/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({password: 'demo'})});
   assert.equal(pw.status, 200);
+});
+
+test('mock: restore needs the typed name, a listed file and an idle phone, then keeps a pre-restore archive', async t => {
+  const m = await mock(t);
+  await m.request('backups', 'POST', SAVE);
+  assert.equal((await m.request('backups/files?module=jellyfin')).data.files.length, 0);
+  assert.equal((await m.request('backups/files?module=../x')).status, 400);
+  await m.request('backups/run', 'POST', {modules: ['jellyfin']}); await m.idle();
+  const files = (await m.request('backups/files?module=jellyfin')).data.files;
+  assert.equal(files.length, 1); assert.match(files[0].name, /^jellyfin-\d{8}T\d{6}Z\.hdmove$/); assert.equal(files[0].preRestore, false);
+  const ask = (patch = {}) => m.request('backups/restore', 'POST', {module: 'jellyfin', file: files[0].name, confirm: 'Jellyfin', ...patch});
+  assert.equal((await ask({confirm: ''})).status, 400); assert.equal((await ask({confirm: 'Jelly'})).status, 400);
+  assert.equal((await ask({module: 'nope'})).status, 404);
+  for (const file of ['', '../x.hdmove', 'jellyfin-20200101T000000Z.hdmove']) assert.equal((await ask({file})).status, 404, file);
+  const started = await ask({confirm: ' jellyfin '}); assert.equal(started.status, 200);
+  assert.equal((await ask()).status, 409, 'a job is running');
+  assert.match((await m.request('job')).data.title, /Restoring Jellyfin/);
+  await m.idle();
+  const after = (await m.request('backups')).data;
+  assert.equal(after.restores.jellyfin.ok, true); assert.equal(after.restores.jellyfin.file, files[0].name); assert.equal(after.results.jellyfin.ok, true, 'the backup result is untouched');
+  const list = (await m.request('backups/files?module=jellyfin')).data.files;
+  assert.ok(list.some(f => f.preRestore && /\.pre-restore\.hdmove$/.test(f.name)));
+  // Retention counts real backups only: the pre-restore archive stays however many are kept.
+  for (let i = 0; i < 3; i++) { await new Promise(r => setTimeout(r, 1100)); await m.request('backups/run', 'POST', {modules: ['jellyfin']}); await m.idle(); }
+  const kept = (await m.request('backups/files?module=jellyfin')).data.files;
+  assert.equal(kept.filter(f => !f.preRestore).length, 2); assert.equal(kept.filter(f => f.preRestore).length, 1);
+  assert.equal((await m.request('backups/restore', 'POST', {module: 'jellyfin', file: kept.find(f => f.preRestore).name, confirm: 'Jellyfin'})).status, 200, 'the undo archive can be restored');
+  await m.idle();
+});
+
+test('mock: a module that is not installed has no backup to restore', async t => {
+  const m = await mock(t);
+  await m.request('backups', 'POST', SAVE);
+  const mods = (await m.request('modules')).data.apps;
+  const spare = mods.find(a => !a.installed);
+  assert.ok(spare);
+  // No file is listed for it, so the restore is refused.
+  assert.equal((await m.request('backups/restore', 'POST', {module: spare.id, file: 'x', confirm: spare.name})).status, 404);
 });

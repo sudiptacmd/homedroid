@@ -38,6 +38,8 @@ class ServerService : Service() {
         private const val ACTION_UNDEPLOY = "dev.homedroid.UNDEPLOY"
         private const val ACTION_MINECRAFT_VERSION = "dev.homedroid.MINECRAFT_VERSION"
         private const val ACTION_BACKUP = "dev.homedroid.BACKUP"
+        private const val ACTION_RESTORE_BACKUP = "dev.homedroid.RESTORE_BACKUP"
+        private const val EXTRA_FILE = "file"
         private const val EXTRA_SCHEDULED = "scheduled"
         private const val BACKUP_CHECK_SECONDS = 30L
         private const val EXTRA_APP = "app"
@@ -121,6 +123,13 @@ class ServerService : Service() {
             ctx.startForegroundService(
                 Intent(ctx, ServerService::class.java).setAction(ACTION_BACKUP)
                     .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids)).putExtra(EXTRA_SCHEDULED, scheduled)
+            )
+        }
+
+        /** Restores module [id] from its backup file [file] (a name in its backup folder), as a job. */
+        fun restoreBackup(ctx: Context, id: String, file: String) {
+            ctx.startForegroundService(
+                Intent(ctx, ServerService::class.java).setAction(ACTION_RESTORE_BACKUP).putExtra(EXTRA_APP, id).putExtra(EXTRA_FILE, file)
             )
         }
 
@@ -285,6 +294,11 @@ class ServerService : Service() {
                 val ids = intent.getStringArrayListExtra(EXTRA_APPS).orEmpty()
                 val scheduled = intent.getBooleanExtra(EXTRA_SCHEDULED, false)
                 installer.execute { runBackupJob(ids, scheduled) }
+            }
+            ACTION_RESTORE_BACKUP -> {
+                val id = intent.getStringExtra(EXTRA_APP) ?: return START_STICKY
+                val file = intent.getStringExtra(EXTRA_FILE) ?: return START_STICKY
+                installer.execute { runRestoreJob(id, file) }
             }
             ACTION_MINECRAFT_VERSION -> {
                 val version = intent.getStringExtra(EXTRA_VERSION) ?: return START_STICKY
@@ -606,9 +620,13 @@ class ServerService : Service() {
 
     /** Backs up [ids]; each module's own services are stopped only while its archive is written, and always started again. */
     private fun runBackupJob(ids: List<String>, scheduled: Boolean) {
+        Backups(this).run(ids, scheduled, pauseOnly())
+    }
+
+    /** Runs a block with only that module's services stopped, and starts them again however it ends; a module turned off stays off. */
+    private fun pauseOnly(): (AppDef, () -> Unit) -> Unit {
         val cfg = Config(this)
-        Backups(this).run(ids, scheduled) { app, block ->
-            // A module the user turned off isn't running: back it up as it is and leave it off.
+        return { app, block ->
             if (cfg.isDisabled(app.id)) block()
             else try {
                 withAppStopped(app, block)
@@ -616,6 +634,19 @@ class ServerService : Service() {
                 runCatching { reconcileSync() }.onFailure { Jobs.line("Couldn't restart ${app.name}: ${it.message ?: it.javaClass.simpleName}") }
             }
         }
+    }
+
+    private fun runRestoreJob(id: String, file: String) {
+        val cfg = Config(this)
+        Backups(this).restore(id, file, pauseOnly(),
+            install = { app ->
+                val paths = Paths(this)
+                installApp(app, Apps(this, paths), Alpine(this, paths), paths)?.let { throw java.io.IOException(it) }
+                // Off while the data is put in place, so it never starts on a fresh install's defaults.
+                cfg.setDisabled(app.id, true)
+                reconcileSync()
+            },
+            enable = { app -> cfg.setDisabled(app.id, false); reconcileSync() })
     }
 
     private fun runMinecraftVersionJob(version: String) {

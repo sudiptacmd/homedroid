@@ -12,7 +12,7 @@ const MODULE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/, TIME = /^([01]?\d|2[0-3]):([0-5]\
 
 function initial() {
   return {settings: {enabled: false, modules: [], destination: '', keep: 7, library: false, schedule: {kind: 'daily', days: [1, 2, 3, 4, 5, 6, 7], time: '03:00'}},
-    lastSlot: 0, results: {}, files: {}, running: false};
+    lastSlot: 0, results: {}, restores: {}, files: {}, running: false};
 }
 const stamp = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 
@@ -53,8 +53,8 @@ function validate(b, known, fail) {
 
 function json(p, st) {
   const s = st.settings, destErr = destinationError(s.destination);
-  return {settings: s, modules: p.apps.filter(a => a.installed).map(a => ({id: a.def.id, name: a.def.name, library: !!a.def.storage})),
-    volumes: VOLUMES, results: st.results, nextRun: s.enabled && s.modules.length ? nextSlot(s.schedule) : null, destinationError: destErr,
+  return {settings: s, names: Object.fromEntries(p.apps.map(a => [a.def.id, a.def.name])), modules: p.apps.filter(a => a.installed).map(a => ({id: a.def.id, name: a.def.name, library: !!a.def.storage})),
+    volumes: VOLUMES, results: st.results, restores: st.restores, nextRun: s.enabled && s.modules.length ? nextSlot(s.schedule) : null, destinationError: destErr,
     running: st.running || !!p.job.running, folder: FOLDER, ext: EXT, minKeep: 1, maxKeep: 50};
 }
 function destinationError(dest) {
@@ -65,12 +65,35 @@ function destinationError(dest) {
 }
 
 /** Handles /api/backups[/run]; [job] starts a job like the other mock actions and returns the ok body. */
-function handle(p, method, s, b, {fail, job}) {
+function handle(p, method, s, b, {fail, job, query = new URLSearchParams()}) {
   const st = p.backups ||= initial(), known = new Set(p.apps.map(a => a.def.id));
   if (method === 'GET' && s.length === 1) return json(p, st);
   if (method === 'POST' && s.length === 1) {
     st.settings = validate(b, known, fail); st.lastSlot = Date.now();
     return json(p, st);
+  }
+  if (method === 'GET' && s[1] === 'files' && s.length === 2) {
+    const id = query.get('module') || '';
+    if (!MODULE_ID.test(id)) fail(400, 'Pick a module');
+    const err = st.settings.destination && destinationError(st.settings.destination);
+    if (err) fail(409, err);
+    return {files: [...(st.files[id] || [])].sort((a, b) => b.name.localeCompare(a.name))};
+  }
+  if (method === 'POST' && s[1] === 'restore' && s.length === 2) {
+    const a = p.apps.find(x => x.def.id === b.module) || fail(404, `There is no module called ${b.module}`);
+    if (String(b.confirm || '').trim().toLowerCase() !== a.def.name.trim().toLowerCase()) fail(400, "Type the module's name to confirm");
+    if (!st.settings.destination) fail(400, 'Pick where the backups are kept first');
+    if (p.job.running) fail(409, 'Another job is running; wait for it to finish');
+    const err = destinationError(st.settings.destination);
+    if (err) fail(409, err);
+    const list = st.files[a.def.id] ||= [], entry = list.find(f => f.name === b.file);
+    if (!entry) fail(404, "That backup isn't in the backup folder");
+    const wasInstalled = a.installed, now = Date.now();
+    return job(p, `Restoring ${a.def.name}`, () => {
+      if (wasInstalled) list.push({name: `${a.def.id}-${stamp(new Date(now))}.pre-restore.${EXT}`, time: now, bytes: 25_165_824, preRestore: true});
+      a.installed = a.enabled = true;
+      st.restores[a.def.id] = {module: a.def.id, time: Date.now(), ok: true, error: null, file: entry.name, bytes: entry.bytes, scheduled: false};
+    }, [...(wasInstalled ? [`Keeping the current state as ${a.def.id}-${stamp(new Date(now))}.pre-restore.${EXT}`] : [`Installing ${a.def.name} first`]), `Restoring ${entry.name} (24 MB)`, `${a.def.name} restored`]);
   }
   if (method === 'POST' && s[1] === 'run' && s.length === 2) {
     const cfg = st.settings, installed = new Set(p.apps.filter(a => a.installed).map(a => a.def.id));
@@ -88,7 +111,10 @@ function handle(p, method, s, b, {fail, job}) {
       for (const id of ids) {
         if (full) { st.results[id] = {module: id, time: now, ok: false, error: `Not enough space: ${names[id]} needs about 25 MB and the drive has 3 MB free`, file: null, bytes: 0, scheduled: false}; continue; }
         const file = `${id}-${stamp(new Date(now))}.${EXT}`, list = st.files[id] ||= [];
-        list.push(file); list.sort(); while (list.length > cfg.keep) list.shift();
+        list.push({name: file, time: now, bytes: 25_165_824, preRestore: false});
+        // Retention counts only real backups; pre-restore archives stay.
+        const own = list.filter(f => !f.preRestore).sort((a, b) => a.name.localeCompare(b.name));
+        for (const old of own.slice(0, Math.max(0, own.length - cfg.keep))) list.splice(list.indexOf(old), 1);
         st.results[id] = {module: id, time: now, ok: true, error: null, file, bytes: 25_165_824, scheduled: false};
       }
     }, lines.slice(1));
