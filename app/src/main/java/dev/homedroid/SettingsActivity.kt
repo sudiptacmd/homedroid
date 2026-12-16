@@ -130,6 +130,9 @@ class SettingsActivity : MobileActivity() {
         services.item(design.listRow(Icon.Tune, getString(R.string.settings_all_modules), getString(R.string.settings_all_modules_body), Trailing.External) {
             DashboardActivity.open(this, "modules")
         }.view)
+        services.item(design.listRow(Icon.Nodes, getString(R.string.settings_port_forwarding), getString(R.string.settings_port_forwarding_body), Trailing.External) {
+            DashboardActivity.open(this, "port-forwarding")
+        }.view)
 
         // MCP server
         val ai = design.group(page, getString(R.string.settings_mcp), getString(R.string.settings_mcp_body))

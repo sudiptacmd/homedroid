@@ -9,7 +9,7 @@ class DirectLinksCoreTest {
     // The nav's data-tab values in dashboard.html, minus "mcp".
     private val navTabs = setOf(
         "overview", "modules", "deploys", "mail", "files", "databases", "documents", "network",
-        "wol", "ir", "domains", "request-logs", "ddns", "firewall", "repeater", "camera", "cameras",
+        "wol", "ir", "domains", "request-logs", "ddns", "firewall", "port-forwarding", "repeater", "camera", "cameras",
         "cluster", "desktop", "battery", "ai", "ssh", "root", "settings",
     )
 

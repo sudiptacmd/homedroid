@@ -251,6 +251,8 @@
     <string name="settings_dns_body">修正常因 DNS 錯誤而失敗的應用程式安裝</string>
     <string name="settings_all_modules">所有模組</string>
     <string name="settings_all_modules_body">AI、相機與進階網路選項</string>
+    <string name="settings_port_forwarding">連接埠轉送</string>
+    <string name="settings_port_forwarding_body">將手機連接埠轉送到網路上的裝置</string>
     <string name="settings_mcp">MCP 伺服器</string>
     <string name="settings_mcp_body">讓 Claude 等 AI 助理查看並管理這支手機。</string>
     <string name="settings_mcp_on_snackbar">MCP 伺服器已啟動。請將權杖複製到助理中。</string>

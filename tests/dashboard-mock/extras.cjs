@@ -255,6 +255,46 @@ function firewallRoute(x, s, method, b, res, send) {
   x.firewall = out; return send(res, {rules: out, you, panel: false});
 }
 
+// ---- Port forwarding -------------------------------------------------------------------------
+// Mirrors PortForwardCore.kt: ports, private destinations, no duplicates per protocol, at most 32 rules.
+const PF_RESERVED = [8800, 8801, 8080, 8090, 8091, 8191, 8282, 8283, 8284, 1053, 1055, 8022, 8096, 8081];
+const pfPrivate = ip => {
+  const v4 = net.isIPv4(ip) ? ip.split('.').map(Number) : null;
+  if (v4) return v4[0] === 10 || (v4[0] === 172 && v4[1] >= 16 && v4[1] <= 31) || (v4[0] === 192 && v4[1] === 168) || (v4[0] === 169 && v4[1] === 254) || (v4[0] === 100 && v4[1] >= 64 && v4[1] <= 127);
+  const first = parseInt(ip.split(':')[0] || '0', 16);
+  return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
+};
+function pfState(x) {
+  return {rules: x.portForwards.map(r => r.enabled ? {...r, state: r.listenPort === 13000 ? 'error' : 'listening', error: r.listenPort === 13000 ? `Port ${r.listenPort} is already in use` : null, connections: r.listenPort === 13000 ? 0 : 2, bytesUp: 1024, bytesDown: 4096}
+    : {...r, state: 'off', error: null, connections: 0, bytesUp: 0, bytesDown: 0}), max: 32, reserved: PF_RESERVED.slice().sort((a, b) => a - b)};
+}
+function pfUpsert(x, b) {
+  const old = b.id ? need(x.portForwards.find(r => r.id === b.id), 'No such forwarding rule') : null;
+  if (!old && x.portForwards.length >= 32) fail(400, "That's the most rules this list holds (32)");
+  const listenPort = Number(b.listenPort), port = Number(b.port), host = String(b.host || '').trim().replace(/^\[|\]$/g, '').toLowerCase();
+  if (!Number.isInteger(listenPort) || listenPort < 1024 || listenPort > 65535) fail(400, 'The listen port must be between 1024 and 65535');
+  if (PF_RESERVED.includes(listenPort)) fail(400, `Port ${listenPort} is used by Homedroid or one of its modules; choose another`);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) fail(400, 'The destination port must be between 1 and 65535');
+  if (!host) fail(400, 'Enter the address of the device to forward to');
+  if (net.isIP(host) ? !pfPrivate(host) : (host === 'localhost' || host.endsWith('.localhost') || !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(host) || /^[\d.]+$/.test(host))) fail(400, 'Only addresses on your own network are allowed');
+  const protocol = b.protocol || 'tcp', bind = b.bind || 'all';
+  if (!['tcp', 'udp', 'both'].includes(protocol)) fail(400, 'Protocol must be tcp, udp or both');
+  if (!['all', 'localhost', 'tailscale'].includes(bind)) fail(400, 'Listen on must be all, localhost or tailscale');
+  const has = (r, q) => r.protocol === 'both' || r.protocol === q;
+  const clash = x.portForwards.find(r => r.id !== b.id && r.listenPort === listenPort && ((has(r, 'tcp') && has({protocol}, 'tcp')) || (has(r, 'udp') && has({protocol}, 'udp'))));
+  if (clash) fail(400, `Port ${listenPort} is already used by "${clash.name}" for the same protocol`);
+  const rule = {id: old ? old.id : Math.random().toString(16).slice(2, 10).padEnd(8, '0'), name: String(b.name || '').trim().slice(0, 40) || `${host}:${port}`, listenPort, host, port, protocol, bind, enabled: b.enabled !== false};
+  if (old) x.portForwards = x.portForwards.map(r => r.id === old.id ? rule : r); else x.portForwards.push(rule);
+  return pfState(x);
+}
+function pfRoute(x, s, method, b, res, send) {
+  if (method === 'GET' && !s.length) return send(res, pfState(x));
+  if (method === 'POST' && !s.length) return send(res, pfUpsert(x, b));
+  if (method === 'DELETE' && s.length === 1) { need(x.portForwards.find(r => r.id === s[0]), 'No such forwarding rule'); x.portForwards = x.portForwards.filter(r => r.id !== s[0]); return send(res, pfState(x)); }
+  return false;
+}
+// ---- End port forwarding ---------------------------------------------------------------------
+
 function domainsRoute(x, s, method, b, url, res, send, F2, p) {
   if (method === 'GET' && !s.length) return send(res, {domains: x.domains, error: x.domainsError, config: '/data/data/dev.homedroid/files/etc/Caddyfile.d/homedroid-domains.caddy'});
   // Like Domains.logs: with logs kept in memory only, Caddy discards the access log.
@@ -728,7 +768,8 @@ function repeaterRoute(x, rest, method, b, res, send, ctx) {
 }
 
 function createExtras() {
-  return {docs: docState(), domains: domainsState(), domainsError: null, verifyTries: {}, logs: logsState(), ddns: ddnsState(), firewall: [{action: 'allow', cidr: '192.168.0.0/16', scope: 'all', note: 'Home network'}, {action: 'deny', cidr: '203.0.113.0/24', scope: 'web', note: 'Scanner'}],
+  return {portForwards: [{id: 'a1b2c3d4', name: 'NAS web', listenPort: 12345, host: '192.168.2.2', port: 224, protocol: 'tcp', bind: 'all', enabled: true}, {id: 'e5f6a7b8', name: 'Game server', listenPort: 13000, host: '192.168.2.40', port: 13000, protocol: 'both', bind: 'all', enabled: true}, {id: 'c9d0e1f2', name: 'Camera', listenPort: 14000, host: '10.0.0.7', port: 554, protocol: 'tcp', bind: 'localhost', enabled: false}],
+    docs: docState(), domains: domainsState(), domainsError: null, verifyTries: {}, logs: logsState(), ddns: ddnsState(), firewall: [{action: 'allow', cidr: '192.168.0.0/16', scope: 'all', note: 'Home network'}, {action: 'deny', cidr: '203.0.113.0/24', scope: 'web', note: 'Scanner'}],
     mcp: mcpState(), runs: {}, desktop: desktopState(), helpers: dashboardHelpers(), pageHelpers: dashboardPageHelpers(), mail: mailState(), repeater: repeaterState()};
 }
 /** Handles a console-page request, or returns false. [s] is the path after /api/ (node prefix removed). */
@@ -745,6 +786,7 @@ function route(x, p, s, method, b, raw, url, res, send, ctx) {
     return false;
   }
   if (area === 'firewall') return firewallRoute(x, rest, method, b, res, send);
+  if (area === 'port-forwards') return pfRoute(x, rest, method, b, res, send);
   if (area === 'mcp') { x.auditLimit = url.searchParams.get('limit'); return mcpRoute(x, p, rest, method, b, res, send); }
   if (area === 'deploys' && s.length >= 3 && ['settings', 'token', 'upload', 'pipeline', 'runs'].includes(s[2])) return deployExtras(x, p, s, method, b, raw, url, res, send, ctx.later, ctx.stepMs);
   if (area === 'mail') return mailRoute(x, p, rest, method, b, res, send, {...ctx, url});

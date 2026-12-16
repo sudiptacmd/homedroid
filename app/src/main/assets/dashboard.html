@@ -1290,6 +1290,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <a title="Request logs" href="#request-logs" data-tab="request-logs"><svg class="i"><use href="#i-logs"/></svg><span class="nav-label">Request logs</span></a>
         <a title="Dynamic DNS" href="#ddns" data-tab="ddns"><svg class="i"><use href="#i-cloud"/></svg><span class="nav-label">Dynamic DNS</span></a>
         <a title="Firewall" href="#firewall" data-tab="firewall"><svg class="i"><use href="#i-shield"/></svg><span class="nav-label">Firewall</span></a>
+        <a title="Port forwarding" href="#port-forwarding" data-tab="port-forwarding"><svg class="i"><use href="#i-net"/></svg><span class="nav-label">Port forwarding</span></a>
         <a title="Wi-Fi repeater" href="#repeater" data-tab="repeater"><svg class="i"><use href="#i-wifi"/></svg><span class="nav-label">Wi-Fi repeater</span></a>
       </div></div>
       <div class="ng" data-group="devices"><div class="nav-group" id="ng-devices">Devices</div><div class="ng-items" role="group" aria-labelledby="ng-devices">
@@ -1741,6 +1742,14 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
           <button class="btn ghost" data-act="fwAdd" data-a="allow" data-cidr="192.168.0.0/16" data-note="Home network">+ Home network</button><button class="btn ghost" data-act="fwAddMe">+ My address</button>
           <div class="grow"></div><button class="btn" id="fwRevert" data-act="fwRevert" disabled>Revert</button><button class="btn primary" id="fwSave" data-act="fwSave" disabled>Save rules</button></div></div>
       <div class="hint" style="margin-top:8px"><b>Dashboard</b> rules guard this page (port 8800). <b>Web sites</b> rules guard the sites and domains Caddy serves (port 8080).</div>
+    </section>
+
+    <section data-view="port-forwarding" class="hidden">
+      <div class="page-head"><div class="grow"><h1>Port forwarding</h1><div class="sub">Relay a port on this phone to a device on your home network, so it can be reached through Tailscale or a Cloudflare Tunnel.</div></div>
+        <button class="btn primary" data-act="pfEdit"><svg class="i"><use href="#i-plus"/></svg>Add a rule</button></div>
+      <div class="notice info wrap" style="margin-bottom:16px"><svg class="i"><use href="#i-info"/></svg><span>You can only forward to devices on a private network (like 192.168.x.x, 10.x.x.x or Tailscale 100.x.x.x), never to this phone itself. Visitors are checked against the Firewall rules that apply to Web sites or Everything.</span></div>
+      <div id="pfBody"><div class="grid"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div><div class="skeleton" style="height:14px;width:80%;margin-top:12px"></div></div></div></div>
+      <div class="hint" style="margin-top:12px">Rules set to “This phone only” listen on 127.0.0.1: Tailscale, a Cloudflare Tunnel or Caddy on this phone can reach them, other devices on your Wi-Fi can’t.</div>
     </section>
 
     <section data-view="mcp" class="hidden">
@@ -2823,6 +2832,48 @@ const DASH_ROWS = [
   ['Delete the profile %1?', 'Excluir o perfil %1?', 'حذف الملف الشخصي %1؟', 'Удалить профиль %1?'],
   ['Delete the page %1?', 'Excluir a página %1?', 'حذف الصفحة %1؟', 'Удалить страницу %1?'],
   ['Nothing was deleted: type "%1" to confirm', 'Nada foi excluído: digite "%1" para confirmar', 'لم يُحذف شيء: اكتب "%1" للتأكيد', 'Ничего не удалено: введите «%1» для подтверждения'],
+// 05-port-forwarding
+  ['Port forwarding', 'Redirecionamento de portas', 'إعادة توجيه المنافذ', 'Проброс портов'],
+  ['Relay a port on this phone to a device on your home network, so it can be reached through Tailscale or a Cloudflare Tunnel.', 'Encaminhe uma porta deste celular para um dispositivo da sua rede doméstica, para acessá-lo pelo Tailscale ou por um Cloudflare Tunnel.', 'مرِّر منفذًا في هذا الهاتف إلى جهاز في شبكتك المنزلية ليمكن الوصول إليه عبر Tailscale أو Cloudflare Tunnel.', 'Перенаправляйте порт этого телефона на устройство в домашней сети, чтобы оно было доступно через Tailscale или Cloudflare Tunnel.'],
+  ['Add a rule', 'Adicionar uma regra', 'إضافة قاعدة', 'Добавить правило'],
+  ['You can only forward to devices on a private network (like 192.168.x.x, 10.x.x.x or Tailscale 100.x.x.x), never to this phone itself. Visitors are checked against the Firewall rules that apply to Web sites or Everything.', 'Só é possível encaminhar para dispositivos em uma rede privada (como 192.168.x.x, 10.x.x.x ou Tailscale 100.x.x.x), nunca para o próprio celular. Os visitantes são verificados pelas regras do Firewall que se aplicam a Sites ou Tudo.', 'يمكنك التوجيه فقط إلى أجهزة في شبكة خاصة (مثل 192.168.x.x أو 10.x.x.x أو Tailscale 100.x.x.x) وليس إلى هذا الهاتف نفسه. تُفحص عناوين الزوار وفق قواعد جدار الحماية التي تنطبق على المواقع أو كل شيء.', 'Пересылать можно только на устройства в частной сети (например, 192.168.x.x, 10.x.x.x или Tailscale 100.x.x.x), но не на сам телефон. Посетители проверяются по правилам брандмауэра, действующим для пунктов «Сайты» и «Всё».'],
+  ['Rules set to “This phone only” listen on 127.0.0.1: Tailscale, a Cloudflare Tunnel or Caddy on this phone can reach them, other devices on your Wi-Fi can’t.', 'As regras definidas como “Somente este celular” escutam em 127.0.0.1: o Tailscale, um Cloudflare Tunnel ou o Caddy deste celular chegam até elas, mas outros dispositivos do seu Wi-Fi não.', 'القواعد المضبوطة على «هذا الهاتف فقط» تستمع على 127.0.0.1: يمكن لـ Tailscale أو Cloudflare Tunnel أو Caddy على هذا الهاتف الوصول إليها، ولا تستطيع أجهزة Wi-Fi الأخرى ذلك.', 'Правила «Только этот телефон» слушают на 127.0.0.1: до них доберутся Tailscale, Cloudflare Tunnel или Caddy на этом телефоне, но не другие устройства в вашем Wi-Fi.'],
+  ['No forwarding rules yet. Add one to relay a port on this phone to a device on your network.', 'Ainda não há regras de encaminhamento. Adicione uma para encaminhar uma porta deste celular a um dispositivo da sua rede.', 'لا توجد قواعد توجيه بعد. أضف قاعدة لتمرير منفذ في هذا الهاتف إلى جهاز في شبكتك.', 'Правил пока нет. Добавьте правило, чтобы перенаправить порт этого телефона на устройство в вашей сети.'],
+  ['Listening', 'Escutando', 'يستمع', 'Слушает'],
+  ['Error', 'Erro', 'خطأ', 'Ошибка'],
+  ['Starting', 'Iniciando', 'جارٍ البدء', 'Запускается'],
+  ['This phone only', 'Somente este celular', 'هذا الهاتف فقط', 'Только этот телефон'],
+  ['Tailscale address', 'Endereço do Tailscale', 'عنوان Tailscale', 'Адрес Tailscale'],
+  ['Turn on %1', 'Ativar %1', 'تشغيل %1', 'Включить %1'],
+  ['Turn off %1', 'Desativar %1', 'إيقاف %1', 'Выключить %1'],
+  ['Active connections: %1', 'Conexões ativas: %1', 'الاتصالات النشطة: %1', 'Активных соединений: %1'],
+  ['Add a forwarding rule', 'Adicionar uma regra de encaminhamento', 'إضافة قاعدة توجيه', 'Добавить правило перенаправления'],
+  ['Add', 'Adicionar', 'إضافة', 'Добавить'],
+  ['Name (optional)', 'Nome (opcional)', 'الاسم (اختياري)', 'Название (необязательно)'],
+  ['Listen port', 'Porta de escuta', 'منفذ الاستماع', 'Порт прослушивания'],
+  ['On this phone, 1024 to 65535.', 'Neste celular, de 1024 a 65535.', 'على هذا الهاتف، من 1024 إلى 65535.', 'На этом телефоне, от 1024 до 65535.'],
+  ['Protocol', 'Protocolo', 'البروتوكول', 'Протокол'],
+  ['TCP and UDP', 'TCP e UDP', 'TCP وUDP', 'TCP и UDP'],
+  ['Destination address', 'Endereço de destino', 'عنوان الوجهة', 'Адрес назначения'],
+  ['An IP address or a hostname on your network.', 'Um endereço IP ou um nome de host da sua rede.', 'عنوان IP أو اسم مضيف في شبكتك.', 'IP-адрес или имя хоста в вашей сети.'],
+  ['Destination port', 'Porta de destino', 'منفذ الوجهة', 'Порт назначения'],
+  ['Listen on', 'Escutar em', 'الاستماع على', 'Слушать на'],
+  ['All networks', 'Todas as redes', 'كل الشبكات', 'Все сети'],
+  ['This phone only (Tailscale, tunnels)', 'Somente este celular (Tailscale, túneis)', 'هذا الهاتف فقط (Tailscale والأنفاق)', 'Только этот телефон (Tailscale, туннели)'],
+  ['Turned on', 'Ativada', 'مفعّلة', 'Включено'],
+  ['Turned off', 'Desativada', 'معطّلة', 'Выключено'],
+  ['Rule added', 'Regra adicionada', 'تمت إضافة القاعدة', 'Правило добавлено'],
+  ['Connections through this rule are closed and the port stops listening.', 'As conexões desta regra são encerradas e a porta deixa de escutar.', 'تُغلق الاتصالات عبر هذه القاعدة ويتوقف المنفذ عن الاستماع.', 'Соединения по этому правилу закрываются, порт перестаёт слушать.'],
+  ['The listen port must be between 1024 and 65535', 'A porta de escuta deve estar entre 1024 e 65535', 'يجب أن يكون منفذ الاستماع بين 1024 و65535', 'Порт прослушивания должен быть от 1024 до 65535'],
+  ['That port is used by Homedroid or one of its modules', 'Essa porta é usada pelo Homedroid ou por um de seus módulos', 'هذا المنفذ يستخدمه Homedroid أو إحدى وحداته', 'Этот порт занят Homedroid или одним из его модулей'],
+  ['Another rule already listens on that port', 'Outra regra já escuta nessa porta', 'قاعدة أخرى تستمع على هذا المنفذ بالفعل', 'Другое правило уже слушает этот порт'],
+  ['The destination port must be between 1 and 65535', 'A porta de destino deve estar entre 1 e 65535', 'يجب أن يكون منفذ الوجهة بين 1 و65535', 'Порт назначения должен быть от 1 до 65535'],
+  ['Enter the address of the device to forward to', 'Informe o endereço do dispositivo de destino', 'أدخل عنوان الجهاز المراد التوجيه إليه', 'Введите адрес устройства, на которое нужно перенаправлять'],
+  ['Use the device’s IPv4 address or a hostname without spaces', 'Use o endereço IPv4 do dispositivo ou um nome de host sem espaços', 'استخدم عنوان IPv4 للجهاز أو اسم مضيف بدون مسافات', 'Укажите IPv4-адрес устройства или имя хоста без пробелов'],
+  ['Loopback addresses aren’t allowed: that would expose services on this phone', 'Endereços de loopback não são permitidos: isso exporia serviços deste celular', 'عناوين الحلقة المحلية غير مسموحة: فهذا يكشف خدمات على هذا الهاتف', 'Адреса обратной петли запрещены: это открыло бы доступ к службам на этом телефоне'],
+  ['Only addresses on your own network are allowed', 'Somente endereços da sua própria rede são permitidos', 'يُسمح فقط بعناوين شبكتك الخاصة', 'Разрешены только адреса вашей собственной сети'],
+  ['That isn’t a valid IP address', 'Esse não é um endereço IP válido', 'هذا ليس عنوان IP صالحًا', 'Это не похоже на IP-адрес'],
+  ['That isn’t a valid hostname', 'Esse não é um nome de host válido', 'هذا ليس اسم مضيف صالحًا', 'Это не похоже на имя хоста'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -8703,6 +8754,94 @@ Object.assign(ACT, {
 });
 registerPage('firewall', renderFirewall, 0);
 // ---- End Network pages -----------------------------------------------------------------
+
+// ---- Port forwarding -------------------------------------------------------------------
+// Pure helpers first (mirror PortForwardCore.kt; tests/port-forwarding.test.cjs runs them on their own).
+const PF_PRIVATE = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', 'fc00::/7', 'fe80::/10'].map(parseCidrText);
+const PF_LOOPBACK = ['127.0.0.0/8', '::1'].map(parseCidrText);
+const PF_HOST = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+/** Why [raw] can't be a destination, or '' when it can (a hostname is checked again when the phone connects). */
+function pfHostProblem(raw) {
+  const s = String(raw ?? '').trim().replace(/^\[|\]$/g, '');
+  if (!s) return 'Enter the address of the device to forward to';
+  if (/\s/.test(s) || s.includes('%')) return 'Use the device’s IPv4 address or a hostname without spaces';
+  const ip = parseIpAddr(s);
+  if (ip) {
+    if (PF_LOOPBACK.some(c => cidrHas(c, ip))) return 'Loopback addresses aren’t allowed: that would expose services on this phone';
+    return PF_PRIVATE.some(c => cidrHas(c, ip)) ? '' : 'Only addresses on your own network are allowed';
+  }
+  if (s.includes(':') || /^[\d.]+$/.test(s)) return 'That isn’t a valid IP address';
+  const name = s.toLowerCase().replace(/\.$/, '');
+  if (name === 'localhost' || name.endsWith('.localhost')) return 'Loopback addresses aren’t allowed: that would expose services on this phone';
+  return name.length <= 253 && PF_HOST.test(name) ? '' : 'That isn’t a valid hostname';
+}
+/** The request body for a rule from the form. */
+function pfBody(f) {
+  const b = {name: String(f.name ?? '').trim(), listenPort: Number(f.listenPort), host: String(f.host ?? '').trim(), port: Number(f.port),
+    protocol: ['tcp', 'udp', 'both'].includes(f.protocol) ? f.protocol : 'tcp', bind: ['all', 'localhost', 'tailscale'].includes(f.bind) ? f.bind : 'all', enabled: f.enabled !== false};
+  if (f.id) b.id = f.id;
+  return b;
+}
+/** Field problems for [b] among the saved [rules]; [reserved] are the ports Homedroid and its modules use. */
+function pfProblems(b, rules = [], reserved = []) {
+  const e = {};
+  if (!Number.isInteger(b.listenPort) || b.listenPort < 1024 || b.listenPort > 65535) e.listenPort = 'The listen port must be between 1024 and 65535';
+  else if (reserved.includes(b.listenPort)) e.listenPort = 'That port is used by Homedroid or one of its modules';
+  else {
+    const has = (r, p) => r.protocol === 'both' || r.protocol === p;
+    if (rules.some(r => r.id !== b.id && r.listenPort === b.listenPort && (has(r, 'tcp') && has(b, 'tcp') || has(r, 'udp') && has(b, 'udp')))) e.listenPort = 'Another rule already listens on that port';
+  }
+  const h = pfHostProblem(b.host); if (h) e.host = h;
+  if (!Number.isInteger(b.port) || b.port < 1 || b.port > 65535) e.port = 'The destination port must be between 1 and 65535';
+  return {errors: e, valid: !Object.keys(e).length};
+}
+const pfProto = p => p === 'both' ? 'TCP + UDP' : String(p).toUpperCase();
+// ---- End port forwarding helpers
+
+const pf = {rules: [], reserved: [], max: 32};
+async function renderPortForwarding() {
+  const d = await api('port-forwards');
+  pf.rules = d.rules || []; pf.reserved = d.reserved || []; pf.max = d.max || 32;
+  setHTML($('#pfBody'), pf.rules.length ? `<div class="grid">${pf.rules.map(pfCard).join('')}</div>`
+    : emptyState('net', 'No forwarding rules yet. Add one to relay a port on this phone to a device on your network.', `<div><button class="btn primary" data-act="pfEdit">${icon('plus')}Add a rule</button></div>`));
+}
+function pfCard(r) {
+  const st = {listening: ['running', 'Listening'], error: ['failed', 'Error'], starting: ['starting', 'Starting'], off: ['plain', 'Off']}[r.state] || ['plain', 'Off'];
+  return `<div class="card mod"><div class="mod-head"><div class="grow"><div class="title ellipsis" title="${esc(r.name)}" translate="no">${esc(r.name)}</div>
+    <div class="chips"><span class="chip" translate="no">${esc(pfProto(r.protocol))}</span>${r.bind === 'localhost' ? '<span class="chip">This phone only</span>' : r.bind === 'tailscale' ? '<span class="chip">Tailscale address</span>' : ''}</div></div>
+    ${switchBtn('pfToggle', r.enabled, t(r.enabled ? 'Turn off %1' : 'Turn on %1', r.name), `data-id="${esc(r.id)}"`)}</div>
+    <div class="mono" translate="no">:${r.listenPort} → ${esc(r.host.includes(':') ? `[${r.host}]` : r.host)}:${r.port}</div>
+    <div class="ddns-state"><span class="badge ${st[0]}">${st[1]}</span>${r.state === 'listening' ? `<span class="hint">${esc(t('Active connections: %1', r.connections))}</span>` : ''}</div>
+    ${r.state === 'error' && r.error ? `<div class="notice bad">${icon('alert')}<span translate="no">${esc(r.error)}</span></div>` : ''}
+    <div class="mod-foot"><button class="btn sm" data-act="pfEdit" data-id="${esc(r.id)}">${icon('edit')}Edit</button><div class="grow"></div>
+      <button class="btn ghost sm icon danger" data-act="pfDelete" data-id="${esc(r.id)}" data-name="${esc(r.name)}" title="Delete" aria-label="Delete ${esc(r.name)}">${icon('trash')}</button></div></div>`;
+}
+function pfForm(e) {
+  const x = e || {name: '', listenPort: '', host: '', port: '', protocol: 'tcp', bind: 'all', enabled: true};
+  const opt = (v, cur, label) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${label}</option>`;
+  formDialog({title: e ? t('Edit %1', e.name) : 'Add a forwarding rule', confirm: e ? 'Save' : 'Add',
+    body: `<label class="field">Name (optional)<input name="name" maxlength="40" value="${esc(x.name || '')}" autocomplete="off"></label>
+    <div class="fgrid"><label class="field">Listen port<input name="listenPort" type="number" min="1024" max="65535" inputmode="numeric" value="${esc(x.listenPort)}" required><span class="hint">On this phone, 1024 to 65535.</span></label>
+      <label class="field">Protocol<select name="protocol">${opt('tcp', x.protocol, 'TCP')}${opt('udp', x.protocol, 'UDP')}${opt('both', x.protocol, 'TCP and UDP')}</select></label></div>
+    <div class="fgrid"><label class="field">Destination address<input name="host" class="mono" placeholder="192.168.2.2" value="${esc(x.host || '')}" spellcheck="false" autocomplete="off" required><span class="hint">An IP address or a hostname on your network.</span></label>
+      <label class="field">Destination port<input name="port" type="number" min="1" max="65535" inputmode="numeric" value="${esc(x.port)}" required></label></div>
+    <label class="field">Listen on<select name="bind">${opt('all', x.bind, 'All networks')}${opt('localhost', x.bind, 'This phone only (Tailscale, tunnels)')}${opt('tailscale', x.bind, 'Tailscale address')}</select></label>
+    <label class="check"><input type="checkbox" name="enabled" ${x.enabled !== false ? 'checked' : ''}><span>Turned on</span></label>`,
+    submit: async form => {
+      const f = form.elements, b = pfBody({id: e?.id, name: f.name.value, listenPort: f.listenPort.value, host: f.host.value, port: f.port.value, protocol: f.protocol.value, bind: f.bind.value, enabled: f.enabled.checked});
+      const p = pfProblems(b, pf.rules, pf.reserved);
+      if (!p.valid) throw new Error(t(Object.values(p.errors)[0]));
+      await api('port-forwards', {method: 'POST', body: b});
+      toast(e ? 'Saved' : 'Rule added'); refresh();
+    }});
+}
+Object.assign(ACT, {
+  pfEdit: b => pfForm(b.dataset.id ? pf.rules.find(x => x.id === b.dataset.id) : null),
+  pfToggle(b) { const r = pf.rules.find(x => x.id === b.dataset.id); run(api('port-forwards', {method: 'POST', body: pfBody({...r, enabled: !r.enabled})}), r.enabled ? 'Turned off' : 'Turned on'); },
+  async pfDelete(b) { if (await ask({title: t('Delete %1?', b.dataset.name), text: 'Connections through this rule are closed and the port stops listening.', confirm: 'Delete', danger: true})) run(api('port-forwards/' + encodeURIComponent(b.dataset.id), {method: 'DELETE'}), 'Deleted'); },
+});
+registerPage('port-forwarding', renderPortForwarding, 5000);
+// ---- End port forwarding -----------------------------------------------------------------
 
 // ---- MCP -------------------------------------------------------------------------------
 // Lets AI assistants use the phone through the Model Context Protocol, and chat with an agent that uses the same tools.
