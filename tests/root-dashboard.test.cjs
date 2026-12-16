@@ -85,7 +85,7 @@ function rootPage(language, {status = STATUS(), fail, respond} = {}) {
     },
   });
   box.answer = true;
-  vm.runInContext(`${html.slice(a, b)}\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderRoot, drawRoot, rt, rtPost, ROOT_UI};`, box);
+  vm.runInContext(`${html.slice(a, b)}\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderRoot, drawRoot, rtRoot, rtPost, ROOT_UI};`, box);
   return {box, nodes, calls, toasts, asks, dialogs, P: box.P, ACT: box.ACT};
 }
 
