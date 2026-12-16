@@ -390,7 +390,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (action === 'speak') { p.lastSpoken = b.text; return send(res, ok); }
     if (action === 'routines') {
       if (!b.name?.trim()) fail(400, 'Enter a name');
-      const routine = {...b, id: b.id || F.hex(8)};
+      const checked = F.briefingOptions(b.options); if (checked.error) fail(400, checked.error);
+      const routine = {...b, options: checked.options, id: b.id || F.hex(8)};
       p.routines = p.routines.filter(x => x.id !== routine.id).concat(routine); return send(res, routine);
     }
     if (action === 'routines/place') { if (!b.name?.trim()) fail(400, 'Enter a place'); return send(res, {place: b.name + ' (demo result)', lat: 51.50853, lon: -0.12574}); }
