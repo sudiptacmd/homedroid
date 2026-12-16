@@ -101,9 +101,10 @@ object AppArchive {
     /**
      * Unpacks a stream from [write] into [roots], matched by name. Entries for other names, or
      * that would land outside their root (through "..", or a link in the way), fail the whole read.
-     * Returns the bytes of file content written.
+     * With [foldersOnly] (every root is a folder, as for a module's data) an entry that is a file or link named after a root is
+     * refused too. Returns the bytes of file content written.
      */
-    fun read(roots: List<Root>, input: InputStream, progress: (Long) -> Unit = {}): Long {
+    fun read(roots: List<Root>, input: InputStream, foldersOnly: Boolean = false, progress: (Long) -> Unit = {}): Long {
         val data = DataInputStream(input.buffered(1 shl 16))
         val magic = ByteArray(MAGIC.size).also(data::readFully)
         if (!magic.contentEquals(MAGIC)) throw IOException("not an app archive")
@@ -116,6 +117,9 @@ object AppArchive {
             if (type == 'E') break
             val name = data.readUTF()
             val target = resolve(byName, name)
+            // Only a folder may be named after a root: a link or file there would replace the module's own folder
+            // (for example with a link into Homedroid's private files), and every later entry would be refused too late.
+            if (foldersOnly && type != 'D' && '/' !in name) throw IOException("archive replaces a root")
             when (type) {
                 'D' -> {
                     val mode = data.readInt(); val time = data.readLong()

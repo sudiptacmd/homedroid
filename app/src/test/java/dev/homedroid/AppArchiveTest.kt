@@ -88,6 +88,20 @@ class AppArchiveTest {
         assertThrows(IOException::class.java) { AppArchive.read(roots, ByteArrayInputStream("nope".toByteArray())) }
     }
 
+    @Test fun aLinkOrFileCannotReplaceAModuleFolder() {
+        val dst = tmp.newFolder("dst")
+        File(dst, "keep").writeText("x")
+        val roots = listOf(AppArchive.Root("appdata", dst))
+        for (type in listOf('L', 'F')) {
+            assertThrows(IOException::class.java) {
+                AppArchive.read(roots, ByteArrayInputStream(hostile(type to "appdata")), foldersOnly = true)
+            }
+            assertTrue(dst.isDirectory && File(dst, "keep").exists())
+        }
+        // A folder entry for the root itself is how every archive starts.
+        AppArchive.read(roots, ByteArrayInputStream(hostile('D' to "appdata")), foldersOnly = true)
+    }
+
     @Test fun refusesToWriteThroughALinkItCreated() {
         val dst = tmp.newFolder("dst")
         val probe = File(dst, "probe")
