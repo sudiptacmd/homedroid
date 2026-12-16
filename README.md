@@ -705,6 +705,33 @@ fraction of your line speed because one radio serves both connections. Turn it o
 **Settings → Services & connections → Wi-Fi repeater** or from **Modules** in the dashboard.
 [Wi-Fi repeater guide](docs/guides/wifi-repeater.md).
 
+## Port forwarding
+
+The phone can relay a port to a device on your home network, without root or a module: for example
+`phone:12345` to `192.168.2.2:224`, reachable from outside through Tailscale or a Cloudflare Tunnel.
+Open **Port forwarding** in the dashboard's Network group (or **Settings → Services & connections →
+Port forwarding**) and add up to 32 rules, each with a listen port, a destination address and port,
+a protocol (TCP, UDP or both), an on/off switch and where to listen. Only changed rules restart, and
+each card shows whether it is listening (or why it could not, such as a port already in use) and its
+active connections.
+
+- **Listen port:** 1024 to 65535, not one used by Homedroid or a module, and not used twice for the
+  same protocol.
+- **Destination:** a private address only: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+  `169.254.0.0/16`, Tailscale's `100.64.0.0/10` or IPv6 `fc00::/7` and `fe80::/10`. A hostname is
+  looked up at each connection and must resolve to one of those. Loopback and this phone's own
+  addresses are refused, so a rule can never expose a service that only listens on the phone.
+- **Listen on:** *All networks* (the default); *This phone only* (127.0.0.1), which is what Tailscale
+  in Homedroid, a Cloudflare Tunnel or Caddy on the phone reach, while other devices on your Wi-Fi do
+  not; or *Tailscale address*, which needs a Tailscale that runs as a VPN on the phone (an interface named
+  `tailscale0` or `tun*` with a 100.64.0.0/10 address); Homedroid's own Tailscale is userspace and has
+  none, so use *This phone only* there.
+- **Firewall:** visitors are judged by the Firewall rules that apply to **Web sites** or **Everything**
+  (dashboard-only rules don't apply). Rules that listen on *This phone only* skip that check.
+- **Limits:** 64 connections per rule and 256 in total, idle connections close after 5 minutes, and
+  UDP clients expire after 1 minute. Only the signed-in admin can see or change the rules; the
+  read-only viewer login and other phones in a cluster cannot change them.
+
 ## Network services and phone clusters
 
 **AdGuard Home** answers on **1053** because unrooted Android apps cannot bind port 53.

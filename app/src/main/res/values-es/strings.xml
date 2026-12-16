@@ -283,6 +283,8 @@
     <string name="settings_all_modules_body">IA, cámara y opciones de red avanzadas</string>
     <string name="settings_backups">Copias de seguridad de módulos</string>
     <string name="settings_backups_body">Copia programada de los módulos elegidos a una carpeta o unidad USB</string>
+    <string name="settings_port_forwarding">Reenvío de puertos</string>
+    <string name="settings_port_forwarding_body">Reenvía un puerto del teléfono a un dispositivo de tu red</string>
     <string name="settings_mcp">Servidor MCP</string>
     <string name="settings_mcp_body">Deja que asistentes de IA como Claude consulten y gestionen este teléfono.</string>
     <string name="settings_mcp_on_snackbar">Servidor MCP activado. Copia el token en tu asistente.</string>

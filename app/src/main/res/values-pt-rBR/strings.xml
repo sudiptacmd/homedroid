@@ -274,6 +274,8 @@
     <string name="settings_all_modules_body">IA, câmera e opções avançadas de rede</string>
     <string name="settings_backups">Backups de módulos</string>
     <string name="settings_backups_body">Fazer backup de módulos escolhidos em um horário, para uma pasta ou unidade USB</string>
+    <string name="settings_port_forwarding">Redirecionamento de portas</string>
+    <string name="settings_port_forwarding_body">Encaminhe uma porta do celular a um dispositivo da sua rede</string>
     <string name="settings_mcp">Servidor MCP</string>
     <string name="settings_mcp_body">Deixe assistentes de IA como o Claude acompanhar e gerenciar este celular.</string>
     <string name="settings_mcp_on_snackbar">Servidor MCP ativado. Copie o token para o seu assistente.</string>

@@ -44,6 +44,7 @@ class Dashboard(private val ctx: Context) {
     private val domains: Domains = Domains(ctx, paths, deploys, apps) { firewall.rules }
     private val ddns = Ddns(ctx)
     private val backups = Backups(ctx)
+    private val portForwards = PortForwards(ctx, { apps.catalog.map { it.port }.toSet() + cfg.sshPort + cfg.dashboardPort + cfg.webPort }, { firewall.rules })
     private val uiPrefs = UiPrefs(java.io.File(paths.root, "ui-prefs.json"))
     private val directShare = DirectShare(lanNetworks = ::shareNetworks)
 
@@ -56,6 +57,7 @@ class Dashboard(private val ctx: Context) {
         batteryGuard.start()
         domains.start()
         ddns.start()
+        portForwards.start()
         repeater.resume()
         try {
             cluster.start()
@@ -69,6 +71,7 @@ class Dashboard(private val ctx: Context) {
         routines.stop()
         batteryGuard.stop()
         repeater.suspend()
+        portForwards.stop()
         ddns.stop()
         ai.stop()
         solver.stop()
@@ -243,6 +246,7 @@ class Dashboard(private val ctx: Context) {
             seg.firstOrNull() == "backups" -> backups.handle(r, seg.drop(1))
             seg.firstOrNull() == "domains" -> domains.handle(r, seg.drop(1))
             seg.firstOrNull() == "firewall" -> firewall.handle(r, seg.drop(1))
+            seg.firstOrNull() == "port-forwards" -> portForwards.handle(r, seg.drop(1), peer != null)
             seg.firstOrNull() == "ui" && seg.getOrNull(1) == "prefs" -> uiPrefs.handle(r, seg.drop(2))
             r.method == "GET" && seg == listOf("status") -> Response.json(status())
             // Everything the overview shows, in one request instead of four.
