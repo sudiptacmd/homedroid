@@ -78,6 +78,12 @@ test('stamp apps match their single source of truth', () => {
         const stampAt = app.install.lastIndexOf(app.update.file);
         assert.ok(stampAt > app.install.indexOf('mv /usr/local/bin/opencode.new'), 'opencode writes its stamp after the binary is in place');
       }
+      if (app.id === 'brightbean') {
+        const ver = /^VER=([0-9a-f]{40})$/m.exec(app.install)?.[1];
+        assert.equal(app.update.target, ver, 'brightbean update.target must match pinned commit VER in install script');
+        assert.ok(/^SUM=([0-9a-f]{64})$/m.test(app.install), 'brightbean install script pins a SHA-256');
+        assert.ok(app.install.includes(app.update.file), 'brightbean install script must write update.file');
+      }
     }
   }
 });

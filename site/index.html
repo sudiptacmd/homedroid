@@ -635,6 +635,12 @@
 <td>About 400 MB idle; rises while running workflows and code nodes.</td>
 </tr>
 <tr>
+<th scope="row">Node-RED</th>
+<td>110–150 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette.</td>
+</tr>
+<tr>
 <th scope="row">Romm</th>
 <td>450–800 MB</td>
 <td><span class="cpu medium">medium</span></td>
@@ -663,6 +669,12 @@
 <td>340–600 MB</td>
 <td><span class="cpu medium">medium</span></td>
 <td>Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.</td>
+</tr>
+<tr>
+<th scope="row">BrightBean Studio</th>
+<td>220–450 MB</td>
+<td><span class="cpu medium">medium</span></td>
+<td>PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.</td>
 </tr>
 </tbody>
 </table>

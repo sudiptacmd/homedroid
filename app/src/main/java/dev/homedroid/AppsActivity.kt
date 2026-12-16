@@ -181,11 +181,13 @@ class AppsActivity : MobileActivity() {
             "filex" -> getString(R.string.apps_filex_description)
             "minecraft" -> getString(R.string.apps_minecraft_description)
             "n8n" -> getString(R.string.apps_n8n_description)
+            "node-red" -> getString(R.string.apps_node_red_description)
             "romm" -> getString(R.string.apps_romm_description)
             "fireshare" -> getString(R.string.apps_fireshare_description)
             "opentubex-sync" -> getString(R.string.apps_opentubex_sync_description)
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
+            "brightbean" -> getString(R.string.apps_brightbean_description)
             else -> appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }
         box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
@@ -638,11 +640,13 @@ class AppsActivity : MobileActivity() {
                 "filex" -> getString(R.string.apps_filex_resource_note)
                 "minecraft" -> getString(R.string.apps_minecraft_resource_note)
                 "n8n" -> getString(R.string.apps_n8n_resource_note)
+                "node-red" -> getString(R.string.apps_node_red_resource_note)
                 "romm" -> getString(R.string.apps_romm_resource_note)
                 "fireshare" -> getString(R.string.apps_fireshare_resource_note)
                 "opentubex-sync" -> getString(R.string.apps_opentubex_sync_resource_note)
                 "ytptube" -> getString(R.string.apps_ytptube_resource_note)
                 "opencode" -> getString(R.string.apps_opencode_resource_note)
+                "brightbean" -> getString(R.string.apps_brightbean_resource_note)
                 else -> resources.note
             }
             if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),

@@ -3,6 +3,10 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## Unreleased
+
+- New module: Node-RED (`nodered/node-red:5.0.10-minimal`, port 1880), with an admin login set up before the port opens and telemetry off.
+
 ## 1.3.0
 
 - Alpine Linux 3.25 with AdGuard Home 1.0.0; existing installs move over on their first Alpine-package update, after a confirmation (#199).
