@@ -824,7 +824,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       }
       return unknown(req, res);
     }
-    if (s[0] === 'backups') return send(res, B.handle(p, method, s, b, {fail, job}));
+    if (s[0] === 'backups') return send(res, B.handle(p, method, s, b, {fail, job, query: url.searchParams}));
     if (s[0] === 'battery-guard') {
       // Errors carry the same codes as BatteryGuard.kt, so the page can show them in its own language.
       const g = p.batteryGuard, urlOk = u => u.length <= 2000 && /^https?:\/\/[^\s\/?#]+\S*$/i.test(u);

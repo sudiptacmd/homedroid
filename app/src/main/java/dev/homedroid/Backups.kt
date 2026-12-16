@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
@@ -44,7 +45,12 @@ class Backups(context: Context) {
 
     private fun record(r: BackupsCore.Result) = synchronized(lock) {
         val st = state()
-        save(BackupsCore.State(st.settings, st.lastSlot, st.results + (r.module to r)))
+        save(BackupsCore.State(st.settings, st.lastSlot, st.results + (r.module to r), st.restores))
+    }
+
+    private fun recordRestore(r: BackupsCore.Result) = synchronized(lock) {
+        val st = state()
+        save(BackupsCore.State(st.settings, st.lastSlot, st.results, st.restores + (r.module to r)))
     }
 
     /** The modules whose scheduled backup is due now; the slot is marked handled, so each runs once. */
@@ -52,7 +58,7 @@ class Backups(context: Context) {
         val st = state(); val s = st.settings
         if (!s.enabled || s.modules.isEmpty()) return emptyList()
         val slot = s.schedule.due(st.lastSlot, now, ZoneId.systemDefault()) ?: return emptyList()
-        save(BackupsCore.State(s, slot.toEpochMilli(), st.results))
+        save(BackupsCore.State(s, slot.toEpochMilli(), st.results, st.restores))
         s.modules
     }
 
@@ -149,19 +155,9 @@ class Backups(context: Context) {
         while (File(dir, BackupsCore.fileName(app.id, at)).exists()) at = at.plusSeconds(1)
         val final = File(dir, BackupsCore.fileName(app.id, at))
         val partial = File(dir, BackupsCore.partialName(app.id, at))
-        var shown = 0L
         try {
             // Only this module's own services are stopped, and only while its archive is written.
-            pause(app) {
-                FileOutputStream(partial).use { out ->
-                    AppArchive.write(roots, out) { done ->
-                        Jobs.reportBytes(done, bytes.takeIf { it > 0 }, JobProgressCore.PHASE_COPY)
-                        if (done - shown >= maxOf(bytes / 10, 64L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(bytes)}") }
-                    }
-                    out.flush()
-                    out.fd.sync()
-                }
-            }
+            pause(app) { writeArchive(roots, partial, bytes) }
             Files.move(partial.toPath(), final.toPath())
         } catch (e: Exception) {
             partial.delete()
@@ -170,6 +166,93 @@ class Backups(context: Context) {
         Jobs.line("Wrote ${final.name} (${mb(final.length())})")
         prune(dir, app.id, s.keep)
         return BackupsCore.Result(app.id, System.currentTimeMillis(), true, null, final.name, final.length(), scheduled)
+    }
+
+    /** Writes the archive of [roots] to [partial] and syncs it; the caller renames it into place. */
+    private fun writeArchive(roots: List<AppArchive.Root>, partial: File, bytes: Long) {
+        var shown = 0L
+        FileOutputStream(partial).use { out ->
+            AppArchive.write(roots, out) { done ->
+                Jobs.reportBytes(done, bytes.takeIf { it > 0 }, JobProgressCore.PHASE_COPY)
+                if (done - shown >= maxOf(bytes / 10, 64L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(bytes)}") }
+            }
+            out.flush()
+            out.fd.sync()
+        }
+    }
+
+    /**
+     * Restores [module] from the backup file [fileName] as a job. The file must be one of this module's own backups in the
+     * backup folder; its contents are unpacked by [AppArchive.read] only into the module's own folders. First the current state
+     * is archived next to the backups as `<module>-<time>.pre-restore.hdmove` (retention never counts or deletes it), then the
+     * module's settings and database are replaced (its library is merged, only if the backup has one). [install] installs a
+     * module that is missing and keeps it off; [enable] turns it on afterwards. [pause] stops only this module while its
+     * files are replaced. Runs on the installer thread.
+     */
+    fun restore(module: String, fileName: String, pause: (AppDef, () -> Unit) -> Unit, install: (AppDef) -> Unit, enable: (AppDef) -> Unit) {
+        val paths = Paths(ctx)
+        val apps = Apps(ctx, paths)
+        val alpine = Alpine(ctx, paths)
+        val cfg = Config(ctx)
+        val app = apps.catalog.firstOrNull { it.id == module }
+        Jobs.begin("Restoring ${app?.name ?: module}", app?.name)
+        running = true
+        var source: File? = null
+        val error = try {
+            if (app == null) throw IOException("There is no module called $module")
+            val dest = destinationFor(state().settings.destination)
+            val dir = BackupsCore.backupDir(dest, module)
+            val file = BackupsCore.restoreSource(dir, module, fileName) ?: throw IOException("That backup isn't in the backup folder")
+            source = file
+            val arch = Oci.archFor(paths.libDir)
+            if (app.arches.isNotEmpty() && arch !in app.arches) throw IOException("${app.name} isn't available for this phone's CPU ($arch)")
+            val found = FileInputStream(file).use { AppArchive.rootNames(it) }
+            BackupsCore.checkRoots(found, app.data.size, apps.libraryDir(app, cfg, alpine) != null)?.let { throw IOException(it) }
+            val withLibrary = "library" in found
+            val room = paths.root.usableSpace - (256L shl 20)
+            if (file.length() > room) throw IOException("Not enough space on this phone: the backup is ${mb(file.length())} and ${mb(room)} is free")
+            val fresh = !apps.isInstalled(app)
+            if (fresh) { Jobs.line("Installing ${app.name} first"); install(app) }
+            val roots = apps.archiveRoots(app, cfg, alpine, withLibrary)
+            var pre: File? = null
+            if (!fresh) {
+                // Keep what is there now, so a restore that goes wrong or was a mistake can be undone.
+                val bytes = AppArchive.size(roots)
+                val estimate = BackupsCore.estimate(bytes)
+                if (!BackupsCore.hasRoom(estimate, dir.usableSpace)) throw IOException("Not enough space on the drive to keep the current state first: needs about ${mb(estimate)}, ${mb(dir.usableSpace)} free")
+                val at = Instant.now()
+                pre = File(dir, BackupsCore.preRestoreName(module, at))
+            }
+            Jobs.line("Restoring ${file.name} (${mb(file.length())})")
+            pause(app) {
+                if (pre != null) {
+                    val partial = File(pre.path + ".${BackupsCore.PARTIAL_EXT}")
+                    try {
+                        Jobs.line("Keeping the current state as ${pre.name}")
+                        writeArchive(roots, partial, AppArchive.size(roots))
+                        Files.move(partial.toPath(), pre.toPath())
+                    } catch (e: Exception) { partial.delete(); throw e }
+                }
+                try {
+                    // Replace the settings and database; a library is merged, never emptied.
+                    for (p in app.data) alpine.removeGuest(p)
+                    val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
+                    apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
+                    val total = file.length()
+                    AppArchive.read(roots, FileInputStream(file)) { done -> Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY) }
+                } catch (e: Exception) {
+                    throw IOException((e.message ?: e.toString()) + if (pre != null) "; the state from before is kept in ${pre.name}" else "")
+                }
+            }
+            if (fresh) enable(app)
+            Jobs.line("${app.name} restored")
+            null
+        } catch (e: Exception) {
+            e.message ?: e.toString()
+        }
+        recordRestore(BackupsCore.Result(module, System.currentTimeMillis(), error == null, error, fileName, source?.length() ?: 0, false))
+        running = false
+        Jobs.finish(error)
     }
 
     /** Deletes older backups of [module] beyond [keep], and its unfinished ones; only our own files, see [BackupsCore.deletable]. */
@@ -191,12 +274,14 @@ class Backups(context: Context) {
         val error = if (s.destination.isEmpty()) null else try { destinationFor(s.destination); null } catch (e: IOException) { e.message }
         return JSONObject()
             .put("settings", s.toJson())
+            .put("names", JSONObject().also { n -> apps.catalog.forEach { n.put(it.id, it.name) } })
             .put("modules", JSONArray(apps.installed().map { JSONObject().put("id", it.id).put("name", it.name).put("library", it.storagePath != null) }))
             .put("volumes", JSONArray(all.map { t ->
                 JSONObject().put("label", t.label).put("path", t.root.path).put("removable", t.volume.removable)
                     .put("free", t.root.freeSpace).put("needsAccess", Storage.needsAccess(t.volume) && !granted)
             }))
             .put("results", JSONObject().also { r -> st.results.values.forEach { r.put(it.module, it.toJson()) } })
+            .put("restores", JSONObject().also { r -> st.restores.values.forEach { r.put(it.module, it.toJson()) } })
             .put("nextRun", if (s.enabled && s.modules.isNotEmpty()) s.schedule.next(Instant.now(), ZoneId.systemDefault())?.toEpochMilli() ?: JSONObject.NULL else JSONObject.NULL)
             .put("destinationError", error ?: JSONObject.NULL)
             .put("running", running)
@@ -215,9 +300,30 @@ class Backups(context: Context) {
                 synchronized(lock) {
                     val st = state()
                     // Saving starts the clock from now: a slot that already passed isn't owed.
-                    save(BackupsCore.State(BackupsCore.Settings(s.enabled, s.modules, dest, s.keep, s.library, s.schedule), System.currentTimeMillis(), st.results))
+                    save(BackupsCore.State(BackupsCore.Settings(s.enabled, s.modules, dest, s.keep, s.library, s.schedule), System.currentTimeMillis(), st.results, st.restores))
                 }
                 Response.json(json())
+            }
+            r.method == "GET" && seg == listOf("files") -> {
+                val module = r.query["module"].orEmpty()
+                if (!BackupsCore.validModuleId(module)) return Response.error(400, "Pick a module")
+                val dest = state().settings.destination
+                if (dest.isEmpty()) return Response.json(JSONObject().put("files", JSONArray()))
+                val dir = try { BackupsCore.backupDir(destinationFor(dest), module) } catch (e: IOException) { return Response.error(409, e.message ?: "The destination isn't available") }
+                Response.json(JSONObject().put("files", JSONArray(BackupsCore.list(dir, module).map { it.toJson() })))
+            }
+            r.method == "POST" && seg == listOf("restore") -> {
+                val o = r.json()
+                val module = o.optString("module"); val name = o.optString("file")
+                val app = Apps(ctx, Paths(ctx)).catalog.firstOrNull { it.id == module } ?: return Response.error(404, "There is no module called $module")
+                if (!BackupsCore.confirms(o.optString("confirm"), app.name)) return Response.error(400, "Type the module's name to confirm")
+                val dest = state().settings.destination
+                if (dest.isEmpty()) return Response.error(400, "Pick where the backups are kept first")
+                if (Jobs.running) return Response.error(409, "Another job is running; wait for it to finish")
+                val dir = try { BackupsCore.backupDir(destinationFor(dest), module) } catch (e: IOException) { return Response.error(409, e.message ?: "The destination isn't available") }
+                BackupsCore.restoreSource(dir, module, name) ?: return Response.error(404, "That backup isn't in the backup folder")
+                ServerService.restoreBackup(ctx, module, name)
+                Response.ok()
             }
             r.method == "POST" && seg == listOf("run") -> {
                 val st = state(); val s = st.settings

@@ -60,6 +60,49 @@ object BackupsCore {
     fun isPartial(name: String, module: String): Boolean =
         name.endsWith(".$PARTIAL_EXT") && parseName(name.removeSuffix(".$PARTIAL_EXT"), module) != null
 
+    /** Backup made automatically before a restore: not counted by retention and never deleted by it. */
+    fun preRestoreName(module: String, at: Instant) = fileName(module, at).removeSuffix(".$EXT") + ".pre-restore.$EXT"
+
+    /** When the pre-restore archive [name] of [module] was made, or null for any other name. */
+    fun parsePreRestore(name: String, module: String): Instant? =
+        if (name.endsWith(".pre-restore.$EXT")) parseName(name.removeSuffix(".pre-restore.$EXT") + ".$EXT", module) else null
+
+    /** A backup file as listed on the Restore screen. */
+    class Entry(val name: String, val time: Instant, val bytes: Long, val preRestore: Boolean) {
+        fun toJson(): JSONObject = JSONObject().put("name", name).put("time", time.toEpochMilli()).put("bytes", bytes).put("preRestore", preRestore)
+    }
+
+    /** The backups and pre-restore archives of [module] in [dir], newest first; only regular files with our exact names. */
+    fun list(dir: File, module: String): List<Entry> {
+        if (!validModuleId(module)) return emptyList()
+        val base = try { dir.canonicalFile } catch (_: Exception) { return emptyList() }
+        return base.listFiles().orEmpty().mapNotNull { f ->
+            val path = f.toPath()
+            if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(path)) return@mapNotNull null
+            parseName(f.name, module)?.let { Entry(f.name, it, f.length(), false) }
+                ?: parsePreRestore(f.name, module)?.let { Entry(f.name, it, f.length(), true) }
+        }.sortedWith(compareByDescending<Entry> { it.time }.thenByDescending { it.name })
+    }
+
+    /** The file to restore: a listed backup (or pre-restore archive) of [module] in [dir] (a bare name, not a path), or null. */
+    fun restoreSource(dir: File, module: String, name: String): File? =
+        if (name.contains('/') || name.contains('\\') || name.contains('\u0000')) null
+        else list(dir, module).firstOrNull { it.name == name }?.let { File(dir.canonicalFile, it.name) }
+
+    /**
+     * Checks the roots an archive holds against those [module]'s data has ([dataCount] settings folders, "appdata",
+     * and "library" when it has one). Returns an error, or null when the archive can be unpacked into them.
+     */
+    fun checkRoots(found: Set<String>, dataCount: Int, hasLibrary: Boolean): String? {
+        if (found.isEmpty()) return "This backup is empty"
+        val allowed = (0 until dataCount).map { "data$it" } + "appdata" + (if (hasLibrary) listOf("library") else emptyList())
+        val extra = found.filter { it !in allowed }
+        return if (extra.isEmpty()) null else "This backup doesn't belong to this module (it holds ${extra.first()})"
+    }
+
+    /** Whether typed [text] confirms restoring [moduleName]. */
+    fun confirms(text: String?, moduleName: String) = text != null && text.trim().equals(moduleName.trim(), ignoreCase = true) && moduleName.isNotBlank()
+
     /** Where backups of [module] go under [destination]. */
     fun backupDir(destination: File, module: String) = File(File(destination, FOLDER), module)
 
@@ -211,9 +254,10 @@ object BackupsCore {
     }
 
     /** Everything saved between runs: settings, the last handled slot, and each module's last result. */
-    class State(val settings: Settings, val lastSlot: Long, val results: Map<String, Result>) {
+    class State(val settings: Settings, val lastSlot: Long, val results: Map<String, Result>, val restores: Map<String, Result> = emptyMap()) {
         fun toJson(): JSONObject = JSONObject().put("settings", settings.toJson()).put("lastSlot", lastSlot)
             .put("results", JSONObject().also { r -> results.values.forEach { r.put(it.module, it.toJson()) } })
+            .put("restores", JSONObject().also { r -> restores.values.forEach { r.put(it.module, it.toJson()) } })
     }
 
     /** The saved state, or the defaults for text that is missing or damaged. */
@@ -224,10 +268,13 @@ object BackupsCore {
         val ids = raw.optJSONArray("modules")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter(::validModuleId)
         val s = settings(JSONObject(raw.toString()).put("modules", JSONArray(ids)).put("enabled", false), ids.toSet()).getOrThrow()
         State(Settings(raw.optBoolean("enabled"), s.modules, s.destination, s.keep, s.library, s.schedule), o.optLong("lastSlot"),
-            o.optJSONObject("results")?.let { r -> r.keys().asSequence().mapNotNull { k -> runCatching { Result.from(r.getJSONObject(k)) }.getOrNull() }.associateBy { it.module } }.orEmpty())
+            results(o.optJSONObject("results")), results(o.optJSONObject("restores")))
     } catch (_: Exception) {
         State(DEFAULT, 0, emptyMap())
     }
+
+    private fun results(r: JSONObject?): Map<String, Result> =
+        r?.keys()?.asSequence()?.mapNotNull { k -> runCatching { Result.from(r.getJSONObject(k)) }.getOrNull() }?.associateBy { it.module }.orEmpty()
 
     /** The job's closing line: null when every backup worked, else what failed. */
     fun summary(total: Int, failed: List<Pair<String, String>>): String? = when {

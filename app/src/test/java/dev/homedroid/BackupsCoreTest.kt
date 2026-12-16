@@ -290,4 +290,68 @@ class BackupsCoreTest {
         assertEquals("Not enough space", BackupsCore.summary(1, listOf("A" to "Not enough space")))
         assertEquals("2 of 3 backups failed: A: x; B: y", BackupsCore.summary(3, listOf("A" to "x", "B" to "y")))
     }
+
+    // --- restore ---
+
+    @Test fun preRestoreArchivesAreNamedApartAndNeverCountedByRetention() {
+        val t = Instant.parse("2026-12-16T03:04:05Z")
+        val name = BackupsCore.preRestoreName("jf", t)
+        assertEquals("jf-20261216T030405Z.pre-restore.hdmove", name)
+        assertEquals(t, BackupsCore.parsePreRestore(name, "jf"))
+        assertNull(BackupsCore.parseName(name, "jf"))
+        assertNull(BackupsCore.parsePreRestore(BackupsCore.fileName("jf", t), "jf"))
+        assertNull(BackupsCore.parsePreRestore(name, "other"))
+        val dir = tmp.newFolder("jf")
+        touch(dir, name); touch(dir, "jf-20260101T000000Z.hdmove"); touch(dir, "jf-20260102T000000Z.hdmove")
+        assertEquals(listOf("jf-20260101T000000Z.hdmove"), BackupsCore.deletable(dir, "jf", 1).map { it.name })
+        assertTrue(BackupsCore.deletable(dir, "jf", 1).none { it.name == name })
+    }
+
+    @Test fun listShowsOurFilesNewestFirstAndNothingElse() {
+        val dir = tmp.newFolder("jf")
+        touch(dir, "jf-20260101T000000Z.hdmove"); touch(dir, "jf-20260103T000000Z.hdmove"); touch(dir, "jf-20260102T000000Z.pre-restore.hdmove")
+        touch(dir, "jf-20260105T000000Z.hdmove.partial"); touch(dir, "notes.txt"); touch(dir, "other-20260105T000000Z.hdmove")
+        File(dir, "jf-20260106T000000Z.hdmove").mkdirs()
+        val l = BackupsCore.list(dir, "jf")
+        assertEquals(listOf("jf-20260103T000000Z.hdmove", "jf-20260102T000000Z.pre-restore.hdmove", "jf-20260101T000000Z.hdmove"), l.map { it.name })
+        assertEquals(listOf(false, true, false), l.map { it.preRestore })
+        assertEquals(1L, l[0].bytes)
+        assertTrue(BackupsCore.list(File(tmp.root, "nope"), "jf").isEmpty()); assertTrue(BackupsCore.list(dir, "../x").isEmpty())
+    }
+
+    @Test fun onlyAListedBackupOfTheModuleCanBeRestored() {
+        val dir = tmp.newFolder("jf"); val outside = tmp.newFile("outside.hdmove")
+        touch(dir, "jf-20260101T000000Z.hdmove"); touch(dir, "jf-20260102T000000Z.pre-restore.hdmove"); touch(dir, "x-20260101T000000Z.hdmove")
+        assertEquals("jf-20260101T000000Z.hdmove", BackupsCore.restoreSource(dir, "jf", "jf-20260101T000000Z.hdmove")!!.name)
+        assertEquals("the undo archive can be restored too", "jf-20260102T000000Z.pre-restore.hdmove", BackupsCore.restoreSource(dir, "jf", "jf-20260102T000000Z.pre-restore.hdmove")!!.name)
+        for (bad in listOf("", "../outside.hdmove", "/etc/passwd", "jf-20260101T000000Z.hdmove/../../x", "x-20260101T000000Z.hdmove",
+            "jf-20260109T000000Z.hdmove", "jf-20260101T000000Z.hdmove\u0000.x", "..\\x")) assertNull(bad, BackupsCore.restoreSource(dir, "jf", bad))
+        assertNull(BackupsCore.restoreSource(dir, "../jf", "jf-20260101T000000Z.hdmove"))
+        try { Files.createSymbolicLink(File(dir, "jf-20260103T000000Z.hdmove").toPath(), outside.toPath()) } catch (_: Exception) { return }
+        assertNull("a link is never restored from", BackupsCore.restoreSource(dir, "jf", "jf-20260103T000000Z.hdmove"))
+    }
+
+    @Test fun archiveMustHoldOnlyThisModulesParts() {
+        assertNull(BackupsCore.checkRoots(setOf("data0", "appdata"), 1, false))
+        assertNull(BackupsCore.checkRoots(setOf("data0", "data1", "appdata", "library"), 2, true))
+        assertNull(BackupsCore.checkRoots(setOf("appdata"), 3, true))
+        assertNotNull(BackupsCore.checkRoots(emptySet(), 1, false))
+        assertNotNull("a part this module doesn't have", BackupsCore.checkRoots(setOf("data0", "data1"), 1, false))
+        assertNotNull("a library for a module without one", BackupsCore.checkRoots(setOf("appdata", "library"), 1, false))
+        assertNotNull(BackupsCore.checkRoots(setOf("etc"), 1, true))
+    }
+
+    @Test fun restoreNeedsTheModuleNameTyped() {
+        assertTrue(BackupsCore.confirms("Jellyfin", "Jellyfin")); assertTrue(BackupsCore.confirms("  jellyfin ", "Jellyfin"))
+        assertFalse(BackupsCore.confirms("", "Jellyfin")); assertFalse(BackupsCore.confirms(null, "Jellyfin")); assertFalse(BackupsCore.confirms("Jelly", "Jellyfin"))
+        assertFalse(BackupsCore.confirms("", ""))
+    }
+
+    @Test fun lastRestoreIsSavedBesideTheBackupResults() {
+        val settings = BackupsCore.settings(body(), setOf("jf")).getOrThrow()
+        val r = BackupsCore.Result("jf", 5, false, "boom", "jf-20260101T000000Z.hdmove", 9, false)
+        val back = BackupsCore.parseState(BackupsCore.State(settings, 1, emptyMap(), mapOf("jf" to r)).toJson().toString())
+        assertEquals("boom", back.restores["jf"]!!.error); assertTrue(back.results.isEmpty())
+        assertTrue(BackupsCore.parseState(BackupsCore.State(settings, 1, emptyMap()).toJson().toString()).restores.isEmpty())
+    }
 }

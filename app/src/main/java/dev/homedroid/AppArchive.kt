@@ -35,6 +35,37 @@ object AppArchive {
         return total
     }
 
+    /**
+     * The root names an archive holds ("data0", "appdata", "library"), read from the entry headers
+     * without unpacking; file contents are skipped. Fails on anything that is not an archive.
+     */
+    fun rootNames(input: InputStream): Set<String> {
+        val data = DataInputStream(input.buffered(1 shl 16))
+        val magic = ByteArray(MAGIC.size).also(data::readFully)
+        if (!magic.contentEquals(MAGIC)) throw IOException("not an app archive")
+        val names = linkedSetOf<String>()
+        while (true) {
+            val type = data.readUnsignedByte().toChar()
+            if (type == 'E') return names
+            val name = data.readUTF()
+            names += name.substringBefore('/')
+            when (type) {
+                'D' -> { data.readInt(); data.readLong() }
+                'F' -> {
+                    data.readInt(); data.readLong()
+                    var left = data.readLong()
+                    if (left < 0) throw IOException("bad size")
+                    while (left > 0) {
+                        val n = data.skipBytes(minOf(left, Int.MAX_VALUE.toLong()).toInt())
+                        if (n <= 0) { data.readByte(); left-- } else left -= n
+                    }
+                }
+                'L' -> data.readUTF()
+                else -> throw IOException("bad archive entry")
+            }
+        }
+    }
+
     fun write(roots: List<Root>, out: OutputStream, progress: (Long) -> Unit = {}) {
         val data = DataOutputStream(out.buffered(1 shl 16))
         data.write(MAGIC)
@@ -88,6 +119,8 @@ object AppArchive {
             when (type) {
                 'D' -> {
                     val mode = data.readInt(); val time = data.readLong()
+                    // A link in the way is never followed (chmod and mkdirs would act on what it points to).
+                    if (Files.isSymbolicLink(target.toPath())) throw IOException("archive writes through a link")
                     if (!target.isDirectory && !target.mkdirs()) throw IOException("could not create ${target.name}")
                     setMode(target, mode)
                     dirTimes += target to time
