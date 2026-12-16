@@ -212,11 +212,14 @@ class BatteryGuard(context: Context, private val cfg: Config) {
 
     private fun error(status: Int, code: String, message: String) = Response.json(JSONObject().put("error", message).put("code", code), status)
 
-    fun handle(r: Request, seg: List<String>): Response {
+    fun handle(r: Request, seg: List<String>, fromPeer: Boolean = false): Response {
         return when {
             r.method == "GET" && seg.isEmpty() -> Response.json(json())
             r.method == "POST" && seg.isEmpty() -> {
                 val o = r.json()
+                // Root control writes the kernel's charging switch: like the other root features it is only changed on this phone.
+                if (fromPeer && (o.optString("control") == BatteryGuardCore.CONTROL_ROOT || cfg.batteryGuardControl == BatteryGuardCore.CONTROL_ROOT))
+                    return error(403, "peer", "Root features can only be changed on this phone")
                 val ready = Root.get(ctx).ready
                 // Looked up before taking the lock: going to root is checked against the files this phone has.
                 val file = if (o.optString("control") == BatteryGuardCore.CONTROL_ROOT && ready) detectNow() else null

@@ -333,7 +333,9 @@ not a device line
 
     @Test fun ownTouchesOnlyTheHomedroidFolder() {
         val s = RootDisksCore.ownScript(RootDisksCore.Ns.SAME, 7, "$root/X-1", 10293, 10293, "ext4")
-        assertTrue("mkdir -p '$root/X-1/Homedroid'" in s)
+        assertTrue("mkdir -p -m 770 '$root/X-1/Homedroid'" in s)
+        // chmod follows links, so the mode is set when the folder is made and never changed afterwards.
+        assertFalse("chmod" in s)
         assertTrue("chown -h 10293:10293 '$root/X-1/Homedroid'" in s)
         // Never follows a "Homedroid" symlink planted on a crafted disk.
         assertTrue("[ ! -L '$root/X-1/Homedroid' ]" in s)

@@ -288,9 +288,9 @@ true
         // vfat, exFAT and NTFS already show every file as the app's (mount options); only Unix filesystems need chown.
         val steps = buildList {
             // A crafted disk can hold a "Homedroid" symlink to anywhere: never follow one as root.
-            add(inNs(ns, appPid, "mkdir -p $home"))
+            add(inNs(ns, appPid, "mkdir -p -m 770 $home"))
             add("[ ! -L $home ] && [ -d $home ]")
-            if (fsType in UNIX_OWNERS) { add(inNs(ns, appPid, "chown -h $uid:$gid $home")); add("[ ! -L $home ]"); add(inNs(ns, appPid, "chmod 770 $home")) }
+            if (fsType in UNIX_OWNERS) { add(inNs(ns, appPid, "chown -h $uid:$gid $home")) }
         }
         return steps.joinToString(" && ")
     }

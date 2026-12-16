@@ -116,7 +116,7 @@ object RootPortsCore {
     private fun family(bin: String, sources: String, maps: List<Mapping>): String {
         val returns = EXCLUDED_INTERFACES.joinToString("\n") { "\$t -A $CHAIN -i $it -j RETURN" }
         val rules = maps.joinToString("\n") {
-            "\$t -A $CHAIN -s $sources -p ${it.proto} --dport ${it.from} -j REDIRECT --to-ports ${it.to}"
+            "\$t -A $CHAIN -s $sources \$L -p ${it.proto} --dport ${it.from} -j REDIRECT --to-ports ${it.to}"
         }
         return """
             |fam_${bin}() (
@@ -124,6 +124,9 @@ object RootPortsCore {
             |t="$bin -w -t nat"
             |${'$'}t -N $CHAIN 2>/dev/null || true
             |${'$'}t -F $CHAIN
+            |# Only packets addressed to the phone are redirected, never ones it forwards. Kernels without xt_addrtype keep the interface exclusions only.
+            |L=""
+            |if ${'$'}t -A $CHAIN -m addrtype --dst-type LOCAL -j RETURN 2>/dev/null; then ${'$'}t -D $CHAIN -m addrtype --dst-type LOCAL -j RETURN; L="-m addrtype --dst-type LOCAL"; fi
             |$returns
             |$rules
             |${'$'}t -C PREROUTING -j $CHAIN 2>/dev/null || ${'$'}t -I PREROUTING 1 -j $CHAIN

@@ -122,6 +122,8 @@ class Root private constructor(context: Context) {
                 val s = shell?.takeIf { granted == true }
                 if (s != null) for (f in features) if (cfg.rootFeatureEnabled(f.id)) revertOne(s, f)
                 s?.close(); shell = null
+                // Still on the worker: a refresh queued behind this task must see root off, or it would open su again.
+                cfg.rootEnabled = false; granted = null
             }
             cfg.rootEnabled = false
             granted = null
