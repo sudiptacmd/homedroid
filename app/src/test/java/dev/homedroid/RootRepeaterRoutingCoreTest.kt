@@ -80,7 +80,7 @@ class RootRepeaterRoutingCoreTest {
 
     @Test fun applyScriptRoutesAndMasquerades() {
         val s = RootRepeaterRoutingCore.applyScript(plan(RootRepeaterRoutingCore.Dns("192.168.10.1", null)), "/data/user/0/dev.homedroid/files/flag")
-        assertTrue(s.contains("echo 1 > /proc/sys/net/ipv4/ip_forward; : > '/data/user/0/dev.homedroid/files/flag'"))
+        assertTrue(s.contains("echo 1 > /proc/sys/net/ipv4/ip_forward; rm -f '/data/user/0/dev.homedroid/files/flag'; ( set -C; : > '/data/user/0/dev.homedroid/files/flag' )"))
         assertTrue(s.contains("-A HD_RPT_POST -s 192.168.49.0/24 -o 'wlan0' -j MASQUERADE"))
         assertTrue(s.contains("-A HD_RPT_FWD -i 'p2p-wlan0-0' -o 'wlan0' -j ACCEPT"))
         assertTrue(s.contains("-A HD_RPT_FWD -i 'wlan0' -o 'p2p-wlan0-0' -m state --state ESTABLISHED,RELATED -j ACCEPT"))
@@ -118,5 +118,19 @@ class RootRepeaterRoutingCoreTest {
         assertEquals("waiting", RootRepeaterRoutingCore.statusJson("waiting", null).getString("state"))
         val j = RootRepeaterRoutingCore.statusJson("routing", plan(RootRepeaterRoutingCore.Dns("192.168.10.1", null)))
         assertEquals("wlan0", j.getString("upstream")); assertEquals("p2p-wlan0-0", j.getString("group")); assertEquals("192.168.10.1", j.getString("dns"))
+    }
+
+    @Test fun markerNeverFollowsASymlinkPlantedByTheApp() {
+        val dir = java.nio.file.Files.createTempDirectory("hd-marker").toFile()
+        try {
+            val victim = java.io.File(dir, "victim").apply { writeText("keep me") }
+            val marker = java.io.File(dir, "marker")
+            java.nio.file.Files.createSymbolicLink(marker.toPath(), victim.toPath())
+            val p = ProcessBuilder("/bin/sh", "-c", RootRepeaterRoutingCore.markerCreate(marker.path)).redirectErrorStream(true).start()
+            p.inputStream.readBytes(); assertEquals(0, p.waitFor())
+            assertEquals("keep me", victim.readText())
+            assertFalse(java.nio.file.Files.isSymbolicLink(marker.toPath()))
+            assertTrue(marker.isFile)
+        } finally { dir.deleteRecursively() }
     }
 }

@@ -36,7 +36,11 @@ object RootKeepAliveCore {
             fun fromJson(text: String): Snapshot? = try {
                 val j = JSONObject(text)
                 fun s(k: String) = if (j.isNull(k)) null else j.getString(k)
-                Snapshot(s("sync"), s("phantom"), s("monitor"), j.optBoolean("addedToWhitelist"), s("appOp"))
+                // The file sits in the app's files: only values the settings can really hold are ever handed back to root.
+                fun ok(v: String?, re: Regex) = v == null || re.matches(v)
+                val snap = Snapshot(s("sync"), s("phantom"), s("monitor"), j.optBoolean("addedToWhitelist"), s("appOp"))
+                if (ok(snap.sync, Regex("[a-z_]{1,32}")) && ok(snap.phantom, Regex("[0-9]{1,10}")) &&
+                    ok(snap.monitor, Regex("true|false|[0-9]{1,10}")) && ok(snap.appOp, Regex("[a-z_]{1,32}"))) snap else null
             } catch (_: Exception) { null }
         }
     }

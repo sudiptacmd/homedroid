@@ -134,6 +134,13 @@ object RootRepeaterRoutingCore {
 
     private val PRIVATE_V4 = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10"
 
+    /**
+     * Creates the marker without ever following a link: the marker sits in the app's files, so anything running as the
+     * app could replace it with a symlink, and a plain `: > file` as root would then truncate the link's target.
+     * The link is removed first and the file made with O_EXCL (noclobber), which refuses to open through a link.
+     */
+    fun markerCreate(markerFile: String): String { val m = RootCore.quote(markerFile); return "rm -f $m; ( set -C; : > $m )" }
+
     /** Sets everything up for [p]. [markerFile] records that this run switched forwarding on. Running it again changes nothing. */
     fun applyScript(p: Plan, markerFile: String): String {
         val g = RootCore.quote(p.group); val u = RootCore.quote(p.upstream.iface)
@@ -150,7 +157,7 @@ object RootRepeaterRoutingCore {
         val block = if (p.allowLan) "" else "iptables -w -A $FWD_CHAIN -i $g -d $PRIVATE_V4 -j DROP"
         return """
             |set -e
-            |if [ "${'$'}(cat $FORWARD_FILE)" != 1 ]; then echo 1 > $FORWARD_FILE; : > ${RootCore.quote(markerFile)}; fi
+            |if [ "${'$'}(cat $FORWARD_FILE)" != 1 ]; then echo 1 > $FORWARD_FILE; ${markerCreate(markerFile)}; fi
             |for c in "nat $PRE_CHAIN" "nat $POST_CHAIN" "filter $FWD_CHAIN"; do
             |  set -- ${'$'}c
             |  iptables -w -t ${'$'}1 -N ${'$'}2 2>/dev/null || true

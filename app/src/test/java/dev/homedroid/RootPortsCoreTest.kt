@@ -58,7 +58,10 @@ class RootPortsCoreTest {
         assertTrue(s.contains("-N HD_PORTS")); assertTrue(s.contains("-F HD_PORTS"))
         // One jump from PREROUTING, only when it is missing.
         assertTrue(s.contains("\$t -C PREROUTING -j HD_PORTS 2>/dev/null || \$t -I PREROUTING 1 -j HD_PORTS"))
-        assertTrue(s.contains("-p tcp --dport 80 -j REDIRECT --to-ports 8080"))
+        assertTrue(s.contains("-s ${RootPortsCore.SOURCES_V4} \$L -p tcp --dport 80 -j REDIRECT --to-ports 8080"))
+        // Only traffic addressed to the phone is redirected, never traffic it forwards for someone else.
+        assertEquals(Regex("-j REDIRECT").findAll(s).count(), Regex("\\\$L -p").findAll(s).count())
+        assertTrue(s.contains("-m addrtype --dst-type LOCAL -j RETURN"))
         assertTrue(s.contains("-p udp --dport 53 -j REDIRECT --to-ports 1053"))
         assertTrue(s.contains("-p tcp --dport 53 -j REDIRECT --to-ports 1053"))
         assertFalse(s.contains("--dport 443"))
@@ -69,7 +72,7 @@ class RootPortsCoreTest {
         assertTrue(s.contains("-s ${RootPortsCore.SOURCES_V4}")); assertTrue(s.contains("-s ${RootPortsCore.SOURCES_V6}"))
         // Never touches Android's chains, and doesn't depend on the phone's addresses (they change; addrtype is often missing).
         assertFalse(s.contains("tetherctrl")); assertFalse(s.contains("oem_"))
-        assertFalse(s.contains("addrtype")); assertFalse(s.contains(" -d "))
+        assertFalse(s.contains(" -d "))
         assertEquals(2 * maps.size, Regex("-j REDIRECT").findAll(s).count())
         // IPv6 failing must not fail the script, IPv4 failing must.
         assertTrue(s.contains("[ \"\$r\" = 0 ] || exit 1")); assertTrue(s.contains("ip6tables: IPv6 NAT is not available"))
