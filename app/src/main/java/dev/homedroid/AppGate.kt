@@ -110,18 +110,49 @@ object GateCore {
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 
     /** A self-contained page (no scripts, no outside resources) with the login form. */
-    fun loginPage(app: String, next: String, error: String?): String = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    /** The login page's words in the dashboard's languages, chosen like the dashboard (Accept-Language). */
+    class Copy(val lang: String, val lead: String, val password: String, val logIn: String, val wrong: String, val locked: String)
+    private val COPY = listOf(
+        Copy("en", "Log in with the Homedroid dashboard password, shown in the Homedroid app on the phone.", "Password", "Log in",
+            "Incorrect password", "Too many password attempts. Try again in %1 seconds."),
+        Copy("pt-BR", "Entre com a senha do painel do Homedroid, exibida no app Homedroid do celular.", "Senha", "Entrar",
+            "Senha incorreta", "Muitas tentativas de senha. Tente de novo em %1 segundos."),
+        Copy("ar", "سجّل الدخول بكلمة مرور لوحة تحكم Homedroid الظاهرة في تطبيق Homedroid على الهاتف.", "كلمة المرور", "تسجيل الدخول",
+            "كلمة المرور غير صحيحة", "محاولات كثيرة لكلمة المرور. حاول مجددًا بعد %1 ثانية."),
+        Copy("ru", "Войдите с паролем панели Homedroid — он показан в приложении Homedroid на телефоне.", "Пароль", "Войти",
+            "Неверный пароль", "Слишком много попыток ввода пароля. Повторите через %1 с."),
+    )
+
+    /** The first of the browser's languages the page is translated into; English otherwise. */
+    fun copy(acceptLanguage: String?): Copy {
+        for (tag in acceptLanguage.orEmpty().split(',').map { it.substringBefore(';').trim().lowercase() }) {
+            val lang = when {
+                tag.startsWith("pt") -> "pt-BR"; tag.startsWith("ar") -> "ar"; tag.startsWith("ru") -> "ru"; tag.startsWith("en") -> "en"
+                else -> continue
+            }
+            return COPY.first { it.lang == lang }
+        }
+        return COPY[0]
+    }
+
+    /** The login error in [c]'s language: the dashboard's English messages are known; anything else stays as it is. */
+    fun error(c: Copy, message: String): String = when {
+        message == "Incorrect password" -> c.wrong
+        else -> Regex("Try again in (\\d+) seconds").find(message)?.let { c.locked.replace("%1", it.groupValues[1]) } ?: message
+    }
+
+    fun loginPage(app: String, next: String, error: String?, c: Copy = COPY[0]): String = """<!doctype html>
+<html lang="${c.lang}" dir="${if (c.lang == "ar") "rtl" else "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><title>${esc(app)} · Homedroid</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:Canvas;color:CanvasText}
 form{width:min(340px,90vw);display:flex;flex-direction:column;gap:12px}h1{font-size:20px;margin:0}p{margin:0;opacity:.8}
 input,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #8888}button{cursor:pointer}.bad{color:#c62828}</style></head>
 <body><form method="post" action="$LOGIN"><h1>${esc(app)}</h1>
-<p>Log in with the Homedroid dashboard password, shown in the Homedroid app on the phone.</p>
-${if (error != null) "<p class=\"bad\" role=\"alert\">${esc(error)}</p>" else ""}
+<p>${esc(c.lead)}</p>
+${if (error != null) "<p class=\"bad\" role=\"alert\">${esc(error(c, error))}</p>" else ""}
 <input type="hidden" name="next" value="${esc(next)}">
-<label>Password <input type="password" name="password" autocomplete="current-password" required autofocus style="width:100%;box-sizing:border-box"></label>
-<button type="submit">Log in</button></form></body></html>"""
+<label>${esc(c.password)} <input type="password" name="password" autocomplete="current-password" required autofocus style="width:100%;box-sizing:border-box"></label>
+<button type="submit">${esc(c.logIn)}</button></form></body></html>"""
 }
 
 /**
@@ -162,7 +193,7 @@ class AppGate(
     private fun handle(r: Request): Response = if (!allowed(r)) Response.error(403, "This address is blocked by the dashboard firewall")
     else when (GateCore.decide(r.method, r.path, r.headers["accept"], session(r), open, appAuth,
         bearer = r.headers["authorization"].orEmpty().trim().let { it.length > 7 && it.startsWith("Bearer ", ignoreCase = true) }, closed = closed)) {
-        GateCore.Action.LOGIN_PAGE -> html(200, GateCore.loginPage(name, GateCore.safeNext(r.query["next"]), null))
+        GateCore.Action.LOGIN_PAGE -> html(200, GateCore.loginPage(name, GateCore.safeNext(r.query["next"]), null, GateCore.copy(r.headers["accept-language"])))
         GateCore.Action.LOGIN_POST -> {
             // A form on another site can't log anyone in here.
             if (r.headers["sec-fetch-site"] == "cross-site") Response.error(403, "Log in from this page")
@@ -171,7 +202,7 @@ class AppGate(
                 val next = GateCore.safeNext(form["next"])
                 login(r, form["password"].orEmpty()).fold(
                     { cookie -> Response(303, ByteArray(0), "text/plain", mapOf("Location" to next, "Set-Cookie" to cookie)) },
-                    { e -> html(401, GateCore.loginPage(name, next, e.message ?: "Incorrect password")) },
+                    { e -> html(401, GateCore.loginPage(name, next, e.message ?: "Incorrect password", GateCore.copy(r.headers["accept-language"]))) },
                 )
             }
         }
