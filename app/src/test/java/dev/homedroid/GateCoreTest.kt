@@ -145,4 +145,17 @@ class GateCoreTest {
         assertEquals("only Home Assistant", setOf("homeassistant"), gated.values.filter { it.gate!!.appAuth }.map { it.id }.toSet())
         for (a in gated.values) assertFalse("${a.id} doesn't listen on every address", Regex("0\\.0\\.0\\.0:${a.port}\\b").containsMatchIn(a.install + a.run))
     }
+
+    @Test fun theLoginPageFollowsTheBrowserLanguage() {
+        assertEquals("ru", GateCore.copy("ru-RU,ru;q=0.9,en;q=0.8").lang)
+        assertEquals("pt-BR", GateCore.copy("pt-PT").lang)
+        assertEquals("first language the page has", "en", GateCore.copy("de-DE,en;q=0.5,ru;q=0.4").lang)
+        assertEquals("en", GateCore.copy(null).lang)
+        val ar = GateCore.copy("ar")
+        val page = GateCore.loginPage("Syncthing", "/", "Too many password attempts. Try again in 42 seconds.", ar)
+        assertTrue(page.contains("lang=\"ar\" dir=\"rtl\""))
+        assertTrue("the wait is kept", page.contains(ar.locked.replace("%1", "42")))
+        assertEquals("Неверный пароль", GateCore.error(GateCore.copy("ru"), "Incorrect password"))
+        assertEquals("an unknown message stays as it is", "Odd", GateCore.error(GateCore.copy("ru"), "Odd"))
+    }
 }
