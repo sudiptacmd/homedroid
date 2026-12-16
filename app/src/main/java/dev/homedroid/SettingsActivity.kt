@@ -45,6 +45,9 @@ class SettingsActivity : MobileActivity() {
     private lateinit var rootManage: MobileUi.ListRow
     private lateinit var appSilent: MobileUi.SwitchRow
     private lateinit var appAuto: MobileUi.SwitchRow
+    private lateinit var modulesAuto: MobileUi.SwitchRow
+    private lateinit var modulesWindow: MobileUi.ListRow
+    private lateinit var modulesDays: MobileUi.ListRow
 
     /** Seconds before the app lock asks for the PIN again, in the order the sheet shows them. */
     private val lockTimes = listOf(0, 60, 300, 900)
@@ -213,7 +216,7 @@ class SettingsActivity : MobileActivity() {
         // About
         val about = design.group(page, getString(R.string.settings_about))
         about.item(design.listRow(Icon.Download, getString(R.string.settings_updates), getString(R.string.settings_updates_body), Trailing.External) { DashboardActivity.open(this, "settings") }.view)
-        // Opt-in and off by default; they exist from Android 12.
+        // Automatic updates are opt-in and off by default; the app ones exist from Android 12.
         appSilent = design.switchRow(Icon.Download, getString(R.string.settings_app_silent), getString(R.string.settings_app_silent_body), cfg.appSilentInstall) {
             cfg.appSilentInstall = it
             if (!it) cfg.appAutoUpdate = false
@@ -221,6 +224,15 @@ class SettingsActivity : MobileActivity() {
         }
         appAuto = design.switchRow(Icon.Refresh, getString(R.string.settings_app_auto), getString(R.string.settings_app_auto_body), cfg.appAutoUpdate) { cfg.appAutoUpdate = it }
         if (UpdaterCore.silentSupported(Build.VERSION.SDK_INT)) { about.item(appSilent.view); about.item(appAuto.view) }
+        modulesAuto = design.switchRow(Icon.Refresh, getString(R.string.settings_modules_auto), getString(R.string.settings_modules_auto_body), cfg.modulesAutoUpdate.enabled) {
+            cfg.modulesAutoUpdate = cfg.modulesAutoUpdate.let { s -> AutoUpdateCore.Schedule(it, s.startMinute, s.hours, s.days) }
+            bind()
+        }
+        about.item(modulesAuto.view)
+        modulesWindow = design.listRow(Icon.Clock, getString(R.string.settings_modules_window), null) { editUpdateWindow() }
+        about.item(modulesWindow.view)
+        modulesDays = design.listRow(Icon.Calendar, getString(R.string.settings_modules_days), null) { editUpdateDays() }
+        about.item(modulesDays.view)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         page.addView(design.text(getString(R.string.settings_version, version), TypeStyle.BodySmall, p.onSurfaceVariant).apply {
             gravity = android.view.Gravity.CENTER
@@ -245,6 +257,12 @@ class SettingsActivity : MobileActivity() {
         appSilent.set(cfg.appSilentInstall, animate = false)
         appAuto.set(cfg.appAutoUpdate, animate = false)
         appAuto.setEnabled(cfg.appSilentInstall)
+        val window = cfg.modulesAutoUpdate
+        modulesAuto.set(window.enabled, animate = false)
+        modulesWindow.setValue(getString(R.string.settings_modules_window_value, AutoUpdateCore.formatTime(window.startMinute), window.hours))
+        modulesDays.setValue(daysLabel(window.days))
+        modulesWindow.setVisible(window.enabled)
+        modulesDays.setVisible(window.enabled)
         ssh.set(cfg.sshEnabled, animate = false)
         ssh.row.setSupporting(getString(R.string.settings_ssh_support, cfg.sshPort))
         sshPort.setValue(cfg.sshPort.toString())
@@ -416,6 +434,42 @@ class SettingsActivity : MobileActivity() {
             bind(); true
         }
         save
+    }
+
+    private val dayPresets get() = listOf(
+        AutoUpdateCore.ALL_DAYS to getString(R.string.settings_days_every),
+        setOf(1, 2, 3, 4, 5) to getString(R.string.settings_days_weekdays),
+        setOf(6, 7) to getString(R.string.settings_days_weekends),
+    )
+
+    /** "Every day", "Weekdays", "Weekends", or the short day names the user picked in the dashboard. */
+    private fun daysLabel(days: Set<Int>): String = dayPresets.firstOrNull { it.first == days }?.second
+        ?: days.sorted().joinToString(", ") { java.time.DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) }
+
+    private fun editUpdateWindow() = editor(getString(R.string.settings_modules_window), getString(R.string.settings_modules_window_sheet_body)) { s ->
+        val now = cfg.modulesAutoUpdate
+        val start = design.field(s.body, getString(R.string.settings_modules_start), AutoUpdateCore.formatTime(now.startMinute))
+        val hours = design.field(s.body, getString(R.string.settings_modules_hours), now.hours.toString(), numeric = true)
+        val save: () -> Boolean = save@{
+            start.error(null); hours.error(null)
+            val minute = AutoUpdateCore.parseTime(start.value)
+            val length = hours.value.trim().toIntOrNull()
+            if (minute == null) { start.error(getString(R.string.settings_modules_start_error)); return@save false }
+            if (length == null || !AutoUpdateCore.validHours(length)) { hours.error(getString(R.string.settings_modules_hours_error)); return@save false }
+            cfg.modulesAutoUpdate = AutoUpdateCore.Schedule(now.enabled, minute, length, now.days)
+            design.snackbar(getString(R.string.settings_modules_window_saved))
+            bind(); true
+        }
+        save
+    }
+
+    private fun editUpdateDays() {
+        val presets = dayPresets
+        val days = cfg.modulesAutoUpdate.days
+        design.choose(getString(R.string.settings_modules_days), presets.map { it.second to null }, presets.indexOfFirst { it.first == days }) { i ->
+            cfg.modulesAutoUpdate = cfg.modulesAutoUpdate.let { s -> AutoUpdateCore.Schedule(s.enabled, s.startMinute, s.hours, presets[i].first) }
+            bind()
+        }
     }
 
     private fun portFree(port: Int) = try { java.net.ServerSocket(port).close(); true } catch (_: java.io.IOException) { false }

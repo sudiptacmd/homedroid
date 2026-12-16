@@ -154,6 +154,21 @@ class Config(ctx: Context) {
         get() = prefs.getLong("app_auto_checked_at", 0L)
         set(v) = prefs.edit().putLong("app_auto_checked_at", v).apply()
 
+    /** "Update modules automatically" (off by default), its daily window and the date its window last ran (see [AutoUpdateCore]). */
+    var modulesAutoUpdate: AutoUpdateCore.Schedule
+        get() = AutoUpdateCore.Schedule(
+            prefs.getBoolean("modules_auto", false),
+            AutoUpdateCore.parseTime(prefs.getString("modules_auto_start", AutoUpdateCore.DEFAULT_START)) ?: AutoUpdateCore.parseTime(AutoUpdateCore.DEFAULT_START)!!,
+            prefs.getInt("modules_auto_hours", AutoUpdateCore.DEFAULT_HOURS).takeIf(AutoUpdateCore::validHours) ?: AutoUpdateCore.DEFAULT_HOURS,
+            AutoUpdateCore.parseDays(prefs.getString("modules_auto_days", "")),
+        )
+        set(v) = prefs.edit().putBoolean("modules_auto", v.enabled).putString("modules_auto_start", AutoUpdateCore.formatTime(v.startMinute))
+            .putInt("modules_auto_hours", v.hours).putString("modules_auto_days", AutoUpdateCore.formatDays(v.days)).apply()
+
+    var modulesAutoLastDay: String
+        get() = prefs.getString("modules_auto_last_day", "").orEmpty()
+        set(v) = prefs.edit().putString("modules_auto_last_day", v).apply()
+
     /**
      * Keep Homedroid's own logs (service output, install jobs, the web access log, SSH session
      * and shell history, the MCP audit log) in memory only, to spare the phone's flash storage.

@@ -2675,6 +2675,20 @@ const DASH_ROWS = [
   ['Needs Android 12 or later. Android may still ask you to confirm on the phone.', 'Exige Android 12 ou mais recente. O Android ainda pode pedir que você confirme no celular.', 'يتطلب Android 12 أو أحدث. قد يطلب Android منك التأكيد على الهاتف مع ذلك.', 'Нужен Android 12 или новее. Android всё равно может попросить подтверждение на телефоне.'],
   ['Check for app updates daily and install them', 'Verificar atualizações do app todo dia e instalá-las', 'التحقق من تحديثات التطبيق يوميًا وتثبيتها', 'Проверять обновления приложения каждый день и устанавливать их'],
   ['Installs a new Homedroid version by itself. Needs the option above.', 'Instala sozinho uma nova versão do Homedroid. Depende da opção acima.', 'يثبّت إصدارًا جديدًا من Homedroid تلقائيًا. يتطلب الخيار أعلاه.', 'Сама устанавливает новую версию Homedroid. Нужна опция выше.'],
+  ['Update modules automatically', 'Atualizar módulos automaticamente', 'تحديث الوحدات تلقائيًا', 'Обновлять модули автоматически'],
+  ['Once a day, inside the window below, if updates are available', 'Uma vez por dia, dentro da janela abaixo, se houver atualizações', 'مرة واحدة يوميًا، ضمن النافذة أدناه، إذا توفرت تحديثات', 'Раз в день, в окне ниже, если есть обновления'],
+  ['Start time', 'Horário de início', 'وقت البدء', 'Время начала'],
+  ['Window length', 'Duração da janela', 'مدة النافذة', 'Длина окна'],
+  ['1 hour', '1 hora', 'ساعة واحدة', '1 час'],
+  ['2 hours', '2 horas', 'ساعتان', '2 часа'],
+  ['3 hours', '3 horas', '3 ساعات', '3 часа'],
+  ['4 hours', '4 horas', '4 ساعات', '4 часа'],
+  ['5 hours', '5 horas', '5 ساعات', '5 часов'],
+  ['6 hours', '6 horas', '6 ساعات', '6 часов'],
+  ['Days', 'Dias', 'الأيام', 'Дни'],
+  ['Outdated modules update one by one, like <b>Update all</b>, once a day inside this window. Services pause briefly while they update.', 'Os módulos desatualizados são atualizados um a um, como em <b>Atualizar tudo</b>, uma vez por dia dentro desta janela. Os serviços pausam por pouco tempo enquanto atualizam.', 'تُحدَّث الوحدات القديمة واحدة تلو الأخرى، مثل <b>تحديث الكل</b>، مرة واحدة يوميًا ضمن هذه النافذة. تتوقف الخدمات مؤقتًا أثناء التحديث.', 'Устаревшие модули обновляются по одному, как при <b>Обновить все</b>, раз в день в этом окне. Службы ненадолго приостанавливаются на время обновления.'],
+  ['Update window saved', 'Janela de atualização salva', 'تم حفظ نافذة التحديث', 'Окно обновления сохранено'],
+  ['Choose at least one day', 'Escolha pelo menos um dia', 'اختر يومًا واحدًا على الأقل', 'Выберите хотя бы один день'],
   ['Android asks you to confirm each update on the phone. The server restarts on the new version by itself; settings, apps and data are kept.', 'O Android pede que você confirme cada atualização no celular. O servidor reinicia sozinho na nova versão; configurações, apps e dados são mantidos.', 'يطلب Android منك تأكيد كل تحديث على الهاتف. يعيد الخادم التشغيل بالإصدار الجديد تلقائيًا؛ وتُحفظ الإعدادات والتطبيقات والبيانات.', 'Android просит подтверждать каждое обновление на телефоне. Сервер сам перезапускается на новой версии; настройки, приложения и данные сохраняются.'],
   ['Dashboard: %1 · SSH: %2 · Web hosting: %3', 'Painel: %1 · SSH: %2 · Hospedagem web: %3', 'لوحة التحكم: %1 · SSH: %2 · استضافة الويب: %3', 'Панель: %1 · SSH: %2 · Веб-хостинг: %3'],
   ['from %1', 'de %1', 'من %1', 'с %1'],
@@ -8073,7 +8087,7 @@ $('#modSearch').lang = $('#modNoMatches').lang = moduleSearchLocale;
 $('#modNoMatches').textContent = moduleSearchText.empty;
 INP.modSearch = drawModuleList;
 document.addEventListener('change', e => { const t = e.target.closest?.('[data-change]'); if (t) CHG[t.dataset.change]?.(t, e); });
-CHG.updSetting = el => updSettingChange(el); // Automatic updates
+CHG.updSetting = el => updSettingChange(el); CHG.updWindow = el => updWindowChange(el); // Automatic updates
 document.addEventListener('input', e => { const t = e.target.closest?.('[data-input]'); if (t) INP[t.dataset.input]?.(t, e); });
 async function copyText(text, what = 'Copied') {
   try { await navigator.clipboard.writeText(text); toast(what); return; } catch (e) { /* not a secure context, or blocked: fall back */ }
@@ -11333,13 +11347,23 @@ async function waitForNewVersion() {
   }
 }
 // ---- Automatic updates -----------------------------------------------------------------
-// Opt-in and off by default: app updates without Android's prompt (Android 12+) and the daily automatic
-// app update. The phone does the scheduling.
+// Opt-in and off by default: app updates without Android's prompt (Android 12+), the daily automatic
+// app update, and "Update modules automatically" in a daily window. The phone does the scheduling.
+const UPD_DAY_NAMES = d => new Date(2024, 0, d).toLocaleDateString(dashLocale(), {weekday: 'short'});
 function autoUpdateMarkup(u) {
+  const m = u.modulesAuto || {enabled: false, start: '03:00', hours: 2, days: [1, 2, 3, 4, 5, 6, 7]};
   const parts = [`<div class="stack" data-auto-updates>`];
   if (u.silentSupported) {
     parts.push(`<label class="check"><input type="checkbox" data-change="updSetting" data-key="silentInstall" ${u.silentInstall ? 'checked' : ''}><span>Install app updates without asking<br><span class="hint">Needs Android 12 or later. Android may still ask you to confirm on the phone.</span></span></label>`);
     parts.push(`<label class="check"><input type="checkbox" data-change="updSetting" data-key="autoUpdate" ${u.autoUpdate ? 'checked' : ''} ${u.silentInstall ? '' : 'disabled'}><span>Check for app updates daily and install them<br><span class="hint">Installs a new Homedroid version by itself. Needs the option above.</span></span></label>`);
+  }
+  parts.push(`<label class="check"><input type="checkbox" data-change="updSetting" data-key="modulesEnabled" ${m.enabled ? 'checked' : ''}><span>Update modules automatically<br><span class="hint">Once a day, inside the window below, if updates are available</span></span></label>`);
+  if (m.enabled) {
+    parts.push(`<div class="row" style="flex-wrap:wrap;gap:10px 16px" data-update-window>
+      <label class="field">Start time<input type="time" name="start" value="${esc(m.start)}" data-change="updWindow" required></label>
+      <label class="field">Window length<select name="hours" data-change="updWindow">${[1, 2, 3, 4, 5, 6].map(h => `<option value="${h}" ${h === m.hours ? 'selected' : ''}>${h === 1 ? '1 hour' : h + ' hours'}</option>`).join('')}</select></label>
+      <div class="field">Days<div class="row" style="flex-wrap:wrap;gap:6px">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label class="check slim"><input type="checkbox" name="day" value="${d}" data-change="updWindow" ${m.days.includes(d) ? 'checked' : ''}><span translate="no">${esc(UPD_DAY_NAMES(d))}</span></label>`).join('')}</div></div></div>
+      <div class="hint">Outdated modules update one by one, like <b>Update all</b>, once a day inside this window. Services pause briefly while they update.</div>`);
   }
   parts.push('</div>');
   return parts.join('');
@@ -11350,7 +11374,16 @@ async function saveUpdateSettings(body, done) {
 }
 function updSettingChange(el) {
   const key = el.dataset.key;
+  if (key === 'modulesEnabled') return saveUpdateSettings({modules: {enabled: el.checked}});
   return saveUpdateSettings({[key]: el.checked});
+}
+function updWindowChange(el) {
+  const box = el.closest('[data-update-window]');
+  const days = [...box.querySelectorAll('input[name=day]:checked')].map(i => Number(i.value));
+  if (!days.length) { toast('Choose at least one day', true); return renderUpdate(); }
+  const start = box.querySelector('[name=start]').value;
+  if (!start) return renderUpdate();
+  return saveUpdateSettings({modules: {start, hours: Number(box.querySelector('[name=hours]').value), days}}, 'Update window saved');
 }
 // ---- End automatic updates --------------------------------------------------------------
 $('#apkPick').onchange = e => {

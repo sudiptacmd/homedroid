@@ -1089,15 +1089,19 @@ class Dashboard(private val ctx: Context) {
     }
 
     /**
-     * The Updates card's switches: app updates without a prompt, and the daily automatic one.
-     * Only fields present in the body change. The unattended app install is refused on
-     * Android 11 and older, where it does not exist.
+     * The Updates card's switches: app updates without a prompt (and the daily automatic one), and
+     * "Update modules automatically" with its window. Only fields present in the body change.
+     * The unattended app install is refused on Android 11 and older, where it does not exist.
      */
     private fun saveUpdateSettings(r: Request): Response = synchronized(cfg) {
         val body = r.json()
         for (key in listOf("silentInstall", "autoUpdate")) {
             if (body.has(key) && body.opt(key) !is Boolean) return Response.error(400, "Invalid update preference")
         }
+        val modules = body.optJSONObject("modules")
+        if (body.has("modules") && modules == null) return Response.error(400, "Invalid automatic module update settings")
+        val schedule = modules?.let { AutoUpdateCore.apply(cfg.modulesAutoUpdate, it) }
+        schedule?.second?.let { return Response.error(400, it) }
         val silent = if (body.has("silentInstall")) body.getBoolean("silentInstall") else cfg.appSilentInstall
         val auto = if (body.has("autoUpdate")) body.getBoolean("autoUpdate") else cfg.appAutoUpdate
         if ((silent && !cfg.appSilentInstall || auto && !cfg.appAutoUpdate) && !UpdaterCore.silentSupported(android.os.Build.VERSION.SDK_INT)) {
@@ -1106,6 +1110,7 @@ class Dashboard(private val ctx: Context) {
         cfg.appSilentInstall = silent
         // The daily check is an extra of the silent install: switching that off switches it off too.
         cfg.appAutoUpdate = auto && silent
+        schedule?.first?.let { cfg.modulesAutoUpdate = it }
         return Response.ok()
     }
 

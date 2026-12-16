@@ -70,6 +70,7 @@ object Updater {
             .put("silentInstall", cfg.appSilentInstall)
             .put("autoUpdate", cfg.appAutoUpdate)
             .put("confirmReason", if (state == "confirm") UpdaterCore.confirmReason(silentRequested) else JSONObject.NULL)
+            .put("modulesAuto", cfg.modulesAutoUpdate.toJson())
     }
 
     /** Reads the newest release from GitHub and picks the APK for this phone. */
