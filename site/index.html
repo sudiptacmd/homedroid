@@ -407,6 +407,14 @@
 <p>A standby clock, a button deck for your computer and a wireless webcam. With camera controls for the webcam, and a MacroPads deck you can restyle.</p>
 <span class="feature-meta">Dock · MacroPads · Homedroid Desktop</span>
 </article>
+<article class="feature">
+<span class="eyebrow">10 / VERSION 2.0</span>
+<h3>What’s new in 2.0</h3>
+<p>Optional root features (off by default): keep-alive, ports 80 and 53, repeater routing without a proxy, USB disks, CPU profile, scheduled reboot, an experimental chroot mode and root charge control for Battery guard. Homedroid never roots a phone.</p>
+<p>Scheduled module backups to a folder or USB drive with restore, port forwarding to devices on your network, optional automatic updates for the app (Android 12+) and for modules in a daily window, and a module start order.</p>
+<p>Morning Briefing options, storage tiles in Dock mode, a login server for Headscale, and a fix for the Wi-Fi repeater’s Wi-Fi Direct group. A fix for the 32-bit clock problem is included but not yet confirmed on a 32-bit phone.</p>
+<span class="feature-meta">Backups · root (opt-in) · port forwarding · updates</span>
+</article>
 </div>
 <p class="fine">Guides: <a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/deploy-hooks.md">deploy hooks and pipelines</a>, <a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mcp.md">MCP setup</a>, <a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mail.md">mail server</a> and <a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/wifi-repeater.md">Wi-Fi repeater</a>.</p>
 </section>
@@ -1070,7 +1078,7 @@
 </details>
 <details>
 <summary>Does Homedroid need root or Termux?</summary>
-<p>No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM.</p>
+<p>No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM. Root is only an optional extra: Homedroid never roots a phone or ships su, and does nothing with root until you turn on Settings → Root on a phone you rooted yourself.</p>
 </details>
 <details>
 <summary>Does Homedroid collect any data?</summary>
