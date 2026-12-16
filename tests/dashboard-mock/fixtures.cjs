@@ -131,7 +131,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     batteryGuard: {enabled: self, control: 'plug', stopped: false, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
-    tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, exitNode: false,
+    tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, loginServer: '', exitNode: false,
       routes: '', tags: '', serve: 'tailnet', proxy: false,
       // One saved app route on the phone serving the dashboard, so the card and dialog show one.
       appRoutes: self ? {jellyfin: 'tailnet'} : {}},
@@ -191,6 +191,8 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       },
     },
     update: {state: 'idle', error: null, done: 0, total: 0, checkedAt: Math.floor(now() / 1000) - 1200,
+      // Opt-in automatic updates, off by default. androidAsks mimics Android still prompting for a silent install.
+      silentInstall: false, autoUpdate: false, androidAsks: false, modulesAuto: {enabled: false, start: '03:00', hours: 2, days: [1, 2, 3, 4, 5, 6, 7]},
       latest: {version: '0.9.5', published: '2026-11-20T10:12:00Z', apk: 'homedroid-0.9.5-arm64-v8a.apk', size: 18_912_331,
         notes: 'Faster file browser\nCluster: copy folders between phones\nAI: Gemma 4 E2B in the catalog\nFixes for Tailscale Funnel'}},
     version: VERSION,
@@ -413,7 +415,7 @@ function minecraftVersions(p) {
 
 function tailscaleJson(p) {
   const t = p.tailscale;
-  return {enabled: p.core.tailscale, hostname: t.hostname, hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
+  return {enabled: p.core.tailscale, hostname: t.hostname, loginServer: t.loginServer || '', hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
     serve: t.serve, appRoutes: {...(t.appRoutes || {})}, proxy: t.proxy, proxyPort: 1055,
     status: !p.core.tailscale ? {state: 'Stopped'} : t.loggedOut
       ? {error: null, ...(t.vpnConflict ? {vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedOut'}} : {}), state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1a2b3c4d5e6f', ips: [], dnsName: '', tailnet: '', peers: 0, peersOnline: 0, version: '1.90.4'}
@@ -499,6 +501,8 @@ function modules(p) {
     const o = {id: def.id, name: def.name, description: def.description, port: def.port, openable: def.openable !== false, size: def.size || '', kind: 'app',
       installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared};
     o.setupNotice = a.installed && !!def.setupNotice && !a.setupNoticeDismissed;
+    o.startAfterCatalog = def.after || [];
+    o.startAfterUser = a.startAfter || [];
     if (a.installed) o.update = a.update || {status: 'unknown', installedVersion: null, availableVersion: null, error: null, checkedAt: Math.floor(now() / 1000)};
     if (a.installed && a.enabled && def.authSetup && a.loginPending) {
       o.loginSetup = {pending: true, localOnly: true};
@@ -657,8 +661,25 @@ function aiJson(p) {
   };
 }
 
+// Mirrors BriefingOptions in RoutinesCore.kt: a routine without options behaves as before.
+const BRIEFING_DEFAULTS = {maxArticles: 12, maxChars: 400, skipIntermediate: false, systemPrompt: '', intermediatePrompt: '', timeoutSec: 0};
+const BRIEFING_DEFAULTS_INFO = {maxArticles: 12, maxChars: 400, maxPrompt: 4000,
+  systemPrompt: 'You write short personal briefings from the material given. Use only that material and say when something is missing. Write plain text: short paragraphs or bullet points, no tables.',
+  intermediatePrompt: 'You condense source material for a personal briefing. Keep names, numbers and dates. Use only what is given.'};
+/** Validates briefing options like BriefingOptions.from; returns {options} or {error}. */
+function briefingOptions(o) {
+  if (o == null) return {options: {...BRIEFING_DEFAULTS}};
+  const int = (k, msg, ok) => { if (o[k] == null || o[k] === '') return BRIEFING_DEFAULTS[k]; const v = typeof o[k] === 'number' ? o[k] : Number(String(o[k]).trim()); if (!Number.isInteger(v) || !ok(v)) throw new Error(msg); return v; };
+  const prompt = (k, label) => { const v = String(o[k] ?? '').trim(); if (v.length > 4000) throw new Error(`${label} can be up to 4000 characters`); if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)) throw new Error(`${label} has invalid characters`); return v; };
+  try {
+    return {options: {maxArticles: int('maxArticles', 'Use 1 to 50 articles per feed', v => v >= 1 && v <= 50), maxChars: int('maxChars', 'Use 200 to 20000 characters per article', v => v >= 200 && v <= 20000),
+      skipIntermediate: o.skipIntermediate === true, systemPrompt: prompt('systemPrompt', 'The prompt'), intermediatePrompt: prompt('intermediatePrompt', 'The summary prompt'),
+      timeoutSec: int('timeoutSec', 'Use a timeout of 30 seconds to 30 minutes', v => v === 0 || (v >= 30 && v <= 1800))}};
+  } catch (e) { return {error: e.message}; }
+}
 function routinesJson(p) {
-  return {routines: p.routines.map(r => ({...r, nextRun: nextRun(r.schedule), running: p.routineRunning === r.id})), settings: p.routineSettings};
+  return {routines: p.routines.map(r => ({...r, options: {...BRIEFING_DEFAULTS, ...(r.options || {})}, nextRun: nextRun(r.schedule), running: p.routineRunning === r.id})),
+    settings: p.routineSettings, defaults: BRIEFING_DEFAULTS_INFO};
 }
 function nextRun(s) {
   if (s.type === 'interval') return now() + (s.hours || 3) * 3600_000 - (now() % ((s.hours || 3) * 3600_000));
@@ -936,7 +957,9 @@ function cameraState(p) {
 function updateJson(p) {
   const u = p.update;
   return {version: p.version, versionCode: 94, latest: u.latest, available: !!u.latest && u.latest.version !== p.version && newer(u.latest.version, p.version),
-    checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: true, silent: false};
+    checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: u.allowed !== false, silent: false,
+    silentSupported: true, silentInstall: u.silentInstall, autoUpdate: u.autoUpdate, modulesAuto: u.modulesAuto,
+    confirmReason: u.state === 'confirm' ? (u.silentInstall ? 'silent-declined' : 'manual') : null};
 }
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 
@@ -1030,6 +1053,6 @@ module.exports = {
   status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
-  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
+  aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };

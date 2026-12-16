@@ -154,13 +154,13 @@ class Ai(context: Context) {
 
     // --- chat -----------------------------------------------------------------------------
 
-    private fun open(t: AiCore.Target, body: JSONObject): HttpURLConnection {
+    private fun open(t: AiCore.Target, body: JSONObject, readTimeoutMs: Int? = null): HttpURLConnection {
         val bytes = JSONObject(body.toString()).put("model", t.model).toString().toByteArray()
         return (URL(t.url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 10_000
             // A phone may take minutes to answer a long prompt.
-            readTimeout = if (t.local) 600_000 else 180_000
+            readTimeout = readTimeoutMs ?: if (t.local) 600_000 else 180_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             if (t.key.isNotEmpty()) setRequestProperty("Authorization", "Bearer ${t.key}")
@@ -205,15 +205,18 @@ class Ai(context: Context) {
     }
 
     /** One complete answer, for routines. Returns the text and where it ran. */
-    fun chat(model: String, messages: JSONArray, maxTokens: Int = 700): Pair<String, AiCore.Target> {
+    fun chat(model: String, messages: JSONArray, maxTokens: Int = 700, readTimeoutMs: Int? = null): Pair<String, AiCore.Target> {
         val t = target(model)
         val body = JSONObject().put("messages", messages).put("stream", false).put("max_tokens", maxTokens).put("temperature", 0.3)
-        return AiCore.content(complete(t, body)) to t
+        return AiCore.content(complete(t, body, readTimeoutMs)) to t
     }
 
+    /** The context window of [t] in tokens when it is known: the on-phone model's; null for a cloud service. */
+    fun contextTokens(t: AiCore.Target): Int? = if (t.local) cfg.contextSize else null
+
     /** One non-streaming chat completion, whole: the MCP agent reads its tool calls. */
-    fun complete(t: AiCore.Target, body: JSONObject): JSONObject {
-        val conn = open(t, body)
+    fun complete(t: AiCore.Target, body: JSONObject, readTimeoutMs: Int? = null): JSONObject {
+        val conn = open(t, body, readTimeoutMs)
         try {
             val status = conn.responseCode
             val text = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()

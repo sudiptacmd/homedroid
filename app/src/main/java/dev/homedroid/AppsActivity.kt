@@ -72,6 +72,7 @@ class AppsActivity : MobileActivity() {
         val progress: LinearProgress,
         val storageRow: View?,
         val storage: TextView?,
+        val startsAfter: TextView,
         val setupRow: View,
         val install: UiButton,
         val open: UiButton,
@@ -197,6 +198,8 @@ class AppsActivity : MobileActivity() {
                 tooltipText = resources.summary
             }, design.lp(top = Space.XS))
         }
+        val startsAfter = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { visibility = View.GONE }
+        box.addView(startsAfter, design.lp(top = Space.XS))
         val notice = design.text("", TypeStyle.BodySmall).apply {
             setPadding(design.dp(Space.MD), design.dp(Space.SM + 2), design.dp(Space.MD), design.dp(Space.SM + 2)); visibility = View.GONE
             setTextIsSelectable(true)
@@ -248,7 +251,7 @@ class AppsActivity : MobileActivity() {
             actions.addView(b, design.lp(0, -2, 1f, start = Space.XXS, end = Space.XXS))
         }
         box.addView(actions, design.lp(top = Space.SM))
-        cards += Card(app, box, pill, notice, progress, storageRow, storage, setupRow, install, open, setupLogin, turnOn, update, manage)
+        cards += Card(app, box, pill, notice, progress, storageRow, storage, startsAfter, setupRow, install, open, setupLogin, turnOn, update, manage)
         return box
     }
 
@@ -313,6 +316,10 @@ class AppsActivity : MobileActivity() {
             }
             c.setupRow.setVisibleIfChanged(SetupNoticeCore.visible(app.setupNotice, installed, apps.dataDir(app)))
             c.storageRow?.setVisibleIfChanged(installed)
+            val waitsFor = if (installed) (app.after + cfg.startAfter(app.id)).distinct().filter { it != app.id }
+                .mapNotNull { id -> apps.catalog.firstOrNull { it.id == id }?.name } else emptyList()
+            c.startsAfter.setTextIfChanged(if (waitsFor.isEmpty()) "" else getString(R.string.apps_starts_after, waitsFor.joinToString(", ")))
+            c.startsAfter.setVisibleIfChanged(waitsFor.isNotEmpty())
             c.storage?.setTextIfChanged("${storageLabel(app)}: " + (cfg.storageDir(app) ?: "inside the app"))
 
             val loginPending = installed && !off && d?.state == Supervisor.State.RUNNING &&

@@ -35,6 +35,8 @@ test('YTPTube is pinned by digest, keeps data and downloads apart and does not p
   assert.equal(svc.env.YTP_CHECK_FOR_UPDATES, 'false');
   assert.equal(svc.env.YTP_CONSOLE_ENABLED, 'false');
   assert.equal(svc.env.YTP_BGUTIL_ENABLED, 'false');
+  // File-browser actions stay at YTPTube's own default (off); the catalog must not force it so the user's config/.env can turn it on.
+  assert.ok(!('YTP_BROWSER_CONTROL_ENABLED' in svc.env), 'the user\'s .env decides YTP_BROWSER_CONTROL_ENABLED');
   assert.deepEqual(svc.binds, [['@data/config', '/config'], ['@storage', '/downloads']]);
   assert.equal(ytptube.storage.path, '/downloads');
   // Starting never fetches code: yt-dlp is the one in the pinned image, updated by pinning a newer image.

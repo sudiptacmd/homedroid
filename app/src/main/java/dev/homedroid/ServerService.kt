@@ -37,6 +37,11 @@ class ServerService : Service() {
         private const val ACTION_DEPLOY = "dev.homedroid.DEPLOY"
         private const val ACTION_UNDEPLOY = "dev.homedroid.UNDEPLOY"
         private const val ACTION_MINECRAFT_VERSION = "dev.homedroid.MINECRAFT_VERSION"
+        private const val ACTION_BACKUP = "dev.homedroid.BACKUP"
+        private const val ACTION_RESTORE_BACKUP = "dev.homedroid.RESTORE_BACKUP"
+        private const val EXTRA_FILE = "file"
+        private const val EXTRA_SCHEDULED = "scheduled"
+        private const val BACKUP_CHECK_SECONDS = 30L
         private const val EXTRA_APP = "app"
         private const val EXTRA_APPS = "apps"
         private const val EXTRA_SERVICES = "services"
@@ -110,6 +115,21 @@ class ServerService : Service() {
             ctx.startForegroundService(
                 Intent(ctx, ServerService::class.java).setAction(ACTION_UPDATE_ALL)
                     .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids))
+            )
+        }
+
+        /** Backs up modules [ids] now, as one job queued behind any install or update running. */
+        fun backup(ctx: Context, ids: List<String>, scheduled: Boolean) {
+            ctx.startForegroundService(
+                Intent(ctx, ServerService::class.java).setAction(ACTION_BACKUP)
+                    .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids)).putExtra(EXTRA_SCHEDULED, scheduled)
+            )
+        }
+
+        /** Restores module [id] from its backup file [file] (a name in its backup folder), as a job. */
+        fun restoreBackup(ctx: Context, id: String, file: String) {
+            ctx.startForegroundService(
+                Intent(ctx, ServerService::class.java).setAction(ACTION_RESTORE_BACKUP).putExtra(EXTRA_APP, id).putExtra(EXTRA_FILE, file)
             )
         }
 
@@ -234,6 +254,10 @@ class ServerService : Service() {
         scheduler.scheduleWithFixedDelay({ runCatching { DeployOps(this, Paths(this)).refreshBalancer() } }, 1, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Home-screen widgets, if any are placed. A failure must not cancel the schedule.
         scheduler.scheduleWithFixedDelay({ runCatching { StatusWidget.refresh(this) } }, 5, 60, TimeUnit.SECONDS)
+        // Scheduled module backups: only queues the job; it runs behind installs and updates. Stops with the server.
+        scheduler.scheduleWithFixedDelay(::checkBackups, 45, BACKUP_CHECK_SECONDS, TimeUnit.SECONDS)
+        // Opt-in automatic updates (both off by default); stops with the service like the other schedules.
+        scheduler.scheduleWithFixedDelay(::autoUpdateTick, 90, 60, TimeUnit.SECONDS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -267,6 +291,16 @@ class ServerService : Service() {
                 val id = intent.getStringExtra(EXTRA_DEPLOY)
                 val deploy = intent.action == ACTION_DEPLOY
                 installer.execute { runDeployJob(id, deploy) }
+            }
+            ACTION_BACKUP -> {
+                val ids = intent.getStringArrayListExtra(EXTRA_APPS).orEmpty()
+                val scheduled = intent.getBooleanExtra(EXTRA_SCHEDULED, false)
+                installer.execute { runBackupJob(ids, scheduled) }
+            }
+            ACTION_RESTORE_BACKUP -> {
+                val id = intent.getStringExtra(EXTRA_APP) ?: return START_STICKY
+                val file = intent.getStringExtra(EXTRA_FILE) ?: return START_STICKY
+                installer.execute { runRestoreJob(id, file) }
             }
             ACTION_MINECRAFT_VERSION -> {
                 val version = intent.getStringExtra(EXTRA_VERSION) ?: return START_STICKY
@@ -314,6 +348,7 @@ class ServerService : Service() {
         val next = Supervisor(
             paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
             rootSignal = RootChroot.stopHook(this), onExit = RootChroot.exitHook(this),
+            startWaits = Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
         )
         if (stopping) return
         ownedSupervisor = next
@@ -421,7 +456,7 @@ class ServerService : Service() {
         val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
         val desired = Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot())
-        val plan = sv.reconcile(desired, forceRestart)
+        val plan = sv.reconcile(desired, forceRestart, Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()))
         Root.get(this).refresh()
         if (cfg.tailscaleEnabled && plan.toStart.any { it.name == "tailscaled" }) {
             Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
@@ -463,6 +498,50 @@ class ServerService : Service() {
         Jobs.finish(error)
         if (!deploy || d.balance != null) runCatching { ops.refreshBalancer() }
         return error
+    }
+
+    /** True from starting the module update check for a due window until its result is used (scheduler thread only). */
+    private var autoModulesChecking = false
+
+    /** Once a minute: the daily automatic app update, then the automatic module update window. Failures are logged, never thrown. */
+    private fun autoUpdateTick() {
+        runCatching { Updater.autoUpdateTick(this)?.let(Jobs::line) }
+            .onFailure { Jobs.line("App auto-update: ${it.message ?: it.javaClass.simpleName}") }
+        runCatching { autoUpdateModules() }
+            .onFailure { autoModulesChecking = false; Jobs.line("Module auto-update: ${it.message ?: it.javaClass.simpleName}") }
+    }
+
+    /**
+     * "Update modules automatically": inside the user's window, once per day, run the normal update
+     * check and, if installed modules are outdated, the same "Update all" job the dashboard starts
+     * ([updateAll], so it runs on [installer] with [Jobs] and the restart grouping of
+     * [SupervisorCore.updateRestartGroup]). It waits while a job runs or the server is stopped.
+     */
+    private fun autoUpdateModules() {
+        val cfg = Config(this)
+        val day = AutoUpdateCore.dueDay(java.time.ZonedDateTime.now(), cfg.modulesAutoUpdate, cfg.modulesAutoLastDay)
+        if (day == null) { autoModulesChecking = false; return }
+        if (!running || Jobs.running) return
+        if (!autoModulesChecking) {
+            AppUpdates.maybeCheckAsync(this, force = true)
+            autoModulesChecking = true
+        }
+        if (AppUpdates.checking) return
+        autoModulesChecking = false
+        cfg.modulesAutoLastDay = day.toString()
+        val paths = Paths(this)
+        val alpine = Alpine(this, paths)
+        val eligible = AppUpdates.eligibleApps(this, Apps(this, paths), alpine)
+        val ids = AppUpdatesCore.selectUpdateAllIds(
+            AutoUpdateCore.idsToUpdate(eligible.map { it.id to it.update.kind }, alpine.migrationPending()), null,
+        )
+        if (eligible.size > ids.size) Jobs.line("Module auto-update: skipped Alpine package updates until you confirm the Alpine upgrade in the dashboard")
+        if (ids.isEmpty()) {
+            Jobs.line("Module auto-update: checked, nothing to update")
+        } else {
+            Jobs.line("Module auto-update: updating ${ids.size} module${if (ids.size == 1) "" else "s"}")
+            updateAll(this, ids)
+        }
     }
 
     /** Redeploys auto-deploy apps whose branch has new commits. */
@@ -577,6 +656,44 @@ class ServerService : Service() {
     ): T = PausedApps.during(appIds) {
         removeDaemonsSync(serviceNames)
         block()
+    }
+
+    /** Queues the scheduled backups that are due; each slot is marked handled first, so it runs once. */
+    private fun checkBackups() {
+        if (stopping) return
+        val due = runCatching { Backups(this).due() }.getOrDefault(emptyList())
+        if (due.isNotEmpty()) try { installer.execute { runBackupJob(due, true) } } catch (_: java.util.concurrent.RejectedExecutionException) {}
+    }
+
+    /** Backs up [ids]; each module's own services are stopped only while its archive is written, and always started again. */
+    private fun runBackupJob(ids: List<String>, scheduled: Boolean) {
+        Backups(this).run(ids, scheduled, pauseOnly())
+    }
+
+    /** Runs a block with only that module's services stopped, and starts them again however it ends; a module turned off stays off. */
+    private fun pauseOnly(): (AppDef, () -> Unit) -> Unit {
+        val cfg = Config(this)
+        return { app, block ->
+            if (cfg.isDisabled(app.id)) block()
+            else try {
+                withAppStopped(app, block)
+            } finally {
+                runCatching { reconcileSync() }.onFailure { Jobs.line("Couldn't restart ${app.name}: ${it.message ?: it.javaClass.simpleName}") }
+            }
+        }
+    }
+
+    private fun runRestoreJob(id: String, file: String) {
+        val cfg = Config(this)
+        Backups(this).restore(id, file, pauseOnly(),
+            install = { app ->
+                val paths = Paths(this)
+                installApp(app, Apps(this, paths), Alpine(this, paths), paths)?.let { throw java.io.IOException(it) }
+                // Off while the data is put in place, so it never starts on a fresh install's defaults.
+                cfg.setDisabled(app.id, true)
+                reconcileSync()
+            },
+            enable = { app -> cfg.setDisabled(app.id, false); reconcileSync() })
     }
 
     private fun runMinecraftVersionJob(version: String) {

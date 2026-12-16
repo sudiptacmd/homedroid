@@ -1290,6 +1290,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <a title="Request logs" href="#request-logs" data-tab="request-logs"><svg class="i"><use href="#i-logs"/></svg><span class="nav-label">Request logs</span></a>
         <a title="Dynamic DNS" href="#ddns" data-tab="ddns"><svg class="i"><use href="#i-cloud"/></svg><span class="nav-label">Dynamic DNS</span></a>
         <a title="Firewall" href="#firewall" data-tab="firewall"><svg class="i"><use href="#i-shield"/></svg><span class="nav-label">Firewall</span></a>
+        <a title="Port forwarding" href="#port-forwarding" data-tab="port-forwarding"><svg class="i"><use href="#i-net"/></svg><span class="nav-label">Port forwarding</span></a>
         <a title="Wi-Fi repeater" href="#repeater" data-tab="repeater"><svg class="i"><use href="#i-wifi"/></svg><span class="nav-label">Wi-Fi repeater</span></a>
       </div></div>
       <div class="ng" data-group="devices"><div class="nav-group" id="ng-devices">Devices</div><div class="ng-items" role="group" aria-labelledby="ng-devices">
@@ -1298,6 +1299,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <a title="Cluster" href="#cluster" data-tab="cluster"><svg class="i"><use href="#i-cluster"/></svg><span class="nav-label">Cluster</span><span class="count hidden" data-pairdot title="A phone asks to join"></span></a>
         <a title="Desktop & MacroPads" href="#desktop" data-tab="desktop"><svg class="i"><use href="#i-desktop"/></svg><span class="nav-label">Desktop &amp; MacroPads</span></a>
         <a title="Battery guard" href="#battery" data-tab="battery"><svg class="i"><use href="#i-battery"/></svg><span class="nav-label">Battery guard</span></a>
+        <a title="Backups" href="#backups" data-tab="backups"><svg class="i"><use href="#i-archive"/></svg><span class="nav-label">Backups</span></a>
         <a title="IR blaster" href="#ir" data-tab="ir" data-ir-nav class="hidden"><svg class="i"><use href="#i-ir"/></svg><span class="nav-label">IR blaster</span></a>
       </div></div>
       <div class="ng" data-group="intelligence"><div class="nav-group" id="ng-intelligence">Intelligence</div><div class="ng-items" role="group" aria-labelledby="ng-intelligence">
@@ -1743,6 +1745,14 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div class="hint" style="margin-top:8px"><b>Dashboard</b> rules guard this page (port 8800). <b>Web sites</b> rules guard the sites and domains Caddy serves (port 8080).</div>
     </section>
 
+    <section data-view="port-forwarding" class="hidden">
+      <div class="page-head"><div class="grow"><h1>Port forwarding</h1><div class="sub">Relay a port on this phone to a device on your home network, so it can be reached through Tailscale or a Cloudflare Tunnel.</div></div>
+        <button class="btn primary" data-act="pfEdit"><svg class="i"><use href="#i-plus"/></svg>Add a rule</button></div>
+      <div class="notice info wrap" style="margin-bottom:16px"><svg class="i"><use href="#i-info"/></svg><span>You can only forward to devices on a private network (like 192.168.x.x, 10.x.x.x or Tailscale 100.x.x.x), never to this phone itself. Visitors are checked against the Firewall rules that apply to Web sites or Everything.</span></div>
+      <div id="pfBody"><div class="grid"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div><div class="skeleton" style="height:14px;width:80%;margin-top:12px"></div></div></div></div>
+      <div class="hint" style="margin-top:12px">Rules set to “This phone only” listen on 127.0.0.1: Tailscale, a Cloudflare Tunnel or Caddy on this phone can reach them, other devices on your Wi-Fi can’t.</div>
+    </section>
+
     <section data-view="mcp" class="hidden">
       <div class="page-head"><div class="grow"><h1>MCP</h1><div class="sub">Let AI assistants such as Claude, Cursor and VS Code look after this phone through the Model Context Protocol, or ask the built-in agent yourself.</div></div><a class="btn ghost sm" href="https://homedroid.seltiv.com/guides/mcp/" target="_blank" rel="noopener">Video guide</a></div>
       <div id="mcpSettings"><div class="grid"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div><div class="skeleton" style="height:14px;width:80%;margin-top:12px"></div></div><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div><div class="skeleton" style="height:14px;width:80%;margin-top:12px"></div></div></div></div>
@@ -1794,6 +1804,12 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div class="page-head"><div class="grow"><h1 id="bgTitle">Battery guard</h1><div class="sub" id="bgSub">For a phone that stays plugged in: a smart plug switches the charger so the battery stays between two levels instead of sitting at 100%.</div></div></div>
       <div class="stack"><div id="bgHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
         <div id="bgPlug"></div><div id="bgHow"></div></div>
+    </section>
+
+    <section data-view="backups" class="hidden">
+      <div class="page-head"><div class="grow"><h1>Backups</h1><div class="sub">Copy chosen modules’ settings and data to a folder or USB drive on a schedule. Each module is stopped only while its own backup is written.</div></div></div>
+      <div class="stack"><div id="bkHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
+        <div id="bkJob"></div><div id="bkForm"></div><div id="bkResults"></div><div id="bkHow"></div></div>
     </section>
 
     <section data-view="root" class="hidden">
@@ -2669,6 +2685,31 @@ const DASH_ROWS = [
   ['What\'s new in %1', 'Novidades da versão %1', 'الجديد في %1', 'Что нового в %1'],
   ['Download and install %1 (%2)', 'Baixar e instalar a %1 (%2)', 'تنزيل %1 وتثبيته (%2)', 'Скачать и установить %1 (%2)'],
   ['Install an APK file…', 'Instalar um arquivo APK…', 'تثبيت ملف APK…', 'Установить файл APK…'],
+  ['Confirm the update on the phone:', 'Confirme a atualização no celular:', 'أكّد التحديث على الهاتف:', 'Подтвердите обновление на телефоне:'],
+  ['Android still needs your OK for this one, even with “Install app updates without asking” on. Tap the “Homedroid update ready” notification, then <b>Update</b>. This page reloads when the new version is running.', 'O Android ainda precisa da sua confirmação para esta, mesmo com “Instalar atualizações do app sem perguntar” ativado. Toque na notificação “Atualização do Homedroid pronta” e depois em <b>Atualizar</b>. Esta página recarrega quando a nova versão estiver rodando.', 'لا يزال Android يحتاج إلى موافقتك على هذا التحديث، حتى مع تفعيل «تثبيت تحديثات التطبيق دون سؤال». اضغط على إشعار «تحديث Homedroid جاهز» ثم <b>تحديث</b>. تُعاد تحميل هذه الصفحة عند تشغيل الإصدار الجديد.', 'Android всё равно просит вашего подтверждения, даже при включённой опции «Устанавливать обновления приложения без запроса». Нажмите уведомление «Обновление Homedroid готово», затем <b>Обновить</b>. Страница перезагрузится, когда новая версия запустится.'],
+  ['Install app updates without asking', 'Instalar atualizações do app sem perguntar', 'تثبيت تحديثات التطبيق دون سؤال', 'Устанавливать обновления приложения без запроса'],
+  ['Needs Android 12 or later. Android may still ask you to confirm on the phone.', 'Exige Android 12 ou mais recente. O Android ainda pode pedir que você confirme no celular.', 'يتطلب Android 12 أو أحدث. قد يطلب Android منك التأكيد على الهاتف مع ذلك.', 'Нужен Android 12 или новее. Android всё равно может попросить подтверждение на телефоне.'],
+  ['Check for app updates daily and install them', 'Verificar atualizações do app todo dia e instalá-las', 'التحقق من تحديثات التطبيق يوميًا وتثبيتها', 'Проверять обновления приложения каждый день и устанавливать их'],
+  ['Installs a new Homedroid version by itself. Needs the option above.', 'Instala sozinho uma nova versão do Homedroid. Depende da opção acima.', 'يثبّت إصدارًا جديدًا من Homedroid تلقائيًا. يتطلب الخيار أعلاه.', 'Сама устанавливает новую версию Homedroid. Нужна опция выше.'],
+  ['Update modules automatically', 'Atualizar módulos automaticamente', 'تحديث الوحدات تلقائيًا', 'Обновлять модули автоматически'],
+  ['Once a day, inside the window below, if updates are available', 'Uma vez por dia, dentro da janela abaixo, se houver atualizações', 'مرة واحدة يوميًا، ضمن النافذة أدناه، إذا توفرت تحديثات', 'Раз в день, в окне ниже, если есть обновления'],
+  ['Start time', 'Horário de início', 'وقت البدء', 'Время начала'],
+  ['Window length', 'Duração da janela', 'مدة النافذة', 'Длина окна'],
+  ['1 hour', '1 hora', 'ساعة واحدة', '1 час'],
+  ['2 hours', '2 horas', 'ساعتان', '2 часа'],
+  ['3 hours', '3 horas', '3 ساعات', '3 часа'],
+  ['4 hours', '4 horas', '4 ساعات', '4 часа'],
+  ['5 hours', '5 horas', '5 ساعات', '5 часов'],
+  ['6 hours', '6 horas', '6 ساعات', '6 часов'],
+  ['Days', 'Dias', 'الأيام', 'Дни'],
+  ['Outdated modules update one by one, like <b>Update all</b>, once a day inside this window. Services pause briefly while they update.', 'Os módulos desatualizados são atualizados um a um, como em <b>Atualizar tudo</b>, uma vez por dia dentro desta janela. Os serviços pausam por pouco tempo enquanto atualizam.', 'تُحدَّث الوحدات القديمة واحدة تلو الأخرى، مثل <b>تحديث الكل</b>، مرة واحدة يوميًا ضمن هذه النافذة. تتوقف الخدمات مؤقتًا أثناء التحديث.', 'Устаревшие модули обновляются по одному, как при <b>Обновить все</b>, раз в день в этом окне. Службы ненадолго приостанавливаются на время обновления.'],
+  ['Update window saved', 'Janela de atualização salva', 'تم حفظ نافذة التحديث', 'Окно обновления сохранено'],
+  ['Choose at least one day', 'Escolha pelo menos um dia', 'اختر يومًا واحدًا على الأقل', 'Выберите хотя бы один день'],
+  ['Allow Homedroid to install its own updates', 'Permitir que o Homedroid instale as próprias atualizações', 'السماح لـ Homedroid بتثبيت تحديثاته', 'Разрешить Homedroid устанавливать собственные обновления'],
+  ['Android needs “Install unknown apps” turned on for Homedroid before it can update. Homedroid uses it only to install its own updates, which are checked against the release’s SHA256SUMS and must be signed with the same key as this app. It installs nothing else, and Android still asks you to confirm each update on the phone.', 'O Android precisa que “Instalar apps desconhecidos” esteja ativado para o Homedroid antes de atualizar. O Homedroid usa isso apenas para instalar as próprias atualizações, que são verificadas com o SHA256SUMS da versão e precisam ser assinadas com a mesma chave deste app. Ele não instala mais nada, e o Android ainda pede que você confirme cada atualização no celular.', 'يحتاج Android إلى تفعيل «تثبيت التطبيقات غير المعروفة» لـ Homedroid قبل أن يتمكن من التحديث. يستخدم Homedroid ذلك لتثبيت تحديثاته فقط، وهي تُفحص مقابل SHA256SUMS الخاص بالإصدار ويجب أن تكون موقّعة بالمفتاح نفسه الذي وُقّع به هذا التطبيق. لا يثبّت أي شيء آخر، وما زال Android يطلب منك تأكيد كل تحديث على الهاتف.', 'Чтобы обновиться, Homedroid нужно разрешение Android «Установка неизвестных приложений». Homedroid использует его только для установки собственных обновлений: они проверяются по SHA256SUMS выпуска и должны быть подписаны тем же ключом, что и это приложение. Больше ничего он не устанавливает, а Android по-прежнему просит подтвердить каждое обновление на телефоне.'],
+  ['On the phone: Settings, Apps, Homedroid, Install unknown apps, then turn on Allow from this source.', 'No celular: Configurações, Apps, Homedroid, Instalar apps desconhecidos e ative Permitir desta fonte.', 'على الهاتف: الإعدادات، التطبيقات، Homedroid، تثبيت التطبيقات غير المعروفة، ثم فعّل «السماح من هذا المصدر».', 'На телефоне: Настройки, Приложения, Homedroid, Установка неизвестных приложений, затем включите «Разрешить установку из этого источника».'],
+  ['Show on the phone', 'Mostrar no celular', 'العرض على الهاتف', 'Показать на телефоне'],
+  ['Look at the phone: it explains this and opens the Android setting', 'Olhe o celular: ele explica isso e abre a configuração do Android', 'انظر إلى الهاتف: سيشرح ذلك ويفتح إعداد Android', 'Посмотрите на телефон: там это объяснено и открывается настройка Android'],
   ['Android asks you to confirm each update on the phone. The server restarts on the new version by itself; settings, apps and data are kept.', 'O Android pede que você confirme cada atualização no celular. O servidor reinicia sozinho na nova versão; configurações, apps e dados são mantidos.', 'يطلب Android منك تأكيد كل تحديث على الهاتف. يعيد الخادم التشغيل بالإصدار الجديد تلقائيًا؛ وتُحفظ الإعدادات والتطبيقات والبيانات.', 'Android просит подтверждать каждое обновление на телефоне. Сервер сам перезапускается на новой версии; настройки, приложения и данные сохраняются.'],
   ['Dashboard: %1 · SSH: %2 · Web hosting: %3', 'Painel: %1 · SSH: %2 · Hospedagem web: %3', 'لوحة التحكم: %1 · SSH: %2 · استضافة الويب: %3', 'Панель: %1 · SSH: %2 · Веб-хостинг: %3'],
   ['from %1', 'de %1', 'من %1', 'с %1'],
@@ -2713,6 +2754,16 @@ const DASH_ROWS = [
   ['Saved; the model restarts', 'Salvo; o modelo reinicia', 'تم الحفظ؛ يعاد تشغيل النموذج', 'Сохранено; модель перезапускается'],
   ['Downloading', 'Baixando', 'جارٍ التنزيل', 'Скачивание'],
   ['Routine saved', 'Rotina salva', 'تم حفظ المهمة الروتينية', 'Рутина сохранена'],
+  ['Briefing options', 'Opções do resumo', 'خيارات الملخص', 'Параметры сводки'],
+  ['Articles per feed', 'Artigos por feed', 'المقالات لكل مصدر', 'Статей на ленту'],
+  ['Characters per article', 'Caracteres por artigo', 'الأحرف لكل مقال', 'Символов на статью'],
+  ['Processing timeout (seconds)', 'Tempo limite de processamento (segundos)', 'مهلة المعالجة (بالثواني)', 'Тайм-аут обработки (секунды)'],
+  ['Skip intermediate summaries', 'Pular resumos intermediários', 'تخطي الملخصات الوسيطة', 'Пропускать промежуточные сводки'],
+  ['Send the articles straight to the final step. Faster, but a long feed is cut to fit the model.', 'Envia os artigos direto para a etapa final. Mais rápido, mas um feed longo é cortado para caber no modelo.', 'أرسل المقالات مباشرة إلى الخطوة الأخيرة. أسرع، لكن يُقصّ المصدر الطويل ليناسب النموذج.', 'Отправлять статьи сразу на финальный шаг. Быстрее, но длинная лента обрезается под модель.'],
+  ['Prompt for the final step', 'Prompt da etapa final', 'موجّه الخطوة الأخيرة', 'Промпт финального шага'],
+  ['Prompt for the intermediate summaries', 'Prompt dos resumos intermediários', 'موجّه الملخصات الوسيطة', 'Промпт промежуточных сводок'],
+  ['Leave a prompt empty to use the built-in one. The date and time are added to the final prompt automatically.', 'Deixe um prompt vazio para usar o padrão. A data e a hora são adicionadas automaticamente ao prompt final.', 'اترك الموجّه فارغًا لاستخدام الموجّه المدمج. يُضاف التاريخ والوقت تلقائيًا إلى الموجّه الأخير.', 'Оставьте промпт пустым, чтобы использовать встроенный. Дата и время добавляются в финальный промпт автоматически.'],
+  ['How much the model reads follows its context size automatically.', 'O quanto o modelo lê segue automaticamente o tamanho do contexto dele.', 'يتبع مقدار ما يقرؤه النموذج حجم سياقه تلقائيًا.', 'Объём, который читает модель, автоматически зависит от размера её контекста.'],
   ['Asking Tailscale for a login link', 'Pedindo um link de login ao Tailscale', 'جارٍ طلب رابط تسجيل الدخول من Tailscale', 'Запрос ссылки для входа у Tailscale'],
   ['Logged out of Tailscale', 'Sessão do Tailscale encerrada', 'تم تسجيل الخروج من Tailscale', 'Выход из Tailscale выполнен'],
   ['Key removed', 'Chave removida', 'تمت إزالة المفتاح', 'Ключ удалён'],
@@ -2823,6 +2874,114 @@ const DASH_ROWS = [
   ['Delete the profile %1?', 'Excluir o perfil %1?', 'حذف الملف الشخصي %1؟', 'Удалить профиль %1?'],
   ['Delete the page %1?', 'Excluir a página %1?', 'حذف الصفحة %1؟', 'Удалить страницу %1?'],
   ['Nothing was deleted: type "%1" to confirm', 'Nada foi excluído: digite "%1" para confirmar', 'لم يُحذف شيء: اكتب "%1" للتأكيد', 'Ничего не удалено: введите «%1» для подтверждения'],
+// 05-backups
+  ['Backups', 'Backups', 'النسخ الاحتياطي', 'Резервные копии'],
+  ['Copy chosen modules’ settings and data to a folder or USB drive on a schedule. Each module is stopped only while its own backup is written.', 'Copie as configurações e os dados dos módulos escolhidos para uma pasta ou unidade USB em um horário. Cada módulo só é parado enquanto o próprio backup é gravado.', 'انسخ إعدادات وبيانات الوحدات المختارة إلى مجلد أو قرص USB وفق جدول زمني. لا تتوقف كل وحدة إلا أثناء كتابة نسختها الاحتياطية.', 'Копируйте настройки и данные выбранных модулей в папку или на USB-диск по расписанию. Каждый модуль останавливается только на время записи его копии.'],
+  ['Back up now', 'Fazer backup agora', 'نسخ احتياطي الآن', 'Скопировать сейчас'],
+  ['Scheduled backups are on', 'Os backups agendados estão ativados', 'النسخ الاحتياطي المجدول مفعّل', 'Резервное копирование по расписанию включено'],
+  ['Scheduled backups are off', 'Os backups agendados estão desativados', 'النسخ الاحتياطي المجدول متوقف', 'Резервное копирование по расписанию выключено'],
+  ['Turn them on below, or back up a module now.', 'Ative-os abaixo ou faça o backup de um módulo agora.', 'فعّله أدناه، أو انسخ وحدة احتياطيًا الآن.', 'Включите его ниже или скопируйте модуль сейчас.'],
+  ['Next backup', 'Próximo backup', 'النسخة الاحتياطية التالية', 'Следующая копия'],
+  ['A backup is running. Only the module being backed up is stopped, and only until its backup is written.', 'Um backup está em andamento. Só o módulo em backup é parado, e apenas até o backup ser gravado.', 'هناك نسخ احتياطي قيد التنفيذ. لا تتوقف إلا الوحدة التي يجري نسخها، وفقط حتى تُكتب نسختها.', 'Идёт резервное копирование. Останавливается только копируемый модуль, и только пока записывается его копия.'],
+  ['On %1 at %2', 'Em %1 às %2', 'في %1 عند %2', '%1 в %2'],
+  ['Every day at %1', 'Todos os dias às %1', 'كل يوم عند %1', 'Каждый день в %1'],
+  ['needs All files access', 'precisa do acesso a todos os arquivos', 'يحتاج إلى الوصول إلى جميع الملفات', 'нужен доступ ко всем файлам'],
+  ['Last backups', 'Últimos backups', 'آخر النسخ الاحتياطية', 'Последние копии'],
+  ['No backup yet', 'Ainda sem backup', 'لا توجد نسخة احتياطية بعد', 'Копий пока нет'],
+  ['Backed up', 'Backup feito', 'تم النسخ', 'Скопировано'],
+  ['Failed', 'Falhou', 'فشل', 'Не удалось'],
+  ['Scheduled', 'Agendado', 'مجدول', 'По расписанию'],
+  ['Manual', 'Manual', 'يدوي', 'Вручную'],
+  ['Nothing is set up yet. Pick modules and a drive above.', 'Nada foi configurado ainda. Escolha módulos e uma unidade acima.', 'لم يُعدّ شيء بعد. اختر وحدات وقرصًا أعلاه.', 'Пока ничего не настроено. Выберите модули и диск выше.'],
+  ['Where backups are and how to restore', 'Onde ficam os backups e como restaurar', 'أين توجد النسخ الاحتياطية وكيف تُستعاد', 'Где хранятся копии и как восстановить'],
+  ['Each module’s backups are in its own folder inside the Homedroid backups folder on the drive.', 'Os backups de cada módulo ficam em uma pasta própria dentro da pasta Homedroid backups da unidade.', 'توجد النسخ الاحتياطية لكل وحدة في مجلد خاص بها داخل مجلد Homedroid backups على القرص.', 'Копии каждого модуля лежат в его собственной папке внутри папки Homedroid backups на диске.'],
+  ['A file is named after the module and the time it was made (UTC), and ends in', 'Cada arquivo leva o nome do módulo e a hora em que foi feito (UTC) e termina em', 'يحمل كل ملف اسم الوحدة ووقت إنشائه (بتوقيت UTC) وينتهي بالامتداد', 'Имя файла состоит из имени модуля и времени создания (UTC) и заканчивается на'],
+  ['It is the same archive Homedroid uses to move a module to another phone: the module’s settings and database, and its library if you included it.', 'É o mesmo arquivo que o Homedroid usa para mover um módulo para outro celular: as configurações e o banco de dados do módulo e, se você incluiu, a biblioteca.', 'هو الأرشيف نفسه الذي يستخدمه Homedroid لنقل وحدة إلى هاتف آخر: إعدادات الوحدة وقاعدة بياناتها، ومكتبتها إن أدرجتها.', 'Это тот же архив, который Homedroid использует для переноса модуля на другой телефон: настройки и база данных модуля и его библиотека, если вы её включили.'],
+  ['Older backups of the same module are deleted once there are more than you keep. Nothing outside the Homedroid backups folder is ever deleted.', 'Os backups mais antigos do mesmo módulo são excluídos quando passam do número que você mantém. Nada fora da pasta Homedroid backups é excluído.', 'تُحذف النسخ الأقدم من الوحدة نفسها عندما يتجاوز عددها ما تحتفظ به. لا يُحذف أي شيء خارج مجلد Homedroid backups.', 'Старые копии того же модуля удаляются, когда их становится больше, чем вы храните. Ничего за пределами папки Homedroid backups не удаляется.'],
+  ['If the drive is missing or full, the backup is skipped and the reason shows above.', 'Se a unidade estiver ausente ou cheia, o backup é ignorado e o motivo aparece acima.', 'إذا كان القرص غير موجود أو ممتلئًا، يُتخطى النسخ الاحتياطي ويظهر السبب أعلاه.', 'Если диска нет или он заполнен, копия пропускается, а причина показывается выше.'],
+  ['To restore, press Show backups on a module and then Restore next to a file. The current state is first kept in a file ending in .pre-restore.hdmove; it is never counted or deleted by the number you keep, and it can be restored too.', 'Para restaurar, toque em Mostrar backups em um módulo e depois em Restaurar ao lado de um arquivo. O estado atual é guardado antes em um arquivo que termina em .pre-restore.hdmove; ele nunca entra na contagem nem é excluído pelo número que você mantém, e também pode ser restaurado.', 'للاستعادة، اضغط على «عرض النسخ» في وحدة ثم على «استعادة» بجانب ملف. تُحفظ الحالة الحالية أولًا في ملف ينتهي بـ .pre-restore.hdmove؛ ولا يُحتسب ضمن العدد الذي تحتفظ به ولا يُحذف به، ويمكن استعادته أيضًا.', 'Чтобы восстановить, нажмите «Показать копии» у модуля, затем «Восстановить» рядом с файлом. Сначала текущее состояние сохраняется в файл с окончанием .pre-restore.hdmove; он не учитывается в числе хранимых копий, не удаляется по нему, и его тоже можно восстановить.'],
+  ['Show backups', 'Mostrar backups', 'عرض النسخ', 'Показать копии'],
+  ['Hide backups', 'Ocultar backups', 'إخفاء النسخ', 'Скрыть копии'],
+  ['Restore', 'Restaurar', 'استعادة', 'Восстановить'],
+  ['Restore %1?', 'Restaurar %1?', 'استعادة %1؟', 'Восстановить «%1»?'],
+  ['Its settings and database are replaced with the ones in this backup, and its library is merged if the backup has one. The current state is kept first, next to your backups. If the module isn’t installed, it is installed first.', 'As configurações e o banco de dados são substituídos pelos deste backup, e a biblioteca é mesclada se o backup tiver uma. O estado atual é guardado antes, junto dos seus backups. Se o módulo não estiver instalado, ele é instalado primeiro.', 'تُستبدل إعداداته وقاعدة بياناته بما في هذه النسخة، وتُدمج مكتبته إن كانت في النسخة. تُحفظ الحالة الحالية أولًا بجانب نسخك الاحتياطية. وإذا لم تكن الوحدة مثبّتة فتُثبَّت أولًا.', 'Его настройки и база данных заменяются теми, что в этой копии, а библиотека объединяется, если она есть в копии. Сначала текущее состояние сохраняется рядом с вашими копиями. Если модуль не установлен, он устанавливается первым.'],
+  ['Type the module’s name to confirm', 'Digite o nome do módulo para confirmar', 'اكتب اسم الوحدة للتأكيد', 'Введите название модуля для подтверждения'],
+  ['Restore started', 'Restauração iniciada', 'بدأت الاستعادة', 'Восстановление запущено'],
+  ['Before a restore', 'Antes de uma restauração', 'قبل استعادة', 'Перед восстановлением'],
+  ['No backup files found in the backup folder.', 'Nenhum arquivo de backup encontrado na pasta de backups.', 'لم يُعثر على ملفات نسخ احتياطي في مجلد النسخ.', 'В папке копий нет файлов резервных копий.'],
+  ['Restored', 'Restaurado', 'تمت الاستعادة', 'Восстановлено'],
+  ['Restore failed', 'A restauração falhou', 'فشلت الاستعادة', 'Не удалось восстановить'],
+  ['Schedule', 'Agendamento', 'الجدول', 'Расписание'],
+  ['Back up on a schedule', 'Fazer backup em um horário', 'النسخ الاحتياطي وفق جدول', 'Копировать по расписанию'],
+  ['Install a module first to back it up.', 'Instale um módulo primeiro para fazer o backup dele.', 'ثبّت وحدة أولًا لتنسخها احتياطيًا.', 'Сначала установите модуль, чтобы его копировать.'],
+  ['Drive', 'Unidade', 'القرص', 'Диск'],
+  ['Folder on the drive (optional)', 'Pasta na unidade (opcional)', 'المجلد على القرص (اختياري)', 'Папка на диске (необязательно)'],
+  ['Repeat', 'Repetir', 'التكرار', 'Повтор'],
+  ['Every day', 'Todos os dias', 'كل يوم', 'Каждый день'],
+  ['On chosen days', 'Em dias escolhidos', 'في أيام محددة', 'В выбранные дни'],
+  ['Uses this phone’s clock and time zone.', 'Usa o relógio e o fuso horário deste celular.', 'يستخدم ساعة هذا الهاتف ومنطقته الزمنية.', 'Используются часы и часовой пояс этого телефона.'],
+  ['Backups kept for each module', 'Backups mantidos de cada módulo', 'عدد النسخ المحفوظة لكل وحدة', 'Сколько копий хранить для каждого модуля'],
+  ['Older backups of the same module are deleted, but only inside the Homedroid backups folder.', 'Os backups mais antigos do mesmo módulo são excluídos, mas só dentro da pasta Homedroid backups.', 'تُحذف النسخ الأقدم من الوحدة نفسها، ولكن داخل مجلد Homedroid backups فقط.', 'Старые копии того же модуля удаляются, но только внутри папки Homedroid backups.'],
+  ['Include each module’s library', 'Incluir a biblioteca de cada módulo', 'تضمين مكتبة كل وحدة', 'Включать библиотеку каждого модуля'],
+  ['Off by default: libraries (media, photos) can be many gigabytes. Modules without a library are not affected.', 'Desativado por padrão: bibliotecas (mídia, fotos) podem ter muitos gigabytes. Módulos sem biblioteca não são afetados.', 'متوقف افتراضيًا: قد تبلغ المكتبات (الوسائط والصور) عدة غيغابايتات. لا تتأثر الوحدات التي لا مكتبة لها.', 'По умолчанию выключено: библиотеки (медиа, фото) могут занимать много гигабайт. Модули без библиотеки это не касается.'],
+  ['Discard changes', 'Descartar alterações', 'تجاهل التغييرات', 'Отменить изменения'],
+  ['Backup settings saved', 'Configurações de backup salvas', 'تم حفظ إعدادات النسخ الاحتياطي', 'Настройки копирования сохранены'],
+  ['Backup started', 'Backup iniciado', 'بدأ النسخ الاحتياطي', 'Копирование запущено'],
+  ['Keep between 1 and 50 backups of each module', 'Mantenha entre 1 e 50 backups de cada módulo', 'احتفظ بما بين 1 و50 نسخة احتياطية لكل وحدة', 'Храните от 1 до 50 копий каждого модуля'],
+  ['Enter a time like 03:00', 'Digite uma hora como 03:00', 'أدخل وقتًا مثل 03:00', 'Введите время, например 03:00'],
+  ['Pick at least one day of the week', 'Escolha pelo menos um dia da semana', 'اختر يومًا واحدًا على الأقل من الأسبوع', 'Выберите хотя бы один день недели'],
+  ['Pick at least one module to back up', 'Escolha pelo menos um módulo para o backup', 'اختر وحدة واحدة على الأقل للنسخ الاحتياطي', 'Выберите хотя бы один модуль для копирования'],
+  ['Pick where to keep the backups', 'Escolha onde guardar os backups', 'اختر مكان حفظ النسخ الاحتياطية', 'Выберите, где хранить копии'],
+// 05-start-order
+  ['Start order', 'Ordem de início', 'ترتيب البدء', 'Порядок запуска'],
+  ['Starts after:', 'Inicia depois de:', 'يبدأ بعد:', 'Запускается после:'],
+  ['Waits for these modules to accept connections before it starts', 'Espera esses módulos aceitarem conexões antes de iniciar', 'ينتظر حتى تقبل هذه الوحدات الاتصالات قبل أن يبدأ', 'Ждёт, пока эти модули начнут принимать соединения, и только потом запускается'],
+  ['This module waits until the ticked modules accept connections before it starts. If one does not answer within a minute, it starts anyway. A module that is off or not installed is skipped.', 'Este módulo espera os módulos marcados aceitarem conexões antes de iniciar. Se algum não responder em um minuto, ele inicia mesmo assim. Um módulo desligado ou não instalado é ignorado.', 'تنتظر هذه الوحدة حتى تقبل الوحدات المحددة الاتصالات قبل أن تبدأ. إذا لم تستجب إحداها خلال دقيقة، تبدأ على أي حال. تُتجاهل الوحدة المطفأة أو غير المثبّتة.', 'Этот модуль ждёт, пока отмеченные модули начнут принимать соединения, и только потом запускается. Если один из них не ответит за минуту, модуль всё равно запустится. Выключенные и не установленные модули пропускаются.'],
+  ['Set by Homedroid', 'Definido pelo Homedroid', 'يحدده Homedroid', 'Задано Homedroid'],
+  ['Already starts after this module', 'Já inicia depois deste módulo', 'يبدأ بالفعل بعد هذه الوحدة', 'Уже запускается после этого модуля'],
+  ['Start order saved', 'Ordem de início salva', 'تم حفظ ترتيب البدء', 'Порядок запуска сохранён'],
+// 05-port-forwarding
+  ['Port forwarding', 'Redirecionamento de portas', 'إعادة توجيه المنافذ', 'Проброс портов'],
+  ['Relay a port on this phone to a device on your home network, so it can be reached through Tailscale or a Cloudflare Tunnel.', 'Encaminhe uma porta deste celular para um dispositivo da sua rede doméstica, para acessá-lo pelo Tailscale ou por um Cloudflare Tunnel.', 'مرِّر منفذًا في هذا الهاتف إلى جهاز في شبكتك المنزلية ليمكن الوصول إليه عبر Tailscale أو Cloudflare Tunnel.', 'Перенаправляйте порт этого телефона на устройство в домашней сети, чтобы оно было доступно через Tailscale или Cloudflare Tunnel.'],
+  ['Add a rule', 'Adicionar uma regra', 'إضافة قاعدة', 'Добавить правило'],
+  ['You can only forward to devices on a private network (like 192.168.x.x, 10.x.x.x or Tailscale 100.x.x.x), never to this phone itself. Visitors are checked against the Firewall rules that apply to Web sites or Everything.', 'Só é possível encaminhar para dispositivos em uma rede privada (como 192.168.x.x, 10.x.x.x ou Tailscale 100.x.x.x), nunca para o próprio celular. Os visitantes são verificados pelas regras do Firewall que se aplicam a Sites ou Tudo.', 'يمكنك التوجيه فقط إلى أجهزة في شبكة خاصة (مثل 192.168.x.x أو 10.x.x.x أو Tailscale 100.x.x.x) وليس إلى هذا الهاتف نفسه. تُفحص عناوين الزوار وفق قواعد جدار الحماية التي تنطبق على المواقع أو كل شيء.', 'Пересылать можно только на устройства в частной сети (например, 192.168.x.x, 10.x.x.x или Tailscale 100.x.x.x), но не на сам телефон. Посетители проверяются по правилам брандмауэра, действующим для пунктов «Сайты» и «Всё».'],
+  ['Rules set to “This phone only” listen on 127.0.0.1: Tailscale, a Cloudflare Tunnel or Caddy on this phone can reach them, other devices on your Wi-Fi can’t.', 'As regras definidas como “Somente este celular” escutam em 127.0.0.1: o Tailscale, um Cloudflare Tunnel ou o Caddy deste celular chegam até elas, mas outros dispositivos do seu Wi-Fi não.', 'القواعد المضبوطة على «هذا الهاتف فقط» تستمع على 127.0.0.1: يمكن لـ Tailscale أو Cloudflare Tunnel أو Caddy على هذا الهاتف الوصول إليها، ولا تستطيع أجهزة Wi-Fi الأخرى ذلك.', 'Правила «Только этот телефон» слушают на 127.0.0.1: до них доберутся Tailscale, Cloudflare Tunnel или Caddy на этом телефоне, но не другие устройства в вашем Wi-Fi.'],
+  ['No forwarding rules yet. Add one to relay a port on this phone to a device on your network.', 'Ainda não há regras de encaminhamento. Adicione uma para encaminhar uma porta deste celular a um dispositivo da sua rede.', 'لا توجد قواعد توجيه بعد. أضف قاعدة لتمرير منفذ في هذا الهاتف إلى جهاز في شبكتك.', 'Правил пока нет. Добавьте правило, чтобы перенаправить порт этого телефона на устройство в вашей сети.'],
+  ['Listening', 'Escutando', 'يستمع', 'Слушает'],
+  ['Error', 'Erro', 'خطأ', 'Ошибка'],
+  ['Starting', 'Iniciando', 'جارٍ البدء', 'Запускается'],
+  ['This phone only', 'Somente este celular', 'هذا الهاتف فقط', 'Только этот телефон'],
+  ['Tailscale address', 'Endereço do Tailscale', 'عنوان Tailscale', 'Адрес Tailscale'],
+  ['Turn on %1', 'Ativar %1', 'تشغيل %1', 'Включить %1'],
+  ['Turn off %1', 'Desativar %1', 'إيقاف %1', 'Выключить %1'],
+  ['Active connections: %1', 'Conexões ativas: %1', 'الاتصالات النشطة: %1', 'Активных соединений: %1'],
+  ['Add a forwarding rule', 'Adicionar uma regra de encaminhamento', 'إضافة قاعدة توجيه', 'Добавить правило перенаправления'],
+  ['Add', 'Adicionar', 'إضافة', 'Добавить'],
+  ['Name (optional)', 'Nome (opcional)', 'الاسم (اختياري)', 'Название (необязательно)'],
+  ['Listen port', 'Porta de escuta', 'منفذ الاستماع', 'Порт прослушивания'],
+  ['On this phone, 1024 to 65535.', 'Neste celular, de 1024 a 65535.', 'على هذا الهاتف، من 1024 إلى 65535.', 'На этом телефоне, от 1024 до 65535.'],
+  ['Protocol', 'Protocolo', 'البروتوكول', 'Протокол'],
+  ['TCP and UDP', 'TCP e UDP', 'TCP وUDP', 'TCP и UDP'],
+  ['Destination address', 'Endereço de destino', 'عنوان الوجهة', 'Адрес назначения'],
+  ['An IP address or a hostname on your network.', 'Um endereço IP ou um nome de host da sua rede.', 'عنوان IP أو اسم مضيف في شبكتك.', 'IP-адрес или имя хоста в вашей сети.'],
+  ['Destination port', 'Porta de destino', 'منفذ الوجهة', 'Порт назначения'],
+  ['Listen on', 'Escutar em', 'الاستماع على', 'Слушать на'],
+  ['All networks', 'Todas as redes', 'كل الشبكات', 'Все сети'],
+  ['This phone only (Tailscale, tunnels)', 'Somente este celular (Tailscale, túneis)', 'هذا الهاتف فقط (Tailscale والأنفاق)', 'Только этот телефон (Tailscale, туннели)'],
+  ['Turned on', 'Ativada', 'مفعّلة', 'Включено'],
+  ['Turned off', 'Desativada', 'معطّلة', 'Выключено'],
+  ['Rule added', 'Regra adicionada', 'تمت إضافة القاعدة', 'Правило добавлено'],
+  ['Connections through this rule are closed and the port stops listening.', 'As conexões desta regra são encerradas e a porta deixa de escutar.', 'تُغلق الاتصالات عبر هذه القاعدة ويتوقف المنفذ عن الاستماع.', 'Соединения по этому правилу закрываются, порт перестаёт слушать.'],
+  ['The listen port must be between 1024 and 65535', 'A porta de escuta deve estar entre 1024 e 65535', 'يجب أن يكون منفذ الاستماع بين 1024 و65535', 'Порт прослушивания должен быть от 1024 до 65535'],
+  ['That port is used by Homedroid or one of its modules', 'Essa porta é usada pelo Homedroid ou por um de seus módulos', 'هذا المنفذ يستخدمه Homedroid أو إحدى وحداته', 'Этот порт занят Homedroid или одним из его модулей'],
+  ['Another rule already listens on that port', 'Outra regra já escuta nessa porta', 'قاعدة أخرى تستمع على هذا المنفذ بالفعل', 'Другое правило уже слушает этот порт'],
+  ['The destination port must be between 1 and 65535', 'A porta de destino deve estar entre 1 e 65535', 'يجب أن يكون منفذ الوجهة بين 1 و65535', 'Порт назначения должен быть от 1 до 65535'],
+  ['Enter the address of the device to forward to', 'Informe o endereço do dispositivo de destino', 'أدخل عنوان الجهاز المراد التوجيه إليه', 'Введите адрес устройства, на которое нужно перенаправлять'],
+  ['Use the device’s IPv4 address or a hostname without spaces', 'Use o endereço IPv4 do dispositivo ou um nome de host sem espaços', 'استخدم عنوان IPv4 للجهاز أو اسم مضيف بدون مسافات', 'Укажите IPv4-адрес устройства или имя хоста без пробелов'],
+  ['Loopback addresses aren’t allowed: that would expose services on this phone', 'Endereços de loopback não são permitidos: isso exporia serviços deste celular', 'عناوين الحلقة المحلية غير مسموحة: فهذا يكشف خدمات على هذا الهاتف', 'Адреса обратной петли запрещены: это открыло бы доступ к службам на этом телефоне'],
+  ['Only addresses on your own network are allowed', 'Somente endereços da sua própria rede são permitidos', 'يُسمح فقط بعناوين شبكتك الخاصة', 'Разрешены только адреса вашей собственной сети'],
+  ['That isn’t a valid IP address', 'Esse não é um endereço IP válido', 'هذا ليس عنوان IP صالحًا', 'Это не похоже на IP-адрес'],
+  ['That isn’t a valid hostname', 'Esse não é um nome de host válido', 'هذا ليس اسم مضيف صالحًا', 'Это не похоже на имя хоста'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -4843,6 +5002,14 @@ async function minecraftSettings() {
   else await minecraftSaveServer(server, outcome.values);
 }
 
+// ---- Start order: card chip ----
+/** Names of the modules [x] waits for (the catalog's and the user's), for its card. */
+function startAfterNames(x) {
+  const apps = modules?.apps || [];
+  return [...new Set([...(x.startAfterCatalog || []), ...(x.startAfterUser || [])])]
+    .filter(id => id !== x.id).map(id => apps.find(a => a.id === id)?.name).filter(Boolean);
+}
+// ---- End start order: card chip ----
 function modCard(x) {
   const busy = modules.job.running;
   const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], mcCopy = minecraftServerCopy[locale];
@@ -4854,6 +5021,8 @@ function modCard(x) {
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
   if (x.id === 'minecraft' && x.installed && x.server?.version) chips.push(`<span class="chip">${icon('sparkle')}Paper ${esc(x.server.version)} · Java ${esc(x.server.javaMajor ?? 25)}</span>`);
   if (x.size) chips.push(`<span class="chip">${icon('download')}${esc(x.size)}</span>`);
+  const waitsFor = x.installed ? startAfterNames(x) : [];
+  if (waitsFor.length) chips.push(`<span class="chip" title="Waits for these modules to accept connections before it starts">${icon('port')}Starts after: <span class="ellipsis" translate="no">${esc(waitsFor.join(', '))}</span></span>`);
   if (x.storageLabel) chips.push(`<span class="chip" title="${esc(x.storageDir || 'Inside the app')}">${icon('disk')}<span class="ellipsis">${esc(x.storageLabel)}: ${esc(x.storageDir || 'inside the app')}</span></span>`);
   const needsLogin = x.installed && x.enabled && x.state === 'running' && !!x.loginSetup?.pending;
   const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false && !needsLogin;
@@ -4891,7 +5060,8 @@ function modCard(x) {
       ${videoGuideLink(x.id)}
       ${x.kind === 'app' && x.installed ? `
         ${x.id === 'minecraft' ? '' : modUpdateBtn(x, busy)}
-        <button class="btn ghost sm" style="margin-left:auto" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
+        <button class="btn ghost sm" style="margin-left:auto" data-act="startOrder" data-id="${esc(x.id)}">${icon('settings')}Start order</button>
+        <button class="btn ghost sm" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
         <button class="btn ghost sm danger" data-act="removeMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('trash')}Remove</button>` : ''}
     </div></div>`;
 }
@@ -5046,12 +5216,66 @@ async function setupAppLogin(b) {
   }
 }
 
+// ---- Start order -----------------------------------------------------------------------
+/** Every module that [from] starts after, directly or through other modules (catalog and user lists together). */
+function startOrderReach(apps, from) {
+  const next = id => { const a = apps.find(x => x.id === id); return a ? [...(a.startAfterCatalog || []), ...(a.startAfterUser || [])] : []; };
+  const seen = new Set(), todo = [from];
+  while (todo.length) for (const id of next(todo.pop())) if (!seen.has(id)) { seen.add(id); todo.push(id); }
+  return seen;
+}
+/** The rows of the choice for [x]: every other catalog app, with why one cannot be changed. */
+function startOrderRows(x, apps) {
+  return apps.filter(a => a.id !== x.id).map(a => ({
+    id: a.id, name: a.name, installed: !!a.installed,
+    fixed: (x.startAfterCatalog || []).includes(a.id),
+    // a already starts after x: ticking it would make them wait for each other.
+    blocked: startOrderReach(apps, a.id).has(x.id),
+    on: (x.startAfterCatalog || []).includes(a.id) || (x.startAfterUser || []).includes(a.id),
+  }));
+}
+/** The dialog; resolves the body to send ({after: [ids]}, the user's choices only), or null if cancelled. */
+function startOrderDialog(x) {
+  const dlg = $('#modal'), form = $('#modalForm');
+  const row = r => `<label class="check"><input type="checkbox" name="after" value="${esc(r.id)}"${r.on || r.fixed ? ' checked' : ''}${r.fixed || (r.blocked && !r.on) ? ' disabled' : ''}>
+    <span><span translate="no">${esc(r.name)}</span>${r.fixed ? '<br><span class="hint">Set by Homedroid</span>' : r.blocked ? '<br><span class="hint">Already starts after this module</span>' : !r.installed ? '<br><span class="hint">Not installed</span>' : ''}</span></label>`;
+  form.innerHTML = `
+    <div class="dlg-head"><h3 id="modalTitle">Start order</h3></div>
+    <div class="dlg-body">
+      <div class="hint" translate="no">${esc(x.name)}</div>
+      <div class="hint">This module waits until the ticked modules accept connections before it starts. If one does not answer within a minute, it starts anyway. A module that is off or not installed is skipped.</div>
+      ${startOrderRows(x, modules.apps).map(row).join('')}
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">Save</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  return new Promise(resolve => {
+    dlg.onclose = () => {
+      const fixed = new Set(x.startAfterCatalog || []);
+      const body = dlg.returnValue !== 'ok' ? null
+        : {after: [...form.querySelectorAll('input[name="after"]:checked')].map(i => i.value).filter(id => !fixed.has(id))};
+      form.replaceChildren();
+      resolve(body);
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+async function startOrderEdit(id) {
+  const x = findMod(id), body = await startOrderDialog(x);
+  if (body) run(api(`modules/${x.id}/start-after`, {method: 'POST', body}), 'Start order saved');
+}
+// ---- End start order -------------------------------------------------------------------
+
 // ---- Tailscale -------------------------------------------------------------------------
 const TS_STATE = {Running: 'Connected', NeedsLogin: 'Needs login', NeedsMachineAuth: 'Waiting for approval', Starting: 'Connecting', NoState: 'Starting', Stopped: 'Starting'};
 // Per-app Serve/Funnel routes (issue #120): the settings section and the card's route chips.
 const tailscaleServeCopy = {
   en: {
     appRoutes: 'App HTTPS addresses',
+    loginServer: 'Login server (optional)',
+    loginServerHint: 'Leave empty to use Tailscale. For a self-hosted Headscale server, enter its https:// address. Changing it signs this phone out of the old server, so you need to log in again.',
     appRoutesHint: 'Tailnet keeps an app private on your tailnet at https://<host>:<port>; Public publishes it on the internet with Funnel on port 8443 or 10000. Homedroid restores these routes after every restart and update. Public makes the app reachable by anyone on the internet. Only choose it for apps with their own login.',
     confirmPublicTitle: 'Publish to the internet?', confirmPublicText: 'Anyone on the internet will be able to reach: %1. Only continue if each app has its own login.', confirmPublic: 'Make public', cancel: 'Cancel',
     optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)',
@@ -5062,6 +5286,8 @@ const tailscaleServeCopy = {
   },
   'pt-BR': {
     appRoutes: 'Endereços HTTPS dos apps',
+    loginServer: 'Servidor de login (opcional)',
+    loginServerHint: 'Deixe vazio para usar o Tailscale. Para um servidor Headscale próprio, informe o endereço https://. Alterar isso desconecta este celular do servidor antigo, então você precisa entrar de novo.',
     appRoutesHint: 'Tailnet mantém o app privado na sua tailnet em https://<host>:<porta>; Público publica o app na internet pelo Funnel, na porta 8443 ou 10000. O Homedroid restaura essas rotas após cada reinício e atualização. Público deixa o app acessível a qualquer pessoa na internet. Escolha essa opção apenas para apps com login próprio.',
     confirmPublicTitle: 'Publicar na internet?', confirmPublicText: 'Qualquer pessoa na internet poderá acessar: %1. Continue apenas se cada app tiver login próprio.', confirmPublic: 'Tornar público', cancel: 'Cancelar',
     optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)',
@@ -5072,6 +5298,8 @@ const tailscaleServeCopy = {
   },
   ar: {
     appRoutes: 'عناوين HTTPS للتطبيقات',
+    loginServer: 'خادم تسجيل الدخول (اختياري)',
+    loginServerHint: 'اتركه فارغًا لاستخدام Tailscale. لخادم Headscale مستضاف ذاتيًا، أدخل عنوانه https://. تغييره يسجّل خروج هذا الهاتف من الخادم القديم، لذا ستحتاج إلى تسجيل الدخول من جديد.',
     appRoutesHint: 'يُبقي Tailnet التطبيق خاصًا داخل شبكتك على https://<host>:<port>؛ و«عام» ينشر التطبيق على الإنترنت عبر Funnel على المنفذ 8443 أو 10000. يعيد Homedroid إنشاء هذه المسارات بعد كل إعادة تشغيل أو تحديث. «عام» يجعل التطبيق متاحًا لأي شخص على الإنترنت. اختره فقط للتطبيقات التي لها تسجيل دخول خاص بها.',
     confirmPublicTitle: 'النشر على الإنترنت؟', confirmPublicText: 'سيتمكن أي شخص على الإنترنت من الوصول إلى: %1. تابع فقط إذا كان لكل تطبيق تسجيل دخول خاص به.', confirmPublic: 'جعله عامًا', cancel: 'إلغاء',
     optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)',
@@ -5082,6 +5310,8 @@ const tailscaleServeCopy = {
   },
   ru: {
     appRoutes: 'HTTPS-адреса приложений',
+    loginServer: 'Сервер входа (необязательно)',
+    loginServerHint: 'Оставьте пустым, чтобы использовать Tailscale. Для собственного сервера Headscale укажите его адрес https://. После изменения телефон выйдет из старого сервера, и нужно будет войти снова.',
     appRoutesHint: 'Tailnet держит приложение приватным в вашей tailnet на https://<host>:<port>; «Публичный» публикует его в интернете через Funnel на порту 8443 или 10000. Homedroid восстанавливает эти маршруты после каждого перезапуска и обновления. «Публичный» делает приложение доступным любому в интернете. Выбирайте его только для приложений со своим логином.',
     confirmPublicTitle: 'Опубликовать в интернете?', confirmPublicText: 'Доступ из интернета получит: %1. Продолжайте, только если у каждого приложения есть свой логин.', confirmPublic: 'Сделать публичным', cancel: 'Отмена',
     optOff: 'Выключено', optTailnet: 'Tailnet', optFunnel: 'Публичный (Funnel)',
@@ -5143,6 +5373,8 @@ function tailscaleDialog(turnOn) {
         <span class="hint" style="font-weight:400">How the phone shows up in your tailnet. With MagicDNS, other devices reach it as <span class="mono">http://<span data-host></span>:8800</span>.</span></label>
       <label class="field">Auth key (optional)<input name="authKey" type="password" autocomplete="off" spellcheck="false" placeholder="${t.hasAuthKey ? 'Saved; leave empty to keep it' : 'tskey-auth-…, or leave empty to log in with a link'}"></label>
       ${t.hasAuthKey ? `<label class="check"><input type="checkbox" name="clearAuthKey"><span>Forget the saved auth key</span></label>` : ''}
+      <label class="field" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${esc(copy.loginServer)}<input name="loginServer" type="url" maxlength="255" placeholder="https://headscale.example.com" spellcheck="false" autocomplete="off" translate="no">
+        <span class="hint" style="font-weight:400">${esc(copy.loginServerHint)}</span></label>
       <label class="field">HTTPS address for this dashboard<select name="serve">
         <option value="off">Off</option>
         <option value="tailnet">Tailnet only (Tailscale Serve)</option>
@@ -5165,13 +5397,13 @@ function tailscaleDialog(turnOn) {
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
     </div>`;
   const f = form.elements;
-  f.hostname.value = t.hostname; f.serve.value = t.serve; f.exitNode.checked = t.exitNode;
+  f.hostname.value = t.hostname; f.loginServer.value = t.loginServer || ''; f.serve.value = t.serve; f.exitNode.checked = t.exitNode;
   f.routes.value = t.routes.replaceAll(',', ', '); f.tags.value = t.tags; f.proxy.checked = t.proxy;
   const host = () => $('[data-host]', form).textContent = f.hostname.value || 'homedroid';
   f.hostname.oninput = host; host();
   return new Promise(resolve => {
     dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
-      hostname: f.hostname.value.trim(), authKey: f.authKey.value.trim(), clearAuthKey: !!f.clearAuthKey?.checked,
+      hostname: f.hostname.value.trim(), authKey: f.authKey.value.trim(), loginServer: f.loginServer.value.trim(), clearAuthKey: !!f.clearAuthKey?.checked,
       serve: f.serve.value, exitNode: f.exitNode.checked, routes: f.routes.value, tags: f.tags.value, proxy: f.proxy.checked,
       // "off" is sent too, so turning a route off is saved like turning one on.
       appRoutes: Object.fromEntries(routeApps.map(a => [a.id, f[`route_${a.id}`]?.value || 'off'])),
@@ -6388,12 +6620,12 @@ $('#aiRuntimePick').onchange = async e => {
 $('#aiFallback').onchange = e => run(api('ai/settings', {method: 'POST', body: {fallback: e.target.value}}), 'Saved');
 
 // Routines: what runs when, the briefs they wrote, and where those go.
-const rt = {list: [], settings: null, briefs: [], open: new Set()};
+const rt = {list: [], settings: null, briefs: [], open: new Set(), defaults: null};
 const SOURCE = {rss: 'News feed', web: 'Web page', weather: 'Weather', phone: 'This phone', email: 'Unread email'};
 const when = sc => sc.type === 'interval' ? `Every ${sc.hours} hour${sc.hours > 1 ? 's' : ''}` : `${sc.type === 'weekdays' ? 'Weekdays' : 'Every day'} at ${sc.time}`;
 const fmtTime = t => new Date(t).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric'});
 function renderRoutines(s, data, briefs) {
-  rt.list = data.routines; rt.settings = data.settings; rt.briefs = briefs;
+  rt.list = data.routines; rt.settings = data.settings; rt.briefs = briefs; rt.defaults = data.defaults;
   const phones = phoneName();
   setHTML($('#rtList'), rt.list.map(r => {
     const delivered = [r.speak ? `speaks on ${esc(phones[r.speak] || 'a phone')}` : '', r.ntfy ? 'ntfy' : '', r.telegram ? 'Telegram' : '', 'Briefs'].filter(Boolean).join(' · ');
@@ -6482,6 +6714,26 @@ function sourceRow(x) {
   return `<div class="row" data-src="${x.type}" data-lat="${x.lat ?? ''}" data-lon="${x.lon ?? ''}"><span class="chip" style="width:96px;justify-content:center">${SOURCE[x.type]}</span>${field}
     <button type="button" class="btn ghost sm icon" data-act="rtDropSource" aria-label="Remove">${icon('x')}</button></div>`;
 }
+// ---- Briefing options ----------------------------------------------------------------------
+/** The "Briefing options" part of the routine form; an empty timeout means no overall limit. */
+function briefingOptionsHtml(r) {
+  const o = r.options || {}, d = rt.defaults || {};
+  return `<details class="field" id="rtBriefOpts" style="gap:8px"><summary style="cursor:pointer;font-weight:600">Briefing options</summary>
+    <div class="ai-row" style="margin-top:8px"><label class="field">Articles per feed<input name="maxArticles" type="number" min="1" max="50" value="${o.maxArticles ?? d.maxArticles ?? 12}"></label>
+      <label class="field">Characters per article<input name="maxChars" type="number" min="200" max="20000" value="${o.maxChars ?? d.maxChars ?? 400}"></label>
+      <label class="field">Processing timeout (seconds)<input name="timeoutSec" type="number" min="30" max="1800" placeholder="Automatic" value="${o.timeoutSec || ''}"></label></div>
+    <label class="check"><input type="checkbox" name="skipIntermediate" ${o.skipIntermediate ? 'checked' : ''}><span>Skip intermediate summaries<br><span class="hint">Send the articles straight to the final step. Faster, but a long feed is cut to fit the model.</span></span></label>
+    <label class="field">Prompt for the final step<textarea name="systemPrompt" rows="3" maxlength="4000" placeholder="${esc(d.systemPrompt || '')}">${esc(o.systemPrompt || '')}</textarea></label>
+    <label class="field">Prompt for the intermediate summaries<textarea name="intermediatePrompt" rows="2" maxlength="4000" placeholder="${esc(d.intermediatePrompt || '')}">${esc(o.intermediatePrompt || '')}</textarea></label>
+    <div class="hint">Leave a prompt empty to use the built-in one. The date and time are added to the final prompt automatically.</div>
+    <div class="hint">How much the model reads follows its context size automatically.</div></details>`;
+}
+function readBriefingOptions(f) {
+  return {maxArticles: +f.maxArticles.value, maxChars: +f.maxChars.value, skipIntermediate: f.skipIntermediate.checked,
+    systemPrompt: f.systemPrompt.value, intermediatePrompt: f.intermediatePrompt.value, timeoutSec: f.timeoutSec.value ? +f.timeoutSec.value : 0};
+}
+// ---- End briefing options ------------------------------------------------------------------
+
 function editRoutine(r) {
   const s = aiState.s, dlg = $('#modal'), form = $('#modalForm'), phones = phoneName();
   const models = s.models.map(m => `<option translate="no" value="${esc(m.id)}">${esc(m.local ? 'On this phone' : m.label)} · ${esc(m.name)}</option>`).join('');
@@ -6494,6 +6746,7 @@ function editRoutine(r) {
     <div class="field" style="gap:6px"><span>Read</span><div id="rtSources" class="ipcam-stack" style="gap:6px">${r.sources.map(sourceRow).join('')}</div>
       <div class="row" style="flex-wrap:wrap">${Object.entries(SOURCE).map(([k, v]) => `<button type="button" class="btn ghost sm" data-act="rtAddSource" data-type="${k}">${icon('plus')}${v}</button>`).join('')}</div></div>
     <label class="field">Then<textarea name="instruction" rows="3" maxlength="2000" placeholder="What should the brief say?">${esc(r.instruction)}</textarea></label>
+    ${briefingOptionsHtml(r)}
     <label class="check" data-cloudemail><input type="checkbox" name="cloudEmail" ${r.cloudEmail ? 'checked' : ''}><span>Allow cloud models to read my email in this routine<br><span class="hint">Otherwise it runs only with a model on this phone, or fails.</span></span></label>
     <div class="ai-row"><label class="field">Read it aloud on<select name="speak"><option value="">Don't read aloud</option>${Object.entries(phones).filter(([, n]) => n).map(([id, n]) => `<option value="${esc(id)}">${esc(n[0].toUpperCase() + n.slice(1))}</option>`).join('')}</select></label></div>
     <label class="check"><input type="checkbox" name="ntfy" ${r.ntfy ? 'checked' : ''}><span>Push with ntfy${rt.settings.ntfy.topic ? '' : ' <span class="hint">(set it up below first)</span>'}</span></label>
@@ -6521,7 +6774,7 @@ function editRoutine(r) {
     });
     const body = {id: r.id, name: f.name.value, enabled: r.enabled ?? true, model: f.model.value,
       schedule: {type: f.type.value, time: f.time.value, hours: +f.hours.value}, sources, instruction: f.instruction.value,
-      cloudEmail: f.cloudEmail.checked, speak: f.speak.value, ntfy: f.ntfy.checked, telegram: f.telegram.checked};
+      cloudEmail: f.cloudEmail.checked, speak: f.speak.value, ntfy: f.ntfy.checked, telegram: f.telegram.checked, options: readBriefingOptions(f)};
     // On an error, reopen the form with what was entered.
     if (!await run(api('ai/routines', {method: 'POST', body}), 'Routine saved')) editRoutine({...r, ...body});
   };
@@ -6553,6 +6806,10 @@ const ACT = {
     renderUpdate();
   },
   updUpload: () => $('#apkPick').click(),
+  async updAllow() {
+    try { await api('update/allow-installs', {method: 'POST'}); toast('Look at the phone: it explains this and opens the Android setting'); } catch (e) { toast(e.message, true); }
+    renderUpdate();
+  },
   tsSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Asking Tailscale for a login link'),
   async tsLogout() {
@@ -6560,7 +6817,7 @@ const ACT = {
       run(api('tailscale/logout', {method: 'POST'}), 'Logged out of Tailscale');
   },
   restartSvc: b => run(api(`services/${encodeURIComponent(b.dataset.svc)}/restart`, {method: 'POST'}), 'Restarting ' + b.dataset.name),
-  toggleJob(b) { const el = b.closest('#jobBox, #depJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
+  toggleJob(b) { const el = b.closest('#jobBox, #depJob, #bkJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
   install(b) { const x = findMod(b.dataset.id); run(api(`modules/${x.id}/install`, {method: 'POST'}), `Installing ${x.name}`); },
   modConnection: b => showModuleConnection(b.dataset.id),
   modNotice: b => showModuleNotice(b.dataset.id),
@@ -6603,6 +6860,7 @@ const ACT = {
   setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
+  startOrder: b => startOrderEdit(b.dataset.id),
   mcEula: () => minecraftEula(),
   mcSettings: () => minecraftSettings(),
   newDeploy: () => newDeploy(),
@@ -8079,6 +8337,7 @@ $('#modSearch').lang = $('#modNoMatches').lang = moduleSearchLocale;
 $('#modNoMatches').textContent = moduleSearchText.empty;
 INP.modSearch = drawModuleList;
 document.addEventListener('change', e => { const t = e.target.closest?.('[data-change]'); if (t) CHG[t.dataset.change]?.(t, e); });
+CHG.updSetting = el => updSettingChange(el); CHG.updWindow = el => updWindowChange(el); // Automatic updates
 document.addEventListener('input', e => { const t = e.target.closest?.('[data-input]'); if (t) INP[t.dataset.input]?.(t, e); });
 async function copyText(text, what = 'Copied') {
   try { await navigator.clipboard.writeText(text); toast(what); return; } catch (e) { /* not a secure context, or blocked: fall back */ }
@@ -8705,6 +8964,94 @@ Object.assign(ACT, {
 });
 registerPage('firewall', renderFirewall, 0);
 // ---- End Network pages -----------------------------------------------------------------
+
+// ---- Port forwarding -------------------------------------------------------------------
+// Pure helpers first (mirror PortForwardCore.kt; tests/port-forwarding.test.cjs runs them on their own).
+const PF_PRIVATE = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '169.254.0.0/16', '100.64.0.0/10', 'fc00::/7', 'fe80::/10'].map(parseCidrText);
+const PF_LOOPBACK = ['127.0.0.0/8', '::1'].map(parseCidrText);
+const PF_HOST = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+/** Why [raw] can't be a destination, or '' when it can (a hostname is checked again when the phone connects). */
+function pfHostProblem(raw) {
+  const s = String(raw ?? '').trim().replace(/^\[|\]$/g, '');
+  if (!s) return 'Enter the address of the device to forward to';
+  if (/\s/.test(s) || s.includes('%')) return 'Use the device’s IPv4 address or a hostname without spaces';
+  const ip = parseIpAddr(s);
+  if (ip) {
+    if (PF_LOOPBACK.some(c => cidrHas(c, ip))) return 'Loopback addresses aren’t allowed: that would expose services on this phone';
+    return PF_PRIVATE.some(c => cidrHas(c, ip)) ? '' : 'Only addresses on your own network are allowed';
+  }
+  if (s.includes(':') || /^[\d.]+$/.test(s)) return 'That isn’t a valid IP address';
+  const name = s.toLowerCase().replace(/\.$/, '');
+  if (name === 'localhost' || name.endsWith('.localhost')) return 'Loopback addresses aren’t allowed: that would expose services on this phone';
+  return name.length <= 253 && PF_HOST.test(name) ? '' : 'That isn’t a valid hostname';
+}
+/** The request body for a rule from the form. */
+function pfBody(f) {
+  const b = {name: String(f.name ?? '').trim(), listenPort: Number(f.listenPort), host: String(f.host ?? '').trim(), port: Number(f.port),
+    protocol: ['tcp', 'udp', 'both'].includes(f.protocol) ? f.protocol : 'tcp', bind: ['all', 'localhost', 'tailscale'].includes(f.bind) ? f.bind : 'all', enabled: f.enabled !== false};
+  if (f.id) b.id = f.id;
+  return b;
+}
+/** Field problems for [b] among the saved [rules]; [reserved] are the ports Homedroid and its modules use. */
+function pfProblems(b, rules = [], reserved = []) {
+  const e = {};
+  if (!Number.isInteger(b.listenPort) || b.listenPort < 1024 || b.listenPort > 65535) e.listenPort = 'The listen port must be between 1024 and 65535';
+  else if (reserved.includes(b.listenPort)) e.listenPort = 'That port is used by Homedroid or one of its modules';
+  else {
+    const has = (r, p) => r.protocol === 'both' || r.protocol === p;
+    if (rules.some(r => r.id !== b.id && r.listenPort === b.listenPort && (has(r, 'tcp') && has(b, 'tcp') || has(r, 'udp') && has(b, 'udp')))) e.listenPort = 'Another rule already listens on that port';
+  }
+  const h = pfHostProblem(b.host); if (h) e.host = h;
+  if (!Number.isInteger(b.port) || b.port < 1 || b.port > 65535) e.port = 'The destination port must be between 1 and 65535';
+  return {errors: e, valid: !Object.keys(e).length};
+}
+const pfProto = p => p === 'both' ? 'TCP + UDP' : String(p).toUpperCase();
+// ---- End port forwarding helpers
+
+const pf = {rules: [], reserved: [], max: 32};
+async function renderPortForwarding() {
+  const d = await api('port-forwards');
+  pf.rules = d.rules || []; pf.reserved = d.reserved || []; pf.max = d.max || 32;
+  setHTML($('#pfBody'), pf.rules.length ? `<div class="grid">${pf.rules.map(pfCard).join('')}</div>`
+    : emptyState('net', 'No forwarding rules yet. Add one to relay a port on this phone to a device on your network.', `<div><button class="btn primary" data-act="pfEdit">${icon('plus')}Add a rule</button></div>`));
+}
+function pfCard(r) {
+  const st = {listening: ['running', 'Listening'], error: ['failed', 'Error'], starting: ['starting', 'Starting'], off: ['plain', 'Off']}[r.state] || ['plain', 'Off'];
+  return `<div class="card mod"><div class="mod-head"><div class="grow"><div class="title ellipsis" title="${esc(r.name)}" translate="no">${esc(r.name)}</div>
+    <div class="chips"><span class="chip" translate="no">${esc(pfProto(r.protocol))}</span>${r.bind === 'localhost' ? '<span class="chip">This phone only</span>' : r.bind === 'tailscale' ? '<span class="chip">Tailscale address</span>' : ''}</div></div>
+    ${switchBtn('pfToggle', r.enabled, t(r.enabled ? 'Turn off %1' : 'Turn on %1', r.name), `data-id="${esc(r.id)}"`)}</div>
+    <div class="mono" translate="no">:${r.listenPort} → ${esc(r.host.includes(':') ? `[${r.host}]` : r.host)}:${r.port}</div>
+    <div class="ddns-state"><span class="badge ${st[0]}">${st[1]}</span>${r.state === 'listening' ? `<span class="hint">${esc(t('Active connections: %1', r.connections))}</span>` : ''}</div>
+    ${r.state === 'error' && r.error ? `<div class="notice bad">${icon('alert')}<span translate="no">${esc(r.error)}</span></div>` : ''}
+    <div class="mod-foot"><button class="btn sm" data-act="pfEdit" data-id="${esc(r.id)}">${icon('edit')}Edit</button><div class="grow"></div>
+      <button class="btn ghost sm icon danger" data-act="pfDelete" data-id="${esc(r.id)}" data-name="${esc(r.name)}" title="Delete" aria-label="Delete ${esc(r.name)}">${icon('trash')}</button></div></div>`;
+}
+function pfForm(e) {
+  const x = e || {name: '', listenPort: '', host: '', port: '', protocol: 'tcp', bind: 'all', enabled: true};
+  const opt = (v, cur, label) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${label}</option>`;
+  formDialog({title: e ? t('Edit %1', e.name) : 'Add a forwarding rule', confirm: e ? 'Save' : 'Add',
+    body: `<label class="field">Name (optional)<input name="name" maxlength="40" value="${esc(x.name || '')}" autocomplete="off"></label>
+    <div class="fgrid"><label class="field">Listen port<input name="listenPort" type="number" min="1024" max="65535" inputmode="numeric" value="${esc(x.listenPort)}" required><span class="hint">On this phone, 1024 to 65535.</span></label>
+      <label class="field">Protocol<select name="protocol">${opt('tcp', x.protocol, 'TCP')}${opt('udp', x.protocol, 'UDP')}${opt('both', x.protocol, 'TCP and UDP')}</select></label></div>
+    <div class="fgrid"><label class="field">Destination address<input name="host" class="mono" placeholder="192.168.2.2" value="${esc(x.host || '')}" spellcheck="false" autocomplete="off" required><span class="hint">An IP address or a hostname on your network.</span></label>
+      <label class="field">Destination port<input name="port" type="number" min="1" max="65535" inputmode="numeric" value="${esc(x.port)}" required></label></div>
+    <label class="field">Listen on<select name="bind">${opt('all', x.bind, 'All networks')}${opt('localhost', x.bind, 'This phone only (Tailscale, tunnels)')}${opt('tailscale', x.bind, 'Tailscale address')}</select></label>
+    <label class="check"><input type="checkbox" name="enabled" ${x.enabled !== false ? 'checked' : ''}><span>Turned on</span></label>`,
+    submit: async form => {
+      const f = form.elements, b = pfBody({id: e?.id, name: f.name.value, listenPort: f.listenPort.value, host: f.host.value, port: f.port.value, protocol: f.protocol.value, bind: f.bind.value, enabled: f.enabled.checked});
+      const p = pfProblems(b, pf.rules, pf.reserved);
+      if (!p.valid) throw new Error(t(Object.values(p.errors)[0]));
+      await api('port-forwards', {method: 'POST', body: b});
+      toast(e ? 'Saved' : 'Rule added'); refresh();
+    }});
+}
+Object.assign(ACT, {
+  pfEdit: b => pfForm(b.dataset.id ? pf.rules.find(x => x.id === b.dataset.id) : null),
+  pfToggle(b) { const r = pf.rules.find(x => x.id === b.dataset.id); run(api('port-forwards', {method: 'POST', body: pfBody({...r, enabled: !r.enabled})}), r.enabled ? 'Turned off' : 'Turned on'); },
+  async pfDelete(b) { if (await ask({title: t('Delete %1?', b.dataset.name), text: 'Connections through this rule are closed and the port stops listening.', confirm: 'Delete', danger: true})) run(api('port-forwards/' + encodeURIComponent(b.dataset.id), {method: 'DELETE'}), 'Deleted'); },
+});
+registerPage('port-forwarding', renderPortForwarding, 5000);
+// ---- End port forwarding -----------------------------------------------------------------
 
 // ---- MCP -------------------------------------------------------------------------------
 // Lets AI assistants use the phone through the Model Context Protocol, and chat with an agent that uses the same tools.
@@ -10457,6 +10804,152 @@ Object.assign(ACT, {
 INP.bgControl = t => { const box = $('#bgAddr'); if (box) box.style.display = t.value === 'root' ? 'none' : ''; };
 registerPage('battery', renderBattery, 5000);
 
+// ---- Backups helpers ---------------------------------------------------------------------
+// Pure helpers for the Backups page; they mirror BackupsCore.kt and are tested in node:vm (tests/backups.test.cjs).
+/** Splits a saved destination into its drive (a path from the phone's volume list) and the folder below it. */
+function bkSplit(path, volumes) {
+  const hit = volumes.filter(v => path === v.path || path.startsWith(v.path.replace(/\/+$/, '') + '/')).sort((a, b) => b.path.length - a.path.length)[0];
+  return hit ? {volume: hit.path, folder: path.slice(hit.path.length).replace(/^\/+/, '')} : {volume: path, folder: '', unknown: !!path};
+}
+/** The POST body for the form's values; the folder loses stray slashes, like the phone does. */
+function bkBody(v) {
+  const folder = String(v.folder || '').trim().replace(/^\/+|\/+$/g, ''), weekly = v.kind === 'weekly';
+  return {enabled: !!v.enabled, modules: v.modules || [], destination: v.volume ? v.volume.replace(/\/+$/, '') + (folder ? '/' + folder : '') : '',
+    keep: Math.round(Number(v.keep)), library: !!v.library, schedule: {kind: weekly ? 'weekly' : 'daily', days: weekly ? (v.days || []) : [], time: String(v.time || '').trim()}};
+}
+/** Why the form can't be saved yet, or ''. */
+function bkProblem(b) {
+  if (!(Number.isInteger(b.keep) && b.keep >= 1 && b.keep <= 50)) return 'Keep between 1 and 50 backups of each module';
+  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(b.schedule.time)) return 'Enter a time like 03:00';
+  if (b.schedule.kind === 'weekly' && !b.schedule.days.length) return 'Pick at least one day of the week';
+  if (b.enabled && !b.modules.length) return 'Pick at least one module to back up';
+  if (b.enabled && !b.destination) return 'Pick where to keep the backups';
+  return '';
+}
+/** A weekday's short name in the page language; ISO number 1 is Monday. */
+const bkDayName = (iso, locale) => new Intl.DateTimeFormat(locale, {weekday: 'short', timeZone: 'UTC'}).format(new Date(Date.UTC(2024, 0, iso)));
+/** "5 minutes ago" in the page language, with Western digits. */
+function bkAgo(ms, now, locale) {
+  const sec = Math.round((ms - now) / 1000), a = Math.abs(sec);
+  const [n, unit] = a < 45 ? [0, 'second'] : a < 3600 ? [Math.round(sec / 60), 'minute'] : a < 86400 ? [Math.round(sec / 3600), 'hour'] : [Math.round(sec / 86400), 'day'];
+  try { return new Intl.RelativeTimeFormat(locale, {numeric: 'auto', numberingSystem: 'latn'}).format(n, unit); } catch (e) { return new Date(ms).toISOString(); }
+}
+const bkWhen = (ms, locale) => { try { return new Intl.DateTimeFormat(locale, {weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', numberingSystem: 'latn'}).format(new Date(ms)); } catch (e) { return new Date(ms).toISOString(); } };
+// ---- End backups helpers -----------------------------------------------------------------
+
+// ---- Backups -----------------------------------------------------------------------------
+// Scheduled backups of chosen modules to a folder or USB drive. The phone does the work (Backups.kt); this page edits the
+// settings, shows each module's last result and starts a backup now. Module names, paths and file names are data (translate="no").
+const bk = {s: null, dirty: false, open: new Set(), files: {}};
+async function renderBackups() {
+  const [s, job] = await Promise.all([api('backups'), api('job')]);
+  // The backup files of the modules whose list is open (a folder on the drive is read only for those).
+  await Promise.all([...bk.open].map(async id => {
+    try { bk.files[id] = (await api('backups/files?module=' + encodeURIComponent(id))).files; } catch (e) { bk.files[id] = {error: e.message}; }
+  }));
+  bk.s = s; renderJob(job, $('#bkJob')); drawBackups();
+}
+function bkValues(form) {
+  const f = form.elements, checked = name => [...form.querySelectorAll(`input[name="${name}"]:checked`)];
+  return {enabled: f.enabled.checked, modules: checked('mod').map(x => x.value), volume: f.volume.value, folder: f.folder.value, kind: f.kind.value,
+    days: checked('day').map(x => +x.value), time: f.time.value, keep: f.keep.value, library: f.library.checked};
+}
+function bkSummary(s) {
+  const st = s.settings, sc = st.schedule, loc = DASH.locale;
+  const days = new Intl.ListFormat(loc, {style: 'short', type: 'conjunction'}).format(sc.days.map(d => bkDayName(d, loc)));
+  return sc.kind === 'weekly' ? t('On %1 at %2', days, sc.time) : t('Every day at %1', sc.time);
+}
+function drawBackups() {
+  const s = bk.s, st = s.settings, loc = DASH.locale, now = Date.now(), on = st.enabled && st.modules.length > 0;
+  setHTML($('#bkHead'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="avatar" style="background:var(--accent-soft);color:var(--accent)">${icon('archive')}</div>
+    <div class="grow" style="flex:1 1 200px"><div class="title" style="font-size:var(--text-lg);font-weight:650">${on ? 'Scheduled backups are on' : 'Scheduled backups are off'}</div>
+      ${on ? `<div class="hint"><span translate="no">${esc(bkSummary(s))}</span></div>
+        ${s.nextRun ? `<div class="hint"><span>Next backup</span> <bdi translate="no" dir="auto">${esc(bkWhen(s.nextRun, loc))}</bdi></div>` : ''}` : '<div class="hint">Turn them on below, or back up a module now.</div>'}</div>
+    <button class="btn primary" data-act="bkRun" ${s.running ? 'disabled' : ''}>${icon('download')}Back up now</button></div>
+    ${s.running ? notice('info', 'A backup is running. Only the module being backed up is stopped, and only until its backup is written.') : ''}
+    ${s.destinationError ? notice('bad', `<span translate="no">${esc(s.destinationError)}</span>`) : ''}</div>`);
+  // The form is left alone while it is being edited, so a poll never wipes what was typed.
+  if (!bk.dirty) setHTML($('#bkForm'), bkFormHtml(s));
+  const names = Object.fromEntries(s.modules.map(m => [m.id, m.name])), ids = [...new Set([...st.modules, ...Object.keys(s.results)])];
+  setHTML($('#bkResults'), `<div class="card pad stack"><h3 style="margin:0">Last backups</h3>${ids.length ? ids.map(id => {
+    const r = s.results[id], rr = s.restores?.[id], name = s.names?.[id] || names[id] || id;
+    return `<div class="stack" style="gap:8px"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-start"><div class="grow" style="flex:1 1 220px;min-width:0"><div class="title ellipsis" translate="no">${esc(name)}</div>
+      ${!r ? '<div class="hint">No backup yet</div>' : r.ok ? `<div class="hint"><span translate="no">${esc(bkAgo(r.time, now, loc))} · ${esc(bytes(r.bytes))}</span></div>
+        <div class="hint mono ellipsis" dir="ltr" translate="no">${esc(r.file || '')}</div>` : `<div class="hint" style="color:var(--bad)" translate="no">${esc(r.error || '')}</div>
+        <div class="hint"><span translate="no">${esc(bkAgo(r.time, now, loc))}</span></div>`}
+      ${rr ? `<div class="hint"><span>${rr.ok ? 'Restored' : 'Restore failed'}</span> <span translate="no">${esc(bkAgo(rr.time, now, loc))}${rr.ok ? '' : ' · ' + esc(rr.error || '')}</span></div>` : ''}</div>
+      <div class="chips">${r ? (r.ok ? '<span class="badge running">Backed up</span>' : '<span class="badge failed">Failed</span>') : '<span class="badge plain">No backup yet</span>'}${r ? `<span class="chip">${r.scheduled ? 'Scheduled' : 'Manual'}</span>` : ''}</div>
+      ${names[id] ? `<button class="btn sm" data-act="bkRun" data-id="${esc(id)}" ${s.running ? 'disabled' : ''}>${icon('download')}Back up now</button>` : ''}
+      <button class="btn sm" data-act="bkFiles" data-id="${esc(id)}" aria-expanded="${bk.open.has(id)}">${icon('archive')}${bk.open.has(id) ? 'Hide backups' : 'Show backups'}</button></div>${bkFilesHtml(id, s)}</div>`;
+  }).join('') : '<div class="hint">Nothing is set up yet. Pick modules and a drive above.</div>'}</div>`);
+  const dest = st.destination ? st.destination.replace(/\/+$/, '') + '/' + s.folder : '';
+  setHTML($('#bkHow'), `<div class="card pad"><h3 style="margin:0 0 6px">Where backups are and how to restore</h3>${mailBullets([
+    `<span>Each module’s backups are in its own folder inside the Homedroid backups folder on the drive.</span>${dest ? `<br><bdi class="mono" dir="ltr" translate="no">${esc(dest)}/&lt;module&gt;/</bdi>` : ''}`,
+    `<span>A file is named after the module and the time it was made (UTC), and ends in</span> <bdi class="mono" dir="ltr" translate="no">.${esc(s.ext)}</bdi>`,
+    'It is the same archive Homedroid uses to move a module to another phone: the module’s settings and database, and its library if you included it.',
+    'Older backups of the same module are deleted once there are more than you keep. Nothing outside the Homedroid backups folder is ever deleted.',
+    'If the drive is missing or full, the backup is skipped and the reason shows above.',
+    'To restore, press Show backups on a module and then Restore next to a file. The current state is first kept in a file ending in .pre-restore.hdmove; it is never counted or deleted by the number you keep, and it can be restored too.'])}</div>`);
+}
+/** The backup files of one module, with a Restore button each; shown when the module's list is open. */
+function bkFilesHtml(id, s) {
+  const f = bk.files[id], loc = DASH.locale;
+  if (!bk.open.has(id) || !f) return '';
+  if (f.error) return `<div class="hint" style="color:var(--bad)" translate="no">${esc(f.error)}</div>`;
+  if (!f.length) return '<div class="hint">No backup files found in the backup folder.</div>';
+  return `<div class="stack" style="gap:6px;padding-inline-start:12px">${f.map(x => `<div class="row" style="gap:10px;flex-wrap:wrap"><div class="grow" style="flex:1 1 220px;min-width:0">
+    <div class="hint mono ellipsis" dir="ltr" translate="no">${esc(x.name)}</div><div class="hint"><span translate="no">${esc(bkWhen(x.time, loc))} · ${esc(bytes(x.bytes))}</span></div></div>
+    ${x.preRestore ? '<span class="chip">Before a restore</span>' : ''}<button class="btn sm danger" data-act="bkRestore" data-id="${esc(id)}" data-file="${esc(x.name)}" ${s.running ? 'disabled' : ''}>${icon('restart')}Restore</button></div>`).join('')}</div>`;
+}
+function bkFormHtml(s) {
+  const st = s.settings, sc = st.schedule, loc = DASH.locale, parts = bkSplit(st.destination, s.volumes), weekly = sc.kind === 'weekly';
+  const opt = v => `<option value="${esc(v.path)}" ${v.path === parts.volume ? 'selected' : ''} translate="no">${esc(v.label)} · ${esc(t('%1 free', bytes(v.free)))}${v.needsAccess ? ' · ' + esc(t('needs All files access')) : ''}</option>`;
+  return `<div class="card pad stack"><h3 style="margin:0">Schedule</h3>
+    <form id="bkSettings" class="stack" autocomplete="off" data-change="bkEdit" data-input="bkEdit">
+      <label class="check"><input type="checkbox" name="enabled" ${st.enabled ? 'checked' : ''}><span>Back up on a schedule</span></label>
+      <div class="stack" style="gap:6px"><div class="hint">Modules</div>${s.modules.length ? s.modules.map(m => `<label class="check"><input type="checkbox" name="mod" value="${esc(m.id)}" ${st.modules.includes(m.id) ? 'checked' : ''}><span translate="no">${esc(m.name)}</span></label>`).join('') : '<div class="hint">Install a module first to back it up.</div>'}</div>
+      <label class="field">Drive<select name="volume">${parts.unknown ? `<option value="${esc(parts.volume)}" selected translate="no">${esc(parts.volume)}</option>` : ''}${s.volumes.map(opt).join('')}</select></label>
+      <label class="field">Folder on the drive (optional)<input name="folder" class="mono" dir="ltr" maxlength="200" spellcheck="false" value="${esc(parts.folder)}" translate="no"></label>
+      <label class="field">Repeat<select name="kind"><option value="daily" ${weekly ? '' : 'selected'}>Every day</option><option value="weekly" ${weekly ? 'selected' : ''}>On chosen days</option></select></label>
+      <div class="chips" id="bkDays" style="${weekly ? '' : 'display:none'}">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label class="check" style="padding:6px 10px"><input type="checkbox" name="day" value="${d}" ${sc.days.includes(d) ? 'checked' : ''}><span translate="no">${esc(bkDayName(d, loc))}</span></label>`).join('')}</div>
+      <label class="field">Time<input type="time" name="time" required value="${esc(sc.time)}" dir="ltr"><span class="hint">Uses this phone’s clock and time zone.</span></label>
+      <label class="field">Backups kept for each module<input type="number" name="keep" min="${s.minKeep}" max="${s.maxKeep}" step="1" required value="${st.keep}" dir="ltr"><span class="hint">Older backups of the same module are deleted, but only inside the Homedroid backups folder.</span></label>
+      <label class="check"><input type="checkbox" name="library" ${st.library ? 'checked' : ''}><span>Include each module’s library<br><span class="hint">Off by default: libraries (media, photos) can be many gigabytes. Modules without a library are not affected.</span></span></label>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="bkSave">Save</button><button type="button" class="btn" data-act="bkRevert">Discard changes</button></div>
+    </form></div>`;
+}
+async function bkSave() {
+  const body = bkBody(bkValues($('#bkSettings'))), problem = bkProblem(body);
+  if (problem) { toast(problem, true); return false; }
+  try { bk.s = await api('backups', {method: 'POST', body}); bk.dirty = false; $('#bkForm')._html = null; toast('Backup settings saved'); drawBackups(); return true; }
+  catch (e) { toast(e.message, true); return false; }
+}
+CHG.bkEdit = INP.bkEdit = form => { bk.dirty = true; const days = $('#bkDays'); if (days) days.style.display = form.elements.kind.value === 'weekly' ? '' : 'none'; };
+document.addEventListener('submit', e => { if (e.target.id === 'bkSettings') e.preventDefault(); });
+Object.assign(ACT, {
+  bkSave,
+  bkRevert() { bk.dirty = false; $('#bkForm')._html = null; drawBackups(); },
+  bkFiles(b) { const id = b.dataset.id; if (!bk.open.delete(id)) bk.open.add(id); refresh(); },
+  async bkRestore(b) {
+    const id = b.dataset.id, name = bk.s.names?.[id] || bk.s.modules.find(m => m.id === id)?.name || id;
+    const r = await ask({title: t('Restore %1?', name), danger: true, confirm: 'Restore', input: {label: 'Type the module’s name to confirm', placeholder: name},
+      text: 'Its settings and database are replaced with the ones in this backup, and its library is merged if the backup has one. The current state is kept first, next to your backups. If the module isn’t installed, it is installed first.'});
+    if (!r) return;
+    try { await api('backups/restore', {method: 'POST', body: {module: id, file: b.dataset.file, confirm: r.value}}); toast('Restore started'); }
+    catch (e) { toast(e.message, true); }
+    refresh();
+  },
+  async bkRun(b) {
+    if (bk.dirty && !(await bkSave())) return;
+    try { await api('backups/run', {method: 'POST', body: b.dataset.id ? {modules: [b.dataset.id]} : {}}); toast('Backup started'); }
+    catch (e) { toast(e.message, true); }
+    refresh();
+  },
+});
+registerPage('backups', renderBackups, 4000);
+// ---- End backups -------------------------------------------------------------------------
+
+
 // ---- Root helpers ----------------------------------------------------------------------
 // Opt-in features for rooted phones (Root.kt, RootCore.kt). tests/root-dashboard.test.cjs runs this section on its own.
 // The page follows the browser language (rootCopy); each feature adds its own settings UI in its "Root feature" block below.
@@ -11302,18 +11795,25 @@ async function renderUpdate(refresh = false) {
     lines.push(`<div><div class="hint" style="margin-bottom:6px">Downloading ${u.total ? `${bytes(u.done)} of ${bytes(u.total)}` : bytes(u.done)}…</div><div class="meter"><i style="width:${Math.max(2, pct)}%"></i></div></div>`);
   } else if (u.state === 'installing') {
     lines.push(`<div class="notice info"><span class="spinner"></span><span>Handing the update to Android…</span></div>`);
+  } else if (u.state === 'confirm' && u.confirmReason === 'silent-declined') {
+    lines.push(`<div class="notice info">${icon('alert')}<span><b>Confirm the update on the phone:</b> Android still needs your OK for this one, even with “Install app updates without asking” on. Tap the “Homedroid update ready” notification, then <b>Update</b>. This page reloads when the new version is running.</span></div>`);
   } else if (u.state === 'confirm') {
     lines.push(`<div class="notice info">${icon('alert')}<span><b>Confirm on the phone:</b> tap the “Homedroid update ready” notification, then <b>Update</b>. This page reloads when the new version is running.</span></div>`);
   } else if (u.state === 'failed') {
     lines.push(`<div class="notice">${icon('alert')}<span>The update didn't install: ${esc(u.error)}</span></div>`);
   }
   if (u.available && l.notes) lines.push(`<details><summary style="cursor:pointer">What's new in ${esc(l.version)}</summary><pre class="releasenotes" style="margin-top:8px">${esc(l.notes)}</pre></details>`);
+  if (!u.allowed) lines.push(`<div class="notice info" id="installAccessNotice">${icon('alert')}<div class="grow">
+    <div class="ipcam-title">Allow Homedroid to install its own updates</div>
+    <div>Android needs “Install unknown apps” turned on for Homedroid before it can update. Homedroid uses it only to install its own updates, which are checked against the release’s SHA256SUMS and must be signed with the same key as this app. It installs nothing else, and Android still asks you to confirm each update on the phone.</div>
+    <div class="hint">On the phone: Settings, Apps, Homedroid, Install unknown apps, then turn on Allow from this source.</div></div>
+    <button class="btn sm" data-act="updAllow">Show on the phone</button></div>`);
   lines.push(`<div class="row ipcam-actions">
     ${u.available && l.apk ? `<button class="btn primary" data-act="updInstall" ${busy ? 'disabled' : ''}>${icon('download')}Download and install ${esc(l.version)}${l.size ? ` (${bytes(l.size)})` : ''}</button>` : ''}
     <button class="btn" data-act="updUpload" ${busy ? 'disabled' : ''}>${icon('upload')}Install an APK file…</button></div>`);
   lines.push(`<div class="hint">${u.silent ? 'Updates install without a prompt on this phone.' : 'Android asks you to confirm each update on the phone.'}
-    ${u.allowed ? '' : ' The first time, Android also asks you to allow Homedroid to install apps: turn on <b>Allow from this source</b>, then go back.'}
     The server restarts on the new version by itself; settings, apps and data are kept.</div>`);
+  lines.push(autoUpdateMarkup(u));
   setHTML(box, lines.join(''));
   if (busy) updateTimer = setTimeout(() => tab === 'settings' && renderUpdate(), 1500);
   if (u.state === 'installing' || u.state === 'confirm') waitForNewVersion();
@@ -11334,6 +11834,46 @@ async function waitForNewVersion() {
     } catch (e) { /* the server is restarting */ }
   }
 }
+// ---- Automatic updates -----------------------------------------------------------------
+// Opt-in and off by default: app updates without Android's prompt (Android 12+), the daily automatic
+// app update, and "Update modules automatically" in a daily window. The phone does the scheduling.
+const UPD_DAY_NAMES = d => new Date(2024, 0, d).toLocaleDateString(dashLocale(), {weekday: 'short'});
+function autoUpdateMarkup(u) {
+  const m = u.modulesAuto || {enabled: false, start: '03:00', hours: 2, days: [1, 2, 3, 4, 5, 6, 7]};
+  const parts = [`<div class="stack" data-auto-updates>`];
+  if (u.silentSupported) {
+    parts.push(`<label class="check"><input type="checkbox" data-change="updSetting" data-key="silentInstall" ${u.silentInstall ? 'checked' : ''}><span>Install app updates without asking<br><span class="hint">Needs Android 12 or later. Android may still ask you to confirm on the phone.</span></span></label>`);
+    parts.push(`<label class="check"><input type="checkbox" data-change="updSetting" data-key="autoUpdate" ${u.autoUpdate ? 'checked' : ''} ${u.silentInstall ? '' : 'disabled'}><span>Check for app updates daily and install them<br><span class="hint">Installs a new Homedroid version by itself. Needs the option above.</span></span></label>`);
+  }
+  parts.push(`<label class="check"><input type="checkbox" data-change="updSetting" data-key="modulesEnabled" ${m.enabled ? 'checked' : ''}><span>Update modules automatically<br><span class="hint">Once a day, inside the window below, if updates are available</span></span></label>`);
+  if (m.enabled) {
+    parts.push(`<div class="row" style="flex-wrap:wrap;gap:10px 16px" data-update-window>
+      <label class="field">Start time<input type="time" name="start" value="${esc(m.start)}" data-change="updWindow" required></label>
+      <label class="field">Window length<select name="hours" data-change="updWindow">${[1, 2, 3, 4, 5, 6].map(h => `<option value="${h}" ${h === m.hours ? 'selected' : ''}>${h === 1 ? '1 hour' : h + ' hours'}</option>`).join('')}</select></label>
+      <div class="field">Days<div class="row" style="flex-wrap:wrap;gap:6px">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label class="check slim"><input type="checkbox" name="day" value="${d}" data-change="updWindow" ${m.days.includes(d) ? 'checked' : ''}><span translate="no">${esc(UPD_DAY_NAMES(d))}</span></label>`).join('')}</div></div></div>
+      <div class="hint">Outdated modules update one by one, like <b>Update all</b>, once a day inside this window. Services pause briefly while they update.</div>`);
+  }
+  parts.push('</div>');
+  return parts.join('');
+}
+async function saveUpdateSettings(body, done) {
+  try { await api('update/settings', {method: 'POST', body}); if (done) toast(done); } catch (e) { toast(e.message, true); }
+  renderUpdate();
+}
+function updSettingChange(el) {
+  const key = el.dataset.key;
+  if (key === 'modulesEnabled') return saveUpdateSettings({modules: {enabled: el.checked}});
+  return saveUpdateSettings({[key]: el.checked});
+}
+function updWindowChange(el) {
+  const box = el.closest('[data-update-window]');
+  const days = [...box.querySelectorAll('input[name=day]:checked')].map(i => Number(i.value));
+  if (!days.length) { toast('Choose at least one day', true); return renderUpdate(); }
+  const start = box.querySelector('[name=start]').value;
+  if (!start) return renderUpdate();
+  return saveUpdateSettings({modules: {start, hours: Number(box.querySelector('[name=hours]').value), days}}, 'Update window saved');
+}
+// ---- End automatic updates --------------------------------------------------------------
 $('#apkPick').onchange = e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;

@@ -139,6 +139,36 @@ class Config(ctx: Context) {
         // commit(), not apply(): the process is killed as soon as the update installs.
         set(v) { prefs.edit().putBoolean("resume_after_update", v).commit() }
 
+    /** "Install app updates without asking" (Android 12+): the in-app update asks Android for no confirmation prompt. Off by default. */
+    var appSilentInstall: Boolean
+        get() = prefs.getBoolean("app_silent_install", false)
+        set(v) = prefs.edit().putBoolean("app_silent_install", v).apply()
+
+    /** "Check for app updates daily and install them": only acts together with [appSilentInstall]. Off by default. */
+    var appAutoUpdate: Boolean
+        get() = prefs.getBoolean("app_auto_update", false)
+        set(v) = prefs.edit().putBoolean("app_auto_update", v).apply()
+
+    /** When the daily automatic app update check last ran (epoch millis), 0 for never. */
+    var appAutoCheckedAt: Long
+        get() = prefs.getLong("app_auto_checked_at", 0L)
+        set(v) = prefs.edit().putLong("app_auto_checked_at", v).apply()
+
+    /** "Update modules automatically" (off by default), its daily window and the date its window last ran (see [AutoUpdateCore]). */
+    var modulesAutoUpdate: AutoUpdateCore.Schedule
+        get() = AutoUpdateCore.Schedule(
+            prefs.getBoolean("modules_auto", false),
+            AutoUpdateCore.parseTime(prefs.getString("modules_auto_start", AutoUpdateCore.DEFAULT_START)) ?: AutoUpdateCore.parseTime(AutoUpdateCore.DEFAULT_START)!!,
+            prefs.getInt("modules_auto_hours", AutoUpdateCore.DEFAULT_HOURS).takeIf(AutoUpdateCore::validHours) ?: AutoUpdateCore.DEFAULT_HOURS,
+            AutoUpdateCore.parseDays(prefs.getString("modules_auto_days", "")),
+        )
+        set(v) = prefs.edit().putBoolean("modules_auto", v.enabled).putString("modules_auto_start", AutoUpdateCore.formatTime(v.startMinute))
+            .putInt("modules_auto_hours", v.hours).putString("modules_auto_days", AutoUpdateCore.formatDays(v.days)).apply()
+
+    var modulesAutoLastDay: String
+        get() = prefs.getString("modules_auto_last_day", "").orEmpty()
+        set(v) = prefs.edit().putString("modules_auto_last_day", v).apply()
+
     /**
      * Keep Homedroid's own logs (service output, install jobs, the web access log, SSH session
      * and shell history, the MCP audit log) in memory only, to spare the phone's flash storage.
@@ -172,6 +202,16 @@ class Config(ctx: Context) {
     var tailscaleAuthKey: String
         get() = secrets.get("tailscale_authkey").orEmpty()
         set(v) = secrets.put("tailscale_authkey", v)
+
+    /** Optional Headscale-style login server (https URL); empty is Tailscale's own. See TailscaleLoginCore. */
+    var tailscaleLoginServer: String
+        get() = prefs.getString("tailscale_login_server", "")!!
+        set(v) = prefs.edit().putString("tailscale_login_server", v).apply()
+
+    /** The login server the node was last brought up with, to know when a change needs a fresh login. */
+    var tailscaleLoginServerApplied: String
+        get() = prefs.getString("tailscale_login_server_applied", "")!!
+        set(v) = prefs.edit().putString("tailscale_login_server_applied", v).apply()
 
     var tailscaleHostname: String
         get() = prefs.getString("tailscale_hostname", null) ?: "homedroid"
@@ -217,6 +257,14 @@ class Config(ctx: Context) {
     fun isDisabled(id: String) = prefs.getBoolean("disabled.$id", false)
 
     fun setDisabled(id: String, off: Boolean) = prefs.edit().putBoolean("disabled.$id", off).apply()
+
+    /** Modules [id] waits for before it starts (the user's choice, on top of the catalog's); see [StartOrderCore]. */
+    fun startAfter(id: String): List<String> = StartOrderCore.parse(prefs.getString("startafter.$id", null))
+
+    fun setStartAfter(id: String, ids: List<String>) =
+        prefs.edit().apply {
+            if (ids.isEmpty()) remove("startafter.$id") else putString("startafter.$id", StartOrderCore.encode(ids))
+        }.apply()
 
     /** Password for the web dashboard, generated on first use. */
     var dashboardPassword: String

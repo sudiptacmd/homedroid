@@ -16,6 +16,13 @@ class ViewerAccessCoreTest {
         assertTrue("a viewer can sign out", ok("POST", "/api/logout"))
     }
 
+    @Test fun portForwardingIsInvisibleToViewers() {
+        for (m in listOf("GET", "POST", "DELETE")) {
+            assertFalse(m, ok(m, "/api/port-forwards"))
+            assertFalse(m, ok(m, "/api/port-forwards/ab12cd34"))
+        }
+    }
+
     @Test fun everyOtherMethodIsDenied() {
         for (m in listOf("POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "get")) {
             listOf("status", "overview", "modules", "settings", "deploys").forEach { assertFalse("$m $it", ok(m, "/api/$it")) }

@@ -91,4 +91,80 @@ class RoutinesCoreTest {
         val s = RoutineText.weather("Dhaka", o)
         assertTrue(s, s.contains("light rain") && s.contains("22.1 to 29.8") && s.contains("80%"))
     }
+
+    // --- briefing options (#222) ---------------------------------------------------------------
+
+    @Test fun briefingsWithoutOptionsKeepTheEarlierBehaviour() {
+        val o = BriefingOptions.from(null)
+        assertTrue(o.isDefault)
+        assertTrue(BriefingOptions.from(JSONObject()).isDefault)
+        assertEquals(12, o.maxArticles); assertEquals(400, o.maxChars)
+        val p = BriefingPlan.of(o, 4096)
+        assertEquals(listOf(2500, 9000, 3000, 12000), listOf(p.summarizeAbove, p.summarizeInput, p.perSection, p.total))
+        assertFalse(p.fair)
+        assertTrue(o.finalSystem("Monday").startsWith(BriefingOptions.DEFAULT_SYSTEM + " Now is Monday. "))
+        assertEquals(BriefingOptions.DEFAULT_INTERMEDIATE, o.summarySystem())
+    }
+
+    @Test fun optionsAreValidated() {
+        fun bad(k: String, v: Any) = assertThrows(IllegalArgumentException::class.java) { BriefingOptions.from(JSONObject().put(k, v)) }
+        for (v in listOf(0, 51, -1, 1.5, "x")) bad("maxArticles", v)
+        for (v in listOf(199, 20001)) bad("maxChars", v)
+        for (v in listOf(1, 29, 1801)) bad("timeoutSec", v)
+        bad("systemPrompt", "a".repeat(4001)); bad("intermediatePrompt", "bad\u0000text")
+        val ok = BriefingOptions.from(JSONObject().put("maxArticles", 50).put("maxChars", "200").put("timeoutSec", 1800)
+            .put("skipIntermediate", true).put("systemPrompt", "  Be brief.\nTwo lines.  "))
+        assertEquals(50, ok.maxArticles); assertEquals(200, ok.maxChars); assertEquals(1800, ok.timeoutSec)
+        assertEquals("Be brief.\nTwo lines.", ok.systemPrompt); assertTrue(ok.skipIntermediate); assertFalse(ok.isDefault)
+        assertEquals(30, BriefingOptions.from(JSONObject().put("timeoutSec", 30)).timeoutSec)
+        assertEquals(0, BriefingOptions.from(JSONObject().put("timeoutSec", 0)).timeoutSec)
+        assertEquals(4000, BriefingOptions.from(JSONObject().put("systemPrompt", "a".repeat(4000))).systemPrompt.length)
+    }
+
+    @Test fun optionsRoundTripThroughJson() {
+        val o = BriefingOptions(5, 1000, true, "Sys", "Sum", 90)
+        val back = BriefingOptions.from(o.toJson())
+        assertEquals(listOf<Any>(5, 1000, true, "Sys", "Sum", 90), listOf(back.maxArticles, back.maxChars, back.skipIntermediate, back.systemPrompt, back.intermediatePrompt, back.timeoutSec))
+        assertEquals("Sys Now is X.", o.finalSystem("X")); assertEquals("Sum", o.summarySystem())
+    }
+
+    @Test fun inputBudgetFollowsTheModelContext() {
+        val custom = BriefingOptions(maxArticles = 20)
+        assertEquals((4096 - 1200) * 3, BriefingPlan.of(custom, 4096).total)
+        assertEquals((32768 - 1200) * 3, BriefingPlan.of(custom, 32768).total)
+        assertEquals(2000, BriefingPlan.of(custom, 512).total)          // never starves the model
+        assertEquals(48000, BriefingPlan.of(custom, null).total)        // cloud: context unknown
+        assertTrue(BriefingPlan.of(custom, 4096).fair)
+        assertTrue(BriefingPlan.of(BriefingOptions(maxChars = 5000), 4096).summarizeAbove >= 5000)
+        assertTrue(BriefingPlan.of(custom, 131072).summarizeInput <= 30000)
+    }
+
+    @Test fun fitSharesTheBudgetFairly() {
+        assertEquals(listOf("abc", "de"), BriefingText.fit(listOf("abc", "de"), 10))
+        val cut = BriefingText.fit(listOf("a".repeat(10), "b".repeat(100), "c".repeat(100)), 100)
+        assertEquals(listOf(10, 45, 45), cut.map { it.length })
+        assertTrue(BriefingText.fit(listOf("abc"), 0).single().isEmpty())
+        assertEquals(listOf(2, 2), BriefingText.fit(listOf("aaaa", "bbbb"), 4).map { it.length })
+    }
+
+    @Test fun materialKeepsEverySectionUnderTheTotal() {
+        val sections = listOf("A" to "a".repeat(5000), "B" to "b".repeat(5000), "C" to "short")
+        val legacy = BriefingText.material(sections, BriefingPlan.of(BriefingOptions(), 4096))
+        assertEquals("## A\n" + "a".repeat(3000) + "\n\n## B\n" + "b".repeat(3000) + "\n\n## C\nshort", legacy)
+        val fair = BriefingText.material(sections, BriefingPlan.of(BriefingOptions(maxArticles = 5), 1200 + 600))
+        assertTrue(fair.length <= 2000); assertTrue(fair.contains("## C\nshort"))
+    }
+
+    @Test fun feedHonoursArticleAndCharacterLimits() {
+        val items = (1..30).joinToString("") { "<item><title>T$it</title><description>${"word ".repeat(200)}</description></item>" }
+        val xml = "<rss><channel>$items</channel></rss>".toByteArray()
+        assertEquals(12, RoutineText.feed(xml).size)
+        assertTrue(RoutineText.feed(xml).all { it.summary.length <= 400 })
+        val few = RoutineText.feed(xml, 3, 250)
+        assertEquals(3, few.size); assertTrue(few.all { it.summary.length == 250 })
+        assertEquals(30, RoutineText.feed(xml, 50, 200).size)
+        val full = "<rss><channel><item><title>T</title><description>short</description><content:encoded><![CDATA[<p>${"long ".repeat(300)}</p>]]></content:encoded></item></channel></rss>".toByteArray()
+        assertEquals("short", RoutineText.feed(full).single().summary)
+        assertEquals(1000, RoutineText.feed(full, 12, 1000).single().summary.length)
+    }
 }

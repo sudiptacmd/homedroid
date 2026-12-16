@@ -46,7 +46,7 @@ class WifiRepeater private constructor(private val app: Context) {
     /** The name and passphrase Android chose for the running group, on Android 9 where the app can't set them. */
     @Volatile private var assigned: Pair<String, String>? = null
     @Volatile private var running = false
-    @Volatile private var retryDelaySec = 3L
+    @Volatile private var retryDelaySec = RepeaterCore.RETRY_FIRST_SEC
     @Volatile private var generation = 0
 
     val supported get() = app.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT) && manager != null
@@ -59,7 +59,14 @@ class WifiRepeater private constructor(private val app: Context) {
     // --- lifecycle -------------------------------------------------------------------------------------------
 
     /** The server started: bring the repeater up if the user left it on. */
-    fun resume() { if (cfg.repeaterEnabled) begin() else refreshIdle() }
+    fun resume() {
+        if (cfg.repeaterEnabled) begin()
+        else {
+            refreshIdle()
+            // A group left running by a killed process or an older build is ours to remove.
+            if (supported && hasPermission()) worker.execute { try { teardown() } catch (_: Exception) { } }
+        }
+    }
 
     /** The server stopped: take the group down, but remember that the user wants it on. */
     fun suspend() { end("off", "Starts with the server") }
@@ -101,6 +108,7 @@ class WifiRepeater private constructor(private val app: Context) {
         if (!supported || !hasPermission()) return
         if (running) return
         running = true
+        retryDelaySec = RepeaterCore.RETRY_FIRST_SEC
         val gen = ++generation
         state = "starting"; message = "Creating the Wi-Fi network…"
         worker.execute { try { create(gen) } catch (e: Exception) { fail(gen, e.message ?: "Couldn't create the network") } }
@@ -123,8 +131,8 @@ class WifiRepeater private constructor(private val app: Context) {
         Jobs.line("Wi-Fi repeater: $why")
         // Try again: Wi-Fi Direct is often busy for a moment, or Wi-Fi was off.
         val delay = retryDelaySec
-        retryDelaySec = (retryDelaySec * 2).coerceAtMost(60)
-        worker.schedule({ if (running && gen == generation && cfg.repeaterEnabled) { try { create(gen) } catch (e: Exception) { fail(gen, e.message ?: why) } } }, delay, TimeUnit.SECONDS)
+        retryDelaySec = RepeaterCore.nextBackoff(retryDelaySec)
+        worker.schedule({ if (RepeaterCore.shouldRetry(running, cfg.repeaterEnabled, gen, generation)) { try { create(gen) } catch (e: Exception) { fail(gen, e.message ?: why) } } }, delay, TimeUnit.SECONDS)
     }
 
     // --- the group ------------------------------------------------------------------------------------------------------
@@ -174,7 +182,17 @@ class WifiRepeater private constructor(private val app: Context) {
             // Android 9 can't be told the name, passphrase or band: it picks them, and they're read back below.
             await<Boolean> { done -> m.createGroup(ch, listener({ done(true) }, { failure = it; done(false) })) }
         }
-        if (ok != true) throw IllegalStateException(reason(failure ?: WifiP2pManager.ERROR))
+        if (gen != generation) return
+        if (ok != true) {
+            // Some phones report a failure (or answer late) and form the group anyway. Look before giving up,
+            // so the group is either used or removed by the teardown that follows, never forgotten.
+            var formed = false
+            for (i in 0 until 6) {
+                if (groupInfo(ch)?.let { it.isGroupOwner && RepeaterCore.isOurGroup(it.networkName, cfg.repeaterName) } == true) { formed = true; break }
+                Thread.sleep(500)
+            }
+            if (!formed) throw IllegalStateException(reason(failure ?: WifiP2pManager.ERROR))
+        }
         var group: WifiP2pGroup? = null
         for (i in 0 until 20) {
             group = groupInfo(ch)?.takeIf { it.isGroupOwner }
@@ -196,7 +214,7 @@ class WifiRepeater private constructor(private val app: Context) {
         }
         clients = clientsOf(group)
         state = "running"; message = ""
-        retryDelaySec = 3
+        retryDelaySec = RepeaterCore.RETRY_FIRST_SEC
         Root.get(app).refresh()
         Jobs.line("Wi-Fi repeater: ${group.networkName} on $address (proxy $address:${RepeaterCore.HTTP_PORT})")
         worker.schedule({ if (gen == generation) staKept = if (wifiBefore) wifiOnline() else null }, 5, TimeUnit.SECONDS)
@@ -216,14 +234,34 @@ class WifiRepeater private constructor(private val app: Context) {
         worker.schedule({ watch(gen) }, 5, TimeUnit.SECONDS)
     }
 
+    /**
+     * Removes the group, whatever create reported: asks the framework for the current group and removes it when
+     * it is Homedroid's (name prefix), checking again afterwards. Runs after failures and when switched off, and
+     * opens its own channel when there is none. Runs on the worker, so it never overlaps a create in flight.
+     */
     @SuppressLint("MissingPermission")
     private fun teardown() {
         proxy?.stop(); proxy = null
         val m = manager
-        val ch = channel
-        if (m != null && ch != null) {
-            try { await<Boolean>(5) { done -> m.removeGroup(ch, listener({ done(true) }, { done(false) })) } } catch (_: Exception) { }
-            if (Build.VERSION.SDK_INT >= 27) try { ch.close() } catch (_: Exception) { }
+        if (m != null && hasPermission()) {
+            val ch = channel ?: try { m.initialize(app, Looper.getMainLooper(), null) } catch (_: Exception) { null }
+            if (ch != null) {
+                try {
+                    var attempt = 0
+                    while (true) {
+                        val g = groupInfo(ch)
+                        val step = RepeaterCore.cleanupStep(g != null, RepeaterCore.isOurGroup(g?.networkName, cfg.repeaterName), attempt)
+                        if (step != RepeaterCore.Cleanup.REMOVE) {
+                            if (step == RepeaterCore.Cleanup.GIVE_UP) Jobs.line("Wi-Fi repeater: couldn't remove the Wi-Fi Direct group \"${g?.networkName}\"; turn Wi-Fi off and on to clear it")
+                            break
+                        }
+                        attempt++
+                        await<Boolean>(5) { done -> m.removeGroup(ch, listener({ done(true) }, { done(false) })) }
+                        Thread.sleep(500)
+                    }
+                } catch (_: Exception) { }
+                if (Build.VERSION.SDK_INT >= 27) try { ch.close() } catch (_: Exception) { }
+            }
         }
         channel = null
     }

@@ -431,18 +431,20 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     /**
      * Android's app seccomp policy rejects fork(2) on ABIs that have it (x86_64, armv7), and
      * musl uses it. proot rewrites it into clone(2), but only in plain ptrace mode, so probe
-     * whether the faster seccomp mode can fork here.
+     * whether the faster seccomp mode can fork here. It also reads the guest clock: 32-bit musl
+     * asks for the time with syscalls the phone may answer wrongly (#258), and the plain ptrace
+     * mode is the one where proot answers them itself before the phone's policy sees them.
      */
     private fun seccompWorks(): Boolean {
         cachedSeccomp?.let { return it }
         val ok = try {
-            val pb = ProcessBuilder(command(listOf("/bin/sh", "-c", "/bin/true; /bin/true")))
+            val pb = ProcessBuilder(command(listOf("/bin/sh", "-c", "/bin/true; /bin/true; date +%s")))
                 .directory(paths.home).redirectErrorStream(true)
             pb.environment()["PROOT_LOADER"] = paths.exe("proot-loader")
             pb.environment()["PROOT_TMP_DIR"] = paths.tmp.path
             val p = pb.start()
-            p.inputStream.readBytes()
-            p.waitFor() == 0
+            val out = String(p.inputStream.readBytes())
+            AlpineClockCore.probePassed(p.waitFor(), out, System.currentTimeMillis())
         } catch (_: IOException) {
             false
         }

@@ -137,7 +137,7 @@ test('mock serves bundled module logo PNGs on the dashboard origin', async t => 
 });
 test('mock reads every dashboard page with Kotlin-shaped fixtures and independent phones', async t => {
   const f = await fixture(t);
-  for (const route of ['status', 'overview', 'settings', 'modules', 'deploys', 'services', 'job', 'files', 'files/media', 'files/transfers', 'ssh/keys', 'ssh/sessions', 'ssh/history', 'ai', 'ai/routines', 'ai/briefs', 'network', 'network/enabled', 'camera', 'camera/audio', 'cluster', 'wol', 'battery-guard', 'update', 'tailscale']) {
+  for (const route of ['status', 'overview', 'settings', 'modules', 'deploys', 'services', 'job', 'files', 'files/media', 'files/transfers', 'ssh/keys', 'ssh/sessions', 'ssh/history', 'ai', 'ai/routines', 'ai/briefs', 'network', 'network/enabled', 'camera', 'camera/audio', 'cluster', 'wol', 'battery-guard', 'backups', 'update', 'tailscale']) {
     const r = await f.request(route); assert.equal(r.status, 200, route); assert.ok(r.data, route);
   }
   const overview = (await f.request('overview')).data;
@@ -842,6 +842,21 @@ test('the Cloudflare solver has its own log for the Logs button', async t => {
   assert.ok(lines.some(l => /answered in \d+ ms/.test(l)));
 });
 
+test('Tailscale login server: empty by default, saved normalized, bad values rejected', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.request('tailscale')).data.loginServer, '');
+  const ok = await f.request('tailscale', 'POST', {hostname: 'homedroid', loginServer: ' HTTPS://HS.Example.com:8443/ '});
+  assert.equal(ok.status, 200);
+  assert.equal((await f.request('tailscale')).data.loginServer, 'https://hs.example.com:8443');
+  for (const bad of ['http://hs.example.com', 'hs.example.com', 'https://u:p@hs.example.com', 'https://hs.example.com/?a=1', 'https://hs.example.com/#x', 'https://', 'https://hs.example.com:99999', 'https://' + 'a'.repeat(260) + '.com']) {
+    const r = await f.request('tailscale', 'POST', {loginServer: bad});
+    assert.equal(r.status, 400, bad);
+  }
+  assert.equal((await f.request('tailscale')).data.loginServer, 'https://hs.example.com:8443', 'a rejected value changes nothing');
+  assert.equal((await f.request('tailscale', 'POST', {hostname: 'homedroid', loginServer: ''})).status, 200);
+  assert.equal((await f.request('tailscale')).data.loginServer, '');
+});
+
 test('Tailscale app routes are saved per phone, validated, and dropped when an app is removed', async t => {
   const f = await fixture(t);
   // The phone starts with one saved route, so the card and dialog have something to show.
@@ -909,4 +924,25 @@ test('the Tailscale mock reports another VPN app holding a tailnet address, logg
   assert.deepEqual(F.tailscaleJson(phone(true, true)).status.vpnConflict, {address: '100.90.80.70', key: 'conflictLoggedOut'});
   assert.deepEqual(F.tailscaleJson(phone(false, true)).status.vpnConflict, {address: '100.90.80.70', key: 'conflictLoggedIn'});
   assert.equal(F.tailscaleJson(phone(false, false)).status.vpnConflict, undefined);
+});
+
+test('start order: modules list shows catalog and user "start after"; saving validates ids, self, installs and cycles', async t => {
+  const f = await fixture(t);
+  const app = async id => (await f.request('modules')).data.apps.find(a => a.id === id);
+  const ha = await app('homeassistant');
+  assert.deepEqual(ha.startAfterCatalog, ['mosquitto']);
+  assert.deepEqual(ha.startAfterUser, []);
+  assert.equal((await f.request('modules/homeassistant/start-after', 'POST', {after: ['jellyfin', 'jellyfin']})).status, 200);
+  assert.deepEqual((await app('homeassistant')).startAfterUser, ['jellyfin']);
+  const bad = (id, body) => f.request(`modules/${id}/start-after`, 'POST', body);
+  assert.equal((await bad('homeassistant', {after: ['homeassistant']})).status, 400);
+  assert.equal((await bad('homeassistant', {after: ['nope']})).status, 400);
+  assert.equal((await bad('homeassistant', {})).status, 400);
+  assert.equal((await bad('mosquitto', {after: []})).status, 409); // not installed on this phone
+  // Jellyfin cannot now start after Home Assistant: it would wait for the module that waits for it.
+  const cycle = await bad('jellyfin', {after: ['homeassistant']});
+  assert.equal(cycle.status, 400);
+  assert.match(JSON.stringify(cycle.data), /already starts after/);
+  assert.equal((await bad('homeassistant', {after: []})).status, 200);
+  assert.deepEqual((await app('homeassistant')).startAfterUser, []);
 });

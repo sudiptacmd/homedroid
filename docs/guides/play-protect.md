@@ -26,7 +26,16 @@ Before every sensitive permission or special-access request (camera and micropho
 Nearby Wi-Fi devices, storage, battery optimization, full-screen intent) Homedroid shows a short
 explanation with **Continue** and **Not now**. The copy lives in `disclosure_*` strings in all six
 catalogues, and the logic that picks the explanation is in `DisclosureCore.kt`. Self-update starts
-from the web dashboard, so Android's own "Install unknown apps" prompt is the only screen there.
+from the web dashboard, which cannot show a phone screen itself. So while Android has not allowed
+"Install unknown apps" for Homedroid, Settings, Updates in the dashboard shows the same kind of
+explanation (it is used only for Homedroid's own updates, checked against `SHA256SUMS`, signed with the
+same key; nothing else is installed) with a **Show on the phone** button. That asks the phone to show the
+`INSTALL_UPDATES` disclosure and then open Android's setting. The check is local (`canRequestPackageInstalls()`),
+with no network.
+
+The manifest is kept minimal: every permission is used (see the audit notes in
+[../permissions.md](../permissions.md)), old-Android-only permissions carry `maxSdkVersion`, internal
+components are `exported="false"`, and backups are off so secrets are never copied off the phone.
 
 ## Steps for the maintainer
 
@@ -80,5 +89,12 @@ The opt-in root features are a Play Protect and trust risk if done carelessly. K
 ## Telling users
 
 If Play Protect warns on install, users can choose **More details**, then **Install anyway**, or
-turn off "Scan apps with Play Protect" temporarily. The README links to the permission list so
+turn off "Scan apps with Play Protect" temporarily.
+
+Android 9 phones with an old Play Protect version may flag the APK regardless of anything in the app.
+Workarounds: pause Play Protect (Play Store, profile icon, Play Protect, settings gear, "Scan apps with
+Play Protect") while installing, or, for installs over `adb`, turn off "Verify apps over USB" (Settings,
+Developer options) or run `adb install` after `adb shell settings put global verifier_verify_adb_installs 0`.
+Always check the download first: compare `sha256sum <apk>` with the matching line in the release's
+`SHA256SUMS` file. The README links to the permission list so
 people can see what each permission does before they decide.

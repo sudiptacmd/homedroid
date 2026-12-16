@@ -46,6 +46,25 @@ object Services {
         return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), procEnv)
     }
 
+    /**
+     * What each running app daemon waits for before its first start: the ports of the modules it starts after
+     * (catalog `after` plus the user's choice) that are installed, on and supervised. Kept out of [Spec] so
+     * restarting or toggling a dependency never restarts its dependents.
+     */
+    fun startWaits(ctx: Context, p: Paths, c: Config, skipAppIds: Set<String> = emptySet()): Map<String, List<StartOrderCore.Wait>> {
+        if (!Alpine(ctx, p).installed) return emptyMap()
+        val apps = Apps(ctx, p)
+        val known = apps.catalog.map { it.id }.toSet()
+        val catalog = apps.catalog.associate { it.id to it.after }
+        val user = known.associateWith { c.startAfter(it) }.filterValues { it.isNotEmpty() }
+        val running = apps.installed().filterNot { c.isDisabled(it.id) || it.id in skipAppIds }
+        return StartOrderCore.waits(
+            StartOrderCore.effective(catalog, user, known),
+            running.associate { it.id to it.serviceNames },
+            apps.catalog.associate { it.id to it.port },
+        )
+    }
+
     fun enabled(ctx: Context, p: Paths, c: Config, skipAppIds: Set<String> = emptySet()): List<Spec> = buildList {
         // sshd also serves the dashboard's terminal, so it runs even with SSH off: then it only
         // listens on loopback, on a port picked by the system.

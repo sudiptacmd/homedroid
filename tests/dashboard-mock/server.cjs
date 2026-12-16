@@ -12,12 +12,13 @@ const F = require('./fixtures.cjs');
 const X = require('./extras.cjs');
 const S = require('./direct-share.cjs');
 const V = require('./viewer.cjs');
+const B = require('./backups.cjs');
 const CSP = "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const MIME = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.wav': 'audio/wav', '.webm': 'video/webm'};
 // Direct links: a dashboard menu is also served on its own path (mirrors DirectLinksCore.kt).
 // "mcp" is left out because /mcp belongs to MCP clients, not to a dashboard page.
 const TAB_PATHS = ['overview', 'modules', 'deploys', 'mail', 'files', 'databases', 'documents', 'network', 'wol', 'ir',
-  'domains', 'request-logs', 'ddns', 'firewall', 'repeater', 'camera', 'cameras', 'cluster', 'desktop', 'battery', 'ai', 'ssh', 'settings'];
+  'domains', 'request-logs', 'ddns', 'firewall', 'port-forwarding', 'repeater', 'camera', 'cameras', 'cluster', 'desktop', 'battery', 'backups', 'ai', 'ssh', 'settings'];
 const isTabPath = pathname => TAB_PATHS.includes(pathname.replace(/\/$/, '').slice(1));
 const fail = (code, message) => { throw Object.assign(new Error(message), {code}); };
 const need = (value, message = 'Not found') => value || fail(404, message);
@@ -108,6 +109,15 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (error) fail(400, error);
     p.tailscale.appRoutes = routes;
   }
+  /** TailscaleLoginCore.normalize: '' for Tailscale's own server, else a clean https URL with a host; null when rejected. */
+  function normalizeLoginServer(raw) {
+    const s = String(raw ?? '').trim();
+    if (!s) return '';
+    if (s.length > 255 || /[\u0000-\u0020\u007f-\uffff\\?#@]/.test(s)) return null;
+    const m = /^https:\/\/((?:[a-z0-9-]+\.)*[a-z0-9-]+|\[[0-9a-f:]+\])(?::([0-9]{1,5}))?((?:\/[^/]*)*)$/i.exec(s);
+    if (!m || (m[2] && (Number(m[2]) < 1 || Number(m[2]) > 65535))) return null;
+    return `https://${m[1].toLowerCase()}${m[2] ? ':' + m[2] : ''}${m[3].replace(/\/+$/, '')}`;
+  }
   function moduleAction(p, id, action, b) {
     if (action === 'move') {
       const source = phoneById(b.from), from = need(source.apps.find(a => a.def.id === id && a.installed)), to = need(p.apps.find(a => a.def.id === id));
@@ -142,6 +152,24 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (action === 'enable') {
       if (a.installed && !a.enabled) F.serviceNames(a.def).forEach(n => F.bump(p, n));
       a.enabled = true;
+      return ok;
+    }
+    if (action === 'start-after') {
+      // Mirrors StartOrderCore.check: known modules only, not itself, no cycle with the catalog's and the others' lists.
+      if (!a.installed) fail(409, `${a.def.name} isn't installed`);
+      if (!Array.isArray(b.after)) fail(400, 'Choose the modules to start after');
+      const wanted = [...new Set(b.after.map(x => String(x).trim()).filter(Boolean))];
+      const edges = new Map(p.apps.map(x => [x.def.id, new Set([...(x.def.after || []), ...(x.def.id === id ? wanted : x.startAfter || [])])]));
+      for (const dep of wanted) {
+        if (dep === id) fail(400, `${a.def.name} can't start after itself`);
+        if (!edges.has(dep)) fail(400, `No module ${dep}`);
+      }
+      for (const dep of wanted) {
+        const seen = new Set(), todo = [dep];
+        while (todo.length) for (const n of edges.get(todo.pop()) || []) if (!seen.has(n)) { seen.add(n); todo.push(n); }
+        if (seen.has(id)) fail(400, `${p.apps.find(x => x.def.id === dep).def.name} already starts after ${a.def.name}, directly or through other modules`);
+      }
+      a.startAfter = wanted;
       return ok;
     }
     if (action === 'dismiss-setup-notice') {
@@ -362,7 +390,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (action === 'speak') { p.lastSpoken = b.text; return send(res, ok); }
     if (action === 'routines') {
       if (!b.name?.trim()) fail(400, 'Enter a name');
-      const routine = {...b, id: b.id || F.hex(8)};
+      const checked = F.briefingOptions(b.options); if (checked.error) fail(400, checked.error);
+      const routine = {...b, options: checked.options, id: b.id || F.hex(8)};
       p.routines = p.routines.filter(x => x.id !== routine.id).concat(routine); return send(res, routine);
     }
     if (action === 'routines/place') { if (!b.name?.trim()) fail(400, 'Enter a place'); return send(res, {place: b.name + ' (demo result)', lat: 51.50853, lon: -0.12574}); }
@@ -719,7 +748,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (method === 'POST' && s[2] === 'restart') { need(F.daemon(p, s[1]), 'Service is not running'); F.bump(p, s[1], true); return send(res, ok); }
     }
     // Console pages: databases, documents, domains, logs, DDNS, firewall, MCP, deployment settings and hooks, MacroPads, desktop.
-    if (['db', 'docs', 'domains', 'ddns', 'firewall', 'mcp', 'macropads', 'desktop', 'mail', 'repeater'].includes(s[0]) || (s[0] === 'deploys' && s.length >= 3 && ['settings', 'token', 'upload', 'pipeline', 'runs'].includes(s[2]))) {
+    if (['db', 'docs', 'domains', 'ddns', 'firewall', 'port-forwards', 'mcp', 'macropads', 'desktop', 'mail', 'repeater'].includes(s[0]) || (s[0] === 'deploys' && s.length >= 3 && ['settings', 'token', 'upload', 'pipeline', 'runs'].includes(s[2]))) {
       const handled = await X.route(extras, p, s, method, b, raw, url, res, send, {later, stepMs: jobStepMs});
       if (handled !== false) return;
     }
@@ -753,7 +782,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       }
     }
     if (s[0] === 'tailscale' && method === 'POST') {
-      if (s.length === 1) { const {authKey, clearAuthKey, appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); }
+      if (s.length === 1) {
+        if ('loginServer' in b) { const server = normalizeLoginServer(b.loginServer); if (server === null) fail(400, 'Use an https:// address with a host for the login server, like https://headscale.example.com (no username, query or #)'); b.loginServer = server; }
+        const {authKey, clearAuthKey, appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; if (appRoutes) saveTailscaleAppRoutes(p, appRoutes);
+      }
       else if (s[1] === 'login') p.tailscale.loggedOut = false;
       else if (s[1] === 'logout') p.tailscale.loggedOut = true;
       else return unknown(req, res); return send(res, ok);
@@ -793,6 +825,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       }
       return unknown(req, res);
     }
+    if (s[0] === 'backups') return send(res, B.handle(p, method, s, b, {fail, job, query: url.searchParams}));
     if (s[0] === 'battery-guard') {
       // Errors carry the same codes as BatteryGuard.kt, so the page can show them in its own language.
       const g = p.batteryGuard, urlOk = u => u.length <= 2000 && /^https?:\/\/[^\s\/?#]+\S*$/i.test(u);
@@ -855,10 +888,35 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (method === 'DELETE' && s[1] === 'devices' && s.length === 3) { p.wol = p.wol.filter(x => x.id !== s[2]); return send(res, ok); }
       if (method === 'POST' && s[1] === 'wake') { if (b.id) need(p.wol.find(x => x.id === b.id)); return send(res, {sent: ['192.168.1.255']}); }
     }
+    if (s[0] === 'update' && method === 'POST' && s[1] === 'settings') {
+      // Mirrors Dashboard.saveUpdateSettings and AutoUpdateCore.apply: validate everything, then apply.
+      for (const k of ['silentInstall', 'autoUpdate']) if (k in b && typeof b[k] !== 'boolean') fail(400, 'Invalid update preference');
+      const m = {...p.update.modulesAuto};
+      if ('modules' in b) {
+        const w = b.modules; if (!w || typeof w !== 'object' || Array.isArray(w)) fail(400, 'Invalid automatic module update settings');
+        if ('enabled' in w) { if (typeof w.enabled !== 'boolean') fail(400, 'Invalid automatic update preference'); m.enabled = w.enabled; }
+        if ('start' in w) { if (typeof w.start !== 'string' || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(w.start.trim())) fail(400, 'Enter the start time as HH:MM, like 03:00'); m.start = w.start.trim().padStart(5, '0'); }
+        if ('hours' in w) { if (!Number.isInteger(w.hours) || w.hours < 1 || w.hours > 6) fail(400, 'Choose a window of 1 to 6 hours'); m.hours = w.hours; }
+        if ('days' in w) { if (!Array.isArray(w.days) || !w.days.length || !w.days.every(d => Number.isInteger(d) && d >= 1 && d <= 7)) fail(400, 'Choose at least one day'); m.days = [...new Set(w.days)].sort(); }
+      }
+      const silent = 'silentInstall' in b ? b.silentInstall : p.update.silentInstall, auto = 'autoUpdate' in b ? b.autoUpdate : p.update.autoUpdate;
+      Object.assign(p.update, {silentInstall: silent, autoUpdate: auto && silent, modulesAuto: m});
+      return send(res, ok);
+    }
+    if (s[0] === 'update' && s[1] === 'allow-installs' && method === 'POST') {
+      // The phone shows its own disclosure and opens Android's "Install unknown apps" page; the mock records the ask.
+      p.update.allowAsks = (p.update.allowAsks || 0) + 1;
+      return send(res, ok);
+    }
     if (s[0] === 'update' && method === 'POST' && ['install', 'upload'].includes(s[1])) {
       if (['downloading', 'installing'].includes(p.update.state)) fail(409, 'An update is already running');
       p.update.state = 'downloading'; p.update.done = 0; p.update.total = p.update.latest.size;
-      later(() => { p.update.done = p.update.total; p.update.state = 'installing'; later(() => { p.version = p.update.latest.version; p.update.state = 'idle'; }); }); return send(res, ok);
+      later(() => {
+        p.update.done = p.update.total;
+        // Android only skips its prompt for the installer of record; androidAsks simulates it asking anyway.
+        if (p.update.silentInstall && p.update.androidAsks) { p.update.state = 'confirm'; return; }
+        p.update.state = 'installing'; later(() => { p.version = p.update.latest.version; p.update.state = 'idle'; });
+      }); return send(res, ok);
     }
     if (s[0] === 'files' && filesRoute(p, s.slice(1), method, b, raw, req, res, url) !== false) return;
     if (s[0] === 'camera' && await cameraRoute(p, s.slice(1), method, b, req, res, url) !== false) return;
