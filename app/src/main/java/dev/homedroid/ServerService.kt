@@ -247,6 +247,8 @@ class ServerService : Service() {
         scheduler.scheduleWithFixedDelay({ runCatching { StatusWidget.refresh(this) } }, 5, 60, TimeUnit.SECONDS)
         // Scheduled module backups: only queues the job; it runs behind installs and updates. Stops with the server.
         scheduler.scheduleWithFixedDelay(::checkBackups, 45, BACKUP_CHECK_SECONDS, TimeUnit.SECONDS)
+        // Opt-in automatic updates (both off by default); stops with the service like the other schedules.
+        scheduler.scheduleWithFixedDelay(::autoUpdateTick, 90, 60, TimeUnit.SECONDS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -481,6 +483,50 @@ class ServerService : Service() {
         Jobs.finish(error)
         if (!deploy || d.balance != null) runCatching { ops.refreshBalancer() }
         return error
+    }
+
+    /** True from starting the module update check for a due window until its result is used (scheduler thread only). */
+    private var autoModulesChecking = false
+
+    /** Once a minute: the daily automatic app update, then the automatic module update window. Failures are logged, never thrown. */
+    private fun autoUpdateTick() {
+        runCatching { Updater.autoUpdateTick(this)?.let(Jobs::line) }
+            .onFailure { Jobs.line("App auto-update: ${it.message ?: it.javaClass.simpleName}") }
+        runCatching { autoUpdateModules() }
+            .onFailure { autoModulesChecking = false; Jobs.line("Module auto-update: ${it.message ?: it.javaClass.simpleName}") }
+    }
+
+    /**
+     * "Update modules automatically": inside the user's window, once per day, run the normal update
+     * check and, if installed modules are outdated, the same "Update all" job the dashboard starts
+     * ([updateAll], so it runs on [installer] with [Jobs] and the restart grouping of
+     * [SupervisorCore.updateRestartGroup]). It waits while a job runs or the server is stopped.
+     */
+    private fun autoUpdateModules() {
+        val cfg = Config(this)
+        val day = AutoUpdateCore.dueDay(java.time.ZonedDateTime.now(), cfg.modulesAutoUpdate, cfg.modulesAutoLastDay)
+        if (day == null) { autoModulesChecking = false; return }
+        if (!running || Jobs.running) return
+        if (!autoModulesChecking) {
+            AppUpdates.maybeCheckAsync(this, force = true)
+            autoModulesChecking = true
+        }
+        if (AppUpdates.checking) return
+        autoModulesChecking = false
+        cfg.modulesAutoLastDay = day.toString()
+        val paths = Paths(this)
+        val alpine = Alpine(this, paths)
+        val eligible = AppUpdates.eligibleApps(this, Apps(this, paths), alpine)
+        val ids = AppUpdatesCore.selectUpdateAllIds(
+            AutoUpdateCore.idsToUpdate(eligible.map { it.id to it.update.kind }, alpine.migrationPending()), null,
+        )
+        if (eligible.size > ids.size) Jobs.line("Module auto-update: skipped Alpine package updates until you confirm the Alpine upgrade in the dashboard")
+        if (ids.isEmpty()) {
+            Jobs.line("Module auto-update: checked, nothing to update")
+        } else {
+            Jobs.line("Module auto-update: updating ${ids.size} module${if (ids.size == 1) "" else "s"}")
+            updateAll(this, ids)
+        }
     }
 
     /** Redeploys auto-deploy apps whose branch has new commits. */

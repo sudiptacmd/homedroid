@@ -41,6 +41,8 @@ object Updater {
     @Volatile private var latest: JSONObject? = null
     @Volatile private var checkedAt = 0L
     @Volatile private var checkError: String? = null
+    /** Whether the install in flight asked Android for no prompt, so a prompt that still comes can be explained. */
+    @Volatile private var silentRequested = false
 
     fun json(ctx: Context, refresh: Boolean): JSONObject {
         if (refresh || System.currentTimeMillis() - checkedAt > CHECK_EVERY_MS) check(ctx)
@@ -48,6 +50,7 @@ object Updater {
         if (state == "confirm" && System.currentTimeMillis() - confirmSince > 10 * 60_000L) state = "idle"
         val current = installed(ctx)
         val l = latest
+        val cfg = Config(ctx)
         return JSONObject()
             .put("version", current.versionName)
             .put("versionCode", versionCode(current))
@@ -63,6 +66,11 @@ object Updater {
             .put("allowed", ctx.packageManager.canRequestPackageInstalls())
             .put("silent", Build.VERSION.SDK_INT >= 31 &&
                 ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName == ctx.packageName)
+            .put("silentSupported", UpdaterCore.silentSupported(Build.VERSION.SDK_INT))
+            .put("silentInstall", cfg.appSilentInstall)
+            .put("autoUpdate", cfg.appAutoUpdate)
+            .put("confirmReason", if (state == "confirm") UpdaterCore.confirmReason(silentRequested) else JSONObject.NULL)
+            .put("modulesAuto", cfg.modulesAutoUpdate.toJson())
     }
 
     /** Reads the newest release from GitHub and picks the APK for this phone. */
@@ -98,7 +106,7 @@ object Updater {
     private val busy get() = state == "downloading" || state == "installing"
 
     /** Downloads the latest release's APK and installs it; runs in the background. */
-    fun installLatest(ctx: Context): String? {
+    fun installLatest(ctx: Context, auto: Boolean = false): String? {
         val url = latest?.optString("apk")?.takeIf { it.startsWith("https://") } ?: return "No APK in the latest release"
         val name = latest?.optString("apkName").orEmpty()
         val sumsUrl = latest?.optString("sums")?.takeIf { it.startsWith("https://") }
@@ -124,8 +132,31 @@ object Updater {
                 if (text.size > UpdaterCore.MAX_SUMS_BYTES) throw IOException("SHA256SUMS is too large")
                 UpdaterCore.parseSums(text.toString(Charsets.UTF_8))
             }
-            UpdaterCore.verify(apk, name, sums)
+            // An unattended install never goes ahead without a SHA256SUMS to check it against.
+            UpdaterCore.verify(apk, name, sums, requireSums = auto)
         }
+    }
+
+    /**
+     * The daily automatic update, run by the server's scheduler. Only with "Install app updates
+     * without asking" and "Check for app updates daily" both on, at most once a day. It refreshes
+     * the release info, then goes through [installLatest] like the Update button, with checksums required.
+     * Returns a line for the job log, or null when it was not due.
+     */
+    fun autoUpdateTick(ctx: Context): String? {
+        val cfg = Config(ctx)
+        val now = System.currentTimeMillis()
+        if (!UpdaterCore.autoCheckDue(Build.VERSION.SDK_INT, cfg.appSilentInstall, cfg.appAutoUpdate, now, cfg.appAutoCheckedAt)) return null
+        if (busy || state == "confirm" || Jobs.running) return null
+        cfg.appAutoCheckedAt = now
+        check(ctx)
+        val l = latest ?: return "App auto-update: ${checkError ?: "no release found"}"
+        UpdaterCore.autoInstallRefusal(
+            l.optString("version"), installed(ctx).versionName.orEmpty(),
+            l.optString("sums").takeIf { it.startsWith("https://") }, l.optString("apk").takeIf { it.startsWith("https://") },
+        )?.let { return "App auto-update: $it" }
+        return installLatest(ctx, auto = true)?.let { "App auto-update: $it" }
+            ?: "App auto-update: installing Homedroid ${l.optString("version")}"
     }
 
     /** Installs an APK uploaded from the browser. */
@@ -148,7 +179,7 @@ object Updater {
                 val apk = File(ctx.cacheDir, "update.apk").also { it.delete() }
                 fetch(apk)
                 state = "installing"
-                install(ctx, apk)
+                install(ctx, apk, silent = UpdaterCore.requestSilent(Build.VERSION.SDK_INT, Config(ctx).appSilentInstall))
             } catch (e: Exception) {
                 fail(e.message ?: e.toString())
             }
@@ -162,7 +193,7 @@ object Updater {
         state = "failed"
     }
 
-    private fun install(ctx: Context, apk: File) {
+    private fun install(ctx: Context, apk: File, silent: Boolean) {
         val pm = ctx.packageManager
         @Suppress("DEPRECATION")
         // Android 10 leaves signingInfo empty for archives unless GET_SIGNATURES is asked for too.
@@ -170,7 +201,7 @@ object Updater {
             ?: throw IOException("That file isn't an Android app")
         if (info.packageName != ctx.packageName) throw IOException("That APK is ${info.packageName}, not Homedroid")
         val mine = installed(ctx)
-        if (versionCode(info) < versionCode(mine)) {
+        if (UpdaterCore.isDowngrade(versionCode(info), versionCode(mine))) {
             throw IOException("That APK is an older version (${info.versionName}); Android won't downgrade")
         }
         // Android 8 has no signingInfo; GET_SIGNATURES (see installed()) gives the signers there.
@@ -180,14 +211,17 @@ object Updater {
         @Suppress("DEPRECATION")
         val ours = (if (Build.VERSION.SDK_INT >= 28) mine.signingInfo?.apkContentsSigners else mine.signatures)
             .orEmpty().map { it.toCharsString() }.toSet()
-        if (theirs != ours) throw IOException("That APK is signed with a different key (a debug build?), so it can't update this install")
+        if (!UpdaterCore.sameSigners(theirs, ours)) throw IOException("That APK is signed with a different key (a debug build?), so it can't update this install")
 
         val installer = pm.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
             setSize(apk.length())
-            if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            // Only when the user asked for it. Android still prompts unless Homedroid is the installer
+            // of record for this install, and then reports STATUS_PENDING_USER_ACTION (state "confirm").
+            if (silent && Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
+        silentRequested = silent
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
             session.openWrite("homedroid.apk", 0, apk.length()).use { out ->
@@ -235,16 +269,7 @@ object Updater {
                 if (best == null || newer(r.getString("tag_name").removePrefix("v"), best.getString("tag_name").removePrefix("v"))) r else best
             }
 
-    /** "0.8.10" > "0.8.9"; a pre-release suffix only breaks ties. */
-    fun newer(a: String, b: String): Boolean {
-        fun parts(v: String) = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
-        val (x, y) = parts(a) to parts(b)
-        for (i in 0 until maxOf(x.size, y.size)) {
-            val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
-            if (d != 0) return d > 0
-        }
-        return '-' in b && '-' !in a
-    }
+    fun newer(a: String, b: String): Boolean = UpdaterCore.newer(a, b)
 
     /** Result of a PackageInstaller session. */
     class UpdateReceiver : BroadcastReceiver() {
