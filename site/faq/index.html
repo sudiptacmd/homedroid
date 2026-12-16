@@ -84,7 +84,7 @@
       "name": "Does Homedroid need root or Termux?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM."
+        "text": "No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM. Root is only an optional extra: Homedroid never roots a phone or ships su, and does nothing with root until you turn on Settings → Root on a phone you rooted yourself."
       }
     },
     {
@@ -133,6 +133,38 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Use Tailscale for private access from your own devices, or Cloudflare Tunnel to publish a service at an HTTPS hostname. Both work behind CGNAT without router port forwarding. The direct LAN dashboard uses plain HTTP, so use it only on a trusted network."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What do the optional root features do?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "If you already rooted the phone with Magisk, KernelSU or APatch, Settings → Root (or System → Root in the dashboard) offers switches that are all off by default: keep modules from being killed by Android, answer on ports 80 and 53, route Wi-Fi repeater clients without a proxy, mount USB disks formatted as ext4, f2fs, exFAT or NTFS, set the CPU governor, reboot on a schedule, and a charge control for Battery guard. An experimental chroot mode runs modules as real root, which is faster but means a compromised module is a compromised phone. Turning a feature off undoes what it changed. Results depend on your kernel and root manager."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does Google Play Protect warn about Homedroid, and what should I do?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Play Protect scores apps on signals, and Homedroid has several: camera, microphone, boot, full-screen and install permissions in one app, downloaded Linux tools, installation from outside Google Play and a small install base. Each permission has a visible use and Homedroid explains it before Android asks. Check the APK first: compare its sha256sum with the matching line in the release's SHA256SUMS file. Then tap More details and Install anyway, or pause Play Protect scanning while you install. The full list is in the permissions document on GitHub."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can Homedroid back up my modules and restore them?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Backups in the dashboard (or Settings → Module backups) copies chosen modules' settings and data to a folder or USB drive on a daily or weekly schedule, keeping the newest 1 to 50 per module. Each module is stopped only while its own archive is written. To restore, open the module's backups, press Restore and type its name; the current state is kept as a pre-restore file first. Backups are ordinary files on your drive, not encrypted, and a drive in the same phone is not an off-site copy."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can the phone forward a port to another device on my network?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, without root. Port forwarding in the dashboard relays a TCP or UDP port on the phone to a private address such as 192.168.2.2, reachable from outside through Tailscale or a Cloudflare Tunnel. Up to 32 rules; the destination must be a private or Tailscale address, and the phone's own addresses are refused. Rules can listen on all networks, only this phone, or the Tailscale address."
       }
     },
     {
@@ -261,7 +293,7 @@
 </details>
 <details>
 <summary>Does Homedroid need root or Termux?</summary>
-<p>No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM.</p>
+<p>No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM. Root is only an optional extra: Homedroid never roots a phone or ships su, and does nothing with root until you turn on Settings → Root on a phone you rooted yourself.</p>
 </details>
 <details>
 <summary>Does Homedroid collect any data?</summary>
@@ -286,6 +318,22 @@
 <details>
 <summary>How do I access the server away from home?</summary>
 <p>Use Tailscale for private access from your own devices, or Cloudflare Tunnel to publish a service at an HTTPS hostname. Both work behind CGNAT without router port forwarding. The direct LAN dashboard uses plain HTTP, so use it only on a trusted network.</p>
+</details>
+<details>
+<summary>What do the optional root features do?</summary>
+<p>If you already rooted the phone with Magisk, KernelSU or APatch, Settings → Root (or System → Root in the dashboard) offers switches that are all off by default: keep modules from being killed by Android, answer on ports 80 and 53, route Wi-Fi repeater clients without a proxy, mount USB disks formatted as ext4, f2fs, exFAT or NTFS, set the CPU governor, reboot on a schedule, and a charge control for Battery guard. An experimental chroot mode runs modules as real root, which is faster but means a compromised module is a compromised phone. Turning a feature off undoes what it changed. Results depend on your kernel and root manager.</p>
+</details>
+<details>
+<summary>Why does Google Play Protect warn about Homedroid, and what should I do?</summary>
+<p>Play Protect scores apps on signals, and Homedroid has several: camera, microphone, boot, full-screen and install permissions in one app, downloaded Linux tools, installation from outside Google Play and a small install base. Each permission has a visible use and Homedroid explains it before Android asks. Check the APK first: compare its sha256sum with the matching line in the release's SHA256SUMS file. Then tap More details and Install anyway, or pause Play Protect scanning while you install. The full list is in the permissions document on GitHub.</p>
+</details>
+<details>
+<summary>Can Homedroid back up my modules and restore them?</summary>
+<p>Yes. Backups in the dashboard (or Settings → Module backups) copies chosen modules' settings and data to a folder or USB drive on a daily or weekly schedule, keeping the newest 1 to 50 per module. Each module is stopped only while its own archive is written. To restore, open the module's backups, press Restore and type its name; the current state is kept as a pre-restore file first. Backups are ordinary files on your drive, not encrypted, and a drive in the same phone is not an off-site copy.</p>
+</details>
+<details>
+<summary>Can the phone forward a port to another device on my network?</summary>
+<p>Yes, without root. Port forwarding in the dashboard relays a TCP or UDP port on the phone to a private address such as 192.168.2.2, reachable from outside through Tailscale or a Cloudflare Tunnel. Up to 32 rules; the destination must be a private or Tailscale address, and the phone's own addresses are refused. Rules can listen on all networks, only this phone, or the Tailscale address.</p>
 </details>
 <details>
 <summary>Can I use ZeroTier instead of Tailscale?</summary>
@@ -404,6 +452,10 @@
 <td>5678</td>
 </tr>
 <tr>
+<th scope="row">Node-RED (flow editor)</th>
+<td>1880</td>
+</tr>
+<tr>
 <th scope="row">Romm (ROM library)</th>
 <td>8095</td>
 </tr>
@@ -422,6 +474,10 @@
 <tr>
 <th scope="row">opencode (AI coding agent, 127.0.0.1 only)</th>
 <td>4096</td>
+</tr>
+<tr>
+<th scope="row">BrightBean Studio (social media)</th>
+<td>8020</td>
 </tr>
 <tr>
 <th scope="row">Cluster mutual TLS</th>

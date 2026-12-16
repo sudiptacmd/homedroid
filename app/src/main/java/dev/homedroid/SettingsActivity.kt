@@ -41,6 +41,13 @@ class SettingsActivity : MobileActivity() {
     private lateinit var lockAfter: MobileUi.ListRow
     private lateinit var background: MobileUi.ListRow
     private lateinit var backgroundPill: MobileUi.Pill
+    private lateinit var root: MobileUi.SwitchRow
+    private lateinit var rootManage: MobileUi.ListRow
+    private lateinit var appSilent: MobileUi.SwitchRow
+    private lateinit var appAuto: MobileUi.SwitchRow
+    private lateinit var modulesAuto: MobileUi.SwitchRow
+    private lateinit var modulesWindow: MobileUi.ListRow
+    private lateinit var modulesDays: MobileUi.ListRow
 
     /** Seconds before the app lock asks for the PIN again, in the order the sheet shows them. */
     private val lockTimes = listOf(0, 60, 300, 900)
@@ -128,6 +135,12 @@ class SettingsActivity : MobileActivity() {
         services.item(design.listRow(Icon.Tune, getString(R.string.settings_all_modules), getString(R.string.settings_all_modules_body), Trailing.External) {
             DashboardActivity.open(this, "modules")
         }.view)
+        services.item(design.listRow(Icon.Download, getString(R.string.settings_backups), getString(R.string.settings_backups_body), Trailing.External) {
+            DashboardActivity.open(this, "backups")
+        }.view)
+        services.item(design.listRow(Icon.Nodes, getString(R.string.settings_port_forwarding), getString(R.string.settings_port_forwarding_body), Trailing.External) {
+            DashboardActivity.open(this, "port-forwarding")
+        }.view)
 
         // MCP server
         val ai = design.group(page, getString(R.string.settings_mcp), getString(R.string.settings_mcp_body))
@@ -174,9 +187,10 @@ class SettingsActivity : MobileActivity() {
         val phone = design.group(page, getString(R.string.settings_phone))
         background = design.listRow(Icon.Bolt, getString(R.string.settings_background), "") {
             val pm = getSystemService(PowerManager::class.java)
-            val intent = if (pm.isIgnoringBatteryOptimizations(packageName)) Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                else Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
-            systemSettings(intent)
+            if (pm.isIgnoringBatteryOptimizations(packageName)) systemSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            else design.disclose(DisclosureCore.Kind.BATTERY) {
+                systemSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            }
         }
         backgroundPill = design.pill()
         background.end.addView(backgroundPill.view, 0, design.lp(-2, -2, start = Space.SM))
@@ -184,7 +198,9 @@ class SettingsActivity : MobileActivity() {
         phone.item(design.listRow(Icon.Bell, getString(R.string.settings_permissions), getString(R.string.settings_permissions_body), Trailing.External) {
             systemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }.view)
-        phone.item(design.listRow(Icon.Folder, getString(R.string.settings_storage), getString(R.string.settings_storage_body), Trailing.External) { Storage.requestAccess(this) }.view)
+        phone.item(design.listRow(Icon.Folder, getString(R.string.settings_storage), getString(R.string.settings_storage_body), Trailing.External) {
+            if (Storage.hasAccess(this)) Storage.requestAccess(this) else design.disclose(DisclosureCore.Kind.STORAGE) { Storage.requestAccess(this) }
+        }.view)
         if (Build.VERSION.SDK_INT >= 31) phone.item(design.listRow(Icon.Info, getString(R.string.settings_phantom), getString(R.string.settings_phantom_body)) {
             val s = design.sheet(getString(R.string.settings_phantom), getString(R.string.settings_phantom_sheet_body))
             s.body.addView(design.text(getString(R.string.phantom_tip), TypeStyle.BodyMedium, p.onSurfaceVariant).apply {
@@ -194,9 +210,35 @@ class SettingsActivity : MobileActivity() {
             s.done(); s.show()
         }.view)
 
+        // Root (opt-in; su is never run until this is on)
+        val rootGroup = design.group(page, getString(R.string.settings_root), getString(R.string.settings_root_body))
+        root = design.switchRow(Icon.Shield, getString(R.string.settings_root_switch), "", cfg.rootEnabled) { setRoot(it) }
+        rootGroup.item(root.view)
+        rootManage = design.listRow(Icon.Tune, getString(R.string.settings_root_manage), getString(R.string.settings_root_manage_body), Trailing.External) {
+            DashboardActivity.open(this, "root")
+        }
+        rootGroup.item(rootManage.view)
+
         // About
         val about = design.group(page, getString(R.string.settings_about))
         about.item(design.listRow(Icon.Download, getString(R.string.settings_updates), getString(R.string.settings_updates_body), Trailing.External) { DashboardActivity.open(this, "settings") }.view)
+        // Automatic updates are opt-in and off by default; the app ones exist from Android 12.
+        appSilent = design.switchRow(Icon.Download, getString(R.string.settings_app_silent), getString(R.string.settings_app_silent_body), cfg.appSilentInstall) {
+            cfg.appSilentInstall = it
+            if (!it) cfg.appAutoUpdate = false
+            bind()
+        }
+        appAuto = design.switchRow(Icon.Refresh, getString(R.string.settings_app_auto), getString(R.string.settings_app_auto_body), cfg.appAutoUpdate) { cfg.appAutoUpdate = it }
+        if (UpdaterCore.silentSupported(Build.VERSION.SDK_INT)) { about.item(appSilent.view); about.item(appAuto.view) }
+        modulesAuto = design.switchRow(Icon.Refresh, getString(R.string.settings_modules_auto), getString(R.string.settings_modules_auto_body), cfg.modulesAutoUpdate.enabled) {
+            cfg.modulesAutoUpdate = cfg.modulesAutoUpdate.let { s -> AutoUpdateCore.Schedule(it, s.startMinute, s.hours, s.days) }
+            bind()
+        }
+        about.item(modulesAuto.view)
+        modulesWindow = design.listRow(Icon.Clock, getString(R.string.settings_modules_window), null) { editUpdateWindow() }
+        about.item(modulesWindow.view)
+        modulesDays = design.listRow(Icon.Calendar, getString(R.string.settings_modules_days), null) { editUpdateDays() }
+        about.item(modulesDays.view)
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         page.addView(design.text(getString(R.string.settings_version, version), TypeStyle.BodySmall, p.onSurfaceVariant).apply {
             gravity = android.view.Gravity.CENTER
@@ -218,6 +260,15 @@ class SettingsActivity : MobileActivity() {
         standbyAfter.setValue(getString(R.string.settings_minutes_short, cfg.standbyMinutes))
         autostart.set(cfg.autostart, animate = false)
         memoryLogs.set(cfg.memoryOnlyLogs, animate = false)
+        appSilent.set(cfg.appSilentInstall, animate = false)
+        appAuto.set(cfg.appAutoUpdate, animate = false)
+        appAuto.setEnabled(cfg.appSilentInstall)
+        val window = cfg.modulesAutoUpdate
+        modulesAuto.set(window.enabled, animate = false)
+        modulesWindow.setValue(getString(R.string.settings_modules_window_value, AutoUpdateCore.formatTime(window.startMinute), window.hours))
+        modulesDays.setValue(daysLabel(window.days))
+        modulesWindow.setVisible(window.enabled)
+        modulesDays.setVisible(window.enabled)
         ssh.set(cfg.sshEnabled, animate = false)
         ssh.row.setSupporting(getString(R.string.settings_ssh_support, cfg.sshPort))
         sshPort.setValue(cfg.sshPort.toString())
@@ -245,9 +296,32 @@ class SettingsActivity : MobileActivity() {
         lockAfter.setValue(lockValue(AppLock.timeoutSeconds(this)))
         biometric?.let { it.row.setVisible(locked); it.set(AppLock.biometricEnabled(this), animate = false) }
 
+        root.set(cfg.rootEnabled, animate = false)
+        root.row.setSupporting(rootStatus(Root.get(this).state()))
+        rootManage.setVisible(cfg.rootEnabled)
+
         val allowed = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         background.setSupporting(if (allowed) getString(R.string.settings_battery_ok) else getString(R.string.settings_battery_action))
         backgroundPill.set(if (allowed) getString(R.string.settings_allowed) else getString(R.string.settings_action_needed), if (allowed) Tone.Success else Tone.Warning)
+    }
+
+    private fun rootStatus(state: RootCore.State): String = getString(when (state) {
+        RootCore.State.UNAVAILABLE -> R.string.settings_root_unavailable
+        RootCore.State.OFF -> R.string.settings_root_off
+        RootCore.State.PENDING -> R.string.settings_root_pending
+        RootCore.State.GRANTED -> R.string.settings_root_granted
+        RootCore.State.DENIED -> R.string.settings_root_denied
+    })
+
+    /** Turning root on asks the root manager in the background; off undoes every root feature, so it runs off the UI thread too. */
+    private fun setRoot(on: Boolean) {
+        Thread({
+            Root.get(this).setEnabled(on)
+            ui.post { if (!isDestroyed) bind() }
+        }, "root-switch").apply { isDaemon = true }.start()
+        root.row.setSupporting(getString(if (on) R.string.settings_root_pending else R.string.settings_root_off))
+        // The grant arrives once the user answers the root manager.
+        for (delay in listOf(3_000L, 8_000L, 20_000L, 35_000L)) ui.postDelayed({ if (!isDestroyed) bind() }, delay)
     }
 
     /** A language preference as the label shown in Settings. */
@@ -286,8 +360,10 @@ class SettingsActivity : MobileActivity() {
     private fun setRepeater(on: Boolean) {
         val r = WifiRepeater.get(this)
         if (on && !r.hasPermission()) {
-            repeaterPending = true
-            requestPermissions(arrayOf(WifiRepeater.permission()), REQUEST_REPEATER)
+            design.disclose(DisclosureCore.Kind.NEARBY_WIFI) {
+                repeaterPending = true
+                requestPermissions(arrayOf(WifiRepeater.permission()), REQUEST_REPEATER)
+            }
             return
         }
         applyRepeater(on)
@@ -366,6 +442,42 @@ class SettingsActivity : MobileActivity() {
         save
     }
 
+    private val dayPresets get() = listOf(
+        AutoUpdateCore.ALL_DAYS to getString(R.string.settings_days_every),
+        setOf(1, 2, 3, 4, 5) to getString(R.string.settings_days_weekdays),
+        setOf(6, 7) to getString(R.string.settings_days_weekends),
+    )
+
+    /** "Every day", "Weekdays", "Weekends", or the short day names the user picked in the dashboard. */
+    private fun daysLabel(days: Set<Int>): String = dayPresets.firstOrNull { it.first == days }?.second
+        ?: days.sorted().joinToString(", ") { java.time.DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) }
+
+    private fun editUpdateWindow() = editor(getString(R.string.settings_modules_window), getString(R.string.settings_modules_window_sheet_body)) { s ->
+        val now = cfg.modulesAutoUpdate
+        val start = design.field(s.body, getString(R.string.settings_modules_start), AutoUpdateCore.formatTime(now.startMinute))
+        val hours = design.field(s.body, getString(R.string.settings_modules_hours), now.hours.toString(), numeric = true)
+        val save: () -> Boolean = save@{
+            start.error(null); hours.error(null)
+            val minute = AutoUpdateCore.parseTime(start.value)
+            val length = hours.value.trim().toIntOrNull()
+            if (minute == null) { start.error(getString(R.string.settings_modules_start_error)); return@save false }
+            if (length == null || !AutoUpdateCore.validHours(length)) { hours.error(getString(R.string.settings_modules_hours_error)); return@save false }
+            cfg.modulesAutoUpdate = AutoUpdateCore.Schedule(now.enabled, minute, length, now.days)
+            design.snackbar(getString(R.string.settings_modules_window_saved))
+            bind(); true
+        }
+        save
+    }
+
+    private fun editUpdateDays() {
+        val presets = dayPresets
+        val days = cfg.modulesAutoUpdate.days
+        design.choose(getString(R.string.settings_modules_days), presets.map { it.second to null }, presets.indexOfFirst { it.first == days }) { i ->
+            cfg.modulesAutoUpdate = cfg.modulesAutoUpdate.let { s -> AutoUpdateCore.Schedule(s.enabled, s.startMinute, s.hours, presets[i].first) }
+            bind()
+        }
+    }
+
     private fun portFree(port: Int) = try { java.net.ServerSocket(port).close(); true } catch (_: java.io.IOException) { false }
 
     private fun editDns() = editor(getString(R.string.settings_dns),
@@ -398,12 +510,15 @@ class SettingsActivity : MobileActivity() {
     private fun editTailscale() = editor(getString(R.string.settings_tailscale_setup), getString(R.string.settings_tailscale_sheet_body)) { s ->
         val host = design.field(s.body, getString(R.string.settings_device_name), cfg.tailscaleHostname)
         val key = design.field(s.body, getString(R.string.settings_auth_key), cfg.tailscaleAuthKey, secret = true)
+        val server = design.field(s.body, getString(R.string.settings_login_server), cfg.tailscaleLoginServer, supporting = getString(R.string.settings_login_server_support))
         val save: () -> Boolean = {
-            host.error(null)
+            host.error(null); server.error(null)
             val value = host.value.trim().lowercase()
+            val loginServer = TailscaleLoginCore.normalize(server.value)
             if (!PhoneSettings.validHostname(value)) { host.error(getString(R.string.settings_hostname_error)); false }
+            else if (loginServer == null) { server.error(getString(R.string.settings_login_server_error)); false }
             else {
-                cfg.tailscaleHostname = value; cfg.tailscaleAuthKey = key.value.trim()
+                cfg.tailscaleHostname = value; cfg.tailscaleLoginServer = loginServer; cfg.tailscaleAuthKey = key.value.trim()
                 if (ServerService.active && cfg.tailscaleEnabled) {
                     val appCtx = applicationContext
                     Thread({ runCatching { Tailscale(Paths(appCtx), Config(appCtx)).apply() } }, "tailscale-up")

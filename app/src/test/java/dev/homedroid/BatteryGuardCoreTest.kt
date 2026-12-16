@@ -195,4 +195,146 @@ class BatteryGuardCoreTest {
         assertNull(BatteryGuardCore.releaseUrl(false, false, saved, saved))
         assertNull(BatteryGuardCore.releaseUrl(true, false, cleared, cleared))
     }
+
+    // --- root control ----------------------------------------------------------------------
+
+    private val root = Settings(30, 80, "GET", "", "", "root")
+    private val usingPlug = Settings(30, 80, "GET", on, off, "plug")
+
+    @Test fun theKnownControlsStopAndResumeWithTheirOwnValues() {
+        fun c(path: String) = BatteryGuardCore.CHARGE_CONTROLS.single { it.path == path }
+        val slate = c("/sys/class/power_supply/battery/batt_slate_mode")
+        assertEquals("1", slate.stop); assertEquals("0", slate.resume)
+        val suspend = c("/sys/class/power_supply/battery/input_suspend")
+        assertEquals("1", suspend.value(Action.OFF)); assertEquals("0", suspend.value(Action.ON))
+        val enabled = c("/sys/class/power_supply/battery/charging_enabled")
+        assertEquals("0", enabled.stop); assertEquals("1", enabled.resume)
+        val battEnabled = c("/sys/class/power_supply/battery/battery_charging_enabled")
+        assertEquals("0", battEnabled.stop); assertEquals("1", battEnabled.resume)
+        val mtk = c("/proc/mtk_battery_cmd/current_cmd")
+        assertEquals("0 1", mtk.stop); assertEquals("0 0", mtk.resume)
+        // Every entry stops and resumes with different values, from an absolute path, and no path is listed twice.
+        for (control in BatteryGuardCore.CHARGE_CONTROLS) {
+            assertTrue(control.path, control.path.startsWith("/sys/") || control.path.startsWith("/proc/"))
+            assertTrue(control.path, control.stop != control.resume)
+        }
+        assertEquals(BatteryGuardCore.CHARGE_CONTROLS.size, BatteryGuardCore.CHARGE_CONTROLS.map { it.path }.toSet().size)
+    }
+
+    @Test fun theFirstControlThatExistsIsUsedInTableOrder() {
+        val order = BatteryGuardCore.CHARGE_CONTROLS.map { it.path }
+        assertEquals(order[0], BatteryGuardCore.pickControl(order.reversed().joinToString("\n"))?.path)
+        assertEquals("/sys/class/power_supply/battery/input_suspend",
+            BatteryGuardCore.pickControl("/proc/mtk_battery_cmd/current_cmd\n  /sys/class/power_supply/battery/input_suspend \r\n")?.path)
+        assertEquals("/proc/mtk_battery_cmd/current_cmd", BatteryGuardCore.pickControl("/proc/mtk_battery_cmd/current_cmd")?.path)
+        assertNull(BatteryGuardCore.pickControl(""))
+        // Text that merely mentions a path, or an error from the shell, is not a detection.
+        assertNull(BatteryGuardCore.pickControl("ls: /sys/class/power_supply/battery/batt_slate_mode: No such file"))
+        assertNull(BatteryGuardCore.pickControl("/sys/class/power_supply/battery/other"))
+    }
+
+    @Test fun theScriptsAreQuotedForTheRootShell() {
+        val slate = BatteryGuardCore.CHARGE_CONTROLS[0]
+        assertEquals("printf '%s\\n' '1' > '/sys/class/power_supply/battery/batt_slate_mode'", BatteryGuardCore.writeScript(slate, Action.OFF))
+        assertEquals("printf '%s\\n' '0' > '/sys/class/power_supply/battery/batt_slate_mode'", BatteryGuardCore.writeScript(slate, Action.ON))
+        val mtk = BatteryGuardCore.CHARGE_CONTROLS.last()
+        assertEquals("printf '%s\\n' '0 1' > '/proc/mtk_battery_cmd/current_cmd'", BatteryGuardCore.writeScript(mtk, Action.OFF))
+        val odd = BatteryGuardCore.ChargeControl("/sys/it's", "a'b", "c")
+        assertEquals("printf '%s\\n' 'a'\\''b' > '/sys/it'\\''s'", BatteryGuardCore.writeScript(odd, Action.OFF))
+        val detect = BatteryGuardCore.detectScript().lines()
+        assertEquals(BatteryGuardCore.CHARGE_CONTROLS.size, detect.size)
+        assertEquals("if [ -e '/sys/class/power_supply/battery/batt_slate_mode' ]; then echo '/sys/class/power_supply/battery/batt_slate_mode'; fi", detect[0])
+    }
+
+    @Test fun rootControlStopsAtTheUpperLevelAndResumesAtTheLowerOne() {
+        assertNull(BatteryGuardCore.decideRoot(79, true, 30, 80))
+        assertEquals(Action.OFF, BatteryGuardCore.decideRoot(80, true, 30, 80))
+        assertEquals(Action.OFF, BatteryGuardCore.decideRoot(100, true, 30, 80))
+        // Stopped: it stays stopped through the whole band (hysteresis) and resumes at the lower level.
+        for (level in 31..99) assertNull("$level", BatteryGuardCore.decideRoot(level, false, 30, 80))
+        assertEquals(Action.ON, BatteryGuardCore.decideRoot(30, false, 30, 80))
+        assertEquals(Action.ON, BatteryGuardCore.decideRoot(0, false, 30, 80))
+        assertNull(BatteryGuardCore.decideRoot(10, true, 30, 80))
+        assertNull(BatteryGuardCore.decideRoot(55, true, 30, 80))
+        assertNull(BatteryGuardCore.decideRoot(-1, null, 30, 80)); assertNull(BatteryGuardCore.decideRoot(101, null, 30, 80))
+    }
+
+    @Test fun anUnknownStateIsSetToChargingFirstSoALeftOverStopCannotStrandThePhone() {
+        assertEquals(Action.ON, BatteryGuardCore.decideRoot(55, null, 30, 80))
+        assertEquals(Action.ON, BatteryGuardCore.decideRoot(20, null, 30, 80))
+        assertEquals(Action.OFF, BatteryGuardCore.decideRoot(85, null, 30, 80))
+        assertNull(BatteryGuardCore.decideRoot(55, true, 30, 80))
+    }
+
+    /** A day on the charger: the level rises while charging is allowed and falls while it is stopped; a failed write is decided again next tick. */
+    @Test fun aSimulatedDayCyclesInsideTheBandAndRetriesFailedWrites() {
+        var level = 50; var allowed: Boolean? = null; var writes = 0; var failNext = 0
+        val seen = mutableListOf<Int>()
+        repeat(2000) {
+            val action = BatteryGuardCore.decideRoot(level, allowed, 30, 80)
+            if (action != null) {
+                if (failNext > 0) failNext-- else { allowed = action == Action.ON; writes++ }
+            }
+            if (it == 300) failNext = 3
+            level = (level + if (allowed == false) -1 else 1).coerceIn(0, 100)
+            seen += level
+        }
+        assertTrue("never far above the upper level", seen.max() <= 84)
+        assertTrue("never far below the lower level", seen.min() >= 27)
+        assertTrue("it cycled", writes > 10)
+    }
+
+    @Test fun theStateWithRootControl() {
+        fun state(enabled: Boolean = true, ready: Boolean = true, file: String? = "x", level: Int = 55, allowed: Boolean? = true) =
+            BatteryGuardCore.rootState(enabled, ready, file, level, allowed, 30, 80)
+        assertEquals("off", state(enabled = false, ready = false))
+        assertEquals("needs_root", state(ready = false))
+        assertEquals("no_control_file", state(file = ""))
+        assertEquals("charging", state()); assertEquals("charging", state(file = null))
+        assertEquals("holding", state(allowed = false))
+        assertEquals("waiting", state(level = 80)); assertEquals("waiting", state(level = 30, allowed = false))
+        assertEquals("waiting", state(allowed = null))
+    }
+
+    @Test fun theControlIsValidatedAndKept() {
+        fun code(o: JSONObject, current: Settings = usingPlug, ready: Boolean = true, file: String? = null) =
+            (BatteryGuardCore.settings(o, current, ready, file).exceptionOrNull() as? BatteryGuardCore.Invalid)?.code
+        assertEquals("plug", usingPlug.control)
+        assertEquals("plug", BatteryGuardCore.settings(JSONObject(), saved).getOrThrow().control)
+        assertEquals("root", BatteryGuardCore.settings(JSONObject().put("control", "root"), usingPlug, true, "/sys/x").getOrThrow().control)
+        assertEquals("root", BatteryGuardCore.settings(JSONObject().put("low", 35), root).getOrThrow().control)
+        assertEquals("plug", BatteryGuardCore.settings(JSONObject().put("control", "plug"), root, false, "").getOrThrow().control)
+        assertEquals("control", code(JSONObject().put("control", "magic")))
+        assertEquals("control", code(JSONObject().put("control", "ROOT")))
+        assertEquals("no_root", code(JSONObject().put("control", "root"), ready = false))
+        assertEquals("no_control_file", code(JSONObject().put("control", "root"), file = ""))
+        // Not looked up yet: allowed, the guard looks when it runs. Already on root: a root that went away doesn't block other edits.
+        assertNull(code(JSONObject().put("control", "root"), file = null))
+        assertNull(code(JSONObject().put("control", "root").put("low", 40), root, ready = false, file = ""))
+        // Root control needs no addresses.
+        assertTrue(root.configured); assertFalse(Settings(30, 80, "GET", "", "", "plug").configured); assertTrue(usingPlug.configured)
+    }
+
+    @Test fun chargingIsResumedWheneverTheGuardLetsGoOfRoot() {
+        assertTrue(BatteryGuardCore.releaseRoot(true, root, false, root))
+        assertTrue(BatteryGuardCore.releaseRoot(true, root, true, usingPlug))
+        assertFalse(BatteryGuardCore.releaseRoot(true, root, true, root))
+        assertFalse(BatteryGuardCore.releaseRoot(true, root, true, Settings(20, 90, "GET", "", "", "root")))
+        assertFalse(BatteryGuardCore.releaseRoot(false, root, false, root))
+        assertFalse(BatteryGuardCore.releaseRoot(true, usingPlug, false, usingPlug))
+        assertFalse(BatteryGuardCore.releaseRoot(true, usingPlug, true, root))
+    }
+
+    @Test fun thePlugIsSwitchedBackOnWhenControlMovesToRootAndNotWhileOnRoot() {
+        assertEquals(on, BatteryGuardCore.releaseUrl(true, true, usingPlug, root))
+        assertNull(BatteryGuardCore.releaseUrl(true, false, Settings(30, 80, "GET", on, off, "root"), root))
+        assertNull(BatteryGuardCore.releaseUrl(true, true, root, usingPlug))
+    }
+
+    @Test fun aWriteIsNamedByKindAndAFailureNeverClaimsSuccess() {
+        assertTrue(BatteryGuardCore.writeOutcome(0).ok); assertEquals("written", BatteryGuardCore.writeOutcome(0).code)
+        assertEquals("root_timeout", BatteryGuardCore.writeOutcome(RootCore.TIMEOUT_CODE).code)
+        assertEquals("root_off", BatteryGuardCore.writeOutcome(RootCore.NO_SHELL_CODE).code)
+        for (code in listOf(1, 2, 126, 127, 255)) { val o = BatteryGuardCore.writeOutcome(code); assertFalse(o.ok); assertEquals("write_failed", o.code); assertTrue(o.text.isNotEmpty()) }
+    }
 }

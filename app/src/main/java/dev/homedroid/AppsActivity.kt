@@ -72,6 +72,7 @@ class AppsActivity : MobileActivity() {
         val progress: LinearProgress,
         val storageRow: View?,
         val storage: TextView?,
+        val startsAfter: TextView,
         val setupRow: View,
         val install: UiButton,
         val open: UiButton,
@@ -180,11 +181,13 @@ class AppsActivity : MobileActivity() {
             "filex" -> getString(R.string.apps_filex_description)
             "minecraft" -> getString(R.string.apps_minecraft_description)
             "n8n" -> getString(R.string.apps_n8n_description)
+            "node-red" -> getString(R.string.apps_node_red_description)
             "romm" -> getString(R.string.apps_romm_description)
             "fireshare" -> getString(R.string.apps_fireshare_description)
             "opentubex-sync" -> getString(R.string.apps_opentubex_sync_description)
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
+            "brightbean" -> getString(R.string.apps_brightbean_description)
             else -> appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }
         box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
@@ -195,6 +198,8 @@ class AppsActivity : MobileActivity() {
                 tooltipText = resources.summary
             }, design.lp(top = Space.XS))
         }
+        val startsAfter = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { visibility = View.GONE }
+        box.addView(startsAfter, design.lp(top = Space.XS))
         val notice = design.text("", TypeStyle.BodySmall).apply {
             setPadding(design.dp(Space.MD), design.dp(Space.SM + 2), design.dp(Space.MD), design.dp(Space.SM + 2)); visibility = View.GONE
             setTextIsSelectable(true)
@@ -246,7 +251,7 @@ class AppsActivity : MobileActivity() {
             actions.addView(b, design.lp(0, -2, 1f, start = Space.XXS, end = Space.XXS))
         }
         box.addView(actions, design.lp(top = Space.SM))
-        cards += Card(app, box, pill, notice, progress, storageRow, storage, setupRow, install, open, setupLogin, turnOn, update, manage)
+        cards += Card(app, box, pill, notice, progress, storageRow, storage, startsAfter, setupRow, install, open, setupLogin, turnOn, update, manage)
         return box
     }
 
@@ -311,6 +316,10 @@ class AppsActivity : MobileActivity() {
             }
             c.setupRow.setVisibleIfChanged(SetupNoticeCore.visible(app.setupNotice, installed, apps.dataDir(app)))
             c.storageRow?.setVisibleIfChanged(installed)
+            val waitsFor = if (installed) (app.after + cfg.startAfter(app.id)).distinct().filter { it != app.id }
+                .mapNotNull { id -> apps.catalog.firstOrNull { it.id == id }?.name } else emptyList()
+            c.startsAfter.setTextIfChanged(if (waitsFor.isEmpty()) "" else getString(R.string.apps_starts_after, waitsFor.joinToString(", ")))
+            c.startsAfter.setVisibleIfChanged(waitsFor.isNotEmpty())
             c.storage?.setTextIfChanged("${storageLabel(app)}: " + (cfg.storageDir(app) ?: "inside the app"))
 
             val loginPending = installed && !off && d?.state == Supervisor.State.RUNNING &&
@@ -631,11 +640,13 @@ class AppsActivity : MobileActivity() {
                 "filex" -> getString(R.string.apps_filex_resource_note)
                 "minecraft" -> getString(R.string.apps_minecraft_resource_note)
                 "n8n" -> getString(R.string.apps_n8n_resource_note)
+                "node-red" -> getString(R.string.apps_node_red_resource_note)
                 "romm" -> getString(R.string.apps_romm_resource_note)
                 "fireshare" -> getString(R.string.apps_fireshare_resource_note)
                 "opentubex-sync" -> getString(R.string.apps_opentubex_sync_resource_note)
                 "ytptube" -> getString(R.string.apps_ytptube_resource_note)
                 "opencode" -> getString(R.string.apps_opencode_resource_note)
+                "brightbean" -> getString(R.string.apps_brightbean_resource_note)
                 else -> resources.note
             }
             if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),
@@ -1438,7 +1449,7 @@ class AppsActivity : MobileActivity() {
             } else {
                 pending = app to dir
                 design.snackbar("Allow file access so ${app.name} can use $dir", long = true)
-                Storage.requestAccess(this)
+                design.disclose(DisclosureCore.Kind.STORAGE) { Storage.requestAccess(this) }
             }
         }
     }

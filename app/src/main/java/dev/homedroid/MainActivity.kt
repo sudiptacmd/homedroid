@@ -95,8 +95,10 @@ class MainActivity : MobileActivity() {
 
         doze = design.banner(Tone.Warning, Icon.Bolt, getString(R.string.home_doze_title),
             getString(R.string.home_doze_body), getString(R.string.home_doze_action)) {
-            startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                android.net.Uri.parse("package:$packageName")))
+            design.disclose(DisclosureCore.Kind.BATTERY) {
+                startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:$packageName")))
+            }
         }
         doze.view.visibility = View.GONE
         page.addView(doze.view)
@@ -302,7 +304,7 @@ class MainActivity : MobileActivity() {
         } else {
             val permissions = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
             if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) armCamera()
-            else requestPermissions(permissions, 2)
+            else design.disclose(DisclosureCore.Kind.CAMERA_MIC) { requestPermissions(permissions, 2) }
         }
         ui.postDelayed(::refresh, 400)
     }
@@ -324,7 +326,26 @@ class MainActivity : MobileActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    /** The dashboard asked the phone to open "Install unknown apps": explain first, then open it. */
+    private fun maybeAskInstallAccess() {
+        if (!intent.getBooleanExtra(Updater.EXTRA_ALLOW_INSTALLS, false)) return
+        intent.removeExtra(Updater.EXTRA_ALLOW_INSTALLS)
+        getSystemService(android.app.NotificationManager::class.java).cancel(Updater.ALLOW_NOTIFICATION_ID)
+        if (!DisclosureCore.needed(!Updater.needsInstallAccess(this))) return
+        design.disclose(DisclosureCore.forInstallPackages()) {
+            try { startActivity(Updater.installAccessIntent(this)) } catch (_: android.content.ActivityNotFoundException) {
+                startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+            }
+        }
+    }
+
     override fun onResumeUnlocked() {
+        maybeAskInstallAccess()
         // Holding the screen on is opt-in (Settings → Display); otherwise it times out as usual.
         if (cfg.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

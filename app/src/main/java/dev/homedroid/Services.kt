@@ -36,14 +36,33 @@ object Services {
             path to guest
         }
         val usesStorage = svc.binds.any { it.first == "@storage" }
-        val command = alpine.command(
-            argv, env, binds,
+        val command = alpine.daemonCommand(
+            "${app.id}-${svc.name}", argv, env, binds,
             rootfs = rootfs,
             workdir = image?.workdir ?: "/root",
             baseEnv = image?.env ?: Alpine.BASE_ENV,
             sysvipc = svc.sysvipc,
         )
         return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), procEnv)
+    }
+
+    /**
+     * What each running app daemon waits for before its first start: the ports of the modules it starts after
+     * (catalog `after` plus the user's choice) that are installed, on and supervised. Kept out of [Spec] so
+     * restarting or toggling a dependency never restarts its dependents.
+     */
+    fun startWaits(ctx: Context, p: Paths, c: Config, skipAppIds: Set<String> = emptySet()): Map<String, List<StartOrderCore.Wait>> {
+        if (!Alpine(ctx, p).installed) return emptyMap()
+        val apps = Apps(ctx, p)
+        val known = apps.catalog.map { it.id }.toSet()
+        val catalog = apps.catalog.associate { it.id to it.after }
+        val user = known.associateWith { c.startAfter(it) }.filterValues { it.isNotEmpty() }
+        val running = apps.installed().filterNot { c.isDisabled(it.id) || it.id in skipAppIds }
+        return StartOrderCore.waits(
+            StartOrderCore.effective(catalog, user, known),
+            running.associate { it.id to it.serviceNames },
+            apps.catalog.associate { it.id to it.port },
+        )
     }
 
     fun enabled(ctx: Context, p: Paths, c: Config, skipAppIds: Set<String> = emptySet()): List<Spec> = buildList {
@@ -91,7 +110,7 @@ object Services {
                 val dir = app.storagePath?.let { c.storageDir(app) }
                 if (app.services.isEmpty()) {
                     val binds = if (dir != null) listOf(dir to app.storagePath!!) else emptyList()
-                    add(Spec(app.id, waitFor(dir, alpine.command(app.run, app.env, binds)), procEnv))
+                    add(Spec(app.id, waitFor(dir, alpine.daemonCommand(app.id, app.run, app.env, binds)), procEnv))
                 } else {
                     for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv))
                 }
