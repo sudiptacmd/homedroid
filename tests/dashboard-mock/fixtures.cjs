@@ -657,8 +657,25 @@ function aiJson(p) {
   };
 }
 
+// Mirrors BriefingOptions in RoutinesCore.kt: a routine without options behaves as before.
+const BRIEFING_DEFAULTS = {maxArticles: 12, maxChars: 400, skipIntermediate: false, systemPrompt: '', intermediatePrompt: '', timeoutSec: 0};
+const BRIEFING_DEFAULTS_INFO = {maxArticles: 12, maxChars: 400, maxPrompt: 4000,
+  systemPrompt: 'You write short personal briefings from the material given. Use only that material and say when something is missing. Write plain text: short paragraphs or bullet points, no tables.',
+  intermediatePrompt: 'You condense source material for a personal briefing. Keep names, numbers and dates. Use only what is given.'};
+/** Validates briefing options like BriefingOptions.from; returns {options} or {error}. */
+function briefingOptions(o) {
+  if (o == null) return {options: {...BRIEFING_DEFAULTS}};
+  const int = (k, msg, ok) => { if (o[k] == null || o[k] === '') return BRIEFING_DEFAULTS[k]; const v = typeof o[k] === 'number' ? o[k] : Number(String(o[k]).trim()); if (!Number.isInteger(v) || !ok(v)) throw new Error(msg); return v; };
+  const prompt = (k, label) => { const v = String(o[k] ?? '').trim(); if (v.length > 4000) throw new Error(`${label} can be up to 4000 characters`); if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)) throw new Error(`${label} has invalid characters`); return v; };
+  try {
+    return {options: {maxArticles: int('maxArticles', 'Use 1 to 50 articles per feed', v => v >= 1 && v <= 50), maxChars: int('maxChars', 'Use 200 to 20000 characters per article', v => v >= 200 && v <= 20000),
+      skipIntermediate: o.skipIntermediate === true, systemPrompt: prompt('systemPrompt', 'The prompt'), intermediatePrompt: prompt('intermediatePrompt', 'The summary prompt'),
+      timeoutSec: int('timeoutSec', 'Use a timeout of 30 seconds to 30 minutes', v => v === 0 || (v >= 30 && v <= 1800))}};
+  } catch (e) { return {error: e.message}; }
+}
 function routinesJson(p) {
-  return {routines: p.routines.map(r => ({...r, nextRun: nextRun(r.schedule), running: p.routineRunning === r.id})), settings: p.routineSettings};
+  return {routines: p.routines.map(r => ({...r, options: {...BRIEFING_DEFAULTS, ...(r.options || {})}, nextRun: nextRun(r.schedule), running: p.routineRunning === r.id})),
+    settings: p.routineSettings, defaults: BRIEFING_DEFAULTS_INFO};
 }
 function nextRun(s) {
   if (s.type === 'interval') return now() + (s.hours || 3) * 3600_000 - (now() % ((s.hours || 3) * 3600_000));
@@ -1030,6 +1047,6 @@ module.exports = {
   status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
-  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
+  aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };

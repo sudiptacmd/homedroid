@@ -2713,6 +2713,16 @@ const DASH_ROWS = [
   ['Saved; the model restarts', 'Salvo; o modelo reinicia', 'تم الحفظ؛ يعاد تشغيل النموذج', 'Сохранено; модель перезапускается'],
   ['Downloading', 'Baixando', 'جارٍ التنزيل', 'Скачивание'],
   ['Routine saved', 'Rotina salva', 'تم حفظ المهمة الروتينية', 'Рутина сохранена'],
+  ['Briefing options', 'Opções do resumo', 'خيارات الملخص', 'Параметры сводки'],
+  ['Articles per feed', 'Artigos por feed', 'المقالات لكل مصدر', 'Статей на ленту'],
+  ['Characters per article', 'Caracteres por artigo', 'الأحرف لكل مقال', 'Символов на статью'],
+  ['Processing timeout (seconds)', 'Tempo limite de processamento (segundos)', 'مهلة المعالجة (بالثواني)', 'Тайм-аут обработки (секунды)'],
+  ['Skip intermediate summaries', 'Pular resumos intermediários', 'تخطي الملخصات الوسيطة', 'Пропускать промежуточные сводки'],
+  ['Send the articles straight to the final step. Faster, but a long feed is cut to fit the model.', 'Envia os artigos direto para a etapa final. Mais rápido, mas um feed longo é cortado para caber no modelo.', 'أرسل المقالات مباشرة إلى الخطوة الأخيرة. أسرع، لكن يُقصّ المصدر الطويل ليناسب النموذج.', 'Отправлять статьи сразу на финальный шаг. Быстрее, но длинная лента обрезается под модель.'],
+  ['Prompt for the final step', 'Prompt da etapa final', 'موجّه الخطوة الأخيرة', 'Промпт финального шага'],
+  ['Prompt for the intermediate summaries', 'Prompt dos resumos intermediários', 'موجّه الملخصات الوسيطة', 'Промпт промежуточных сводок'],
+  ['Leave a prompt empty to use the built-in one. The date and time are added to the final prompt automatically.', 'Deixe um prompt vazio para usar o padrão. A data e a hora são adicionadas automaticamente ao prompt final.', 'اترك الموجّه فارغًا لاستخدام الموجّه المدمج. يُضاف التاريخ والوقت تلقائيًا إلى الموجّه الأخير.', 'Оставьте промпт пустым, чтобы использовать встроенный. Дата и время добавляются в финальный промпт автоматически.'],
+  ['How much the model reads follows its context size automatically.', 'O quanto o modelo lê segue automaticamente o tamanho do contexto dele.', 'يتبع مقدار ما يقرؤه النموذج حجم سياقه تلقائيًا.', 'Объём, который читает модель, автоматически зависит от размера её контекста.'],
   ['Asking Tailscale for a login link', 'Pedindo um link de login ao Tailscale', 'جارٍ طلب رابط تسجيل الدخول من Tailscale', 'Запрос ссылки для входа у Tailscale'],
   ['Logged out of Tailscale', 'Sessão do Tailscale encerrada', 'تم تسجيل الخروج من Tailscale', 'Выход из Tailscale выполнен'],
   ['Key removed', 'Chave removida', 'تمت إزالة المفتاح', 'Ключ удалён'],
@@ -6386,12 +6396,12 @@ $('#aiRuntimePick').onchange = async e => {
 $('#aiFallback').onchange = e => run(api('ai/settings', {method: 'POST', body: {fallback: e.target.value}}), 'Saved');
 
 // Routines: what runs when, the briefs they wrote, and where those go.
-const rt = {list: [], settings: null, briefs: [], open: new Set()};
+const rt = {list: [], settings: null, briefs: [], open: new Set(), defaults: null};
 const SOURCE = {rss: 'News feed', web: 'Web page', weather: 'Weather', phone: 'This phone', email: 'Unread email'};
 const when = sc => sc.type === 'interval' ? `Every ${sc.hours} hour${sc.hours > 1 ? 's' : ''}` : `${sc.type === 'weekdays' ? 'Weekdays' : 'Every day'} at ${sc.time}`;
 const fmtTime = t => new Date(t).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric'});
 function renderRoutines(s, data, briefs) {
-  rt.list = data.routines; rt.settings = data.settings; rt.briefs = briefs;
+  rt.list = data.routines; rt.settings = data.settings; rt.briefs = briefs; rt.defaults = data.defaults;
   const phones = phoneName();
   setHTML($('#rtList'), rt.list.map(r => {
     const delivered = [r.speak ? `speaks on ${esc(phones[r.speak] || 'a phone')}` : '', r.ntfy ? 'ntfy' : '', r.telegram ? 'Telegram' : '', 'Briefs'].filter(Boolean).join(' · ');
@@ -6480,6 +6490,26 @@ function sourceRow(x) {
   return `<div class="row" data-src="${x.type}" data-lat="${x.lat ?? ''}" data-lon="${x.lon ?? ''}"><span class="chip" style="width:96px;justify-content:center">${SOURCE[x.type]}</span>${field}
     <button type="button" class="btn ghost sm icon" data-act="rtDropSource" aria-label="Remove">${icon('x')}</button></div>`;
 }
+// ---- Briefing options ----------------------------------------------------------------------
+/** The "Briefing options" part of the routine form; an empty timeout means no overall limit. */
+function briefingOptionsHtml(r) {
+  const o = r.options || {}, d = rt.defaults || {};
+  return `<details class="field" id="rtBriefOpts" style="gap:8px"><summary style="cursor:pointer;font-weight:600">Briefing options</summary>
+    <div class="ai-row" style="margin-top:8px"><label class="field">Articles per feed<input name="maxArticles" type="number" min="1" max="50" value="${o.maxArticles ?? d.maxArticles ?? 12}"></label>
+      <label class="field">Characters per article<input name="maxChars" type="number" min="200" max="20000" value="${o.maxChars ?? d.maxChars ?? 400}"></label>
+      <label class="field">Processing timeout (seconds)<input name="timeoutSec" type="number" min="30" max="1800" placeholder="Automatic" value="${o.timeoutSec || ''}"></label></div>
+    <label class="check"><input type="checkbox" name="skipIntermediate" ${o.skipIntermediate ? 'checked' : ''}><span>Skip intermediate summaries<br><span class="hint">Send the articles straight to the final step. Faster, but a long feed is cut to fit the model.</span></span></label>
+    <label class="field">Prompt for the final step<textarea name="systemPrompt" rows="3" maxlength="4000" placeholder="${esc(d.systemPrompt || '')}">${esc(o.systemPrompt || '')}</textarea></label>
+    <label class="field">Prompt for the intermediate summaries<textarea name="intermediatePrompt" rows="2" maxlength="4000" placeholder="${esc(d.intermediatePrompt || '')}">${esc(o.intermediatePrompt || '')}</textarea></label>
+    <div class="hint">Leave a prompt empty to use the built-in one. The date and time are added to the final prompt automatically.</div>
+    <div class="hint">How much the model reads follows its context size automatically.</div></details>`;
+}
+function readBriefingOptions(f) {
+  return {maxArticles: +f.maxArticles.value, maxChars: +f.maxChars.value, skipIntermediate: f.skipIntermediate.checked,
+    systemPrompt: f.systemPrompt.value, intermediatePrompt: f.intermediatePrompt.value, timeoutSec: f.timeoutSec.value ? +f.timeoutSec.value : 0};
+}
+// ---- End briefing options ------------------------------------------------------------------
+
 function editRoutine(r) {
   const s = aiState.s, dlg = $('#modal'), form = $('#modalForm'), phones = phoneName();
   const models = s.models.map(m => `<option translate="no" value="${esc(m.id)}">${esc(m.local ? 'On this phone' : m.label)} · ${esc(m.name)}</option>`).join('');
@@ -6492,6 +6522,7 @@ function editRoutine(r) {
     <div class="field" style="gap:6px"><span>Read</span><div id="rtSources" class="ipcam-stack" style="gap:6px">${r.sources.map(sourceRow).join('')}</div>
       <div class="row" style="flex-wrap:wrap">${Object.entries(SOURCE).map(([k, v]) => `<button type="button" class="btn ghost sm" data-act="rtAddSource" data-type="${k}">${icon('plus')}${v}</button>`).join('')}</div></div>
     <label class="field">Then<textarea name="instruction" rows="3" maxlength="2000" placeholder="What should the brief say?">${esc(r.instruction)}</textarea></label>
+    ${briefingOptionsHtml(r)}
     <label class="check" data-cloudemail><input type="checkbox" name="cloudEmail" ${r.cloudEmail ? 'checked' : ''}><span>Allow cloud models to read my email in this routine<br><span class="hint">Otherwise it runs only with a model on this phone, or fails.</span></span></label>
     <div class="ai-row"><label class="field">Read it aloud on<select name="speak"><option value="">Don't read aloud</option>${Object.entries(phones).filter(([, n]) => n).map(([id, n]) => `<option value="${esc(id)}">${esc(n[0].toUpperCase() + n.slice(1))}</option>`).join('')}</select></label></div>
     <label class="check"><input type="checkbox" name="ntfy" ${r.ntfy ? 'checked' : ''}><span>Push with ntfy${rt.settings.ntfy.topic ? '' : ' <span class="hint">(set it up below first)</span>'}</span></label>
@@ -6519,7 +6550,7 @@ function editRoutine(r) {
     });
     const body = {id: r.id, name: f.name.value, enabled: r.enabled ?? true, model: f.model.value,
       schedule: {type: f.type.value, time: f.time.value, hours: +f.hours.value}, sources, instruction: f.instruction.value,
-      cloudEmail: f.cloudEmail.checked, speak: f.speak.value, ntfy: f.ntfy.checked, telegram: f.telegram.checked};
+      cloudEmail: f.cloudEmail.checked, speak: f.speak.value, ntfy: f.ntfy.checked, telegram: f.telegram.checked, options: readBriefingOptions(f)};
     // On an error, reopen the form with what was entered.
     if (!await run(api('ai/routines', {method: 'POST', body}), 'Routine saved')) editRoutine({...r, ...body});
   };
