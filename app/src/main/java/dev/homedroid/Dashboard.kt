@@ -299,6 +299,10 @@ class Dashboard(private val ctx: Context) {
             seg[0] == "ssh" -> ssh.handle(r, seg.drop(1))
             seg[0] == "tailscale" -> tailscaleRoute(r, seg.drop(1))
             r.method == "GET" && seg == listOf("update") -> Response.json(Updater.json(ctx, r.query["refresh"] == "1"))
+            r.method == "POST" && seg == listOf("update", "allow-installs") -> {
+                Updater.requestInstallAccess(ctx)
+                Response.ok()
+            }
             r.method == "POST" && seg == listOf("update", "install") ->
                 Updater.installLatest(ctx)?.let { Response.error(409, it) } ?: Response.ok()
             r.method == "POST" && seg == listOf("update", "settings") -> saveUpdateSettings(r)

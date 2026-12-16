@@ -940,7 +940,7 @@ function cameraState(p) {
 function updateJson(p) {
   const u = p.update;
   return {version: p.version, versionCode: 94, latest: u.latest, available: !!u.latest && u.latest.version !== p.version && newer(u.latest.version, p.version),
-    checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: true, silent: false,
+    checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: u.allowed !== false, silent: false,
     silentSupported: true, silentInstall: u.silentInstall, autoUpdate: u.autoUpdate, modulesAuto: u.modulesAuto,
     confirmReason: u.state === 'confirm' ? (u.silentInstall ? 'silent-declined' : 'manual') : null};
 }

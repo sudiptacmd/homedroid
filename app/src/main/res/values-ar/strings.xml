@@ -630,4 +630,8 @@
     <string name="disclosure_full_screen_body">يمكن لوضع Dock أن يفتح تلقائيًا عند بدء شحن الهاتف، حتى فوق شاشة القفل. يُستخدم ذلك فقط لعرض الساعة وشاشة Dock. لا يُجمع شيء ولا يُشارك. سيفتح Android إعداداته بعد ذلك. يمكنك إيقاف ذلك في أي وقت من هناك.</string>
     <string name="disclosure_nearby_wifi_title">أجهزة Wi-Fi القريبة</string>
     <string name="disclosure_nearby_wifi_body">يحتاج مكرر Wi-Fi إلى هذا الإذن لإنشاء نقطة اتصال على هذا الهاتف وإدارتها. لا يُستخدم لمعرفة موقعك ولا لتتبعك. لا يُرسل أي شيء إلى أي مكان. سيسألك Android بعد ذلك. يمكنك إيقاف المكرر في أي وقت أو سحب الإذن من إعدادات Android.</string>
+    <string name="disclosure_install_updates_title">تثبيت تحديثات Homedroid</string>
+    <string name="disclosure_install_updates_body">لتحديث Homedroid من لوحة التحكم، يحتاج Android إلى تفعيل «تثبيت التطبيقات غير المعروفة» لـ Homedroid. يستخدم Homedroid ذلك لتثبيت تحديثاته فقط، وهي تُفحص مقابل SHA256SUMS الخاص بالإصدار ويجب أن تكون موقّعة بالمفتاح نفسه الذي وُقّع به هذا التطبيق. لا يثبّت أي شيء آخر، وما زال Android يطلب منك تأكيد كل تحديث. سيفتح Android إعداداته بعد ذلك. يمكنك إيقاف ذلك في أي وقت من هناك.</string>
+    <string name="update_allow_notification_title">السماح بتحديثات Homedroid</string>
+    <string name="update_allow_notification_text">اضغط لمعرفة السبب وفتح إعداد Android</string>
 </resources>

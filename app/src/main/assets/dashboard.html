@@ -2696,6 +2696,11 @@ const DASH_ROWS = [
   ['Outdated modules update one by one, like <b>Update all</b>, once a day inside this window. Services pause briefly while they update.', 'Os módulos desatualizados são atualizados um a um, como em <b>Atualizar tudo</b>, uma vez por dia dentro desta janela. Os serviços pausam por pouco tempo enquanto atualizam.', 'تُحدَّث الوحدات القديمة واحدة تلو الأخرى، مثل <b>تحديث الكل</b>، مرة واحدة يوميًا ضمن هذه النافذة. تتوقف الخدمات مؤقتًا أثناء التحديث.', 'Устаревшие модули обновляются по одному, как при <b>Обновить все</b>, раз в день в этом окне. Службы ненадолго приостанавливаются на время обновления.'],
   ['Update window saved', 'Janela de atualização salva', 'تم حفظ نافذة التحديث', 'Окно обновления сохранено'],
   ['Choose at least one day', 'Escolha pelo menos um dia', 'اختر يومًا واحدًا على الأقل', 'Выберите хотя бы один день'],
+  ['Allow Homedroid to install its own updates', 'Permitir que o Homedroid instale as próprias atualizações', 'السماح لـ Homedroid بتثبيت تحديثاته', 'Разрешить Homedroid устанавливать собственные обновления'],
+  ['Android needs “Install unknown apps” turned on for Homedroid before it can update. Homedroid uses it only to install its own updates, which are checked against the release’s SHA256SUMS and must be signed with the same key as this app. It installs nothing else, and Android still asks you to confirm each update on the phone.', 'O Android precisa que “Instalar apps desconhecidos” esteja ativado para o Homedroid antes de atualizar. O Homedroid usa isso apenas para instalar as próprias atualizações, que são verificadas com o SHA256SUMS da versão e precisam ser assinadas com a mesma chave deste app. Ele não instala mais nada, e o Android ainda pede que você confirme cada atualização no celular.', 'يحتاج Android إلى تفعيل «تثبيت التطبيقات غير المعروفة» لـ Homedroid قبل أن يتمكن من التحديث. يستخدم Homedroid ذلك لتثبيت تحديثاته فقط، وهي تُفحص مقابل SHA256SUMS الخاص بالإصدار ويجب أن تكون موقّعة بالمفتاح نفسه الذي وُقّع به هذا التطبيق. لا يثبّت أي شيء آخر، وما زال Android يطلب منك تأكيد كل تحديث على الهاتف.', 'Чтобы обновиться, Homedroid нужно разрешение Android «Установка неизвестных приложений». Homedroid использует его только для установки собственных обновлений: они проверяются по SHA256SUMS выпуска и должны быть подписаны тем же ключом, что и это приложение. Больше ничего он не устанавливает, а Android по-прежнему просит подтвердить каждое обновление на телефоне.'],
+  ['On the phone: Settings, Apps, Homedroid, Install unknown apps, then turn on Allow from this source.', 'No celular: Configurações, Apps, Homedroid, Instalar apps desconhecidos e ative Permitir desta fonte.', 'على الهاتف: الإعدادات، التطبيقات، Homedroid، تثبيت التطبيقات غير المعروفة، ثم فعّل «السماح من هذا المصدر».', 'На телефоне: Настройки, Приложения, Homedroid, Установка неизвестных приложений, затем включите «Разрешить установку из этого источника».'],
+  ['Show on the phone', 'Mostrar no celular', 'العرض على الهاتف', 'Показать на телефоне'],
+  ['Look at the phone: it explains this and opens the Android setting', 'Olhe o celular: ele explica isso e abre a configuração do Android', 'انظر إلى الهاتف: سيشرح ذلك ويفتح إعداد Android', 'Посмотрите на телефон: там это объяснено и открывается настройка Android'],
   ['Android asks you to confirm each update on the phone. The server restarts on the new version by itself; settings, apps and data are kept.', 'O Android pede que você confirme cada atualização no celular. O servidor reinicia sozinho na nova versão; configurações, apps e dados são mantidos.', 'يطلب Android منك تأكيد كل تحديث على الهاتف. يعيد الخادم التشغيل بالإصدار الجديد تلقائيًا؛ وتُحفظ الإعدادات والتطبيقات والبيانات.', 'Android просит подтверждать каждое обновление на телефоне. Сервер сам перезапускается на новой версии; настройки, приложения и данные сохраняются.'],
   ['Dashboard: %1 · SSH: %2 · Web hosting: %3', 'Painel: %1 · SSH: %2 · Hospedagem web: %3', 'لوحة التحكم: %1 · SSH: %2 · استضافة الويب: %3', 'Панель: %1 · SSH: %2 · Веб-хостинг: %3'],
   ['from %1', 'de %1', 'من %1', 'с %1'],
@@ -6707,6 +6712,10 @@ const ACT = {
     renderUpdate();
   },
   updUpload: () => $('#apkPick').click(),
+  async updAllow() {
+    try { await api('update/allow-installs', {method: 'POST'}); toast('Look at the phone: it explains this and opens the Android setting'); } catch (e) { toast(e.message, true); }
+    renderUpdate();
+  },
   tsSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Asking Tailscale for a login link'),
   async tsLogout() {
@@ -11612,11 +11621,15 @@ async function renderUpdate(refresh = false) {
     lines.push(`<div class="notice">${icon('alert')}<span>The update didn't install: ${esc(u.error)}</span></div>`);
   }
   if (u.available && l.notes) lines.push(`<details><summary style="cursor:pointer">What's new in ${esc(l.version)}</summary><pre class="releasenotes" style="margin-top:8px">${esc(l.notes)}</pre></details>`);
+  if (!u.allowed) lines.push(`<div class="notice info" id="installAccessNotice">${icon('alert')}<div class="grow">
+    <div class="ipcam-title">Allow Homedroid to install its own updates</div>
+    <div>Android needs “Install unknown apps” turned on for Homedroid before it can update. Homedroid uses it only to install its own updates, which are checked against the release’s SHA256SUMS and must be signed with the same key as this app. It installs nothing else, and Android still asks you to confirm each update on the phone.</div>
+    <div class="hint">On the phone: Settings, Apps, Homedroid, Install unknown apps, then turn on Allow from this source.</div></div>
+    <button class="btn sm" data-act="updAllow">Show on the phone</button></div>`);
   lines.push(`<div class="row ipcam-actions">
     ${u.available && l.apk ? `<button class="btn primary" data-act="updInstall" ${busy ? 'disabled' : ''}>${icon('download')}Download and install ${esc(l.version)}${l.size ? ` (${bytes(l.size)})` : ''}</button>` : ''}
     <button class="btn" data-act="updUpload" ${busy ? 'disabled' : ''}>${icon('upload')}Install an APK file…</button></div>`);
   lines.push(`<div class="hint">${u.silent ? 'Updates install without a prompt on this phone.' : 'Android asks you to confirm each update on the phone.'}
-    ${u.allowed ? '' : ' The first time, Android also asks you to allow Homedroid to install apps: turn on <b>Allow from this source</b>, then go back.'}
     The server restarts on the new version by itself; settings, apps and data are kept.</div>`);
   lines.push(autoUpdateMarkup(u));
   setHTML(box, lines.join(''));

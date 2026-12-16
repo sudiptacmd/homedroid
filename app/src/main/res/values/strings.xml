@@ -617,4 +617,8 @@
     <string name="disclosure_full_screen_body">Dock mode can open on its own when the phone starts charging, even over the lock screen. This is used only to show the clock and your Dock screen. Nothing is collected or shared. Android will open its settings next. You can turn it off at any time there.</string>
     <string name="disclosure_nearby_wifi_title">Nearby Wi-Fi devices</string>
     <string name="disclosure_nearby_wifi_body">The Wi-Fi repeater needs this permission to create and manage a hotspot on this phone. It is not used to find your location or track you. Nothing is sent anywhere. Android will ask next. You can turn the repeater off at any time, or revoke the permission in Android settings.</string>
+    <string name="disclosure_install_updates_title">Install Homedroid updates</string>
+    <string name="disclosure_install_updates_body">To update Homedroid from its dashboard, Android needs “Install unknown apps” turned on for Homedroid. Homedroid uses it only to install its own updates, which are checked against the release\'s SHA256SUMS and must be signed with the same key as this app. It installs nothing else, and Android still asks you to confirm each update. Android will open its settings next. You can turn it off at any time there.</string>
+    <string name="update_allow_notification_title">Allow Homedroid updates</string>
+    <string name="update_allow_notification_text">Tap to read why and open the Android setting</string>
 </resources>

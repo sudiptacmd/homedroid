@@ -608,4 +608,8 @@
     <string name="disclosure_full_screen_body">O modo Dock pode abrir sozinho quando o celular começa a carregar, inclusive sobre a tela de bloqueio. Isso serve apenas para mostrar o relógio e a sua tela Dock. Nada é coletado nem compartilhado. O Android abrirá as configurações em seguida. Você pode desativar isso a qualquer momento por lá.</string>
     <string name="disclosure_nearby_wifi_title">Dispositivos Wi-Fi por perto</string>
     <string name="disclosure_nearby_wifi_body">O repetidor Wi-Fi precisa desta permissão para criar e gerenciar um ponto de acesso neste celular. Ela não é usada para descobrir sua localização nem para rastreá-lo. Nada é enviado a lugar nenhum. O Android perguntará em seguida. Você pode desligar o repetidor a qualquer momento ou revogar a permissão nas configurações do Android.</string>
+    <string name="disclosure_install_updates_title">Instalar atualizações do Homedroid</string>
+    <string name="disclosure_install_updates_body">Para atualizar o Homedroid pelo painel, o Android precisa que “Instalar apps desconhecidos” esteja ativado para o Homedroid. O Homedroid usa isso apenas para instalar as próprias atualizações, que são verificadas com o SHA256SUMS da versão e precisam ser assinadas com a mesma chave deste app. Ele não instala mais nada, e o Android ainda pede que você confirme cada atualização. O Android abrirá as configurações em seguida. Você pode desativar isso a qualquer momento por lá.</string>
+    <string name="update_allow_notification_title">Permitir atualizações do Homedroid</string>
+    <string name="update_allow_notification_text">Toque para ver o motivo e abrir a configuração do Android</string>
 </resources>

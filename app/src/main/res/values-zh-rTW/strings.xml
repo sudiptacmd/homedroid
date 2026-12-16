@@ -614,4 +614,8 @@
     <string name="disclosure_full_screen_body">手機開始充電時，Dock 模式可自動開啟，甚至顯示在鎖定畫面上方。這只用來顯示時鐘與你的 Dock 畫面，不會收集或分享任何資料。接下來 Android 會開啟它的設定。你可以隨時在該處關閉。</string>
     <string name="disclosure_nearby_wifi_title">附近的 Wi-Fi 裝置</string>
     <string name="disclosure_nearby_wifi_body">Wi-Fi 中繼器需要此權限，才能在這支手機上建立並管理無線基地台。它不會用來取得你的位置或追蹤你，也不會傳送任何資料到任何地方。接下來 Android 會詢問你。你可以隨時關閉中繼器，或在 Android 設定中撤銷權限。</string>
+    <string name="disclosure_install_updates_title">安裝 Homedroid 更新</string>
+    <string name="disclosure_install_updates_body">若要從控制台更新 Homedroid，Android 需要為 Homedroid 開啟「安裝不明應用程式」。Homedroid 只會用它來安裝自己的更新，更新檔會對照該版本的 SHA256SUMS 檢查，並且必須與本應用程式使用相同的金鑰簽署。它不會安裝其他任何東西，Android 仍會要求你確認每次更新。接下來 Android 會開啟其設定頁面。你可以隨時在那裡關閉。</string>
+    <string name="update_allow_notification_title">允許 Homedroid 更新</string>
+    <string name="update_allow_notification_text">點一下查看原因並開啟 Android 設定</string>
 </resources>

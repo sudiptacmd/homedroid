@@ -40,4 +40,17 @@ class DisclosureCoreTest {
         assertEquals("disclosure_camera_mic_title", DisclosureCore.titleKey(DisclosureCore.Kind.CAMERA_MIC))
         assertEquals("disclosure_full_screen_body", DisclosureCore.bodyKey(DisclosureCore.Kind.FULL_SCREEN))
     }
+
+    @Test fun installingUpdatesHasItsOwnDisclosure() {
+        assertEquals(DisclosureCore.Kind.INSTALL_UPDATES, DisclosureCore.forInstallPackages())
+        assertEquals("disclosure_install_updates_title", DisclosureCore.titleKey(DisclosureCore.Kind.INSTALL_UPDATES))
+        assertEquals("disclosure_install_updates_body", DisclosureCore.bodyKey(DisclosureCore.Kind.INSTALL_UPDATES))
+        // Runtime-permission lookups never map to it: it is special access, not a runtime permission.
+        assertNull(DisclosureCore.forPermissions(listOf("android.permission.REQUEST_INSTALL_PACKAGES")))
+    }
+
+    @Test fun everyKindHasUniqueResourceKeys() {
+        val keys = DisclosureCore.Kind.values().map { it.key }
+        assertEquals(keys.size, keys.toSet().size)
+    }
 }
