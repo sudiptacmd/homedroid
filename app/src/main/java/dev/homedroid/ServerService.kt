@@ -943,7 +943,7 @@ class ServerService : Service() {
                     for (p in app.data) alpine.removeGuest(p)
                     val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
                     apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
-                    AppArchive.read(roots, res.body) { done ->
+                    AppArchive.read(roots, res.body, foldersOnly = true) { done ->
                         Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY)
                         if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
                     }

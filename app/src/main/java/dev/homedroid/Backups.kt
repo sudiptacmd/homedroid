@@ -239,7 +239,7 @@ class Backups(context: Context) {
                     val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
                     apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
                     val total = file.length()
-                    AppArchive.read(roots, FileInputStream(file)) { done -> Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY) }
+                    AppArchive.read(roots, FileInputStream(file), foldersOnly = true) { done -> Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY) }
                 } catch (e: Exception) {
                     throw IOException((e.message ?: e.toString()) + if (pre != null) "; the state from before is kept in ${pre.name}" else "")
                 }

@@ -80,7 +80,12 @@ class PortForwarder(
 
     private fun acceptLoop(server: ServerSocket) {
         while (!server.isClosed) {
-            val client = try { server.accept() } catch (_: IOException) { return }
+            val client = try { server.accept() } catch (_: IOException) {
+                // Out of file descriptors under a flood is transient; only a closed listener ends the loop.
+                if (server.isClosed || closed) return
+                try { Thread.sleep(200) } catch (_: InterruptedException) { return }
+                continue
+            }
             if (!clientAllowed(client.inetAddress) || connections.get() >= MAX_PER_RULE || total.get() >= MAX_TOTAL) {
                 runCatching { client.close() }
                 continue
