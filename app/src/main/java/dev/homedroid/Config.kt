@@ -54,10 +54,28 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("wol", false)
         set(v) = prefs.edit().putBoolean("wol", v).apply()
 
+    /** IR blaster (see [IrBlaster]): sends infrared codes through the phone's emitter. */
+    var irEnabled: Boolean
+        get() = prefs.getBoolean("ir", false)
+        set(v) = prefs.edit().putBoolean("ir", v).apply()
+
     /** Battery guard (see [BatteryGuard]): switches a smart plug to keep the battery between two levels. */
     var batteryGuardEnabled: Boolean
         get() = prefs.getBoolean("battery_guard", false)
         set(v) = prefs.edit().putBoolean("battery_guard", v).apply()
+
+    /** The master switch for root features ([Root]). Off by default: `su` is never called until it's on. */
+    var rootEnabled: Boolean
+        get() = prefs.getBoolean("root_enabled", false)
+        set(v) = prefs.edit().putBoolean("root_enabled", v).apply()
+
+    /** Whether the root feature [id] is switched on. */
+    fun rootFeatureEnabled(id: String) = prefs.getBoolean("root_feature_$id", false)
+    fun setRootFeatureEnabled(id: String, on: Boolean) = prefs.edit().putBoolean("root_feature_$id", on).apply()
+
+    /** The saved settings of root feature [id] as JSON text; "{}" when none were saved. Never holds secrets. */
+    fun rootFeatureSettings(id: String): String = prefs.getString("root_settings_$id", null) ?: "{}"
+    fun setRootFeatureSettings(id: String, json: String) = prefs.edit().putString("root_settings_$id", json).apply()
 
     var batteryGuardLow: Int
         get() = prefs.getInt("battery_guard_low", BatteryGuardCore.DEFAULT_LOW)
@@ -79,6 +97,11 @@ class Config(ctx: Context) {
     var batteryGuardOffUrl: String
         get() = secrets.get("battery_guard_off").orEmpty()
         set(v) = secrets.put("battery_guard_off", v)
+
+    /** "plug" (the smart plug, default) or "root" (stop charging through the kernel, see [BatteryGuardCore.CHARGE_CONTROLS]). */
+    var batteryGuardControl: String
+        get() = prefs.getString("battery_guard_control", BatteryGuardCore.CONTROL_PLUG)!!
+        set(v) = prefs.edit().putString("battery_guard_control", v).apply()
 
     /** The Cloudflare solver (see [Solver]): a FlareSolverr-compatible service for Prowlarr, on this phone only. */
     var solverEnabled: Boolean
@@ -116,6 +139,36 @@ class Config(ctx: Context) {
         // commit(), not apply(): the process is killed as soon as the update installs.
         set(v) { prefs.edit().putBoolean("resume_after_update", v).commit() }
 
+    /** "Install app updates without asking" (Android 12+): the in-app update asks Android for no confirmation prompt. Off by default. */
+    var appSilentInstall: Boolean
+        get() = prefs.getBoolean("app_silent_install", false)
+        set(v) = prefs.edit().putBoolean("app_silent_install", v).apply()
+
+    /** "Check for app updates daily and install them": only acts together with [appSilentInstall]. Off by default. */
+    var appAutoUpdate: Boolean
+        get() = prefs.getBoolean("app_auto_update", false)
+        set(v) = prefs.edit().putBoolean("app_auto_update", v).apply()
+
+    /** When the daily automatic app update check last ran (epoch millis), 0 for never. */
+    var appAutoCheckedAt: Long
+        get() = prefs.getLong("app_auto_checked_at", 0L)
+        set(v) = prefs.edit().putLong("app_auto_checked_at", v).apply()
+
+    /** "Update modules automatically" (off by default), its daily window and the date its window last ran (see [AutoUpdateCore]). */
+    var modulesAutoUpdate: AutoUpdateCore.Schedule
+        get() = AutoUpdateCore.Schedule(
+            prefs.getBoolean("modules_auto", false),
+            AutoUpdateCore.parseTime(prefs.getString("modules_auto_start", AutoUpdateCore.DEFAULT_START)) ?: AutoUpdateCore.parseTime(AutoUpdateCore.DEFAULT_START)!!,
+            prefs.getInt("modules_auto_hours", AutoUpdateCore.DEFAULT_HOURS).takeIf(AutoUpdateCore::validHours) ?: AutoUpdateCore.DEFAULT_HOURS,
+            AutoUpdateCore.parseDays(prefs.getString("modules_auto_days", "")),
+        )
+        set(v) = prefs.edit().putBoolean("modules_auto", v.enabled).putString("modules_auto_start", AutoUpdateCore.formatTime(v.startMinute))
+            .putInt("modules_auto_hours", v.hours).putString("modules_auto_days", AutoUpdateCore.formatDays(v.days)).apply()
+
+    var modulesAutoLastDay: String
+        get() = prefs.getString("modules_auto_last_day", "").orEmpty()
+        set(v) = prefs.edit().putString("modules_auto_last_day", v).apply()
+
     /**
      * Keep Homedroid's own logs (service output, install jobs, the web access log, SSH session
      * and shell history, the MCP audit log) in memory only, to spare the phone's flash storage.
@@ -149,6 +202,16 @@ class Config(ctx: Context) {
     var tailscaleAuthKey: String
         get() = secrets.get("tailscale_authkey").orEmpty()
         set(v) = secrets.put("tailscale_authkey", v)
+
+    /** Optional Headscale-style login server (https URL); empty is Tailscale's own. See TailscaleLoginCore. */
+    var tailscaleLoginServer: String
+        get() = prefs.getString("tailscale_login_server", "")!!
+        set(v) = prefs.edit().putString("tailscale_login_server", v).apply()
+
+    /** The login server the node was last brought up with, to know when a change needs a fresh login. */
+    var tailscaleLoginServerApplied: String
+        get() = prefs.getString("tailscale_login_server_applied", "")!!
+        set(v) = prefs.edit().putString("tailscale_login_server_applied", v).apply()
 
     var tailscaleHostname: String
         get() = prefs.getString("tailscale_hostname", null) ?: "homedroid"
@@ -218,6 +281,14 @@ class Config(ctx: Context) {
 
     fun setDisabled(id: String, off: Boolean) = prefs.edit().putBoolean("disabled.$id", off).apply()
 
+    /** Modules [id] waits for before it starts (the user's choice, on top of the catalog's); see [StartOrderCore]. */
+    fun startAfter(id: String): List<String> = StartOrderCore.parse(prefs.getString("startafter.$id", null))
+
+    fun setStartAfter(id: String, ids: List<String>) =
+        prefs.edit().apply {
+            if (ids.isEmpty()) remove("startafter.$id") else putString("startafter.$id", StartOrderCore.encode(ids))
+        }.apply()
+
     /** Password for the web dashboard, generated on first use. */
     var dashboardPassword: String
         // An unreadable one is not replaced: no password matches "" until the keystore recovers
@@ -225,6 +296,14 @@ class Config(ctx: Context) {
         get() = secrets.get("dashboard_password")
             ?: if (secrets.unreadable("dashboard_password")) "" else randomPassword().also { secrets.put("dashboard_password", it) }
         set(value) = secrets.put("dashboard_password", value)
+
+    /**
+     * Salted hash of the optional read-only viewer password (see [ViewerAccessCore]); empty when
+     * there is none. Only the hash is stored, so the phone cannot show the viewer password again.
+     */
+    var viewerPasswordHash: String
+        get() = secrets.get("viewer_password_hash").orEmpty()
+        set(value) = secrets.put("viewer_password_hash", value)
 
     private fun randomPassword(): String {
         val alphabet = "abcdefghijkmnpqrstuvwxyz23456789"

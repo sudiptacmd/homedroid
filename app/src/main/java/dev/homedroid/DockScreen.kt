@@ -70,8 +70,10 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
     val root: DockRoot = DockRoot(ctx)
     val clock = ClockView(ctx, colors)
     private val layout = DockLayout(ctx)
-    private val tileViews = HashMap<DockCore.Tile, TileView>()
+    /** Built-in tiles by [DockCore.Tile], storage tiles by "storage:<id>". */
+    private val tileViews = HashMap<Any, TileView>()
     private var tiles = prefs.tiles
+    @Volatile private var storage = DockCore.storageRoom(tiles.size, prefs.storageTiles)
     private val controls = LinearLayout(ctx)
     private val hint = TextView(ctx)
     /** Black cover for "screen off" hours; a tap wakes the dock for a minute. */
@@ -113,7 +115,7 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         tick.run()
         sampler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "dock-sampler").apply { isDaemon = true } }.also {
             it.scheduleWithFixedDelay({
-                val s = runCatching { DockData.sample(ctx, prefs.use24h) }.getOrNull() ?: return@scheduleWithFixedDelay
+                val s = runCatching { DockData.sample(ctx, prefs.use24h, storage) }.getOrNull() ?: return@scheduleWithFixedDelay
                 snapshot = s
                 ui.post { if (running) showData(s) }
             }, 0, SAMPLE_SECONDS, TimeUnit.SECONDS)
@@ -209,7 +211,8 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
     private fun arrangeTiles() {
         layout.mirrored = DockCore.mirrored(slot)
         layout.removeViews(1, layout.childCount - 1)
-        for (t in DockCore.rotate(tiles, slot)) layout.addView(tileViews.getOrPut(t) { TileView(ctx, colors) })
+        val shown: List<Any> = tiles + storage.map { "storage:${it.id}" }
+        for (t in DockCore.rotate(shown, slot)) layout.addView(tileViews.getOrPut(t) { TileView(ctx, colors) })
         layout.requestLayout()
     }
 
@@ -239,9 +242,11 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         clock.setFace(prefs.face)
         clock.oled = prefs.oledCare
         tiles = prefs.tiles
+        storage = DockCore.storageRoom(tiles.size, prefs.storageTiles)
         if (!(prefs.oledCare && prefs.layoutSwap)) slot = 0L
         arrangeTiles()
         showData(snapshot)
+        measureNewStorage()
         display = null // re-evaluate night, dimming and screen-off with the new settings
         updateDisplay()
         if (running) {
@@ -250,6 +255,19 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         }
         scheduleChromeFade()
         clock.relayout()
+    }
+
+    /** A storage tile just added has no figures yet: measure it now instead of waiting for the next sample. */
+    private fun measureNewStorage() {
+        val missing = storage.filter { it.id !in snapshot.storageTiles }
+        if (missing.isEmpty()) return
+        Thread({
+            val found = missing.mapNotNull { t -> DockData.space(t.path)?.let { t.id to it } }.toMap()
+            if (found.isNotEmpty()) {
+                snapshot = snapshot.copy(storageTiles = snapshot.storageTiles + found)
+                ui.post { showData(snapshot) }
+            }
+        }, "dock-storage").apply { isDaemon = true; start() }
     }
 
     private fun palette(night: Boolean): DockColors {
@@ -288,6 +306,10 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         ).joinToString(" · ")
         clock.invalidate()
         for (t in tiles) tileViews[t]?.set(DockCore.tile(t, s))
+        for (t in storage) {
+            tileViews["storage:${t.id}"]?.set(DockCore.storageTile(t, s.storageTiles[t.id],
+                { total -> ctx.getString(R.string.dock_storage_free_of, total) }, ctx.getString(R.string.dock_storage_unavailable)))
+        }
     }
 
     // ---- Controls --------------------------------------------------------------------------
@@ -593,7 +615,13 @@ object DockData {
 
     fun host(ctx: Context): String = (Cluster.instance?.name ?: Build.MODEL).lowercase(Locale.ROOT).replace(Regex("[^a-z0-9-]+"), "-").trim('-').ifEmpty { "homedroid" }
 
-    fun sample(ctx: Context, use24h: Boolean): DockCore.Snapshot {
+    /** Free and total space of [path] in MB, or null when it can't be read (an unplugged drive). */
+    fun space(path: String): DockCore.Space? = try {
+        val st = android.os.StatFs(path)
+        DockCore.Space(st.availableBytes shr 20, st.totalBytes shr 20).takeIf { it.totalMb > 0 }
+    } catch (_: Exception) { null }
+
+    fun sample(ctx: Context, use24h: Boolean, storage: List<DockCore.StorageTile> = emptyList()): DockCore.Snapshot {
         val dev = Device(ctx)
         val m = Metrics.sample(ctx)
         val cfg = Config(ctx)
@@ -629,6 +657,7 @@ object DockData {
             cpuTempC = m.optDouble("cpuTemp").takeIf { !it.isNaN() },
             ramFreeMb = dev.ramFreeMb, ramTotalMb = dev.ramTotalMb,
             storageFreeMb = dev.storageFreeMb, storageTotalMb = dev.storageTotalMb,
+            storageTiles = storage.mapNotNull { t -> space(t.path)?.let { t.id to it } }.toMap(),
             rxBps = m.optLong("rxBps", -1), txBps = m.optLong("txBps", -1),
             uptimeS = dev.uptimeS,
             ip = dev.ips.firstOrNull(),

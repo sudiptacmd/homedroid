@@ -292,4 +292,38 @@ class RepeaterCoreTest {
             }
         } finally { proxy.stop() }
     }
+
+    @Test fun ourGroupIsRecognisedByPrefixOrConfiguredName() {
+        assertTrue(RepeaterCore.isOurGroup("DIRECT-hd-Home Control"))
+        assertTrue(RepeaterCore.isOurGroup(RepeaterCore.networkName("Home Control")))
+        assertTrue(RepeaterCore.isOurGroup("DIRECT-ab-Mine", "DIRECT-ab-Mine"))
+        assertFalse(RepeaterCore.isOurGroup("DIRECT-ab-Mine"))
+        assertFalse(RepeaterCore.isOurGroup("DIRECT-xy-Printer", "DIRECT-hd-Other-not-this"))
+        assertFalse(RepeaterCore.isOurGroup(null)); assertFalse(RepeaterCore.isOurGroup("  ")); assertFalse(RepeaterCore.isOurGroup("", ""))
+    }
+
+    @Test fun cleanupRemovesOurGroupAndRetriesOnce() {
+        assertEquals(RepeaterCore.Cleanup.NOTHING, RepeaterCore.cleanupStep(false, false, 0))
+        assertEquals(RepeaterCore.Cleanup.LEAVE, RepeaterCore.cleanupStep(true, false, 0))
+        assertEquals(RepeaterCore.Cleanup.REMOVE, RepeaterCore.cleanupStep(true, true, 0))
+        assertEquals(RepeaterCore.Cleanup.REMOVE, RepeaterCore.cleanupStep(true, true, 1))
+        assertEquals(RepeaterCore.Cleanup.GIVE_UP, RepeaterCore.cleanupStep(true, true, RepeaterCore.CLEANUP_ATTEMPTS))
+        // Once it is gone the loop ends, however many attempts it took.
+        assertEquals(RepeaterCore.Cleanup.NOTHING, RepeaterCore.cleanupStep(false, true, 1))
+    }
+
+    @Test fun backoffDoublesAndCaps() {
+        var d = RepeaterCore.RETRY_FIRST_SEC
+        val seen = mutableListOf<Long>()
+        repeat(7) { d = RepeaterCore.nextBackoff(d); seen += d }
+        assertEquals(listOf(6L, 12L, 24L, 48L, 60L, 60L, 60L), seen)
+        assertEquals(3L, RepeaterCore.nextBackoff(0))
+    }
+
+    @Test fun retryOnlyForTheCurrentRunWhileOn() {
+        assertTrue(RepeaterCore.shouldRetry(true, true, 4, 4))
+        assertFalse(RepeaterCore.shouldRetry(true, true, 3, 4))   // the user restarted or switched off since
+        assertFalse(RepeaterCore.shouldRetry(false, true, 4, 4))  // switched off
+        assertFalse(RepeaterCore.shouldRetry(true, false, 4, 4))  // setting turned off
+    }
 }

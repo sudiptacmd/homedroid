@@ -141,7 +141,15 @@ object AppUpdates {
             } else {
                 val lines = mutableListOf<String>()
                 try {
-                    val rc = alpine.run("apk update && apk version -l '<'", lines::add)
+                    // A rootfs still on an older Alpine branch is compared with the new branch's
+                    // indexes (nothing is changed on disk); if that fails, check its own branch.
+                    var rc = if (alpine.migrationPending()) {
+                        alpine.run(AlpineBranchCore.migrationCheckScript(alpine.migratedRepositories()), lines::add)
+                    } else -1
+                    if (rc != 0) {
+                        lines.clear()
+                        rc = alpine.run("apk update && apk version -l '<'", lines::add)
+                    }
                     if (rc == 0) {
                         val upgradable = AppUpdatesCore.parseApkUpgradable(lines.joinToString("\n"), apkInstalled)
                         for (app in apkApps) {

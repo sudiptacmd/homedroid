@@ -41,17 +41,31 @@ class Request(
 
     private var consumed = false
 
-    val body: ByteArray by lazy {
-        if (length !in 0..MAX_BODY.toLong()) throw IOException("body too large")
+    private var bodyBytes: ByteArray? = null
+
+    val body: ByteArray get() = bodyUpTo(MAX_BODY)
+
+    /**
+     * The whole body, at most [max] bytes (and never more than 1 MiB), within a total deadline of
+     * [BODY_BASE_SECONDS] plus time for the size at a slow-but-honest 32 KiB/s. A client that
+     * claims a big body and trickles it in is dropped instead of holding a worker for hours;
+     * routes that run before authentication pass a small [max] (see [PRE_AUTH_BODY]).
+     */
+    fun bodyUpTo(max: Int): ByteArray {
+        bodyBytes?.let { return it }
+        if (length !in 0..minOf(max, MAX_BODY).toLong()) throw PayloadTooLarge()
         consume()
-        ByteArray(length.toInt()).also { b ->
-            var read = 0
-            while (read < b.size) {
-                val n = input.read(b, read, b.size - read)
-                if (n < 0) throw IOException("truncated body")
-                read += n
-            }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(BODY_BASE_SECONDS + length / (32 * 1024))
+        val b = ByteArray(length.toInt())
+        var read = 0
+        while (read < b.size) {
+            if (System.nanoTime() > deadline) throw IOException("body timed out")
+            val n = input.read(b, read, b.size - read)
+            if (n < 0) throw IOException("truncated body")
+            read += n
         }
+        bodyBytes = b
+        return b
     }
 
     /** Copies the body to [out] as it arrives; returns false if the client hung up early. */
@@ -74,7 +88,7 @@ class Request(
         consumed = true
     }
 
-    fun json() = JSONObject(if (body.isEmpty()) "{}" else String(body))
+    fun json(max: Int = MAX_BODY) = bodyUpTo(max).let { JSONObject(if (it.isEmpty()) "{}" else String(it)) }
 
     fun cookie(name: String): String? = headers["cookie"]?.split(';')
         ?.map { it.trim().split('=', limit = 2) }
@@ -178,6 +192,8 @@ class Http(
                 handler(request)
             } catch (_: org.json.JSONException) {
                 Response.error(400, "invalid JSON")
+            } catch (_: PayloadTooLarge) {
+                Response.error(413, "request body too large")
             } catch (_: IllegalArgumentException) {
                 Response.error(400, "invalid request")
             } catch (_: Exception) {
@@ -335,5 +351,12 @@ class Http(
 
 /** Largest body read into memory; bigger ones must be streamed with [Request.bodyTo]. */
 private const val MAX_BODY = 1 shl 20
+
+/** Body limit for routes that answer before the caller has authenticated (login, pairing, hooks lobby). */
+const val PRE_AUTH_BODY = 16 * 1024
+private const val BODY_BASE_SECONDS = 10L
+
+/** The declared body is bigger than the route accepts; answered with 413 before reading anything. */
+class PayloadTooLarge : IOException("body too large")
 
 fun jsonArray(items: Iterable<Any>) = JSONArray().apply { items.forEach { put(it) } }

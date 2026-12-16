@@ -1,0 +1,3 @@
+[net.dns1]: [198.51.100.8]
+[net.dns2]: [198.51.100.4]
+[ril.bip_dns_in_progress]: [1,1]

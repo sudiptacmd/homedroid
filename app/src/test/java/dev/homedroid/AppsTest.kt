@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(21, catalog.size)
+        assertEquals(25, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -28,6 +28,13 @@ class AppsTest {
         assertEquals("apk", mosquitto.update.kind)
         assertEquals(listOf("mosquitto", "mosquitto-clients"), mosquitto.update.packages)
         assertEquals("homedroid", mosquitto.connection?.username)
+
+        assertEquals(listOf("mosquitto"), byId.getValue("homeassistant").after)
+        assertEquals(emptyList<String>(), byId.getValue("mosquitto").after)
+        val ids = catalog.map { it.id }.toSet()
+        val edges = catalog.associate { it.id to it.after }
+        assertTrue(edges.values.flatten().all { it in ids })
+        assertNull(StartOrderCore.findCycle(edges))
 
         val minecraft = byId.getValue("minecraft")
         assertEquals(25565, minecraft.port)
@@ -145,6 +152,23 @@ class AppsTest {
         assertEquals("{{secret}}", n8nSvc.env["N8N_ENCRYPTION_KEY"])
         assertEquals(listOf("@data/n8n" to "/home/node/.n8n"), n8nSvc.binds)
 
+        val nodeRed = byId.getValue("node-red")
+        assertEquals(1880, nodeRed.port)
+        assertTrue(nodeRed.openable)
+        assertEquals(listOf("arm64", "amd64"), nodeRed.arches)
+        assertEquals("nodered/node-red:5.0.10-minimal", nodeRed.images["server"])
+        assertEquals("oci", nodeRed.update.kind)
+        assertEquals("admin", nodeRed.connection?.username)
+        assertEquals("@data/node-red/.homedroid-password", nodeRed.connection?.passwordPath)
+        val nodeRedSvc = nodeRed.services.single { it.name == "server" }
+        assertEquals("{{secret}}", nodeRedSvc.env["NODE_RED_CREDENTIAL_SECRET"])
+        assertEquals(listOf("@data/node-red" to "/data"), nodeRedSvc.binds)
+        val nodeRedRun = nodeRedSvc.run!!.last()
+        // The admin login exists before Node-RED opens its port, and telemetry stays off.
+        assertTrue(nodeRedRun.indexOf("adminAuth") in 0 until nodeRedRun.indexOf("exec /usr/local/bin/node"))
+        assertTrue("telemetry: { enabled: false, updateNotification: false }" in nodeRedRun)
+        assertTrue("[ ! -f /data/settings.js ]" in nodeRedRun)
+
         val romm = byId.getValue("romm")
         assertEquals(8095, romm.port)
         assertTrue(romm.openable)
@@ -202,6 +226,73 @@ class AppsTest {
         assertEquals(sync.port.toString(), syncSvc.env["PORT"])
         assertEquals(listOf("@data/db" to "/app/data"), syncSvc.binds)
         assertTrue("the database must live in the bound data folder", syncSvc.env.getValue("DATABASE_URL").startsWith("/app/data/"))
+
+        val ytptube = byId.getValue("ytptube")
+        assertTrue("YTPTube's own default port 8081 is qBittorrent's", ytptube.port != 8081)
+        assertTrue(ytptube.setupNotice)
+        assertEquals(listOf("arm64", "amd64"), ytptube.arches)
+        assertTrue(ytptube.images.getValue("server").startsWith("ghcr.io/arabcoders/ytptube@sha256:"))
+        assertEquals("oci", ytptube.update.kind)
+        assertEquals("/downloads", ytptube.storagePath)
+        val ytSvc = ytptube.services.single()
+        assertEquals(ytptube.port.toString(), ytSvc.env["YTP_PORT"])
+        assertEquals(listOf("@data/config" to "/config", "@storage" to "/downloads"), ytSvc.binds)
+
+        val opencode = byId.getValue("opencode")
+        assertFalse("the web interface has no Homedroid proxy, so no Open button to a LAN address", opencode.openable)
+        assertEquals(listOf("arm64", "amd64"), opencode.arches)
+        assertEquals("stamp", opencode.update.kind)
+        assertEquals("/usr/local/share/opencode.version", opencode.update.file)
+        assertEquals("2.5.1", opencode.update.target)
+        assertEquals("opencode", opencode.connection?.username)
+        assertEquals("/var/lib/opencode/.homedroid-password", opencode.connection?.passwordPath)
+        assertEquals("/srv/opencode", opencode.storagePath)
+        val ocRun = opencode.run.joinToString(" ")
+        assertTrue("opencode must listen on loopback only", ocRun.contains("--hostname 127.0.0.1"))
+        assertEquals("1", opencode.env["OPENCODE_DISABLE_AUTOUPDATE"])
+        assertEquals("1", opencode.env["OPENCODE_DISABLE_FREE_MODELS"])
+        assertTrue("the password stays out of the Spec env", !opencode.env.keys.any { it.contains("PASSWORD") })
+
+        val brightbean = byId.getValue("brightbean")
+        assertEquals(8020, brightbean.port)
+        assertTrue(brightbean.openable)
+        assertEquals(listOf("arm64", "amd64"), brightbean.arches)
+        assertEquals("stamp", brightbean.update.kind)
+        assertEquals("/opt/brightbean-studio/.homedroid-build", brightbean.update.file)
+        assertEquals("admin@homedroid.local", brightbean.connection?.username)
+        assertEquals("@data/brightbean/.homedroid-password", brightbean.connection?.passwordPath)
+        assertEquals("/var/lib/brightbean-studio/media", brightbean.storagePath)
+        assertEquals(listOf("db", "server", "worker"), brightbean.services.map { it.name })
+        assertEquals(listOf("brightbean-db", "brightbean-server", "brightbean-worker"), brightbean.serviceNames)
+        val bbDb = brightbean.services.single { it.name == "db" }
+        assertTrue(bbDb.sysvipc)
+        assertEquals("{{secret}}", bbDb.env["POSTGRES_PASSWORD"])
+        assertTrue(bbDb.run!!.joinToString(" ").contains("--auth-host=scram-sha-256"))
+        assertTrue(bbDb.run!!.joinToString(" ").contains("port=5433"))
+        val bbDbScript = bbDb.run!!.joinToString(" ")
+        assertTrue("local socket connections need the password too", bbDbScript.contains("--auth-local=scram-sha-256"))
+        assertTrue("no trust auth anywhere", !bbDbScript.contains("trust"))
+        assertTrue("the socket lives in a private directory", bbDbScript.contains("SOCK=/run/brightbean-postgres"))
+        assertTrue(bbDbScript.contains("chmod 700 \"\$PGDATA\" \"\$SOCK\""))
+        assertTrue("the shared /tmp and /run/postgresql are not used for the socket",
+            !bbDbScript.contains("unix_socket_directories=/tmp") && !bbDbScript.contains("/run/postgresql"))
+        assertTrue(bbDbScript.contains("PGPASSWORD=\"\$POSTGRES_PASSWORD\" su-exec postgres createdb -h \"\$SOCK\""))
+        assertTrue(brightbean.description.contains("first install takes a while"))
+        assertTrue("the venv is built at a .new path, so only venv/bin/python is invoked",
+            brightbean.install.contains("Only ever invoke it as venv/bin/python"))
+        assertTrue(!Regex("""venv/bin/(?!python)\w""").containsMatchIn(
+            brightbean.services.joinToString(" ") { it.run!!.joinToString(" ") }))
+        val bbServer = brightbean.services.single { it.name == "server" }
+        assertEquals("8020", bbServer.env["PORT"])
+        assertEquals("{{secret}}", bbServer.env["POSTGRES_PASSWORD"])
+        assertTrue(bbServer.binds.contains("@storage" to "/var/lib/brightbean-studio/media"))
+        assertTrue(bbServer.run!!.joinToString(" ").contains("SIGNUP_MODE=invite"))
+        assertTrue(bbServer.run!!.joinToString(" ").contains("manage.py migrate --noinput"))
+        assertTrue("gunicorn's heartbeat file cannot live in Android's /dev/shm",
+            bbServer.run!!.joinToString(" ").contains("--worker-tmp-dir /tmp"))
+        val bbWorker = brightbean.services.single { it.name == "worker" }
+        assertEquals("{{secret}}", bbWorker.env["POSTGRES_PASSWORD"])
+        assertTrue(bbWorker.run!!.joinToString(" ").contains("run_studio_worker"))
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Homedroid progress shim for apk. Installed at /usr/local/lib/homedroid/shim, first on PATH only
+# while an install or update job runs (HOMEDROID_JOB=1). It runs the real apk with its
+# --progress-fd writing "done/total [stage]" lines to stderr, which Homedroid turns into the
+# progress bar and drops from the log. Without HOMEDROID_JOB it is plain apk.
+PATH=${PATH#"${0%/*}":}
+[ -n "$HOMEDROID_JOB" ] || exec apk "$@"
+exec apk --progress-fd 3 "$@" 3>&2

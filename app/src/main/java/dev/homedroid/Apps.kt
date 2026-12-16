@@ -79,6 +79,8 @@ class AppDef(
     val setupNotice: Boolean = false,
     /** Values read from files into `{name}` in [noticeText]: a generated login shown without being logged. */
     val noticeFields: List<NoticeField> = emptyList(),
+    /** Modules this one starts after: it waits for their [port] (see [StartOrderCore]). */
+    val after: List<String> = emptyList(),
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -140,10 +142,10 @@ class Apps(ctx: Context, private val paths: Paths) {
     fun installed() = catalog.filter(::isInstalled)
 
     /** The app's notice with its login read from the files it keeps (never from its log); null if none or not generated yet. */
-    fun fileNotice(app: AppDef, alpineRoot: File): String? {
+    fun fileNotice(app: AppDef, alpineRoot: File, mask: Boolean = false): String? {
         val text = app.noticeText ?: return null
         if (app.noticeFields.isEmpty()) return null
-        return NoticeCore.render(text, app.noticeFields) { SecretFileCore.read(alpineRoot, dataDir(app), it.path, it.pattern) }
+        return NoticeCore.render(text, app.noticeFields, mask) { SecretFileCore.read(alpineRoot, dataDir(app), it.path, it.pattern) }
     }
 
     fun markInstalled(app: AppDef, on: Boolean) {
@@ -181,6 +183,7 @@ class Apps(ctx: Context, private val paths: Paths) {
                     openable = o.optBoolean("openable", true),
                     authSetup = authSetupSpec(o.optJSONObject("authSetup")),
                     setupNotice = o.optBoolean("setupNotice", false),
+                    after = o.optJSONArray("after")?.strings().orEmpty(),
                     connection = o.optJSONObject("connection")?.let { connection ->
                         ModuleConnection(connection.getString("username"), connection.getString("passwordFile"))
                     },

@@ -1104,6 +1104,35 @@ class MobileUi(val activity: Activity) {
         return s.show()
     }
 
+    /**
+     * Prominent disclosure shown before Android's own permission or special-access request.
+     * "Continue" runs [onContinue] (which should start the system request); "Not now" does nothing.
+     */
+    fun disclose(kind: DisclosureCore.Kind, onContinue: () -> Unit): Sheet {
+        val title = when (kind) {
+            DisclosureCore.Kind.CAMERA_MIC -> R.string.disclosure_camera_mic_title
+            DisclosureCore.Kind.CAMERA -> R.string.disclosure_camera_title
+            DisclosureCore.Kind.BATTERY -> R.string.disclosure_battery_title
+            DisclosureCore.Kind.STORAGE -> R.string.disclosure_storage_title
+            DisclosureCore.Kind.FULL_SCREEN -> R.string.disclosure_full_screen_title
+            DisclosureCore.Kind.NEARBY_WIFI -> R.string.disclosure_nearby_wifi_title
+            DisclosureCore.Kind.INSTALL_UPDATES -> R.string.disclosure_install_updates_title
+        }
+        val body = when (kind) {
+            DisclosureCore.Kind.CAMERA_MIC -> R.string.disclosure_camera_mic_body
+            DisclosureCore.Kind.CAMERA -> R.string.disclosure_camera_body
+            DisclosureCore.Kind.BATTERY -> R.string.disclosure_battery_body
+            DisclosureCore.Kind.STORAGE -> R.string.disclosure_storage_body
+            DisclosureCore.Kind.FULL_SCREEN -> R.string.disclosure_full_screen_body
+            DisclosureCore.Kind.NEARBY_WIFI -> R.string.disclosure_nearby_wifi_body
+            DisclosureCore.Kind.INSTALL_UPDATES -> R.string.disclosure_install_updates_body
+        }
+        val s = sheet(activity.getString(title))
+        s.body.addView(text(activity.getString(body), TypeStyle.BodyLarge, p.onSurfaceVariant), lp(top = Space.XS))
+        s.actions(activity.getString(R.string.disclosure_continue), ButtonKind.Filled, activity.getString(R.string.disclosure_not_now)) { onContinue(); true }
+        return s.show()
+    }
+
     // --- snackbars ----------------------------------------------------------------------------
 
     private var snack: View? = null

@@ -14,7 +14,8 @@ import java.util.concurrent.TimeUnit
  * DNS is the exception: an app can't listen on 53, so our tailscaled (patched, see
  * native/patches/tailscale-local-port-map.patch) sends port 53 to [DNS_PORT], where AdGuard
  * Home answers. Tailnet devices can then use the phone as their DNS server.
- * Settings are applied with `tailscale up --reset`, so the dashboard is the source of truth;
+ * Settings are applied with `tailscale up --reset`, so the dashboard is the source of truth (an optional
+ * login server, such as Headscale, is passed with --login-server; changing it logs out and in again);
  * status is read straight from tailscaled's local API over its Unix socket.
  */
 class Tailscale(private val p: Paths, private val c: Config) {
@@ -66,8 +67,13 @@ class Tailscale(private val p: Paths, private val c: Config) {
             authKeyFile.writeText(key)
             authKeyFile.setReadable(false, false); authKeyFile.setReadable(true, true)
         } else authKeyFile.delete()
+        // A different login server needs a new login: sign out of the old one first. The logout may fail when
+        // the old server is gone; `up --reset` below still switches, so its result is ignored.
+        val server = TailscaleLoginCore.normalize(c.tailscaleLoginServer).orEmpty()
+        if (TailscaleLoginCore.logoutFirst(c.tailscaleLoginServerApplied, server, state().optString("BackendState"))) cli(listOf("logout"), 20)
         val args = mutableListOf("up", "--reset", "--timeout=${if (key.isEmpty()) 5 else 45}s", "--hostname=${c.tailscaleHostname}")
         if (key.isNotEmpty()) args += "--auth-key=file:${authKeyFile.path}"
+        if (server.isNotEmpty()) args += "--login-server=$server"
         if (c.tailscaleExitNode) args += "--advertise-exit-node"
         c.tailscaleRoutes.takeIf { it.isNotEmpty() }?.let { args += "--advertise-routes=$it" }
         c.tailscaleTags.takeIf { it.isNotEmpty() }?.let { args += "--advertise-tags=$it" }
@@ -75,6 +81,7 @@ class Tailscale(private val p: Paths, private val c: Config) {
         // A timeout while waiting for the user to log in is expected.
         val loginPending = "To authenticate" in out || "timeout waiting" in out
         if (rc != 0 && !loginPending) return remember(out.lines().lastOrNull { it.isNotBlank() } ?: "tailscale up failed ($rc)")
+        c.tailscaleLoginServerApplied = server
         return remember(applyServe())
     }
 
@@ -123,8 +130,15 @@ class Tailscale(private val p: Paths, private val c: Config) {
     /** What the dashboard shows: login state, addresses, peers and the Serve address. */
     fun status(): JSONObject {
         val o = JSONObject().put("error", lastError ?: JSONObject.NULL)
-        val raw = get("/localapi/v0/status") ?: return o.put("state", "Stopped")
+        val raw = get("/localapi/v0/status")
+        // Another VPN app holding a tailnet address (issue #206); a local interface scan, no network I/O.
+        fun conflict(ips: List<String>) = TailscaleConflictCore.detect(deviceAddresses(), ips)?.let {
+            o.put("vpnConflict", JSONObject().put("address", it.address).put("key", it.messageKey))
+        }
+        if (raw == null) { conflict(emptyList()); return o.put("state", "Stopped") }
         val s = JSONObject(raw)
+        val own = s.optJSONArray("TailscaleIPs")
+        conflict((0 until (own?.length() ?: 0)).map { own!!.getString(it) })
         val self = s.optJSONObject("Self")
         val dns = self?.optString("DNSName").orEmpty().trimEnd('.')
         val peers = s.optJSONObject("Peer")
@@ -169,6 +183,14 @@ class Tailscale(private val p: Paths, private val c: Config) {
     }
 
     companion object {
+        /** Addresses of every up interface; fast and local (no network I/O). Empty if the scan fails. */
+        private fun deviceAddresses(): List<String> = try {
+            java.net.NetworkInterface.getNetworkInterfaces().toList().filter { runCatching { it.isUp }.getOrDefault(false) }
+                .flatMap { n -> n.inetAddresses.toList().mapNotNull { it.hostAddress } }
+        } catch (_: Exception) {
+            emptyList()
+        }
+
         const val PROXY_PORT = 1055
         /** Where AdGuard Home serves plain DNS; see apps.json. */
         const val DNS_PORT = 1053

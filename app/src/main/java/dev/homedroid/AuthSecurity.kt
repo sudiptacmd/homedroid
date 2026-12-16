@@ -15,6 +15,8 @@ class AuthSecurity(
     private val state = try { JSONObject(saved) } catch (_: Exception) { JSONObject() }
     private val peers = state.optJSONObject("peers") ?: JSONObject().also { state.put("peers", it) }
     private val sessions = state.optJSONObject("sessions") ?: JSONObject().also { state.put("sessions", it) }
+    /** Read-only viewer sessions live apart from [sessions], so everything that checks [session] refuses them. */
+    private val viewers = state.optJSONObject("viewers") ?: JSONObject().also { state.put("viewers", it) }
 
     @Synchronized fun password(peer: String, verify: () -> Boolean): Result {
         val now = clock()
@@ -56,13 +58,37 @@ class AuthSecurity(
         return token
     }
 
-    @Synchronized fun logout(token: String?) { token?.let { sessions.remove(hash(it)); persist(state.toString()) } }
+    @Synchronized fun viewerSession(token: String?): Boolean {
+        if (token == null || !Regex("[0-9a-f]{64}").matches(token)) return false
+        val key = hash(token)
+        val expires = viewers.optLong(key)
+        if (expires > clock() && expires <= clock() + SESSION_MS) return true
+        if (viewers.has(key)) { viewers.remove(key); persist(state.toString()) }
+        return false
+    }
+
+    @Synchronized fun newViewerSession(): String {
+        prune(clock())
+        while (viewers.length() >= 20) viewers.remove(viewers.keys().asSequence().minBy { viewers.getLong(it) })
+        val token = ByteArray(32).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+        viewers.put(hash(token), clock() + SESSION_MS)
+        persist(state.toString())
+        return token
+    }
+
+    /** Signing out of either role; a token that is not a session is ignored. */
+    @Synchronized fun logout(token: String?) {
+        token?.let { sessions.remove(hash(it)); viewers.remove(hash(it)); persist(state.toString()) }
+    }
+    /** Called when the viewer password changes or is removed; admin sessions are untouched. */
+    @Synchronized fun revokeViewerSessions() { viewers.keys().asSequence().toList().forEach(viewers::remove); persist(state.toString()) }
     @Synchronized fun revokeSessions() { sessions.keys().asSequence().toList().forEach(sessions::remove); persist(state.toString()) }
 
     private fun prune(now: Long) {
         peers.keys().asSequence().toList().filter { peers.getJSONObject(it).optLong("until") <= now }.forEach(peers::remove)
         if ((state.optJSONObject("global")?.optLong("until") ?: 0) <= now) state.remove("global")
         sessions.keys().asSequence().toList().filter { sessions.optLong(it) <= now }.forEach(sessions::remove)
+        viewers.keys().asSequence().toList().filter { viewers.optLong(it) <= now }.forEach(viewers::remove)
     }
 
     companion object {

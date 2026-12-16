@@ -197,11 +197,74 @@
     <string name="settings_standby">Standby after</string>
     <string name="settings_standby_body">Time without a touch before the Overview dims</string>
     <string name="settings_dock_note">Dock mode has its own, stronger OLED care for phones that stay on a stand all day.</string>
+    <string name="dock_storage_section">Storage tiles</string>
+    <string name="dock_storage_intro">Show the free space of a drive or folder. Storage tiles share the %1$d-tile limit with the other tiles.</string>
+    <string name="dock_storage_add_drive">Add a drive</string>
+    <string name="dock_storage_add_drive_detail">Internal storage, SD card or USB drive</string>
+    <string name="dock_storage_add_folder">Add a folder</string>
+    <string name="dock_storage_add_folder_detail">Type a path such as /storage/ABCD-1234</string>
+    <string name="dock_storage_pick_drive">Pick a drive</string>
+    <string name="dock_storage_no_drives">No other drives found. Add a folder path instead.</string>
+    <string name="dock_storage_loading">Looking for drives…</string>
+    <string name="dock_storage_folder_title">Folder to measure</string>
+    <string name="dock_storage_folder_hint">/storage/ABCD-1234/Media</string>
+    <string name="dock_storage_add">Add</string>
+    <string name="dock_storage_cancel">Cancel</string>
+    <string name="dock_storage_checking">Checking the folder…</string>
+    <string name="dock_storage_move_up">Move %1$s tile up</string>
+    <string name="dock_storage_move_down">Move %1$s tile down</string>
+    <string name="dock_storage_remove">Remove %1$s tile</string>
+    <string name="dock_storage_row_desc">%1$s storage tile, %2$s</string>
+    <string name="dock_storage_free_of">free of %1$s</string>
+    <string name="dock_storage_unavailable">Unavailable</string>
+    <string name="dock_storage_full">Turn another tile off first</string>
+    <string name="dock_storage_err_empty">Enter a folder path</string>
+    <string name="dock_storage_err_relative">Start with / to give a full path</string>
+    <string name="dock_storage_err_invalid">That path can\'t be used</string>
+    <string name="dock_storage_err_missing">That folder doesn\'t exist or can\'t be read</string>
+    <string name="dock_storage_err_not_dir">That is a file, not a folder</string>
+    <string name="dock_storage_err_duplicate">That folder already has a tile</string>
+    <string name="dock_storage_err_full">There is no room for another tile</string>
     <string name="settings_server">Server</string>
     <string name="settings_start_on_boot">Start on boot</string>
     <string name="settings_start_on_boot_body">Bring the server back when this phone restarts</string>
     <string name="settings_memory_logs">Keep logs in memory only</string>
     <string name="settings_memory_logs_body">Spares the phone\'s storage. Service, install, SSH and web access logs are lost when the server restarts</string>
+    <string name="settings_root">Root</string>
+    <string name="settings_root_body">For phones rooted with Magisk, KernelSU or APatch. Off by default; Homedroid never roots a phone itself</string>
+    <string name="settings_root_switch">Root features</string>
+    <string name="settings_root_manage">Manage root features</string>
+    <string name="settings_root_manage_body">Keep modules alive, standard ports, USB disks and more</string>
+    <string name="settings_root_unavailable">No root found. Turn on anyway if you use KernelSU or APatch</string>
+    <string name="settings_root_off">Off. Turning on asks your root manager for access</string>
+    <string name="settings_root_pending">Waiting for root access: answer the prompt on the phone</string>
+    <string name="settings_root_granted">Root access granted</string>
+    <string name="settings_root_denied">Root access refused. Allow Homedroid in your root manager, then try again</string>
+    <!-- root feature: keep-alive -->
+
+    <!-- end root feature: keep-alive -->
+    <!-- root feature: ports -->
+
+    <!-- end root feature: ports -->
+    <!-- root feature: repeater-routing -->
+
+    <!-- end root feature: repeater-routing -->
+    <!-- root feature: disks -->
+    <string name="storage_usb_disk">USB disk %1$s</string>
+
+    <!-- end root feature: disks -->
+    <!-- root feature: cpu -->
+
+    <!-- end root feature: cpu -->
+    <!-- root feature: reboot -->
+
+    <!-- end root feature: reboot -->
+    <!-- root feature: chroot -->
+
+    <!-- end root feature: chroot -->
+    <!-- root feature: charge-limit -->
+
+    <!-- end root feature: charge-limit -->
     <string name="settings_services">Services &amp; connections</string>
     <string name="settings_services_body">Changes restart services that are running.</string>
     <string name="settings_ssh_port">SSH port</string>
@@ -218,6 +281,10 @@
     <string name="settings_dns_body">Fixes app installs that fail with DNS errors</string>
     <string name="settings_all_modules">All modules</string>
     <string name="settings_all_modules_body">AI, camera and advanced network options</string>
+    <string name="settings_backups">Module backups</string>
+    <string name="settings_backups_body">Back up chosen modules on a schedule to a folder or USB drive</string>
+    <string name="settings_port_forwarding">Port forwarding</string>
+    <string name="settings_port_forwarding_body">Relay a phone port to a device on your network</string>
     <string name="settings_mcp">MCP server</string>
     <string name="settings_mcp_body">Let AI assistants like Claude check on and manage this phone.</string>
     <string name="settings_mcp_on_snackbar">MCP server on. Copy the token into your assistant.</string>
@@ -259,6 +326,25 @@
     <string name="settings_about">About</string>
     <string name="settings_updates">App updates</string>
     <string name="settings_updates_body">Check for an update or install an APK</string>
+    <string name="settings_app_silent">Install app updates without asking</string>
+    <string name="settings_app_silent_body">Needs Android 12 or later. Android may still ask you to confirm on the phone.</string>
+    <string name="settings_app_auto">Check for app updates daily</string>
+    <string name="settings_app_auto_body">Installs a new Homedroid version by itself. Needs the option above.</string>
+    <string name="settings_modules_auto">Update modules automatically</string>
+    <string name="settings_modules_auto_body">Once a day, inside the window below, if updates are available</string>
+    <string name="settings_modules_window">Update window</string>
+    <string name="settings_modules_window_value">%1$s for %2$d h</string>
+    <string name="settings_modules_window_sheet_body">Updates only start between these times. Services pause briefly while they update.</string>
+    <string name="settings_modules_start">Start time (24 hours)</string>
+    <string name="settings_modules_start_error">Enter a time like 03:00</string>
+    <string name="settings_modules_hours">Window length (hours)</string>
+    <string name="settings_modules_hours_error">Enter a whole number from 1 to 6</string>
+    <string name="settings_modules_window_saved">Update window saved</string>
+    <string name="settings_modules_days">Update days</string>
+    <string name="settings_days_every">Every day</string>
+    <string name="settings_days_weekdays">Weekdays</string>
+    <string name="settings_days_weekends">Weekends</string>
+    <string name="settings_hours_short">%1$d h</string>
     <string name="settings_version">Homedroid %1$s\nYour old phone, now a home server.</string>
     <string name="settings_burn_in_on_body">An untouched Overview turns into a dim clock that moves every minute</string>
     <string name="settings_burn_in_off_body">Off: the Overview stays as it is while the screen is on</string>
@@ -305,6 +391,9 @@
     <string name="settings_tailscale_sheet_body">Without an auth key, use the login link in Control panel → Modules → Tailscale.</string>
     <string name="settings_device_name">Device name</string>
     <string name="settings_auth_key">Auth key (optional)</string>
+    <string name="settings_login_server">Login server (optional)</string>
+    <string name="settings_login_server_support">Leave empty to use Tailscale. For a self-hosted Headscale server enter its https:// address. Changing it signs this phone out, so you log in again.</string>
+    <string name="settings_login_server_error">Use an https:// address with a host, like https://headscale.example.com, without a username, query or #.</string>
     <string name="settings_hostname_error">Use 1–63 letters, numbers or hyphens; start and end with a letter or number</string>
     <string name="settings_mcp_token_sheet_body">Assistants send this as a bearer token. Keep it private, like a password.</string>
     <string name="settings_token">Token</string>
@@ -339,6 +428,16 @@
     <string name="settings_password_error">Use 12 to 128 characters without control characters</string>
     <string name="settings_password_mismatch">The passwords don\'t match</string>
     <string name="settings_password_changed">Password changed. Browsers were signed out.</string>
+    <string name="settings_viewer_password">Viewer password</string>
+    <string name="settings_viewer_password_body">Read-only dashboard access with its own password</string>
+    <string name="settings_viewer_password_sheet_body">Anyone who signs in with it can see the dashboard but change nothing. Saving signs out current viewers.</string>
+    <string name="settings_viewer_password_changed">Viewer password saved. Viewers were signed out.</string>
+    <string name="settings_viewer_password_same">It must differ from the dashboard password</string>
+    <string name="settings_viewer_password_remove">Remove viewer password</string>
+    <string name="settings_viewer_password_remove_body">Stop read-only access and sign out viewers</string>
+    <string name="settings_viewer_password_remove_sheet_body">Viewers are signed out and the viewer password stops working.</string>
+    <string name="settings_viewer_password_removed">Viewer password removed</string>
+    <string name="settings_password_viewer_clash">It must differ from the viewer password</string>
     <string name="settings_ssh_keys_sheet_body">One authorized_keys entry per line. Changes apply to new connections right away.</string>
     <string name="settings_authorized_keys">Authorized keys</string>
     <string name="settings_keys_support">Paste public keys only (the .pub file).</string>
@@ -475,12 +574,20 @@
     <string name="apps_filex_resource_note">Indexing and thumbnail generation increase CPU use after large uploads.</string>
     <string name="apps_n8n_description">Visual workflow automation platform. Connect apps, webhooks, APIs and schedules with a drag-and-drop editor. Open with the initial login under Connection details and change that password after first sign-in.</string>
     <string name="apps_n8n_resource_note">About 400 MB idle; rises while running workflows and code nodes.</string>
+    <string name="apps_node_red_description">Low-code flow editor for IoT and home automation. Wire MQTT, HTTP, webhooks, schedules and devices together in the browser. Sign in as admin with the password under Connection details; to use Mosquitto, add an MQTT broker at 127.0.0.1:18830 with its credentials.</string>
+    <string name="apps_node_red_resource_note">About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette.</string>
     <string name="apps_romm_description">Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.</string>
     <string name="apps_romm_resource_note">MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.</string>
     <string name="apps_fireshare_description">Share game clips and videos as a browsable gallery. Fireshare scans a videos folder, makes thumbnails, and serves public links, tags and game pages. Sign in with the admin password under Connection details and change it after the first sign-in.</string>
     <string name="apps_fireshare_resource_note">About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.</string>
     <string name="apps_opentubex_sync_description">Sync server for OpenTubeX. Keeps subscriptions, playlists, watch history and settings in step across your devices; the app encrypts them before they leave the device. In OpenTubeX, set the sync server to this phone\'s address on port 8180, for example http://192.168.1.20:8180, and create an account.</string>
     <string name="apps_opentubex_sync_resource_note">About 21 MB idle; a sync uses a little CPU for a moment.</string>
+    <string name="apps_ytptube_description">Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp is the version bundled with the pinned image and changes only when you update the module.</string>
+    <string name="apps_ytptube_resource_note">Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed.</string>
+    <string name="apps_opencode_description">AI coding agent with a web interface. It edits files and runs commands on this phone and sends your code to the AI provider you configure. Add your provider key in the web interface and keep the module private: open it over Tailscale HTTPS set to Tailnet (never Funnel) or a private domain, and sign in as opencode with the password under Connection details. Projects live in the Projects folder, which is only a default, not a sandbox.</string>
+    <string name="apps_opencode_resource_note">Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.</string>
+    <string name="apps_brightbean_description">Self-hosted social media scheduling, approvals, inbox and media library across 10+ platforms. Sign in with the admin account under Connection details and change the password after first sign-in. The first install takes a while (about 450 MB, including building the web assets).</string>
+    <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.</string>
     <string name="settings_repeater_unsupported">This phone does not support the Wi-Fi Direct feature the repeater needs</string>
     <string name="settings_repeater_error">Could not create the Wi-Fi network. See the service log for details.</string>
     <string name="module_audiobookshelf_description">Stream audiobooks and podcasts and sync your listening progress across devices.</string>
@@ -491,6 +598,7 @@
     <string name="apps_setup_login">Set up login</string>
     <string name="apps_setup_notice">Finish setup now: the first person to open %1$s becomes its administrator. Open it and create your account before anyone else on your network does.</string>
     <string name="apps_setup_notice_dismiss">Got it</string>
+    <string name="apps_starts_after">Starts after %1$s</string>
     <string name="apps_setup_login_title">Set up %1$s login</string>
     <string name="apps_setup_login_hint">Port %2$d stays closed until you create the administrator account for %1$s.</string>
     <string name="apps_setup_login_username">Username</string>
@@ -509,7 +617,42 @@
     <string name="apps_setup_login_err_unreachable">Couldn\'t reach %1$s; wait until it is running and try again</string>
     <string name="apps_setup_login_err_unexpected">Received an unexpected response from %1$s</string>
     <string name="apps_setup_login_err_rejected">%1$s rejected the login settings</string>
+    <string name="apps_alpine_move_title">Move Alpine Linux to %1$s?</string>
+    <string name="apps_alpine_move_body">This update moves Alpine Linux to %1$s and upgrades every installed Alpine package, not only the one you chose. Apps restart when it is done.</string>
+    <string name="apps_alpine_move_heading">Big version jumps among your modules:</string>
+    <string name="apps_alpine_move_jump_jellyfin">Jellyfin 10.11 → 12.3 migrates its database and cannot be rolled back.</string>
+    <string name="apps_alpine_move_jump_adguard">AdGuard Home 0.107 → 1.0.</string>
+    <string name="apps_alpine_move_jump_ffmpeg">ffmpeg gets a major update (8 → 9; Jellyfin\'s ffmpeg 7 → 8).</string>
+    <string name="apps_alpine_move_backup">Back up first. Copy the data of your apps to another phone from the Files page of the web dashboard, or move the module with the dashboard Move option, leaving \"Remove it from the old phone\" unticked.</string>
+    <string name="apps_alpine_move_confirm">Move to Alpine %1$s and update</string>
     <string name="apps_setup_login_err_unsupported">%1$s does not support login setup here</string>
     <string name="apps_setup_login_ready">%1$s login saved — now reachable on your network</string>
     <string name="apps_setup_login_restarting">%1$s login saved; finishing network startup</string>
+    <string name="job_progress_download">Downloading %1$s</string>
+    <string name="job_progress_download_plain">Downloading</string>
+    <string name="job_progress_packages_download">Downloading packages</string>
+    <string name="job_progress_packages_install">Installing packages</string>
+    <string name="job_progress_copy">Copying %1$s</string>
+    <string name="job_progress_copy_plain">Copying</string>
+    <string name="job_progress_pair">%1$s / %2$s</string>
+    <string name="job_progress_percent">%1$d%%</string>
+    <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="disclosure_continue">Continue</string>
+    <string name="disclosure_not_now">Not now</string>
+    <string name="disclosure_camera_mic_title">Camera and microphone</string>
+    <string name="disclosure_camera_mic_body">Homedroid uses the camera and microphone only for the IP camera you turn on: it streams video and audio to your own network and saves clips on this phone. Nothing is sent to Homedroid or any third party. Android will ask next. You can turn the camera off at any time, or revoke the permission in Android settings.</string>
+    <string name="disclosure_camera_title">Camera for Desktop webcam</string>
+    <string name="disclosure_camera_body">Homedroid uses the camera only to share this phone as a webcam with your own computer running Homedroid Desktop. The video goes straight to that computer over your network and nothing is sent anywhere else. Android will ask next. You can turn the webcam off at any time, or revoke the permission in Android settings.</string>
+    <string name="disclosure_battery_title">Run in the background</string>
+    <string name="disclosure_battery_body">Your servers stop when Android puts Homedroid to sleep. Allowing Homedroid to ignore battery optimization keeps them running with the screen off. It does not read or share anything and uses power only while your modules run. Android will ask next. You can turn it off at any time in Android settings.</string>
+    <string name="disclosure_storage_title">Access to files</string>
+    <string name="disclosure_storage_body">Homedroid uses file access only to keep module data, media libraries and backups on USB drives, SD cards or shared folders you choose. Files stay on this phone and storage you pick, and nothing is uploaded. Android will ask next. You can revoke it at any time in Android settings.</string>
+    <string name="disclosure_full_screen_title">Show over the lock screen</string>
+    <string name="disclosure_full_screen_body">Dock mode can open on its own when the phone starts charging, even over the lock screen. This is used only to show the clock and your Dock screen. Nothing is collected or shared. Android will open its settings next. You can turn it off at any time there.</string>
+    <string name="disclosure_nearby_wifi_title">Nearby Wi-Fi devices</string>
+    <string name="disclosure_nearby_wifi_body">The Wi-Fi repeater needs this permission to create and manage a hotspot on this phone. It is not used to find your location or track you. Nothing is sent anywhere. Android will ask next. You can turn the repeater off at any time, or revoke the permission in Android settings.</string>
+    <string name="disclosure_install_updates_title">Install Homedroid updates</string>
+    <string name="disclosure_install_updates_body">To update Homedroid from its dashboard, Android needs “Install unknown apps” turned on for Homedroid. Homedroid uses it only to install its own updates, which are checked against the release\'s SHA256SUMS and must be signed with the same key as this app. It installs nothing else, and Android still asks you to confirm each update. Android will open its settings next. You can turn it off at any time there.</string>
+    <string name="update_allow_notification_title">Allow Homedroid updates</string>
+    <string name="update_allow_notification_text">Tap to read why and open the Android setting</string>
 </resources>

@@ -206,11 +206,74 @@
     <string name="settings_standby">الاستعداد بعد</string>
     <string name="settings_standby_body">المدة بلا لمس قبل أن تخفت صفحة «نظرة عامة»</string>
     <string name="settings_dock_note">لوضع Dock عناية أقوى خاصة به بشاشات OLED، للهواتف التي تبقى على حامل طوال اليوم.</string>
+    <string name="dock_storage_section">بلاطات التخزين</string>
+    <string name="dock_storage_intro">اعرض المساحة الحرة في وحدة تخزين أو مجلد. تشارك بلاطات التخزين حدّ %1$d بلاطات مع بقية البلاطات.</string>
+    <string name="dock_storage_add_drive">إضافة وحدة تخزين</string>
+    <string name="dock_storage_add_drive_detail">التخزين الداخلي أو بطاقة SD أو محرك USB</string>
+    <string name="dock_storage_add_folder">إضافة مجلد</string>
+    <string name="dock_storage_add_folder_detail">اكتب مسارًا مثل /storage/ABCD-1234</string>
+    <string name="dock_storage_pick_drive">اختر وحدة تخزين</string>
+    <string name="dock_storage_no_drives">لم يتم العثور على وحدات أخرى. أضف مسار مجلد بدلًا من ذلك.</string>
+    <string name="dock_storage_loading">جارٍ البحث عن وحدات التخزين…</string>
+    <string name="dock_storage_folder_title">المجلد المراد قياسه</string>
+    <string name="dock_storage_folder_hint">/storage/ABCD-1234/Media</string>
+    <string name="dock_storage_add">إضافة</string>
+    <string name="dock_storage_cancel">إلغاء</string>
+    <string name="dock_storage_checking">جارٍ فحص المجلد…</string>
+    <string name="dock_storage_move_up">نقل بلاطة %1$s لأعلى</string>
+    <string name="dock_storage_move_down">نقل بلاطة %1$s لأسفل</string>
+    <string name="dock_storage_remove">إزالة بلاطة %1$s</string>
+    <string name="dock_storage_row_desc">بلاطة تخزين %1$s، %2$s</string>
+    <string name="dock_storage_free_of">متاح من %1$s</string>
+    <string name="dock_storage_unavailable">غير متاح</string>
+    <string name="dock_storage_full">أوقف بلاطة أخرى أولًا</string>
+    <string name="dock_storage_err_empty">أدخل مسار مجلد</string>
+    <string name="dock_storage_err_relative">ابدأ بـ / لإدخال المسار الكامل</string>
+    <string name="dock_storage_err_invalid">لا يمكن استخدام هذا المسار</string>
+    <string name="dock_storage_err_missing">هذا المجلد غير موجود أو لا يمكن قراءته</string>
+    <string name="dock_storage_err_not_dir">هذا ملف وليس مجلدًا</string>
+    <string name="dock_storage_err_duplicate">لهذا المجلد بلاطة بالفعل</string>
+    <string name="dock_storage_err_full">لا توجد مساحة لبلاطة أخرى</string>
     <string name="settings_server">الخادم</string>
     <string name="settings_start_on_boot">التشغيل عند إقلاع الهاتف</string>
     <string name="settings_start_on_boot_body">إعادة تشغيل الخادم عند إعادة تشغيل هذا الهاتف</string>
     <string name="settings_memory_logs">الاحتفاظ بالسجلات في الذاكرة فقط</string>
     <string name="settings_memory_logs_body">يقلّل الكتابة على تخزين الهاتف. تُفقد سجلات الخدمات والتثبيت وSSH والوصول إلى الويب عند إعادة تشغيل الخادم</string>
+    <string name="settings_root">الروت</string>
+    <string name="settings_root_body">للهواتف المروّتة عبر Magisk أو KernelSU أو APatch. متوقف افتراضيًا، ولا يقوم Homedroid بعمل روت للهاتف بنفسه أبدًا</string>
+    <string name="settings_root_switch">ميزات الروت</string>
+    <string name="settings_root_manage">إدارة ميزات الروت</string>
+    <string name="settings_root_manage_body">إبقاء الوحدات تعمل، والمنافذ القياسية، وأقراص USB والمزيد</string>
+    <string name="settings_root_unavailable">لم يُعثر على روت. شغّله على أي حال إذا كنت تستخدم KernelSU أو APatch</string>
+    <string name="settings_root_off">متوقف. التشغيل يطلب الصلاحية من مدير الروت</string>
+    <string name="settings_root_pending">بانتظار صلاحية الروت: أجب عن الطلب على الهاتف</string>
+    <string name="settings_root_granted">مُنحت صلاحية الروت</string>
+    <string name="settings_root_denied">رُفضت صلاحية الروت. اسمح لـ Homedroid في مدير الروت ثم حاول مجددًا</string>
+    <!-- root feature: keep-alive -->
+
+    <!-- end root feature: keep-alive -->
+    <!-- root feature: ports -->
+
+    <!-- end root feature: ports -->
+    <!-- root feature: repeater-routing -->
+
+    <!-- end root feature: repeater-routing -->
+    <!-- root feature: disks -->
+    <string name="storage_usb_disk">قرص USB %1$s</string>
+
+    <!-- end root feature: disks -->
+    <!-- root feature: cpu -->
+
+    <!-- end root feature: cpu -->
+    <!-- root feature: reboot -->
+
+    <!-- end root feature: reboot -->
+    <!-- root feature: chroot -->
+
+    <!-- end root feature: chroot -->
+    <!-- root feature: charge-limit -->
+
+    <!-- end root feature: charge-limit -->
     <string name="settings_services">الخدمات والاتصالات</string>
     <string name="settings_services_body">التغييرات تعيد تشغيل الخدمات العاملة.</string>
     <string name="settings_ssh_port">منفذ SSH</string>
@@ -227,6 +290,10 @@
     <string name="settings_dns_body">يحل مشكلة فشل تثبيت التطبيقات بسبب أخطاء DNS</string>
     <string name="settings_all_modules">كل الوحدات</string>
     <string name="settings_all_modules_body">الذكاء الاصطناعي والكاميرا وخيارات الشبكة المتقدمة</string>
+    <string name="settings_backups">النسخ الاحتياطي للوحدات</string>
+    <string name="settings_backups_body">نسخ احتياطي مجدول لوحدات مختارة إلى مجلد أو قرص USB</string>
+    <string name="settings_port_forwarding">إعادة توجيه المنافذ</string>
+    <string name="settings_port_forwarding_body">مرِّر منفذًا في الهاتف إلى جهاز في شبكتك</string>
     <string name="settings_mcp">خادم MCP</string>
     <string name="settings_mcp_body">اسمح لمساعدات الذكاء الاصطناعي مثل Claude بمتابعة هذا الهاتف وإدارته.</string>
     <string name="settings_mcp_on_snackbar">خادم MCP يعمل. انسخ الرمز إلى مساعدك.</string>
@@ -272,6 +339,25 @@
     <string name="settings_about">حول</string>
     <string name="settings_updates">تحديثات التطبيق</string>
     <string name="settings_updates_body">التحقق من وجود تحديث أو تثبيت ملف APK</string>
+    <string name="settings_app_silent">تثبيت تحديثات التطبيق دون سؤال</string>
+    <string name="settings_app_silent_body">يتطلب Android 12 أو أحدث. قد يطلب Android منك التأكيد على الهاتف مع ذلك.</string>
+    <string name="settings_app_auto">التحقق من تحديثات التطبيق يوميًا</string>
+    <string name="settings_app_auto_body">يثبّت إصدارًا جديدًا من Homedroid تلقائيًا. يتطلب الخيار أعلاه.</string>
+    <string name="settings_modules_auto">تحديث الوحدات تلقائيًا</string>
+    <string name="settings_modules_auto_body">مرة واحدة يوميًا، ضمن النافذة أدناه، إذا توفرت تحديثات</string>
+    <string name="settings_modules_window">نافذة التحديث</string>
+    <string name="settings_modules_window_value">%1$s لمدة %2$d ساعة</string>
+    <string name="settings_modules_window_sheet_body">تبدأ التحديثات بين هذين الوقتين فقط. تتوقف الخدمات مؤقتًا أثناء التحديث.</string>
+    <string name="settings_modules_start">وقت البدء (24 ساعة)</string>
+    <string name="settings_modules_start_error">أدخل وقتًا مثل 03:00</string>
+    <string name="settings_modules_hours">مدة النافذة (بالساعات)</string>
+    <string name="settings_modules_hours_error">أدخل عددًا صحيحًا من 1 إلى 6</string>
+    <string name="settings_modules_window_saved">تم حفظ نافذة التحديث</string>
+    <string name="settings_modules_days">أيام التحديث</string>
+    <string name="settings_days_every">كل يوم</string>
+    <string name="settings_days_weekdays">أيام الأسبوع</string>
+    <string name="settings_days_weekends">عطلة نهاية الأسبوع</string>
+    <string name="settings_hours_short">%1$d س</string>
     <string name="settings_version">Homedroid %1$s\nهاتفك القديم صار خادمًا منزليًا.</string>
     <string name="settings_burn_in_on_body">صفحة «نظرة عامة» غير الملموسة تتحول إلى ساعة خافتة تتحرك كل دقيقة</string>
     <string name="settings_burn_in_off_body">متوقفة: تبقى صفحة «نظرة عامة» كما هي ما دامت الشاشة مضاءة</string>
@@ -318,6 +404,9 @@
     <string name="settings_tailscale_sheet_body">بدون مفتاح مصادقة، استخدم رابط تسجيل الدخول في لوحة التحكم ثم Modules ثم Tailscale.</string>
     <string name="settings_device_name">اسم الجهاز</string>
     <string name="settings_auth_key">مفتاح المصادقة (اختياري)</string>
+    <string name="settings_login_server">خادم تسجيل الدخول (اختياري)</string>
+    <string name="settings_login_server_support">اتركه فارغًا لاستخدام Tailscale. لخادم Headscale مستضاف ذاتيًا، أدخل عنوانه https://. تغييره يسجّل خروج هذا الهاتف، لذا ستسجّل الدخول من جديد.</string>
+    <string name="settings_login_server_error">استخدم عنوان https:// مع مضيف، مثل https://headscale.example.com، بدون اسم مستخدم أو استعلام أو #.</string>
     <string name="settings_hostname_error">استخدم من 1 إلى 63 حرفًا لاتينيًا أو رقمًا أو شرطة، على أن يبدأ وينتهي بحرف أو رقم</string>
     <string name="settings_mcp_token_sheet_body">ترسله المساعدات كرمز bearer. أبقِه سرًّا مثل كلمة المرور.</string>
     <string name="settings_token">الرمز</string>
@@ -352,6 +441,16 @@
     <string name="settings_password_error">استخدم من 12 إلى 128 حرفًا بلا رموز تحكّم</string>
     <string name="settings_password_mismatch">كلمتا المرور غير متطابقتين</string>
     <string name="settings_password_changed">تم تغيير كلمة المرور. سُجّل خروج المتصفحات.</string>
+    <string name="settings_viewer_password">كلمة مرور المشاهدة</string>
+    <string name="settings_viewer_password_body">وصول للقراءة فقط إلى لوحة التحكم بكلمة مرور خاصة</string>
+    <string name="settings_viewer_password_sheet_body">من يسجّل الدخول بها يرى لوحة التحكم دون أن يغيّر شيئًا. الحفظ يسجّل خروج المشاهدين الحاليين.</string>
+    <string name="settings_viewer_password_changed">تم حفظ كلمة مرور المشاهدة. سُجّل خروج المشاهدين.</string>
+    <string name="settings_viewer_password_same">يجب أن تختلف عن كلمة مرور لوحة التحكم</string>
+    <string name="settings_viewer_password_remove">إزالة كلمة مرور المشاهدة</string>
+    <string name="settings_viewer_password_remove_body">إيقاف وصول القراءة فقط وتسجيل خروج المشاهدين</string>
+    <string name="settings_viewer_password_remove_sheet_body">يُسجَّل خروج المشاهدين وتتوقف كلمة مرور المشاهدة عن العمل.</string>
+    <string name="settings_viewer_password_removed">تمت إزالة كلمة مرور المشاهدة</string>
+    <string name="settings_password_viewer_clash">يجب أن تختلف عن كلمة مرور المشاهدة</string>
     <string name="settings_ssh_keys_sheet_body">مدخل authorized_keys واحد في كل سطر. تُطبَّق التغييرات فورًا على الاتصالات الجديدة.</string>
     <string name="settings_authorized_keys">المفاتيح المصرّح لها</string>
     <string name="settings_keys_support">الصق المفاتيح العامة فقط (ملف pub).</string>
@@ -496,6 +595,7 @@
     <string name="apps_setup_login">إعداد تسجيل الدخول</string>
     <string name="apps_setup_notice">أكمل الإعداد الآن: أول شخص يفتح %1$s يصبح المسؤول عنه. افتحه وأنشئ حسابك قبل أن يفعل ذلك أي شخص آخر على شبكتك.</string>
     <string name="apps_setup_notice_dismiss">فهمت</string>
+    <string name="apps_starts_after">يبدأ بعد %1$s</string>
     <string name="apps_setup_login_title">إعداد تسجيل دخول %1$s</string>
     <string name="apps_setup_login_hint">يبقى المنفذ %2$d مغلقًا حتى تُنشئ حساب المسؤول لـ %1$s.</string>
     <string name="apps_setup_login_username">اسم المستخدم</string>
@@ -514,15 +614,58 @@
     <string name="apps_setup_login_err_unreachable">تعذّر الوصول إلى %1$s؛ انتظر حتى يعمل ثم حاول مجددًا</string>
     <string name="apps_setup_login_err_unexpected">استجابة غير متوقعة من %1$s</string>
     <string name="apps_setup_login_err_rejected">رفض %1$s إعدادات تسجيل الدخول</string>
+    <string name="apps_alpine_move_title">نقل Alpine Linux إلى الإصدار %1$s؟</string>
+    <string name="apps_alpine_move_body">يقوم هذا التحديث بنقل Alpine Linux إلى الإصدار %1$s وترقية جميع حزم Alpine المثبّتة، وليس الحزمة التي اخترتها فقط. ستُعاد تشغيل التطبيقات عند الانتهاء.</string>
+    <string name="apps_alpine_move_heading">قفزات كبيرة في الإصدارات ضمن وحداتك:</string>
+    <string name="apps_alpine_move_jump_jellyfin">Jellyfin 10.11 ← 12.3 يرحّل قاعدة بياناته ولا يمكن التراجع عن ذلك.</string>
+    <string name="apps_alpine_move_jump_adguard">AdGuard Home 0.107 ← 1.0.</string>
+    <string name="apps_alpine_move_jump_ffmpeg">يحصل ffmpeg على تحديث رئيسي (8 ← 9؛ وffmpeg الخاص بـ Jellyfin من 7 ← 8).</string>
+    <string name="apps_alpine_move_backup">خذ نسخة احتياطية أولاً. انسخ بيانات تطبيقاتك إلى هاتف آخر من صفحة Files في لوحة الويب، أو انقل الوحدة بخيار Move في اللوحة مع ترك \"Remove it from the old phone\" غير محدد.</string>
+    <string name="apps_alpine_move_confirm">الانتقال إلى Alpine %1$s والتحديث</string>
     <string name="apps_setup_login_err_unsupported">لا يدعم %1$s إعداد تسجيل الدخول من هنا</string>
     <string name="apps_setup_login_ready">تم حفظ تسجيل دخول %1$s — متاح الآن على شبكتك</string>
     <string name="apps_setup_login_restarting">تم حفظ تسجيل دخول %1$s؛ جاري إكمال التشغيل على الشبكة</string>
     <string name="apps_n8n_description">منصة بصرية لأتمتة سير العمل. اربط التطبيقات والـ webhooks وواجهات API والجداول الزمنية عبر محرر السحب والإفلات. سجّل الدخول أول مرة بالبيانات الظاهرة في بيانات الاتصال وغيّر كلمة المرور بعدها.</string>
     <string name="apps_n8n_resource_note">نحو 400 MB في وضع الخمول؛ ويرتفع أثناء تشغيل التدفقات وعُقد البرمجة.</string>
+    <string name="apps_node_red_description">محرر تدفقات منخفض الشيفرة لإنترنت الأشياء وأتمتة المنزل. اربط MQTT وHTTP والـ webhooks والجداول الزمنية والأجهزة معًا من المتصفح. سجّل الدخول باسم admin بكلمة المرور الظاهرة في بيانات الاتصال؛ ولاستخدام Mosquitto أضف وسيط MQTT على 127.0.0.1:18830 ببيانات اعتماده.</string>
+    <string name="apps_node_red_resource_note">نحو 115 MB في وضع الخمول؛ ويرتفع مع التدفقات النشطة وعُقد اللوحة الإضافية. لا يمكن تثبيت العُقد التي تحتاج إلى بناء أصلي من اللوحة.</string>
     <string name="apps_romm_description">مكتبة ROMs لألعاب الطراز القديم مستضافة على هاتفك. اجلب أغلفة اللعب والبيانات الوصفية، وتصفّح مجموعتك حسب المنصة، والعب داخل المتصفح. يعمل MariaDB إلى جانبها، وتُنشئ الزيارة الأولى حساب المسؤول.</string>
     <string name="apps_romm_resource_note">يبقى MariaDB وعمليات Python في الذاكرة؛ ويستهلك جلب بيانات مكتبة جديدة نواة معالجة لبعض الوقت.</string>
     <string name="apps_fireshare_description">شارك مقاطع اللعب والفيديو في معرض يمكن تصفّحه. يفحص Fireshare مجلد الفيديو، وينشئ صورًا مصغّرة، ويقدّم روابط عامة ووسومًا وصفحات للألعاب. سجّل الدخول بكلمة مرور المسؤول الظاهرة في بيانات الاتصال وغيّرها بعد أول دخول.</string>
     <string name="apps_fireshare_resource_note">نحو 200 MB في وضع الخمول؛ ويستهلك إنشاء الصور المصغّرة والمعاينات المحوّلة نواة معالجة لبعض الوقت.</string>
     <string name="apps_opentubex_sync_description">خادم مزامنة لتطبيق OpenTubeX. يُبقي الاشتراكات وقوائم التشغيل وسجل المشاهدة والإعدادات متطابقة على جميع أجهزتك؛ ويشفّرها التطبيق قبل أن تغادر الجهاز. في OpenTubeX، اضبط خادم المزامنة على عنوان هذا الهاتف والمنفذ 8180، مثل http://192.168.1.20:8180، ثم أنشئ حسابًا.</string>
     <string name="apps_opentubex_sync_resource_note">نحو 21 MB في وضع الخمول؛ وتستخدم المزامنة قليلًا من المعالج لبرهة.</string>
+    <string name="apps_ytptube_description">واجهة ويب لـ yt-dlp: أضف إلى قائمة الانتظار تنزيلات من YouTube ومواقع كثيرة أخرى، وأنشئ إعدادات مسبقة ومهام مجدولة، وشاهد النتائج أو نزّلها من المتصفح. أنشئ حساب المسؤول عند أول فتح. تُحفظ التنزيلات في المجلد Downloads؛ وإصدار yt-dlp هو المضمّن في الصورة المثبّتة ولا يتغير إلا عند تحديث الوحدة.</string>
+    <string name="apps_ytptube_resource_note">شبه خامل بين التنزيلات؛ ويشغل التنزيل والدمج والتحويل عبر ffmpeg نواة معالجة أثناء معالجة الفيديو.</string>
+    <string name="apps_opencode_description">وكيل برمجة بالذكاء الاصطناعي بواجهة ويب. يعدّل الملفات وينفّذ الأوامر على هذا الهاتف ويرسل شيفرتك إلى مزوّد الذكاء الاصطناعي الذي تضبطه. أضف مفتاح المزوّد في واجهة الويب وأبقِ الوحدة خاصة: افتحها عبر HTTPS في Tailscale مضبوطًا على Tailnet (وليس Funnel أبدًا) أو عبر نطاق خاص، وسجّل الدخول باسم opencode وكلمة المرور الظاهرة في بيانات الاتصال. توجد المشاريع في المجلد Projects، وهو مجرد مجلد افتراضي وليس بيئة معزولة.</string>
+    <string name="apps_opencode_resource_note">شبه خامل بين الطلبات؛ وعندما يبني الوكيل مشروعًا أو يفهرسه أو ينفّذ أوامر يرتفع استهلاك المعالج والذاكرة.</string>
+    <string name="apps_brightbean_description">جدولة منشورات الشبكات الاجتماعية والموافقات وصندوق الوارد ومكتبة الوسائط عبر أكثر من 10 منصات على هاتفك. سجّل الدخول بحساب المسؤول الظاهر في بيانات الاتصال وغيّر كلمة المرور بعد أول دخول. يستغرق التثبيت الأول بعض الوقت (نحو 450 ميغابايت، بما في ذلك بناء أصول الويب).</string>
+    <string name="apps_brightbean_resource_note">يبقى PostgreSQL وGunicorn وعامل الخلفية في الذاكرة؛ وتستهلك معالجة الوسائط المرفوعة والمنشورات المجدولة قدرًا أكبر من المعالج لفترة وجيزة.</string>
+    <string name="job_progress_download">جارٍ تنزيل %1$s</string>
+    <string name="job_progress_download_plain">جارٍ التنزيل</string>
+    <string name="job_progress_packages_download">جارٍ تنزيل الحزم</string>
+    <string name="job_progress_packages_install">جارٍ تثبيت الحزم</string>
+    <string name="job_progress_copy">جارٍ نسخ %1$s</string>
+    <string name="job_progress_copy_plain">جارٍ النسخ</string>
+    <string name="job_progress_pair">%1$s / %2$s</string>
+    <string name="job_progress_percent">%1$d%%</string>
+    <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="disclosure_continue">متابعة</string>
+    <string name="disclosure_not_now">ليس الآن</string>
+    <string name="disclosure_camera_mic_title">الكاميرا والميكروفون</string>
+    <string name="disclosure_camera_mic_body">يستخدم Homedroid الكاميرا والميكروفون فقط لكاميرا IP التي تقوم بتشغيلها: يبث الفيديو والصوت إلى شبكتك الخاصة ويحفظ المقاطع على هذا الهاتف. لا يُرسل أي شيء إلى Homedroid أو إلى أي طرف ثالث. سيسألك Android بعد ذلك. يمكنك إيقاف الكاميرا في أي وقت أو سحب الإذن من إعدادات Android.</string>
+    <string name="disclosure_camera_title">الكاميرا لكاميرا ويب Desktop</string>
+    <string name="disclosure_camera_body">يستخدم Homedroid الكاميرا فقط لمشاركة هذا الهاتف ككاميرا ويب مع حاسوبك الذي يشغّل Homedroid Desktop. ينتقل الفيديو مباشرة إلى ذلك الحاسوب عبر شبكتك ولا يُرسل إلى أي مكان آخر. سيسألك Android بعد ذلك. يمكنك إيقاف كاميرا الويب في أي وقت أو سحب الإذن من إعدادات Android.</string>
+    <string name="disclosure_battery_title">التشغيل في الخلفية</string>
+    <string name="disclosure_battery_body">تتوقف خوادمك عندما يضع Android تطبيق Homedroid في وضع السكون. السماح لـ Homedroid بتجاهل تحسين البطارية يُبقيها تعمل والشاشة مطفأة. لا يقرأ ذلك شيئًا ولا يشاركه، ولا يستهلك الطاقة إلا أثناء تشغيل وحداتك. سيسألك Android بعد ذلك. يمكنك إيقاف ذلك في أي وقت من إعدادات Android.</string>
+    <string name="disclosure_storage_title">الوصول إلى الملفات</string>
+    <string name="disclosure_storage_body">يستخدم Homedroid الوصول إلى الملفات فقط لحفظ بيانات الوحدات ومكتبات الوسائط والنسخ الاحتياطية على محركات USB أو بطاقات SD أو المجلدات المشتركة التي تختارها. تبقى الملفات على هذا الهاتف وفي وحدة التخزين التي تختارها، ولا يُرفع أي شيء. سيسألك Android بعد ذلك. يمكنك سحب الإذن في أي وقت من إعدادات Android.</string>
+    <string name="disclosure_full_screen_title">العرض فوق شاشة القفل</string>
+    <string name="disclosure_full_screen_body">يمكن لوضع Dock أن يفتح تلقائيًا عند بدء شحن الهاتف، حتى فوق شاشة القفل. يُستخدم ذلك فقط لعرض الساعة وشاشة Dock. لا يُجمع شيء ولا يُشارك. سيفتح Android إعداداته بعد ذلك. يمكنك إيقاف ذلك في أي وقت من هناك.</string>
+    <string name="disclosure_nearby_wifi_title">أجهزة Wi-Fi القريبة</string>
+    <string name="disclosure_nearby_wifi_body">يحتاج مكرر Wi-Fi إلى هذا الإذن لإنشاء نقطة اتصال على هذا الهاتف وإدارتها. لا يُستخدم لمعرفة موقعك ولا لتتبعك. لا يُرسل أي شيء إلى أي مكان. سيسألك Android بعد ذلك. يمكنك إيقاف المكرر في أي وقت أو سحب الإذن من إعدادات Android.</string>
+    <string name="disclosure_install_updates_title">تثبيت تحديثات Homedroid</string>
+    <string name="disclosure_install_updates_body">لتحديث Homedroid من لوحة التحكم، يحتاج Android إلى تفعيل «تثبيت التطبيقات غير المعروفة» لـ Homedroid. يستخدم Homedroid ذلك لتثبيت تحديثاته فقط، وهي تُفحص مقابل SHA256SUMS الخاص بالإصدار ويجب أن تكون موقّعة بالمفتاح نفسه الذي وُقّع به هذا التطبيق. لا يثبّت أي شيء آخر، وما زال Android يطلب منك تأكيد كل تحديث. سيفتح Android إعداداته بعد ذلك. يمكنك إيقاف ذلك في أي وقت من هناك.</string>
+    <string name="update_allow_notification_title">السماح بتحديثات Homedroid</string>
+    <string name="update_allow_notification_text">اضغط لمعرفة السبب وفتح إعداد Android</string>
 </resources>

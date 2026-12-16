@@ -39,7 +39,7 @@ class Oci(
     private val zstd: ((InputStream) -> InputStream)? = null,
 ) {
     /** Pulls [ref] (like ghcr.io/org/app:tag) into [dest], replacing what is there. */
-    fun pull(ref: String, dest: File, log: (String) -> Unit) {
+    fun pull(ref: String, dest: File, log: (String) -> Unit, onProgress: ((done: Long, total: Long?) -> Unit)? = null) {
         val image = parse(ref)
         log("Pulling $ref")
         var manifest = fetchJson(image, "manifests/${image.reference}", MANIFEST_TYPES)
@@ -62,6 +62,9 @@ class Oci(
         partial.deleteRecursivelyNoFollow()
         val tar = Tar(partial, oci = true)
         val layers = manifest.getJSONArray("layers")
+        val total = totalLayerBytes(layers)
+        var doneBefore = 0L
+        onProgress?.invoke(0, total)
         for (i in 0 until layers.length()) {
             val layer = layers.getJSONObject(i)
             val digest = layer.getString("digest")
@@ -69,8 +72,12 @@ class Oci(
             if (!supportsLayer(type)) throw IOException("unsupported layer type $type")
             log("  layer ${i + 1}/${layers.length()}: ${layer.optLong("size") shr 20} MB")
             open(image, "blobs/$digest", "*/*").use { raw ->
-                extractLayer(raw, type, digest, tar::extract, zstd)
+                // Counts the compressed bytes read from the registry, which is what the manifest's sizes are.
+                val counted = if (onProgress == null) raw
+                else JobProgressCore.CountingInputStream(raw) { n -> onProgress(doneBefore + n, total) }
+                extractLayer(counted, type, digest, tar::extract, zstd)
             }
+            doneBefore += layer.optLong("size")
         }
         File(partial, CONFIG_FILE).writeText(config.getJSONObject("config").toString())
         writeMeta(partial, ref, resolvedDigest ?: configDigest)
@@ -184,6 +191,17 @@ class Oci(
         /** True when [dir] already holds [expectedRef] with an intact image config. */
         fun isUpToDate(dir: File, expectedRef: String): Boolean =
             File(dir, CONFIG_FILE).exists() && installedRef(dir) == expectedRef
+
+        /** Sum of the layers' compressed sizes, or null when the manifest leaves one out. */
+        internal fun totalLayerBytes(layers: org.json.JSONArray): Long? {
+            var sum = 0L
+            for (i in 0 until layers.length()) {
+                val size = layers.optJSONObject(i)?.optLong("size", 0L) ?: 0L
+                if (size <= 0) return null
+                sum += size
+            }
+            return sum.takeIf { it > 0 }
+        }
 
         internal fun supportsLayer(mediaType: String): Boolean =
             mediaType.endsWith("gzip") || mediaType.endsWith("zstd") || mediaType.endsWith(".tar")

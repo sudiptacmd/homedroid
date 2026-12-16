@@ -39,13 +39,141 @@ class Schedule(val type: String, val time: LocalTime, val hours: Int) {
     }
 }
 
+/**
+ * Per-briefing tuning (issue #222). A routine saved before these options existed has none, and
+ * [from] then returns exactly the earlier behaviour: 12 articles per feed, 400 characters each,
+ * intermediate summaries on, the built-in prompts and the HTTP read timeouts.
+ */
+class BriefingOptions(
+    val maxArticles: Int = DEFAULT_ARTICLES,
+    val maxChars: Int = DEFAULT_CHARS,
+    val skipIntermediate: Boolean = false,
+    /** Empty means the built-in prompt. */
+    val systemPrompt: String = "",
+    val intermediatePrompt: String = "",
+    /** Seconds for the whole run; 0 means no overall limit (each model call keeps its own read timeout). */
+    val timeoutSec: Int = 0,
+) {
+    /** True when nothing differs from the earlier behaviour. */
+    val isDefault get() = maxArticles == DEFAULT_ARTICLES && maxChars == DEFAULT_CHARS && !skipIntermediate &&
+        systemPrompt.isEmpty() && intermediatePrompt.isEmpty() && timeoutSec == 0
+
+    fun toJson(): JSONObject = JSONObject().put("maxArticles", maxArticles).put("maxChars", maxChars).put("skipIntermediate", skipIntermediate)
+        .put("systemPrompt", systemPrompt).put("intermediatePrompt", intermediatePrompt).put("timeoutSec", timeoutSec)
+
+    /** The system message of the final step. The date is always added, also to a custom prompt. */
+    fun finalSystem(now: String) =
+        if (systemPrompt.isEmpty()) "$DEFAULT_SYSTEM Now is $now. $DEFAULT_FORMAT" else "$systemPrompt Now is $now."
+
+    /** The system message of the condensing step. */
+    fun summarySystem() = intermediatePrompt.ifEmpty { DEFAULT_INTERMEDIATE }
+
+    companion object {
+        const val DEFAULT_ARTICLES = 12
+        const val DEFAULT_CHARS = 400
+        const val MAX_PROMPT = 4000
+        const val MIN_TIMEOUT = 30
+        const val MAX_TIMEOUT = 1800
+        const val DEFAULT_SYSTEM = "You write short personal briefings from the material given. Use only that material and say when something is missing."
+        const val DEFAULT_FORMAT = "Write plain text: short paragraphs or bullet points, no tables."
+        const val DEFAULT_INTERMEDIATE = "You condense source material for a personal briefing. Keep names, numbers and dates. Use only what is given."
+
+        /** Reads saved options; absent or null means the earlier behaviour. Throws [IllegalArgumentException] with a message for the user. */
+        fun from(o: JSONObject?): BriefingOptions {
+            if (o == null) return BriefingOptions()
+            fun int(key: String, default: Int, message: String, ok: (Int) -> Boolean): Int {
+                if (!o.has(key) || o.isNull(key)) return default
+                val raw = o.opt(key)
+                val v = (if (raw is Number) raw.takeIf { it.toDouble() == it.toInt().toDouble() }?.toInt() else raw.toString().trim().toIntOrNull())
+                    ?: throw IllegalArgumentException(message)
+                require(ok(v)) { message }
+                return v
+            }
+            fun prompt(key: String, label: String): String {
+                val v = o.optString(key).trim()
+                require(v.length <= MAX_PROMPT) { "$label can be up to $MAX_PROMPT characters" }
+                require(v.none { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' }) { "$label has invalid characters" }
+                return v
+            }
+            return BriefingOptions(
+                int("maxArticles", DEFAULT_ARTICLES, "Use 1 to 50 articles per feed") { it in 1..50 },
+                int("maxChars", DEFAULT_CHARS, "Use 200 to 20000 characters per article") { it in 200..20000 },
+                o.optBoolean("skipIntermediate"),
+                prompt("systemPrompt", "The prompt"),
+                prompt("intermediatePrompt", "The summary prompt"),
+                int("timeoutSec", 0, "Use a timeout of 30 seconds to 30 minutes") { it == 0 || it in MIN_TIMEOUT..MAX_TIMEOUT },
+            )
+        }
+    }
+}
+
+/** How much material the model is given, from the options and the model's context size. */
+class BriefingPlan(
+    /** A source longer than this is condensed first (never when intermediate summaries are skipped). */
+    val summarizeAbove: Int,
+    /** How much of a source the condensing step reads. */
+    val summarizeInput: Int,
+    /** The most one section keeps in the final step under the legacy cut. */
+    val perSection: Int,
+    /** The most the final step receives in all. */
+    val total: Int,
+    /** Share [total] between sections instead of cutting the last ones off. */
+    val fair: Boolean,
+) {
+    companion object {
+        const val LEGACY_TOTAL = 12000
+        private const val UNKNOWN_CONTEXT_TOTAL = 48000
+        /** Tokens kept for the answer and the instruction around the material. */
+        private const val RESERVED_TOKENS = 1200
+        private const val CHARS_PER_TOKEN = 3
+
+        /**
+         * [contextTokens] is the model's context window where it is known (the local model's), else null.
+         * With default options the earlier fixed limits apply, so existing briefings behave as before.
+         */
+        fun of(o: BriefingOptions, contextTokens: Int?): BriefingPlan {
+            if (o.isDefault) return BriefingPlan(2500, 9000, 3000, LEGACY_TOTAL, false)
+            val total = if (contextTokens != null) ((contextTokens - RESERVED_TOKENS) * CHARS_PER_TOKEN).coerceAtLeast(2000) else UNKNOWN_CONTEXT_TOTAL
+            return BriefingPlan(maxOf(2500, o.maxChars), minOf(total, 30000), total, total, true)
+        }
+    }
+}
+
+object BriefingText {
+    /**
+     * Cuts each text to fit [total] characters in all: a text that fits keeps all of it, the rest share
+     * what remains equally. Order is kept, and nothing is cut when everything fits.
+     */
+    fun fit(texts: List<String>, total: Int): List<String> {
+        if (texts.sumOf { it.length } <= total) return texts
+        val limits = IntArray(texts.size)
+        var left = total.coerceAtLeast(0)
+        val open = texts.indices.sortedBy { texts[it].length }.toMutableList()
+        while (open.isNotEmpty()) {
+            val share = left / open.size
+            val i = open.first()
+            if (texts[i].length <= share) { limits[i] = texts[i].length; left -= texts[i].length; open.removeAt(0) }
+            else { open.forEach { limits[it] = share }; break }
+        }
+        return texts.mapIndexed { i, t -> t.take(limits[i]) }
+    }
+
+    /** The material for the final step: each section under its title, within the plan's total. */
+    fun material(sections: List<Pair<String, String>>, plan: BriefingPlan): String {
+        val headers = sections.map { "## ${it.first}\n" }
+        val texts = if (plan.fair) fit(sections.map { it.second }, plan.total - headers.sumOf { it.length + 2 })
+            else sections.map { it.second.take(plan.perSection) }
+        return headers.indices.joinToString("\n\n") { headers[it] + texts[it] }.take(plan.total)
+    }
+}
+
 /** An item from an RSS or Atom feed. */
 class FeedItem(val title: String, val link: String, val summary: String, val date: String)
 
 /** Readers for what routines collect, kept free of Android so they can be tested. */
 object RoutineText {
     /** Items of an RSS 2.0 or Atom feed, newest first as the feed lists them; empty if it isn't one. */
-    fun feed(xml: ByteArray, limit: Int = 12): List<FeedItem> {
+    fun feed(xml: ByteArray, limit: Int = BriefingOptions.DEFAULT_ARTICLES, summaryChars: Int = BriefingOptions.DEFAULT_CHARS): List<FeedItem> {
         val doc = try {
             val f = DocumentBuilderFactory.newInstance().apply {
                 isNamespaceAware = false
@@ -65,7 +193,10 @@ object RoutineText {
             }
             FeedItem(
                 clean(e.text("title")), link,
-                clean(html(e.text("description").ifEmpty { e.text("summary").ifEmpty { e.text("content") } })).take(400),
+                clean(html(e.text("description").ifEmpty { e.text("summary").ifEmpty { e.text("content") } })).let { short ->
+                    // Longer excerpts: feeds that carry the whole article keep it in content:encoded.
+                    if (summaryChars > BriefingOptions.DEFAULT_CHARS) clean(html(e.text("content:encoded"))).takeIf { it.length > short.length } ?: short else short
+                }.take(summaryChars),
                 e.text("pubDate").ifEmpty { e.text("updated").ifEmpty { e.text("published") } },
             )
         }

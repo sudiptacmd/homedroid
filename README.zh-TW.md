@@ -104,6 +104,7 @@ ssh -p 8022 <phone-ip> torrent list        # 查看進度
 | Eclipse Mosquitto | Home Assistant 與智慧家庭裝置使用的 MQTT Broker | 18830 |
 | 網路工具 | 裝置探索、ping、traceroute、DNS、nmap、HTTP、whois、速度測試 | 8800 |
 | Wake on LAN | 對已儲存的電腦傳送 Magic Packet | 8800 |
+| IR blaster | 以手機本身的紅外線發射器傳送紅外線碼（限有發射器的手機；預設關閉） | 8800 |
 | 叢集 | 配對手機、管理服務，以及透過雙向 TLS 移動檔案／應用程式 | 8801 |
 | MCP 伺服器 | 助理工具，使用獨立權杖，預設關閉 | 8800、`/mcp` |
 | Stalwart 郵件伺服器 | 自有網域的 SMTP、IMAP、JMAP 與網頁管理介面 | 2525、2587、4650、9930、8825 |
@@ -266,6 +267,8 @@ Immich 可備份相片和影片，機器學習功能（人臉與智慧搜尋）�
 
 **AdGuard Home** 使用 **1053** 連接埠，因為未 root 的 Android 應用程式無法監聽連接埠 53。Homedroid 的 Tailscale 會將 Tailnet DNS 的 53 連接埠轉送至此服務。可將手機設為自訂名稱伺服器並在 Tailscale 啟用 Override DNS servers，或使用支援上游 DNS 連接埠的路由器。AdGuard 網頁介面使用 3000 連接埠。
 
+**IR blaster** 讓具備紅外線發射器的手機可傳送紅外線碼給電視、冷氣等設備，例如由 Home Assistant 自動化觸發。預設關閉，只有手機回報有發射器時才可使用，否則模組卡片會說明此手機沒有紅外線發射器。它只使用 Android 的 `ConsumerIrManager`（一般的 `TRANSMIT_IR` 權限），不需要 root，也不會自行連線網路。可用 `POST /api/ir/transmit` 搭配 `Authorization: Bearer <控制台密碼>`，內容為 `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}` 或 `{"pronto": "0000 006D …"}`。目前只經過單元測試與控制台模擬測試，尚未在真正的紅外線硬體上測試。
+
 **Wake on LAN** 可從任何能連到控制台的位置，對已儲存的電腦傳送 Magic Packet。**網路工具**直接在手機上執行裝置探索、ping、traceroute、DNS、nmap、HTTP 檢查、whois 和 iperf3／網際網路速度測試。不包含需要 root 的封包擷取功能。
 
 使用 **叢集 → 新增手機** 並輸入相同代碼配對裝置。可在同一個控制台切換手機、連同資料搬移應用程式、在手機間直接複製檔案，並同時檢視所有相機。叢集流量使用 8801 連接埠和雙向 TLS。配對的手機可以互相控制，請保護每一台手機的控制台。一般應用程式故障轉移不會自動進行。
@@ -277,7 +280,7 @@ Immich 可備份相片和影片，機器學習功能（人臉與智慧搜尋）�
 - 控制台 CPU 數值是 Homedroid 程序的負載。溫度數值包含電池溫度和溫控狀態，部分手機也會提供 CPU 溫度。
 - 省電模式可能停止伺服器。請依設定指引操作、在高負載時留意溫度並使用健康電池。Homedroid 不使用 root，無法增加充電上限控制。
 - 本機 HTTP 未加密。遠端存取請使用 Tailscale 或 Cloudflare Tunnel。
-- 遠端存取在 userspace 執行：Tailscale 使用 `--tun=userspace-networking`，因此不需要 root、VPN 名額或 TUN 裝置。ZeroTier 無法如此運作，它需要把網路呈現為 TUN/TAP 介面，而 Android 只會把 TUN 裝置交給透過 `VpnService` 佔用 VPN 名額的應用程式，Homedroid 不佔用該名額。Alpine 3.18 起也不再收錄 `zerotier-one`，Homedroid 執行的是 Alpine 3.24。請改用 Tailscale 或 Cloudflare Tunnel。
+- 遠端存取在 userspace 執行：Tailscale 使用 `--tun=userspace-networking`，因此不需要 root、VPN 名額或 TUN 裝置。ZeroTier 無法如此運作，它需要把網路呈現為 TUN/TAP 介面，而 Android 只會把 TUN 裝置交給透過 `VpnService` 佔用 VPN 名額的應用程式，Homedroid 不佔用該名額。Alpine 3.18 起也不再收錄 `zerotier-one`，Homedroid 執行的是 Alpine 3.25。請改用 Tailscale 或 Cloudflare Tunnel。
 
 手機適合用於檔案、媒體和小型服務。若需要 GPIO、USB 無線電或不受限制的 Linux 系統，Raspberry Pi 會更合適。比較請見[舊手機與 Raspberry Pi](https://homedroid.seltiv.com/compare/)。
 

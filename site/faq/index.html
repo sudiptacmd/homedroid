@@ -19,7 +19,7 @@
 <meta property="og:image" content="https://homedroid.seltiv.com/img/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Homedroid 1.2.0: an old Android phone running a home server and web dashboard">
+<meta property="og:image:alt" content="Homedroid 1.3.0: an old Android phone running a home server and web dashboard">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Android home server FAQ: requirements, root and privacy | Homedroid">
 <meta name="twitter:description" content="Homedroid Android home server FAQ: Android 8+ requirements, no-root setup, Jellyfin, remote access, battery care, webcam support, MacroPads and privacy.">
@@ -84,7 +84,7 @@
       "name": "Does Homedroid need root or Termux?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM."
+        "text": "No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM. Root is only an optional extra: Homedroid never roots a phone or ships su, and does nothing with root until you turn on Settings → Root on a phone you rooted yourself."
       }
     },
     {
@@ -100,7 +100,7 @@
       "name": "Which Android versions are supported?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Android 8.0 or newer is required. On Android 7 or older, installing the APK fails with \"There was a problem parsing the package\"; the phone is too old, and the download is not damaged. APKs are available for arm64-v8a, armeabi-v7a and x86_64, plus a universal build. A 64-bit phone is recommended; Immich, Home Assistant and local llama.cpp models need one, and local models also need Android 10 or newer. Leave storage for the apps and media you install."
+        "text": "Android 8.0 or newer is required. On Android 7 or older, installing the APK fails with \"There was a problem parsing the package\"; the phone is too old, and the download is not damaged. APKs are available for arm64-v8a, armeabi-v7a and x86_64, plus a universal build. A 64-bit phone is recommended; Immich, Home Assistant, Jellyfin and local llama.cpp models need one, and local models also need Android 10 or newer. Leave storage for the apps and media you install."
       }
     },
     {
@@ -137,10 +137,42 @@
     },
     {
       "@type": "Question",
+      "name": "What do the optional root features do?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "If you already rooted the phone with Magisk, KernelSU or APatch, Settings → Root (or System → Root in the dashboard) offers switches that are all off by default: keep modules from being killed by Android, answer on ports 80 and 53, route Wi-Fi repeater clients without a proxy, mount USB disks formatted as ext4, f2fs, exFAT or NTFS, set the CPU governor, reboot on a schedule, and a charge control for Battery guard. An experimental chroot mode runs modules as real root, which is faster but means a compromised module is a compromised phone. Turning a feature off undoes what it changed. Results depend on your kernel and root manager."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does Google Play Protect warn about Homedroid, and what should I do?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Play Protect scores apps on signals, and Homedroid has several: camera, microphone, boot, full-screen and install permissions in one app, downloaded Linux tools, installation from outside Google Play and a small install base. Each permission has a visible use and Homedroid explains it before Android asks. Check the APK first: compare its sha256sum with the matching line in the release's SHA256SUMS file. Then tap More details and Install anyway, or pause Play Protect scanning while you install. The full list is in the permissions document on GitHub."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can Homedroid back up my modules and restore them?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Backups in the dashboard (or Settings → Module backups) copies chosen modules' settings and data to a folder or USB drive on a daily or weekly schedule, keeping the newest 1 to 50 per module. Each module is stopped only while its own archive is written. To restore, open the module's backups, press Restore and type its name; the current state is kept as a pre-restore file first. Backups are ordinary files on your drive, not encrypted, and a drive in the same phone is not an off-site copy."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can the phone forward a port to another device on my network?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, without root. Port forwarding in the dashboard relays a TCP or UDP port on the phone to a private address such as 192.168.2.2, reachable from outside through Tailscale or a Cloudflare Tunnel. Up to 32 rules; the destination must be a private or Tailscale address, and the phone's own addresses are refused. Rules can listen on all networks, only this phone, or the Tailscale address."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Can I use ZeroTier instead of Tailscale?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (--tun=userspace-networking): no root, no VPN slot, no TUN device. ZeroTier's service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone's VPN slot through VpnService, which Homedroid does not do. Alpine also stopped packaging zerotier-one after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service."
+        "text": "Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (--tun=userspace-networking): no root, no VPN slot, no TUN device. ZeroTier's service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone's VPN slot through VpnService, which Homedroid does not do. Alpine also stopped packaging zerotier-one after 3.17, and Homedroid runs Alpine 3.25. Use Tailscale for private access, or Cloudflare Tunnel to publish a service."
       }
     },
     {
@@ -251,7 +283,7 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
 <a href="/">Homedroid</a>
 <span>/</span>Android home server FAQ: requirements, root and privacy</nav>
-<span class="eyebrow">HOMEDROID / 1.2.0</span>
+<span class="eyebrow">HOMEDROID / 1.3.0</span>
 <h1>Homedroid Android home server FAQ.</h1>
 <p class="lead">Homedroid runs a home server on Android 8 or newer without root. This FAQ covers phone requirements, remote access, battery care, Jellyfin, webcam support, MacroPads and privacy.</p>
 <h2>Android home server requirements and answers</h2>
@@ -261,7 +293,7 @@
 </details>
 <details>
 <summary>Does Homedroid need root or Termux?</summary>
-<p>No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM.</p>
+<p>No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM. Root is only an optional extra: Homedroid never roots a phone or ships su, and does nothing with root until you turn on Settings → Root on a phone you rooted yourself.</p>
 </details>
 <details>
 <summary>Does Homedroid collect any data?</summary>
@@ -269,7 +301,7 @@
 </details>
 <details>
 <summary>Which Android versions are supported?</summary>
-<p>Android 8.0 or newer is required. On Android 7 or older, installing the APK fails with &ldquo;There was a problem parsing the package&rdquo;; the phone is too old, and the download is not damaged. APKs are available for arm64-v8a, armeabi-v7a and x86_64, plus a universal build. A 64-bit phone is recommended; Immich, Home Assistant and local llama.cpp models need one, and local models also need Android 10 or newer. Leave storage for the apps and media you install.</p>
+<p>Android 8.0 or newer is required. On Android 7 or older, installing the APK fails with &ldquo;There was a problem parsing the package&rdquo;; the phone is too old, and the download is not damaged. APKs are available for arm64-v8a, armeabi-v7a and x86_64, plus a universal build. A 64-bit phone is recommended; Immich, Home Assistant, Jellyfin and local llama.cpp models need one, and local models also need Android 10 or newer. Leave storage for the apps and media you install.</p>
 </details>
 <details>
 <summary>How much RAM does Homedroid need?</summary>
@@ -288,8 +320,24 @@
 <p>Use Tailscale for private access from your own devices, or Cloudflare Tunnel to publish a service at an HTTPS hostname. Both work behind CGNAT without router port forwarding. The direct LAN dashboard uses plain HTTP, so use it only on a trusted network.</p>
 </details>
 <details>
+<summary>What do the optional root features do?</summary>
+<p>If you already rooted the phone with Magisk, KernelSU or APatch, Settings → Root (or System → Root in the dashboard) offers switches that are all off by default: keep modules from being killed by Android, answer on ports 80 and 53, route Wi-Fi repeater clients without a proxy, mount USB disks formatted as ext4, f2fs, exFAT or NTFS, set the CPU governor, reboot on a schedule, and a charge control for Battery guard. An experimental chroot mode runs modules as real root, which is faster but means a compromised module is a compromised phone. Turning a feature off undoes what it changed. Results depend on your kernel and root manager.</p>
+</details>
+<details>
+<summary>Why does Google Play Protect warn about Homedroid, and what should I do?</summary>
+<p>Play Protect scores apps on signals, and Homedroid has several: camera, microphone, boot, full-screen and install permissions in one app, downloaded Linux tools, installation from outside Google Play and a small install base. Each permission has a visible use and Homedroid explains it before Android asks. Check the APK first: compare its sha256sum with the matching line in the release's SHA256SUMS file. Then tap More details and Install anyway, or pause Play Protect scanning while you install. The full list is in the permissions document on GitHub.</p>
+</details>
+<details>
+<summary>Can Homedroid back up my modules and restore them?</summary>
+<p>Yes. Backups in the dashboard (or Settings → Module backups) copies chosen modules' settings and data to a folder or USB drive on a daily or weekly schedule, keeping the newest 1 to 50 per module. Each module is stopped only while its own archive is written. To restore, open the module's backups, press Restore and type its name; the current state is kept as a pre-restore file first. Backups are ordinary files on your drive, not encrypted, and a drive in the same phone is not an off-site copy.</p>
+</details>
+<details>
+<summary>Can the phone forward a port to another device on my network?</summary>
+<p>Yes, without root. Port forwarding in the dashboard relays a TCP or UDP port on the phone to a private address such as 192.168.2.2, reachable from outside through Tailscale or a Cloudflare Tunnel. Up to 32 rules; the destination must be a private or Tailscale address, and the phone's own addresses are refused. Rules can listen on all networks, only this phone, or the Tailscale address.</p>
+</details>
+<details>
 <summary>Can I use ZeroTier instead of Tailscale?</summary>
-<p>Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (<code>--tun=userspace-networking</code>): no root, no VPN slot, no TUN device. ZeroTier’s service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone’s VPN slot through <code>VpnService</code>, which Homedroid does not do. Alpine also stopped packaging <code>zerotier-one</code> after 3.17, and Homedroid runs Alpine 3.24. Use Tailscale for private access, or Cloudflare Tunnel to publish a service.</p>
+<p>Not on an unrooted Android phone. Tailscale works because its daemon runs in userspace (<code>--tun=userspace-networking</code>): no root, no VPN slot, no TUN device. ZeroTier’s service presents a network to the host as a TUN/TAP interface, and its own manual says it must run as root unless it is not going to join networks. Android hands a TUN device only to an app that takes the phone’s VPN slot through <code>VpnService</code>, which Homedroid does not do. Alpine also stopped packaging <code>zerotier-one</code> after 3.17, and Homedroid runs Alpine 3.25. Use Tailscale for private access, or Cloudflare Tunnel to publish a service.</p>
 </details>
 <details>
 <summary>How does an old phone compare with a Raspberry Pi?</summary>
@@ -404,6 +452,10 @@
 <td>5678</td>
 </tr>
 <tr>
+<th scope="row">Node-RED (flow editor)</th>
+<td>1880</td>
+</tr>
+<tr>
 <th scope="row">Romm (ROM library)</th>
 <td>8095</td>
 </tr>
@@ -414,6 +466,18 @@
 <tr>
 <th scope="row">OpenTubeX Sync (sync server)</th>
 <td>8180</td>
+</tr>
+<tr>
+<th scope="row">YTPTube (yt-dlp web interface)</th>
+<td>8480</td>
+</tr>
+<tr>
+<th scope="row">opencode (AI coding agent, 127.0.0.1 only)</th>
+<td>4096</td>
+</tr>
+<tr>
+<th scope="row">BrightBean Studio (social media)</th>
+<td>8020</td>
 </tr>
 <tr>
 <th scope="row">Cluster mutual TLS</th>
@@ -442,7 +506,7 @@
 <nav aria-label="Footer">
 <a href="/guides/">Guides</a>
 <a href="https://github.com/sudiptacmd/homedroid">Source on GitHub</a>
-<a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.2.0">1.2.0 release notes</a>
+<a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0">1.3.0 release notes</a>
 <a href="https://github.com/sudiptacmd/homedroid/blob/main/LICENSE">GPL-3.0 license</a>
 <a href="https://github.com/sudiptacmd/homedroid/blob/main/THIRD_PARTY.md">Third-party credits</a>
 <a href="/dock/">Dock mode</a>
@@ -451,7 +515,7 @@
 <a href="/compare/">Phone vs Raspberry Pi</a>
 <a href="/llms.txt">llms.txt</a>
 </nav>
-<p class="fine">Last updated <time datetime="2026-12-10">10 December 2026</time> · 1.2.0 · Phone captures from an emulator; dashboard captures use demo data.</p>
+<p class="fine">Last updated <time datetime="2026-12-14">14 December 2026</time> · 1.3.0 · Phone captures from an emulator; dashboard captures use demo data.</p>
 </footer>
 </body>
 </html>

@@ -19,7 +19,7 @@
 <meta property="og:image" content="https://homedroid.seltiv.com/img/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Homedroid 1.2.0: an old Android phone running a home server and web dashboard">
+<meta property="og:image:alt" content="Homedroid 1.3.0: an old Android phone running a home server and web dashboard">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Homedroid: turn an old Android phone into a home server, no root">
 <meta name="twitter:description" content="Turn an old Android phone into a home server with Homedroid. Run a personal file server, home NAS, or lightweight internal web apps without root.">
@@ -53,7 +53,7 @@
   "@id": "https://homedroid.seltiv.com/#app",
   "name": "Homedroid",
   "url": "https://homedroid.seltiv.com/",
-  "softwareVersion": "1.2.0",
+  "softwareVersion": "1.3.0",
   "operatingSystem": "Android 8 or newer",
   "applicationCategory": "UtilitiesApplication",
   "license": "https://github.com/sudiptacmd/homedroid/blob/main/LICENSE",
@@ -62,7 +62,7 @@
     "price": "0",
     "priceCurrency": "USD"
   },
-  "downloadUrl": "https://github.com/sudiptacmd/homedroid/releases/tag/v1.2.0",
+  "downloadUrl": "https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0",
   "screenshot": "https://homedroid.seltiv.com/media/dashboard-overview.webp",
   "author": {
     "@id": "https://homedroid.seltiv.com/#author"
@@ -93,7 +93,7 @@
   "@id": "https://homedroid.seltiv.com/desktop/#app",
   "name": "Homedroid Desktop",
   "url": "https://homedroid.seltiv.com/desktop/",
-  "softwareVersion": "1.2.0",
+  "softwareVersion": "1.3.0",
   "operatingSystem": [
     "Linux",
     "Windows",
@@ -106,7 +106,7 @@
     "price": "0",
     "priceCurrency": "USD"
   },
-  "downloadUrl": "https://github.com/sudiptacmd/homedroid/releases/tag/v1.2.0",
+  "downloadUrl": "https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0",
   "screenshot": "https://homedroid.seltiv.com/media/phone-macropads-oled.webp",
   "author": {
     "@id": "https://homedroid.seltiv.com/#author"
@@ -146,7 +146,7 @@
       "@type": "HowToStep",
       "position": 1,
       "name": "Install the APK",
-      "text": "Download the 1.2.0 APK for your phone. Allow installation from your browser or file manager, then open Homedroid.",
+      "text": "Download the 1.3.0 APK for your phone. Allow installation from your browser or file manager, then open Homedroid.",
       "url": "https://homedroid.seltiv.com/#start"
     },
     {
@@ -224,7 +224,7 @@
 <div class="hero-copy">
 <a class="release-pill" href="#new">
 <span class="status-dot">
-</span> 1.2.0 is here <span aria-hidden="true">↗</span>
+</span> 1.3.0 is here <span aria-hidden="true">↗</span>
 </a>
 <h1>Turn your old<br>Android phone<br>into a <em>home server.</em>
 </h1>
@@ -321,7 +321,7 @@
 <div>
 <span class="eyebrow">WHAT’S NEW / 1.0</span>
 <h2>More useful on the desk.<br>More capable under it.</h2>
-<a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v1.2.0.md">Read the release notes <span aria-hidden="true">↗</span>
+<a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v1.3.0.md">Read the release notes <span aria-hidden="true">↗</span>
 </a>
 </div>
 <div class="new-items">
@@ -337,7 +337,7 @@
 <strong>Your own mail server.</strong> Install Stalwart, follow the guided setup, copy the DNS records and check the result. Home providers often block port 25, so a relay may be needed.</p>
 <p>
 <strong>A Wi-Fi repeater.</strong> The phone hosts a Wi-Fi Direct network and devices connect through its built-in HTTP, SOCKS5 or PAC proxy. Join with a QR code. Apps that ignore proxy settings will not work.</p>
-<p class="fine">Point releases 0.9.6.1 to 1.2.0: local AI starts on Android 17; deleting an app’s library needs the word “delete” typed; installed apps show whether an update is really available, with Check for updates and Update all; Tailscale now starts on Android 11+ phones that block the network interface list, and the dashboard sidebar scrolls without a heavy scrollbar and uses wide screens better.</p>
+<p class="fine">Point releases 0.9.6.1 to 1.3.0: local AI starts on Android 17; deleting an app’s library needs the word “delete” typed; installed apps show whether an update is really available, with Check for updates and Update all; Tailscale now starts on Android 11+ phones that block the network interface list, and the dashboard sidebar scrolls without a heavy scrollbar and uses wide screens better.</p>
 <p class="fine">Also fixed in 0.9.6: DNS-related app install failures, configurable SSH ports, and app updates from the dashboard. The PC webcam gets camera controls (zoom, torch, focus, exposure), and MacroPads can wear your own background, font and icons.</p>
 </div>
 </section>
@@ -368,8 +368,8 @@
 <article class="feature">
 <span class="eyebrow">03 / HOME & NETWORK</span>
 <h3>Keep an eye on the house</h3>
-<p>Run Home Assistant and an Eclipse Mosquitto MQTT broker, use IPCam for live video and motion recordings, send Wake on LAN packets, and diagnose connections with DNS, ping and port scans.</p>
-<span class="feature-meta">Home Assistant · Mosquitto · IPCam · Wake on LAN</span>
+<p>Run Home Assistant and an Eclipse Mosquitto MQTT broker, use IPCam for live video and motion recordings, send Wake on LAN packets, send infrared codes from a phone that has an IR emitter, and diagnose connections with DNS, ping and port scans.</p>
+<span class="feature-meta">Home Assistant · Mosquitto · IPCam · Wake on LAN · IR blaster</span>
 </article>
 <article class="feature">
 <span class="eyebrow">04 / REMOTE ACCESS</span>
@@ -406,6 +406,14 @@
 <h3>Dock, MacroPads and PC webcam</h3>
 <p>A standby clock, a button deck for your computer and a wireless webcam. With camera controls for the webcam, and a MacroPads deck you can restyle.</p>
 <span class="feature-meta">Dock · MacroPads · Homedroid Desktop</span>
+</article>
+<article class="feature">
+<span class="eyebrow">10 / VERSION 2.0</span>
+<h3>What’s new in 2.0</h3>
+<p>Optional root features (off by default): keep-alive, ports 80 and 53, repeater routing without a proxy, USB disks, CPU profile, scheduled reboot, an experimental chroot mode and root charge control for Battery guard. Homedroid never roots a phone.</p>
+<p>Scheduled module backups to a folder or USB drive with restore, port forwarding to devices on your network, optional automatic updates for the app (Android 12+) and for modules in a daily window, and a module start order.</p>
+<p>Morning Briefing options, storage tiles in Dock mode, a login server for Headscale, and a fix for the Wi-Fi repeater’s Wi-Fi Direct group. A fix for the 32-bit clock problem is included but not yet confirmed on a 32-bit phone.</p>
+<span class="feature-meta">Backups · root (opt-in) · port forwarding · updates</span>
 </article>
 </div>
 <p class="fine">Guides: <a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/deploy-hooks.md">deploy hooks and pipelines</a>, <a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mcp.md">MCP setup</a>, <a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mail.md">mail server</a> and <a href="https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/wifi-repeater.md">Wi-Fi repeater</a>.</p>
@@ -495,6 +503,12 @@
 <td>under 1 MB</td>
 <td><span class="cpu low">low</span></td>
 <td>Runs only while sending a wake-up packet.</td>
+</tr>
+<tr>
+<th scope="row">IR blaster</th>
+<td>under 1 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>Runs only while sending an infrared signal.</td>
 </tr>
 <tr>
 <th scope="row">Battery guard</th>
@@ -627,6 +641,12 @@
 <td>About 400 MB idle; rises while running workflows and code nodes.</td>
 </tr>
 <tr>
+<th scope="row">Node-RED</th>
+<td>110–150 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette.</td>
+</tr>
+<tr>
 <th scope="row">Romm</th>
 <td>450–800 MB</td>
 <td><span class="cpu medium">medium</span></td>
@@ -643,6 +663,24 @@
 <td>20–40 MB</td>
 <td><span class="cpu low">low</span></td>
 <td>About 21 MB idle; a sync uses a little CPU for a moment.</td>
+</tr>
+<tr>
+<th scope="row">YTPTube</th>
+<td>135–400 MB</td>
+<td><span class="cpu medium">medium</span></td>
+<td>Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed.</td>
+</tr>
+<tr>
+<th scope="row">opencode</th>
+<td>340–600 MB</td>
+<td><span class="cpu medium">medium</span></td>
+<td>Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.</td>
+</tr>
+<tr>
+<th scope="row">BrightBean Studio</th>
+<td>220–450 MB</td>
+<td><span class="cpu medium">medium</span></td>
+<td>PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.</td>
 </tr>
 </tbody>
 </table>
@@ -941,38 +979,38 @@
 </div>
 <p>Linux uses v4l2loopback. Windows 11 virtual camera support is experimental. On macOS and Windows 10, use the local stream in OBS and start OBS Virtual Camera. macOS input is experimental and has not been tested on hardware.</p>
 <div class="downloads">
-<a class="download" data-os="linux" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-desktop-v1.2.0-linux-x86_64.tar.gz">
+<a class="download" data-os="linux" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-desktop-v1.3.0-linux-x86_64.tar.gz">
 <span>Linux</span>
 <strong>x86_64 <span aria-hidden="true">↗</span>
 </strong>
-<small>tar.gz · <span class="os-hint">1.2.0</span>
+<small>tar.gz · <span class="os-hint">1.3.0</span>
 </small>
 </a>
-<a class="download" data-os="linux" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-desktop-v1.2.0-linux-aarch64.tar.gz">
+<a class="download" data-os="linux" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-desktop-v1.3.0-linux-aarch64.tar.gz">
 <span>Linux</span>
 <strong>ARM64 <span aria-hidden="true">↗</span>
 </strong>
-<small>tar.gz · <span class="os-hint">1.2.0</span>
+<small>tar.gz · <span class="os-hint">1.3.0</span>
 </small>
 </a>
-<a class="download" data-os="windows" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-desktop-v1.2.0-windows-x86_64.zip">
+<a class="download" data-os="windows" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-desktop-v1.3.0-windows-x86_64.zip">
 <span>Windows</span>
 <strong>x86_64 <span aria-hidden="true">↗</span>
 </strong>
-<small>zip · <span class="os-hint">1.2.0</span>
+<small>zip · <span class="os-hint">1.3.0</span>
 </small>
 </a>
-<a class="download" data-os="macos" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-desktop-v1.2.0-macos-universal.tar.gz">
+<a class="download" data-os="macos" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-desktop-v1.3.0-macos-universal.tar.gz">
 <span>macOS</span>
 <strong>Universal <span aria-hidden="true">↗</span>
 </strong>
-<small>tar.gz · <span class="os-hint">1.2.0</span>
+<small>tar.gz · <span class="os-hint">1.3.0</span>
 </small>
 </a>
 </div>
 <p class="fine" id="os-note">Choose your operating system and CPU. All four downloads stay available.</p>
 <div class="actions">
-<a class="button primary" href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.2.0">Get Homedroid Desktop <span aria-hidden="true">↓</span>
+<a class="button primary" href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0">Get Homedroid Desktop <span aria-hidden="true">↓</span>
 </a>
 <a href="/desktop/">Webcam setup and platform notes <span aria-hidden="true">↗</span>
 </a>
@@ -998,7 +1036,7 @@
 <li>
 <span>01</span>
 <h3>Install the APK</h3>
-<p>Download the 1.2.0 APK for your phone. Allow installation from your browser or file manager, then open Homedroid.</p>
+<p>Download the 1.3.0 APK for your phone. Allow installation from your browser or file manager, then open Homedroid.</p>
 </li>
 <li>
 <span>02</span>
@@ -1024,24 +1062,24 @@
 </div>
 </section>
 <section class="wrap section download-section" id="download">
-<span class="eyebrow">HOMEDROID 1.2.0</span>
+<span class="eyebrow">HOMEDROID 1.3.0</span>
 <h2>Give the old phone<br>something to do.</h2>
 <p>Android 8.0 or newer, no root. On Android 7 or older the installer says &ldquo;There was a problem parsing the package&rdquo;. Per-ABI APKs are about 50 to 60 MB and the universal APK is larger. Apps and AI models download separately.</p>
 <div class="actions">
-<a class="button primary" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-1.2.0-arm64-v8a.apk">Download APK · ARM64 <span aria-hidden="true">↓</span>
+<a class="button primary" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-1.3.0-arm64-v8a.apk">Download APK · ARM64 <span aria-hidden="true">↓</span>
 </a>
 <a class="button star-button" href="https://github.com/sudiptacmd/homedroid">★ Star on GitHub<span class="star-count" data-stars hidden></span>
 </a>
 </div>
 <p class="fine" data-release-downloads hidden><strong></strong> total app downloads on GitHub</p>
 <div class="apk-alternatives">
-<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-1.2.0-armeabi-v7a.apk">32-bit ARM</a>
-<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-1.2.0-x86_64.apk">x86_64 / emulators</a>
-<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/homedroid-1.2.0-universal.apk">Universal APK</a>
-<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.2.0/SHA256SUMS">SHA256SUMS</a>
+<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-1.3.0-armeabi-v7a.apk">32-bit ARM</a>
+<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-1.3.0-x86_64.apk">x86_64 / emulators</a>
+<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-1.3.0-universal.apk">Universal APK</a>
+<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/SHA256SUMS">SHA256SUMS</a>
 </div>
 <p class="fine star-ask">Homedroid is free and open source. If it gave your old phone a new job, a star on GitHub helps other people find it.</p>
-<p class="fine">Already installed? Use Settings → App updates in the dashboard. Check <a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.2.0">the release</a> for availability and release notes.</p>
+<p class="fine">Already installed? Use Settings → App updates in the dashboard. Check <a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0">the release</a> for availability and release notes.</p>
 </section>
 <section class="wrap section faq-section" id="faq">
 <div>
@@ -1058,7 +1096,7 @@
 </details>
 <details>
 <summary>Does Homedroid need root or Termux?</summary>
-<p>No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM.</p>
+<p>No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM. Root is only an optional extra: Homedroid never roots a phone or ships su, and does nothing with root until you turn on Settings → Root on a phone you rooted yourself.</p>
 </details>
 <details>
 <summary>Does Homedroid collect any data?</summary>
@@ -1066,7 +1104,7 @@
 </details>
 <details>
 <summary>Which Android versions are supported?</summary>
-<p>Android 8.0 or newer is required. On Android 7 or older, installing the APK fails with &ldquo;There was a problem parsing the package&rdquo;; the phone is too old, and the download is not damaged. APKs are available for arm64-v8a, armeabi-v7a and x86_64, plus a universal build. A 64-bit phone is recommended; Immich, Home Assistant and local llama.cpp models need one, and local models also need Android 10 or newer. Leave storage for the apps and media you install.</p>
+<p>Android 8.0 or newer is required. On Android 7 or older, installing the APK fails with &ldquo;There was a problem parsing the package&rdquo;; the phone is too old, and the download is not damaged. APKs are available for arm64-v8a, armeabi-v7a and x86_64, plus a universal build. A 64-bit phone is recommended; Immich, Home Assistant, Jellyfin and local llama.cpp models need one, and local models also need Android 10 or newer. Leave storage for the apps and media you install.</p>
 </details>
 </div>
 </section>
@@ -1082,7 +1120,7 @@
 <a href="https://github.com/sudiptacmd/homedroid/discussions">Discussions</a>
 <a href="/guides/">Guides</a>
 <a href="https://github.com/sudiptacmd/homedroid">Source on GitHub</a>
-<a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.2.0">1.2.0 release notes</a>
+<a href="https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0">1.3.0 release notes</a>
 <a href="https://github.com/sudiptacmd/homedroid/blob/main/LICENSE">GPL-3.0 license</a>
 <a href="https://github.com/sudiptacmd/homedroid/blob/main/THIRD_PARTY.md">Third-party credits</a>
 <a href="/dock/">Dock mode</a>
@@ -1091,7 +1129,7 @@
 <a href="/compare/">Phone vs Raspberry Pi</a>
 <a href="/llms.txt">llms.txt</a>
 </nav>
-<p class="fine">Last updated <time datetime="2026-12-10">10 December 2026</time> · 1.2.0 · Phone captures from an emulator; dashboard captures use demo data.</p>
+<p class="fine">Last updated <time datetime="2026-12-14">14 December 2026</time> · 1.3.0 · Phone captures from an emulator; dashboard captures use demo data.</p>
 </footer>
 </body>
 </html>

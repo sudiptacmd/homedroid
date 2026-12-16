@@ -88,6 +88,20 @@ class AppArchiveTest {
         assertThrows(IOException::class.java) { AppArchive.read(roots, ByteArrayInputStream("nope".toByteArray())) }
     }
 
+    @Test fun aLinkOrFileCannotReplaceAModuleFolder() {
+        val dst = tmp.newFolder("dst")
+        File(dst, "keep").writeText("x")
+        val roots = listOf(AppArchive.Root("appdata", dst))
+        for (type in listOf('L', 'F')) {
+            assertThrows(IOException::class.java) {
+                AppArchive.read(roots, ByteArrayInputStream(hostile(type to "appdata")), foldersOnly = true)
+            }
+            assertTrue(dst.isDirectory && File(dst, "keep").exists())
+        }
+        // A folder entry for the root itself is how every archive starts.
+        AppArchive.read(roots, ByteArrayInputStream(hostile('D' to "appdata")), foldersOnly = true)
+    }
+
     @Test fun refusesToWriteThroughALinkItCreated() {
         val dst = tmp.newFolder("dst")
         val probe = File(dst, "probe")
@@ -97,5 +111,37 @@ class AppArchiveTest {
         assertThrows(IOException::class.java) {
             AppArchive.read(roots, ByteArrayInputStream(hostile('L' to "appdata/link", 'F' to "appdata/link/etc/passwd")))
         }
+    }
+
+    @Test fun rootNamesListsPartsWithoutUnpacking() {
+        val a = tree("rn-a"); val lib = tmp.newFolder("rn-lib").apply { File(this, "x.bin").writeBytes(ByteArray(300_000)) }
+        val out = ByteArrayOutputStream()
+        AppArchive.write(listOf(AppArchive.Root("data0", a), AppArchive.Root("appdata", tmp.newFolder("rn-b")), AppArchive.Root("library", lib)), out)
+        assertEquals(setOf("data0", "appdata", "library"), AppArchive.rootNames(ByteArrayInputStream(out.toByteArray())))
+        assertEquals(emptySet<String>(), AppArchive.rootNames(ByteArrayInputStream(ByteArrayOutputStream().also { AppArchive.write(emptyList(), it) }.toByteArray())))
+        assertThrows(IOException::class.java) { AppArchive.rootNames(ByteArrayInputStream("not an archive at all".toByteArray())) }
+        assertThrows(IOException::class.java) { AppArchive.rootNames(ByteArrayInputStream(out.toByteArray().copyOf(out.size() - 50))) }
+    }
+
+    @Test fun anArchiveCannotChmodOrEnterWhatALinkPointsTo() {
+        assumeTrue(try { Files.createSymbolicLink(File(tmp.root, "probe").toPath(), tmp.root.toPath()); true } catch (_: Exception) { false })
+        val outside = tmp.newFolder("outside-dir")
+        val dst = tmp.newFolder("dst-link")
+        Files.createSymbolicLink(File(dst, "d").toPath(), outside.toPath())
+        val bytes = ByteArrayOutputStream().also { o ->
+            DataOutputStream(o).apply {
+                write("HDMOVE1\n".toByteArray())
+                writeByte('D'.code); writeUTF("appdata/d"); writeInt(0b111_000_000); writeLong(0)
+                writeByte('E'.code)
+            }
+        }.toByteArray()
+        assertThrows(IOException::class.java) { AppArchive.read(listOf(AppArchive.Root("appdata", dst)), ByteArrayInputStream(bytes)) }
+    }
+
+    @Test fun anEntryForAnotherModulesPartIsRefused() {
+        val src = tree("other")
+        val out = ByteArrayOutputStream()
+        AppArchive.write(listOf(AppArchive.Root("data1", src)), out)
+        assertThrows(IOException::class.java) { AppArchive.read(listOf(AppArchive.Root("data0", tmp.newFolder("d0"))), ByteArrayInputStream(out.toByteArray())) }
     }
 }

@@ -23,23 +23,30 @@ class AiConfig(ctx: Context) {
         get() = prefs.getBoolean("enabled", false)
         set(v) = prefs.edit().putBoolean("enabled", v).apply()
 
+    /**
+     * Cloud provider keys and the API keys, encrypted with the keystore like the other secrets.
+     * Plaintext values an earlier version left in these preferences are encrypted on first read.
+     */
+    private val secrets = SecretStore(prefs)
+
     /** The key other apps use for the API on port 8090, made on first use. */
     var key: String
-        get() = prefs.getString("key", null) ?: newKey().also { key = it }
-        set(v) { prefs.edit().putString("key", v).commit() }
+        // An unreadable key is not replaced; the API refuses an empty one.
+        get() = secrets.get("key") ?: if (secrets.unreadable("key")) "" else newKey().also { secrets.put("key", it) }
+        set(v) = secrets.put("key", v)
 
     /**
      * The key llama-server's loopback port requires (LLAMA_API_KEY) and our own proxy sends, so a
      * program on the phone or a tailnet peer can't use the model by connecting to 127.0.0.1:8091.
      */
     val localKey: String
-        get() = prefs.getString("local_key", null) ?: newKey().also { prefs.edit().putString("local_key", it).commit() }
+        get() = secrets.get("local_key") ?: if (secrets.unreadable("local_key")) "" else newKey().also { secrets.put("local_key", it) }
 
     var providers: List<Provider>
         get() = try {
-            JSONArray(prefs.getString("providers", "[]")).let { a -> (0 until a.length()).map { Provider.from(a.getJSONObject(it)) } }
+            JSONArray(secrets.get("providers") ?: "[]").let { a -> (0 until a.length()).map { Provider.from(a.getJSONObject(it)) } }
         } catch (_: Exception) { emptyList() }
-        set(v) { prefs.edit().putString("providers", JSONArray().apply { v.forEach { put(it.toStored()) } }.toString()).commit() }
+        set(v) = secrets.put("providers", JSONArray().apply { v.forEach { put(it.toStored()) } }.toString())
 
     /** The downloaded model file the phone runs, if any. */
     var localModel: String?
@@ -147,13 +154,13 @@ class Ai(context: Context) {
 
     // --- chat -----------------------------------------------------------------------------
 
-    private fun open(t: AiCore.Target, body: JSONObject): HttpURLConnection {
+    private fun open(t: AiCore.Target, body: JSONObject, readTimeoutMs: Int? = null): HttpURLConnection {
         val bytes = JSONObject(body.toString()).put("model", t.model).toString().toByteArray()
         return (URL(t.url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 10_000
             // A phone may take minutes to answer a long prompt.
-            readTimeout = if (t.local) 600_000 else 180_000
+            readTimeout = readTimeoutMs ?: if (t.local) 600_000 else 180_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             if (t.key.isNotEmpty()) setRequestProperty("Authorization", "Bearer ${t.key}")
@@ -198,15 +205,18 @@ class Ai(context: Context) {
     }
 
     /** One complete answer, for routines. Returns the text and where it ran. */
-    fun chat(model: String, messages: JSONArray, maxTokens: Int = 700): Pair<String, AiCore.Target> {
+    fun chat(model: String, messages: JSONArray, maxTokens: Int = 700, readTimeoutMs: Int? = null): Pair<String, AiCore.Target> {
         val t = target(model)
         val body = JSONObject().put("messages", messages).put("stream", false).put("max_tokens", maxTokens).put("temperature", 0.3)
-        return AiCore.content(complete(t, body)) to t
+        return AiCore.content(complete(t, body, readTimeoutMs)) to t
     }
 
+    /** The context window of [t] in tokens when it is known: the on-phone model's; null for a cloud service. */
+    fun contextTokens(t: AiCore.Target): Int? = if (t.local) cfg.contextSize else null
+
     /** One non-streaming chat completion, whole: the MCP agent reads its tool calls. */
-    fun complete(t: AiCore.Target, body: JSONObject): JSONObject {
-        val conn = open(t, body)
+    fun complete(t: AiCore.Target, body: JSONObject, readTimeoutMs: Int? = null): JSONObject {
+        val conn = open(t, body, readTimeoutMs)
         try {
             val status = conn.responseCode
             val text = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
@@ -220,7 +230,7 @@ class Ai(context: Context) {
     private fun handleApi(r: Request): Response {
         if (r.method == "GET" && r.path == "/") return Response(200, "Homedroid AI: OpenAI-compatible API at /v1\n".toByteArray(), "text/plain")
         val given = AuthSecurity.bearer(r.headers) ?: return Response.error(401, "Send the Homedroid AI key as: Authorization: Bearer <key>")
-        val result = guard.password(r.remote) { MessageDigest.isEqual(given.toByteArray(), cfg.key.toByteArray()) }
+        val result = guard.password(r.remote) { cfg.key.let { it.isNotEmpty() && MessageDigest.isEqual(given.toByteArray(), it.toByteArray()) } }
         if (!result.accepted) {
             return if (result.retrySeconds > 0) Response.json(JSONObject().put("error", "Too many wrong keys; try again in ${result.retrySeconds} seconds"), 429)
             else Response.error(401, "Wrong key")
@@ -321,7 +331,10 @@ class Ai(context: Context) {
             r.method == "POST" && seg == listOf("download", "cancel") -> { download?.cancelled = true; Response.ok() }
             r.method == "DELETE" && seg.size == 2 && seg[0] == "files" -> deleteModel(seg[1])
             r.method == "POST" && seg == listOf("runtime", "install") -> installRuntime()
-            r.method == "POST" && seg == listOf("runtime", "upload") -> llama.upload(r)?.let { Response.error(400, it) } ?: Response.ok().also { if (cfg.enabled) ServerService.reconcile(ctx, forceRestart = setOf(SERVICE)) }
+            r.method == "POST" && seg == listOf("runtime", "upload") -> llama.upload(r)?.let { Response.error(400, it) } ?: Response.ok().also {
+                // Listing devices runs the runtime for seconds: off the request thread, before the restart.
+                Thread({ llama.refreshDevices(); if (cfg.enabled) ServerService.reconcile(ctx, forceRestart = setOf(SERVICE)) }, "ai-runtime").apply { isDaemon = true; start() }
+            }
             r.method == "POST" && seg == listOf("benchmark") -> benchmark()
             r.method == "POST" && seg == listOf("runtime", "remove") -> { llama.remove(); if (cfg.enabled) ServerService.reconcile(ctx); Response.ok() }
             else -> Response.error(404, "No such AI endpoint")
@@ -500,7 +513,7 @@ class Ai(context: Context) {
         return job("Installing llama.cpp for this phone") {
             Jobs.line("Downloading ${llama.bundle?.optString("file")} (${(llama.bundle?.optLong("bytes") ?: 0) shr 20} MB)")
             llama.download()?.also { Jobs.line(it) } ?: run {
-                val devices = llama.devices()
+                val devices = llama.refreshDevices()
                 Jobs.line(if (devices.isEmpty()) "Installed. No GPU that llama.cpp can use was found; models run on the CPU."
                     else "Installed. GPU: " + devices.joinToString { "${it.second} (${it.first})" })
                 null
@@ -546,7 +559,7 @@ class Ai(context: Context) {
             val llama = LlamaRuntime(ctx)
             if (!c.enabled || benchmarking || !model.isFile || !llama.installed) return null
             val args = listOf(
-                "-m", model.path, "--alias", alias(file),
+                "-m", model.absolutePath, "--alias", alias(file),
                 "--host", "127.0.0.1", "--port", AiCore.LOCAL_PORT.toString(),
                 "-c", c.contextSize.toString(), "-t", c.effectiveThreads.toString(),
                 // llama.cpp's threads busy-wait for work by default (poll 50): on a phone that kept
@@ -557,7 +570,7 @@ class Ai(context: Context) {
                 "--jinja",
             ) + llama.deviceArgs()
             // The key goes through the environment so it doesn't show up in the process list.
-            return Spec(SERVICE, llama.command("llama-server", args), mapOf("LLAMA_API_KEY" to c.localKey), llama.dir)
+            return Spec(SERVICE, llama.command("llama-server", args), mapOf("LLAMA_API_KEY" to c.localKey), llama.serverDir())
         }
     }
 }

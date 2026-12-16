@@ -112,12 +112,12 @@ function page(language, {state, fail} = {}) {
     $: sel => nodes[sel] || assert.fail(`no element ${sel}`),
     esc: s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch])),
     icon: n => `<svg data-icon="${n}"></svg>`, setHTML: (node, h) => { node.innerHTML = h; },
-    notice: (kind, text) => `<div class="notice ${kind}">${text}</div>`,
+    notice: (kind, text, extra = "") => `<div class="notice ${kind}">${text}${extra}</div>`,
     switchBtn: (act, on, label) => `<button role="switch" aria-checked="${!!on}" aria-label="${label}" data-act="${act}"></button>`,
     mailBullets: items => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`,
     isOn: btn => btn.on, setSwitch: (btn, on) => { btn.on = on; }, toast: (m, bad = false) => toasts.push([m, bad]), refresh: () => calls.push(['refresh']),
     ask: async o => { asks.push(o); return o.answer ?? box.answer; }, formDialog: o => { dialogs.push(o); },
-    registerPage() {}, ACT: {},
+    registerPage() {}, ACT: {}, INP: {},
     api: async (path, o = {}) => {
       calls.push([path, o.method || 'GET', o.body]);
       if (fail && o.method === 'POST') throw Object.assign(new Error('English from the phone'), fail);
@@ -139,7 +139,7 @@ test('the page is drawn in the browser language, right to left in Arabic', async
     for (const k of ['stCharging', 'plugTitle', 'addrOn', 'addrOff', 'addrHidden', 'change', 'remove', 'howTitle', 'how5']) assert.ok(all.includes(p.box.esc(c[k])), `${locale} ${k}`);
     assert.ok(all.includes(p.box.esc(H.bgOutcome({code: 'redirect', status: 302}, c))), `${locale} last result`);
     assert.doesNotMatch(all, /[{}]|undefined/, locale); assert.doesNotMatch(all, /[٠-٩]/, `${locale} digits`);
-    assert.match(all, /<bdi class="mono" dir="ltr">http:\/\/192\.168\.1\.50\/…<\/bdi>/);
+    assert.match(all, /<bdi class="mono" dir="ltr"( translate="no")?>http:\/\/192\.168\.1\.50\/…<\/bdi>/);
     if (locale !== 'en') for (const english of ['Keep the battery', 'The smart plug', 'How it works', 'Last request', 'Not set', 'Change']) assert.ok(!all.includes(english), `${locale} still shows "${english}"`);
   }
 });
@@ -253,4 +253,90 @@ test('mock battery guard: the switch, the module card and the test buttons', asy
     assert.deepEqual([lost.data.last.ok, lost.data.last.code, lost.data.last.status], [false, code, status]);
     assert.equal(lost.data.battery.charging, true, 'a request that failed switched nothing');
   }
+});
+
+// ---- root control ----
+
+test('root control: every state has a sentence in every language, and the direction follows the level', () => {
+  const base = {control: 'root', low: 30, high: 80, battery: {level: 55, charging: true}};
+  for (const locale of LOCALES) for (const state of ['off', 'needs_root', 'no_control_file', 'charging', 'holding', 'waiting']) {
+    assert.ok(COPY[locale][H.BG_STATES[state].label], state);
+    const text = H.bgSummary({...base, state}, COPY[locale]);
+    assert.ok(text.length > 10, state); assert.doesNotMatch(text, /[{}]/, `${locale} ${state}`);
+  }
+  assert.match(H.bgSummary({...base, state: 'charging'}, EN), /at 55%\. Charging is stopped at 80%/);
+  assert.match(H.bgSummary({...base, state: 'holding'}, EN), /paused, at 55%\. It resumes at 30%/);
+  assert.match(H.bgSummary({...base, state: 'waiting', battery: {level: 81, charging: true}}, EN), /stopping charging/);
+  assert.match(H.bgSummary({...base, state: 'waiting', battery: {level: 29, charging: true}}, EN), /resuming charging/);
+  assert.match(H.bgSummary({...base, state: 'needs_root'}, EN), /needs root access/);
+  assert.match(H.bgSummary({...base, state: 'no_control_file'}, EN), /smart plug instead/);
+  // The plug's wording is untouched.
+  assert.match(H.bgSummary({...base, control: 'plug', state: 'charging'}, EN), /plug is switched off at 80%/);
+});
+
+test('root control: the form drops the plug addresses and sends the control', () => {
+  assert.deepEqual(plain(H.bgBody({control: 'root', low: '30', high: '80', method: 'GET', onUrl: ON, offUrl: 'not a url'}, EN)), {low: 30, high: 80, method: 'GET', control: 'root'});
+  assert.deepEqual(plain(H.bgBody({control: 'plug', low: '30', high: '80', method: 'GET', onUrl: ON}, EN)), {low: 30, high: 80, method: 'GET', control: 'plug', onUrl: ON});
+  assert.equal(H.bgBody({control: 'bogus', low: '30', high: '80'}, EN).control, 'plug');
+  assert.throws(() => H.bgBody({control: 'root', low: '75', high: '80'}, EN), /at least 10%/);
+});
+
+test('root control: the page shows the control file, a notice linking to Root, and no plug tests', async () => {
+  for (const locale of LOCALES) {
+    const language = {en: 'en-US', 'pt-BR': 'pt-BR', ar: 'ar', ru: 'ru'}[locale], c = COPY[locale];
+    const p = page(language, {state: {control: 'root', state: 'needs_root', rootReady: false, controlFile: null, onUrl: '', offUrl: '', last: {action: 'off', time: 1_800_000_000, ok: false, code: 'write_failed', status: 0}}});
+    await p.P.renderBattery();
+    const head = p.nodes['#bgHead'].innerHTML, card = p.nodes['#bgPlug'].innerHTML;
+    assert.ok(head.includes(p.box.esc(c.stNeedsRoot)), `${locale} badge`); assert.ok(head.includes(p.box.esc(c.sumNeedsRoot)), `${locale} sentence`);
+    assert.match(head, /<a href="#root">/); assert.ok(head.includes(p.box.esc(c.rootNoticeLink)), `${locale} link`);
+    assert.ok(head.includes(p.box.esc(c.lastStop.split('{')[0])), `${locale} last write`); assert.ok(head.includes(p.box.esc(c.outWriteFailed)), `${locale} write result`);
+    assert.ok(card.includes(p.box.esc(c.rootTitle)), `${locale} card`); assert.ok(card.includes(p.box.esc(c.ctlFileUnknown)), `${locale} unknown file`);
+    assert.ok(!card.includes('bgTest') && !card.includes('bgRemove'), 'no plug buttons'); assert.doesNotMatch(head + card, /[{}]|undefined/, locale);
+    assert.ok(p.nodes['#bgHow'].innerHTML.includes(p.box.esc(c.how6)), `${locale} how6`);
+  }
+  const ready = page('en', {state: {control: 'root', state: 'charging', rootReady: true, controlFile: '/sys/class/power_supply/battery/batt_slate_mode', onUrl: '', offUrl: ''}});
+  await ready.P.renderBattery();
+  assert.doesNotMatch(ready.nodes['#bgHead'].innerHTML, /href="#root"/);
+  assert.match(ready.nodes['#bgPlug'].innerHTML, /<bdi class="mono" dir="ltr" translate="no">\/sys\/class\/power_supply\/battery\/batt_slate_mode<\/bdi>/);
+  assert.ok(ready.nodes['#bgHead'].innerHTML.includes('Charging is stopped at 80%'));
+  const none = page('en', {state: {control: 'root', state: 'no_control_file', rootReady: true, controlFile: ''}});
+  await none.P.renderBattery(); assert.ok(none.nodes['#bgPlug'].innerHTML.includes(EN.ctlFileNone));
+});
+
+test('root control: the dialog offers the control and hides the plug fields for root', async () => {
+  const p = page('pt-BR', {state: {control: 'plug'}}), c = COPY['pt-BR'];
+  await p.P.renderBattery(); p.ACT.bgEdit();
+  const body = p.dialogs[0].body;
+  assert.match(body, /<select name="control" data-input="bgControl">/);
+  assert.ok(body.includes(p.box.esc(c.ctlPlug)) && body.includes(p.box.esc(c.ctlRoot)) && body.includes(p.box.esc(c.fControl)));
+  assert.match(body, /<option value="plug" selected>/); assert.doesNotMatch(body, /id="bgAddr"[^>]*display:none/);
+  await p.dialogs[0].submit({values: {control: 'root', onUrl: ON, offUrl: '', method: 'GET', low: '30', high: '80'}});
+  assert.deepEqual(plain(p.calls.at(-2)), ['battery-guard', 'POST', {low: 30, high: 80, method: 'GET', control: 'root'}]);
+  const r = page('en', {state: {control: 'root'}}); await r.P.renderBattery(); r.ACT.bgEdit();
+  assert.match(r.dialogs[0].body, /<option value="root" selected>/); assert.match(r.dialogs[0].body, /id="bgAddr" class="stack" style="display:none"/);
+  // Changing the select shows or hides the plug fields.
+  const hidden = {style: {display: ''}};
+  const q = page('en'); q.box.$ = sel => sel === '#bgAddr' ? hidden : assert.fail(sel);
+  vm.runInContext("INP.bgControl({value: 'root'})", q.box); assert.equal(hidden.style.display, 'none');
+  vm.runInContext("INP.bgControl({value: 'plug'})", q.box); assert.equal(hidden.style.display, '');
+});
+
+test('mock battery guard: root control needs root features, then reports the control file', async t => {
+  const r = await mock(t);
+  const s0 = (await r('battery-guard')).data;
+  assert.deepEqual([s0.control, s0.rootReady, s0.controlFile], ['plug', false, null]);
+  const bad = await r('battery-guard', 'POST', {control: 'magic'}); assert.equal(bad.status, 400); assert.equal(bad.data.code, 'control');
+  const noRoot = await r('battery-guard', 'POST', {control: 'root'}); assert.equal(noRoot.status, 400); assert.equal(noRoot.data.code, 'no_root');
+  for (const code of ['control', 'no_root']) assert.ok(H.BG_ERRORS[code], code);
+  assert.equal((await r('battery-guard')).data.control, 'plug', 'a rejected form changes nothing');
+  assert.equal((await r('root', 'POST', {enabled: true})).status, 200);
+  const set = (await r('battery-guard', 'POST', {control: 'root'})).data;
+  assert.deepEqual([set.control, set.rootReady, set.controlFile], ['root', true, '/sys/class/power_supply/battery/batt_slate_mode']);
+  assert.ok(H.BG_STATES[set.state], set.state); assert.ok(H.bgSummary(set, EN).length > 10);
+  const test = await r('battery-guard/test', 'POST', {action: 'off'}); assert.equal(test.status, 409); assert.equal(test.data.code, 'control');
+  // Root going away only changes the status; the setting stays and can be edited.
+  await r('root', 'POST', {enabled: false});
+  const lost = (await r('battery-guard')).data; assert.deepEqual([lost.control, lost.rootReady, lost.state], ['root', false, 'needs_root']);
+  assert.equal((await r('battery-guard', 'POST', {low: 35})).status, 200);
+  assert.equal((await r('battery-guard', 'POST', {control: 'plug'})).data.control, 'plug');
 });
