@@ -371,6 +371,7 @@
     "name": "Home Assistant",
     "description": "Home automation hub. Network and cloud integrations work; USB radios and Bluetooth need root.",
     "port": 8123,
+    "after": ["mosquitto"],
     "setupNotice": true,
     "size": "≈ 900 MB",
     "arches": [

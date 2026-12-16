@@ -561,6 +561,7 @@
     <string name="apps_setup_login">設定登入資料</string>
     <string name="apps_setup_notice">請立即完成設定：第一個開啟 %1$s 的人會成為管理員。請先開啟並建立您的帳號，以免網路上的其他人搶先。</string>
     <string name="apps_setup_notice_dismiss">知道了</string>
+    <string name="apps_starts_after">在 %1$s 之後啟動</string>
     <string name="apps_setup_login_title">設定 %1$s 的登入資料</string>
     <string name="apps_setup_login_hint">在你為 %1$s 建立管理員帳戶前，連接埠 %2$d 會保持關閉。</string>
     <string name="apps_setup_login_username">使用者名稱</string>

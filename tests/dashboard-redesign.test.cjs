@@ -239,7 +239,7 @@ test('checkModUpdates and updateAllMods call expected APIs, prompt cleanly and r
     {id: 'jellyfin', name: 'Jellyfin', installed: true, update: {status: 'outdated'}},
     {id: 'qbittorrent', name: 'qBittorrent', installed: true, update: {status: 'current'}},
     {id: 'adguard', name: 'AdGuard Home', installed: true, update: {status: 'outdated'}},
-    {id: 'homeassistant', name: 'Home Assistant', installed: true, update: {status: 'error'}},
+    {id: 'homeassistant', name: 'Home Assistant', kind: 'app', installed: true, update: {status: 'error'}},
   ];
   let refreshed = 0, askResult = null, failNext = false;
   const ctx = vm.createContext({
@@ -1043,4 +1043,50 @@ test('the first apk update that moves Alpine asks first, names the big jumps and
     await t.ctx.ACT.updateMod({dataset: {id: 'adguard'}, disabled: false});
     assert.equal(t.prompts[0].locale, loc); assert.notEqual(t.prompts[0].title, copy.en.title('3.25'));
   }
+});
+test('start order: the card names what a module waits for, and the dialog saves only the user choices', async () => {
+  const start = script.indexOf('// ---- Modules'), end = script.indexOf('const findMod =', start);
+  const sStart = script.indexOf('// ---- Start order ---'), sEnd = script.indexOf('// ---- End start order ---', sStart);
+  assert.ok(sStart > 0 && sEnd > sStart && end > start);
+  const calls = [], toasts = [], boxes = [];
+  const form = {innerHTML: '', replaceChildren() { this.innerHTML = ''; }, querySelectorAll: () => boxes.filter(b => b.checked)};
+  const dialog = {showModal() { this.open = true; }};
+  const apps = [
+    {id: 'homeassistant', name: 'Home Assistant', kind: 'app', installed: true, startAfterCatalog: ['mosquitto'], startAfterUser: ['jellyfin']},
+    {id: 'mosquitto', name: 'Mosquitto', installed: false, startAfterCatalog: [], startAfterUser: []},
+    {id: 'jellyfin', name: 'Jellyfin', installed: true, startAfterCatalog: [], startAfterUser: []},
+    {id: 'adguard', name: 'AdGuard', installed: true, startAfterCatalog: [], startAfterUser: ['homeassistant']},
+  ];
+  const ctx = vm.createContext({
+    esc: s => String(s ?? '').replaceAll('<', '&lt;'), icon: () => '', badge: () => '', GUIDES: {}, navigator: {language: 'en'},
+    toast: m => toasts.push(m), $: s => s === '#modal' ? dialog : form,
+    api: async (path, options) => { calls.push({path, options}); return {}; },
+    run: async (p, done) => { await p; toasts.push(done); },
+    findMod: id => apps.find(a => a.id === id),
+  });
+  vm.runInContext(script.slice(start, end), ctx);
+  vm.runInContext(script.slice(sStart, sEnd), ctx);
+  vm.runInContext(`modules = {job: {running: false}, core: [], apps: ${JSON.stringify(apps)}}`, ctx);
+  const card = vm.runInContext(`modCard(modules.apps[0])`, ctx);
+  assert.match(card, /Starts after: <span class="ellipsis" translate="no">Mosquitto, Jellyfin<\/span>/);
+  assert.match(card, /data-act="startOrder" data-id="homeassistant"/);
+  assert.doesNotMatch(vm.runInContext(`modCard(modules.apps[2])`, ctx), /Starts after:/);
+  // Rows: the catalog's choice is fixed, a module that already waits for this one is blocked, an uninstalled one is marked.
+  const rows = JSON.parse(vm.runInContext(`JSON.stringify(startOrderRows(modules.apps[0], modules.apps))`, ctx));
+  assert.deepEqual(rows.map(r => [r.id, r.fixed, r.blocked, r.on]), [['mosquitto', true, false, true], ['jellyfin', false, false, true], ['adguard', false, true, false]]);
+  const pending = vm.runInContext(`startOrderEdit('homeassistant')`, ctx);
+  assert.match(form.innerHTML, /Set by Homedroid/);
+  assert.match(form.innerHTML, /Already starts after this module/);
+  assert.match(form.innerHTML, /name="after" value="adguard" disabled/);
+  boxes.push({value: 'mosquitto', checked: true}, {value: 'jellyfin', checked: true});
+  dialog.returnValue = 'ok'; dialog.onclose();
+  await pending;
+  assert.equal(calls[0].path, 'modules/homeassistant/start-after');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].options.body)), {after: ['jellyfin']}); // Mosquitto is the catalog's, not saved
+  assert.deepEqual(toasts, ['Start order saved']);
+  // Cancelling sends nothing.
+  const cancelled = vm.runInContext(`startOrderEdit('homeassistant')`, ctx);
+  dialog.returnValue = 'cancel'; dialog.onclose();
+  await cancelled;
+  assert.equal(calls.length, 1);
 });

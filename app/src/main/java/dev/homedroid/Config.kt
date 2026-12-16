@@ -258,6 +258,14 @@ class Config(ctx: Context) {
 
     fun setDisabled(id: String, off: Boolean) = prefs.edit().putBoolean("disabled.$id", off).apply()
 
+    /** Modules [id] waits for before it starts (the user's choice, on top of the catalog's); see [StartOrderCore]. */
+    fun startAfter(id: String): List<String> = StartOrderCore.parse(prefs.getString("startafter.$id", null))
+
+    fun setStartAfter(id: String, ids: List<String>) =
+        prefs.edit().apply {
+            if (ids.isEmpty()) remove("startafter.$id") else putString("startafter.$id", StartOrderCore.encode(ids))
+        }.apply()
+
     /** Password for the web dashboard, generated on first use. */
     var dashboardPassword: String
         // An unreadable one is not replaced: no password matches "" until the keystore recovers

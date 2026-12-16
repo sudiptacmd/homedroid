@@ -570,6 +570,7 @@
     <string name="apps_setup_login">Настроить вход</string>
     <string name="apps_setup_notice">Завершите настройку сейчас: первый, кто откроет %1$s, станет его администратором. Откройте и создайте свою учётную запись раньше остальных в вашей сети.</string>
     <string name="apps_setup_notice_dismiss">Понятно</string>
+    <string name="apps_starts_after">Запускается после: %1$s</string>
     <string name="apps_setup_login_title">Настроить вход в %1$s</string>
     <string name="apps_setup_login_hint">Порт %2$d остаётся закрытым, пока вы не создадите учётную запись администратора %1$s.</string>
     <string name="apps_setup_login_username">Имя пользователя</string>

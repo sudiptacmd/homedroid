@@ -2897,6 +2897,14 @@ const DASH_ROWS = [
   ['Pick at least one day of the week', 'Escolha pelo menos um dia da semana', 'اختر يومًا واحدًا على الأقل من الأسبوع', 'Выберите хотя бы один день недели'],
   ['Pick at least one module to back up', 'Escolha pelo menos um módulo para o backup', 'اختر وحدة واحدة على الأقل للنسخ الاحتياطي', 'Выберите хотя бы один модуль для копирования'],
   ['Pick where to keep the backups', 'Escolha onde guardar os backups', 'اختر مكان حفظ النسخ الاحتياطية', 'Выберите, где хранить копии']
+// 05-start-order
+  ['Start order', 'Ordem de início', 'ترتيب البدء', 'Порядок запуска'],
+  ['Starts after:', 'Inicia depois de:', 'يبدأ بعد:', 'Запускается после:'],
+  ['Waits for these modules to accept connections before it starts', 'Espera esses módulos aceitarem conexões antes de iniciar', 'ينتظر حتى تقبل هذه الوحدات الاتصالات قبل أن يبدأ', 'Ждёт, пока эти модули начнут принимать соединения, и только потом запускается'],
+  ['This module waits until the ticked modules accept connections before it starts. If one does not answer within a minute, it starts anyway. A module that is off or not installed is skipped.', 'Este módulo espera os módulos marcados aceitarem conexões antes de iniciar. Se algum não responder em um minuto, ele inicia mesmo assim. Um módulo desligado ou não instalado é ignorado.', 'تنتظر هذه الوحدة حتى تقبل الوحدات المحددة الاتصالات قبل أن تبدأ. إذا لم تستجب إحداها خلال دقيقة، تبدأ على أي حال. تُتجاهل الوحدة المطفأة أو غير المثبّتة.', 'Этот модуль ждёт, пока отмеченные модули начнут принимать соединения, и только потом запускается. Если один из них не ответит за минуту, модуль всё равно запустится. Выключенные и не установленные модули пропускаются.'],
+  ['Set by Homedroid', 'Definido pelo Homedroid', 'يحدده Homedroid', 'Задано Homedroid'],
+  ['Already starts after this module', 'Já inicia depois deste módulo', 'يبدأ بالفعل بعد هذه الوحدة', 'Уже запускается после этого модуля'],
+  ['Start order saved', 'Ordem de início salva', 'تم حفظ ترتيب البدء', 'Порядок запуска сохранён'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -4905,6 +4913,14 @@ async function minecraftSettings() {
   else await minecraftSaveServer(server, outcome.values);
 }
 
+// ---- Start order: card chip ----
+/** Names of the modules [x] waits for (the catalog's and the user's), for its card. */
+function startAfterNames(x) {
+  const apps = modules?.apps || [];
+  return [...new Set([...(x.startAfterCatalog || []), ...(x.startAfterUser || [])])]
+    .filter(id => id !== x.id).map(id => apps.find(a => a.id === id)?.name).filter(Boolean);
+}
+// ---- End start order: card chip ----
 function modCard(x) {
   const busy = modules.job.running;
   const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], mcCopy = minecraftServerCopy[locale];
@@ -4916,6 +4932,8 @@ function modCard(x) {
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
   if (x.id === 'minecraft' && x.installed && x.server?.version) chips.push(`<span class="chip">${icon('sparkle')}Paper ${esc(x.server.version)} · Java ${esc(x.server.javaMajor ?? 25)}</span>`);
   if (x.size) chips.push(`<span class="chip">${icon('download')}${esc(x.size)}</span>`);
+  const waitsFor = x.installed ? startAfterNames(x) : [];
+  if (waitsFor.length) chips.push(`<span class="chip" title="Waits for these modules to accept connections before it starts">${icon('port')}Starts after: <span class="ellipsis" translate="no">${esc(waitsFor.join(', '))}</span></span>`);
   if (x.storageLabel) chips.push(`<span class="chip" title="${esc(x.storageDir || 'Inside the app')}">${icon('disk')}<span class="ellipsis">${esc(x.storageLabel)}: ${esc(x.storageDir || 'inside the app')}</span></span>`);
   const needsLogin = x.installed && x.enabled && x.state === 'running' && !!x.loginSetup?.pending;
   const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false && !needsLogin;
@@ -4953,7 +4971,8 @@ function modCard(x) {
       ${videoGuideLink(x.id)}
       ${x.kind === 'app' && x.installed ? `
         ${x.id === 'minecraft' ? '' : modUpdateBtn(x, busy)}
-        <button class="btn ghost sm" style="margin-left:auto" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
+        <button class="btn ghost sm" style="margin-left:auto" data-act="startOrder" data-id="${esc(x.id)}">${icon('settings')}Start order</button>
+        <button class="btn ghost sm" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
         <button class="btn ghost sm danger" data-act="removeMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('trash')}Remove</button>` : ''}
     </div></div>`;
 }
@@ -5107,6 +5126,58 @@ async function setupAppLogin(b) {
     b.disabled = false;
   }
 }
+
+// ---- Start order -----------------------------------------------------------------------
+/** Every module that [from] starts after, directly or through other modules (catalog and user lists together). */
+function startOrderReach(apps, from) {
+  const next = id => { const a = apps.find(x => x.id === id); return a ? [...(a.startAfterCatalog || []), ...(a.startAfterUser || [])] : []; };
+  const seen = new Set(), todo = [from];
+  while (todo.length) for (const id of next(todo.pop())) if (!seen.has(id)) { seen.add(id); todo.push(id); }
+  return seen;
+}
+/** The rows of the choice for [x]: every other catalog app, with why one cannot be changed. */
+function startOrderRows(x, apps) {
+  return apps.filter(a => a.id !== x.id).map(a => ({
+    id: a.id, name: a.name, installed: !!a.installed,
+    fixed: (x.startAfterCatalog || []).includes(a.id),
+    // a already starts after x: ticking it would make them wait for each other.
+    blocked: startOrderReach(apps, a.id).has(x.id),
+    on: (x.startAfterCatalog || []).includes(a.id) || (x.startAfterUser || []).includes(a.id),
+  }));
+}
+/** The dialog; resolves the body to send ({after: [ids]}, the user's choices only), or null if cancelled. */
+function startOrderDialog(x) {
+  const dlg = $('#modal'), form = $('#modalForm');
+  const row = r => `<label class="check"><input type="checkbox" name="after" value="${esc(r.id)}"${r.on || r.fixed ? ' checked' : ''}${r.fixed || (r.blocked && !r.on) ? ' disabled' : ''}>
+    <span><span translate="no">${esc(r.name)}</span>${r.fixed ? '<br><span class="hint">Set by Homedroid</span>' : r.blocked ? '<br><span class="hint">Already starts after this module</span>' : !r.installed ? '<br><span class="hint">Not installed</span>' : ''}</span></label>`;
+  form.innerHTML = `
+    <div class="dlg-head"><h3 id="modalTitle">Start order</h3></div>
+    <div class="dlg-body">
+      <div class="hint" translate="no">${esc(x.name)}</div>
+      <div class="hint">This module waits until the ticked modules accept connections before it starts. If one does not answer within a minute, it starts anyway. A module that is off or not installed is skipped.</div>
+      ${startOrderRows(x, modules.apps).map(row).join('')}
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">Save</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  return new Promise(resolve => {
+    dlg.onclose = () => {
+      const fixed = new Set(x.startAfterCatalog || []);
+      const body = dlg.returnValue !== 'ok' ? null
+        : {after: [...form.querySelectorAll('input[name="after"]:checked')].map(i => i.value).filter(id => !fixed.has(id))};
+      form.replaceChildren();
+      resolve(body);
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+async function startOrderEdit(id) {
+  const x = findMod(id), body = await startOrderDialog(x);
+  if (body) run(api(`modules/${x.id}/start-after`, {method: 'POST', body}), 'Start order saved');
+}
+// ---- End start order -------------------------------------------------------------------
 
 // ---- Tailscale -------------------------------------------------------------------------
 const TS_STATE = {Running: 'Connected', NeedsLogin: 'Needs login', NeedsMachineAuth: 'Waiting for approval', Starting: 'Connecting', NoState: 'Starting', Stopped: 'Starting'};
@@ -6675,6 +6746,7 @@ const ACT = {
   setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
+  startOrder: b => startOrderEdit(b.dataset.id),
   mcEula: () => minecraftEula(),
   mcSettings: () => minecraftSettings(),
   newDeploy: () => newDeploy(),

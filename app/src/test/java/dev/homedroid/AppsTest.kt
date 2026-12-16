@@ -29,6 +29,13 @@ class AppsTest {
         assertEquals(listOf("mosquitto", "mosquitto-clients"), mosquitto.update.packages)
         assertEquals("homedroid", mosquitto.connection?.username)
 
+        assertEquals(listOf("mosquitto"), byId.getValue("homeassistant").after)
+        assertEquals(emptyList<String>(), byId.getValue("mosquitto").after)
+        val ids = catalog.map { it.id }.toSet()
+        val edges = catalog.associate { it.id to it.after }
+        assertTrue(edges.values.flatten().all { it in ids })
+        assertNull(StartOrderCore.findCycle(edges))
+
         val minecraft = byId.getValue("minecraft")
         assertEquals(25565, minecraft.port)
         assertFalse(minecraft.openable)

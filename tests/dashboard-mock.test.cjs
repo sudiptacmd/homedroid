@@ -886,3 +886,24 @@ test('the Tailscale mock reports another VPN app holding a tailnet address, logg
   assert.deepEqual(F.tailscaleJson(phone(false, true)).status.vpnConflict, {address: '100.90.80.70', key: 'conflictLoggedIn'});
   assert.equal(F.tailscaleJson(phone(false, false)).status.vpnConflict, undefined);
 });
+
+test('start order: modules list shows catalog and user "start after"; saving validates ids, self, installs and cycles', async t => {
+  const f = await fixture(t);
+  const app = async id => (await f.request('modules')).data.apps.find(a => a.id === id);
+  const ha = await app('homeassistant');
+  assert.deepEqual(ha.startAfterCatalog, ['mosquitto']);
+  assert.deepEqual(ha.startAfterUser, []);
+  assert.equal((await f.request('modules/homeassistant/start-after', 'POST', {after: ['jellyfin', 'jellyfin']})).status, 200);
+  assert.deepEqual((await app('homeassistant')).startAfterUser, ['jellyfin']);
+  const bad = (id, body) => f.request(`modules/${id}/start-after`, 'POST', body);
+  assert.equal((await bad('homeassistant', {after: ['homeassistant']})).status, 400);
+  assert.equal((await bad('homeassistant', {after: ['nope']})).status, 400);
+  assert.equal((await bad('homeassistant', {})).status, 400);
+  assert.equal((await bad('mosquitto', {after: []})).status, 409); // not installed on this phone
+  // Jellyfin cannot now start after Home Assistant: it would wait for the module that waits for it.
+  const cycle = await bad('jellyfin', {after: ['homeassistant']});
+  assert.equal(cycle.status, 400);
+  assert.match(JSON.stringify(cycle.data), /already starts after/);
+  assert.equal((await bad('homeassistant', {after: []})).status, 200);
+  assert.deepEqual((await app('homeassistant')).startAfterUser, []);
+});

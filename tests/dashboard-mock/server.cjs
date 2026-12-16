@@ -154,6 +154,24 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       a.enabled = true;
       return ok;
     }
+    if (action === 'start-after') {
+      // Mirrors StartOrderCore.check: known modules only, not itself, no cycle with the catalog's and the others' lists.
+      if (!a.installed) fail(409, `${a.def.name} isn't installed`);
+      if (!Array.isArray(b.after)) fail(400, 'Choose the modules to start after');
+      const wanted = [...new Set(b.after.map(x => String(x).trim()).filter(Boolean))];
+      const edges = new Map(p.apps.map(x => [x.def.id, new Set([...(x.def.after || []), ...(x.def.id === id ? wanted : x.startAfter || [])])]));
+      for (const dep of wanted) {
+        if (dep === id) fail(400, `${a.def.name} can't start after itself`);
+        if (!edges.has(dep)) fail(400, `No module ${dep}`);
+      }
+      for (const dep of wanted) {
+        const seen = new Set(), todo = [dep];
+        while (todo.length) for (const n of edges.get(todo.pop()) || []) if (!seen.has(n)) { seen.add(n); todo.push(n); }
+        if (seen.has(id)) fail(400, `${p.apps.find(x => x.def.id === dep).def.name} already starts after ${a.def.name}, directly or through other modules`);
+      }
+      a.startAfter = wanted;
+      return ok;
+    }
     if (action === 'dismiss-setup-notice') {
       if (!a.installed) fail(409, `${a.def.name} isn't installed`);
       a.setupNoticeDismissed = true;
