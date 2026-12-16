@@ -60,6 +60,9 @@ still needs no root and never roots a phone.
 - **32-bit phones.** A fix for the clock system calls that made some armeabi-v7a phones fail in Alpine
   ([#258](https://github.com/sudiptacmd/homedroid/issues/258)). It has been written and unit-tested but not yet confirmed on a
   32-bit device, so please report whether it helped.
+- **New modules:** Node-RED and BrightBean Studio.
+
+See the [2.0.0 release notes](docs/releases/v2.0.0.md).
 
 **1.3.0** moves to Alpine Linux 3.25 (AdGuard Home 1.0), adds a read-only viewer password, a download progress bar,
 an IR blaster module and the YTPTube and opencode modules, translates most of the web dashboard into Portuguese, Arabic

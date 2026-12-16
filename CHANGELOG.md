@@ -7,6 +7,19 @@ What changed in each Homedroid release, newest first. Each release also has full
 
 - New module: Node-RED (`nodered/node-red:5.0.10-minimal`, port 1880), with an admin login set up before the port opens and telemetry off.
 
+## 2.0.0
+
+- New: optional root features (keep-alive, standard ports, repeater routing, USB disks, CPU profile, scheduled reboot, experimental chroot, Battery guard root control); off by default, Homedroid never roots a phone.
+- New: scheduled module backups with restore (#137), port forwarding (#112), module start order (#78).
+- New: opt-in silent self-update on Android 12+ (#259) and a daily window for automatic module updates (#131).
+- New modules: Node-RED (#251) and BrightBean Studio (#236).
+- New: Tailscale login server for Headscale (#162), Morning Briefing options (#222), Dock storage tiles (#75).
+- Homedroid explains each sensitive permission before Android asks.
+- Fix the Wi-Fi repeater leaving its network up (#234), YTPTube file actions through `.env` (#249), and the 32-bit clock (#258, unconfirmed on a device).
+- Security review of everything new in 2.0.
+
+See the [2.0.0 release notes](docs/releases/v2.0.0.md).
+
 ## 1.3.0
 
 - Alpine Linux 3.25 with AdGuard Home 1.0.0; existing installs move over on their first Alpine-package update, after a confirmation (#199).
