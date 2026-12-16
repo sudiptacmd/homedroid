@@ -294,6 +294,10 @@
     <string name="settings_about">About</string>
     <string name="settings_updates">App updates</string>
     <string name="settings_updates_body">Check for an update or install an APK</string>
+    <string name="settings_app_silent">Install app updates without asking</string>
+    <string name="settings_app_silent_body">Needs Android 12 or later. Android may still ask you to confirm on the phone.</string>
+    <string name="settings_app_auto">Check for app updates daily</string>
+    <string name="settings_app_auto_body">Installs a new Homedroid version by itself. Needs the option above.</string>
     <string name="settings_version">Homedroid %1$s\nYour old phone, now a home server.</string>
     <string name="settings_burn_in_on_body">An untouched Overview turns into a dim clock that moves every minute</string>
     <string name="settings_burn_in_off_body">Off: the Overview stays as it is while the screen is on</string>

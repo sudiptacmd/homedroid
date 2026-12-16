@@ -300,6 +300,10 @@
     <string name="settings_about">О приложении</string>
     <string name="settings_updates">Обновления приложения</string>
     <string name="settings_updates_body">Проверить обновления или установить APK</string>
+    <string name="settings_app_silent">Устанавливать обновления приложения без запроса</string>
+    <string name="settings_app_silent_body">Нужен Android 12 или новее. Android всё равно может попросить подтверждение на телефоне.</string>
+    <string name="settings_app_auto">Проверять обновления приложения каждый день</string>
+    <string name="settings_app_auto_body">Сама устанавливает новую версию Homedroid. Нужна опция выше.</string>
     <string name="settings_version">Homedroid %1$s\nВаш старый телефон — теперь домашний сервер.</string>
     <string name="settings_burn_in_on_body">Нетронутый Обзор превращается в тусклые часы, сдвигающиеся каждую минуту</string>
     <string name="settings_burn_in_off_body">Выключено: Обзор остаётся как есть, пока экран включён</string>

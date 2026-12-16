@@ -234,6 +234,8 @@ class ServerService : Service() {
         scheduler.scheduleWithFixedDelay({ runCatching { DeployOps(this, Paths(this)).refreshBalancer() } }, 1, AUTO_DEPLOY_MINUTES, TimeUnit.MINUTES)
         // Home-screen widgets, if any are placed. A failure must not cancel the schedule.
         scheduler.scheduleWithFixedDelay({ runCatching { StatusWidget.refresh(this) } }, 5, 60, TimeUnit.SECONDS)
+        // The opt-in daily app update (off by default); stops with the service like the other schedules.
+        scheduler.scheduleWithFixedDelay(::autoUpdateTick, 90, 60, TimeUnit.SECONDS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -463,6 +465,12 @@ class ServerService : Service() {
         Jobs.finish(error)
         if (!deploy || d.balance != null) runCatching { ops.refreshBalancer() }
         return error
+    }
+
+    /** Once a minute: the daily automatic app update, when its settings are on. Failures are logged, never thrown. */
+    private fun autoUpdateTick() {
+        runCatching { Updater.autoUpdateTick(this)?.let(Jobs::line) }
+            .onFailure { Jobs.line("App auto-update: ${it.message ?: it.javaClass.simpleName}") }
     }
 
     /** Redeploys auto-deploy apps whose branch has new commits. */

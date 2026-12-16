@@ -291,6 +291,10 @@
     <string name="settings_about">關於</string>
     <string name="settings_updates">應用程式更新</string>
     <string name="settings_updates_body">檢查更新或安裝 APK</string>
+    <string name="settings_app_silent">不經詢問直接安裝應用程式更新</string>
+    <string name="settings_app_silent_body">需要 Android 12 或更新版本。Android 仍可能要求你在手機上確認。</string>
+    <string name="settings_app_auto">每天檢查應用程式更新</string>
+    <string name="settings_app_auto_body">自動安裝新版 Homedroid。需先開啟上方選項。</string>
     <string name="settings_version">Homedroid %1$s\n讓舊手機變成家用伺服器。</string>
     <string name="settings_burn_in_on_body">總覽畫面閒置時會變成暗色時鐘，每分鐘移動一次</string>
     <string name="settings_burn_in_off_body">關閉：螢幕開啟時，總覽畫面保持原樣</string>

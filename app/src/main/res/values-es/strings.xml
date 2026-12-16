@@ -294,6 +294,10 @@
     <string name="settings_about">Acerca de</string>
     <string name="settings_updates">Actualizaciones de la app</string>
     <string name="settings_updates_body">Busca una actualización o instala un APK</string>
+    <string name="settings_app_silent">Instalar las actualizaciones de la app sin preguntar</string>
+    <string name="settings_app_silent_body">Requiere Android 12 o posterior. Android aún puede pedirte que confirmes en el teléfono.</string>
+    <string name="settings_app_auto">Buscar actualizaciones de la app cada día</string>
+    <string name="settings_app_auto_body">Instala por sí sola una nueva versión de Homedroid. Requiere la opción anterior.</string>
     <string name="settings_version">Homedroid %1$s\nTu antiguo teléfono, ahora un servidor doméstico.</string>
     <string name="settings_burn_in_on_body">Si no tocas Resumen, se convierte en un reloj tenue que se mueve cada minuto</string>
     <string name="settings_burn_in_off_body">Desactivado: Resumen no cambia mientras la pantalla esté encendida</string>

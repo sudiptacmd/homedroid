@@ -2669,6 +2669,12 @@ const DASH_ROWS = [
   ['What\'s new in %1', 'Novidades da versão %1', 'الجديد في %1', 'Что нового в %1'],
   ['Download and install %1 (%2)', 'Baixar e instalar a %1 (%2)', 'تنزيل %1 وتثبيته (%2)', 'Скачать и установить %1 (%2)'],
   ['Install an APK file…', 'Instalar um arquivo APK…', 'تثبيت ملف APK…', 'Установить файл APK…'],
+  ['Confirm the update on the phone:', 'Confirme a atualização no celular:', 'أكّد التحديث على الهاتف:', 'Подтвердите обновление на телефоне:'],
+  ['Android still needs your OK for this one, even with “Install app updates without asking” on. Tap the “Homedroid update ready” notification, then <b>Update</b>. This page reloads when the new version is running.', 'O Android ainda precisa da sua confirmação para esta, mesmo com “Instalar atualizações do app sem perguntar” ativado. Toque na notificação “Atualização do Homedroid pronta” e depois em <b>Atualizar</b>. Esta página recarrega quando a nova versão estiver rodando.', 'لا يزال Android يحتاج إلى موافقتك على هذا التحديث، حتى مع تفعيل «تثبيت تحديثات التطبيق دون سؤال». اضغط على إشعار «تحديث Homedroid جاهز» ثم <b>تحديث</b>. تُعاد تحميل هذه الصفحة عند تشغيل الإصدار الجديد.', 'Android всё равно просит вашего подтверждения, даже при включённой опции «Устанавливать обновления приложения без запроса». Нажмите уведомление «Обновление Homedroid готово», затем <b>Обновить</b>. Страница перезагрузится, когда новая версия запустится.'],
+  ['Install app updates without asking', 'Instalar atualizações do app sem perguntar', 'تثبيت تحديثات التطبيق دون سؤال', 'Устанавливать обновления приложения без запроса'],
+  ['Needs Android 12 or later. Android may still ask you to confirm on the phone.', 'Exige Android 12 ou mais recente. O Android ainda pode pedir que você confirme no celular.', 'يتطلب Android 12 أو أحدث. قد يطلب Android منك التأكيد على الهاتف مع ذلك.', 'Нужен Android 12 или новее. Android всё равно может попросить подтверждение на телефоне.'],
+  ['Check for app updates daily and install them', 'Verificar atualizações do app todo dia e instalá-las', 'التحقق من تحديثات التطبيق يوميًا وتثبيتها', 'Проверять обновления приложения каждый день и устанавливать их'],
+  ['Installs a new Homedroid version by itself. Needs the option above.', 'Instala sozinho uma nova versão do Homedroid. Depende da opção acima.', 'يثبّت إصدارًا جديدًا من Homedroid تلقائيًا. يتطلب الخيار أعلاه.', 'Сама устанавливает новую версию Homedroid. Нужна опция выше.'],
   ['Android asks you to confirm each update on the phone. The server restarts on the new version by itself; settings, apps and data are kept.', 'O Android pede que você confirme cada atualização no celular. O servidor reinicia sozinho na nova versão; configurações, apps e dados são mantidos.', 'يطلب Android منك تأكيد كل تحديث على الهاتف. يعيد الخادم التشغيل بالإصدار الجديد تلقائيًا؛ وتُحفظ الإعدادات والتطبيقات والبيانات.', 'Android просит подтверждать каждое обновление на телефоне. Сервер сам перезапускается на новой версии; настройки, приложения и данные сохраняются.'],
   ['Dashboard: %1 · SSH: %2 · Web hosting: %3', 'Painel: %1 · SSH: %2 · Hospedagem web: %3', 'لوحة التحكم: %1 · SSH: %2 · استضافة الويب: %3', 'Панель: %1 · SSH: %2 · Веб-хостинг: %3'],
   ['from %1', 'de %1', 'من %1', 'с %1'],
@@ -8067,6 +8073,7 @@ $('#modSearch').lang = $('#modNoMatches').lang = moduleSearchLocale;
 $('#modNoMatches').textContent = moduleSearchText.empty;
 INP.modSearch = drawModuleList;
 document.addEventListener('change', e => { const t = e.target.closest?.('[data-change]'); if (t) CHG[t.dataset.change]?.(t, e); });
+CHG.updSetting = el => updSettingChange(el); // Automatic updates
 document.addEventListener('input', e => { const t = e.target.closest?.('[data-input]'); if (t) INP[t.dataset.input]?.(t, e); });
 async function copyText(text, what = 'Copied') {
   try { await navigator.clipboard.writeText(text); toast(what); return; } catch (e) { /* not a secure context, or blocked: fall back */ }
@@ -11290,6 +11297,8 @@ async function renderUpdate(refresh = false) {
     lines.push(`<div><div class="hint" style="margin-bottom:6px">Downloading ${u.total ? `${bytes(u.done)} of ${bytes(u.total)}` : bytes(u.done)}…</div><div class="meter"><i style="width:${Math.max(2, pct)}%"></i></div></div>`);
   } else if (u.state === 'installing') {
     lines.push(`<div class="notice info"><span class="spinner"></span><span>Handing the update to Android…</span></div>`);
+  } else if (u.state === 'confirm' && u.confirmReason === 'silent-declined') {
+    lines.push(`<div class="notice info">${icon('alert')}<span><b>Confirm the update on the phone:</b> Android still needs your OK for this one, even with “Install app updates without asking” on. Tap the “Homedroid update ready” notification, then <b>Update</b>. This page reloads when the new version is running.</span></div>`);
   } else if (u.state === 'confirm') {
     lines.push(`<div class="notice info">${icon('alert')}<span><b>Confirm on the phone:</b> tap the “Homedroid update ready” notification, then <b>Update</b>. This page reloads when the new version is running.</span></div>`);
   } else if (u.state === 'failed') {
@@ -11302,6 +11311,7 @@ async function renderUpdate(refresh = false) {
   lines.push(`<div class="hint">${u.silent ? 'Updates install without a prompt on this phone.' : 'Android asks you to confirm each update on the phone.'}
     ${u.allowed ? '' : ' The first time, Android also asks you to allow Homedroid to install apps: turn on <b>Allow from this source</b>, then go back.'}
     The server restarts on the new version by itself; settings, apps and data are kept.</div>`);
+  lines.push(autoUpdateMarkup(u));
   setHTML(box, lines.join(''));
   if (busy) updateTimer = setTimeout(() => tab === 'settings' && renderUpdate(), 1500);
   if (u.state === 'installing' || u.state === 'confirm') waitForNewVersion();
@@ -11322,6 +11332,27 @@ async function waitForNewVersion() {
     } catch (e) { /* the server is restarting */ }
   }
 }
+// ---- Automatic updates -----------------------------------------------------------------
+// Opt-in and off by default: app updates without Android's prompt (Android 12+) and the daily automatic
+// app update. The phone does the scheduling.
+function autoUpdateMarkup(u) {
+  const parts = [`<div class="stack" data-auto-updates>`];
+  if (u.silentSupported) {
+    parts.push(`<label class="check"><input type="checkbox" data-change="updSetting" data-key="silentInstall" ${u.silentInstall ? 'checked' : ''}><span>Install app updates without asking<br><span class="hint">Needs Android 12 or later. Android may still ask you to confirm on the phone.</span></span></label>`);
+    parts.push(`<label class="check"><input type="checkbox" data-change="updSetting" data-key="autoUpdate" ${u.autoUpdate ? 'checked' : ''} ${u.silentInstall ? '' : 'disabled'}><span>Check for app updates daily and install them<br><span class="hint">Installs a new Homedroid version by itself. Needs the option above.</span></span></label>`);
+  }
+  parts.push('</div>');
+  return parts.join('');
+}
+async function saveUpdateSettings(body, done) {
+  try { await api('update/settings', {method: 'POST', body}); if (done) toast(done); } catch (e) { toast(e.message, true); }
+  renderUpdate();
+}
+function updSettingChange(el) {
+  const key = el.dataset.key;
+  return saveUpdateSettings({[key]: el.checked});
+}
+// ---- End automatic updates --------------------------------------------------------------
 $('#apkPick').onchange = e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;

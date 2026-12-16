@@ -299,6 +299,7 @@ class Dashboard(private val ctx: Context) {
             r.method == "GET" && seg == listOf("update") -> Response.json(Updater.json(ctx, r.query["refresh"] == "1"))
             r.method == "POST" && seg == listOf("update", "install") ->
                 Updater.installLatest(ctx)?.let { Response.error(409, it) } ?: Response.ok()
+            r.method == "POST" && seg == listOf("update", "settings") -> saveUpdateSettings(r)
             r.method == "POST" && seg == listOf("update", "upload") ->
                 Updater.installUpload(ctx, r)?.let { Response.error(409, it) }
                     ?: Updater.error?.let { Response.error(400, it) } ?: Response.ok()
@@ -1085,6 +1086,27 @@ class Dashboard(private val ctx: Context) {
         body.optString("authKey").trim().takeIf { it.isNotEmpty() }?.let { cfg.tailscaleAuthKey = it }
         if (body.optBoolean("clearAuthKey")) cfg.tailscaleAuthKey = ""
         return null
+    }
+
+    /**
+     * The Updates card's switches: app updates without a prompt, and the daily automatic one.
+     * Only fields present in the body change. The unattended app install is refused on
+     * Android 11 and older, where it does not exist.
+     */
+    private fun saveUpdateSettings(r: Request): Response = synchronized(cfg) {
+        val body = r.json()
+        for (key in listOf("silentInstall", "autoUpdate")) {
+            if (body.has(key) && body.opt(key) !is Boolean) return Response.error(400, "Invalid update preference")
+        }
+        val silent = if (body.has("silentInstall")) body.getBoolean("silentInstall") else cfg.appSilentInstall
+        val auto = if (body.has("autoUpdate")) body.getBoolean("autoUpdate") else cfg.appAutoUpdate
+        if ((silent && !cfg.appSilentInstall || auto && !cfg.appAutoUpdate) && !UpdaterCore.silentSupported(android.os.Build.VERSION.SDK_INT)) {
+            return Response.error(400, "Installing updates without asking needs Android 12 or later")
+        }
+        cfg.appSilentInstall = silent
+        // The daily check is an extra of the silent install: switching that off switches it off too.
+        cfg.appAutoUpdate = auto && silent
+        return Response.ok()
     }
 
     private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled).put("irEnabled", cfg.irEnabled && ir.available)

@@ -139,6 +139,21 @@ class Config(ctx: Context) {
         // commit(), not apply(): the process is killed as soon as the update installs.
         set(v) { prefs.edit().putBoolean("resume_after_update", v).commit() }
 
+    /** "Install app updates without asking" (Android 12+): the in-app update asks Android for no confirmation prompt. Off by default. */
+    var appSilentInstall: Boolean
+        get() = prefs.getBoolean("app_silent_install", false)
+        set(v) = prefs.edit().putBoolean("app_silent_install", v).apply()
+
+    /** "Check for app updates daily and install them": only acts together with [appSilentInstall]. Off by default. */
+    var appAutoUpdate: Boolean
+        get() = prefs.getBoolean("app_auto_update", false)
+        set(v) = prefs.edit().putBoolean("app_auto_update", v).apply()
+
+    /** When the daily automatic app update check last ran (epoch millis), 0 for never. */
+    var appAutoCheckedAt: Long
+        get() = prefs.getLong("app_auto_checked_at", 0L)
+        set(v) = prefs.edit().putLong("app_auto_checked_at", v).apply()
+
     /**
      * Keep Homedroid's own logs (service output, install jobs, the web access log, SSH session
      * and shell history, the MCP audit log) in memory only, to spare the phone's flash storage.

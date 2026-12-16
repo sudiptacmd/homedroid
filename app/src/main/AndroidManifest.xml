@@ -37,6 +37,8 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Updating the app from the web dashboard. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets Android skip its confirmation for an app update when the user turns on "Install app updates without asking" (Android 12+). -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- Only when the user moves app data to shared storage, an SD card or a USB drive. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />

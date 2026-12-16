@@ -43,6 +43,8 @@ class SettingsActivity : MobileActivity() {
     private lateinit var backgroundPill: MobileUi.Pill
     private lateinit var root: MobileUi.SwitchRow
     private lateinit var rootManage: MobileUi.ListRow
+    private lateinit var appSilent: MobileUi.SwitchRow
+    private lateinit var appAuto: MobileUi.SwitchRow
 
     /** Seconds before the app lock asks for the PIN again, in the order the sheet shows them. */
     private val lockTimes = listOf(0, 60, 300, 900)
@@ -211,6 +213,14 @@ class SettingsActivity : MobileActivity() {
         // About
         val about = design.group(page, getString(R.string.settings_about))
         about.item(design.listRow(Icon.Download, getString(R.string.settings_updates), getString(R.string.settings_updates_body), Trailing.External) { DashboardActivity.open(this, "settings") }.view)
+        // Opt-in and off by default; they exist from Android 12.
+        appSilent = design.switchRow(Icon.Download, getString(R.string.settings_app_silent), getString(R.string.settings_app_silent_body), cfg.appSilentInstall) {
+            cfg.appSilentInstall = it
+            if (!it) cfg.appAutoUpdate = false
+            bind()
+        }
+        appAuto = design.switchRow(Icon.Refresh, getString(R.string.settings_app_auto), getString(R.string.settings_app_auto_body), cfg.appAutoUpdate) { cfg.appAutoUpdate = it }
+        if (UpdaterCore.silentSupported(Build.VERSION.SDK_INT)) { about.item(appSilent.view); about.item(appAuto.view) }
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         page.addView(design.text(getString(R.string.settings_version, version), TypeStyle.BodySmall, p.onSurfaceVariant).apply {
             gravity = android.view.Gravity.CENTER
@@ -232,6 +242,9 @@ class SettingsActivity : MobileActivity() {
         standbyAfter.setValue(getString(R.string.settings_minutes_short, cfg.standbyMinutes))
         autostart.set(cfg.autostart, animate = false)
         memoryLogs.set(cfg.memoryOnlyLogs, animate = false)
+        appSilent.set(cfg.appSilentInstall, animate = false)
+        appAuto.set(cfg.appAutoUpdate, animate = false)
+        appAuto.setEnabled(cfg.appSilentInstall)
         ssh.set(cfg.sshEnabled, animate = false)
         ssh.row.setSupporting(getString(R.string.settings_ssh_support, cfg.sshPort))
         sshPort.setValue(cfg.sshPort.toString())

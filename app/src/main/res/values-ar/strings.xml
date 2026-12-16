@@ -307,6 +307,10 @@
     <string name="settings_about">حول</string>
     <string name="settings_updates">تحديثات التطبيق</string>
     <string name="settings_updates_body">التحقق من وجود تحديث أو تثبيت ملف APK</string>
+    <string name="settings_app_silent">تثبيت تحديثات التطبيق دون سؤال</string>
+    <string name="settings_app_silent_body">يتطلب Android 12 أو أحدث. قد يطلب Android منك التأكيد على الهاتف مع ذلك.</string>
+    <string name="settings_app_auto">التحقق من تحديثات التطبيق يوميًا</string>
+    <string name="settings_app_auto_body">يثبّت إصدارًا جديدًا من Homedroid تلقائيًا. يتطلب الخيار أعلاه.</string>
     <string name="settings_version">Homedroid %1$s\nهاتفك القديم صار خادمًا منزليًا.</string>
     <string name="settings_burn_in_on_body">صفحة «نظرة عامة» غير الملموسة تتحول إلى ساعة خافتة تتحرك كل دقيقة</string>
     <string name="settings_burn_in_off_body">متوقفة: تبقى صفحة «نظرة عامة» كما هي ما دامت الشاشة مضاءة</string>

@@ -285,6 +285,10 @@
     <string name="settings_about">Sobre</string>
     <string name="settings_updates">Atualizações do app</string>
     <string name="settings_updates_body">Verifique atualizações ou instale um APK</string>
+    <string name="settings_app_silent">Instalar atualizações do app sem perguntar</string>
+    <string name="settings_app_silent_body">Exige Android 12 ou mais recente. O Android ainda pode pedir que você confirme no celular.</string>
+    <string name="settings_app_auto">Verificar atualizações do app todo dia</string>
+    <string name="settings_app_auto_body">Instala sozinho uma nova versão do Homedroid. Depende da opção acima.</string>
     <string name="settings_version">Homedroid %1$s\nSeu celular antigo, agora um servidor doméstico.</string>
     <string name="settings_burn_in_on_body">Uma Visão geral sem toques vira um relógio apagado que se move a cada minuto</string>
     <string name="settings_burn_in_off_body">Desligado: a Visão geral fica como está enquanto a tela está ligada</string>
