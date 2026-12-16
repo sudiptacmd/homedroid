@@ -21,10 +21,10 @@ shown only while the permission is not already granted.
 | `RECORD_AUDIO` | Capture sound for the IP camera stream and motion clips. | IP camera. | Together with `CAMERA` when arming the IP camera. | Do not use the IP camera. Deny it and the camera feature stays off. |
 | `FOREGROUND_SERVICE_CAMERA`, `FOREGROUND_SERVICE_MICROPHONE` | Android 14+ requires these types for a service that uses the camera or microphone in the background. | IP camera and Desktop webcam services. | Install-time; no prompt. Only used after you grant `CAMERA` / `RECORD_AUDIO`. | Not needed unless you use those features. |
 | `NEARBY_WIFI_DEVICES` (Android 13+), `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` (Android 12 and older only, `maxSdkVersion=32`) | Creating a Wi-Fi Direct group is gated behind these by Android. `NEARBY_WIFI_DEVICES` is declared `neverForLocation`: Homedroid does not derive your location. | Wi-Fi repeater (Settings). | First time you switch the repeater on. | Leave the repeater off. |
-| `MANAGE_EXTERNAL_STORAGE` (Android 11+), `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` (`maxSdkVersion=29`) | Keep module data and media libraries on a USB drive, SD card or shared folder. | Moving a module's storage to another volume; Settings, Storage. | When you pick a volume that needs it, or open Settings, Storage. | Keep everything in the app's own storage; the module's default location needs no access. |
+| `MANAGE_EXTERNAL_STORAGE` (Android 11+), `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` (both `maxSdkVersion=29`: Android 11 and newer use All files access only) | Keep module data and media libraries on a USB drive, SD card or shared folder. | Moving a module's storage to another volume; Settings, Storage. | When you pick a volume that needs it, or open Settings, Storage. | Keep everything in the app's own storage; the module's default location needs no access. |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Stops Android from putting the server to sleep while the screen is off. | Always-on server. | When you tap the battery-saver warning on the Home screen or Settings, Background. | Leave battery optimization on; servers may then pause when the phone sleeps. |
 | `USE_FULL_SCREEN_INTENT` | Dock mode opens over the lock screen when the phone is plugged in. | Dock mode, "Open when charging". | Android 14+ may need you to allow it in settings; Homedroid asks when you enable "Open when charging". | Do not enable "Open when charging", or use the screen saver option instead. |
-| `REQUEST_INSTALL_PACKAGES` | Install a Homedroid update that you start from the dashboard (or upload). Homedroid cannot install anything silently; Android always shows its own install prompt. | Settings, Updates in the web dashboard. | Only when you start an update and Android has not yet allowed "Install unknown apps" for Homedroid. Android shows its own prompt; Homedroid cannot show a screen first because the update starts from the web dashboard. | Update by installing the APK yourself, or through your own store. Never grant "Install unknown apps" to Homedroid and the in-app update stays unavailable. |
+| `REQUEST_INSTALL_PACKAGES` | Install a Homedroid update that you start from the dashboard (or upload). Homedroid cannot install anything silently; Android always shows its own install prompt. | Settings, Updates in the web dashboard. | While Android has not allowed "Install unknown apps" for Homedroid, Settings, Updates in the dashboard shows an explanation (it is used only for Homedroid's own updates, checked against `SHA256SUMS` and signed with the same key) and a **Show on the phone** button. The phone then shows Homedroid's disclosure (`disclosure_install_updates_*`) before opening Android's "Install unknown apps" page; if the app is not on screen, a notification carries it. Android still asks you to confirm every update. | Update by installing the APK yourself, or through your own store. Never grant "Install unknown apps" to Homedroid and the in-app update stays unavailable. |
 
 ## Other permissions
 
@@ -36,9 +36,27 @@ shown only while the permission is not already granted.
 | `WAKE_LOCK` | Keep the CPU on while servers run. | Always-on server. | Install-time. |
 | `USE_BIOMETRIC`, `USE_FINGERPRINT` (Android 9 and older) | Optional fingerprint or face unlock for the app lock. | App lock. | Only used if you turn the lock on. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Run the server as a foreground service with a notification. | Always-on server. | Install-time. |
-| `RECEIVE_BOOT_COMPLETED` | Start the server after the phone boots. | "Start on boot". | Install-time; it only starts the server if you left it enabled, and it does not start anything else. |
+| `RECEIVE_BOOT_COMPLETED` | Start the server after the phone boots. | "Start on boot". | Install-time; it only starts the server if you left it enabled, and it does not start anything else. The receiver is not exported and ignores every action except boot completed and its own package being replaced. |
 | `POST_NOTIFICATIONS` | Show the server's status notification and alerts. | Always-on server. | Prompted on Android 13+. No disclosure screen: it only shows Homedroid's own status. |
 | `TRANSMIT_IR` | Send infrared codes through the phone's IR blaster. | IR blaster module. | Install-time; has no effect on phones without an IR blaster. |
+
+## Audit notes (2.0)
+
+Every declared permission was checked against the code. Each is still used; none was removed, and the
+permissions the project owner chose to keep (camera, microphone, IR, full-screen intent, boot, battery
+exemption, install packages, all files access) are unchanged. What changed:
+
+- `READ_EXTERNAL_STORAGE` now has `maxSdkVersion="29"`. `Storage.kt` asks for it only below Android 11
+  (together with `WRITE_EXTERNAL_STORAGE`); on Android 11 and newer the app uses `MANAGE_EXTERNAL_STORAGE`.
+- `BootReceiver` is `exported="false"`. Boot and package-replaced broadcasts come from the system, which
+  can deliver to a non-exported receiver, and the receiver also checks the action.
+- Exported components that remain, and why: `MainActivity` (launcher), the `DockSettings` alias (the
+  screen saver's settings gear, started by the system), `DockDream` (protected by `BIND_DREAM_SERVICE`) and
+  the two app widget providers (called by the launcher; they only handle the app widget actions).
+  Everything else (other activities, services, `UpdateReceiver`, `ClusterReceiver`) is `exported="false"`.
+- Backups: `allowBackup="false"`, and `data_extraction_rules.xml` excludes every domain (files, databases,
+  shared preferences, external) from cloud backup and device transfer, so keys, tokens and `SecretStore`
+  contents are never copied off the phone by Android.
 
 ## What Homedroid does not request
 

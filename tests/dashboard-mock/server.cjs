@@ -867,6 +867,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (method === 'DELETE' && s[1] === 'devices' && s.length === 3) { p.wol = p.wol.filter(x => x.id !== s[2]); return send(res, ok); }
       if (method === 'POST' && s[1] === 'wake') { if (b.id) need(p.wol.find(x => x.id === b.id)); return send(res, {sent: ['192.168.1.255']}); }
     }
+    if (s[0] === 'update' && s[1] === 'allow-installs' && method === 'POST') {
+      // The phone shows its own disclosure and opens Android's "Install unknown apps" page; the mock records the ask.
+      p.update.allowAsks = (p.update.allowAsks || 0) + 1;
+      return send(res, ok);
+    }
     if (s[0] === 'update' && method === 'POST' && ['install', 'upload'].includes(s[1])) {
       if (['downloading', 'installing'].includes(p.update.state)) fail(409, 'An update is already running');
       p.update.state = 'downloading'; p.update.done = 0; p.update.total = p.update.latest.size;

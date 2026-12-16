@@ -65,6 +65,49 @@ object Updater {
                 ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName == ctx.packageName)
     }
 
+    /** Intent extra that makes [MainActivity] show the install-updates disclosure and then Android's setting. */
+    const val EXTRA_ALLOW_INSTALLS = "dev.homedroid.ALLOW_INSTALLS"
+    const val ALLOW_NOTIFICATION_ID = 3
+
+    /** True while Android would still ask for "Install unknown apps" (cheap, local, no network). */
+    fun needsInstallAccess(ctx: Context) = !ctx.packageManager.canRequestPackageInstalls()
+
+    /** Android's "Install unknown apps" page for Homedroid. */
+    fun installAccessIntent(ctx: Context) = Intent(
+        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+        android.net.Uri.parse("package:${ctx.packageName}"),
+    )
+
+    /**
+     * The dashboard asks the phone to open the setting. Homedroid first shows its own explanation
+     * (design.disclose, in [MainActivity]); a background service can't open screens on newer Android,
+     * so a notification carries the same intent when the app isn't on screen. False when already allowed.
+     */
+    fun requestInstallAccess(ctx: Context): Boolean {
+        if (!needsInstallAccess(ctx)) return false
+        val open = Intent(ctx, MainActivity::class.java)
+            .putExtra(EXTRA_ALLOW_INSTALLS, true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        try {
+            ctx.startActivity(open)
+        } catch (_: Exception) {
+        }
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH))
+        val tap = PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        nm.notify(
+            ALLOW_NOTIFICATION_ID,
+            Notification.Builder(ctx, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(ctx.getString(R.string.update_allow_notification_title))
+                .setContentText(ctx.getString(R.string.update_allow_notification_text))
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .build(),
+        )
+        return true
+    }
+
     /** Reads the newest release from GitHub and picks the APK for this phone. */
     private fun check(ctx: Context) {
         checkedAt = System.currentTimeMillis()

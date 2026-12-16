@@ -13,6 +13,7 @@ object DisclosureCore {
         STORAGE("storage"),
         FULL_SCREEN("full_screen"),
         NEARBY_WIFI("nearby_wifi"),
+        INSTALL_UPDATES("install_updates"),
     }
 
     private const val CAMERA = "android.permission.CAMERA"
@@ -36,6 +37,9 @@ object DisclosureCore {
         permissions.any { it in STORAGE } -> Kind.STORAGE
         else -> null
     }
+
+    /** Special access "Install unknown apps" (Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES) for Homedroid's own updates. */
+    fun forInstallPackages(): Kind = Kind.INSTALL_UPDATES
 
     /** A disclosure is only worth showing while Android would still ask. */
     fun needed(alreadyGranted: Boolean): Boolean = !alreadyGranted
