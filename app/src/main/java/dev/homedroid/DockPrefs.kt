@@ -31,6 +31,11 @@ class DockPrefs(ctx: Context) {
         get() = DockCore.parseTiles(prefs.getString("tiles", null))
         set(v) = prefs.edit().putString("tiles", DockCore.saveTiles(v)).apply()
 
+    /** Extra tiles that show the free space of a drive or folder, after the built-in ones. */
+    var storageTiles: List<DockCore.StorageTile>
+        get() = DockCore.parseStorageTiles(prefs.getString("storage_tiles", null))
+        set(v) = prefs.edit().putString("storage_tiles", DockCore.saveStorageTiles(v)).apply()
+
     /** [DockCore.NIGHT_OFF], [DockCore.NIGHT_AUTO] or [DockCore.NIGHT_ALWAYS]. */
     var night: String
         get() = prefs.getString("night", DockCore.NIGHT_AUTO)!!
