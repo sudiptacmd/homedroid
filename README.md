@@ -969,14 +969,15 @@ request with no identifier). It turns off the usage reporting of Radarr, Sonarr,
 SSH accepts public keys only. The dashboard has a generated password and expiring
 HttpOnly/SameSite sessions. That password also opens the web terminal, so treat it like an
 SSH key. Authentication attempts are rate-limited; changing the password revokes sessions.
-Scripts don't use the password: they use API tokens from **Settings → API tokens** (read-only
-or admin, optionally expiring, revocable one by one).
 
 The admin pages of Syncthing (8384), AdGuard Home (3000) and the mail server (8825) listen only
 on the phone itself, behind Homedroid's login: a browser logged in to the dashboard goes straight
 through, anyone else is asked for the dashboard password first. Mail apps' JMAP and auto-setup
-still work without it. qBittorrent gets its own generated Web UI password, which Homedroid's
-`torrent` command, Radarr, Sonarr and Prowlarr log in with.
+still work without it. Home Assistant (8123) is behind the same gate but keeps its own login:
+its pages and the companion app reach it directly, and only its first-run setup needs the
+dashboard password, so nobody else on the network can create the owner account. The login page
+follows the browser's language. qBittorrent gets its own generated Web UI password, which
+Homedroid's `torrent` command, Radarr, Sonarr and Prowlarr log in with.
 
 PIN/biometric app lock protects the phone UI, and Android Keystore encrypts stored secrets.
 MCP has its own token and call audit log. Desktop command execution requires local opt-in.
