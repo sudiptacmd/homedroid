@@ -262,6 +262,8 @@
     <string name="settings_dns_body">يحل مشكلة فشل تثبيت التطبيقات بسبب أخطاء DNS</string>
     <string name="settings_all_modules">كل الوحدات</string>
     <string name="settings_all_modules_body">الذكاء الاصطناعي والكاميرا وخيارات الشبكة المتقدمة</string>
+    <string name="settings_backups">النسخ الاحتياطي للوحدات</string>
+    <string name="settings_backups_body">نسخ احتياطي مجدول لوحدات مختارة إلى مجلد أو قرص USB</string>
     <string name="settings_mcp">خادم MCP</string>
     <string name="settings_mcp_body">اسمح لمساعدات الذكاء الاصطناعي مثل Claude بمتابعة هذا الهاتف وإدارته.</string>
     <string name="settings_mcp_on_snackbar">خادم MCP يعمل. انسخ الرمز إلى مساعدك.</string>

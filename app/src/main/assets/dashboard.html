@@ -1298,6 +1298,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <a title="Cluster" href="#cluster" data-tab="cluster"><svg class="i"><use href="#i-cluster"/></svg><span class="nav-label">Cluster</span><span class="count hidden" data-pairdot title="A phone asks to join"></span></a>
         <a title="Desktop & MacroPads" href="#desktop" data-tab="desktop"><svg class="i"><use href="#i-desktop"/></svg><span class="nav-label">Desktop &amp; MacroPads</span></a>
         <a title="Battery guard" href="#battery" data-tab="battery"><svg class="i"><use href="#i-battery"/></svg><span class="nav-label">Battery guard</span></a>
+        <a title="Backups" href="#backups" data-tab="backups"><svg class="i"><use href="#i-archive"/></svg><span class="nav-label">Backups</span></a>
         <a title="IR blaster" href="#ir" data-tab="ir" data-ir-nav class="hidden"><svg class="i"><use href="#i-ir"/></svg><span class="nav-label">IR blaster</span></a>
       </div></div>
       <div class="ng" data-group="intelligence"><div class="nav-group" id="ng-intelligence">Intelligence</div><div class="ng-items" role="group" aria-labelledby="ng-intelligence">
@@ -1794,6 +1795,12 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       <div class="page-head"><div class="grow"><h1 id="bgTitle">Battery guard</h1><div class="sub" id="bgSub">For a phone that stays plugged in: a smart plug switches the charger so the battery stays between two levels instead of sitting at 100%.</div></div></div>
       <div class="stack"><div id="bgHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
         <div id="bgPlug"></div><div id="bgHow"></div></div>
+    </section>
+
+    <section data-view="backups" class="hidden">
+      <div class="page-head"><div class="grow"><h1>Backups</h1><div class="sub">Copy chosen modules’ settings and data to a folder or USB drive on a schedule. Each module is stopped only while its own backup is written.</div></div></div>
+      <div class="stack"><div id="bkHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
+        <div id="bkJob"></div><div id="bkForm"></div><div id="bkResults"></div><div id="bkHow"></div></div>
     </section>
 
     <section data-view="root" class="hidden">
@@ -2823,6 +2830,53 @@ const DASH_ROWS = [
   ['Delete the profile %1?', 'Excluir o perfil %1?', 'حذف الملف الشخصي %1؟', 'Удалить профиль %1?'],
   ['Delete the page %1?', 'Excluir a página %1?', 'حذف الصفحة %1؟', 'Удалить страницу %1?'],
   ['Nothing was deleted: type "%1" to confirm', 'Nada foi excluído: digite "%1" para confirmar', 'لم يُحذف شيء: اكتب "%1" للتأكيد', 'Ничего не удалено: введите «%1» для подтверждения'],
+// 05-backups
+  ['Backups', 'Backups', 'النسخ الاحتياطي', 'Резервные копии'],
+  ['Copy chosen modules’ settings and data to a folder or USB drive on a schedule. Each module is stopped only while its own backup is written.', 'Copie as configurações e os dados dos módulos escolhidos para uma pasta ou unidade USB em um horário. Cada módulo só é parado enquanto o próprio backup é gravado.', 'انسخ إعدادات وبيانات الوحدات المختارة إلى مجلد أو قرص USB وفق جدول زمني. لا تتوقف كل وحدة إلا أثناء كتابة نسختها الاحتياطية.', 'Копируйте настройки и данные выбранных модулей в папку или на USB-диск по расписанию. Каждый модуль останавливается только на время записи его копии.'],
+  ['Back up now', 'Fazer backup agora', 'نسخ احتياطي الآن', 'Скопировать сейчас'],
+  ['Scheduled backups are on', 'Os backups agendados estão ativados', 'النسخ الاحتياطي المجدول مفعّل', 'Резервное копирование по расписанию включено'],
+  ['Scheduled backups are off', 'Os backups agendados estão desativados', 'النسخ الاحتياطي المجدول متوقف', 'Резервное копирование по расписанию выключено'],
+  ['Turn them on below, or back up a module now.', 'Ative-os abaixo ou faça o backup de um módulo agora.', 'فعّله أدناه، أو انسخ وحدة احتياطيًا الآن.', 'Включите его ниже или скопируйте модуль сейчас.'],
+  ['Next backup', 'Próximo backup', 'النسخة الاحتياطية التالية', 'Следующая копия'],
+  ['A backup is running. Only the module being backed up is stopped, and only until its backup is written.', 'Um backup está em andamento. Só o módulo em backup é parado, e apenas até o backup ser gravado.', 'هناك نسخ احتياطي قيد التنفيذ. لا تتوقف إلا الوحدة التي يجري نسخها، وفقط حتى تُكتب نسختها.', 'Идёт резервное копирование. Останавливается только копируемый модуль, и только пока записывается его копия.'],
+  ['On %1 at %2', 'Em %1 às %2', 'في %1 عند %2', '%1 в %2'],
+  ['Every day at %1', 'Todos os dias às %1', 'كل يوم عند %1', 'Каждый день в %1'],
+  ['needs All files access', 'precisa do acesso a todos os arquivos', 'يحتاج إلى الوصول إلى جميع الملفات', 'нужен доступ ко всем файлам'],
+  ['Last backups', 'Últimos backups', 'آخر النسخ الاحتياطية', 'Последние копии'],
+  ['No backup yet', 'Ainda sem backup', 'لا توجد نسخة احتياطية بعد', 'Копий пока нет'],
+  ['Backed up', 'Backup feito', 'تم النسخ', 'Скопировано'],
+  ['Failed', 'Falhou', 'فشل', 'Не удалось'],
+  ['Scheduled', 'Agendado', 'مجدول', 'По расписанию'],
+  ['Manual', 'Manual', 'يدوي', 'Вручную'],
+  ['Nothing is set up yet. Pick modules and a drive above.', 'Nada foi configurado ainda. Escolha módulos e uma unidade acima.', 'لم يُعدّ شيء بعد. اختر وحدات وقرصًا أعلاه.', 'Пока ничего не настроено. Выберите модули и диск выше.'],
+  ['Where backups are and how to restore', 'Onde ficam os backups e como restaurar', 'أين توجد النسخ الاحتياطية وكيف تُستعاد', 'Где хранятся копии и как восстановить'],
+  ['Each module’s backups are in its own folder inside the Homedroid backups folder on the drive.', 'Os backups de cada módulo ficam em uma pasta própria dentro da pasta Homedroid backups da unidade.', 'توجد النسخ الاحتياطية لكل وحدة في مجلد خاص بها داخل مجلد Homedroid backups على القرص.', 'Копии каждого модуля лежат в его собственной папке внутри папки Homedroid backups на диске.'],
+  ['A file is named after the module and the time it was made (UTC), and ends in', 'Cada arquivo leva o nome do módulo e a hora em que foi feito (UTC) e termina em', 'يحمل كل ملف اسم الوحدة ووقت إنشائه (بتوقيت UTC) وينتهي بالامتداد', 'Имя файла состоит из имени модуля и времени создания (UTC) и заканчивается на'],
+  ['It is the same archive Homedroid uses to move a module to another phone: the module’s settings and database, and its library if you included it.', 'É o mesmo arquivo que o Homedroid usa para mover um módulo para outro celular: as configurações e o banco de dados do módulo e, se você incluiu, a biblioteca.', 'هو الأرشيف نفسه الذي يستخدمه Homedroid لنقل وحدة إلى هاتف آخر: إعدادات الوحدة وقاعدة بياناتها، ومكتبتها إن أدرجتها.', 'Это тот же архив, который Homedroid использует для переноса модуля на другой телефон: настройки и база данных модуля и его библиотека, если вы её включили.'],
+  ['Older backups of the same module are deleted once there are more than you keep. Nothing outside the Homedroid backups folder is ever deleted.', 'Os backups mais antigos do mesmo módulo são excluídos quando passam do número que você mantém. Nada fora da pasta Homedroid backups é excluído.', 'تُحذف النسخ الأقدم من الوحدة نفسها عندما يتجاوز عددها ما تحتفظ به. لا يُحذف أي شيء خارج مجلد Homedroid backups.', 'Старые копии того же модуля удаляются, когда их становится больше, чем вы храните. Ничего за пределами папки Homedroid backups не удаляется.'],
+  ['If the drive is missing or full, the backup is skipped and the reason shows above.', 'Se a unidade estiver ausente ou cheia, o backup é ignorado e o motivo aparece acima.', 'إذا كان القرص غير موجود أو ممتلئًا، يُتخطى النسخ الاحتياطي ويظهر السبب أعلاه.', 'Если диска нет или он заполнен, копия пропускается, а причина показывается выше.'],
+  ['Restoring from a backup file is not built in yet. Keep the files safe, or copy them to another drive or a computer.', 'A restauração a partir de um arquivo de backup ainda não está disponível. Guarde os arquivos em segurança ou copie-os para outra unidade ou um computador.', 'الاستعادة من ملف نسخ احتياطي غير متاحة بعد. احتفظ بالملفات في مكان آمن أو انسخها إلى قرص آخر أو إلى حاسوب.', 'Восстановление из файла копии пока не встроено. Храните файлы в надёжном месте или скопируйте их на другой диск или компьютер.'],
+  ['Schedule', 'Agendamento', 'الجدول', 'Расписание'],
+  ['Back up on a schedule', 'Fazer backup em um horário', 'النسخ الاحتياطي وفق جدول', 'Копировать по расписанию'],
+  ['Install a module first to back it up.', 'Instale um módulo primeiro para fazer o backup dele.', 'ثبّت وحدة أولًا لتنسخها احتياطيًا.', 'Сначала установите модуль, чтобы его копировать.'],
+  ['Drive', 'Unidade', 'القرص', 'Диск'],
+  ['Folder on the drive (optional)', 'Pasta na unidade (opcional)', 'المجلد على القرص (اختياري)', 'Папка на диске (необязательно)'],
+  ['Repeat', 'Repetir', 'التكرار', 'Повтор'],
+  ['Every day', 'Todos os dias', 'كل يوم', 'Каждый день'],
+  ['On chosen days', 'Em dias escolhidos', 'في أيام محددة', 'В выбранные дни'],
+  ['Uses this phone’s clock and time zone.', 'Usa o relógio e o fuso horário deste celular.', 'يستخدم ساعة هذا الهاتف ومنطقته الزمنية.', 'Используются часы и часовой пояс этого телефона.'],
+  ['Backups kept for each module', 'Backups mantidos de cada módulo', 'عدد النسخ المحفوظة لكل وحدة', 'Сколько копий хранить для каждого модуля'],
+  ['Older backups of the same module are deleted, but only inside the Homedroid backups folder.', 'Os backups mais antigos do mesmo módulo são excluídos, mas só dentro da pasta Homedroid backups.', 'تُحذف النسخ الأقدم من الوحدة نفسها، ولكن داخل مجلد Homedroid backups فقط.', 'Старые копии того же модуля удаляются, но только внутри папки Homedroid backups.'],
+  ['Include each module’s library', 'Incluir a biblioteca de cada módulo', 'تضمين مكتبة كل وحدة', 'Включать библиотеку каждого модуля'],
+  ['Off by default: libraries (media, photos) can be many gigabytes. Modules without a library are not affected.', 'Desativado por padrão: bibliotecas (mídia, fotos) podem ter muitos gigabytes. Módulos sem biblioteca não são afetados.', 'متوقف افتراضيًا: قد تبلغ المكتبات (الوسائط والصور) عدة غيغابايتات. لا تتأثر الوحدات التي لا مكتبة لها.', 'По умолчанию выключено: библиотеки (медиа, фото) могут занимать много гигабайт. Модули без библиотеки это не касается.'],
+  ['Discard changes', 'Descartar alterações', 'تجاهل التغييرات', 'Отменить изменения'],
+  ['Backup settings saved', 'Configurações de backup salvas', 'تم حفظ إعدادات النسخ الاحتياطي', 'Настройки копирования сохранены'],
+  ['Backup started', 'Backup iniciado', 'بدأ النسخ الاحتياطي', 'Копирование запущено'],
+  ['Keep between 1 and 50 backups of each module', 'Mantenha entre 1 e 50 backups de cada módulo', 'احتفظ بما بين 1 و50 نسخة احتياطية لكل وحدة', 'Храните от 1 до 50 копий каждого модуля'],
+  ['Enter a time like 03:00', 'Digite uma hora como 03:00', 'أدخل وقتًا مثل 03:00', 'Введите время, например 03:00'],
+  ['Pick at least one day of the week', 'Escolha pelo menos um dia da semana', 'اختر يومًا واحدًا على الأقل من الأسبوع', 'Выберите хотя бы один день недели'],
+  ['Pick at least one module to back up', 'Escolha pelo menos um módulo para o backup', 'اختر وحدة واحدة على الأقل للنسخ الاحتياطي', 'Выберите хотя бы один модуль для копирования'],
+  ['Pick where to keep the backups', 'Escolha onde guardar os backups', 'اختر مكان حفظ النسخ الاحتياطية', 'Выберите, где хранить копии']
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -6558,7 +6612,7 @@ const ACT = {
       run(api('tailscale/logout', {method: 'POST'}), 'Logged out of Tailscale');
   },
   restartSvc: b => run(api(`services/${encodeURIComponent(b.dataset.svc)}/restart`, {method: 'POST'}), 'Restarting ' + b.dataset.name),
-  toggleJob(b) { const el = b.closest('#jobBox, #depJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
+  toggleJob(b) { const el = b.closest('#jobBox, #depJob, #bkJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
   install(b) { const x = findMod(b.dataset.id); run(api(`modules/${x.id}/install`, {method: 'POST'}), `Installing ${x.name}`); },
   modConnection: b => showModuleConnection(b.dataset.id),
   modNotice: b => showModuleNotice(b.dataset.id),
@@ -10454,6 +10508,126 @@ Object.assign(ACT, {
 /** The plug's addresses only matter with the plug. */
 INP.bgControl = t => { const box = $('#bgAddr'); if (box) box.style.display = t.value === 'root' ? 'none' : ''; };
 registerPage('battery', renderBattery, 5000);
+
+// ---- Backups helpers ---------------------------------------------------------------------
+// Pure helpers for the Backups page; they mirror BackupsCore.kt and are tested in node:vm (tests/backups.test.cjs).
+/** Splits a saved destination into its drive (a path from the phone's volume list) and the folder below it. */
+function bkSplit(path, volumes) {
+  const hit = volumes.filter(v => path === v.path || path.startsWith(v.path.replace(/\/+$/, '') + '/')).sort((a, b) => b.path.length - a.path.length)[0];
+  return hit ? {volume: hit.path, folder: path.slice(hit.path.length).replace(/^\/+/, '')} : {volume: path, folder: '', unknown: !!path};
+}
+/** The POST body for the form's values; the folder loses stray slashes, like the phone does. */
+function bkBody(v) {
+  const folder = String(v.folder || '').trim().replace(/^\/+|\/+$/g, ''), weekly = v.kind === 'weekly';
+  return {enabled: !!v.enabled, modules: v.modules || [], destination: v.volume ? v.volume.replace(/\/+$/, '') + (folder ? '/' + folder : '') : '',
+    keep: Math.round(Number(v.keep)), library: !!v.library, schedule: {kind: weekly ? 'weekly' : 'daily', days: weekly ? (v.days || []) : [], time: String(v.time || '').trim()}};
+}
+/** Why the form can't be saved yet, or ''. */
+function bkProblem(b) {
+  if (!(Number.isInteger(b.keep) && b.keep >= 1 && b.keep <= 50)) return 'Keep between 1 and 50 backups of each module';
+  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(b.schedule.time)) return 'Enter a time like 03:00';
+  if (b.schedule.kind === 'weekly' && !b.schedule.days.length) return 'Pick at least one day of the week';
+  if (b.enabled && !b.modules.length) return 'Pick at least one module to back up';
+  if (b.enabled && !b.destination) return 'Pick where to keep the backups';
+  return '';
+}
+/** A weekday's short name in the page language; ISO number 1 is Monday. */
+const bkDayName = (iso, locale) => new Intl.DateTimeFormat(locale, {weekday: 'short', timeZone: 'UTC'}).format(new Date(Date.UTC(2024, 0, iso)));
+/** "5 minutes ago" in the page language, with Western digits. */
+function bkAgo(ms, now, locale) {
+  const sec = Math.round((ms - now) / 1000), a = Math.abs(sec);
+  const [n, unit] = a < 45 ? [0, 'second'] : a < 3600 ? [Math.round(sec / 60), 'minute'] : a < 86400 ? [Math.round(sec / 3600), 'hour'] : [Math.round(sec / 86400), 'day'];
+  try { return new Intl.RelativeTimeFormat(locale, {numeric: 'auto', numberingSystem: 'latn'}).format(n, unit); } catch (e) { return new Date(ms).toISOString(); }
+}
+const bkWhen = (ms, locale) => { try { return new Intl.DateTimeFormat(locale, {weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', numberingSystem: 'latn'}).format(new Date(ms)); } catch (e) { return new Date(ms).toISOString(); } };
+// ---- End backups helpers -----------------------------------------------------------------
+
+// ---- Backups -----------------------------------------------------------------------------
+// Scheduled backups of chosen modules to a folder or USB drive. The phone does the work (Backups.kt); this page edits the
+// settings, shows each module's last result and starts a backup now. Module names, paths and file names are data (translate="no").
+const bk = {s: null, dirty: false};
+async function renderBackups() {
+  const [s, job] = await Promise.all([api('backups'), api('job')]);
+  bk.s = s; renderJob(job, $('#bkJob')); drawBackups();
+}
+function bkValues(form) {
+  const f = form.elements, checked = name => [...form.querySelectorAll(`input[name="${name}"]:checked`)];
+  return {enabled: f.enabled.checked, modules: checked('mod').map(x => x.value), volume: f.volume.value, folder: f.folder.value, kind: f.kind.value,
+    days: checked('day').map(x => +x.value), time: f.time.value, keep: f.keep.value, library: f.library.checked};
+}
+function bkSummary(s) {
+  const st = s.settings, sc = st.schedule, loc = DASH.locale;
+  const days = new Intl.ListFormat(loc, {style: 'short', type: 'conjunction'}).format(sc.days.map(d => bkDayName(d, loc)));
+  return sc.kind === 'weekly' ? t('On %1 at %2', days, sc.time) : t('Every day at %1', sc.time);
+}
+function drawBackups() {
+  const s = bk.s, st = s.settings, loc = DASH.locale, now = Date.now(), on = st.enabled && st.modules.length > 0;
+  setHTML($('#bkHead'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="avatar" style="background:var(--accent-soft);color:var(--accent)">${icon('archive')}</div>
+    <div class="grow" style="flex:1 1 200px"><div class="title" style="font-size:var(--text-lg);font-weight:650">${on ? 'Scheduled backups are on' : 'Scheduled backups are off'}</div>
+      ${on ? `<div class="hint"><span translate="no">${esc(bkSummary(s))}</span></div>
+        ${s.nextRun ? `<div class="hint"><span>Next backup</span> <bdi translate="no" dir="auto">${esc(bkWhen(s.nextRun, loc))}</bdi></div>` : ''}` : '<div class="hint">Turn them on below, or back up a module now.</div>'}</div>
+    <button class="btn primary" data-act="bkRun" ${s.running ? 'disabled' : ''}>${icon('download')}Back up now</button></div>
+    ${s.running ? notice('info', 'A backup is running. Only the module being backed up is stopped, and only until its backup is written.') : ''}
+    ${s.destinationError ? notice('bad', `<span translate="no">${esc(s.destinationError)}</span>`) : ''}</div>`);
+  // The form is left alone while it is being edited, so a poll never wipes what was typed.
+  if (!bk.dirty) setHTML($('#bkForm'), bkFormHtml(s));
+  const names = Object.fromEntries(s.modules.map(m => [m.id, m.name])), ids = [...new Set([...st.modules, ...Object.keys(s.results)])];
+  setHTML($('#bkResults'), `<div class="card pad stack"><h3 style="margin:0">Last backups</h3>${ids.length ? ids.map(id => {
+    const r = s.results[id], name = names[id] || id;
+    return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-start"><div class="grow" style="flex:1 1 220px;min-width:0"><div class="title ellipsis" translate="no">${esc(name)}</div>
+      ${!r ? '<div class="hint">No backup yet</div>' : r.ok ? `<div class="hint"><span translate="no">${esc(bkAgo(r.time, now, loc))} · ${esc(bytes(r.bytes))}</span></div>
+        <div class="hint mono ellipsis" dir="ltr" translate="no">${esc(r.file || '')}</div>` : `<div class="hint" style="color:var(--bad)" translate="no">${esc(r.error || '')}</div>
+        <div class="hint"><span translate="no">${esc(bkAgo(r.time, now, loc))}</span></div>`}</div>
+      <div class="chips">${r ? (r.ok ? '<span class="badge running">Backed up</span>' : '<span class="badge failed">Failed</span>') : '<span class="badge plain">No backup yet</span>'}${r ? `<span class="chip">${r.scheduled ? 'Scheduled' : 'Manual'}</span>` : ''}</div>
+      ${names[id] ? `<button class="btn sm" data-act="bkRun" data-id="${esc(id)}" ${s.running ? 'disabled' : ''}>${icon('download')}Back up now</button>` : ''}</div>`;
+  }).join('') : '<div class="hint">Nothing is set up yet. Pick modules and a drive above.</div>'}</div>`);
+  const dest = st.destination ? st.destination.replace(/\/+$/, '') + '/' + s.folder : '';
+  setHTML($('#bkHow'), `<div class="card pad"><h3 style="margin:0 0 6px">Where backups are and how to restore</h3>${mailBullets([
+    `<span>Each module’s backups are in its own folder inside the Homedroid backups folder on the drive.</span>${dest ? `<br><bdi class="mono" dir="ltr" translate="no">${esc(dest)}/&lt;module&gt;/</bdi>` : ''}`,
+    `<span>A file is named after the module and the time it was made (UTC), and ends in</span> <bdi class="mono" dir="ltr" translate="no">.${esc(s.ext)}</bdi>`,
+    'It is the same archive Homedroid uses to move a module to another phone: the module’s settings and database, and its library if you included it.',
+    'Older backups of the same module are deleted once there are more than you keep. Nothing outside the Homedroid backups folder is ever deleted.',
+    'If the drive is missing or full, the backup is skipped and the reason shows above.',
+    'Restoring from a backup file is not built in yet. Keep the files safe, or copy them to another drive or a computer.'])}</div>`);
+}
+function bkFormHtml(s) {
+  const st = s.settings, sc = st.schedule, loc = DASH.locale, parts = bkSplit(st.destination, s.volumes), weekly = sc.kind === 'weekly';
+  const opt = v => `<option value="${esc(v.path)}" ${v.path === parts.volume ? 'selected' : ''} translate="no">${esc(v.label)} · ${esc(t('%1 free', bytes(v.free)))}${v.needsAccess ? ' · ' + esc(t('needs All files access')) : ''}</option>`;
+  return `<div class="card pad stack"><h3 style="margin:0">Schedule</h3>
+    <form id="bkSettings" class="stack" autocomplete="off" data-change="bkEdit" data-input="bkEdit">
+      <label class="check"><input type="checkbox" name="enabled" ${st.enabled ? 'checked' : ''}><span>Back up on a schedule</span></label>
+      <div class="stack" style="gap:6px"><div class="hint">Modules</div>${s.modules.length ? s.modules.map(m => `<label class="check"><input type="checkbox" name="mod" value="${esc(m.id)}" ${st.modules.includes(m.id) ? 'checked' : ''}><span translate="no">${esc(m.name)}</span></label>`).join('') : '<div class="hint">Install a module first to back it up.</div>'}</div>
+      <label class="field">Drive<select name="volume">${parts.unknown ? `<option value="${esc(parts.volume)}" selected translate="no">${esc(parts.volume)}</option>` : ''}${s.volumes.map(opt).join('')}</select></label>
+      <label class="field">Folder on the drive (optional)<input name="folder" class="mono" dir="ltr" maxlength="200" spellcheck="false" value="${esc(parts.folder)}" translate="no"></label>
+      <label class="field">Repeat<select name="kind"><option value="daily" ${weekly ? '' : 'selected'}>Every day</option><option value="weekly" ${weekly ? 'selected' : ''}>On chosen days</option></select></label>
+      <div class="chips" id="bkDays" style="${weekly ? '' : 'display:none'}">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label class="check" style="padding:6px 10px"><input type="checkbox" name="day" value="${d}" ${sc.days.includes(d) ? 'checked' : ''}><span translate="no">${esc(bkDayName(d, loc))}</span></label>`).join('')}</div>
+      <label class="field">Time<input type="time" name="time" required value="${esc(sc.time)}" dir="ltr"><span class="hint">Uses this phone’s clock and time zone.</span></label>
+      <label class="field">Backups kept for each module<input type="number" name="keep" min="${s.minKeep}" max="${s.maxKeep}" step="1" required value="${st.keep}" dir="ltr"><span class="hint">Older backups of the same module are deleted, but only inside the Homedroid backups folder.</span></label>
+      <label class="check"><input type="checkbox" name="library" ${st.library ? 'checked' : ''}><span>Include each module’s library<br><span class="hint">Off by default: libraries (media, photos) can be many gigabytes. Modules without a library are not affected.</span></span></label>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="bkSave">Save</button><button type="button" class="btn" data-act="bkRevert">Discard changes</button></div>
+    </form></div>`;
+}
+async function bkSave() {
+  const body = bkBody(bkValues($('#bkSettings'))), problem = bkProblem(body);
+  if (problem) { toast(problem, true); return false; }
+  try { bk.s = await api('backups', {method: 'POST', body}); bk.dirty = false; $('#bkForm')._html = null; toast('Backup settings saved'); drawBackups(); return true; }
+  catch (e) { toast(e.message, true); return false; }
+}
+CHG.bkEdit = INP.bkEdit = form => { bk.dirty = true; const days = $('#bkDays'); if (days) days.style.display = form.elements.kind.value === 'weekly' ? '' : 'none'; };
+document.addEventListener('submit', e => { if (e.target.id === 'bkSettings') e.preventDefault(); });
+Object.assign(ACT, {
+  bkSave,
+  bkRevert() { bk.dirty = false; $('#bkForm')._html = null; drawBackups(); },
+  async bkRun(b) {
+    if (bk.dirty && !(await bkSave())) return;
+    try { await api('backups/run', {method: 'POST', body: b.dataset.id ? {modules: [b.dataset.id]} : {}}); toast('Backup started'); }
+    catch (e) { toast(e.message, true); }
+    refresh();
+  },
+});
+registerPage('backups', renderBackups, 4000);
+// ---- End backups -------------------------------------------------------------------------
+
 
 // ---- Root helpers ----------------------------------------------------------------------
 // Opt-in features for rooted phones (Root.kt, RootCore.kt). tests/root-dashboard.test.cjs runs this section on its own.
