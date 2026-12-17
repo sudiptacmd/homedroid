@@ -47,7 +47,8 @@ Remove the computer on the phone to revoke its token.
 
 Config (token, address, "Allow commands") is a JSON file, mode 0600:
 `~/.config/homedroid-desktop/config.json` (`$XDG_CONFIG_HOME` respected), or
-`%APPDATA%\Homedroid\desktop.json` on Windows. `"allowCommands": false` by default.
+`%APPDATA%\Homedroid\desktop.json` on Windows. `"allowCommands": false` and
+`"askBeforeCommands": true` by default.
 
 ## Linux webcam (v4l2loopback)
 
@@ -133,8 +134,12 @@ Start the webcam, then add a **Media Source** (untick *Local File*) or **Browser
 - The phone token is stored 0600, and only a SHA-256 hash is kept on the phone.
 - Traffic to the phone is plain HTTP, like the dashboard. Pair and run on a trusted network or
   over Tailscale.
-- `command` actions are refused unless **Allow commands** is enabled locally; the phone cannot
-  change that. `launch` and `open` run only what the paired phone asks, so pair only your phone.
+- `command` and `launch` actions, and `open` of anything other than an `http(s)` web link, are
+  refused unless **Allow commands** is enabled locally; the phone cannot change that. With it
+  on, each one still asks on this computer first (**Ask on this computer before each one**, on
+  by default): a dialog names the phone and what it wants to run, and defaults to Deny. No
+  answer within a minute, or no dialog tool on Linux (`zenity` or `kdialog`), also denies.
+  Turn asking off only if nobody but you can use the paired phone.
 - Everything from the phone is validated (key names, lengths, sizes, nesting, delays) before use;
   malformed input yields a failed acknowledgement, never a panic.
 
