@@ -239,7 +239,7 @@ test('checkModUpdates and updateAllMods call expected APIs, prompt cleanly and r
     {id: 'jellyfin', name: 'Jellyfin', installed: true, update: {status: 'outdated'}},
     {id: 'qbittorrent', name: 'qBittorrent', installed: true, update: {status: 'current'}},
     {id: 'adguard', name: 'AdGuard Home', installed: true, update: {status: 'outdated'}},
-    {id: 'homeassistant', name: 'Home Assistant', installed: true, update: {status: 'error'}},
+    {id: 'homeassistant', name: 'Home Assistant', kind: 'app', installed: true, update: {status: 'error'}},
   ];
   let refreshed = 0, askResult = null, failNext = false;
   const ctx = vm.createContext({
@@ -586,7 +586,7 @@ test('Tailscale settings list every installed app and save each app route', asyn
   const start = script.indexOf('// ---- Tailscale');
   const end = script.indexOf('// ---- Setup guides', start);
   const elements = {
-    hostname: {value: '', oninput: null, focus() { this.focused = true; }}, authKey: {value: ''}, clearAuthKey: {checked: false},
+    hostname: {value: '', oninput: null, focus() { this.focused = true; }}, authKey: {value: ''}, loginServer: {value: ''}, clearAuthKey: {checked: false},
     serve: {value: 'tailnet'}, exitNode: {checked: false}, routes: {value: ''}, tags: {value: ''}, proxy: {checked: false},
     route_vaultwarden: {value: 'tailnet'}, route_jellyfin: {value: 'off'}, route_filex: {value: 'funnel'},
   };
@@ -599,7 +599,7 @@ test('Tailscale settings list every installed app and save each app route', asyn
     {id: 'immich', name: 'Immich', installed: false, port: 2283},
     {id: 'camera', name: 'IPCam', installed: true, port: 0},
   ];
-  const tailscale = {hostname: 'homedroid', hasAuthKey: false, exitNode: false, routes: '', tags: '', serve: 'tailnet',
+  const tailscale = {hostname: 'homedroid', loginServer: 'https://hs.example.com', hasAuthKey: false, exitNode: false, routes: '', tags: '', serve: 'tailnet',
     proxy: false, proxyPort: 1055, appRoutes: {vaultwarden: 'tailnet', filex: 'funnel'}};
   const ctx = vm.createContext({
     esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: 'en-US'},
@@ -618,10 +618,18 @@ test('Tailscale settings list every installed app and save each app route', asyn
   assert.doesNotMatch(form.innerHTML, /route_immich/, 'a route needs an installed app');
   assert.doesNotMatch(form.innerHTML, /route_camera/, 'a route needs an app with a port');
   assert.match(form.innerHTML, /Homedroid restores these routes after every restart and update/);
+  // The optional login server (Headscale) is shown with its re-login warning and its saved value.
+  assert.match(form.innerHTML, /<input name="loginServer" type="url" maxlength="255"/);
+  assert.match(form.innerHTML, /Login server \(optional\)/);
+  assert.match(form.innerHTML, /signs this phone out of the old server, so you need to log in again/);
+  assert.equal(elements.loginServer.value, 'https://hs.example.com');
+  elements.loginServer.value = '  https://hs2.example.com ';
   dialog.returnValue = 'ok';
   dialog.onclose();
   // "off" is sent too, so switching a route off is saved like switching one on.
-  assert.deepEqual(JSON.parse(JSON.stringify((await body).appRoutes)), {vaultwarden: 'tailnet', jellyfin: 'off', filex: 'funnel'});
+  const sent = await body;
+  assert.deepEqual(JSON.parse(JSON.stringify(sent.appRoutes)), {vaultwarden: 'tailnet', jellyfin: 'off', filex: 'funnel'});
+  assert.equal(sent.loginServer, 'https://hs2.example.com', 'the login server is sent trimmed');
 });
 
 test('the Tailscale card links each app route and warns about port conflicts', () => {
@@ -660,7 +668,7 @@ test('the app route copy is translated for every dashboard locale', () => {
       assert.equal(value.includes('%1'), en[key].includes('%1'), `${locale}.${key} must keep the placeholder`);
     }
     // Product wording stays, everything the user reads is translated.
-    for (const key of ['appRoutes', 'appRoutesHint', 'optOff', 'optFunnel', 'conflict']) {
+    for (const key of ['appRoutes', 'appRoutesHint', 'optOff', 'optFunnel', 'conflict', 'loginServer', 'loginServerHint']) {
       assert.notEqual(ctx.copy[locale][key], en[key], `${locale}.${key} is still English`);
     }
   }
@@ -1035,4 +1043,50 @@ test('the first apk update that moves Alpine asks first, names the big jumps and
     await t.ctx.ACT.updateMod({dataset: {id: 'adguard'}, disabled: false});
     assert.equal(t.prompts[0].locale, loc); assert.notEqual(t.prompts[0].title, copy.en.title('3.25'));
   }
+});
+test('start order: the card names what a module waits for, and the dialog saves only the user choices', async () => {
+  const start = script.indexOf('// ---- Modules'), end = script.indexOf('const findMod =', start);
+  const sStart = script.indexOf('// ---- Start order ---'), sEnd = script.indexOf('// ---- End start order ---', sStart);
+  assert.ok(sStart > 0 && sEnd > sStart && end > start);
+  const calls = [], toasts = [], boxes = [];
+  const form = {innerHTML: '', replaceChildren() { this.innerHTML = ''; }, querySelectorAll: () => boxes.filter(b => b.checked)};
+  const dialog = {showModal() { this.open = true; }};
+  const apps = [
+    {id: 'homeassistant', name: 'Home Assistant', kind: 'app', installed: true, startAfterCatalog: ['mosquitto'], startAfterUser: ['jellyfin']},
+    {id: 'mosquitto', name: 'Mosquitto', installed: false, startAfterCatalog: [], startAfterUser: []},
+    {id: 'jellyfin', name: 'Jellyfin', installed: true, startAfterCatalog: [], startAfterUser: []},
+    {id: 'adguard', name: 'AdGuard', installed: true, startAfterCatalog: [], startAfterUser: ['homeassistant']},
+  ];
+  const ctx = vm.createContext({
+    esc: s => String(s ?? '').replaceAll('<', '&lt;'), icon: () => '', badge: () => '', GUIDES: {}, navigator: {language: 'en'},
+    toast: m => toasts.push(m), $: s => s === '#modal' ? dialog : form,
+    api: async (path, options) => { calls.push({path, options}); return {}; },
+    run: async (p, done) => { await p; toasts.push(done); },
+    findMod: id => apps.find(a => a.id === id),
+  });
+  vm.runInContext(script.slice(start, end), ctx);
+  vm.runInContext(script.slice(sStart, sEnd), ctx);
+  vm.runInContext(`modules = {job: {running: false}, core: [], apps: ${JSON.stringify(apps)}}`, ctx);
+  const card = vm.runInContext(`modCard(modules.apps[0])`, ctx);
+  assert.match(card, /Starts after: <span class="ellipsis" translate="no">Mosquitto, Jellyfin<\/span>/);
+  assert.match(card, /data-act="startOrder" data-id="homeassistant"/);
+  assert.doesNotMatch(vm.runInContext(`modCard(modules.apps[2])`, ctx), /Starts after:/);
+  // Rows: the catalog's choice is fixed, a module that already waits for this one is blocked, an uninstalled one is marked.
+  const rows = JSON.parse(vm.runInContext(`JSON.stringify(startOrderRows(modules.apps[0], modules.apps))`, ctx));
+  assert.deepEqual(rows.map(r => [r.id, r.fixed, r.blocked, r.on]), [['mosquitto', true, false, true], ['jellyfin', false, false, true], ['adguard', false, true, false]]);
+  const pending = vm.runInContext(`startOrderEdit('homeassistant')`, ctx);
+  assert.match(form.innerHTML, /Set by Homedroid/);
+  assert.match(form.innerHTML, /Already starts after this module/);
+  assert.match(form.innerHTML, /name="after" value="adguard" disabled/);
+  boxes.push({value: 'mosquitto', checked: true}, {value: 'jellyfin', checked: true});
+  dialog.returnValue = 'ok'; dialog.onclose();
+  await pending;
+  assert.equal(calls[0].path, 'modules/homeassistant/start-after');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].options.body)), {after: ['jellyfin']}); // Mosquitto is the catalog's, not saved
+  assert.deepEqual(toasts, ['Start order saved']);
+  // Cancelling sends nothing.
+  const cancelled = vm.runInContext(`startOrderEdit('homeassistant')`, ctx);
+  dialog.returnValue = 'cancel'; dialog.onclose();
+  await cancelled;
+  assert.equal(calls.length, 1);
 });

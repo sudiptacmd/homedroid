@@ -30,3 +30,5 @@ Mail and Wi-Fi repeater (`extras.cjs`): `/api/mail` follows the Stalwart module 
 `GET /api/modules/mosquitto/connection` returns synthetic broker credentials after installation. Module and overview polling show whether connection details are available and omit the credentials.
 
 Apps whose login is generated into a file (AdGuard Home, qBittorrent, Syncthing) show a masked `notice` plus `hasLoginNotice` in `/api/modules` and `/api/overview`; `GET /api/modules/<id>/notice` returns the real text (`no-store`) for the card's Connection button.
+
+Backups (`backups.cjs`): `GET/POST /api/backups` (settings validated like BackupsCore, volumes, last results, `nextRun`) and `POST /api/backups/run` (a job; a destination under a folder named `full` or `gone` simulates a full or unplugged drive, `/storage/ABCD-1234` one that needs All files access).

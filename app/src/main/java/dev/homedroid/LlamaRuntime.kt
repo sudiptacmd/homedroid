@@ -139,8 +139,7 @@ class LlamaRuntime(context: Context) {
         val p = ProcessBuilder(command(program, args)).directory(if (cpuOnly) cpuDir() else dir).redirectErrorStream(true).start()
         p.outputStream.close()
         val out = StringBuilder()
-        val reader = Thread { p.inputStream.bufferedReader().forEachLine { synchronized(out) { if (out.length < 200_000) out.append(it).append('\n') } } }
-            .apply { isDaemon = true; start() }
+        val reader = ProcessOutputCore.reader("llama-run-out", p.inputStream) { synchronized(out) { if (out.length < 200_000) out.append(it).append('\n') } }
         if (!p.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); throw IOException("$program took too long") }
         reader.join(2000)
         return p.exitValue() to synchronized(out) { out.toString() }

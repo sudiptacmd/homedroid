@@ -43,6 +43,8 @@ class Dashboard(private val ctx: Context) {
     private val firewall: Firewall = Firewall(ctx) { domains.apply() }
     private val domains: Domains = Domains(ctx, paths, deploys, apps) { firewall.rules }
     private val ddns = Ddns(ctx)
+    private val backups = Backups(ctx)
+    private val portForwards = PortForwards(ctx, { apps.catalog.map { it.port }.toSet() + cfg.sshPort + cfg.dashboardPort + cfg.webPort }, { firewall.rules })
     private val uiPrefs = UiPrefs(java.io.File(paths.root, "ui-prefs.json"))
     private val directShare = DirectShare(lanNetworks = ::shareNetworks)
 
@@ -55,6 +57,7 @@ class Dashboard(private val ctx: Context) {
         batteryGuard.start()
         domains.start()
         ddns.start()
+        portForwards.start()
         repeater.resume()
         try {
             cluster.start()
@@ -68,6 +71,7 @@ class Dashboard(private val ctx: Context) {
         routines.stop()
         batteryGuard.stop()
         repeater.suspend()
+        portForwards.stop()
         ddns.stop()
         ai.stop()
         solver.stop()
@@ -232,14 +236,17 @@ class Dashboard(private val ctx: Context) {
             seg.firstOrNull() == "ai" -> ai.handle(r, seg.drop(1))
             seg.firstOrNull() == "wol" -> wol.handle(r, seg.drop(1))
             seg.firstOrNull() == "ir" -> ir.handle(r, seg.drop(1))
-            seg.firstOrNull() == "battery-guard" -> batteryGuard.handle(r, seg.drop(1))
+            seg.firstOrNull() == "battery-guard" -> batteryGuard.handle(r, seg.drop(1), peer != null)
+            seg.firstOrNull() == "root" -> Root.get(ctx).handle(r, seg.drop(1), peer != null)
             seg.firstOrNull() == "mail" -> mail.handle(r, seg.drop(1))
             seg.firstOrNull() == "repeater" -> repeater.handle(r, seg.drop(1))
             seg.firstOrNull() == "mcp" -> mcp.api(r, seg.drop(1), peer != null)
             seg.firstOrNull() == "network" -> network.handle(r, seg.drop(1))
             seg.firstOrNull() == "ddns" -> ddns.handle(r, seg.drop(1))
+            seg.firstOrNull() == "backups" -> backups.handle(r, seg.drop(1))
             seg.firstOrNull() == "domains" -> domains.handle(r, seg.drop(1))
             seg.firstOrNull() == "firewall" -> firewall.handle(r, seg.drop(1))
+            seg.firstOrNull() == "port-forwards" -> portForwards.handle(r, seg.drop(1), peer != null)
             seg.firstOrNull() == "ui" && seg.getOrNull(1) == "prefs" -> uiPrefs.handle(r, seg.drop(2))
             r.method == "GET" && seg == listOf("status") -> Response.json(status())
             // Everything the overview shows, in one request instead of four.
@@ -296,8 +303,13 @@ class Dashboard(private val ctx: Context) {
             seg[0] == "ssh" -> ssh.handle(r, seg.drop(1))
             seg[0] == "tailscale" -> tailscaleRoute(r, seg.drop(1))
             r.method == "GET" && seg == listOf("update") -> Response.json(Updater.json(ctx, r.query["refresh"] == "1"))
+            r.method == "POST" && seg == listOf("update", "allow-installs") -> {
+                Updater.requestInstallAccess(ctx)
+                Response.ok()
+            }
             r.method == "POST" && seg == listOf("update", "install") ->
                 Updater.installLatest(ctx)?.let { Response.error(409, it) } ?: Response.ok()
+            r.method == "POST" && seg == listOf("update", "settings") -> saveUpdateSettings(r)
             r.method == "POST" && seg == listOf("update", "upload") ->
                 Updater.installUpload(ctx, r)?.let { Response.error(409, it) }
                     ?: Updater.error?.let { Response.error(400, it) } ?: Response.ok()
@@ -461,6 +473,8 @@ class Dashboard(private val ctx: Context) {
                 .put("storageLabel", a.storageLabel ?: JSONObject.NULL)
                 .put("storageDir", cfg.storageDir(a) ?: JSONObject.NULL)
                 .put("sharedWith", jsonArray(apps.sharing(a).map { it.name }))
+                .put("startAfterCatalog", jsonArray(a.after))
+                .put("startAfterUser", jsonArray(cfg.startAfter(a.id)))
                 .put("setupNotice", SetupNoticeCore.visible(a.setupNotice, installed, apps.dataDir(a)))
             var mcState: MinecraftCore.State? = null
             if (installed) {
@@ -904,12 +918,44 @@ class Dashboard(private val ctx: Context) {
                 ServerService.clearData(ctx, app, library)
             }
             "setup-login" -> return setupAppLogin(app, r)
+            "start-after" -> return setStartAfter(app, r)
             "enable", "disable" -> {
                 cfg.setDisabled(app.id, action == "disable")
                 ServerService.reconcile(ctx)
             }
             else -> return Response.error(400, "unknown action $action")
         }
+        return Response.ok()
+    }
+
+    /**
+     * Saves which modules [app] waits for before it starts (the user's list, on top of the catalog's). Nothing
+     * restarts: the choice is read the next time the module starts.
+     */
+    private fun setStartAfter(app: AppDef, r: Request): Response {
+        if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
+        val body = try {
+            r.json()
+        } catch (_: Exception) {
+            return Response.error(400, "Invalid request body")
+        }
+        val raw = body.optJSONArray("after") ?: return Response.error(400, "Choose the modules to start after")
+        val wanted = (0 until raw.length()).map { raw.optString(it) }
+        val known = apps.catalog.map { it.id }.toSet()
+        val checked = StartOrderCore.check(
+            app.id, wanted, known,
+            apps.catalog.associate { it.id to it.after },
+            known.associateWith { cfg.startAfter(it) }.filterValues { it.isNotEmpty() },
+        )
+        val name = { id: String -> apps.catalog.firstOrNull { it.id == id }?.name ?: id }
+        when (checked.problem) {
+            StartOrderCore.Problem.SELF -> return Response.error(400, "${app.name} can't start after itself")
+            StartOrderCore.Problem.UNKNOWN -> return Response.error(400, "No module ${checked.culprit}")
+            StartOrderCore.Problem.CYCLE -> return Response.error(400, "${name(checked.culprit.orEmpty())} already starts after ${app.name}, directly or through other modules")
+            null -> {}
+        }
+        cfg.setStartAfter(app.id, checked.list)
+        ServerService.reconcile(ctx)
         return Response.ok()
     }
 
@@ -1012,6 +1058,7 @@ class Dashboard(private val ctx: Context) {
     private fun tailscaleJson() = JSONObject()
         .put("enabled", cfg.tailscaleEnabled)
         .put("hostname", cfg.tailscaleHostname)
+        .put("loginServer", cfg.tailscaleLoginServer)
         .put("hasAuthKey", cfg.tailscaleAuthKey.isNotEmpty())
         .put("exitNode", cfg.tailscaleExitNode)
         .put("routes", cfg.tailscaleRoutes)
@@ -1059,6 +1106,9 @@ class Dashboard(private val ctx: Context) {
         routes.firstOrNull { !cidr.matches(it) }?.let { return Response.error(400, "$it isn't a subnet like 192.168.1.0/24") }
         val tags = body.optString("tags", cfg.tailscaleTags).split(',', ' ').map { it.trim() }.filter { it.isNotEmpty() }
             .map { if (it.startsWith("tag:")) it else "tag:$it" }
+        val loginServer = if (body.has("loginServer")) TailscaleLoginCore.normalize(body.optString("loginServer"))
+            ?: return Response.error(400, "Use an https:// address with a host for the login server, like https://headscale.example.com (no username, query or #)")
+        else cfg.tailscaleLoginServer
         val serve = body.optString("serve", cfg.tailscaleServe)
         if (serve !in setOf("off", "tailnet", "funnel")) return Response.error(400, "Unknown Serve mode")
         // Per-app Serve/Funnel routes; a body without the key keeps what Settings already saved.
@@ -1074,6 +1124,7 @@ class Dashboard(private val ctx: Context) {
             TailscaleServeCore.routesJson(appRouteList)
         } else cfg.tailscaleAppRoutes
         cfg.tailscaleHostname = host
+        cfg.tailscaleLoginServer = loginServer
         cfg.tailscaleRoutes = routes.joinToString(",")
         cfg.tailscaleTags = tags.joinToString(",")
         cfg.tailscaleServe = serve
@@ -1084,6 +1135,32 @@ class Dashboard(private val ctx: Context) {
         body.optString("authKey").trim().takeIf { it.isNotEmpty() }?.let { cfg.tailscaleAuthKey = it }
         if (body.optBoolean("clearAuthKey")) cfg.tailscaleAuthKey = ""
         return null
+    }
+
+    /**
+     * The Updates card's switches: app updates without a prompt (and the daily automatic one), and
+     * "Update modules automatically" with its window. Only fields present in the body change.
+     * The unattended app install is refused on Android 11 and older, where it does not exist.
+     */
+    private fun saveUpdateSettings(r: Request): Response = synchronized(cfg) {
+        val body = r.json()
+        for (key in listOf("silentInstall", "autoUpdate")) {
+            if (body.has(key) && body.opt(key) !is Boolean) return Response.error(400, "Invalid update preference")
+        }
+        val modules = body.optJSONObject("modules")
+        if (body.has("modules") && modules == null) return Response.error(400, "Invalid automatic module update settings")
+        val schedule = modules?.let { AutoUpdateCore.apply(cfg.modulesAutoUpdate, it) }
+        schedule?.second?.let { return Response.error(400, it) }
+        val silent = if (body.has("silentInstall")) body.getBoolean("silentInstall") else cfg.appSilentInstall
+        val auto = if (body.has("autoUpdate")) body.getBoolean("autoUpdate") else cfg.appAutoUpdate
+        if ((silent && !cfg.appSilentInstall || auto && !cfg.appAutoUpdate) && !UpdaterCore.silentSupported(android.os.Build.VERSION.SDK_INT)) {
+            return Response.error(400, "Installing updates without asking needs Android 12 or later")
+        }
+        cfg.appSilentInstall = silent
+        // The daily check is an extra of the silent install: switching that off switches it off too.
+        cfg.appAutoUpdate = auto && silent
+        schedule?.first?.let { cfg.modulesAutoUpdate = it }
+        return Response.ok()
     }
 
     private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled).put("irEnabled", cfg.irEnabled && ir.available)

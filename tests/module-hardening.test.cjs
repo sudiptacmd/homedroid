@@ -26,6 +26,17 @@ test('every valkey/redis service in the catalog requires the generated password'
   }
 });
 
+test('every Alpine valkey service installs and loads the Lua module (Valkey 9 split it out)', () => {
+  // Immich's job queue runs EVAL; Alpine 3.25's valkey 9 answers "Could not find scripting engine 'lua'"
+  // unless valkey-lua is installed and loaded (#253).
+  for (const {app, svc, script: sh} of valkeys().filter(v => !v.svc.image)) {
+    assert.match(app.install, /\bapk add\b.*\bvalkey-lua\b/, `${app.id} installs valkey-lua`);
+    const conf = sh.match(/requirepass %s\\n' "\$VALKEY_PASSWORD" > (\S+)/)[1];
+    assert.ok(sh.includes(`printf 'loadmodule %s\\n' "$m" >> ${conf}`), `${app.id} ${svc.name} loads lua.so into its config`);
+    assert.match(sh, /if \[ -f "\$m" \]/, `${app.id}: a rootfs without valkey-lua still starts`);
+  }
+});
+
 test('Romm and Immich pass the Valkey password to their clients', () => {
   for (const svc of byId.romm.services.filter(s => s.name === 'api' || s.name === 'worker')) {
     assert.equal(svc.env.REDIS_PASSWORD, '{{secret}}', `romm ${svc.name}`);
@@ -117,4 +128,11 @@ test('THIRD_PARTY lists llama.cpp and the n8n license note', () => {
   const t = fs.readFileSync('THIRD_PARTY.md', 'utf8');
   assert.match(t, /llama\.cpp[^\n]*MIT/);
   assert.match(t, /n8n is not open source[\s\S]*Sustainable\s+Use License/);
+});
+
+test('the Node-RED logo is attributed and its Apache-2.0 license is bundled', () => {
+  assert.ok(fs.existsSync('app/src/main/assets/module-icons/node-red.png'));
+  assert.match(fs.readFileSync('THIRD_PARTY.md', 'utf8'), /\| node-red\.png \|[^\n]*\| Apache-2\.0 \|/);
+  assert.match(fs.readFileSync('app/src/main/assets/module-icons/LICENSES.txt', 'utf8'), /Home Assistant, Node-RED\n=+\n[\s\S]*?Apache License/);
+  assert.match(fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8'), /'node-red', 'opencode'/);
 });

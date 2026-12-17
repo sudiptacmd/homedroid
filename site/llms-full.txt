@@ -16,6 +16,9 @@ Android 8+ (API 26). APKs: arm64-v8a, armeabi-v7a, x86_64 and universal. A 64-bi
 ## Phone app languages
 The phone app defaults to English. Settings → Language offers Português (Brasil) and System default to follow the phone. Overview, Settings, app lock and shared navigation are localized. The public homepage and FAQ have English and PT-BR routes with a language selector; the web dashboard, Dock, widgets, app library and other help pages remain English. Localization coverage and contribution rules: https://github.com/sudiptacmd/homedroid/blob/main/docs/i18n.md
 
+## What changed in 2.0
+Optional root features, all off by default and only for a phone you rooted yourself with Magisk, KernelSU or APatch (Homedroid never roots a phone or ships su): keep-alive, ports 80 and 53, Wi-Fi repeater routing without a proxy, USB disks (ext4, f2fs, exFAT, NTFS, vfat), CPU power profile, scheduled reboot, an experimental chroot mode that runs modules as real root, and a root charge control for Battery guard. Turn them on under Settings → Root. Scheduled module backups to a folder or USB drive (daily or weekly, keep 1 to 50 per module) with restore from a backup file. Port forwarding: relay a TCP or UDP port on the phone to a private address, up to 32 rules. Optional silent install of Homedroid updates on Android 12+, with an optional daily automatic update, and an optional daily window for automatic module updates (both off by default). Module start order: a module can wait for others to accept connections before its first start. Morning Briefing options (articles per feed, characters per article, skip intermediate summaries, editable prompts, timeout). Dock storage tiles for any drive or folder. A login server for self-hosted Headscale in the Tailscale settings. YTPTube file actions can be turned on through its .env. The Wi-Fi repeater now always removes its Wi-Fi Direct group when it stops or fails to start. A fix for the clock system calls on 32-bit ARM phones (#258) is included but has not been confirmed on a 32-bit phone. Homedroid explains sensitive permissions before Android asks; see the permissions and Play Protect documents on GitHub.
+
 ## What changed in 1.3.0
 Android 9 is supported. Direct Share accepts up to 32 files at once and uses temporary browser disk storage for large transfers over trusted HTTPS in Safari. filex adds file requests, share links and WebDAV on port 5212. Minecraft (Paper) hosts Java Edition 1.21.4 on TCP 25565. The Windows 10 companion starts without the Windows 11 virtual-camera API.
 
@@ -66,11 +69,13 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - vaultwarden: memory 30–90 MB, CPU low. About 32 MB idle; rises briefly during Argon2 logins or vault sync.
 - filex: memory 70–200 MB, CPU medium. About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while.
 - n8n: memory 400–650 MB, CPU medium. About 400 MB idle; rises while running workflows and code nodes.
+- node-red: memory 110–150 MB, CPU low. About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette.
 - Romm: memory 450–800 MB, CPU medium. MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.
 - Fireshare: memory 200–400 MB, CPU medium. About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.
 - OpenTubeX Sync: memory 20–40 MB, CPU low. About 21 MB idle; a sync uses a little CPU for a moment.
 - YTPTube: memory 135–400 MB, CPU medium. Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed.
 - opencode: memory 340–600 MB, CPU medium. Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.
+- BrightBean Studio: memory 220–450 MB, CPU medium. PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.
 
 ## Installing other Linux software
 Homedroid includes Alpine Linux. In the dashboard, open Terminal, choose Alpine Linux and install packages with apk (for example apk add python3 git); over SSH, run alpine first. Packages persist across restarts and Homedroid updates. Video: https://homedroid.seltiv.com/#packages
@@ -91,12 +96,14 @@ Mail (Stalwart): SMTP 2525, submission 2587 (STARTTLS) and 4650 (TLS), IMAP 9930
 Vaultwarden: 8000 on loopback (127.0.0.1:8000; Bitwarden-compatible server; requires HTTPS via Cloudflare Tunnel, Tailscale Serve or a local TLS proxy). Guide: https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/vaultwarden.md
 filex: 5212 (web UI, login shown on its card; WebDAV at /dav/Files/). File sharing with links (PIN, expiry, download limit), file requests and accounts with per-folder access. Its Files folder can be moved to an SD card or USB drive. The first administrator gets a random password on the first start; other accounts see no folder until one is shared with them. Share links use the public address set in filex under Admin > Settings > General > Public address; until it is set, a copied link uses the address filex was opened at.
 n8n: 5678 (64-bit phones; visual workflow automation with SQLite). Initial owner login (admin@homedroid.local and a generated password) is seeded before port 5678 opens and shown under Connection details. Use on a trusted network or behind HTTPS via Domains or a tunnel for public webhooks and OAuth callbacks.
+Node-RED: 1880 (64-bit phones; low-code flow editor for IoT and MQTT). An admin login is set up before port 1880 opens; the generated password is shown under Connection details. To use Mosquitto, add an MQTT broker at 127.0.0.1:18830 with its credentials. Palette nodes that need native builds cannot be installed.
 Romm: 8095 (64-bit phones; ROM library with MariaDB and a cache inside the module). Put games in the Game library folder (the module's /romm/library), one folder per platform, then scan from Romm. The first visit creates the administrator account; there is no default password.
 Fireshare: 8010 (64-bit phones; game clips and videos as a browsable gallery). Put files in the Video library folder (the module's /videos); they are rescanned every 15 minutes and thumbnails are generated. Sign in as admin with the generated password shown under Connection details. Transcoding stays off.
 OpenTubeX Sync: 8180 (sync server for OpenTubeX; subscriptions, playlists, watch history and settings, encrypted by the app before upload). In OpenTubeX, set the sync server to http://<phone address>:8180 and register; anyone who reaches the port can register, so keep it on a trusted network or behind HTTPS via Domains or a tunnel. The server sends the first five characters of a new password's SHA-1 hash to Have I Been Pwned and checks submitted channel and video details against YouTube. Before database migrations in an update, the server copies its SQLite database to db.sqlite.pre-migration-<version>.
 YTPTube: 8480 (64-bit phones; web interface for yt-dlp). The first person to open it creates the administrator account. Downloads go to the Downloads folder; yt-dlp is the version in the pinned image and changes only when you update the module. Anyone with the administrator login can run commands through yt-dlp options, so keep it on a trusted network or behind HTTPS via Domains or a tunnel.
 opencode: 4096 (64-bit phones; AI coding agent with a web interface, listening on 127.0.0.1 only). It edits files and runs commands on the phone and sends code to the AI provider you configure. Sign in as opencode with the generated password under Connection details, and reach it over Tailscale HTTPS set to Tailnet or a private domain, never Funnel. Its server refuses requests without that password (Homedroid has no login proxy in front of module pages). Free hosted models, session sharing, self-update and automations are turned off, so nothing is sent until you add a provider; its working folder is Projects and is not a sandbox.
 Hermes Agent: 9120 (64-bit phones, loopback only). Use private HTTPS and configure the matching webapp.public_url. Hermes can run commands and sends prompts and tool data to the configured model provider.
+BrightBean Studio: 8020 (64-bit phones; social media scheduling, approvals, inbox and media library with PostgreSQL and a background worker inside the module). Uploaded media lives in the Media library folder (/var/lib/brightbean-studio/media). Sign in as admin@homedroid.local with the generated password shown under Connection details; open sign-up starts off (SIGNUP_MODE=invite).
 Wi-Fi repeater: HTTP/HTTPS proxy 8282, PAC 8283, SOCKS5 8284 on the Wi-Fi Direct network, normally 192.168.49.1.
 Cluster: mutual TLS on 8801. Pair phones, manage services, move apps/data and copy files. No automatic general app failover.
 Homedroid Desktop: local control page 127.0.0.1:8891, MJPEG stream /stream. The computer connects to the phone on 8800.
@@ -120,7 +127,19 @@ Linux: install v4l2loopback and load it with sudo modprobe v4l2loopback exclusiv
 Homedroid is a free, open-source Android home server app. Install one APK on an old Android phone to run Jellyfin, file storage, web apps and other services, then manage them from a browser on port 8800.
 
 ### Does Homedroid need root or Termux?
-No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM.
+No. Homedroid runs as an ordinary Android app. It bundles its own tools and uses proot for apps that need Alpine Linux. You do not need root, Termux or a replacement Android ROM. Root is only an optional extra: Homedroid never roots a phone or ships su, and does nothing with root until you turn on Settings → Root on a phone you rooted yourself.
+
+### What do the optional root features do?
+If you already rooted the phone, Settings → Root has switches, all off by default: keep-alive, ports 80 and 53, repeater routing without a proxy, USB disks, CPU profile, scheduled reboot, an experimental chroot mode and a charge control for Battery guard. Homedroid never roots a phone. Chroot mode runs modules as real root, so a compromised module is a compromised phone.
+
+### Why does Google Play Protect warn about Homedroid?
+It scores apps on signals: camera, microphone, boot, full-screen and install permissions in one app, downloaded Linux tools, installation outside Google Play and a small install base. Compare the APK's sha256sum with SHA256SUMS in the release, then choose More details and Install anyway, or pause Play Protect scanning while installing.
+
+### Can Homedroid back up my modules and restore them?
+Yes. Backups in the dashboard (or Settings → Module backups) archive chosen modules to a folder or USB drive on a daily or weekly schedule and keep the newest 1 to 50 per module. Restore from a module's backup list by typing its name; the current state is kept as a pre-restore file. Backups are not encrypted and are not an off-site copy.
+
+### Can the phone forward a port to another device on my network?
+Yes, without root: Port forwarding relays a TCP or UDP port to a private or Tailscale address, up to 32 rules, reachable from outside through Tailscale or a Cloudflare Tunnel.
 
 ### Which Android versions are supported?
 Android 8.0 or newer is required. On Android 7 or older, installing the APK fails with "There was a problem parsing the package"; the phone is too old, and the download is not damaged. APKs are available for arm64-v8a, armeabi-v7a and x86_64, plus a universal build. A 64-bit phone is recommended; Immich and local llama.cpp models need one. Leave storage for the apps and media you install.

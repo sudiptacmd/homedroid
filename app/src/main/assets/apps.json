@@ -371,6 +371,7 @@
     "name": "Home Assistant",
     "description": "Home automation hub. Network and cloud integrations work; USB radios and Bluetooth need root.",
     "port": 8123,
+    "after": ["mosquitto"],
     "setupNotice": true,
     "size": "≈ 900 MB",
     "arches": [
@@ -427,7 +428,7 @@
       "server": "ghcr.io/immich-app/immich-server:v3.2.4",
       "postgres": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0"
     },
-    "install": "apk add --no-cache valkey",
+    "install": "apk add --no-cache valkey valkey-lua",
     "uninstall": "true",
     "data": [],
     "run": [],
@@ -475,7 +476,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "umask 077\nmkdir -p /var/lib/valkey\n# Loopback is not a trust boundary: the job queue needs the app's generated password (private file, not argv).\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/valkey/valkey.conf\nif valkey-server --check-system 2>/dev/null | grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'; then\n  exec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG\nfi\nexec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"
+          "umask 077\nmkdir -p /var/lib/valkey\n# Loopback is not a trust boundary: the job queue needs the app's generated password (private file, not argv).\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/valkey/valkey.conf\n# Valkey 9 (Alpine 3.25) ships Lua as the separate valkey-lua module; without it EVAL fails\n# (\"Could not find scripting engine 'lua'\"). Load it when installed; Valkey 8 has Lua built in.\nm=/usr/lib/valkey/modules/lua.so\nif [ -f \"$m\" ]; then\n  printf 'loadmodule %s\\n' \"$m\" >> /var/lib/valkey/valkey.conf\nelse\n  case \"$(valkey-server --version 2>/dev/null)\" in\n    *v=[0-8].*) ;;\n    *) echo 'Homedroid: valkey-lua is not installed, Lua scripts (EVAL) will fail; update or reinstall this module' ;;\n  esac\nfi\nif valkey-server --check-system 2>/dev/null | grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'; then\n  exec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG\nfi\nexec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"
         ]
       },
       {
@@ -782,6 +783,56 @@
     }
   },
   {
+    "id": "node-red",
+    "name": "Node-RED",
+    "description": "Low-code flow editor for IoT and home automation. Wire MQTT, HTTP, webhooks, schedules and devices together in the browser. Sign in as admin with the password under Connection details; to use Mosquitto, add an MQTT broker at 127.0.0.1:18830 with its credentials.",
+    "port": 1880,
+    "size": "≈ 120 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "nodered/node-red:5.0.10-minimal"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p /data && chmod 700 /data\n# The editor can run any code on the phone (function and exec nodes), so the admin login is set up\n# before port 1880 opens. settings.js is written only once: edits made to it later are kept.\nif [ ! -s /data/.homedroid-password ]; then\n  /usr/local/bin/node -e '\nconst fs = require(\"node:fs\");\nconst crypto = require(\"node:crypto\");\nconst pw = crypto.randomBytes(12).toString(\"hex\");\nfs.writeFileSync(\"/data/.homedroid-password.new\", pw + \"\\n\", { mode: 0o600 });\nfs.renameSync(\"/data/.homedroid-password.new\", \"/data/.homedroid-password\");\n'\nfi\nif [ ! -f /data/settings.js ]; then\n  /usr/local/bin/node -e '\nconst fs = require(\"node:fs\");\nconst bcrypt = require(\"/usr/src/node-red/node_modules/bcryptjs\");\nconst pw = fs.readFileSync(\"/data/.homedroid-password\", \"utf8\").trim();\nif (!pw) throw new Error(\"missing password\");\nconst hash = bcrypt.hashSync(pw, 10);\nconst src = `// Written by Homedroid on the first start; Homedroid never changes it again.\n// Node-RED defaults come from the installed image, so they follow updates; the values below\n// override them. To change the admin password, run: node-red admin hash-pw\nconst defaults = require(\"/usr/src/node-red/node_modules/node-red/settings.js\");\nmodule.exports = {\n  ...defaults,\n  uiHost: \"0.0.0.0\",\n  uiPort: 1880,\n  flowFile: \"flows.json\",\n  credentialSecret: process.env.NODE_RED_CREDENTIAL_SECRET,\n  adminAuth: {\n    type: \"credentials\",\n    users: [{ username: \"admin\", password: ${JSON.stringify(hash)}, permissions: \"*\" }],\n  },\n  telemetry: { enabled: false, updateNotification: false },\n};\n`;\nfs.writeFileSync(\"/data/settings.js.new\", src, { mode: 0o600 });\nfs.renameSync(\"/data/settings.js.new\", \"/data/settings.js\");\n'\nfi\ncd /usr/src/node-red\nexec /usr/local/bin/node node_modules/node-red/red.js --userDir /data"
+        ],
+        "env": {
+          "HOME": "/data",
+          "NODE_RED_CREDENTIAL_SECRET": "{{secret}}",
+          "NODE_OPTIONS": "--max-old-space-size=256",
+          "npm_config_cache": "/data/.npm",
+          "npm_config_update_notifier": "false",
+          "npm_config_fund": "false"
+        },
+        "binds": [
+          [
+            "@data/node-red",
+            "/data"
+          ]
+        ]
+      }
+    ],
+    "update": {
+      "kind": "oci"
+    },
+    "connection": {
+      "username": "admin",
+      "passwordFile": "@data/node-red/.homedroid-password"
+    }
+  },
+  {
     "id": "romm",
     "name": "Romm",
     "description": "Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.",
@@ -796,7 +847,7 @@
       "server": "rommapp/romm:5.5.2",
       "db": "mariadb:11.4.8"
     },
-    "install": "apk add --no-cache valkey",
+    "install": "apk add --no-cache valkey valkey-lua",
     "uninstall": "true",
     "data": [],
     "run": [],
@@ -837,7 +888,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "umask 077\nmkdir -p /var/lib/romm-valkey\n# Loopback is not a trust boundary (Tailscale and other apps reach 127.0.0.1), and RQ unpickles\n# jobs from this server, so it needs the app's generated password. Kept in a private file, not argv.\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/romm-valkey/valkey.conf\nexec valkey-server /var/lib/romm-valkey/valkey.conf --bind 127.0.0.1 --port 6380 --dir /var/lib/romm-valkey --save '' --appendonly no"
+          "umask 077\nmkdir -p /var/lib/romm-valkey\n# Loopback is not a trust boundary (Tailscale and other apps reach 127.0.0.1), and RQ unpickles\n# jobs from this server, so it needs the app's generated password. Kept in a private file, not argv.\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/romm-valkey/valkey.conf\n# Valkey 9 (Alpine 3.25) ships Lua as the separate valkey-lua module; without it EVAL fails\n# (\"Could not find scripting engine 'lua'\"). Load it when installed; Valkey 8 has Lua built in.\nm=/usr/lib/valkey/modules/lua.so\nif [ -f \"$m\" ]; then\n  printf 'loadmodule %s\\n' \"$m\" >> /var/lib/romm-valkey/valkey.conf\nelse\n  case \"$(valkey-server --version 2>/dev/null)\" in\n    *v=[0-8].*) ;;\n    *) echo 'Homedroid: valkey-lua is not installed, Lua scripts (EVAL) will fail; update or reinstall this module' ;;\n  esac\nfi\nexec valkey-server /var/lib/romm-valkey/valkey.conf --bind 127.0.0.1 --port 6380 --dir /var/lib/romm-valkey --save '' --appendonly no"
         ]
       },
       {
@@ -1100,7 +1151,7 @@
   {
     "id": "ytptube",
     "name": "YTPTube",
-    "description": "Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp is the version bundled with the pinned image and changes only when you update the module.",
+    "description": "Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp is the version bundled with the pinned image and changes only when you update the module. File actions in the browser (rename, delete) are off; set YTP_BROWSER_CONTROL_ENABLED=true in config/.env to allow them.",
     "port": 8480,
     "setupNotice": true,
     "size": "≈ 1.2 GB",
@@ -1127,7 +1178,6 @@
           "YTP_TEMP_PATH": "/downloads/tmp",
           "YTP_CHECK_FOR_UPDATES": "false",
           "YTP_CONSOLE_ENABLED": "false",
-          "YTP_BROWSER_CONTROL_ENABLED": "false",
           "YTP_BGUTIL_ENABLED": "false",
           "YTP_MAX_WORKERS": "4",
           "YTP_MAX_WORKERS_PER_EXTRACTOR": "2",
@@ -1202,6 +1252,105 @@
     "connection": {
       "username": "opencode",
       "passwordFile": "/var/lib/opencode/.homedroid-password"
+    }
+  },
+  {
+    "id": "brightbean",
+    "name": "BrightBean Studio",
+    "description": "Self-hosted social media scheduling, approvals, inbox and media library across 10+ platforms. Sign in with the admin account under Connection details and change the password after first sign-in. The first install takes a while (about 450 MB, including building the web assets).",
+    "port": 8020,
+    "size": "≈ 450 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "# BrightBean Studio pinned to a verified GitHub commit tarball (AGPL-3.0); Alpine has no package.\nVER=14b92fc18549de47d42e62054215b38b4d994449\nSUM=a11ce87fe5e589843667aa435fedc9a469e3ace50b6abdcff4d6082b3d3f23b2\napk add --no-cache uv postgresql su-exec nodejs npm ffmpeg libpq libjpeg-turbo tzdata ca-certificates\nmkdir -p /var/lib/brightbean-studio/postgres /var/lib/brightbean-studio/config /var/lib/brightbean-studio/media\nif [ \"$(cat /opt/brightbean-studio/.homedroid-build 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/brightbeanxyz/brightbean-studio/archive/$VER.tar.gz\"\n  rm -rf /tmp/brightbean-dl /opt/brightbean-studio.new\n  mkdir -p /tmp/brightbean-dl /opt/brightbean-studio.new\n  cd /tmp/brightbean-dl\n  wget -q -O src.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  src.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf src.tgz --strip-components=1 -C /opt/brightbean-studio.new || { echo \"Could not unpack $URL\"; exit 1; }\n  cd /\n  rm -rf /tmp/brightbean-dl\n  grep -vE '^(ruff|mypy|django-stubs|types-python-dateutil|pytest|factory-boy)' /opt/brightbean-studio.new/requirements.txt > /opt/brightbean-studio.new/requirements.prod.txt\n  # proot fakes hard links, which uv's cache linking can't cope with; copy instead.\n  # Pin Python 3.12 via uv (Alpine ships Python 3.14, which lacks prebuilt wheels for Django 5.1 / Pillow 10.4).\n  export UV_LINK_MODE=copy\n  # Hashing and unpacking the downloads under proot is slow; uv aborts the stream after 30 s by default.\n  export UV_HTTP_TIMEOUT=300\n  export UV_PYTHON_INSTALL_DIR=/opt/brightbean-studio-python\n  # The venv is built at the .new path and then moved, so scripts such as venv/bin/gunicorn keep stale shebangs.\n  # Only ever invoke it as venv/bin/python (python -m gunicorn, python manage.py), never venv/bin/<script>.\n  uv venv --managed-python --python 3.12 /opt/brightbean-studio.new/venv\n  uv pip install --python /opt/brightbean-studio.new/venv/bin/python -r /opt/brightbean-studio.new/requirements.prod.txt\n  (cd /opt/brightbean-studio.new/theme/static_src && npm ci && npm run build && rm -rf node_modules)\n  cat > /opt/brightbean-studio.new/config/settings/homedroid.py <<'PY'\nimport os as _os\nfrom .production import *  # noqa: F401, F403\n\n# Allow LAN HTTP alongside HTTPS via Caddy, Tailscale or Cloudflare.\nSECURE_SSL_REDIRECT = _os.environ.get(\"SECURE_SSL_REDIRECT\", \"\").lower() in (\"1\", \"true\", \"yes\")\nSECURE_HSTS_SECONDS = 31536000 if SECURE_SSL_REDIRECT else 0\nSESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT\nCSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT\nUSE_X_FORWARDED_HOST = True\nALLOWED_HOSTS = [h.strip() for h in _os.environ.get(\"ALLOWED_HOSTS\", \"*\").split(\",\") if h.strip()]\n\n_csrf_trusted = []\n_app_url = _os.environ.get(\"APP_URL\", \"\").strip().rstrip(\"/\")\nif _app_url.startswith((\"http://\", \"https://\")):\n    _csrf_trusted.append(_app_url)\n_extra_csrf = _os.environ.get(\"CSRF_TRUSTED_ORIGINS\", \"\").strip()\nif _extra_csrf:\n    _csrf_trusted.extend(o.strip() for o in _extra_csrf.split(\",\") if o.strip())\nif _csrf_trusted:\n    CSRF_TRUSTED_ORIGINS = _csrf_trusted\nPY\n  (cd /opt/brightbean-studio.new && DJANGO_SETTINGS_MODULE=config.settings.homedroid SECRET_KEY=build-placeholder DATABASE_URL=sqlite:///tmp/bb-build.db /opt/brightbean-studio.new/venv/bin/python manage.py collectstatic --noinput && rm -f /tmp/bb-build.db)\n  rm -rf /opt/brightbean-studio\n  mv /opt/brightbean-studio.new /opt/brightbean-studio\n  printf '%s' \"$VER\" > /opt/brightbean-studio/.homedroid-build.new\n  mv /opt/brightbean-studio/.homedroid-build.new /opt/brightbean-studio/.homedroid-build\n  rm -rf /root/.cache/uv /root/.npm\nfi",
+    "uninstall": "rm -rf /opt/brightbean-studio /opt/brightbean-studio-python",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "db",
+        "sysvipc": true,
+        "env": {
+          "POSTGRES_PASSWORD": "{{secret}}"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "# The unix socket lives in a private directory because every other module shares the same Alpine rootfs and its default socket locations.\nPGDATA=/var/lib/brightbean-studio/postgres\nSOCK=/run/brightbean-postgres\nrm -rf \"$SOCK\"\nmkdir -p \"$PGDATA\" \"$SOCK\"\nchown -R postgres:postgres \"$PGDATA\" \"$SOCK\"\nchmod 700 \"$PGDATA\" \"$SOCK\"\nif [ ! -s \"$PGDATA/PG_VERSION\" ]; then\n  pw=$(mktemp /tmp/pgpw.XXXXXX)\n  chmod 600 \"$pw\"\n  printf '%s' \"$POSTGRES_PASSWORD\" > \"$pw\"\n  chown postgres:postgres \"$pw\"\n  su-exec postgres initdb -D \"$PGDATA\" -U postgres --pwfile=\"$pw\" --auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8\n  rm -f \"$pw\"\n  su-exec postgres pg_ctl -D \"$PGDATA\" -o \"-c listen_addresses='' -c unix_socket_directories=$SOCK -c dynamic_shared_memory_type=mmap\" -w start\n  PGPASSWORD=\"$POSTGRES_PASSWORD\" su-exec postgres createdb -h \"$SOCK\" -U postgres brightbean\n  su-exec postgres pg_ctl -D \"$PGDATA\" -m fast -w stop\nfi\nexec su-exec postgres postgres -D \"$PGDATA\" -c listen_addresses=127.0.0.1 -c port=5433 -c dynamic_shared_memory_type=mmap -c unix_socket_directories=\"$SOCK\" -c shared_buffers=32MB -c max_connections=25"
+        ],
+        "binds": [
+          [
+            "@data/postgres",
+            "/var/lib/brightbean-studio/postgres"
+          ]
+        ]
+      },
+      {
+        "name": "server",
+        "env": {
+          "POSTGRES_PASSWORD": "{{secret}}",
+          "PORT": "8020",
+          "MEDIA_ROOT": "/var/lib/brightbean-studio/media",
+          "DJANGO_SETTINGS_MODULE": "config.settings.homedroid",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "PYTHONUNBUFFERED": "1"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "cd /opt/brightbean-studio\nCFG=/var/lib/brightbean-studio/config\nmkdir -p \"$CFG\" \"$MEDIA_ROOT\"\nif [ ! -s \"$CFG/.homedroid-password\" ]; then\n  (umask 077\n   password=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#password}\" -eq 24 ]\n   printf '%s\\n' \"$password\" > \"$CFG/.homedroid-password.new\"\n   mv \"$CFG/.homedroid-password.new\" \"$CFG/.homedroid-password\")\nfi\nif [ ! -s \"$CFG/env\" ]; then\n  (umask 077\n   sk=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \\n')\n   salt=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n   cat > \"$CFG/env.new\" <<ENV\nSECRET_KEY=$sk\nENCRYPTION_KEY_SALT=$salt\nAPP_URL=http://localhost:8020\nSIGNUP_MODE=invite\nEMAIL_BACKEND_TYPE=console\nENV\n   mv \"$CFG/env.new\" \"$CFG/env\")\nfi\nset -a\n. \"$CFG/env\"\nset +a\nexport DATABASE_URL=\"postgres://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5433/brightbean\"\n/opt/brightbean-studio/venv/bin/python manage.py migrate --noinput\nADMIN_PASSWORD=$(cat \"$CFG/.homedroid-password\")\nexport ADMIN_PASSWORD\n/opt/brightbean-studio/venv/bin/python manage.py shell -c \"import os; from django.contrib.auth import get_user_model; from allauth.account.models import EmailAddress; U = get_user_model(); u = U.objects.create_superuser('admin@homedroid.local', os.environ['ADMIN_PASSWORD'], name='Admin') if not U.objects.exists() else None; u and EmailAddress.objects.get_or_create(user=u, email=u.email, defaults={'primary': True, 'verified': True})\"\nunset ADMIN_PASSWORD\nexec /opt/brightbean-studio/venv/bin/python -m gunicorn config.wsgi:application --bind \"0.0.0.0:${PORT}\" --workers 1 --threads 4 --worker-tmp-dir /tmp"
+        ],
+        "binds": [
+          [
+            "@data/brightbean",
+            "/var/lib/brightbean-studio/config"
+          ],
+          [
+            "@storage",
+            "/var/lib/brightbean-studio/media"
+          ]
+        ]
+      },
+      {
+        "name": "worker",
+        "env": {
+          "POSTGRES_PASSWORD": "{{secret}}",
+          "MEDIA_ROOT": "/var/lib/brightbean-studio/media",
+          "DJANGO_SETTINGS_MODULE": "config.settings.homedroid",
+          "PYTHONDONTWRITEBYTECODE": "1",
+          "PYTHONUNBUFFERED": "1"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "cd /opt/brightbean-studio\nCFG=/var/lib/brightbean-studio/config\n[ -s \"$CFG/env\" ] || { echo \"waiting for server config\"; exit 1; }\nset -a\n. \"$CFG/env\"\nset +a\nexport DATABASE_URL=\"postgres://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5433/brightbean\"\nexec /opt/brightbean-studio/venv/bin/python manage.py run_studio_worker --duration 3600"
+        ],
+        "binds": [
+          [
+            "@data/brightbean",
+            "/var/lib/brightbean-studio/config"
+          ],
+          [
+            "@storage",
+            "/var/lib/brightbean-studio/media"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/var/lib/brightbean-studio/media",
+      "label": "Media library"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/opt/brightbean-studio/.homedroid-build",
+      "target": "14b92fc18549de47d42e62054215b38b4d994449"
+    },
+    "connection": {
+      "username": "admin@homedroid.local",
+      "passwordFile": "@data/brightbean/.homedroid-password"
     }
   },
   {

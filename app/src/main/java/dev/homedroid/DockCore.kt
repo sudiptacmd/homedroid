@@ -1,5 +1,7 @@
 package dev.homedroid
 
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -220,6 +222,103 @@ object DockCore {
         else -> tiles
     }
 
+    // ---- Storage tiles (any drive or folder) ---------------------------------------------
+
+    /** Free and total space in MB. */
+    data class Space(val freeMb: Long, val totalMb: Long)
+
+    /** A tile for one drive or folder: [id] is stable, [label] is shown, [path] is what is measured. */
+    data class StorageTile(val id: String, val label: String, val path: String)
+
+    enum class PathProblem { EMPTY, NOT_ABSOLUTE, INVALID }
+
+    /** [path] is the cleaned path when it is usable, else [problem] says why not. */
+    class PathCheck(val path: String?, val problem: PathProblem?)
+
+    const val MAX_PATH = 512
+
+    /**
+     * Cleans a typed path: trims it, collapses repeated and trailing slashes, and refuses relative
+     * paths, "." and ".." segments and control characters. That the folder exists is checked by the
+     * caller, off the main thread.
+     */
+    fun checkPath(raw: String): PathCheck {
+        val t = raw.trim()
+        if (t.isEmpty()) return PathCheck(null, PathProblem.EMPTY)
+        if (!t.startsWith("/")) return PathCheck(null, PathProblem.NOT_ABSOLUTE)
+        if (t.length > MAX_PATH || t.any { it.isISOControl() || it == '\\' }) return PathCheck(null, PathProblem.INVALID)
+        val parts = t.split('/').filter { it.isNotEmpty() }
+        if (parts.any { it == "." || it == ".." }) return PathCheck(null, PathProblem.INVALID)
+        return PathCheck("/" + parts.joinToString("/"), null)
+    }
+
+    /** The last folder name of [path] ("/storage/ABCD-1234/Media" gives "Media"), or "/" for the root. */
+    fun pathLabel(path: String): String = path.trimEnd('/').substringAfterLast('/').ifEmpty { "/" }
+
+    const val MAX_STORAGE_TILES = 4
+    const val MAX_LABEL = 40
+
+    /** The tile for [t]: label in capitals, free space, "free of total", in the same three lines as the built-in one. */
+    fun storageTile(t: StorageTile, space: Space?, freeOf: (String) -> String, unavailable: String): TileText {
+        val label = t.label.take(MAX_LABEL).uppercase(Locale.ROOT)
+        if (space == null || space.totalMb <= 0) return TileText(label, "—", unavailable, Tone.NEUTRAL)
+        val used = (1f - space.freeMb.toFloat() / space.totalMb).coerceIn(0f, 1f)
+        return TileText(label, size(space.freeMb.coerceAtLeast(0)), freeOf(size(space.totalMb)), if (space.freeMb < 2048) Tone.WARN else Tone.OK, used)
+    }
+
+    /** Reads the saved storage tiles: malformed entries, bad paths and repeated ids or paths are dropped. */
+    fun parseStorageTiles(saved: String?): List<StorageTile> {
+        if (saved.isNullOrBlank()) return emptyList()
+        val array = try { JSONArray(saved) } catch (_: Exception) { return emptyList() }
+        val out = ArrayList<StorageTile>()
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            val id = o.optString("id").takeIf { Regex("[A-Za-z0-9_-]{1,16}").matches(it) } ?: continue
+            val path = checkPath(o.optString("path")).path ?: continue
+            if (out.any { it.id == id || it.path == path }) continue
+            out += StorageTile(id, o.optString("label").trim().take(MAX_LABEL).ifEmpty { pathLabel(path) }, path)
+            if (out.size == MAX_STORAGE_TILES) break
+        }
+        return out
+    }
+
+    fun saveStorageTiles(tiles: List<StorageTile>): String = JSONArray().also { a ->
+        for (t in tiles.take(MAX_STORAGE_TILES)) a.put(JSONObject().put("id", t.id).put("label", t.label).put("path", t.path))
+    }.toString()
+
+    enum class AddProblem { DUPLICATE, FULL }
+
+    /** The result of [addStorageTile]: the new list, or why nothing was added. */
+    class Added(val tiles: List<StorageTile>, val problem: AddProblem?)
+
+    /**
+     * Adds a tile for [path] (already cleaned by [checkPath]). [otherTiles] is how many built-in tiles
+     * are on; together they stay within [MAX_TILES]. A folder that already has a tile is not added twice.
+     */
+    fun addStorageTile(tiles: List<StorageTile>, otherTiles: Int, label: String, path: String): Added {
+        if (tiles.any { it.path == path }) return Added(tiles, AddProblem.DUPLICATE)
+        if (tiles.size >= MAX_STORAGE_TILES || tiles.size + otherTiles >= MAX_TILES) return Added(tiles, AddProblem.FULL)
+        val id = generateSequence(1) { it + 1 }.map { "s$it" }.first { n -> tiles.none { it.id == n } }
+        return Added(tiles + StorageTile(id, label.trim().take(MAX_LABEL).ifEmpty { pathLabel(path) }, path), null)
+    }
+
+    fun removeStorageTile(tiles: List<StorageTile>, id: String) = tiles.filter { it.id != id }
+
+    /** Moves the tile one place up ([delta] = -1) or down (+1); out-of-range moves change nothing. */
+    fun moveStorageTile(tiles: List<StorageTile>, id: String, delta: Int): List<StorageTile> {
+        val i = tiles.indexOfFirst { it.id == id }
+        val j = i + delta
+        if (i < 0 || j !in tiles.indices) return tiles
+        return tiles.toMutableList().apply { this[i] = this[j]; this[j] = tiles[i] }
+    }
+
+    /** How many storage tiles fit beside [otherTiles] built-in ones. */
+    fun storageRoom(otherTiles: Int, shown: List<StorageTile>): List<StorageTile> =
+        shown.take((MAX_TILES - otherTiles).coerceIn(0, MAX_STORAGE_TILES))
+
+    /** Whether two paths name the same folder, ignoring trailing slashes. */
+    fun samePath(a: String, b: String) = a.trimEnd('/') == b.trimEnd('/')
+
     enum class Tone { OK, WARN, BAD, NEUTRAL }
 
     /** One tile as drawn: small caps [label], big [value], a [detail] line and an optional 0..1 bar. */
@@ -242,6 +341,8 @@ object DockCore {
         val ramTotalMb: Long = -1,
         val storageFreeMb: Long = -1,
         val storageTotalMb: Long = -1,
+        /** Free and total space of each [StorageTile], by [StorageTile.id]; a missing entry means unreadable. */
+        val storageTiles: Map<String, Space> = emptyMap(),
         val rxBps: Long = -1,
         val txBps: Long = -1,
         val uptimeS: Long = -1,

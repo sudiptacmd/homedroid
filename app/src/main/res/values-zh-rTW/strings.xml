@@ -195,11 +195,74 @@
     <string name="settings_standby">待機時間</string>
     <string name="settings_standby_body">總覽畫面在閒置多久後變暗</string>
     <string name="settings_dock_note">Dock 模式為長時間放在支架上的手機提供更完整的 OLED 保護。</string>
+    <string name="dock_storage_section">儲存空間磁貼</string>
+    <string name="dock_storage_intro">顯示磁碟或資料夾的可用空間。儲存空間磁貼與其他磁貼共用 %1$d 個磁貼的上限。</string>
+    <string name="dock_storage_add_drive">新增磁碟</string>
+    <string name="dock_storage_add_drive_detail">內部儲存空間、SD 卡或 USB 隨身碟</string>
+    <string name="dock_storage_add_folder">新增資料夾</string>
+    <string name="dock_storage_add_folder_detail">輸入路徑，例如 /storage/ABCD-1234</string>
+    <string name="dock_storage_pick_drive">選擇磁碟</string>
+    <string name="dock_storage_no_drives">找不到其他磁碟。請改為新增資料夾路徑。</string>
+    <string name="dock_storage_loading">正在尋找磁碟…</string>
+    <string name="dock_storage_folder_title">要測量的資料夾</string>
+    <string name="dock_storage_folder_hint">/storage/ABCD-1234/Media</string>
+    <string name="dock_storage_add">新增</string>
+    <string name="dock_storage_cancel">取消</string>
+    <string name="dock_storage_checking">正在檢查資料夾…</string>
+    <string name="dock_storage_move_up">將 %1$s 磁貼上移</string>
+    <string name="dock_storage_move_down">將 %1$s 磁貼下移</string>
+    <string name="dock_storage_remove">移除 %1$s 磁貼</string>
+    <string name="dock_storage_row_desc">%1$s 儲存空間磁貼，%2$s</string>
+    <string name="dock_storage_free_of">可用，總共 %1$s</string>
+    <string name="dock_storage_unavailable">無法使用</string>
+    <string name="dock_storage_full">請先關閉另一個磁貼</string>
+    <string name="dock_storage_err_empty">請輸入資料夾路徑</string>
+    <string name="dock_storage_err_relative">請以 / 開頭，輸入完整路徑</string>
+    <string name="dock_storage_err_invalid">無法使用此路徑</string>
+    <string name="dock_storage_err_missing">此資料夾不存在或無法讀取</string>
+    <string name="dock_storage_err_not_dir">這是檔案，不是資料夾</string>
+    <string name="dock_storage_err_duplicate">此資料夾已有磁貼</string>
+    <string name="dock_storage_err_full">沒有空間再放一個磁貼</string>
     <string name="settings_server">伺服器</string>
     <string name="settings_start_on_boot">開機時啟動</string>
     <string name="settings_start_on_boot_body">手機重新啟動後自動啟動伺服器</string>
     <string name="settings_memory_logs">僅在記憶體中保留記錄檔</string>
     <string name="settings_memory_logs_body">減少手機儲存空間的寫入。服務、安裝、SSH 與網頁存取記錄檔會在伺服器重新啟動後遺失</string>
+    <string name="settings_root">Root</string>
+    <string name="settings_root_body">適用於以 Magisk、KernelSU 或 APatch 取得 Root 的手機。預設關閉；Homedroid 絕不會自行 Root 手機</string>
+    <string name="settings_root_switch">Root 功能</string>
+    <string name="settings_root_manage">管理 Root 功能</string>
+    <string name="settings_root_manage_body">讓模組保持執行、標準連接埠、USB 磁碟等</string>
+    <string name="settings_root_unavailable">找不到 Root。若使用 KernelSU 或 APatch，仍可開啟</string>
+    <string name="settings_root_off">已關閉。開啟時會向 Root 管理工具要求權限</string>
+    <string name="settings_root_pending">正在等待 Root 權限：請在手機上回應提示</string>
+    <string name="settings_root_granted">已取得 Root 權限</string>
+    <string name="settings_root_denied">Root 權限遭拒。請在 Root 管理工具中允許 Homedroid 後再試一次</string>
+    <!-- root feature: keep-alive -->
+
+    <!-- end root feature: keep-alive -->
+    <!-- root feature: ports -->
+
+    <!-- end root feature: ports -->
+    <!-- root feature: repeater-routing -->
+
+    <!-- end root feature: repeater-routing -->
+    <!-- root feature: disks -->
+    <string name="storage_usb_disk">USB 磁碟 %1$s</string>
+
+    <!-- end root feature: disks -->
+    <!-- root feature: cpu -->
+
+    <!-- end root feature: cpu -->
+    <!-- root feature: reboot -->
+
+    <!-- end root feature: reboot -->
+    <!-- root feature: chroot -->
+
+    <!-- end root feature: chroot -->
+    <!-- root feature: charge-limit -->
+
+    <!-- end root feature: charge-limit -->
     <string name="settings_services">服務與連線</string>
     <string name="settings_services_body">變更會重新啟動正在執行的服務。</string>
     <string name="settings_ssh_port">SSH 連接埠</string>
@@ -216,6 +279,10 @@
     <string name="settings_dns_body">修正常因 DNS 錯誤而失敗的應用程式安裝</string>
     <string name="settings_all_modules">所有模組</string>
     <string name="settings_all_modules_body">AI、相機與進階網路選項</string>
+    <string name="settings_backups">模組備份</string>
+    <string name="settings_backups_body">依排程將選定的模組備份到資料夾或 USB 磁碟</string>
+    <string name="settings_port_forwarding">連接埠轉送</string>
+    <string name="settings_port_forwarding_body">將手機連接埠轉送到網路上的裝置</string>
     <string name="settings_mcp">MCP 伺服器</string>
     <string name="settings_mcp_body">讓 Claude 等 AI 助理查看並管理這支手機。</string>
     <string name="settings_mcp_on_snackbar">MCP 伺服器已啟動。請將權杖複製到助理中。</string>
@@ -256,6 +323,25 @@
     <string name="settings_about">關於</string>
     <string name="settings_updates">應用程式更新</string>
     <string name="settings_updates_body">檢查更新或安裝 APK</string>
+    <string name="settings_app_silent">不經詢問直接安裝應用程式更新</string>
+    <string name="settings_app_silent_body">需要 Android 12 或更新版本。Android 仍可能要求你在手機上確認。</string>
+    <string name="settings_app_auto">每天檢查應用程式更新</string>
+    <string name="settings_app_auto_body">自動安裝新版 Homedroid。需先開啟上方選項。</string>
+    <string name="settings_modules_auto">自動更新模組</string>
+    <string name="settings_modules_auto_body">若有更新，每天在下方時段內執行一次</string>
+    <string name="settings_modules_window">更新時段</string>
+    <string name="settings_modules_window_value">%1$s 起，共 %2$d 小時</string>
+    <string name="settings_modules_window_sheet_body">更新只會在這段時間內開始。更新時服務會短暫暫停。</string>
+    <string name="settings_modules_start">開始時間（24 小時制）</string>
+    <string name="settings_modules_start_error">請輸入如 03:00 的時間</string>
+    <string name="settings_modules_hours">時段長度（小時）</string>
+    <string name="settings_modules_hours_error">請輸入 1 到 6 的整數</string>
+    <string name="settings_modules_window_saved">已儲存更新時段</string>
+    <string name="settings_modules_days">更新日</string>
+    <string name="settings_days_every">每天</string>
+    <string name="settings_days_weekdays">平日</string>
+    <string name="settings_days_weekends">週末</string>
+    <string name="settings_hours_short">%1$d 小時</string>
     <string name="settings_version">Homedroid %1$s\n讓舊手機變成家用伺服器。</string>
     <string name="settings_burn_in_on_body">總覽畫面閒置時會變成暗色時鐘，每分鐘移動一次</string>
     <string name="settings_burn_in_off_body">關閉：螢幕開啟時，總覽畫面保持原樣</string>
@@ -302,6 +388,9 @@
     <string name="settings_tailscale_sheet_body">若沒有驗證金鑰，請使用網頁控制台 **Modules → Tailscale** 中的登入連結。</string>
     <string name="settings_device_name">裝置名稱</string>
     <string name="settings_auth_key">驗證金鑰（選填）</string>
+    <string name="settings_login_server">登入伺服器（選填）</string>
+    <string name="settings_login_server_support">留空即使用 Tailscale。若使用自行架設的 Headscale 伺服器，請輸入其 https:// 位址。變更後此手機會登出，需要重新登入。</string>
+    <string name="settings_login_server_error">請使用含主機的 https:// 位址，例如 https://headscale.example.com，且不含使用者名稱、查詢字串或 #。</string>
     <string name="settings_hostname_error">請使用 1–63 個英文字母、數字或連字號；開頭和結尾須為英文字母或數字</string>
     <string name="settings_mcp_token_sheet_body">助理會將此權杖作為 Bearer 權杖傳送。請像密碼一樣妥善保管。</string>
     <string name="settings_token">權杖</string>
@@ -482,6 +571,8 @@
     <string name="apps_filex_resource_note">大量上傳後建立索引和縮圖會增加 CPU 用量。</string>
     <string name="apps_n8n_description">視覺化工作流程自動化平台。透過拖放編輯器連接應用程式、Webhook、API 與排程。請使用「連線資訊」中的初始登入資料開啟，並在首次登入後變更密碼。</string>
     <string name="apps_n8n_resource_note">閒置時約 400 MB；執行工作流程與程式碼節點時會增加。</string>
+    <string name="apps_node_red_description">適用於物聯網與智慧家庭的低程式碼流程編輯器。在瀏覽器中串接 MQTT、HTTP、Webhook、排程與裝置。請以 admin 及「連線資訊」中的密碼登入；若要使用 Mosquitto，請新增位於 127.0.0.1:18830 的 MQTT broker 並填入其認證資訊。</string>
+    <string name="apps_node_red_resource_note">閒置時約 115 MB；流程繁忙或安裝更多節點時會增加。需要原生編譯的節點無法從節點面板安裝。</string>
     <string name="apps_romm_description">在手機上自架的復古遊戲 ROM 資料庫。抓取封面與中繼資料、依主機平台瀏覽收藏，並直接在瀏覽器遊玩。MariaDB 會一併執行，第一次開啟時建立管理員帳號。</string>
     <string name="apps_romm_resource_note">MariaDB 與 Python 程序常駐記憶體；首次抓取遊戲庫的中繼資料時會讓一顆核心忙碌一段時間。</string>
     <string name="apps_fireshare_description">把遊戲剪輯與影片分享成可瀏覽的相簿。Fireshare 會掃描影片資料夾、產生縮圖，並提供公開連結、標籤與遊戲頁面。請以「連線資訊」中的管理員密碼登入，並在第一次登入後變更密碼。</string>
@@ -492,6 +583,8 @@
     <string name="apps_ytptube_resource_note">下載之間幾乎閒置；使用 ffmpeg 下載、合併與轉檔時，處理影片期間會佔用一顆核心。</string>
     <string name="apps_opencode_description">具網頁介面的 AI 程式設計助理。它會在這支手機上編輯檔案並執行指令，並把你的程式碼傳送給你所設定的 AI 供應商。請在網頁介面中加入供應商金鑰，並讓模組保持私人：透過設為 Tailnet 的 Tailscale HTTPS（絕不要用 Funnel）或私人網域開啟，並以 opencode 身分搭配「連線資訊」中的密碼登入。專案放在 Projects 資料夾，這只是預設位置，並非沙盒。</string>
     <string name="apps_opencode_resource_note">請求之間幾乎閒置；當助理建置或索引專案、或執行指令時，CPU 與記憶體用量會上升。</string>
+    <string name="apps_brightbean_description">自架社群媒體排程、審核流程、收件匣與媒體庫，支援 10 個以上平台。請以「連線資訊」中的管理員帳號登入，並在第一次登入後變更密碼。首次安裝需要一些時間（約 450 MB，包含建置網頁資源）。</string>
+    <string name="apps_brightbean_resource_note">PostgreSQL、Gunicorn 與背景 worker 會常駐記憶體；處理上傳媒體與排程貼文時會短暫提高 CPU 使用率。</string>
     <string name="settings_repeater_unsupported">這支手機不支援訊號延伸器所需的 Wi-Fi Direct 功能</string>
     <string name="settings_repeater_error">無法建立 Wi-Fi 網路。請查看服務記錄以瞭解詳細資訊。</string>
     <string name="module_audiobookshelf_description">串流播放有聲書與 Podcast，並在各裝置間同步收聽進度。</string>
@@ -502,6 +595,7 @@
     <string name="apps_setup_login">設定登入資料</string>
     <string name="apps_setup_notice">請立即完成設定：第一個開啟 %1$s 的人會成為管理員。請先開啟並建立您的帳號，以免網路上的其他人搶先。</string>
     <string name="apps_setup_notice_dismiss">知道了</string>
+    <string name="apps_starts_after">在 %1$s 之後啟動</string>
     <string name="apps_setup_login_title">設定 %1$s 的登入資料</string>
     <string name="apps_setup_login_hint">在你為 %1$s 建立管理員帳戶前，連接埠 %2$d 會保持關閉。</string>
     <string name="apps_setup_login_username">使用者名稱</string>
@@ -542,4 +636,22 @@
     <string name="job_progress_line">%1$s · %2$s</string>
     <string name="apps_hermes_agent_description">提供網頁介面的 AI 代理。Hermes 可以在手機上執行指令、存取檔案，並將提示和工具資料傳送給您設定的模型供應商。請使用連線詳細資訊中的密碼以 hermes 登入，並透過 Tailscale Tailnet 或私人網域使用私人 HTTPS。</string>
     <string name="apps_hermes_agent_resource_note">已在 Android 14 x86_64 模擬器測量閒置 PSS；尚未測量執行工作時的記憶體用量。</string>
+    <string name="disclosure_continue">繼續</string>
+    <string name="disclosure_not_now">暫時不要</string>
+    <string name="disclosure_camera_mic_title">相機與麥克風</string>
+    <string name="disclosure_camera_mic_body">Homedroid 僅會在你開啟 IP 攝影機時使用相機與麥克風：影像與聲音只會串流到你自己的網路，片段則儲存在這支手機上。不會傳送任何資料給 Homedroid 或任何第三方。接下來 Android 會詢問你。你可以隨時關閉相機，或在 Android 設定中撤銷權限。</string>
+    <string name="disclosure_camera_title">桌面網路攝影機的相機</string>
+    <string name="disclosure_camera_body">Homedroid 僅會使用相機，將這支手機作為網路攝影機分享給執行 Homedroid Desktop 的你自己的電腦。影像會透過你的網路直接傳到那台電腦，不會傳送到其他地方。接下來 Android 會詢問你。你可以隨時關閉網路攝影機，或在 Android 設定中撤銷權限。</string>
+    <string name="disclosure_battery_title">在背景執行</string>
+    <string name="disclosure_battery_body">當 Android 讓 Homedroid 進入休眠時，你的伺服器就會停止。允許 Homedroid 忽略電池最佳化，可讓它們在螢幕關閉時持續執行。這不會讀取或分享任何內容，只會在你的模組執行期間耗電。接下來 Android 會詢問你。你可以隨時在 Android 設定中關閉。</string>
+    <string name="disclosure_storage_title">檔案存取</string>
+    <string name="disclosure_storage_body">Homedroid 僅會使用檔案存取權，將模組資料、媒體庫與備份存放在你選擇的 USB 隨身碟、SD 卡或共用資料夾。檔案會留在這支手機與你選擇的儲存空間，不會上傳任何內容。接下來 Android 會詢問你。你可以隨時在 Android 設定中撤銷。</string>
+    <string name="disclosure_full_screen_title">顯示在鎖定畫面上方</string>
+    <string name="disclosure_full_screen_body">手機開始充電時，Dock 模式可自動開啟，甚至顯示在鎖定畫面上方。這只用來顯示時鐘與你的 Dock 畫面，不會收集或分享任何資料。接下來 Android 會開啟它的設定。你可以隨時在該處關閉。</string>
+    <string name="disclosure_nearby_wifi_title">附近的 Wi-Fi 裝置</string>
+    <string name="disclosure_nearby_wifi_body">Wi-Fi 中繼器需要此權限，才能在這支手機上建立並管理無線基地台。它不會用來取得你的位置或追蹤你，也不會傳送任何資料到任何地方。接下來 Android 會詢問你。你可以隨時關閉中繼器，或在 Android 設定中撤銷權限。</string>
+    <string name="disclosure_install_updates_title">安裝 Homedroid 更新</string>
+    <string name="disclosure_install_updates_body">若要從控制台更新 Homedroid，Android 需要為 Homedroid 開啟「安裝不明應用程式」。Homedroid 只會用它來安裝自己的更新，更新檔會對照該版本的 SHA256SUMS 檢查，並且必須與本應用程式使用相同的金鑰簽署。它不會安裝其他任何東西，Android 仍會要求你確認每次更新。接下來 Android 會開啟其設定頁面。你可以隨時在那裡關閉。</string>
+    <string name="update_allow_notification_title">允許 Homedroid 更新</string>
+    <string name="update_allow_notification_text">點一下查看原因並開啟 Android 設定</string>
 </resources>

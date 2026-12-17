@@ -3,6 +3,7 @@ package dev.homedroid
 import dev.homedroid.DockCore.Tile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -232,5 +233,93 @@ class DockCoreTest {
         assertEquals("mint", DockCore.palette("nope").id)
         assertEquals(0xFF808080.toInt(), DockCore.blend(0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0.5f))
         assertEquals(0xFF000000.toInt(), DockCore.blend(0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0f))
+    }
+
+    // ---- Storage tiles (#75) ---------------------------------------------------------------
+
+    private val freeOf = { total: String -> "free of $total" }
+
+    @Test fun storagePathsAreCleanedAndChecked() {
+        assertEquals("/storage/ABCD-1234", DockCore.checkPath("  /storage//ABCD-1234/ ").path)
+        assertEquals("/", DockCore.checkPath("/").path)
+        assertEquals(DockCore.PathProblem.EMPTY, DockCore.checkPath("   ").problem)
+        assertEquals(DockCore.PathProblem.NOT_ABSOLUTE, DockCore.checkPath("storage/sd").problem)
+        assertEquals(DockCore.PathProblem.NOT_ABSOLUTE, DockCore.checkPath("~/x").problem)
+        for (bad in listOf("/a/../b", "/a/./b", "/a/..", "/a\u0000b", "/a\nb", "/a\\b", "/" + "x".repeat(DockCore.MAX_PATH))) {
+            assertEquals(bad, DockCore.PathProblem.INVALID, DockCore.checkPath(bad).problem)
+        }
+        assertEquals("Media", DockCore.pathLabel("/storage/ABCD-1234/Media"))
+        assertEquals("/", DockCore.pathLabel("/"))
+        assertEquals("ABCD-1234", DockCore.pathLabel("/storage/ABCD-1234/"))
+    }
+
+    @Test fun storageTileUsesTheSameThreeLinesAsTheBuiltInTile() {
+        val t = DockCore.StorageTile("s1", "SD card", "/storage/ABCD-1234")
+        val tile = DockCore.storageTile(t, DockCore.Space(41 * 1024, 128 * 1024), freeOf, "Unavailable")
+        assertEquals(DockCore.TileText("SD CARD", "41 GB", "free of 128 GB", DockCore.Tone.OK, 1f - 41f / 128f), tile)
+        val builtIn = DockCore.tile(Tile.STORAGE, DockCore.Snapshot(storageFreeMb = 41 * 1024, storageTotalMb = 128 * 1024))
+        assertEquals(builtIn.value, tile.value); assertEquals(builtIn.detail, tile.detail); assertEquals(builtIn.progress, tile.progress)
+        assertEquals(DockCore.Tone.WARN, DockCore.storageTile(t, DockCore.Space(1024, 8192), freeOf, "x").tone)
+        val gone = DockCore.storageTile(t, null, freeOf, "Unavailable")
+        assertEquals(listOf("SD CARD", "—", "Unavailable", DockCore.Tone.NEUTRAL), listOf(gone.label, gone.value, gone.detail, gone.tone))
+        assertEquals("—", DockCore.storageTile(t, DockCore.Space(0, 0), freeOf, "x").value)
+        assertEquals(1f, DockCore.storageTile(t, DockCore.Space(-5, 100), freeOf, "x").progress)
+        assertEquals(DockCore.MAX_LABEL, DockCore.storageTile(t.copy(label = "x".repeat(200)), null, freeOf, "x").label.length)
+    }
+
+    @Test fun storageTilesSurviveSerialisation() {
+        val tiles = listOf(DockCore.StorageTile("s1", "SD card", "/storage/ABCD-1234"), DockCore.StorageTile("s2", "Photos \"2024\"", "/mnt/disk/Photos"))
+        assertEquals(tiles, DockCore.parseStorageTiles(DockCore.saveStorageTiles(tiles)))
+        assertEquals(emptyList<DockCore.StorageTile>(), DockCore.parseStorageTiles(null))
+        assertEquals(emptyList<DockCore.StorageTile>(), DockCore.parseStorageTiles(""))
+        assertEquals(emptyList<DockCore.StorageTile>(), DockCore.parseStorageTiles("not json"))
+        assertEquals(emptyList<DockCore.StorageTile>(), DockCore.parseStorageTiles("{\"a\":1}"))
+    }
+
+    @Test fun malformedSavedStorageTilesAreDropped() {
+        val saved = """[
+            {"id":"s1","label":"Good","path":"/storage/AAAA-1111"},
+            {"id":"s1","label":"Same id","path":"/storage/BBBB-2222"},
+            {"id":"s2","label":"Same path","path":"/storage/AAAA-1111/"},
+            {"id":"bad id!","label":"x","path":"/x"},
+            {"id":"s3","label":"Relative","path":"relative/path"},
+            {"id":"s4","label":"Traversal","path":"/a/../b"},
+            {"id":"s5","path":"/mnt/Data"},
+            42, null, {"label":"No id","path":"/y"}]"""
+        val out = DockCore.parseStorageTiles(saved)
+        assertEquals(listOf("s1", "s5"), out.map { it.id })
+        assertEquals("Data", out[1].label)   // a missing label falls back to the folder name
+        val many = (1..9).joinToString(",", "[", "]") { """{"id":"s$it","label":"L$it","path":"/p$it"}""" }
+        assertEquals(DockCore.MAX_STORAGE_TILES, DockCore.parseStorageTiles(many).size)
+    }
+
+    @Test fun addingRemovingAndMovingStorageTiles() {
+        var tiles = emptyList<DockCore.StorageTile>()
+        tiles = DockCore.addStorageTile(tiles, 2, "SD card", "/storage/AAAA-1111").tiles
+        tiles = DockCore.addStorageTile(tiles, 2, "  ", "/mnt/disk/Backups").tiles
+        assertEquals(listOf("s1", "s2"), tiles.map { it.id })
+        assertEquals("Backups", tiles[1].label)
+        val dup = DockCore.addStorageTile(tiles, 2, "Again", "/storage/AAAA-1111")
+        assertEquals(DockCore.AddProblem.DUPLICATE, dup.problem); assertEquals(tiles, dup.tiles)
+        tiles = DockCore.removeStorageTile(tiles, "s1")
+        assertEquals("s1", DockCore.addStorageTile(tiles, 2, "New", "/new").tiles.last().id)   // the freed id is reused, never a clash
+        val three = DockCore.addStorageTile(tiles, 2, "C", "/c").tiles
+        assertEquals(listOf("s2", "s1"), three.map { it.id })
+        assertEquals(listOf("s1", "s2"), DockCore.moveStorageTile(three, "s1", -1).map { it.id })
+        assertEquals(three, DockCore.moveStorageTile(three, "s2", -1))
+        assertEquals(three, DockCore.moveStorageTile(three, "s1", 1))
+        assertEquals(three, DockCore.moveStorageTile(three, "nope", 1))
+    }
+
+    @Test fun storageTilesShareTheTileLimitWithTheBuiltInOnes() {
+        val two = listOf(DockCore.StorageTile("s1", "A", "/a"), DockCore.StorageTile("s2", "B", "/b"))
+        assertEquals(DockCore.AddProblem.FULL, DockCore.addStorageTile(two, DockCore.MAX_TILES - 2, "C", "/c").problem)
+        assertNull(DockCore.addStorageTile(two, DockCore.MAX_TILES - 3, "C", "/c").problem)
+        val four = (1..4).map { DockCore.StorageTile("s$it", "T$it", "/t$it") }
+        assertEquals(DockCore.AddProblem.FULL, DockCore.addStorageTile(four, 0, "More", "/more").problem)
+        assertEquals(listOf("s1", "s2"), DockCore.storageRoom(DockCore.MAX_TILES - 2, four).map { it.id })
+        assertEquals(emptyList<DockCore.StorageTile>(), DockCore.storageRoom(DockCore.MAX_TILES, four))
+        assertEquals(4, DockCore.storageRoom(0, four).size)
+        assertTrue(DockCore.samePath("/a/b/", "/a/b"))
     }
 }

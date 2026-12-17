@@ -127,10 +127,11 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     autostart: true, memoryOnlyLogs: false, sshPort: 8022, appsDns: '',
     cameraEnabled: true, wolEnabled: self, solverEnabled: false,
     ir: {available: self, enabled: false, ranges: [{min: 30000, max: 60000}], sent: []},
-    batteryGuard: {enabled: self, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
+    root: {enabled: false, granted: null, detail: '', features: Object.fromEntries(ROOT_FEATURE_IDS.map(id => [id, {enabled: false, settings: {}, last: null}]))},
+    batteryGuard: {enabled: self, control: 'plug', stopped: false, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
-    tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, exitNode: false,
+    tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, loginServer: '', exitNode: false,
       routes: '', tags: '', serve: 'tailnet', proxy: false,
       // One saved app route on the phone serving the dashboard, so the card and dialog show one.
       appRoutes: self ? {jellyfin: 'tailnet'} : {}},
@@ -190,6 +191,8 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       },
     },
     update: {state: 'idle', error: null, done: 0, total: 0, checkedAt: Math.floor(now() / 1000) - 1200,
+      // Opt-in automatic updates, off by default. androidAsks mimics Android still prompting for a silent install.
+      silentInstall: false, autoUpdate: false, androidAsks: false, modulesAuto: {enabled: false, start: '03:00', hours: 2, days: [1, 2, 3, 4, 5, 6, 7]},
       latest: {version: '0.9.5', published: '2026-11-20T10:12:00Z', apk: 'homedroid-0.9.5-arm64-v8a.apk', size: 18_912_331,
         notes: 'Faster file browser\nCluster: copy folders between phones\nAI: Gemma 4 E2B in the catalog\nFixes for Tailscale Funnel'}},
     version: VERSION,
@@ -412,7 +415,7 @@ function minecraftVersions(p) {
 
 function tailscaleJson(p) {
   const t = p.tailscale;
-  return {enabled: p.core.tailscale, hostname: t.hostname, hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
+  return {enabled: p.core.tailscale, hostname: t.hostname, loginServer: t.loginServer || '', hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
     serve: t.serve, appRoutes: {...(t.appRoutes || {})}, proxy: t.proxy, proxyPort: 1055,
     status: !p.core.tailscale ? {state: 'Stopped'} : t.loggedOut
       ? {error: null, ...(t.vpnConflict ? {vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedOut'}} : {}), state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1a2b3c4d5e6f', ips: [], dnsName: '', tailnet: '', peers: 0, peersOnline: 0, version: '1.90.4'}
@@ -498,6 +501,8 @@ function modules(p) {
     const o = {id: def.id, name: def.name, description: def.description, port: def.port, openable: def.openable !== false, size: def.size || '', kind: 'app',
       installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared};
     o.setupNotice = a.installed && !!def.setupNotice && !a.setupNoticeDismissed;
+    o.startAfterCatalog = def.after || [];
+    o.startAfterUser = a.startAfter || [];
     if (a.installed) o.update = a.update || {status: 'unknown', installedVersion: null, availableVersion: null, error: null, checkedAt: Math.floor(now() / 1000)};
     if (a.installed && a.enabled && def.authSetup && a.loginPending) {
       o.loginSetup = {pending: true, localOnly: true};
@@ -656,8 +661,25 @@ function aiJson(p) {
   };
 }
 
+// Mirrors BriefingOptions in RoutinesCore.kt: a routine without options behaves as before.
+const BRIEFING_DEFAULTS = {maxArticles: 12, maxChars: 400, skipIntermediate: false, systemPrompt: '', intermediatePrompt: '', timeoutSec: 0};
+const BRIEFING_DEFAULTS_INFO = {maxArticles: 12, maxChars: 400, maxPrompt: 4000,
+  systemPrompt: 'You write short personal briefings from the material given. Use only that material and say when something is missing. Write plain text: short paragraphs or bullet points, no tables.',
+  intermediatePrompt: 'You condense source material for a personal briefing. Keep names, numbers and dates. Use only what is given.'};
+/** Validates briefing options like BriefingOptions.from; returns {options} or {error}. */
+function briefingOptions(o) {
+  if (o == null) return {options: {...BRIEFING_DEFAULTS}};
+  const int = (k, msg, ok) => { if (o[k] == null || o[k] === '') return BRIEFING_DEFAULTS[k]; const v = typeof o[k] === 'number' ? o[k] : Number(String(o[k]).trim()); if (!Number.isInteger(v) || !ok(v)) throw new Error(msg); return v; };
+  const prompt = (k, label) => { const v = String(o[k] ?? '').trim(); if (v.length > 4000) throw new Error(`${label} can be up to 4000 characters`); if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v)) throw new Error(`${label} has invalid characters`); return v; };
+  try {
+    return {options: {maxArticles: int('maxArticles', 'Use 1 to 50 articles per feed', v => v >= 1 && v <= 50), maxChars: int('maxChars', 'Use 200 to 20000 characters per article', v => v >= 200 && v <= 20000),
+      skipIntermediate: o.skipIntermediate === true, systemPrompt: prompt('systemPrompt', 'The prompt'), intermediatePrompt: prompt('intermediatePrompt', 'The summary prompt'),
+      timeoutSec: int('timeoutSec', 'Use a timeout of 30 seconds to 30 minutes', v => v === 0 || (v >= 30 && v <= 1800))}};
+  } catch (e) { return {error: e.message}; }
+}
 function routinesJson(p) {
-  return {routines: p.routines.map(r => ({...r, nextRun: nextRun(r.schedule), running: p.routineRunning === r.id})), settings: p.routineSettings};
+  return {routines: p.routines.map(r => ({...r, options: {...BRIEFING_DEFAULTS, ...(r.options || {})}, nextRun: nextRun(r.schedule), running: p.routineRunning === r.id})),
+    settings: p.routineSettings, defaults: BRIEFING_DEFAULTS_INFO};
 }
 function nextRun(s) {
   if (s.type === 'interval') return now() + (s.hours || 3) * 3600_000 - (now() % ((s.hours || 3) * 3600_000));
@@ -668,13 +690,200 @@ function nextRun(s) {
   return t.getTime();
 }
 
+// ---- Root features (Root.kt) ----
+/** Same ids and order as RootFeatures.all. */
+const ROOT_FEATURE_IDS = ['keep-alive', 'ports', 'repeater-routing', 'disks', 'cpu', 'reboot', 'chroot'];
+/**
+ * Per-feature mock behaviour, filled in by each feature's block below: {settings(posted, current) -> next (throw
+ * {code: 400, slug, message} to reject), status(p, feature) -> object, apply(p, feature) -> outcome (optional, default ok),
+ * action(p, feature, name, body) -> outcome or null}.
+ */
+const ROOT_MOCK = {};
+// ---- Root mock: keep-alive ----
+ROOT_MOCK['keep-alive'] = {
+  settings: (posted, current) => current,
+  status: () => ({applied: true, time: Math.floor(Date.now() / 1000), package: 'dev.homedroid', sdk: 35, phantom: true}),
+};
+// ---- End root mock: keep-alive ----
+
+// ---- Root mock: ports ----
+// Same rules as RootPortsCore: booleans http/https/dns, https has no listener on the phone yet, port 53 needs AdGuard Home.
+ROOT_MOCK.ports = {
+  settings(posted, current) {
+    const bad = message => { throw Object.assign(new Error(message), {code: 400, slug: 'invalid'}); };
+    for (const [k, v] of Object.entries(posted)) {
+      if (!['http', 'https', 'dns'].includes(k)) bad(`Unknown setting "${k}"`);
+      if (typeof v !== 'boolean') bad(`"${k}" must be true or false`);
+    }
+    return {http: current.http ?? true, https: current.https ?? false, dns: current.dns ?? false, ...posted};
+  },
+  status(p, f) {
+    const s = {http: f.settings.http ?? true, https: f.settings.https ?? false, dns: f.settings.dns ?? false};
+    const adguard = p.apps?.find?.(a => a.def?.id === 'adguard')?.installed ?? false;
+    const mappings = [], skipped = [];
+    if (s.http) mappings.push({proto: 'tcp', from: 80, to: 8080});
+    if (s.https) skipped.push({key: 'https', reason: 'no_https'});
+    if (s.dns) { if (adguard) mappings.push({proto: 'udp', from: 53, to: 1053}, {proto: 'tcp', from: 53, to: 1053}); else skipped.push({key: 'dns', reason: 'dns_off'}); }
+    return {mappings: f.enabled ? mappings : [], skipped: f.enabled ? skipped : [], applied: f.enabled && mappings.length > 0, https: false};
+  },
+};
+// ---- End root mock: ports ----
+
+// ---- Root mock: repeater-routing ----
+// The mock has no real Wi-Fi group (the repeater page's mock lives apart), so the feature routes through wlan0 as soon as it is on.
+// Mock-only: POST /api/root/repeater-routing/_mock {state: waiting|routing|no_upstream} shows the other states.
+ROOT_MOCK['repeater-routing'] = {
+  status(p, f) {
+    if (!f.enabled) return {state: 'waiting'};
+    const state = f.mockState || 'routing';
+    return state === 'routing' ? {state, group: 'p2p-wlan0-0', address: '192.168.49.1', upstream: 'wlan0', dns: '192.168.1.1', allowLan: false} : {state};
+  },
+  action(p, f, name, body) {
+    if (name !== '_mock') return null;
+    if (!['waiting', 'routing', 'no_upstream'].includes(body.state)) throw Object.assign(new Error('Unknown state'), {code: 400, slug: 'invalid'});
+    f.mockState = body.state;
+    return {ok: true, code: 'ok', detail: ''};
+  },
+};
+// ---- End root mock: repeater-routing ----
+
+// ---- Root mock: disks ----
+// Two fake USB partitions; "mounted" follows the saved settings the way RootDisks.apply would.
+const DISKS_FAKE = [
+  {name: 'sdb1', device: '/dev/block/sdb1', size: 64023257088, type: 'vfat', label: 'Photos', uuid: '1A2B-3C4D'},
+  {name: 'sdc1', device: '/dev/block/sdc1', size: 2000396321280, type: 'ext4', label: 'Media Vault', uuid: '3f9c2a51-8d44-4a0b-9f1e-0c5d7a1b2e60'},
+];
+const disksState = f => f.disksMock || (f.disksMock = {scanned: 0, ejected: new Set(), owned: new Set()});
+ROOT_MOCK['disks'] = {
+  settings(posted, current) {
+    if (!Array.isArray(posted.disks)) throw Object.assign(new Error('"disks" must be a list'), {code: 400, slug: 'invalid'});
+    if (posted.disks.length > 16) throw Object.assign(new Error('At most 16 disks'), {code: 400, slug: 'too_many'});
+    const seen = new Set();
+    for (const d of posted.disks) {
+      if (!d || typeof d.uuid !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]{2,39}$/.test(d.uuid)) throw Object.assign(new Error('Not a valid disk UUID'), {code: 400, slug: 'invalid_uuid'});
+      if (seen.has(d.uuid.toLowerCase())) throw Object.assign(new Error('Disk listed twice: ' + d.uuid), {code: 400, slug: 'duplicate'});
+      seen.add(d.uuid.toLowerCase());
+    }
+    return {disks: posted.disks.map(d => ({uuid: d.uuid, mount: !!d.mount, writable: !!d.writable}))};
+  },
+  status(p, f) {
+    const s = disksState(f);
+    if (!s.scanned) return {scanned: false, time: 0, ns: 'unknown', disks: []};
+    const cfg = id => (f.settings.disks || []).find(d => d.uuid.toLowerCase() === id.toLowerCase());
+    const disks = DISKS_FAKE.map(d => {
+      const c = cfg(d.uuid);
+      if (!c?.mount) s.ejected.delete(d.uuid); // like RootDisks.settings: saving the settings lifts an eject
+      const mounted = f.enabled && !!c?.mount && !s.ejected.has(d.uuid), ro = mounted && !c.writable;
+      const owned = s.owned.has(d.uuid) || d.type === 'vfat';
+      return {...d, mountable: true, state: mounted ? 'ours' : 'free', mounted, mountPoint: mounted ? `/data/user/0/dev.homedroid/files/disks/${d.uuid}` : '',
+        readOnly: ro, note: '', noteDetail: '', owned, hint: mounted && !ro && !owned ? 'own' : '', ejected: s.ejected.has(d.uuid)};
+    });
+    return {scanned: true, time: s.scanned, ns: 'nsenter', disks};
+  },
+  action(p, f, name, body) {
+    const s = disksState(f), now = Math.floor(Date.now() / 1000);
+    if (name === 'scan') { s.scanned = now; return {ok: true, code: 'ok'}; }
+    if (name !== 'eject' && name !== 'own') return null;
+    const d = DISKS_FAKE.find(x => x.uuid.toLowerCase() === String(body.uuid || '').toLowerCase());
+    const c = d && (f.settings.disks || []).find(x => x.uuid.toLowerCase() === d.uuid.toLowerCase());
+    if (!d || !f.enabled || !c?.mount || s.ejected.has(d.uuid)) return {ok: false, code: 'not_ours', detail: "That disk isn't mounted by Homedroid"};
+    if (name === 'eject') { s.ejected.add(d.uuid); return {ok: true, code: 'ok'}; }
+    if (!c.writable) return {ok: false, code: 'read_only', detail: 'The disk is mounted read-only'};
+    s.owned.add(d.uuid); return {ok: true, code: 'ok'};
+  },
+};
+// ---- End root mock: disks ----
+
+// ---- Root mock: cpu ----
+const CPU_GOVERNORS = ['schedutil', 'performance', 'powersave'];
+ROOT_MOCK.cpu = {
+  settings(posted, current) {
+    const g = 'governor' in posted ? String(posted.governor).trim() : String(current.governor || '');
+    if (g && !/^[a-z0-9_]{1,32}$/.test(g)) throw Object.assign(new Error('A governor name is lower case letters, digits and _'), {code: 400, slug: 'invalid_governor'});
+    return {governor: g};
+  },
+  status: (p, f) => f.scanned ? {governors: CPU_GOVERNORS, policies: ['policy0', 'policy4'].map(name => ({name, current: f.enabled && f.settings.governor || 'schedutil', available: CPU_GOVERNORS})),
+    scanned: f.scanned, applied: f.enabled ? f.settings.governor || '' : ''} : {governors: [], policies: [], scanned: 0, applied: ''},
+  /** Only "scan" exists; it caches the governors, as RootCpu does. */
+  action(p, f, name) { if (name !== 'scan') return null; f.scanned = Math.floor(now() / 1000); return {ok: true, code: 'ok'}; },
+};
+// ---- End root mock: cpu ----
+
+// ---- Root mock: reboot ----
+ROOT_MOCK.reboot = {
+  settings(posted, current) {
+    const bad = (slug, msg) => { throw Object.assign(new Error(msg), {code: 400, slug}); };
+    const next = {time: '04:00', days: [0, 1, 2, 3, 4, 5, 6], minUptimeHours: 12, ...current};
+    if ('time' in posted) { if (typeof posted.time !== 'string' || !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(posted.time.trim())) bad('invalid_time', 'The time is HH:MM, 00:00 to 23:59'); next.time = posted.time.trim(); }
+    if ('days' in posted) {
+      if (!Array.isArray(posted.days) || !posted.days.length || !posted.days.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) bad('invalid_days', 'Choose at least one day, 0 (Sunday) to 6 (Saturday)');
+      next.days = [...new Set(posted.days)].sort((a, b) => a - b);
+    }
+    if ('minUptimeHours' in posted) { if (!Number.isInteger(posted.minUptimeHours) || posted.minUptimeHours < 1 || posted.minUptimeHours > 720) bad('invalid_uptime', 'minUptimeHours is a whole number of hours from 1 to 720'); next.minUptimeHours = posted.minUptimeHours; }
+    return {time: next.time, days: next.days, minUptimeHours: next.minUptimeHours};
+  },
+  /** Like RootRebootCore.nextRun, in the mock's local time zone. */
+  status(p, f) {
+    const s = {time: '04:00', days: [0, 1, 2, 3, 4, 5, 6], minUptimeHours: 12, ...f.settings}, [h, m] = s.time.split(':').map(Number);
+    let next = null;
+    for (let i = 0; i <= 8 && next === null; i++) {
+      const d = new Date(now()); d.setDate(d.getDate() + i); d.setHours(h, m, 0, 0);
+      if (s.days.includes(d.getDay()) && d.getTime() > now()) next = Math.floor(d.getTime() / 1000);
+    }
+    return {...s, nextRun: next, running: f.enabled, autostart: p.autostart};
+  },
+};
+// ---- End root mock: reboot ----
+
+// ---- Root mock: chroot ----
+// Like RootChroot.status: a daemon runs in the chroot when the feature is on, unless it fell back to proot. The mock's
+// "sonarr" has fallen back (it exited right away three times) until the page asks to retry; a module that needs
+// System V IPC is never listed because it stays on proot.
+ROOT_MOCK['chroot'] = {
+  status(p, f) {
+    const on = f.enabled && p.root.enabled && p.root.granted;
+    const fallback = on && !f.retried ? [{name: 'sonarr', code: 'exited', exit: 127}] : [];
+    return {
+      active: !!on, ready: !!on, alpine: true,
+      probe: on ? {ok: true, failed: null, links: 'ok'} : null,
+      modules: on ? ['jellyfin', 'qbittorrent', ...(f.retried ? ['sonarr'] : [])] : [],
+      fallback,
+    };
+  },
+  action(p, f, name) {
+    if (name !== 'retry') return null;
+    f.retried = true;
+    return {ok: true, code: 'ok'};
+  },
+};
+// ---- End root mock: chroot ----
+
+/** GET /api/root, worked out as Root.json and RootCore.state do. The mock's root manager grants at once. */
+function rootJson(p) {
+  const r = p.root, state = !r.enabled ? 'off' : r.granted === null ? 'pending' : r.granted ? 'granted' : 'denied';
+  const features = {};
+  for (const id of ROOT_FEATURE_IDS) {
+    const f = r.features[id];
+    features[id] = {enabled: f.enabled, settings: f.settings, status: ROOT_MOCK[id]?.status?.(p, f) || {}, last: f.last};
+  }
+  return {state, enabled: r.enabled, suFound: true, detail: r.detail, features};
+}
+// ---- End root features ----
+
 /** GET /api/battery-guard, with the state worked out as BatteryGuardCore.state does. */
 function batteryGuardJson(p) {
-  const g = p.batteryGuard, level = p.battery, charging = p.charging, configured = !!(g.onUrl && g.offUrl);
-  const due = (charging && level >= g.high) || (!charging && level <= g.low);
-  const state = !g.enabled ? 'off' : !configured ? 'needs_setup' : due ? 'waiting' : charging ? 'charging' : 'holding';
-  // Like the phone, the mock keeps the addresses to itself and answers with their masked form.
-  return {enabled: g.enabled, state, battery: {level, charging, tempC: p.metrics.batteryTemp}, low: g.low, high: g.high, method: g.method, onUrl: maskUrl(g.onUrl), offUrl: maskUrl(g.offUrl), last: g.last};
+  const g = p.batteryGuard, level = p.battery, charging = p.charging, root = g.control === 'root';
+  const ready = !!(p.root.enabled && p.root.granted), controlFile = root && ready ? '/sys/class/power_supply/battery/batt_slate_mode' : null;
+  let state;
+  if (root) {
+    // BatteryGuardCore.rootState: charging allowed unless the guard stopped it; a stop is due at the upper level, a resume at the lower.
+    const due = level >= g.high ? !g.stopped : level <= g.low ? g.stopped : false;
+    state = !g.enabled ? 'off' : !ready ? 'needs_root' : due ? 'waiting' : g.stopped ? 'holding' : 'charging';
+  } else {
+    const configured = !!(g.onUrl && g.offUrl), due = charging ? level >= g.high : level <= g.low;
+    state = !g.enabled ? 'off' : !configured ? 'needs_setup' : due ? 'waiting' : charging ? 'charging' : 'holding';
+  }
+  return {enabled: g.enabled, state, control: g.control, rootReady: ready, controlFile, battery: {level, charging, tempC: p.metrics.batteryTemp}, low: g.low, high: g.high, method: g.method, onUrl: maskUrl(g.onUrl), offUrl: maskUrl(g.offUrl), last: g.last};
 }
 /** BatteryGuardCore.mask: scheme, host and port; anything after them becomes "…". */
 function maskUrl(url) {
@@ -748,7 +957,9 @@ function cameraState(p) {
 function updateJson(p) {
   const u = p.update;
   return {version: p.version, versionCode: 94, latest: u.latest, available: !!u.latest && u.latest.version !== p.version && newer(u.latest.version, p.version),
-    checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: true, silent: false};
+    checkError: null, checkedAt: u.checkedAt, state: u.state, error: u.error, done: u.done, total: u.total, allowed: u.allowed !== false, silent: false,
+    silentSupported: true, silentInstall: u.silentInstall, autoUpdate: u.autoUpdate, modulesAuto: u.modulesAuto,
+    confirmReason: u.state === 'confirm' ? (u.silentInstall ? 'silent-declined' : 'manual') : null};
 }
 const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 
@@ -842,6 +1053,6 @@ module.exports = {
   status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
-  aiJson, aiModels, aiAlias, routinesJson, nextRun, wolJson, batteryGuardJson, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
+  aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
   frame, pcm, wav, crc32, serviceNames,
 };

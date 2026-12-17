@@ -36,6 +36,7 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 | immich.png | [immich-app/immich/design/immich-logo.svg](https://github.com/immich-app/immich/blob/97d81caa805c5ef512d7a4b838cf9abee49b3f05/design/immich-logo.svg) | AGPL-3.0 |
 | jellyfin.png | [jellyfin/jellyfin-ux/branding/SVG/icon-transparent.svg](https://github.com/jellyfin/jellyfin-ux/blob/69a2b7b1237732a134dd501ff55b9404cf2d1601/branding/SVG/icon-transparent.svg) | CC BY-SA 4.0 |
 | mosquitto.png | [eclipse-mosquitto/mosquitto/logo/mosquitto-logo-only.svg](https://github.com/eclipse-mosquitto/mosquitto/blob/6e68a2bd405bd8c87313e865ada9c954ded7ca32/logo/mosquitto-logo-only.svg) | EPL-2.0 or BSD-3-Clause |
+| node-red.png | [node-red/node-red/packages/node_modules/@node-red/editor-client/src/images/node-red-256.png](https://github.com/node-red/node-red/blob/f613ba109eff360a1c8f8cb9add7b39531c75f12/packages/node_modules/@node-red/editor-client/src/images/node-red-256.png) | Apache-2.0 |
 | opencode.png | [anomalyco/opencode/packages/ui/src/assets/favicon/favicon.svg](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/ui/src/assets/favicon/favicon.svg) | MIT |
 | opentubex-sync.png | [OpenTubeX/OpenTubeX/_icons/icon.svg](https://github.com/OpenTubeX/OpenTubeX/blob/ece46535319d8cffb81766a944b06e7580a17731/_icons/icon.svg) | AGPL-3.0-or-later |
 | prowlarr.png | [Prowlarr/Prowlarr/Logo/64.png](https://github.com/Prowlarr/Prowlarr/blob/a5cc0a70c5560b4ff1b5c4857dcab765fb8b27c2/Logo/64.png) | GPL-3.0 |
@@ -51,10 +52,10 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 
 ### Original Homedroid glyphs
 
-`romm.png` and `fireshare.png` are original glyphs drawn for Homedroid, not the upstream projects'
-brand marks: Romm's source is AGPL-3.0 and Fireshare's is GPL-3.0, but their logos are their own
-trademarks. These two files are part of Homedroid and carry its GPL-3.0 license, like the n8n
-module's built-in glyph.
+`romm.png`, `fireshare.png` and `brightbean.png` are original glyphs drawn for Homedroid, not the
+upstream projects' brand marks: Romm and BrightBean Studio are AGPL-3.0 and Fireshare is GPL-3.0,
+but their logos are their own trademarks. These files are part of Homedroid and carry its GPL-3.0
+license, like the n8n module's built-in glyph.
 
 ## Downloaded at run time
 
@@ -64,6 +65,7 @@ user installs the corresponding app, and remain under their own licenses:
 - Alpine Linux and its packages (Jellyfin, qBittorrent, Valkey, Python, …): https://alpinelinux.org
 - Home Assistant and its Python dependencies: https://www.home-assistant.io
 - Immich server and database container images: https://immich.app
+- Node-RED container image (Apache-2.0, with Alpine Linux and Node.js inside under their own licenses): https://nodered.org
 - n8n container image: https://n8n.io. **n8n is not open source**: it is under n8n's Sustainable
   Use License (and enterprise terms for some features), which limits commercial use and
   redistribution. Homedroid does not bundle or redistribute it; the image is pulled from its
@@ -74,3 +76,4 @@ user installs the corresponding app, and remain under their own licenses:
 - YTPTube container image (MIT, with Debian, Python, ffmpeg and yt-dlp inside under their own licenses): https://github.com/arabcoders/ytptube
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - Hermes Agent image (MIT; bundled components have their own licenses): https://github.com/NousResearch/hermes-agent.
+- BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio

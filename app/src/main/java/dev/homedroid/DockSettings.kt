@@ -135,6 +135,8 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         val on = prefs.tiles
         for (t in on + DockCore.Tile.entries.filter { it !in on }) tileRow(t, on)
 
+        storageSection(on)
+
         section("Night")
         chips(listOf(DockCore.NIGHT_OFF to "Off", DockCore.NIGHT_AUTO to "Scheduled", DockCore.NIGHT_ALWAYS to "Always"), prefs.night) { prefs.night = it; changed() }
         if (prefs.night == DockCore.NIGHT_AUTO) {
@@ -172,7 +174,15 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         }
         if (prefs.openOnCharge && Build.VERSION.SDK_INT >= 34 && !ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
             action("Allow full-screen", "Needed to open over the lock screen") {
-                launch(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${ctx.packageName}")))
+                val go = { launch(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${ctx.packageName}"))) }
+                if (ctx is android.app.Activity) {
+                    android.app.AlertDialog.Builder(ctx)
+                        .setTitle(R.string.disclosure_full_screen_title)
+                        .setMessage(R.string.disclosure_full_screen_body)
+                        .setPositiveButton(R.string.disclosure_continue) { _, _ -> go() }
+                        .setNegativeButton(R.string.disclosure_not_now, null)
+                        .show()
+                } else go()
             }
         }
         action("Use as screen saver", "Most reliable: shows whenever the phone charges") { launch(Intent(Settings.ACTION_DREAM_SETTINGS)) }
@@ -221,6 +231,7 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
     private fun rowBase(title: String, detail: String?): Pair<LinearLayout, LinearLayout> {
         val row = LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56)
+            isFocusable = true // reachable with a D-pad or keyboard
             setPadding(dp(16), dp(10), dp(12), dp(10))
             background = touch(c.surface, 16)
         }
@@ -252,12 +263,13 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
     private fun action(title: String, detail: String, go: () -> Unit) {
         val (row, _) = rowBase(title, detail)
         row.addView(text("›", 24f, c.muted, 400).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO })
+        row.isFocusable = true
         row.setOnClickListener { go() }
     }
 
     private fun tileRow(t: DockCore.Tile, on: List<DockCore.Tile>) {
         val enabled = t in on
-        val full = on.size >= DockCore.MAX_TILES
+        val full = on.size + prefs.storageTiles.size >= DockCore.MAX_TILES
         val (row, words) = rowBase(t.title, if (enabled) "#${on.indexOf(t) + 1}" else if (full) "Turn another off first" else null)
         if (!enabled && full) words.alpha = 0.5f
         if (enabled) {
@@ -277,6 +289,127 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         row.contentDescription = "${t.title} tile"
         row.accessibilityDelegate = checkedDelegate(enabled)
         row.setOnClickListener { if (enabled || !full) { prefs.tiles = DockCore.toggle(on, t, !enabled); changed() } }
+    }
+
+    // ---- Storage tiles ---------------------------------------------------------------------
+
+    private val activity get() = ctx as? android.app.Activity
+    private val background = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "dock-settings").apply { isDaemon = true } }
+
+    /** Lists the storage tiles with move/remove buttons, and the two ways to add one. */
+    private fun storageSection(builtIn: List<DockCore.Tile>) {
+        section(ctx.getString(R.string.dock_storage_section))
+        content.addView(text(ctx.getString(R.string.dock_storage_intro, DockCore.MAX_TILES), 13f, c.muted, 400).apply { setPadding(0, 0, 0, dp(6)) })
+        val tiles = prefs.storageTiles
+        tiles.forEachIndexed { i, t ->
+            val (row, _) = rowBase(t.label, t.path)
+            row.isFocusable = true
+            row.contentDescription = ctx.getString(R.string.dock_storage_row_desc, t.label, t.path)
+            fun button(glyph: String, label: String, active: Boolean, go: () -> Unit) = text(glyph, 20f, c.ink, 500).apply {
+                gravity = Gravity.CENTER
+                contentDescription = label
+                alpha = if (active) 1f else 0.25f
+                isEnabled = active
+                isFocusable = active; isClickable = active
+                background = touch(c.surface, 20)
+                setOnClickListener { go() }
+                row.addView(this, LinearLayout.LayoutParams(dp(48), dp(48)))
+            }
+            button("↑", ctx.getString(R.string.dock_storage_move_up, t.label), i > 0) { prefs.storageTiles = DockCore.moveStorageTile(tiles, t.id, -1); changed() }
+            button("↓", ctx.getString(R.string.dock_storage_move_down, t.label), i < tiles.size - 1) { prefs.storageTiles = DockCore.moveStorageTile(tiles, t.id, 1); changed() }
+            button("✕", ctx.getString(R.string.dock_storage_remove, t.label), true) { prefs.storageTiles = DockCore.removeStorageTile(tiles, t.id); changed() }
+        }
+        val full = tiles.size >= DockCore.MAX_STORAGE_TILES || tiles.size + builtIn.size >= DockCore.MAX_TILES
+        if (activity == null) return
+        if (full) {
+            content.addView(text(ctx.getString(R.string.dock_storage_full), 13f, c.muted, 400).apply { setPadding(dp(2), dp(4), 0, 0) })
+            return
+        }
+        action(ctx.getString(R.string.dock_storage_add_drive), ctx.getString(R.string.dock_storage_add_drive_detail)) { pickDrive(builtIn.size) }
+        action(ctx.getString(R.string.dock_storage_add_folder), ctx.getString(R.string.dock_storage_add_folder_detail)) { enterFolder(builtIn.size) }
+    }
+
+    /** Detected volumes are listed off the main thread (it reads the mounts), then offered in a list dialog. */
+    private fun pickDrive(builtIn: Int) {
+        val host = activity ?: return
+        val loading = android.widget.Toast.makeText(ctx, R.string.dock_storage_loading, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+        background.execute {
+            val taken = prefs.storageTiles
+            val found = try { Storage.volumes(ctx).filter { v -> taken.none { DockCore.samePath(it.path, v.root.path) } } } catch (_: Exception) { emptyList() }
+            screen.root.post {
+                loading.cancel()
+                if (host.isFinishing || host.isDestroyed) return@post
+                val dialog = android.app.AlertDialog.Builder(host, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(R.string.dock_storage_pick_drive)
+                if (found.isEmpty()) dialog.setMessage(R.string.dock_storage_no_drives)
+                else dialog.setItems(found.map { "${it.label} · ${DockCore.size(it.free shr 20)}" }.toTypedArray()) { _, i ->
+                    add(builtIn, found[i].label, found[i].root.path)
+                }
+                dialog.setNegativeButton(R.string.dock_storage_cancel, null).show()
+            }
+        }
+    }
+
+    /** A path typed by hand: cleaned at once, then checked for being a readable folder off the main thread. */
+    private fun enterFolder(builtIn: Int) {
+        val host = activity ?: return
+        val input = android.widget.EditText(host).apply {
+            hint = ctx.getString(R.string.dock_storage_folder_hint)
+            setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            contentDescription = ctx.getString(R.string.dock_storage_folder_title)
+            setText("/storage/")
+            setSelection(text.length)
+        }
+        val frame = FrameLayout(host).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input) }
+        val dialog = android.app.AlertDialog.Builder(host, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.dock_storage_folder_title).setView(frame)
+            .setPositiveButton(R.string.dock_storage_add, null).setNegativeButton(R.string.dock_storage_cancel, null).create()
+        dialog.setOnShowListener {
+            val ok = dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+            fun submit() {
+                val check = DockCore.checkPath(input.text.toString())
+                val path = check.path
+                if (path == null) {
+                    input.error = ctx.getString(when (check.problem) {
+                        DockCore.PathProblem.EMPTY -> R.string.dock_storage_err_empty
+                        DockCore.PathProblem.NOT_ABSOLUTE -> R.string.dock_storage_err_relative
+                        else -> R.string.dock_storage_err_invalid
+                    })
+                    return
+                }
+                ok.isEnabled = false; input.error = null
+                input.isEnabled = false
+                background.execute {
+                    val dir = java.io.File(path)
+                    val problem = when {
+                        !dir.exists() -> R.string.dock_storage_err_missing
+                        !dir.isDirectory -> R.string.dock_storage_err_not_dir
+                        !dir.canRead() || DockData.space(path) == null -> R.string.dock_storage_err_missing
+                        else -> 0
+                    }
+                    screen.root.post {
+                        if (!dialog.isShowing) return@post
+                        ok.isEnabled = true; input.isEnabled = true
+                        if (problem != 0) { input.error = ctx.getString(problem); return@post }
+                        val added = DockCore.addStorageTile(prefs.storageTiles, builtIn, DockCore.pathLabel(path), path)
+                        when (added.problem) {
+                            DockCore.AddProblem.DUPLICATE -> input.error = ctx.getString(R.string.dock_storage_err_duplicate)
+                            DockCore.AddProblem.FULL -> input.error = ctx.getString(R.string.dock_storage_err_full)
+                            null -> { prefs.storageTiles = added.tiles; dialog.dismiss(); changed() }
+                        }
+                    }
+                }
+            }
+            ok.setOnClickListener { submit() }
+            input.setOnEditorActionListener { _, _, _ -> submit(); true }
+        }
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun add(builtIn: Int, label: String, path: String) {
+        val added = DockCore.addStorageTile(prefs.storageTiles, builtIn, label, path)
+        if (added.problem == null) { prefs.storageTiles = added.tiles; changed() }
     }
 
     private fun checkedDelegate(checked: Boolean) = object : View.AccessibilityDelegate() {

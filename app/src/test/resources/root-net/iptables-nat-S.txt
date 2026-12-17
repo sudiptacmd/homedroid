@@ -1,0 +1,10 @@
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+-N oem_nat_pre
+-N tetherctrl_nat_POSTROUTING
+-N tetherctrl_nat_PREROUTING
+-A PREROUTING -j oem_nat_pre
+-A PREROUTING -j tetherctrl_nat_PREROUTING
+-A POSTROUTING -j tetherctrl_nat_POSTROUTING

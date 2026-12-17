@@ -1,0 +1,237 @@
+Answers the 32-bit ARM "time64" syscalls (clock_gettime64 and friends, 403..423) inside PRoot
+instead of leaving them to the host kernel and Android's seccomp policy (#258, #203).
+
+musl on 32-bit ARM (Alpine armv7) calls clock_gettime64 first and falls back to the 32-bit
+clock_gettime only when the result is exactly -ENOSYS. PRoot has no table entry for these numbers,
+so it never looked at them, and whatever the phone answered reached musl unchanged. #227 fixed one
+way that went wrong (PRoot swallowing a trapped SIGSYS), but a phone that answers with any other
+errno, or that lets the unknown syscall through to a kernel that mishandles it, still leaves
+clock_gettime() failing without a fallback: time() returns an uninitialised timespec, `date`
+prints "Jan 0 1900", CLOCK_MONOTONIC reads garbage (apk "Operation timed out" even over http).
+
+Now, on ARM EABI tracees:
+- clock_gettime64 (403) and clock_getres_time64 (406) for the system-wide clocks (REALTIME,
+  MONOTONIC, MONOTONIC_RAW, *_COARSE, BOOTTIME, TAI) are read by PRoot itself and written back as a
+  64-bit timespec.
+- every other time64 syscall, and CPU-time or dynamic clocks, answers -ENOSYS so libc takes its
+  32-bit fallback.
+This runs both at the ptrace sysenter stop (PROOT_NO_SECCOMP mode, where PRoot sees the syscall
+before the kernel's policy) and in the SIGSYS handler (seccomp mode, where an outer policy traps
+it). The pure classification and encoding live in src/syscall/time64.h and are compiled by
+native/tests/time64-test.c.
+
+--- a/src/syscall/enter.c	2026-12-16 01:40:26.026719851 +0600
++++ b/src/syscall/enter.c	2026-12-16 01:40:34.047262344 +0600
+@@ -45,10 +45,12 @@
+ #include <netpacket/packet.h> /* struct sockaddr_ll (AF_PACKET) */
+ #include <sys/ioctl.h>   /* ioctl(2): SIOCGIFMTU / SIOCGIFHWADDR */
+ #include <sys/time.h>    /* struct timeval, for SO_RCVTIMEO */
++#include <time.h>        /* clock_gettime(2), clock_getres(2), */
+ #ifdef __ANDROID__
+ #include <sys/mman.h>    /* PROT_EXEC, */
+ #endif
+ #include "syscall/pipe_shadow.h"
++#include "syscall/time64.h"
+ 
+ /* ABI-stable rtnetlink constants we synthesise for the loopback reply.
+  * Defined locally so we needn't pull in <linux/if.h> / <linux/if_arp.h>,
+@@ -1992,6 +1994,61 @@
+ 	(void) set_sysarg_path(tracee, "/dev/null", reg);
+ }
+ 
++#if defined(ARCH_ARM_EABI)
++/**
++ * Answer the 32-bit ARM "time64" syscalls (see syscall/time64.h) without
++ * running them.  musl calls clock_gettime64 first and only falls back to
++ * the 32-bit syscall when the result is exactly -ENOSYS, but the host
++ * kernel and Android's seccomp policy answer an unknown syscall with
++ * whatever they like (-ENOSYS, -EPERM, a SIGSYS...).  Anything but -ENOSYS
++ * left clock_gettime() failing, time() returning an uninitialised timespec
++ * and the guest's clock reading the year 1900.
++ *
++ * Returns true, with the result for the tracee in @result, when @raw_nr
++ * is one of them.
++ */
++bool emulate_time64_syscall(Tracee *tracee, word_t raw_nr, word_t *result)
++{
++	Time64Kind kind = time64_classify((uint32_t) raw_nr);
++	int32_t clk = (int32_t) peek_reg(tracee, CURRENT, SYSARG_1);
++	word_t addr = peek_reg(tracee, CURRENT, SYSARG_2);
++	struct timespec ts;
++	uint8_t out[16];
++	int status;
++
++	switch (kind) {
++	case TIME64_NONE:
++		return false;
++
++	case TIME64_ENOSYS:
++		*result = (word_t) -ENOSYS;
++		return true;
++
++	case TIME64_GETTIME:
++	case TIME64_GETRES:
++		if (!time64_clock_supported(clk)) {
++			*result = (word_t) -ENOSYS;
++			return true;
++		}
++		if (kind == TIME64_GETRES && addr == 0) {
++			*result = 0;
++			return true;
++		}
++		if ((kind == TIME64_GETTIME ? clock_gettime(clk, &ts)
++					    : clock_getres(clk, &ts)) < 0) {
++			*result = (word_t) -errno;
++			return true;
++		}
++		time64_encode(out, (int64_t) ts.tv_sec, (int64_t) ts.tv_nsec);
++		status = write_data(tracee, addr, out, sizeof(out));
++		*result = (word_t) (status < 0 ? status : 0);
++		return true;
++	}
++
++	return false;
++}
++#endif
++
+ /**
+  * Translate the input arguments of the current @tracee's syscall in the
+  * @tracee->pid process area. This function sets @tracee->status to
+@@ -2023,6 +2080,19 @@
+ 
+ 	/* Translate input arguments. */
+ 	syscall_number = get_sysnum(tracee, ORIGINAL);
++#if defined(ARCH_ARM_EABI)
++	/* The time64 syscalls have no table entry, hence no sysnum: look at
++	 * the raw number.  */
++	{
++		word_t time64_result;
++		if (emulate_time64_syscall(tracee, peek_reg(tracee, ORIGINAL, SYSARG_NUM), &time64_result)) {
++			poke_reg(tracee, SYSARG_RESULT, time64_result);
++			set_sysnum(tracee, PR_void);
++			status = 0;
++			goto end;
++		}
++	}
++#endif
+ 	switch (syscall_number) {
+ 	default:
+ 		/* Nothing to do. */
+--- a/src/syscall/syscall.h	2026-12-16 01:40:26.057179425 +0600
++++ b/src/syscall/syscall.h	2026-12-16 01:40:26.065638468 +0600
+@@ -57,6 +57,9 @@
+ extern int  translate_syscall_enter(Tracee *tracee);
+ extern void translate_syscall_exit(Tracee *tracee);
+ extern bool is_voided_syscall(const Tracee *tracee, RegVersion version);
++#if defined(ARCH_ARM_EABI)
++extern bool emulate_time64_syscall(Tracee *tracee, word_t raw_nr, word_t *result);
++#endif
+ 
+ extern void handle_netlink_reply_exit(Tracee *tracee, word_t syscall_number);
+ extern void handle_netlink_route_exit(Tracee *tracee, word_t syscall_number);
+--- a/src/syscall/time64.h	1970-01-01 06:00:00.000000000 +0600
++++ b/src/syscall/time64.h	2026-12-16 01:40:26.099374703 +0600
+@@ -0,0 +1,82 @@
++/* Pure helpers for the 32-bit ARM "time64" syscall family (403..423).
++ *
++ * musl on 32-bit ARM calls clock_gettime64 (403) and the other *_time64
++ * syscalls first and falls back to the 32-bit ones only when the result is
++ * exactly -ENOSYS.  PRoot has no table entry for them, and an outer seccomp
++ * policy (Android's app policy) may answer them with another errno, or the
++ * kernel (< 5.1 on arm64 compat, < 5.1 on arm) may not have them: PRoot
++ * answers them itself so the guest never depends on either.
++ *
++ * Kept free of PRoot types so that native/tests/time64-test.c can compile
++ * it on any host.  */
++
++#ifndef TIME64_H
++#define TIME64_H
++
++#include <stdint.h>
++#include <string.h>
++
++typedef enum {
++	TIME64_NONE = 0,    /* not a time64 syscall: leave it alone */
++	TIME64_GETTIME,     /* clock_gettime64: emulate */
++	TIME64_GETRES,      /* clock_getres_time64: emulate */
++	TIME64_ENOSYS       /* any other time64 syscall: -ENOSYS, libc falls back */
++} Time64Kind;
++
++static inline Time64Kind time64_classify(uint32_t nr)
++{
++	switch (nr) {
++	case 403: return TIME64_GETTIME;
++	case 406: return TIME64_GETRES;
++	case 404: /* clock_settime64 */
++	case 405: /* clock_adjtime64 */
++	case 407: /* clock_nanosleep_time64 */
++	case 408: /* timer_gettime64 */
++	case 409: /* timer_settime64 */
++	case 410: /* timerfd_gettime64 */
++	case 411: /* timerfd_settime64 */
++	case 412: /* utimensat_time64 */
++	case 413: /* pselect6_time64 */
++	case 414: /* ppoll_time64 */
++	case 416: /* io_pgetevents_time64 */
++	case 417: /* recvmmsg_time64 */
++	case 418: /* mq_timedsend_time64 */
++	case 419: /* mq_timedreceive_time64 */
++	case 420: /* semtimedop_time64 */
++	case 421: /* rt_sigtimedwait_time64 */
++	case 422: /* futex_time64 */
++	case 423: /* sched_rr_get_interval_time64 */
++		return TIME64_ENOSYS;
++	default:
++		return TIME64_NONE;
++	}
++}
++
++/* System-wide clocks PRoot can read on the guest's behalf.  CPU-time and
++ * dynamic (per-process, per-thread, per-fd) clocks belong to the guest and
++ * must be answered by the kernel through the 32-bit syscall instead.  */
++static inline int time64_clock_supported(int32_t clk)
++{
++	switch (clk) {
++	case 0:  /* CLOCK_REALTIME */
++	case 1:  /* CLOCK_MONOTONIC */
++	case 4:  /* CLOCK_MONOTONIC_RAW */
++	case 5:  /* CLOCK_REALTIME_COARSE */
++	case 6:  /* CLOCK_MONOTONIC_COARSE */
++	case 7:  /* CLOCK_BOOTTIME */
++	case 11: /* CLOCK_TAI */
++		return 1;
++	default:
++		return 0;
++	}
++}
++
++/* The 16 bytes of a __kernel_timespec on little-endian 32-bit ARM: a
++ * 64-bit tv_sec, then tv_nsec in 64 bits (musl reads the low half).  */
++static inline void time64_encode(uint8_t out[16], int64_t sec, int64_t nsec)
++{
++	memcpy(out, &sec, 8);
++	memcpy(out + 8, &nsec, 8);
++}
++
++#endif /* TIME64_H */
+--- a/src/tracee/seccomp.c	2026-12-16 01:40:26.085269075 +0600
++++ b/src/tracee/seccomp.c	2026-12-16 01:40:26.091201222 +0600
+@@ -173,6 +173,18 @@
+ 		return 0;
+ 	}
+ 
++#if defined(ARCH_ARM_EABI)
++	/* An outer policy that traps a time64 syscall gets the same answer
++	 * as in the ptrace-only path: see emulate_time64_syscall().  */
++	{
++		word_t time64_result;
++		if (emulate_time64_syscall(tracee, peek_reg(tracee, CURRENT, SYSARG_NUM), &time64_result)) {
++			set_result_after_seccomp(tracee, time64_result);
++			return 0;
++		}
++	}
++#endif
++
+ 	switch (sysnum) {
+ 	case PR_open:
+ 		set_sysnum(tracee, PR_openat);

@@ -55,13 +55,48 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             addAll(listOf("-b", paths.libDir.path))
         }
         // With storage access, expose each volume at the path Android makes accessible.
-        if (Storage.hasAccess(ctx)) for (v in Storage.volumes(ctx)) addAll(listOf("-b", v.root.path))
+        // (USB disks mounted by the root feature "disks" are skipped: mounting one must not change every module's command.)
+        if (Storage.hasAccess(ctx)) for (v in Storage.volumes(ctx)) if (!v.privateMount) addAll(listOf("-b", v.root.path))
+        // Root feature "disks": USB disks are mounted under this folder after modules start, so bind the folder itself.
+        if (Config(ctx).rootFeatureEnabled("disks")) File(ctx.filesDir, RootDisksCore.DIR_NAME).also { it.mkdirs() }.let { addAll(listOf("-b", it.path)) }
         for ((host, guest) in binds) addAll(listOf("-b", "$host:$guest"))
         add("/usr/bin/env")
         add("-i")
         for ((k, v) in baseEnv + env) add("$k=$v")
         addAll(argv)
     }
+
+    /**
+     * [command] for a supervised module daemon. With the experimental chroot root feature on (see [RootChroot]) and the
+     * daemon eligible (Alpine rootfs, no System V IPC), this is the launcher that runs it in a real chroot as root;
+     * otherwise, and whenever root isn't ready, it is exactly [command]. The decision uses cached flags only.
+     * [name] is the daemon's name in the Supervisor. Everything else (shell, installs, deployments) uses [command].
+     */
+    fun daemonCommand(
+        name: String,
+        argv: List<String>,
+        env: Map<String, String> = emptyMap(),
+        binds: List<Pair<String, String>> = emptyList(),
+        rootfs: File = root,
+        workdir: String = "/root",
+        baseEnv: Map<String, String> = BASE_ENV,
+        sysvipc: Boolean = false,
+    ): List<String> {
+        if (RootChroot.wants(ctx, name, rootfs == root, sysvipc)) {
+            RootChroot.launchCommand(ctx, paths, this, name, argv, env, binds, workdir, baseEnv)?.let { return it }
+        }
+        return command(argv, env, binds, rootfs, workdir, baseEnv, sysvipc)
+    }
+
+    /** The folders a chroot daemon sees: what proot gets through -b in [command]. */
+    fun chrootBinds(binds: List<Pair<String, String>>): List<RootChrootCore.Bind> = RootChrootCore.binds(
+        systemDirs = BINDS,
+        androidDirs = ANDROID_DIRS.filter { File(it).exists() },
+        linkerConfig = LINKER_CONFIG.takeIf { File(it).canRead() },
+        libDir = paths.libDir.path,
+        volumeRoots = if (Storage.hasAccess(ctx)) Storage.volumes(ctx).map { it.root.path } else emptyList(),
+        specBinds = binds,
+    )
 
     /** Environment for the proot process itself. */
     fun processEnv(): Map<String, String> = buildMap {
@@ -396,18 +431,20 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     /**
      * Android's app seccomp policy rejects fork(2) on ABIs that have it (x86_64, armv7), and
      * musl uses it. proot rewrites it into clone(2), but only in plain ptrace mode, so probe
-     * whether the faster seccomp mode can fork here.
+     * whether the faster seccomp mode can fork here. It also reads the guest clock: 32-bit musl
+     * asks for the time with syscalls the phone may answer wrongly (#258), and the plain ptrace
+     * mode is the one where proot answers them itself before the phone's policy sees them.
      */
     private fun seccompWorks(): Boolean {
         cachedSeccomp?.let { return it }
         val ok = try {
-            val pb = ProcessBuilder(command(listOf("/bin/sh", "-c", "/bin/true; /bin/true")))
+            val pb = ProcessBuilder(command(listOf("/bin/sh", "-c", "/bin/true; /bin/true; date +%s")))
                 .directory(paths.home).redirectErrorStream(true)
             pb.environment()["PROOT_LOADER"] = paths.exe("proot-loader")
             pb.environment()["PROOT_TMP_DIR"] = paths.tmp.path
             val p = pb.start()
-            p.inputStream.readBytes()
-            p.waitFor() == 0
+            val out = String(p.inputStream.readBytes())
+            AlpineClockCore.probePassed(p.waitFor(), out, System.currentTimeMillis())
         } catch (_: IOException) {
             false
         }

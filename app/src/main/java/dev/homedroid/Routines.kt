@@ -103,28 +103,41 @@ class Routines(context: Context, private val ai: Ai) {
     private fun run(r: JSONObject): JSONObject {
         val model = r.optString("model")
         val target = ai.target(model)
+        // Routines saved before the briefing options existed have none, which means the earlier behaviour.
+        val options = BriefingOptions.from(r.optJSONObject("options"))
+        val plan = BriefingPlan.of(options, ai.contextTokens(target))
+        val deadline = if (options.timeoutSec > 0) System.currentTimeMillis() + options.timeoutSec * 1000L else 0L
+        // Each model call may take only what is left of the processing timeout.
+        fun chat(messages: JSONArray, maxTokens: Int): Pair<String, AiCore.Target> {
+            var wait: Int? = null
+            if (deadline > 0) {
+                val left = deadline - System.currentTimeMillis()
+                if (left <= 0) throw IOException("Processing took longer than the timeout of ${options.timeoutSec} seconds")
+                wait = left.coerceIn(1000, Int.MAX_VALUE.toLong()).toInt()
+            }
+            try { return ai.chat(model, messages, maxTokens, wait) }
+            catch (e: java.net.SocketTimeoutException) { throw IOException("Processing took longer than the timeout of ${options.timeoutSec} seconds") }
+        }
         val sources = r.optJSONArray("sources") ?: JSONArray()
         val sections = (0 until sources.length()).map { i ->
             val s = sources.getJSONObject(i)
-            try { read(s) } catch (e: Exception) { Section(label(s), "(couldn't read it: ${e.message ?: e.javaClass.simpleName})") }
+            try { read(s, options) } catch (e: Exception) { Section(label(s), "(couldn't read it: ${e.message ?: e.javaClass.simpleName})") }
         }
         if (sections.any { it.email } && !target.local && !r.optBoolean("cloudEmail")) {
             throw IOException("This routine reads email, so it only uses a model on this phone. Allow cloud models for it, or pick a local model.")
         }
         // Map: shrink long sources first, so a small model's context holds them all.
         val parts = sections.map { s ->
-            if (s.text.length <= 2500) s.title to s.text
-            else s.title to ai.chat(model, messages(
-                "You condense source material for a personal briefing. Keep names, numbers and dates. Use only what is given.",
-                "Source: ${s.title}\n\n${s.text.take(9000)}\n\nList its most important points as at most 6 short bullet points.",
+            if (options.skipIntermediate || s.text.length <= plan.summarizeAbove) s.title to s.text
+            else s.title to chat(messages(
+                options.summarySystem(),
+                "Source: ${s.title}\n\n${s.text.take(plan.summarizeInput)}\n\nList its most important points as at most 6 short bullet points.",
             ), 400).first
         }
-        val material = parts.joinToString("\n\n") { (t, x) -> "## $t\n${x.take(3000)}" }.take(12000)
+        val material = BriefingText.material(parts, plan)
         val now = ZonedDateTime.now()
-        val (text, used) = ai.chat(model, messages(
-            "You write short personal briefings from the material given. Use only that material and say when something is missing. " +
-                "Now is ${now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))}. " +
-                "Write plain text: short paragraphs or bullet points, no tables.",
+        val (text, used) = chat(messages(
+            options.finalSystem(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))),
             // Material first, the request last: small on-phone models follow what they read last, and
             // with the request first a 0.5B model wrote only about the final section.
             "$material\n\n---\nUsing every section above (${parts.joinToString { it.first }}): " +
@@ -149,10 +162,10 @@ class Routines(context: Context, private val ai: Ai) {
         else -> "Source"
     }
 
-    private fun read(s: JSONObject): Section = when (s.optString("type")) {
+    private fun read(s: JSONObject, o: BriefingOptions): Section = when (s.optString("type")) {
         "rss" -> {
             val bytes = get(s.getString("url"))
-            val items = RoutineText.feed(bytes)
+            val items = RoutineText.feed(bytes, o.maxArticles, o.maxChars)
             if (items.isEmpty()) throw IOException("not a news feed")
             Section(label(s), items.joinToString("\n") { "- ${it.title}${if (it.summary.isNotEmpty()) ": ${it.summary}" else ""}" })
         }
@@ -335,7 +348,10 @@ class Routines(context: Context, private val ai: Ai) {
     }
 
     private fun json() = JSONObject()
-        .put("routines", JSONArray().apply { all().forEach { put(JSONObject(it.toString()).put("running", running == it.optString("id"))) } })
+        .put("routines", JSONArray().apply { all().forEach { put(JSONObject(it.toString()).put("options", BriefingOptions.from(it.optJSONObject("options")).toJson()).put("running", running == it.optString("id"))) } })
+        .put("defaults", JSONObject().put("systemPrompt", "${BriefingOptions.DEFAULT_SYSTEM} ${BriefingOptions.DEFAULT_FORMAT}")
+            .put("intermediatePrompt", BriefingOptions.DEFAULT_INTERMEDIATE).put("maxArticles", BriefingOptions.DEFAULT_ARTICLES)
+            .put("maxChars", BriefingOptions.DEFAULT_CHARS).put("maxPrompt", BriefingOptions.MAX_PROMPT))
         .put("settings", JSONObject()
             .put("email", JSONObject().put("host", prefs.getString("email_host", "")).put("port", prefs.getInt("email_port", 993))
                 .put("user", prefs.getString("email_user", "")).put("hasPassword", !prefs.getString("email_password", "").isNullOrEmpty())
@@ -369,6 +385,7 @@ class Routines(context: Context, private val ai: Ai) {
                 else -> return Response.error(400, "Unknown source")
             }
         }
+        val options = try { BriefingOptions.from(b.optJSONObject("options")) } catch (e: IllegalArgumentException) { return Response.error(400, e.message ?: "Invalid briefing options") }
         val speak = b.optString("speak")
         if (speak.isNotEmpty() && speak != "self" && Cluster.instance?.state?.peer(speak) == null) return Response.error(400, "Pick a phone in the cluster to speak on")
         val list = all()
@@ -379,6 +396,7 @@ class Routines(context: Context, private val ai: Ai) {
             .put("model", model).put("cloudEmail", b.optBoolean("cloudEmail")).put("speak", speak)
             .put("ntfy", b.optBoolean("ntfy")).put("telegram", b.optBoolean("telegram"))
             .put("nextRun", schedule.next(ZonedDateTime.now()).toInstant().toEpochMilli())
+            .put("options", options.toJson())
             .put("lastRun", old?.optLong("lastRun") ?: 0).put("lastError", old?.opt("lastError") ?: JSONObject.NULL)
         save(list.filter { it.optString("id") != id } + r)
         return Response.json(r)
