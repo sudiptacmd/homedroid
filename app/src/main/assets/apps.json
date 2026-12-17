@@ -59,7 +59,7 @@
       "amd64"
     ],
     "images": {
-      "server": "ghcr.io/advplyr/audiobookshelf:2.38.0"
+      "server": "ghcr.io/advplyr/audiobookshelf:2.38.0@sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3"
     },
     "install": "true",
     "uninstall": "true",
@@ -318,7 +318,7 @@
       "amd64"
     ],
     "images": {
-      "server": "ghcr.io/seerr-team/seerr:v3.5.2"
+      "server": "ghcr.io/seerr-team/seerr:v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2"
     },
     "install": "apk add --no-cache curl jq",
     "uninstall": "true",
@@ -425,8 +425,8 @@
       "amd64"
     ],
     "images": {
-      "server": "ghcr.io/immich-app/immich-server:v3.2.4",
-      "postgres": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0"
+      "server": "ghcr.io/immich-app/immich-server:v3.2.4@sha256:d317916b28090c33eb36b308464ea391f8b7df1d850fcfea227a39ec879718c2",
+      "postgres": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23"
     },
     "install": "apk add --no-cache valkey valkey-lua",
     "uninstall": "true",
@@ -731,7 +731,7 @@
       "amd64"
     ],
     "images": {
-      "server": "n8nio/n8n:3.4.5"
+      "server": "n8nio/n8n:3.4.5@sha256:099941b764c43f6f3acd2683714fe32abb3a7eb3a2f3cb9ace1c7ad9bd0d668d"
     },
     "install": "true",
     "uninstall": "true",
@@ -844,8 +844,8 @@
       "amd64"
     ],
     "images": {
-      "server": "rommapp/romm:5.5.2",
-      "db": "mariadb:11.4.8"
+      "server": "rommapp/romm:5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076",
+      "db": "mariadb:11.4.8@sha256:bc474f00629f0123c10f9e1bca193a45d18af15a274cf0656acda64f1086c3b6"
     },
     "install": "apk add --no-cache valkey valkey-lua",
     "uninstall": "true",
@@ -1025,7 +1025,7 @@
       "amd64"
     ],
     "images": {
-      "server": "shaneisrael/fireshare:1.9.8-lite"
+      "server": "shaneisrael/fireshare:1.9.8-lite@sha256:2b7df076729e8574317da827b00d28723afa95ff05aaa33695aa7f0c7546f047"
     },
     "install": "true",
     "uninstall": "true",

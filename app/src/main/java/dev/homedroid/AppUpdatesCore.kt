@@ -80,6 +80,9 @@ object AppUpdatesCore {
 
     fun shortImageVersion(ref: String): String {
         val digest = ref.substringAfter('@', "")
+        val name = ref.substringBefore('@')
+        // "name:tag@sha256:…": the tag is the version people know.
+        if (digest.isNotEmpty() && name.lastIndexOf(':') > name.lastIndexOf('/')) return name.substring(name.lastIndexOf(':') + 1)
         if (digest.isNotEmpty()) {
             return if (digest.startsWith("sha256:")) digest.removePrefix("sha256:").take(12) else digest.take(12)
         }
@@ -99,7 +102,7 @@ object AppUpdatesCore {
         val instPrimary = installedRefs[primary]?.let(::shortImageVersion)
         val anyMismatch = expectedImages.any { (k, exp) ->
             val got = installedRefs[k]
-            got != null && got != exp
+            got != null && !Oci.sameImage(got, exp)
         }
         if (anyMismatch) return UpdateInfo(STATUS_OUTDATED, instPrimary, avail, checkedAt = nowSec)
         if (expectedImages.keys.any { installedRefs[it] == null }) {

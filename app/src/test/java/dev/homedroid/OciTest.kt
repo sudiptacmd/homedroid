@@ -153,4 +153,39 @@ class OciTest {
         assertEquals(blob.size.toLong(), seen.last())
         assertTrue("running totals only grow", seen.zipWithNext().all { (a, b) -> b >= a })
     }
+
+    @Test fun referencesWithTagsAndDigestsParse() {
+        val d = "sha256:" + "a".repeat(64)
+        fun check(ref: String, registry: String, repo: String, reference: String) {
+            val r = Oci.parse(ref)
+            assertEquals(ref, listOf(registry, repo, reference), listOf(r.registry, r.repo, r.reference))
+        }
+        check("ghcr.io/immich-app/immich-server:v3.2.4@$d", "ghcr.io", "immich-app/immich-server", d)
+        check("ghcr.io/immich-app/immich-server@$d", "ghcr.io", "immich-app/immich-server", d)
+        check("ghcr.io/immich-app/immich-server:v3.2.4", "ghcr.io", "immich-app/immich-server", "v3.2.4")
+        check("postgres", "registry-1.docker.io", "library/postgres", "latest")
+        check("postgres:16@$d", "registry-1.docker.io", "library/postgres", d)
+        check("localhost:5000/app:1@$d", "localhost:5000", "app", d)
+    }
+
+    @Test fun manifestsMustMatchTheirDigest() {
+        val bytes = """{"schemaVersion":2}""".toByteArray()
+        val good = "sha256:" + java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        assertArrayEquals(bytes, Oci.verified(bytes, good))
+        assertArrayEquals("no digest expected: unchecked", bytes, Oci.verified(bytes, null))
+        assertThrows(IOException::class.java) { Oci.verified(bytes + ' '.code.toByte(), good) }
+        assertThrows(IOException::class.java) { Oci.verified(bytes, "md5:abc") }
+    }
+
+    @Test fun pinningACatalogTagDoesNotCountAsANewImage() {
+        val d = "@sha256:" + "b".repeat(64)
+        val tag = "ghcr.io/immich-app/immich-server:v3.2.4"
+        assertTrue(Oci.sameImage(tag, tag + d))
+        assertTrue(Oci.sameImage(tag + d, tag + d))
+        assertFalse("a new tag is a new image", Oci.sameImage("ghcr.io/immich-app/immich-server:v3.2.3", tag + d))
+        assertFalse(Oci.sameImage(null, tag))
+        assertFalse("bare digests must match exactly", Oci.sameImage("app@sha256:" + "c".repeat(64), "app$d"))
+        assertEquals("v3.2.4", AppUpdatesCore.shortImageVersion(tag + d))
+        assertEquals(AppUpdatesCore.STATUS_CURRENT, AppUpdatesCore.checkOci(mapOf("server" to tag + d), mapOf("server" to tag), 1).status)
+    }
 }
