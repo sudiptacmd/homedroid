@@ -88,13 +88,15 @@ class DeployState(val commit: String?, val runtime: String?, val root: String?, 
  * archives and pipeline runs are kept in files/deploys/<id>/.
  */
 class Deploys(private val ctx: Context, private val paths: Paths) {
-    private val file = File(paths.root, "deploys.json")
+    // Holds the webhook secrets: encrypted at rest.
+    private val file = SealedFile(File(paths.root, "deploys.json"))
 
     // One lock for every instance: the dashboard, the hooks and the job queue each hold their own
     // Deploys, and they all read-modify-write the same file.
     fun all(): List<Deploy> = synchronized(LOCK) {
-        if (!file.exists()) emptyList()
-        else JSONArray(file.readText()).let { arr -> (0 until arr.length()).map { parse(arr.getJSONObject(it)) } }
+        val stored = file.read()
+        if (stored == null) emptyList()
+        else JSONArray(String(stored, Charsets.UTF_8)).let { arr -> (0 until arr.length()).map { parse(arr.getJSONObject(it)) } }
     }
 
     fun get(id: String) = all().firstOrNull { it.id == id }
@@ -313,9 +315,7 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
     }
 
     private fun save(list: List<Deploy>) {
-        val tmp = File(file.path + ".tmp")
-        tmp.writeText(JSONArray().apply { list.forEach { put(it.toStored()) } }.toString(2))
-        tmp.renameTo(file)
+        file.write(JSONArray().apply { list.forEach { put(it.toStored()) } }.toString(2).toByteArray())
     }
 
     private fun parse(o: JSONObject) = Deploy(
