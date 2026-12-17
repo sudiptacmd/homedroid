@@ -461,6 +461,34 @@ test('first login repairs an empty Forms account and preserves existing accounts
   assert.equal(stores.radarr.host.username, 'existing-user');
 });
 
+test('first login also repairs the account Sonarr 5 creates for itself', async () => {
+  const config = {id: 1, username: 'sonarr', authenticationMethod: 'forms', authenticationRequired: 'enabled', instanceName: 'My Sonarr'};
+  stores.sonarr.host = config;
+  const passwordFile = path.join(root, 'var/lib/sonarr/.homedroid-password');
+  fs.rmSync(passwordFile, {force: true});
+  const first = await run(['initial-login', 'sonarr']);
+  assert.equal(first.code, 0, first.out);
+  const password = fs.readFileSync(passwordFile, 'utf8').trim();
+  assert.match(password, /^[0-9a-f]{32}$/);
+  assert.equal(fs.statSync(passwordFile).mode & 0o777, 0o600);
+  assert.equal(first.out.includes(password), false);
+  assert.deepEqual(stores.sonarr.host, {...config, username: 'homedroid', password, passwordConfirmation: password});
+  assert.equal((await run(['initial-login', 'sonarr'])).code, 0);
+  assert.equal(stores.sonarr.hostWrites, 1, 'the repaired account is not written again');
+  // A user's own account is left alone.
+  stores.sonarr.host = {...config, username: 'existing-user'};
+  assert.equal((await run(['initial-login', 'sonarr'])).code, 0);
+  assert.equal(stores.sonarr.hostWrites, 1);
+  assert.equal(stores.sonarr.host.username, 'existing-user');
+  // Only Sonarr creates that default account; Radarr and Prowlarr never take one over.
+  const radarr = stores.radarr.host;
+  stores.radarr.host = {...config};
+  assert.equal((await run(['initial-login', 'radarr'])).code, 0);
+  assert.equal(stores.radarr.hostWrites, 1);
+  assert.equal(stores.radarr.host.username, 'sonarr');
+  stores.radarr.host = radarr;
+});
+
 test('an existing qBittorrent connection made without a login gets the login, once', async () => {
   // Installs from before qBittorrent required a login have the connection with an empty username.
   for (const app of ['radarr', 'sonarr', 'prowlarr']) {

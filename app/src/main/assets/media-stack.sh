@@ -162,12 +162,20 @@ call() { # app method path [json]
 up() { installed "$1" && call "$1" GET /system/status >/dev/null 2>&1; }
 wait_up() { i=0; until up "$1"; do i=$((i + 1)); [ $i -gt 120 ] && return 1; sleep 5; done; }
 
-# Fresh installs and affected existing installs have Forms enabled but no user. Use the
-# authenticated host settings API while Forms remains enabled, preserving all other settings.
+# Fresh installs and affected existing installs have Forms enabled but no Homedroid account.
+# Use the authenticated host settings API while Forms remains enabled, preserving all other
+# settings. Sonarr 5 creates its own "sonarr" account with a random password when it starts
+# (InitialUserService), before its API answers, so that untouched default counts as no account.
 initial_login() (
   login="$R/var/lib/$1/.homedroid-password"
   host=$(call "$1" GET /config/host/1 2>/dev/null) || return 1
-  printf '%s' "$host" | jq -e '.id == 1 and .username == "" and .authenticationMethod == "forms" and .authenticationRequired == "enabled"' >/dev/null || return 0
+  user=$(printf '%s' "$host" | jq -r '.username // ""')
+  case $user in
+    '') ;;
+    sonarr) [ "$1" = sonarr ] || return 0 ;;
+    *) return 0 ;;
+  esac
+  printf '%s' "$host" | jq -e '.id == 1 and .authenticationMethod == "forms" and .authenticationRequired == "enabled"' >/dev/null || return 0
   umask 077
   if [ ! -s "$login" ]; then
     password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
