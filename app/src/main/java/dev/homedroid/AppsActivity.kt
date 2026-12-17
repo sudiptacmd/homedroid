@@ -187,6 +187,7 @@ class AppsActivity : MobileActivity() {
             "opentubex-sync" -> getString(R.string.apps_opentubex_sync_description)
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
+            "hermes-agent" -> getString(R.string.apps_hermes_agent_description)
             "brightbean" -> getString(R.string.apps_brightbean_description)
             else -> appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }
@@ -646,6 +647,7 @@ class AppsActivity : MobileActivity() {
                 "opentubex-sync" -> getString(R.string.apps_opentubex_sync_resource_note)
                 "ytptube" -> getString(R.string.apps_ytptube_resource_note)
                 "opencode" -> getString(R.string.apps_opencode_resource_note)
+                "hermes-agent" -> getString(R.string.apps_hermes_agent_resource_note)
                 "brightbean" -> getString(R.string.apps_brightbean_resource_note)
                 else -> resources.note
             }

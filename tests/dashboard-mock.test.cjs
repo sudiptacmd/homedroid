@@ -485,6 +485,23 @@ test('fireshare keeps its connection credentials out of polled status and serves
   assert.deepEqual(connection.data, {port: 8010, username: 'admin', password: 'mock-default-password'});
 });
 
+test('Hermes offers connection details without a direct LAN Open action', async t => {
+  const f = await fixture(t);
+  const route = 'modules/hermes-agent/connection';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  assert.equal((await f.request(route)).status, 404);
+  assert.equal((await f.request('modules/hermes-agent/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+
+  const module = (await f.request('modules')).data.apps.find(a => a.id === 'hermes-agent');
+  assert.equal(module.openable, false);
+  assert.equal(module.hasConnection, true);
+  assert.equal(module.password, undefined);
+  const connection = await f.request(route);
+  assert.equal(connection.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(connection.data, {port: 9120, username: 'hermes', password: 'mock-default-password'});
+});
+
 test('romm runs as one card over five supervised processes', async t => {
   const f = await fixture(t);
   const before = (await f.request('modules')).data.apps.find(a => a.id === 'romm');

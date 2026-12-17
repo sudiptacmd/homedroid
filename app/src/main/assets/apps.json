@@ -1352,5 +1352,57 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "hermes-agent",
+    "name": "Hermes Agent",
+    "description": "AI agent with a web interface. Hermes can run commands and access files on this phone, and sends prompts and tool data to the model provider you configure. Sign in as hermes with the password in Connection details. Use private HTTPS over Tailscale Tailnet or a private domain.",
+    "port": 9120,
+    "size": "≈ 4.2 GB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "docker.io/nousresearch/hermes-agent@sha256:d4d5a7ccb8970eb225a094b96e310c3ab72f7ce271d79e9c54e91b5e7bf2bd7b"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "gateway",
+        "image": "server",
+        "env": {
+          "HOME": "/opt/data",
+          "HERMES_HOME": "/opt/data",
+          "HERMES_DOCKER_EXEC_AS_ROOT": "1",
+          "HERMES_ALLOW_ROOT_GATEWAY": "1",
+          "UV_LINK_MODE": "copy",
+          "HERMES_DASHBOARD_BASIC_AUTH_USERNAME": "hermes",
+          "XDG_RUNTIME_DIR": "/opt/data/run"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "# Homedroid supervises the gateway under PRoot, which presents the Android\n# app UID as fake root. Use the image's stage2 data setup without s6 or chown.\numask 077\ncd /opt/hermes\nexec /opt/hermes/.venv/bin/python - <<'PYCONFIG'\nimport ipaddress\nimport os\nimport secrets\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\nfrom urllib.parse import urlsplit\n\nfrom dotenv.parser import parse_stream\nfrom gateway.webapp_listener import _public_url\nfrom hermes_cli.env_loader import selected_config_backend_name\nfrom hermes_yaml import YAMLError, roundtrip_yaml\n\nroot = Path.cwd()\nhome = Path(os.environ[\"HERMES_HOME\"])\nconfig_path = home / \"config.yaml\"\n\n\ndef read_file(path):\n    if path.is_symlink() or (path.exists() and not path.is_file()):\n        raise ValueError(f\"{path} must be a regular file\")\n    return path.read_text(encoding=\"utf-8\") if path.exists() else None\n\n\ndef write_file(path, text):\n    with tempfile.NamedTemporaryFile(mode=\"w\", encoding=\"utf-8\", dir=path.parent, delete=False) as stream:\n        temporary = Path(stream.name)\n        try:\n            stream.write(text)\n            stream.close()\n            temporary.replace(path)\n        finally:\n            temporary.unlink(missing_ok=True)\n\n\ndef seed_env():\n    from io import StringIO\n\n    path = home / \".env\"\n    current = read_file(path)\n    text = current if current is not None else (read_file(root / \".env.example\") or \"\")\n    bindings = list(parse_stream(StringIO(text)))\n    keys = [binding for binding in bindings if binding.key == \"API_SERVER_KEY\" and binding.value is not None]\n    if not keys or not keys[-1].value:\n        text = \"\".join(binding.original.string for binding in bindings\n                       if binding.key != \"API_SERVER_KEY\" or binding.value != \"\")\n        if not os.environ.get(\"API_SERVER_KEY\") and not any(binding.value for binding in keys):\n            text = text.rstrip(\"\\n\") + (\"\\n\" if text else \"\") + f\"API_SERVER_KEY={secrets.token_hex(32)}\\n\"\n    if text != current:\n        write_file(path, text)\n    path.chmod(0o600)\n\n\ndef private_https_url(raw):\n    url = _public_url(raw)\n    if url == \"\":\n        # A non-loopback URL enables password auth before the HTTPS route is set.\n        return \"https://hermes.invalid\"\n    if url:\n        parts = urlsplit(url)\n        host = parts.hostname.rstrip(\".\")\n        try:\n            address = ipaddress.ip_address(host)\n        except ValueError:\n            local = host == \"localhost\" or host.endswith(\".localhost\")\n        else:\n            address = getattr(address, \"ipv4_mapped\", None) or address\n            local = address.is_loopback or address.is_unspecified\n        if parts.scheme == \"https\" and host and not local:\n            return url\n    raise ValueError(\"Set webapp.public_url to a private HTTPS URL without credentials, a query or a fragment\")\n\n\ndef apply_config():\n    original = read_file(config_path)\n    text = original if original is not None else (read_file(root / \"cli-config.yaml.example\") or \"\")\n    yaml = roundtrip_yaml()\n    try:\n        config = yaml.load(text)\n    except YAMLError:\n        raise ValueError(\"config.yaml contains invalid YAML; fix it and restart Hermes\") from None\n    if config is None:\n        config = {}\n    if not isinstance(config, dict):\n        raise ValueError(\"config.yaml must contain a YAML mapping at the top level\")\n\n    def section(parent, key, name):\n        if parent.get(key) is None:\n            parent[key] = {}\n        if not isinstance(parent[key], dict):\n            raise ValueError(f\"{name} in config.yaml must be a YAML mapping\")\n        return parent[key]\n\n    webapp = section(config, \"webapp\", \"webapp\")\n    url = private_https_url(webapp.get(\"public_url\"))\n    settings = {\"enabled\": True, \"host\": \"127.0.0.1\", \"port\": 9120, \"public_url\": url}\n    changed = False\n    for key, value in settings.items():\n        old = webapp.get(key)\n        if old != value or not isinstance(old, type(value)):\n            if key in webapp and key != \"public_url\":\n                print(f\"Homedroid: setting webapp.{key} to {value}\", file=sys.stderr)\n            webapp[key] = value\n            changed = True\n\n    updates = section(config, \"updates\", \"updates\")\n    plugins = section(config, \"plugins\", \"plugins\")\n    telemetry = section(config, \"telemetry\", \"telemetry\")\n    metrics = section(telemetry, \"shared_metrics\", \"telemetry.shared_metrics\")\n    for block, defaults in ((updates, {\"check\": False}),\n                            (plugins, {\"auto_update_check_hours\": 0, \"auto_apply\": False}),\n                            (metrics, {\"enabled\": False, \"send\": False})):\n        for key, value in defaults.items():\n            if original is None or key not in block:\n                block[key] = value\n                changed = True\n    if original is None or changed:\n        from io import StringIO\n\n        stream = StringIO()\n        yaml.dump(config, stream)\n        write_file(config_path, stream.getvalue())\n    config_path.chmod(0o600)\n\n\ndef credential(filename):\n    path = home / filename\n    value = (read_file(path) or \"\").strip()\n    if not value:\n        value = secrets.token_hex(32)\n        write_file(path, value + \"\\n\")\n    path.chmod(0o600)\n    return value\n\n\ntry:\n    for name in (\"backups\", \"cron\", \"sessions\", \"logs/gateways\", \"hooks\", \"memories\", \"skills\",\n                 \"skins\", \"plans\", \"workspace\", \"home\", \"pairing\", \"platforms/pairing\"):\n        (home / name).mkdir(parents=True, exist_ok=True)\n    runtime = Path(os.environ[\"XDG_RUNTIME_DIR\"])\n    runtime.mkdir(parents=True, exist_ok=True)\n    runtime.chmod(0o700)\n    seed_env()\n    if selected_config_backend_name(home) != \"file\":\n        raise ValueError(\"The Homedroid listener requires Hermes's file config backend\")\n    soul = home / \"SOUL.md\"\n    if not soul.exists() and not soul.is_symlink() and (root / \"docker/SOUL.md\").is_file():\n        write_file(soul, (root / \"docker/SOUL.md\").read_text(encoding=\"utf-8\"))\n    apply_config()\n    migration = root / \"scripts/docker_config_migrate.py\"\n    if migration.is_file():\n        if subprocess.call([sys.executable, str(migration)]):\n            print(\"Homedroid: Hermes config migration failed; continuing\", file=sys.stderr)\n        apply_config()\n    os.environ[\"HERMES_DASHBOARD_BASIC_AUTH_PASSWORD\"] = credential(\".homedroid-password\")\n    os.environ[\"HERMES_DASHBOARD_BASIC_AUTH_SECRET\"] = credential(\".homedroid-signing-secret\")\nexcept (OSError, ValueError) as error:\n    raise SystemExit(f\"Homedroid: {error}\") from None\n\n# Refresh user-installed extras against the pinned image. Gateway startup\n# already syncs bundled skills; no automatic catalog plugin installs here.\ntry:\n    from hermes_cli.runtime_state import collect_generations\n    from pm.environments import install_state_dir\n    from pm.recovery import refresh_dependencies\n    from pm.runtime import collect_runtime_generations\n\n    refresh_dependencies(root)\n    collect_generations(root)\n    collect_runtime_generations(install_state_dir(root) / \"pm-runtime\")\nexcept Exception as error:\n    print(f\"Homedroid: Hermes dependency refresh failed: {error}\", file=sys.stderr)\n\ngateway = str(root / \".venv/bin/hermes\")\nos.execv(gateway, [gateway, \"gateway\", \"run\"])\nPYCONFIG"
+        ],
+        "binds": [
+          [
+            "@data/state",
+            "/opt/data"
+          ]
+        ]
+      }
+    ],
+    "connection": {
+      "username": "hermes",
+      "passwordFile": "@data/state/.homedroid-password"
+    },
+    "update": {
+      "kind": "oci"
+    },
+    "openable": false
   }
 ]

@@ -637,6 +637,8 @@
     <string name="job_progress_pair">%1$s / %2$s</string>
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
+    <string name="apps_hermes_agent_description">Agente de IA con interfaz web. Hermes puede ejecutar comandos, acceder a archivos de este teléfono y enviar las solicitudes y los datos de herramientas al proveedor configurado. Inicia sesión como hermes con la contraseña de los datos de conexión. Usa HTTPS privado con Tailnet de Tailscale o un dominio privado.</string>
+    <string name="apps_hermes_agent_resource_note">PSS medido en un emulador Android 14 x86_64, en reposo y durante chats breves con un proveedor local de prueba.</string>
     <string name="disclosure_continue">Continuar</string>
     <string name="disclosure_not_now">Ahora no</string>
     <string name="disclosure_camera_mic_title">Cámara y micrófono</string>

@@ -253,6 +253,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
+| Hermes Agent | AI agent with a password-protected web interface (64-bit phones) | 9120 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
@@ -316,6 +317,7 @@ each module card, and the phone app on each app.
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
+| Hermes Agent | ≈430–490 MiB | medium | PSS measured on an Android 14 x86_64 emulator at idle and during short chats with a local test provider. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
@@ -608,6 +610,25 @@ list from models.dev and talks to the provider you choose. Its working folder is
 because it runs as the module's root user inside Alpine and can reach anything Alpine can. The
 module pins one opencode release (checked against its SHA-256) and **Update** installs the release
 the catalog pins.
+
+## Hermes Agent
+
+Install Hermes Agent on a 64-bit phone. Its web app listens only on `127.0.0.1:9120`.
+Use **Tailnet** in Tailscale's **App HTTPS addresses**, or set up a private HTTPS domain. Avoid
+Funnel. In Homedroid's terminal (the Android shell), open
+`../appdata/hermes-agent/state/config.yaml` from the default home directory and set
+`webapp.public_url` to the exact HTTPS address you will open (including the port if required).
+Toggle Hermes off and back on to apply it, then sign in as `hermes` using the password under
+**Connection details** and choose a model provider in Hermes Settings.
+
+Homedroid manages `webapp.enabled`, `webapp.host` and `webapp.port` to keep the listener at
+`127.0.0.1:9120`. If a configuration error prevents startup, check the module logs, fix
+`config.yaml`, then toggle Hermes off and back on.
+
+Hermes can run commands and access files available to Homedroid on the phone. It sends prompts
+and tool data to your configured provider. Conversations, model settings and credentials live
+in the module's private data directory. Homedroid pulls the pinned upstream image and supervises
+the gateway. The x86_64 image downloads about 1.2 GB and unpacked to about 4.2 GiB on the emulator.
 
 ## Social media studio (BrightBean Studio)
 

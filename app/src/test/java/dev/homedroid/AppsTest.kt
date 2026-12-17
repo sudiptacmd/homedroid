@@ -8,9 +8,14 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(25, catalog.size)
+        assertEquals(26, catalog.size)
 
         val byId = catalog.associateBy { it.id }
+        val hermes = byId.getValue("hermes-agent")
+        assertEquals("oci", hermes.update.kind)
+        assertFalse(hermes.openable)
+        assertEquals(listOf("hermes-agent-gateway"), hermes.serviceNames)
+        assertEquals("@data/state/.homedroid-password", hermes.connection?.passwordPath)
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
         assertEquals(listOf("jellyfin", "jellyfin-web", "jellyfin-ffmpeg", "fontconfig", "font-dejavu", "harfbuzz"), byId.getValue("jellyfin").update.packages)
         assertEquals("apk", byId.getValue("qbittorrent").update.kind)
