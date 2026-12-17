@@ -11088,7 +11088,7 @@ function rtLast(last, copy, time) {
 // The master switch, then one card per feature. A feature's own settings come from ROOT_UI[id] (see the blocks below):
 // {copy: {en, 'pt-BR', ar, ru}, body(feature, copy, state) -> HTML}. Its buttons register their own ACT handlers.
 const ROOT_UI = {};
-const rt = {s: null};
+const rtRoot = {s: null};
 const rtLocale = moduleConnectionLocale(), rtCopy = rootCopy[rtLocale];
 function rtChrome() {
   const view = $('section[data-view="root"]'), nav = $('a[data-tab="root"]');
@@ -11098,9 +11098,9 @@ function rtChrome() {
 }
 rtChrome();
 const rtTime = sec => new Intl.DateTimeFormat(rtLocale, {hour: '2-digit', minute: '2-digit', numberingSystem: 'latn'}).format(new Date(sec * 1000));
-async function renderRoot() { rt.s = await api('root'); drawRoot(); }
+async function renderRoot() { rtRoot.s = await api('root'); drawRoot(); }
 function drawRoot() {
-  const s = rt.s, c = rtCopy, st = ROOT_STATES[s.state] || ROOT_STATES.off, ready = s.state === 'granted';
+  const s = rtRoot.s, c = rtCopy, st = ROOT_STATES[s.state] || ROOT_STATES.off, ready = s.state === 'granted';
   setHTML($('#rtHead'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="avatar" style="background:var(--accent-soft);color:var(--accent)">${icon('shield')}</div>
     <div class="grow" style="flex:1 1 180px"><div class="title" style="font-size:var(--text-lg);font-weight:650">${esc(c.title)}</div>
       <div class="hint">${esc(c[st.hint])}</div></div>
@@ -11120,8 +11120,8 @@ function drawRoot() {
 }
 /** POST /api/root/<id> (or /api/root/<id>/<action>) and redraw; resolves to true when it worked. Used by the feature blocks too. */
 async function rtPost(path, body, done) {
-  try { rt.s = await api(path, {method: 'POST', body}); if (done) toast(done); drawRoot(); return true; }
-  catch (e) { toast(rtError(e, rtCopy), true); if (e.data?.features) { rt.s = e.data; drawRoot(); } return false; }
+  try { rtRoot.s = await api(path, {method: 'POST', body}); if (done) toast(done); drawRoot(); return true; }
+  catch (e) { toast(rtError(e, rtCopy), true); if (e.data?.features) { rtRoot.s = e.data; drawRoot(); } return false; }
 }
 Object.assign(ACT, {
   async rtToggle(b) {
@@ -11334,18 +11334,18 @@ Object.assign(ACT, {
   async rtDiskScan() { await rtPost('root/disks/scan', {}, rtDiskCopy().toastScanned); },
   async rtDiskMount(b) {
     const on = !isOn(b); setSwitch(b, on);
-    await rtPost('root/disks', {settings: {disks: rtDiskList(rt.s.features.disks, b.dataset.uuid, {mount: on})}}, rtCopy.toastSaved);
+    await rtPost('root/disks', {settings: {disks: rtDiskList(rtRoot.s.features.disks, b.dataset.uuid, {mount: on})}}, rtCopy.toastSaved);
   },
   async rtDiskWrite(b) {
     const on = !isOn(b); setSwitch(b, on);
-    await rtPost('root/disks', {settings: {disks: rtDiskList(rt.s.features.disks, b.dataset.uuid, {writable: on})}}, rtCopy.toastSaved);
+    await rtPost('root/disks', {settings: {disks: rtDiskList(rtRoot.s.features.disks, b.dataset.uuid, {writable: on})}}, rtCopy.toastSaved);
   },
-  async rtDiskForget(b) { await rtPost('root/disks', {settings: {disks: rtDiskList(rt.s.features.disks, b.dataset.uuid, null)}}, rtCopy.toastSaved); },
+  async rtDiskForget(b) { await rtPost('root/disks', {settings: {disks: rtDiskList(rtRoot.s.features.disks, b.dataset.uuid, null)}}, rtCopy.toastSaved); },
   async rtDiskEject(b) {
     const c = rtDiskCopy(), uuid = b.dataset.uuid;
     if (!(await ask({title: c.ejectTitle, text: c.ejectText, confirm: c.ejectConfirm, cancel: rtCopy.cancel, locale: rtLocale}))) return;
     // After an eject the phone keeps the disk unmounted until the saved setting agrees: save mount=false.
-    if (await rtPost('root/disks/eject', {uuid}, c.toastEjected)) await rtPost('root/disks', {settings: {disks: rtDiskList(rt.s.features.disks, uuid, {mount: false})}});
+    if (await rtPost('root/disks/eject', {uuid}, c.toastEjected)) await rtPost('root/disks', {settings: {disks: rtDiskList(rtRoot.s.features.disks, uuid, {mount: false})}});
   },
   async rtDiskOwn(b) {
     const c = rtDiskCopy();
@@ -11420,7 +11420,7 @@ function rtDays(days, style) {
 const rtWhen = sec => new Intl.DateTimeFormat(rtLocale, {weekday: 'short', hour: '2-digit', minute: '2-digit', numberingSystem: 'latn'}).format(new Date(sec * 1000));
 Object.assign(ACT, {
   rtRebootEdit() {
-    const f = rt.s.features.reboot, st = f.status || {}, c = ROOT_UI.reboot.copy[rtLocale] || ROOT_UI.reboot.copy.en;
+    const f = rtRoot.s.features.reboot, st = f.status || {}, c = ROOT_UI.reboot.copy[rtLocale] || ROOT_UI.reboot.copy.en;
     const days = new Set(st.days || [0, 1, 2, 3, 4, 5, 6]), names = rtDays([0, 1, 2, 3, 4, 5, 6], 'long');
     formDialog({title: c.title, confirm: rtCopy.save, cancel: rtCopy.cancel, locale: rtLocale,
       body: `<div class="stack" style="gap:12px">

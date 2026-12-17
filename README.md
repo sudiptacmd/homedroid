@@ -38,6 +38,9 @@ mock API data, not hardware benchmarks. Last updated: 14 December 2026.*
 
 ## What’s new
 
+**2.0.1** fixes the web dashboard opening to a blank page in 2.0.0, the app closing when a helper process timed out, and
+Immich and Romm job queues failing without Valkey's Lua module. See the [2.0.1 release notes](docs/releases/v2.0.1.md).
+
 **2.0.0** adds optional features for rooted phones, scheduled backups, safer updates and a lot of smaller controls. Homedroid
 still needs no root and never roots a phone.
 
