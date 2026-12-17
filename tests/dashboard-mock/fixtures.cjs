@@ -33,6 +33,7 @@ const CORE = [
   {id: 'web', name: 'Web hosting', description: 'Caddy web server for ~/www and deployed sites.', port: 8080, service: 'caddy'},
   {id: 'tunnel', name: 'Cloudflare Tunnel', description: 'Publishes services on the internet, no port forwarding.', port: 0, service: 'cloudflared'},
   {id: 'tailscale', name: 'Tailscale', description: 'Private access from your own devices, anywhere. No VPN slot or root needed.', port: 0, service: 'tailscaled'},
+  {id: 'netbird', name: 'NetBird', description: 'Private access over your NetBird network, cloud or self-hosted. No VPN slot or root needed.', port: 0, service: 'netbirdd'},
 ];
 
 // AiCore.CATALOG
@@ -129,12 +130,13 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     ir: {available: self, enabled: false, ranges: [{min: 30000, max: 60000}], sent: []},
     root: {enabled: false, granted: null, detail: '', features: Object.fromEntries(ROOT_FEATURE_IDS.map(id => [id, {enabled: false, settings: {}, last: null}]))},
     batteryGuard: {enabled: self, control: 'plug', stopped: false, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
-    core: {ssh: true, web: true, tunnel: false, tailscale: self},
+    core: {ssh: true, web: true, tunnel: false, tailscale: self, netbird: false},
     tunnelToken: '',
     tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, loginServer: '', exitNode: false,
       routes: '', tags: '', serve: 'tailnet', proxy: false,
       // One saved app route on the phone serving the dashboard, so the card and dialog show one.
       appRoutes: self ? {jellyfin: 'tailnet'} : {}},
+    netbird: {hostname: 'homedroid', hasSetupKey: false, managementUrl: '', proxy: false},
     apps: apps.map(a => ({
       def: a,
       installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant', 'minecraft'].includes(a.id) : a.id === 'adguard',
@@ -473,11 +475,19 @@ function saveAppRoutes(p, body) {
   return {routes: next, error: null};
 }
 
+function netbirdJson(p) {
+  const n = p.netbird;
+  return {enabled: p.core.netbird, hostname: n.hostname, hasSetupKey: n.hasSetupKey, managementUrl: n.managementUrl, proxy: n.proxy, proxyPort: 1056,
+    status: !p.core.netbird ? {state: 'Stopped'}
+      : {state: 'Running', ip: '100.90.12.34', fqdn: `${n.hostname}.netbird.cloud`, management: true, signal: true, peers: 4, peersConnected: 2}};
+}
+
 function modules(p) {
   const core = CORE.map(c => {
     const d = daemon(p, c.service);
     const o = {id: c.id, name: c.name, description: c.description, port: c.id === 'ssh' ? p.sshPort : c.port, kind: 'core', installed: true, enabled: p.core[c.id]};
     if (c.id === 'tailscale') o.tailscale = tailscaleJson(p);
+    if (c.id === 'netbird') o.netbird = netbirdJson(p);
     return d ? {...o, state: d.state, restarts: d.restarts} : {...o, state: 'stopped'};
   });
   core.push({id: 'camera', name: 'IPCam', description: 'Remote photos, video, flash, microphone and speaker announcements. Enable access in the phone app.',
@@ -607,6 +617,7 @@ const LOG_LINES = {
   sshd: () => pick(['Accepted publickey for u0_a312 from 192.168.1.23', 'session opened', 'sftp subsystem started', 'Connection closed by 192.168.1.23']),
   caddy: () => `{"level":"info","ts":${(now() / 1000).toFixed(3)},"logger":"http.log.access","msg":"handled request","request":{"method":"GET","uri":"${pick(['/', '/style.css', '/img/logo.svg'])}"},"status":200}`,
   tailscaled: () => pick(['magicsock: endpoints changed', 'wgengine: Reconfig: configuring router', 'netmap: peers=5', 'health(warnable=network-status): ok']),
+  netbirdd: () => pick(['connected', 'peer conn: ICE connection established', 'network map updated: 4 peers', 'socks5 proxy on 127.0.0.1:1056']),
   jellyfin: () => `[${stamp()}] [INF] ${pick(['Playback started: Sintel (2010)', 'Library scan finished in 00:00:04', 'Transcoding with h264_mediacodec'])}`,
   qbittorrent: () => `(N) ${stamp()} - ${pick(['Torrent finished: ubuntu-24.04-desktop-amd64.iso', 'Successfully listening on IP: 0.0.0.0, port: 6881', 'UPnP/NAT-PMP support: ON'])}`,
   homeassistant: () => pick(['ERROR (MainThread) [homeassistant.setup] Setup failed for bluetooth: Unable to set up dependencies', 'Traceback (most recent call last):', 'exit status 1; restarting in 30 s']),
@@ -1050,7 +1061,7 @@ module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   LOGIN_NOTICES, loginNotice, ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, jobProgress, MOCK_DOWNLOAD_BYTES, bump, halt, isStopping, walk, treeSize,
-  status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
+  status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson, netbirdJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,

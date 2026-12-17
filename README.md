@@ -206,7 +206,9 @@ To run Linux tools beyond the built-in modules, see the [Alpine package guide](h
 If a module install fails after Alpine is unpacked, open a new Terminal or SSH session and
 run `PROOT_VERBOSE=2 alpine` to see where PRoot fails while starting the Alpine shell.
 
-For remote access, enable **Tailscale** and follow its login link, or set up a **Cloudflare
+For remote access, enable **Tailscale** and follow its login link, enable **NetBird** with a
+setup key from your NetBird network (cloud or self-hosted; the app downloads NetBird, about
+13 MB, the first time), or set up a **Cloudflare
 Tunnel** with a hostname pointing to the service’s local port. Both work behind CGNAT without
 router port forwarding. Each module includes a setup guide. The direct LAN address is HTTP;
 use a trusted network or an encrypted tunnel. Other VPN services, such as ZeroTier, cannot run
@@ -255,7 +257,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
-| Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
+| Tailscale / NetBird / Cloudflare Tunnel | Private / private / public remote access | Service-dependent |
 
 Nothing you turn off needs to keep running. A foreground service supervises enabled processes,
 restarts failures with backoff, and keeps logs. Start-on-boot is optional.
@@ -284,6 +286,7 @@ each module card, and the phone app on each app.
 | Web hosting (Caddy) | 40–60 MB | low | Grows with traffic to your sites. |
 | Cloudflare Tunnel | 30–60 MB | low | Grows with the traffic it carries. |
 | Tailscale | 40–80 MB | medium | Encrypts traffic in software, so large transfers keep a core busy. |
+| NetBird | 55–230 MB | medium | About 57 MB at idle on an Android 15 emulator; rose to 230 MB during four parallel downloads through the tunnel. Encrypts traffic in software, so large transfers keep a core busy. |
 | IPCam | 50–120 MB | medium | Only while streaming or recording. Uses more battery and warms the phone. |
 | Local AI (llama.cpp) | model size + 0.3–1 GB | high | Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB. |
 | Wake on LAN | under 1 MB | low | Runs only while sending a wake-up packet. |

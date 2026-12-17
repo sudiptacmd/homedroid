@@ -4,6 +4,7 @@
   "web": {"ram": "40–60 MB", "cpu": "low", "note": "Grows with traffic to your sites."},
   "tunnel": {"ram": "30–60 MB", "cpu": "low", "note": "Grows with the traffic it carries."},
   "tailscale": {"ram": "40–80 MB", "cpu": "medium", "note": "Encrypts traffic in software, so large transfers keep a core busy."},
+  "netbird": {"ram": "55–230 MB", "cpu": "medium", "note": "About 57 MB at idle on an Android 15 emulator; rose to 230 MB during four parallel downloads through the tunnel. Encrypts traffic in software, so large transfers keep a core busy."},
   "camera": {"ram": "50–120 MB", "cpu": "medium", "note": "Only while streaming or recording. Uses more battery and warms the phone."},
   "ai": {"ram": "model size + 0.3–1 GB", "cpu": "high", "note": "Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB."},
   "wol": {"ram": "under 1 MB", "cpu": "low", "note": "Runs only while sending a wake-up packet."},
