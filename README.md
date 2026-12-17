@@ -621,6 +621,10 @@ Funnel. In Homedroid's terminal (the Android shell), open
 Toggle Hermes off and back on to apply it, then sign in as `hermes` using the password under
 **Connection details** and choose a model provider in Hermes Settings.
 
+Homedroid manages `webapp.enabled`, `webapp.host` and `webapp.port` to keep the listener at
+`127.0.0.1:9120`. If a configuration error prevents startup, check the module logs, fix
+`config.yaml`, then toggle Hermes off and back on.
+
 Hermes can run commands and access files available to Homedroid on the phone. It sends prompts
 and tool data to your configured provider. Conversations, model settings and credentials live
 in the module's private data directory. Homedroid pulls the pinned upstream image and supervises
