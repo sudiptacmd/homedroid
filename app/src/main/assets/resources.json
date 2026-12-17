@@ -36,6 +36,6 @@
   "opentubex-sync": {"ram": "20–40 MB", "cpu": "low", "note": "About 21 MB idle; a sync uses a little CPU for a moment."},
   "ytptube": {"ram": "135–400 MB", "cpu": "medium", "note": "Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed."},
   "opencode": {"ram": "340–600 MB", "cpu": "medium", "note": "Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise."},
-  "hermes-agent": {"ram": "≈250 MB idle", "cpu": "medium", "note": "Idle PSS measured on an Android 14 x86_64 emulator; active-workload memory has not been measured."},
+  "hermes-agent": {"ram": "≈430–490 MiB", "cpu": "medium", "note": "PSS measured on an Android 14 x86_64 emulator at idle and during short chats with a local test provider."},
   "brightbean": {"ram": "220–450 MB", "cpu": "medium", "note": "PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly."}
 }

@@ -629,7 +629,7 @@
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
     <string name="apps_hermes_agent_description">Agente de IA com interface web. O Hermes pode executar comandos, acessar arquivos neste celular e enviar instruções e dados das ferramentas ao provedor configurado. Entre como hermes com a senha em Dados de conexão. Use HTTPS privado via Tailnet do Tailscale ou um domínio privado.</string>
-    <string name="apps_hermes_agent_resource_note">PSS em repouso medido em um emulador Android 14 x86_64; o uso de memória durante tarefas não foi medido.</string>
+    <string name="apps_hermes_agent_resource_note">PSS medido em um emulador Android 14 x86_64, em repouso e durante conversas curtas com um provedor local de teste.</string>
     <string name="disclosure_continue">Continuar</string>
     <string name="disclosure_not_now">Agora não</string>
     <string name="disclosure_camera_mic_title">Câmera e microfone</string>

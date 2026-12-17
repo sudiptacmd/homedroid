@@ -635,7 +635,7 @@
     <string name="job_progress_percent">%1$d%%</string>
     <string name="job_progress_line">%1$s · %2$s</string>
     <string name="apps_hermes_agent_description">提供網頁介面的 AI 代理。Hermes 可以在手機上執行指令、存取檔案，並將提示和工具資料傳送給您設定的模型供應商。請使用連線詳細資訊中的密碼以 hermes 登入，並透過 Tailscale Tailnet 或私人網域使用私人 HTTPS。</string>
-    <string name="apps_hermes_agent_resource_note">已在 Android 14 x86_64 模擬器測量閒置 PSS；尚未測量執行工作時的記憶體用量。</string>
+    <string name="apps_hermes_agent_resource_note">已在 Android 14 x86_64 模擬器上測量閒置時及使用本機測試供應商進行簡短對話時的 PSS。</string>
     <string name="disclosure_continue">繼續</string>
     <string name="disclosure_not_now">暫時不要</string>
     <string name="disclosure_camera_mic_title">相機與麥克風</string>
