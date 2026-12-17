@@ -48,8 +48,7 @@ class Tailscale(private val p: Paths, private val c: Config) {
             return -1 to (e.message ?: "couldn't run tailscale")
         }
         val out = StringBuilder()
-        val reader = Thread { proc.inputStream.bufferedReader().forEachLine { synchronized(out) { out.appendLine(it) } } }
-            .apply { isDaemon = true; start() }
+        val reader = ProcessOutputCore.reader("tailscale-cli-out", proc.inputStream) { synchronized(out) { out.appendLine(it) } }
         val done = proc.waitFor(timeoutS, TimeUnit.SECONDS)
         if (!done) proc.destroy()
         reader.join(1000)
