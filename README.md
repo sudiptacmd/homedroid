@@ -848,7 +848,11 @@ webhook). While the server runs, the phone asks the plug to switch off at the up
 and redirects are not followed. The addresses can hold a token, so they stay on the phone: the
 dashboard shows only the host, and to change one you type it again. A request the plug doesn't
 answer is repeated every two minutes for as long as it takes. A plug that can't be reached
-while it is off still lets the battery run down, so prefer one on your own network. The page
+while it is off still lets the battery run down, so prefer one on your own network. No smart plug?
+On a rooted phone, Battery guard's **Root** control stops and resumes charging directly (see the
+[root guide](docs/guides/root.md)). Without root, the community app
+[SmartPlug](https://github.com/fattymango/smartplug) (MIT, not part of Homedroid) keeps the battery between two
+levels by switching the USB-C port's power role, and it can act as Battery guard's plug. The page
 follows the browser language (English, Brazilian Portuguese, Arabic, Russian).
 
 **Wake on LAN** sends magic packets to saved computers from wherever you can reach the
