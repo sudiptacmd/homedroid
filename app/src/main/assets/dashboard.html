@@ -5499,7 +5499,7 @@ const GUIDES = {
       <p>AdGuard Home answers your devices' DNS lookups and refuses the ones for ad and tracker servers, so ads disappear from every app and browser that uses it.</p>
       <p>Devices normally ask for DNS on port 53, and Android doesn't let an app use ports below 1024 without root. So AdGuard Home listens on <span class="mono">1053</span>, and you point your devices at it in one of the ways on the next pages. Through Tailscale, it's two clicks.</p>`},
     {title: 'Sign in and test it', html: () => `
-      <p>Click <b>Open</b> on the AdGuard Home card (port 3000). The login is shown on the card. There you choose blocklists, see what was blocked and add your own rules.</p>
+      <p>Click <b>Open</b> on the AdGuard Home card (port 3000). From a browser logged in to this dashboard you go straight through; anyone else is asked for the dashboard password first. AdGuard's own login is shown on the card. There you choose blocklists, see what was blocked and add your own rules.</p>
       <p>From a computer on the same network, a blocked name should come back as <span class="mono">0.0.0.0</span>:</p>
       <pre class="mono">dig @${esc(lanIp())} -p 1053 doubleclick.net</pre>`},
     {title: 'Every device on Tailscale', html: () => `

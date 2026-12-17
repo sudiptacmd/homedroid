@@ -15,7 +15,11 @@ object MailCore {
         const val SUBMISSION = 2587
         const val SUBMISSIONS = 4650
         const val IMAPS = 9930
+        /** Web admin, JMAP and auto-setup, as clients reach them: Homedroid's login gate (see [AppGate]). */
         const val HTTP = 8825
+
+        /** Where Stalwart itself serves HTTP: loopback only, behind the gate on [HTTP] (apps.json "gate"). */
+        const val HTTP_INTERNAL = 18825
 
         /** The port the rest of the world expects for each, to forward on the router. */
         val PUBLIC = mapOf(SMTP to 25, SUBMISSION to 587, SUBMISSIONS to 465, IMAPS to 993, HTTP to 80)
@@ -140,8 +144,8 @@ object MailCore {
         return o.put("value", value).toString()
     }
 
-    private fun listener(name: String, port: Int, protocol: String, implicitTls: Boolean, tls: Boolean = true) = JSONObject()
-        .put("name", name).put("bind", JSONObject().put("0.0.0.0:$port", true)).put("protocol", protocol)
+    private fun listener(name: String, port: Int, protocol: String, implicitTls: Boolean, tls: Boolean = true, host: String = "0.0.0.0") = JSONObject()
+        .put("name", name).put("bind", JSONObject().put("$host:$port", true)).put("protocol", protocol)
         .put("useTls", tls).put("implicitTls", implicitTls)
 
     /**
@@ -157,8 +161,9 @@ object MailCore {
             .put("l-submission", listener("submission", Ports.SUBMISSION, "smtp", false))
             .put("l-submissions", listener("submissions", Ports.SUBMISSIONS, "smtp", true))
             .put("l-imaps", listener("imaps", Ports.IMAPS, "imap", true))
-            // Admin, JMAP and autoconfiguration, over plain HTTP; see the guide for the LAN-only advice.
-            .put("l-http", listener("http", Ports.HTTP, "http", false, tls = false)), "name")
+            // Admin, JMAP and autoconfiguration, over plain HTTP, on loopback: clients come through
+            // Homedroid's login gate on Ports.HTTP, which lets JMAP and auto-setup paths through.
+            .put("l-http", listener("http", Ports.HTTP_INTERNAL, "http", false, tls = false, host = "127.0.0.1")), "name")
         val day = 24L * 60 * 60 * 1000
         lines += op("upsert", "Domain", JSONObject().put("dom-0", JSONObject()
             .put("name", s.domain)

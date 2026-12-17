@@ -27,6 +27,15 @@ class AuthSetupSpec(
     val kind: String,
     val dataDir: String = "",
 )
+/**
+ * A login gate in front of the app (see [AppGate]): the app listens on 127.0.0.1:[internalPort]
+ * and Homedroid on the app's own port, letting through requests with a dashboard session and
+ * those under [open] (paths the app must serve to anyone, like mail apps' auto-setup).
+ * [appAuth]: the app checks every request with its own login (Home Assistant), so its pages and
+ * requests carrying its tokens pass too, and a device can use the app with an app account
+ * alone, never holding the dashboard password (see [GateCore.decide]); except under [closed].
+ */
+class GateSpec(val internalPort: Int, val open: List<String> = emptyList(), val appAuth: Boolean = false, val closed: List<String> = emptyList())
 
 /** How an app's updates are detected: "apk", "oci", "stamp", "pypi", or "manual". */
 class UpdateSpec(
@@ -81,6 +90,8 @@ class AppDef(
     val noticeFields: List<NoticeField> = emptyList(),
     /** Modules this one starts after: it waits for their [port] (see [StartOrderCore]). */
     val after: List<String> = emptyList(),
+    /** Homedroid's login in front of the app's web page; null when the app is reached directly. */
+    val gate: GateSpec? = null,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -186,6 +197,15 @@ class Apps(ctx: Context, private val paths: Paths) {
                     after = o.optJSONArray("after")?.strings().orEmpty(),
                     connection = o.optJSONObject("connection")?.let { connection ->
                         ModuleConnection(connection.getString("username"), connection.getString("passwordFile"))
+                    },
+                    gate = o.optJSONObject("gate")?.let { g ->
+                        val internal = g.getInt("internalPort")
+                        require(internal in 1024..65535 && internal != o.getInt("port")) { "${o.getString("id")}: gate.internalPort must be another port above 1023" }
+                        val open = g.optJSONArray("open")?.strings().orEmpty()
+                        require(open.all { it.startsWith("/") && !it.startsWith(GateCore.PREFIX) }) { "${o.getString("id")}: gate.open paths start with /" }
+                        val closed = g.optJSONArray("closed")?.strings().orEmpty()
+                        require(closed.all { it.startsWith("/") }) { "${o.getString("id")}: gate.closed paths start with /" }
+                        GateSpec(internal, open, g.optBoolean("appAuth", false), closed)
                     },
                 )
             }
