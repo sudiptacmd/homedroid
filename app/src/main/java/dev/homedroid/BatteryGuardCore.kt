@@ -34,6 +34,7 @@ object BatteryGuardCore {
         ChargeControl("/sys/class/power_supply/battery/charging_enabled", "0", "1"),
         ChargeControl("/sys/class/power_supply/battery/battery_charging_enabled", "0", "1"),
         ChargeControl("/sys/class/power_supply/battery/charge_disable", "1", "0"),
+        ChargeControl("/sys/class/power_supply/charger/charge_disable", "1", "0"),
         ChargeControl("/proc/mtk_battery_cmd/current_cmd", "0 1", "0 0"),
     )
 

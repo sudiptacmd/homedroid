@@ -211,6 +211,8 @@ class BatteryGuardCoreTest {
         assertEquals("0", enabled.stop); assertEquals("1", enabled.resume)
         val battEnabled = c("/sys/class/power_supply/battery/battery_charging_enabled")
         assertEquals("0", battEnabled.stop); assertEquals("1", battEnabled.resume)
+        val chargerDisable = c("/sys/class/power_supply/charger/charge_disable")
+        assertEquals("1", chargerDisable.stop); assertEquals("0", chargerDisable.resume)
         val mtk = c("/proc/mtk_battery_cmd/current_cmd")
         assertEquals("0 1", mtk.stop); assertEquals("0 0", mtk.resume)
         // Every entry stops and resumes with different values, from an absolute path, and no path is listed twice.
