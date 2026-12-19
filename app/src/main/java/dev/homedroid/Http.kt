@@ -160,7 +160,12 @@ class Http(
                 }
                 clients.add(client)
                 try {
-                    pool.execute { try { serve(client) } finally { clients.remove(client) } }
+                    pool.execute {
+                        // An uncaught throwable on a pool thread takes down the whole app, so no
+                        // connection may end with one (but running out of memory still does).
+                        try { serve(client) } catch (e: VirtualMachineError) { throw e } catch (_: Throwable) {
+                        } finally { clients.remove(client) }
+                    }
                 } catch (_: RejectedExecutionException) {
                     clients.remove(client)
                     client.close()
@@ -180,7 +185,9 @@ class Http(
     private fun serve(client: Socket) = client.use {
         client.soTimeout = 8_000
         val peer = (client as? javax.net.ssl.SSLSocket)?.let {
-            try { it.startHandshake() } catch (_: IOException) { return@use }
+            // Android's TLS socket throws java.lang.Error, not only IOException, when a handshake fails
+            // (plain HTTP sent to a TLS port, a client that gives up mid-handshake).
+            try { it.startHandshake() } catch (_: Exception) { return@use } catch (_: Error) { return@use }
             ClusterTls.clientFingerprint(it)
         }
         val input = BufferedInputStream(client.getInputStream())
