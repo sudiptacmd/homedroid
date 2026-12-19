@@ -57,7 +57,7 @@ class SettingsActivity : MobileActivity() {
         cfg = Config(this)
         val page = design.page(SettingsActivity::class.java, getString(R.string.nav_settings))
 
-        // Language (applies to the phone app only; the web dashboard and help pages stay English)
+        // The dashboard follows the browser locale.
         val language = design.group(page, getString(R.string.settings_language))
         language.item(design.listRow(Icon.Globe, getString(R.string.settings_language),
             value = languageName(cfg.language)) {

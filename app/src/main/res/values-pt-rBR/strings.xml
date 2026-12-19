@@ -165,7 +165,7 @@
 
     <string name="settings_language">Idioma</string>
     <string name="settings_language_follows">O padrão do sistema segue o celular (%1$s).</string>
-    <string name="settings_language_note">O painel da web e as páginas de ajuda continuam em inglês, e algumas telas do celular ainda não foram traduzidas.</string>
+    <string name="settings_language_note">Esta opção muda apenas o idioma do aplicativo no celular. O painel da web usa o idioma do navegador quando disponível.</string>
     <string name="settings_language_system">Padrão do sistema</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>

@@ -172,7 +172,7 @@
 
     <string name="settings_language">語言</string>
     <string name="settings_language_follows">系統預設會使用手機語言（%1$s）。</string>
-    <string name="settings_language_note">控制台和說明頁仍為英文，部分手機畫面也尚未翻譯。</string>
+    <string name="settings_language_note">此設定只會變更手機應用程式的語言。網頁控制台會使用瀏覽器的語言（如有支援）。</string>
     <string name="settings_language_system">系統預設</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>

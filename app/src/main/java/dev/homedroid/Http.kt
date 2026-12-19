@@ -187,7 +187,7 @@ class Http(
         val peer = (client as? javax.net.ssl.SSLSocket)?.let {
             // Android's TLS socket throws java.lang.Error, not only IOException, when a handshake fails
             // (plain HTTP sent to a TLS port, a client that gives up mid-handshake).
-            try { it.startHandshake() } catch (_: Exception) { return@use } catch (_: Error) { return@use }
+            try { it.startHandshake() } catch (_: Exception) { return@use }
             ClusterTls.clientFingerprint(it)
         }
         val input = BufferedInputStream(client.getInputStream())

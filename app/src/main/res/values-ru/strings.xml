@@ -178,7 +178,7 @@
 
     <string name="settings_language">Язык</string>
     <string name="settings_language_follows">Системный вариант следует за телефоном (%1$s).</string>
-    <string name="settings_language_note">Панель управления и справочные страницы пока на английском, часть экранов телефона ещё не переведена.</string>
+    <string name="settings_language_note">Эта настройка меняет только язык приложения на телефоне. Веб-панель использует язык браузера, если он поддерживается.</string>
     <string name="settings_language_system">Системный</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>

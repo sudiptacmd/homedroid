@@ -183,7 +183,7 @@
 
     <string name="settings_language">اللغة</string>
     <string name="settings_language_follows">«الافتراضي للنظام» يتبع لغة الهاتف (%1$s).</string>
-    <string name="settings_language_note">لوحة التحكم على الويب وصفحات المساعدة ما زالت بالإنجليزية، ولم تُترجم بعض شاشات الهاتف بعد.</string>
+    <string name="settings_language_note">يغيّر هذا الخيار لغة تطبيق الهاتف فقط. تستخدم لوحة التحكم على الويب لغة المتصفح إذا كانت مدعومة.</string>
     <string name="settings_language_system">الافتراضي للنظام</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
