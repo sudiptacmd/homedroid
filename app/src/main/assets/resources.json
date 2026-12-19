@@ -1,40 +1,198 @@
 {
   "_about": "Typical memory and CPU use of each module, for the dashboard, the phone's app library and the README. Memory is what the module's processes keep resident; measured on an emulator at idle where possible (see docs/releases/v0.9.6-beta.md), otherwise from the projects' own guidance. cpu is low, medium or high: what to expect while the module is busy.",
-  "ssh": {"ram": "about 10 MB", "cpu": "low", "note": "A little more while copying files over SFTP."},
-  "web": {"ram": "40–60 MB", "cpu": "low", "note": "Grows with traffic to your sites."},
-  "tunnel": {"ram": "30–60 MB", "cpu": "low", "note": "Grows with the traffic it carries."},
-  "tailscale": {"ram": "40–80 MB", "cpu": "medium", "note": "Encrypts traffic in software, so large transfers keep a core busy."},
-  "camera": {"ram": "50–120 MB", "cpu": "medium", "note": "Only while streaming or recording. Uses more battery and warms the phone."},
-  "ai": {"ram": "model size + 0.3–1 GB", "cpu": "high", "note": "Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB."},
-  "wol": {"ram": "under 1 MB", "cpu": "low", "note": "Runs only while sending a wake-up packet."},
-  "ir": {"ram": "under 1 MB", "cpu": "low", "note": "Runs only while sending an infrared signal."},
-  "battery": {"ram": "under 1 MB", "cpu": "low", "note": "Checks the battery once a minute and sends one request when the plug has to switch."},
-  "repeater": {"ram": "10–30 MB", "cpu": "medium", "note": "Grows with the traffic of the devices on its network."},
-  "network": {"ram": "about 5 MB", "cpu": "low", "note": "Scans and speed tests run only when you start them."},
-  "jellyfin": {"ram": "200–450 MB", "cpu": "high", "note": "Light when your devices play files as they are. Converting video decodes it in software and can use every core."},
-  "audiobookshelf": {"ram": "115–125 MB", "cpu": "low", "note": "Direct playback uses little CPU. Scans and audio conversion can use more."},
-  "qbittorrent": {"ram": "40–150 MB", "cpu": "medium", "note": "Grows with the number of active torrents. Checking a finished download is busy for a moment."},
-  "aria2": {"ram": "10–30 MB", "cpu": "low", "note": "Grows with the number of active torrents; no web page of its own to keep in memory."},
-  "prowlarr": {"ram": "150–200 MB", "cpu": "low", "note": "Busy for a few seconds during each search."},
-  "solver": {"ram": "20–40 MB idle, 100–250 MB while checking", "cpu": "medium", "note": "Opens a page in this phone's WebView only while Prowlarr needs a Cloudflare check passed."},
-  "radarr": {"ram": "180–300 MB", "cpu": "low", "note": "Busier while importing downloads or rescanning a large library."},
-  "sonarr": {"ram": "200–300 MB", "cpu": "low", "note": "Busier while importing downloads or rescanning a large library."},
-  "seerr": {"ram": "190–300 MB", "cpu": "low", "note": "Mostly idle; looks up movies and shows when you browse."},
-  "homeassistant": {"ram": "300–500 MB", "cpu": "medium", "note": "Depends on your integrations; low for most homes."},
-  "mosquitto": {"ram": "5–15 MB", "cpu": "low", "note": "Memory use grows with connected devices and queued messages."},
-  "immich": {"ram": "0.8–1.5 GB", "cpu": "high", "note": "Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off."},
-  "adguard": {"ram": "40–100 MB", "cpu": "low", "note": "Bigger blocklists use more memory."},
-  "stalwart": {"ram": "80–200 MB", "cpu": "low", "note": "Spam checks add a little for each message."},
-  "syncthing": {"ram": "40–150 MB", "cpu": "medium", "note": "Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while."},
-  "vaultwarden": {"ram": "30–90 MB", "cpu": "low", "note": "About 32 MB idle; rises briefly during Argon2 logins or vault sync."},
-  "minecraft": {"ram": "up to 1 GB heap + Java overhead", "cpu": "high", "note": "World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings."},
-  "filex": {"ram": "70–200 MB", "cpu": "medium", "note": "About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while."},
-  "n8n": {"ram": "400–650 MB", "cpu": "medium", "note": "About 400 MB idle; rises while running workflows and code nodes."},
-  "node-red": {"ram": "110–150 MB", "cpu": "low", "note": "About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette."},
-  "romm": {"ram": "450–800 MB", "cpu": "medium", "note": "MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while."},
-  "fireshare": {"ram": "200–400 MB", "cpu": "medium", "note": "About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while."},
-  "opentubex-sync": {"ram": "20–40 MB", "cpu": "low", "note": "About 21 MB idle; a sync uses a little CPU for a moment."},
-  "ytptube": {"ram": "135–400 MB", "cpu": "medium", "note": "Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed."},
-  "opencode": {"ram": "340–600 MB", "cpu": "medium", "note": "Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise."},
-  "brightbean": {"ram": "220–450 MB", "cpu": "medium", "note": "PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly."}
+  "ssh": {
+    "ram": "about 10 MB",
+    "cpu": "low",
+    "note": "A little more while copying files over SFTP."
+  },
+  "web": {
+    "ram": "40–60 MB",
+    "cpu": "low",
+    "note": "Grows with traffic to your sites."
+  },
+  "tunnel": {
+    "ram": "30–60 MB",
+    "cpu": "low",
+    "note": "Grows with the traffic it carries."
+  },
+  "tailscale": {
+    "ram": "40–80 MB",
+    "cpu": "medium",
+    "note": "Encrypts traffic in software, so large transfers keep a core busy."
+  },
+  "camera": {
+    "ram": "50–120 MB",
+    "cpu": "medium",
+    "note": "Only while streaming or recording. Uses more battery and warms the phone."
+  },
+  "ai": {
+    "ram": "model size + 0.3–1 GB",
+    "cpu": "high",
+    "note": "Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB."
+  },
+  "wol": {
+    "ram": "under 1 MB",
+    "cpu": "low",
+    "note": "Runs only while sending a wake-up packet."
+  },
+  "ir": {
+    "ram": "under 1 MB",
+    "cpu": "low",
+    "note": "Runs only while sending an infrared signal."
+  },
+  "battery": {
+    "ram": "under 1 MB",
+    "cpu": "low",
+    "note": "Checks the battery once a minute and sends one request when the plug has to switch."
+  },
+  "repeater": {
+    "ram": "10–30 MB",
+    "cpu": "medium",
+    "note": "Grows with the traffic of the devices on its network."
+  },
+  "network": {
+    "ram": "about 5 MB",
+    "cpu": "low",
+    "note": "Scans and speed tests run only when you start them."
+  },
+  "jellyfin": {
+    "ram": "200–450 MB",
+    "cpu": "high",
+    "note": "Light when your devices play files as they are. Converting video decodes it in software and can use every core."
+  },
+  "audiobookshelf": {
+    "ram": "115–125 MB",
+    "cpu": "low",
+    "note": "Direct playback uses little CPU. Scans and audio conversion can use more."
+  },
+  "qbittorrent": {
+    "ram": "40–150 MB",
+    "cpu": "medium",
+    "note": "Grows with the number of active torrents. Checking a finished download is busy for a moment."
+  },
+  "aria2": {
+    "ram": "10–30 MB",
+    "cpu": "low",
+    "note": "Grows with the number of active torrents; no web page of its own to keep in memory."
+  },
+  "prowlarr": {
+    "ram": "150–200 MB",
+    "cpu": "low",
+    "note": "Busy for a few seconds during each search."
+  },
+  "solver": {
+    "ram": "20–40 MB idle, 100–250 MB while checking",
+    "cpu": "medium",
+    "note": "Opens a page in this phone's WebView only while Prowlarr needs a Cloudflare check passed."
+  },
+  "radarr": {
+    "ram": "180–300 MB",
+    "cpu": "low",
+    "note": "Busier while importing downloads or rescanning a large library."
+  },
+  "sonarr": {
+    "ram": "200–300 MB",
+    "cpu": "low",
+    "note": "Busier while importing downloads or rescanning a large library."
+  },
+  "seerr": {
+    "ram": "190–300 MB",
+    "cpu": "low",
+    "note": "Mostly idle; looks up movies and shows when you browse."
+  },
+  "homeassistant": {
+    "ram": "300–500 MB",
+    "cpu": "medium",
+    "note": "Depends on your integrations; low for most homes."
+  },
+  "mosquitto": {
+    "ram": "5–15 MB",
+    "cpu": "low",
+    "note": "Memory use grows with connected devices and queued messages."
+  },
+  "immich": {
+    "ram": "0.8–1.5 GB",
+    "cpu": "high",
+    "note": "Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off."
+  },
+  "adguard": {
+    "ram": "40–100 MB",
+    "cpu": "low",
+    "note": "Bigger blocklists use more memory."
+  },
+  "stalwart": {
+    "ram": "80–200 MB",
+    "cpu": "low",
+    "note": "Spam checks add a little for each message."
+  },
+  "syncthing": {
+    "ram": "40–150 MB",
+    "cpu": "medium",
+    "note": "Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while."
+  },
+  "vaultwarden": {
+    "ram": "30–90 MB",
+    "cpu": "low",
+    "note": "About 32 MB idle; rises briefly during Argon2 logins or vault sync."
+  },
+  "minecraft": {
+    "ram": "up to 1 GB heap + Java overhead",
+    "cpu": "high",
+    "note": "World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings."
+  },
+  "filex": {
+    "ram": "70–200 MB",
+    "cpu": "medium",
+    "note": "About 70 MB idle. After large uploads, indexing for search and making thumbnails keep a core busy for a while."
+  },
+  "n8n": {
+    "ram": "400–650 MB",
+    "cpu": "medium",
+    "note": "About 400 MB idle; rises while running workflows and code nodes."
+  },
+  "node-red": {
+    "ram": "110–150 MB",
+    "cpu": "low",
+    "note": "About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette."
+  },
+  "romm": {
+    "ram": "450–800 MB",
+    "cpu": "medium",
+    "note": "MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while."
+  },
+  "fireshare": {
+    "ram": "200–400 MB",
+    "cpu": "medium",
+    "note": "About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while."
+  },
+  "opentubex-sync": {
+    "ram": "20–40 MB",
+    "cpu": "low",
+    "note": "About 21 MB idle; a sync uses a little CPU for a moment."
+  },
+  "ytptube": {
+    "ram": "135–400 MB",
+    "cpu": "medium",
+    "note": "Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed."
+  },
+  "opencode": {
+    "ram": "340–600 MB",
+    "cpu": "medium",
+    "note": "Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise."
+  },
+  "brightbean": {
+    "ram": "220–450 MB",
+    "cpu": "medium",
+    "note": "PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly."
+  },
+  "adminer": {
+    "ram": "25–50 MB",
+    "cpu": "low",
+    "note": "Estimated for PHP's built-in server; uses a little more memory and CPU while running large queries or imports."
+  },
+  "mariadb": {
+    "ram": "120–250 MB",
+    "cpu": "low",
+    "note": "Estimated with a 64 MB InnoDB buffer pool; memory and CPU rise during large queries, imports or indexing."
+  }
 }

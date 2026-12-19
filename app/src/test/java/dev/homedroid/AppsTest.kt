@@ -1,18 +1,35 @@
 package dev.homedroid
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 class AppsTest {
-    @Test fun parsesRealCatalogWithValidUpdateSpecs() {
-        val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
+    @Test
+    fun parsesRealCatalogWithValidUpdateSpecs() {
+        val file =
+            listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(
+                File::isFile
+            )
         val catalog = Apps.parse(file.readText())
-        assertEquals(25, catalog.size)
+        assertEquals(27, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
-        assertEquals(listOf("jellyfin", "jellyfin-web", "jellyfin-ffmpeg", "fontconfig", "font-dejavu", "harfbuzz"), byId.getValue("jellyfin").update.packages)
+        assertEquals(
+            listOf(
+                "jellyfin",
+                "jellyfin-web",
+                "jellyfin-ffmpeg",
+                "fontconfig",
+                "font-dejavu",
+                "harfbuzz"
+            ), byId.getValue("jellyfin").update.packages
+        )
         assertEquals("apk", byId.getValue("qbittorrent").update.kind)
         assertEquals("apk", byId.getValue("adguard").update.kind)
 
@@ -100,7 +117,10 @@ class AppsTest {
         assertNull(abs.storageShared)
         assertEquals("audiobookshelf", abs.authSetup?.kind)
         assertEquals("config", abs.authSetup?.dataDir)
-        assertEquals("msg", abs.noticePattern!!.find("Homedroid audiobookshelf: msg")!!.groupValues[1])
+        assertEquals(
+            "msg",
+            abs.noticePattern!!.find("Homedroid audiobookshelf: msg")!!.groupValues[1]
+        )
         assertEquals("$1", abs.noticeText)
         val server = abs.services.single()
         assertEquals(abs.port.toString(), server.env["PORT"])
@@ -180,11 +200,16 @@ class AppsTest {
         assertEquals("oci", romm.update.kind)
         assertNull(romm.connection)
         assertEquals(listOf("db", "valkey", "api", "worker", "web"), romm.services.map { it.name })
-        assertEquals(listOf("romm-db", "romm-valkey", "romm-api", "romm-worker", "romm-web"), romm.serviceNames)
+        assertEquals(
+            listOf("romm-db", "romm-valkey", "romm-api", "romm-worker", "romm-web"),
+            romm.serviceNames
+        )
         assertEquals("/romm/library", romm.storagePath)
         val rommDb = romm.services.single { it.name == "db" }
         assertEquals(listOf("@data/romm-db" to "/var/lib/mysql"), rommDb.binds)
-        assertTrue("MariaDB must not use native AIO under proot", rommDb.args.any { "innodb-use-native-aio=0" in it })
+        assertTrue(
+            "MariaDB must not use native AIO under proot",
+            rommDb.args.any { "innodb-use-native-aio=0" in it })
         val rommApi = romm.services.single { it.name == "api" }
         assertEquals("3306", rommApi.env["DB_PORT"])
         assertEquals("6380", rommApi.env["REDIS_PORT"])
@@ -209,31 +234,44 @@ class AppsTest {
         assertEquals("8010", fireshareApi.env["FIRESHARE_PORT"])
         assertEquals("true", fireshareApi.env["FIRESHARE_LITE"])
         assertEquals("false", fireshareApi.env["ENABLE_TRANSCODING"])
-        assertEquals(listOf("@data/fireshare" to "/data", "@storage" to "/videos",
-            "@data/fireshare-images" to "/images", "@data/fireshare-processed" to "/processed"), fireshareApi.binds)
+        assertEquals(
+            listOf(
+                "@data/fireshare" to "/data", "@storage" to "/videos",
+                "@data/fireshare-images" to "/images", "@data/fireshare-processed" to "/processed"
+            ), fireshareApi.binds
+        )
         assertTrue(fireshareApi.run!!.joinToString(" ").contains("flask db upgrade"))
-        assertTrue("gunicorn's heartbeat file cannot live in Android's /dev/shm",
-            fireshareApi.run!!.joinToString(" ").contains("--worker-tmp-dir /tmp"))
+        assertTrue(
+            "gunicorn's heartbeat file cannot live in Android's /dev/shm",
+            fireshareApi.run!!.joinToString(" ").contains("--worker-tmp-dir /tmp")
+        )
         val fireshareWeb = fireshare.services.single { it.name == "web" }
         assertEquals(fireshare.port.toString(), fireshareWeb.env["FIRESHARE_PORT"])
 
         val sync = byId.getValue("opentubex-sync")
         assertFalse(sync.openable)
         assertEquals(listOf("arm64", "amd64"), sync.arches)
-        assertTrue(sync.images.getValue("server").startsWith("ghcr.io/opentubex/sync-server@sha256:"))
+        assertTrue(
+            sync.images.getValue("server").startsWith("ghcr.io/opentubex/sync-server@sha256:")
+        )
         assertEquals("oci", sync.update.kind)
         assertEquals(listOf("opentubex-sync-server"), sync.serviceNames)
         val syncSvc = sync.services.single()
         assertTrue("Caddy always owns 8080, the server's default port", sync.port != 8080)
         assertEquals(sync.port.toString(), syncSvc.env["PORT"])
         assertEquals(listOf("@data/db" to "/app/data"), syncSvc.binds)
-        assertTrue("the database must live in the bound data folder", syncSvc.env.getValue("DATABASE_URL").startsWith("/app/data/"))
+        assertTrue(
+            "the database must live in the bound data folder",
+            syncSvc.env.getValue("DATABASE_URL").startsWith("/app/data/")
+        )
 
         val ytptube = byId.getValue("ytptube")
         assertTrue("YTPTube's own default port 8081 is qBittorrent's", ytptube.port != 8081)
         assertTrue(ytptube.setupNotice)
         assertEquals(listOf("arm64", "amd64"), ytptube.arches)
-        assertTrue(ytptube.images.getValue("server").startsWith("ghcr.io/arabcoders/ytptube@sha256:"))
+        assertTrue(
+            ytptube.images.getValue("server").startsWith("ghcr.io/arabcoders/ytptube@sha256:")
+        )
         assertEquals("oci", ytptube.update.kind)
         assertEquals("/downloads", ytptube.storagePath)
         val ytSvc = ytptube.services.single()
@@ -241,7 +279,10 @@ class AppsTest {
         assertEquals(listOf("@data/config" to "/config", "@storage" to "/downloads"), ytSvc.binds)
 
         val opencode = byId.getValue("opencode")
-        assertFalse("the web interface has no Homedroid proxy, so no Open button to a LAN address", opencode.openable)
+        assertFalse(
+            "the web interface has no Homedroid proxy, so no Open button to a LAN address",
+            opencode.openable
+        )
         assertEquals(listOf("arm64", "amd64"), opencode.arches)
         assertEquals("stamp", opencode.update.kind)
         assertEquals("/usr/local/share/opencode.version", opencode.update.file)
@@ -253,7 +294,9 @@ class AppsTest {
         assertTrue("opencode must listen on loopback only", ocRun.contains("--hostname 127.0.0.1"))
         assertEquals("1", opencode.env["OPENCODE_DISABLE_AUTOUPDATE"])
         assertEquals("1", opencode.env["OPENCODE_DISABLE_FREE_MODELS"])
-        assertTrue("the password stays out of the Spec env", !opencode.env.keys.any { it.contains("PASSWORD") })
+        assertTrue(
+            "the password stays out of the Spec env",
+            !opencode.env.keys.any { it.contains("PASSWORD") })
 
         val brightbean = byId.getValue("brightbean")
         assertEquals(8020, brightbean.port)
@@ -265,39 +308,87 @@ class AppsTest {
         assertEquals("@data/brightbean/.homedroid-password", brightbean.connection?.passwordPath)
         assertEquals("/var/lib/brightbean-studio/media", brightbean.storagePath)
         assertEquals(listOf("db", "server", "worker"), brightbean.services.map { it.name })
-        assertEquals(listOf("brightbean-db", "brightbean-server", "brightbean-worker"), brightbean.serviceNames)
+        assertEquals(
+            listOf("brightbean-db", "brightbean-server", "brightbean-worker"),
+            brightbean.serviceNames
+        )
         val bbDb = brightbean.services.single { it.name == "db" }
         assertTrue(bbDb.sysvipc)
         assertEquals("{{secret}}", bbDb.env["POSTGRES_PASSWORD"])
         assertTrue(bbDb.run!!.joinToString(" ").contains("--auth-host=scram-sha-256"))
         assertTrue(bbDb.run!!.joinToString(" ").contains("port=5433"))
         val bbDbScript = bbDb.run!!.joinToString(" ")
-        assertTrue("local socket connections need the password too", bbDbScript.contains("--auth-local=scram-sha-256"))
+        assertTrue(
+            "local socket connections need the password too",
+            bbDbScript.contains("--auth-local=scram-sha-256")
+        )
         assertTrue("no trust auth anywhere", !bbDbScript.contains("trust"))
-        assertTrue("the socket lives in a private directory", bbDbScript.contains("SOCK=/run/brightbean-postgres"))
+        assertTrue(
+            "the socket lives in a private directory",
+            bbDbScript.contains("SOCK=/run/brightbean-postgres")
+        )
         assertTrue(bbDbScript.contains("chmod 700 \"\$PGDATA\" \"\$SOCK\""))
-        assertTrue("the shared /tmp and /run/postgresql are not used for the socket",
-            !bbDbScript.contains("unix_socket_directories=/tmp") && !bbDbScript.contains("/run/postgresql"))
+        assertTrue(
+            "the shared /tmp and /run/postgresql are not used for the socket",
+            !bbDbScript.contains("unix_socket_directories=/tmp") && !bbDbScript.contains("/run/postgresql")
+        )
         assertTrue(bbDbScript.contains("PGPASSWORD=\"\$POSTGRES_PASSWORD\" su-exec postgres createdb -h \"\$SOCK\""))
         assertTrue(brightbean.description.contains("first install takes a while"))
-        assertTrue("the venv is built at a .new path, so only venv/bin/python is invoked",
-            brightbean.install.contains("Only ever invoke it as venv/bin/python"))
-        assertTrue(!Regex("""venv/bin/(?!python)\w""").containsMatchIn(
-            brightbean.services.joinToString(" ") { it.run!!.joinToString(" ") }))
+        assertTrue(
+            "the venv is built at a .new path, so only venv/bin/python is invoked",
+            brightbean.install.contains("Only ever invoke it as venv/bin/python")
+        )
+        assertTrue(
+            !Regex("""venv/bin/(?!python)\w""").containsMatchIn(
+                brightbean.services.joinToString(" ") { it.run!!.joinToString(" ") })
+        )
         val bbServer = brightbean.services.single { it.name == "server" }
         assertEquals("8020", bbServer.env["PORT"])
         assertEquals("{{secret}}", bbServer.env["POSTGRES_PASSWORD"])
         assertTrue(bbServer.binds.contains("@storage" to "/var/lib/brightbean-studio/media"))
         assertTrue(bbServer.run!!.joinToString(" ").contains("SIGNUP_MODE=invite"))
         assertTrue(bbServer.run!!.joinToString(" ").contains("manage.py migrate --noinput"))
-        assertTrue("gunicorn's heartbeat file cannot live in Android's /dev/shm",
-            bbServer.run!!.joinToString(" ").contains("--worker-tmp-dir /tmp"))
+        assertTrue(
+            "gunicorn's heartbeat file cannot live in Android's /dev/shm",
+            bbServer.run!!.joinToString(" ").contains("--worker-tmp-dir /tmp")
+        )
         val bbWorker = brightbean.services.single { it.name == "worker" }
         assertEquals("{{secret}}", bbWorker.env["POSTGRES_PASSWORD"])
         assertTrue(bbWorker.run!!.joinToString(" ").contains("run_studio_worker"))
+
+        val adminer = byId.getValue("adminer")
+        assertEquals(8085, adminer.port)
+        assertTrue(adminer.openable)
+        assertEquals("oci", adminer.update.kind)
+        assertEquals("adminer:6.3.2-standalone", adminer.images["server"])
+        assertFalse(adminer.setupNotice)
+        assertEquals(listOf("adminer-server"), adminer.serviceNames)
+        val adminerSrv = adminer.services.single { it.name == "server" }
+        assertEquals(
+            listOf("/usr/local/bin/entrypoint.sh", "/usr/local/bin/docker-php-entrypoint", "php", "-S", "0.0.0.0:8085", "-t", "/var/www/html"),
+            adminerSrv.run
+        )
+        assertTrue(adminerSrv.binds.contains("@data/sqlite" to "/data"))
+
+        val mariadb = byId.getValue("mariadb")
+        assertEquals(3307, mariadb.port)
+        assertFalse(mariadb.openable)
+        assertEquals("oci", mariadb.update.kind)
+        assertEquals(listOf("arm64", "amd64"), mariadb.arches)
+        assertEquals("mariadb:11.4.8", mariadb.images["db"])
+        assertEquals("root", mariadb.connection?.username)
+        assertEquals("@data/config/.homedroid-password", mariadb.connection?.passwordPath)
+        val dbSvc = mariadb.services.single { it.name == "db" }
+        assertEquals("{{secret}}", dbSvc.env["MARIADB_ROOT_PASSWORD"])
+        assertTrue(dbSvc.args.contains("--bind-address=127.0.0.1"))
+        assertTrue(dbSvc.args.contains("--port=3307"))
+        assertTrue(dbSvc.args.contains("--innodb-use-native-aio=0"))
+        assertTrue(dbSvc.binds.contains("@data/mysql" to "/var/lib/mysql"))
+        assertTrue(dbSvc.binds.contains("@data/config" to "/etc/homedroid-mariadb"))
     }
 
-    @Test fun omitsUpdateFallsBackToOciOrManual() {
+    @Test
+    fun omitsUpdateFallsBackToOciOrManual() {
         val json = """
             [
               {

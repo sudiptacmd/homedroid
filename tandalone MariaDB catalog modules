@@ -1,0 +1,39 @@
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'THIRD_PARTY.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/assets/apps.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/assets/dashboard.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/assets/module-icons/LICENSES.txt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/assets/resources.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/java/dev/homedroid/AppsActivity.kt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/res/values-ar/strings.xml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/res/values-es/strings.xml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/res/values-pt-rBR/strings.xml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/res/values-ru/strings.xml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/res/values-zh-rTW/strings.xml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/main/res/values/strings.xml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/src/test/java/dev/homedroid/AppsTest.kt', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'site/faq/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'site/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'site/pt-br/faq/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'site/ru/faq/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/module-hardening.test.cjs', LF will be replaced by CRLF the next time Git touches it
+ README.md                                       |    4 [32m+[m
+ THIRD_PARTY.md                                  |   11 [32m+[m[31m-[m
+ app/src/main/assets/apps.json                   |  151 [32m+[m[31m-[m
+ app/src/main/assets/dashboard.html              | 4953 [32m++++++++++++++[m[31m---------[m
+ app/src/main/assets/module-icons/LICENSES.txt   |    5 [32m+[m[31m-[m
+ app/src/main/assets/resources.json              |  232 [32m+[m[31m-[m
+ app/src/main/java/dev/homedroid/AppsActivity.kt |    4 [32m+[m
+ app/src/main/res/values-ar/strings.xml          |    4 [32m+[m
+ app/src/main/res/values-es/strings.xml          |    4 [32m+[m
+ app/src/main/res/values-pt-rBR/strings.xml      |    4 [32m+[m
+ app/src/main/res/values-ru/strings.xml          |    4 [32m+[m
+ app/src/main/res/values-zh-rTW/strings.xml      |    4 [32m+[m
+ app/src/main/res/values/strings.xml             |    4 [32m+[m
+ app/src/test/java/dev/homedroid/AppsTest.kt     |  149 [32m+[m[31m-[m
+ site/faq/index.html                             |    8 [32m+[m
+ site/index.html                                 |   12 [32m+[m
+ site/pt-br/faq/index.html                       |    2 [32m+[m
+ site/ru/faq/index.html                          |    2 [32m+[m
+ tests/module-hardening.test.cjs                 |   48 [32m+[m
+ 19 files changed, 3689 insertions(+), 1916 deletions(-)
