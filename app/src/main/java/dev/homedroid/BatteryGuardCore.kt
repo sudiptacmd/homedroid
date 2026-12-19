@@ -124,9 +124,9 @@ object BatteryGuardCore {
         else -> if (allowed == null) Action.ON else null
     }
 
-    /** The script that writes [action]'s value to [control]. Quoted for the root shell. */
+    /** The script that writes [action]'s value to [control]. No trailing newline: Android's printf splits it into a second write() that some sysfs drivers reject with EINVAL. */
     fun writeScript(control: ChargeControl, action: Action): String =
-        "printf '%s\\n' ${RootCore.quote(control.value(action))} > ${RootCore.quote(control.path)}"
+        "printf '%s' ${RootCore.quote(control.value(action))} > ${RootCore.quote(control.path)}"
 
     /** The script that prints which of the known control files exist on this phone, one per line. */
     fun detectScript(): String = CHARGE_CONTROLS.joinToString("\n") { "if [ -e ${RootCore.quote(it.path)} ]; then echo ${RootCore.quote(it.path)}; fi" }
