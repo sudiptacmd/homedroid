@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homedroid 常见问题 | Android 家庭服务器</title>
+<meta name="description" content="Homedroid 的系统要求、免 Root 安装、控制面板、远程访问、隐私与服务说明。">
+<link rel="canonical" href="https://homedroid.seltiv.com/zh-cn/faq/">
+<link rel="alternate" hreflang="en" href="https://homedroid.seltiv.com/faq/">
+<link rel="alternate" hreflang="pt-BR" href="https://homedroid.seltiv.com/pt-br/faq/">
+<link rel="alternate" hreflang="ru" href="https://homedroid.seltiv.com/ru/faq/">
+<link rel="alternate" hreflang="zh-CN" href="https://homedroid.seltiv.com/zh-cn/faq/">
+<link rel="alternate" hreflang="x-default" href="https://homedroid.seltiv.com/faq/">
+<meta name="theme-color" content="#0a100f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Homedroid">
+<meta property="og:title" content="Homedroid 常见问题">
+<meta property="og:description" content="Homedroid 的系统要求、安装、控制面板与隐私说明。">
+<meta property="og:url" content="https://homedroid.seltiv.com/zh-cn/faq/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" type="image/svg+xml" href="/img/homedroid-mark.svg">
+<link rel="stylesheet" href="/styles.css">
+<script src="/main.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "zh-CN",
+  "mainEntity": [
+    {"@type":"Question","name":"支持哪些 Android 版本？","acceptedAnswer":{"@type":"Answer","text":"Homedroid 需要 Android 8.0 或更高版本。在 Android 7 及更早版本上安装 APK 会失败并提示“There was a problem parsing the package”；这是因为手机太旧，而不是下载文件损坏。建议使用 64 位手机；Immich、Home Assistant 和本地 AI 模型都需要 64 位，本地模型还需要 Android 10 及以上。"}},
+    {"@type":"Question","name":"需要 Root 或 Termux 吗？","acceptedAnswer":{"@type":"Answer","text":"不需要。Homedroid 是一个普通的 Android 应用，内置所需工具，并用 proot 运行 Linux 服务。你不需要 Root，也不需要 Termux。Root 只是可选附加功能：Homedroid 绝不会为手机获取 Root，也不附带 su；只有你在自己已经 Root 过的手机上打开“设置 → Root”后，它才会使用 Root。"}},
+    {"@type":"Question","name":"可以运行哪些服务？","acceptedAnswer":{"@type":"Answer","text":"目录包含 Jellyfin、filex（WebDAV，5212 端口）、n8n（5678 端口）、Node-RED（1880 端口）、Romm（8095 端口）、Fireshare（8010 端口）、OpenTubeX Sync 同步服务器（8180 端口）、YTPTube（yt-dlp 的 Web 界面，8480 端口）、opencode 编程智能体、BrightBean Studio（8020 端口），以及网站托管、网络工具和媒体自动化。你只需安装自己打算使用的服务。"}},
+    {"@type":"Question","name":"如何打开 Web 控制面板？","acceptedAnswer":{"@type":"Answer","text":"在应用里启动服务器，然后在与手机连接同一网络的浏览器中打开屏幕上显示的本地地址，端口为 8800。"}},
+    {"@type":"Question","name":"Homedroid 会上传我的数据吗？","acceptedAnswer":{"@type":"Answer","text":"Homedroid 没有账户、统计分析或遥测。只有你配置并使用某项功能时，它才会访问相应的外部服务。"}},
+    {"@type":"Question","name":"可以在家以外访问服务器吗？","acceptedAnswer":{"@type":"Answer","text":"可以。你可以用 Tailscale 配置私有访问，或用 Cloudflare Tunnel 发布服务。这些连接都是可选的。通过局域网直接访问控制面板使用未加密的 HTTP，请仅在可信网络中使用。"}},
+    {"@type":"Question","name":"可选的 Root 功能能做什么？","acceptedAnswer":{"@type":"Answer","text":"如果你已经用 Magisk、KernelSU 或 APatch 为手机获取 Root，那么“设置 → Root”（或控制面板中的“系统 → Root”）会提供若干开关，均默认关闭：阻止 Android 结束模块进程、在 80 和 53 端口响应、让 Wi-Fi 中继客户端无需代理即可路由、挂载 ext4/f2fs/exFAT/NTFS 格式的 USB 磁盘、设置 CPU 调速器、定时重启，以及 Battery guard 的 Root 充电控制。实验性 chroot 模式会以真正的 root 身份运行模块，速度更快，但模块一旦被攻破就意味着手机被攻破。关闭功能会撤销它的更改。实际效果取决于你的内核和 Root 管理器。"}},
+    {"@type":"Question","name":"为什么 Google Play Protect 会警告 Homedroid？该怎么办？","acceptedAnswer":{"@type":"Answer","text":"Play Protect 会根据多种信号评估应用，而 Homedroid 命中了不少：相机、麦克风、开机启动、全屏显示和同应用内安装权限，下载的 Linux 工具，从 Google Play 之外安装应用，以及用户数量较少。每项权限都有明确用途，Homedroid 会在 Android 询问前先作解释。首先请校验 APK：把它的 sha256sum 与该版本 SHA256SUMS 文件中对应的一行进行比对。然后点“更多详情”→“仍要安装”，或在安装期间暂时关闭 Play Protect 扫描。完整列表见 GitHub 上的权限说明文档。"}},
+    {"@type":"Question","name":"Homedroid 会备份模块并支持恢复吗？","acceptedAnswer":{"@type":"Answer","text":"会。控制面板里的备份（或“设置 → 模块备份”）可以按天或按周把所选模块的设置和数据复制到文件夹或 USB 磁盘，每个模块保留最新的 1 到 50 份。每个模块只会在写入自身备份文件时暂停。要恢复时，打开该模块的备份，点击“恢复”并输入模块名称；当前状态会先保存为一份恢复前文件。备份是磁盘上的普通文件，不加密；同在一台手机上的磁盘不能算作异地副本。"}},
+    {"@type":"Question","name":"手机可以把端口转发给网络里的另一台设备吗？","acceptedAnswer":{"@type":"Answer","text":"可以，而且无需 Root。控制面板中的“端口转发”把手机上的 TCP 或 UDP 端口转发到私有地址（例如 192.168.2.2），外部可以通过 Tailscale 或 Cloudflare Tunnel 访问。最多 32 条规则；目标必须是私有地址或 Tailscale 地址，手机自身的地址会被拒绝。规则可以监听所有网络、仅此手机或 Tailscale 地址。"}},
+    {"@type":"Question","name":"可以用 ZeroTier 代替 Tailscale 吗？","acceptedAnswer":{"@type":"Answer","text":"在未 Root 的 Android 手机上不行。Tailscale 之所以可用，是因为它的守护进程运行在用户态（<code>--tun=userspace-networking</code>）：无需 Root、不占用手机的 VPN，也不需要 TUN 设备。ZeroTier 的服务会把网络以 TUN/TAP 接口的形式交给系统，其手册也说明除非不加入任何网络，否则需要 Root。Android 只会通过 <code>VpnService</code> 把 TUN 设备交给占用手机 VPN 的应用，而 Homedroid 不这样做。另外 Alpine 在 3.17 之后也不再打包 <code>zerotier-one</code>，而 Homedroid 使用的是 Alpine 3.25。私有访问请使用 Tailscale，对外发布服务请使用 Cloudflare Tunnel。"}},
+    {"@type":"Question","name":"这些服务占用多少内存？","acceptedAnswer":{"@type":"Answer","text":"占用因服务和用法而异。Jellyfin 约 200–450 MB；Immich 可能占用 0.8–1.5 GB。3 GB 内存的手机足以运行轻量服务；如果要跑 Immich 或本地 AI，建议 6 GB 或更多。"}},
+    {"@type":"Question","name":"Homedroid 免费吗？","acceptedAnswer":{"@type":"Answer","text":"免费。Homedroid 是基于 GPL-3.0 许可证的自由软件。第三方服务、域名和硬件可能产生各自的费用。"}}
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="header">
+<div class="nav wrap">
+<a class="brand" href="/zh-cn/" aria-label="Homedroid 首页"><img src="/img/homedroid-mark.svg" width="32" height="32" alt="">Homedroid</a>
+<nav aria-label="主导航">
+<a href="/zh-cn/">首页</a>
+<a href="/zh-cn/#features">功能</a>
+<details class="nav-language">
+<summary aria-label="语言：简体中文">ZH-CN</summary>
+<div class="nav-language-options"><a href="/faq/" lang="en">English</a><a href="/pt-br/faq/" lang="pt-BR">Português (Brasil)</a><a href="/ru/faq/" lang="ru">Русский</a><a href="/zh-cn/faq/" lang="zh-CN" aria-current="page">简体中文</a></div>
+</details>
+<a class="nav-download" href="/zh-cn/#download">下载 APK <span aria-hidden="true">↗</span></a>
+</nav>
+</div>
+</header>
+<main id="main">
+<article class="wrap article">
+<nav class="breadcrumb" aria-label="面包屑导航"><a href="/zh-cn/">Homedroid</a><span>/</span>常见问题</nav>
+<span class="eyebrow">HOMEDROID / 1.3.0</span>
+<h1>Homedroid 常见问题。</h1>
+<p class="lead">Android 家庭服务器的系统要求、安装、本地控制面板、远程访问与隐私说明。</p>
+<h2>从你手边的手机开始。</h2>
+<details><summary>支持哪些 Android 版本？</summary><p>需要 Android 8.0 或更高版本。在 Android 7 及更早版本上安装 APK 会失败并提示“There was a problem parsing the package”；这是手机太旧，下载文件并没有损坏。建议使用 64 位手机；Immich、Home Assistant 和 llama.cpp 本地模型都需要 64 位，本地模型还需要 Android 10 及以上。请为要安装的应用和文件预留足够空间。</p></details>
+<details><summary>需要 Root 或 Termux 吗？</summary><p>不需要。Homedroid 是一个普通的 Android 应用，内置必要工具，并使用 proot 运行需要 Alpine Linux 的服务。不需要 Root、Termux，也不用更换手机 ROM。Root 只是可选的附加功能：Homedroid 绝不会为手机获取 Root，也不内置 su；只有你在自己已经 Root 过的手机上启用“设置 → Root”后，它才会使用 Root。</p></details>
+<details><summary>可以运行哪些服务？</summary><p>目录包含 Jellyfin、filex（WebDAV，5212 端口）、n8n（5678 端口）、Node-RED（1880 端口）、Romm（8095 端口）、Fireshare（8010 端口）、OpenTubeX Sync 同步服务器（8180 端口）、YTPTube（yt-dlp 的 Web 界面，8480 端口）、opencode 编程智能体、BrightBean Studio（8020 端口），以及网站托管、网络工具和媒体自动化。你只需安装自己打算使用的服务。</p></details>
+<details><summary>如何打开 Web 控制面板？</summary><p>在应用里启动服务器，然后在浏览器中打开屏幕上显示的本地地址。控制面板使用 8800 端口，浏览器需要与手机处于同一网络。</p></details>
+<details><summary>Homedroid 会上传我的数据吗？</summary><p>Homedroid 没有账户、统计分析、追踪或遥测。只有你配置了相应功能（例如下载应用或模型、Tailscale 或动态 DNS）时，才会使用外部服务。</p></details>
+<details><summary>可以在家以外访问服务器吗？</summary><p>可以。使用 Tailscale 配置私有访问，或用 Cloudflare Tunnel 发布服务。启用哪些选项由你决定；使用 Tailscale 无需在路由器上开放端口。通过局域网直接访问控制面板使用未加密的 HTTP，请仅在可信网络中使用。</p></details>
+<details><summary>可选的 Root 功能能做什么？</summary><p>如果你已经用 Magisk、KernelSU 或 APatch 为手机获取 Root，那么“设置 → Root”（或控制面板中的“系统 → Root”）会提供若干开关，均默认关闭：阻止 Android 结束模块进程、在 80 和 53 端口响应、让 Wi-Fi 中继客户端无需代理即可路由、挂载 ext4/f2fs/exFAT/NTFS 格式的 USB 磁盘、设置 CPU 调速器、定时重启，以及 Battery guard 的 Root 充电控制。实验性 chroot 模式会以真正的 root 身份运行模块，速度更快，但模块一旦被攻破就意味着手机被攻破。关闭功能会撤销它的更改。实际效果取决于你的内核和 Root 管理器。</p></details>
+<details><summary>为什么 Google Play Protect 会警告 Homedroid？该怎么办？</summary><p>Play Protect 会根据多种信号评估应用，而 Homedroid 命中了不少：相机、麦克风、开机启动、全屏显示和同应用内安装权限，下载的 Linux 工具，从 Google Play 之外安装应用，以及用户数量较少。每项权限都有明确用途，Homedroid 会在 Android 询问前先作解释。首先请校验 APK：把它的 sha256sum 与该版本 SHA256SUMS 文件中对应的一行进行比对。然后点“更多详情”→“仍要安装”，或在安装期间暂时关闭 Play Protect 扫描。完整列表见 GitHub 上的权限说明文档。</p></details>
+<details><summary>Homedroid 会备份模块并支持恢复吗？</summary><p>会。控制面板里的备份（或“设置 → 模块备份”）可以按天或按周把所选模块的设置和数据复制到文件夹或 USB 磁盘，每个模块保留最新的 1 到 50 份。每个模块只会在写入自身备份文件时暂停。要恢复时，打开该模块的备份，点击“恢复”并输入模块名称；当前状态会先保存为一份恢复前文件。备份是磁盘上的普通文件，不加密；同在一台手机上的磁盘不能算作异地副本。</p></details>
+<details><summary>手机可以把端口转发给网络里的另一台设备吗？</summary><p>可以，而且无需 Root。控制面板中的“端口转发”把手机上的 TCP 或 UDP 端口转发到私有地址，例如 192.168.2.2，外部可以通过 Tailscale 或 Cloudflare Tunnel 访问。最多 32 条规则；目标必须是私有地址或 Tailscale 地址，手机自身的地址会被拒绝。规则可以监听所有网络、仅此手机或 Tailscale 地址。</p></details>
+<details><summary>可以用 ZeroTier 代替 Tailscale 吗？</summary><p>在未 Root 的 Android 手机上不行。Tailscale 之所以可用，是因为它的守护进程运行在用户态（<code>--tun=userspace-networking</code>）：无需 Root、不占用手机的 VPN，也不需要 TUN 设备。ZeroTier 的服务会把网络以 TUN/TAP 接口的形式交给系统，其手册也说明除非不加入任何网络，否则需要 Root。Android 只会通过 <code>VpnService</code> 把 TUN 设备交给占用手机 VPN 的应用，而 Homedroid 不这样做。另外 Alpine 在 3.17 之后也不再打包 <code>zerotier-one</code>，而 Homedroid 使用的是 Alpine 3.25。私有访问请使用 Tailscale，对外发布服务请使用 Cloudflare Tunnel。</p></details>
+<details><summary>这些服务占用多少内存？</summary><p>占用因服务和用法而异。Jellyfin 约 200–450 MB；Immich 可能占用 0.8–1.5 GB。3 GB 内存的手机足以运行轻量服务；如果要跑 Immich 或本地 AI，建议 6 GB 或更多。</p></details>
+<details><summary>Homedroid 免费吗？</summary><p>免费。Homedroid 和 Homedroid Desktop 都是基于 GPL-3.0 许可证的自由软件。第三方服务、域名和硬件可能产生各自的费用。</p></details>
+<h2>默认端口</h2>
+<div class="table-scroll">
+<table>
+<thead>
+<tr><th scope="col">服务</th><th scope="col">端口</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Web 控制面板 / MCP / IPCam</th><td>8800</td></tr>
+<tr><th scope="row">SSH / SFTP（可配置）</th><td>8022</td></tr>
+<tr><th scope="row">Caddy 网站托管</th><td>8080</td></tr>
+<tr><th scope="row">Jellyfin</th><td>8096</td></tr>
+<tr><th scope="row">Audiobookshelf</th><td>13378</td></tr>
+<tr><th scope="row">Immich</th><td>2283</td></tr>
+<tr><th scope="row">qBittorrent</th><td>8081</td></tr>
+<tr><th scope="row">Prowlarr</th><td>9696</td></tr>
+<tr><th scope="row">Radarr / Sonarr</th><td>7878 / 8989</td></tr>
+<tr><th scope="row">Jellyseerr (Seerr)</th><td>5055</td></tr>
+<tr><th scope="row">Home Assistant</th><td>8123</td></tr>
+<tr><th scope="row">Eclipse Mosquitto (MQTT)</th><td>18830</td></tr>
+<tr><th scope="row">AI API</th><td>8090</td></tr>
+<tr><th scope="row">AdGuard UI / DNS</th><td>3000 / 1053</td></tr>
+<tr><th scope="row">Syncthing UI / 同步</th><td>8384 / 22000</td></tr>
+<tr><th scope="row">Vaultwarden</th><td>8000</td></tr>
+<tr><th scope="row">集群双向 TLS</th><td>8801</td></tr>
+<tr><th scope="row">Homedroid Desktop 本地控制 / MJPEG</th><td>127.0.0.1:8891</td></tr>
+</tbody>
+</table>
+</div>
+<aside class="article-cta"><h2>想马上开始？</h2><a class="button primary" href="/zh-cn/#download">下载 Homedroid</a><a href="/zh-cn/">返回首页</a><p class="fine">其他语言和本地化页面可以按目录方式继续添加；英文始终可在上方语言选择器中切换。</p></aside>
+</article>
+</main>
+<footer class="wrap"><div class="footer-top"><a class="brand" href="/zh-cn/"><img src="/img/homedroid-mark.svg" width="28" height="28" alt="">Homedroid</a><p>作者 <a href="https://github.com/sudiptacmd">Sudipta Goswami</a>。</p></div><nav aria-label="页脚"><a href="/zh-cn/">首页</a><a href="/faq/" lang="en">English FAQ</a><a href="https://github.com/sudiptacmd/homedroid">源代码</a></nav><p class="fine">简体中文 · 1.3.0</p></footer>
+</body>
+</html>

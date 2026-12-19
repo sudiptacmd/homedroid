@@ -14,7 +14,7 @@ const names = src => [...src.matchAll(/^(?:async )?(?:function|const) (\w+)/gm)]
 const ctx = vm.createContext({});
 vm.runInContext(html.slice(a, b) + `\nthis.api = {${names(html.slice(a, b))}};`, ctx);
 const H = ctx.api, plain = x => JSON.parse(JSON.stringify(x));
-const COPY = H.rootCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru'];
+const COPY = H.rootCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'zh-CN'];
 const FEATURES = ['keep-alive', 'ports', 'repeater-routing', 'disks', 'cpu', 'reboot', 'chroot'];
 const placeholders = text => [...String(text).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
 
@@ -40,7 +40,7 @@ test('markers are present and the page is wired into the dashboard', () => {
   }
 });
 
-test('the four catalogues have the same keys and placeholders, and name every feature', () => {
+test('all catalogs have the same keys and placeholders, and name every feature', () => {
   assert.deepEqual(Object.keys(COPY), LOCALES);
   for (const locale of LOCALES.slice(1)) sameShape(EN, COPY[locale], locale);
   assert.deepEqual(Object.keys(EN.f), FEATURES);

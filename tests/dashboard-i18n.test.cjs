@@ -25,7 +25,7 @@ const tags = s => (String(s).match(/<\/?[a-z0-9]+>/g) || []).sort().join(',');
 const cells = cell => typeof cell === 'string' ? [cell] : Object.values(cell);
 
 test('every catalogue row has one cell per locale, with the same placeholders and markup', () => {
-  assert.deepEqual([...base.DASH_LOCALES], ['pt-BR', 'ar', 'ru']);
+  assert.deepEqual([...base.DASH_LOCALES], ['pt-BR', 'ar', 'ru', 'zh-CN']);
   assert.ok(base.DASH_ROWS.length > 800, 'the catalogue is populated');
   const seen = new Set();
   for (const row of base.DASH_ROWS) {
@@ -49,7 +49,8 @@ test('the dashboard language follows the saved choice or the browser, and unknow
   assert.equal(pick('ar-EG'), 'ar'); assert.equal(pick('ru-RU'), 'ru');
   assert.equal(pick('en-US'), 'en'); assert.equal(pick('fr'), 'en');
   // No Spanish or Traditional Chinese catalogue yet: they fall back to English instead of a partial page.
-  assert.equal(pick('es-MX'), 'en'); assert.equal(pick('zh-TW'), 'en'); assert.equal(pick('zh-CN'), 'en');
+  assert.equal(pick('es-MX'), 'en'); assert.equal(pick('zh-TW'), 'en'); assert.equal(pick('zh-CN'), 'zh-CN');
+  assert.equal(pick('zh-Hans'), 'zh-CN'); assert.equal(pick('zh-SG'), 'zh-CN'); assert.equal(pick('zh-CN', 'en'), 'en');
   assert.equal(pick('en-US', 'ru'), 'ru');
 });
 
@@ -60,6 +61,8 @@ test('t() translates, fills placeholders, falls back to English and picks plural
   assert.equal(load('pt-BR').t('Delete %1?', 'a.txt'), 'Excluir a.txt?');
   assert.equal(load('ru').t('Delete %1?', 'a.txt'), 'Удалить a.txt?');
   assert.equal(load('ar').t('Settings'), 'الإعدادات');
+  assert.equal(load('zh-CN').t('Save'), '保存');
+  assert.equal(load('zh-CN').t('Delete %1?', 'a.txt'), '删除 a.txt？');
   assert.equal(load('ru').t('A phrase nobody translated %1', 3), 'A phrase nobody translated 3');
   const ru = load('ru');
   // Arguments that are themselves phrases (units, states) are translated too.

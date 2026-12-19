@@ -13,7 +13,7 @@ const names = src => [...src.matchAll(/^(?:async )?(?:function|const) (\w+)/gm)]
 const ctx = vm.createContext({});
 vm.runInContext(html.slice(a, b) + `\nthis.api = {${names(html.slice(a, b))}};`, ctx);
 const H = ctx.api, plain = x => JSON.parse(JSON.stringify(x));
-const COPY = H.irCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru'];
+const COPY = H.irCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'zh-CN'];
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
 const PRONTO = '0000 006D 0002 0000 0010 0008 0010 0020';
 
@@ -39,8 +39,8 @@ test('every locale has the same keys and placeholders, and the module card copy 
     }
   }
   const m = html.slice(html.indexOf('  ir: {\n    en:'), html.indexOf('  battery: {\n    en:'));
-  for (const locale of ['en', 'pt-BR', 'ar', 'ru']) assert.ok(m.includes(locale === 'en' ? '    en: {name: ' : `    ${/-/.test(locale) ? `'${locale}'` : locale}: {name: `), locale);
-  for (const key of ['name', 'description', 'note', 'open', 'noEmitter']) assert.equal((m.match(new RegExp(`${key}: `, 'g')) || []).length, 4, key);
+  for (const locale of ['en', 'pt-BR', 'ar', 'ru', 'zh-CN']) assert.ok(m.includes(locale === 'en' ? '    en: {name: ' : `    ${/-/.test(locale) ? `'${locale}'` : locale}: {name: `), locale);
+  for (const key of ['name', 'description', 'note', 'open', 'noEmitter']) assert.equal((m.match(new RegExp(`${key}: `, 'g')) || []).length, 5, key);
 });
 
 test('the pattern and the request body are parsed strictly', () => {
