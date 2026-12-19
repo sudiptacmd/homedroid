@@ -254,6 +254,8 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| Adminer | Lightweight web database manager for MySQL, MariaDB, PostgreSQL and SQLite | 8085 |
+| MariaDB | Standalone MySQL-compatible database server (this phone only) | 127.0.0.1:3307 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -317,6 +319,8 @@ each module card, and the phone app on each app.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| Adminer | 25–50 MB (estimate) | low | Estimated for PHP's built-in server; uses a little more memory and CPU while running large queries or imports. |
+| MariaDB | 120–250 MB (estimate) | low | Estimated with a 64 MB InnoDB buffer pool; memory and CPU rise during large queries, imports or indexing. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media

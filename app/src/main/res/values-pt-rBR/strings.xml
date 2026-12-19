@@ -579,6 +579,10 @@
     <string name="apps_opencode_resource_note">Quase ocioso entre solicitações; enquanto o agente compila ou indexa um projeto ou executa comandos, o uso de CPU e de memória aumenta.</string>
     <string name="apps_brightbean_description">Agendamento de redes sociais, aprovações, caixa de entrada e biblioteca de mídia em mais de 10 plataformas no seu celular. Entre com a conta de administrador em Dados de conexão e troque a senha após o primeiro acesso. A primeira instalação demora (cerca de 450 MB, incluindo a compilação dos recursos web).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn e o worker em segundo plano ficam residentes; processar mídias enviadas e publicações agendadas usa mais CPU brevemente.</string>
+    <string name="apps_adminer_description">Gerenciador web leve de bancos de dados para MySQL, MariaDB, PostgreSQL e SQLite. Entre com o endereço, usuário e senha do servidor de banco de dados (para bancos locais neste celular, use 127.0.0.1). Mantenha-o em uma rede confiável ou túnel privado.</string>
+    <string name="apps_adminer_resource_note">Estimativa para o servidor embutido do PHP; usa um pouco mais de memória e CPU ao executar consultas ou importações grandes.</string>
+    <string name="apps_mariadb_description">Servidor de banco de dados MariaDB (compatível com MySQL) independente em 127.0.0.1:3307, privado neste celular e sem conflito com o Romm. Conecte pelo Adminer usando Sistema MySQL, Servidor 127.0.0.1:3307, usuário root e a senha em Dados de conexão.</string>
+    <string name="apps_mariadb_resource_note">Estimativa com pool InnoDB de 64 MB; memória e CPU sobem em consultas grandes, importações ou indexação.</string>
     <string name="settings_repeater_unsupported">Este celular não oferece o Wi-Fi Direct necessário para o repetidor</string>
     <string name="settings_repeater_error">Não foi possível criar a rede Wi-Fi. Consulte o log do serviço para ver os detalhes.</string>
     <string name="module_audiobookshelf_description">Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.</string>
