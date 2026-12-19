@@ -72,3 +72,9 @@ test('each page has one navigation entry, including optional cameras, and no bot
     assert.equal((nav.match(new RegExp(`data-tab="${page}"`, 'g')) || []).length, 1);
   }
 });
+test('mobile drawer avoids body scroll-container overflow and reveals visibility immediately on open', () => {
+  assert.match(html, /body\s*\{[^}]*overflow-x:\s*clip;/);
+  assert.doesNotMatch(html, /body\s*\{[^}]*overflow-x:\s*hidden;/);
+  assert.match(html, /\.side\s*\{[^}]*visibility\s+0s\s+linear\s+\.2s/);
+  assert.match(html, /\.nav-open\s+\.side\s*\{[^}]*visibility\s+0s/);
+});
