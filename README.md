@@ -38,6 +38,9 @@ mock API data, not hardware benchmarks. Last updated: 14 December 2026.*
 
 ## What’s new
 
+**2.0.1** fixes the web dashboard opening to a blank page in 2.0.0, the app closing when a helper process timed out, and
+Immich and Romm job queues failing without Valkey's Lua module. See the [2.0.1 release notes](docs/releases/v2.0.1.md).
+
 **2.0.0** adds optional features for rooted phones, scheduled backups, safer updates and a lot of smaller controls. Homedroid
 still needs no root and never roots a phone.
 
@@ -845,7 +848,11 @@ webhook). While the server runs, the phone asks the plug to switch off at the up
 and redirects are not followed. The addresses can hold a token, so they stay on the phone: the
 dashboard shows only the host, and to change one you type it again. A request the plug doesn't
 answer is repeated every two minutes for as long as it takes. A plug that can't be reached
-while it is off still lets the battery run down, so prefer one on your own network. The page
+while it is off still lets the battery run down, so prefer one on your own network. No smart plug?
+On a rooted phone, Battery guard's **Root** control stops and resumes charging directly (see the
+[root guide](docs/guides/root.md)). Without root, the community app
+[SmartPlug](https://github.com/fattymango/smartplug) (MIT, not part of Homedroid) keeps the battery between two
+levels by switching the USB-C port's power role, and it can act as Battery guard's plug. The page
 follows the browser language (English, Brazilian Portuguese, Arabic, Russian).
 
 **Wake on LAN** sends magic packets to saved computers from wherever you can reach the

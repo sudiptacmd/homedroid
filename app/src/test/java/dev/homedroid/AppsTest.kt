@@ -87,6 +87,8 @@ class AppsTest {
         assertTrue(valkeyScript.contains("grep -Eq '^\\[madvise-free-fork-bug\\]\\.\\.\\.(WARNING:|skipped)$'"))
         assertTrue(valkeyScript.contains("requirepass %s"))
         assertEquals("{{secret}}", valkey.env["VALKEY_PASSWORD"])
+        assertEquals("apk add --no-cache valkey valkey-lua", immich.install)
+        assertTrue(valkeyScript.contains("printf 'loadmodule %s\\n' \"\$m\" >> /var/lib/valkey/valkey.conf"))
         assertTrue(valkeyScript.contains("exec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '' --appendonly no --shutdown-on-sigterm save --ignore-warnings ARM64-COW-BUG"))
         assertTrue(valkeyScript.contains("exec valkey-server /var/lib/valkey/valkey.conf --bind 127.0.0.1 --port 6379 --dir /var/lib/valkey --save '60 1'"))
 
@@ -192,7 +194,7 @@ class AppsTest {
         assertEquals(romm.port.toString(), rommWeb.env["ROMM_PORT"])
         val rommWorker = romm.services.single { it.name == "worker" }
         assertEquals(rommApi.env["DB_PASSWD"], rommWorker.env["DB_PASSWD"])
-        assertEquals("apk add --no-cache valkey", romm.install)
+        assertEquals("apk add --no-cache valkey valkey-lua", romm.install)
 
         val fireshare = byId.getValue("fireshare")
         assertEquals(8010, fireshare.port)

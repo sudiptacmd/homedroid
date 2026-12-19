@@ -7,6 +7,14 @@ What changed in each Homedroid release, newest first. Each release also has full
 
 - New module: Node-RED (`nodered/node-red:5.0.10-minimal`, port 1880), with an admin login set up before the port opens and telemetry off.
 
+## 2.0.1
+
+- Fix the web dashboard opening to a blank page in 2.0.0 (#278); a new test compiles the whole dashboard script so a clash like this fails the build.
+- Fix the app closing ("Homedroid keeps stopping") when a Tailscale, Caddy or llama.cpp helper timed out (#262).
+- Immich and Romm install and load Valkey's Lua module, which Alpine 3.25 ships separately (#253, #254 by @morrolinux).
+
+See the [2.0.1 release notes](docs/releases/v2.0.1.md).
+
 ## 2.0.0
 
 - New: optional root features (keep-alive, standard ports, repeater routing, USB disks, CPU profile, scheduled reboot, experimental chroot, Battery guard root control); off by default, Homedroid never roots a phone.
