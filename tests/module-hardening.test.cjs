@@ -34,12 +34,16 @@ test('every Alpine valkey service installs and loads the Lua module (Valkey 9 sp
   const os = require('node:os');
   const path = require('node:path');
   const {spawnSync} = require('node:child_process');
-  const runInstall = (cmd, available, failPkg) => {
+  const runInstall = (cmd, available, {failUpdate = false, failPkg = ''} = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hd-apk-'));
     const log = path.join(dir, 'apk.log');
     fs.writeFileSync(path.join(dir, 'apk'), `#!/bin/sh
 echo "apk $*" >> "${log}"
 avail="${available.join(' ')}"
+if [ "$1" = "update" ]; then
+  if [ "${failUpdate ? '1' : '0'}" = "1" ]; then echo "ERROR: TLS error" >&2; exit 1; fi
+  exit 0
+fi
 if [ "$1" = "search" ]; then
   pkg=""
   for arg in "$@"; do pkg="$arg"; done
@@ -49,7 +53,7 @@ fi
 if [ "$1" = "add" ]; then
   for arg in "$@"; do
     case "$arg" in add|--*|\\-*) continue ;; esac
-    if [ -n "${failPkg || ''}" ] && [ "$arg" = "${failPkg || ''}" ]; then exit 1; fi
+    if [ -n "${failPkg}" ] && [ "$arg" = "${failPkg}" ]; then exit 1; fi
     case " $avail " in *" $arg "*) ;; *) echo "ERROR: $arg (no such package)" >&2; exit 1 ;; esac
   done
   exit 0
@@ -69,20 +73,25 @@ exit 2
   };
   for (const {app, svc, script: sh} of valkeys().filter(v => !v.svc.image)) {
     assert.match(app.install, /\bapk add\b.*\bvalkey-lua\b/, `${app.id} installs valkey-lua`);
+    const updateFail = runInstall(app.install, ['valkey', 'valkey-lua'], {failUpdate: true});
+    assert.notEqual(updateFail.status, 0, `${app.id} surfaces apk update failures`);
+    assert.deepEqual(updateFail.calls, ['apk update'], `${app.id} stops before apk add when apk update fails`);
     const oldAlpine = runInstall(app.install, ['valkey']);
     assert.equal(oldAlpine.status, 0, `${app.id} succeeds when valkey-lua is absent (${oldAlpine.stderr})`);
     assert.deepEqual(oldAlpine.calls, [
+      'apk update',
       'apk add --no-cache valkey',
-      'apk search --update-cache -q -x valkey-lua',
+      'apk search -q -x valkey-lua',
     ], `${app.id} skips apk add valkey-lua when absent`);
     const newAlpine = runInstall(app.install, ['valkey', 'valkey-lua']);
     assert.equal(newAlpine.status, 0, `${app.id} succeeds when valkey-lua is present (${newAlpine.stderr})`);
     assert.deepEqual(newAlpine.calls, [
+      'apk update',
       'apk add --no-cache valkey',
-      'apk search --update-cache -q -x valkey-lua',
+      'apk search -q -x valkey-lua',
       'apk add --no-cache valkey-lua',
     ], `${app.id} installs valkey-lua when present`);
-    const installFail = runInstall(app.install, ['valkey', 'valkey-lua'], 'valkey-lua');
+    const installFail = runInstall(app.install, ['valkey', 'valkey-lua'], {failPkg: 'valkey-lua'});
     assert.notEqual(installFail.status, 0, `${app.id} surfaces real apk add valkey-lua failures`);
     const conf = sh.match(/requirepass %s\\n' "\$VALKEY_PASSWORD" > (\S+)/)[1];
     assert.ok(sh.includes(`printf 'loadmodule %s\\n' "$m" >> ${conf}`), `${app.id} ${svc.name} loads lua.so into its config`);

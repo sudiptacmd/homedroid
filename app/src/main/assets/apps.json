@@ -428,7 +428,7 @@
       "server": "ghcr.io/immich-app/immich-server:v3.2.4",
       "postgres": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0"
     },
-    "install": "apk add --no-cache valkey && if apk search --update-cache -q -x valkey-lua | grep -qx valkey-lua; then apk add --no-cache valkey-lua; fi",
+    "install": "apk update && apk add --no-cache valkey && if apk search -q -x valkey-lua | grep -qx valkey-lua; then apk add --no-cache valkey-lua; fi",
     "uninstall": "true",
     "data": [],
     "run": [],
@@ -847,7 +847,7 @@
       "server": "rommapp/romm:5.5.2",
       "db": "mariadb:11.4.8"
     },
-    "install": "apk add --no-cache valkey && if apk search --update-cache -q -x valkey-lua | grep -qx valkey-lua; then apk add --no-cache valkey-lua; fi",
+    "install": "apk update && apk add --no-cache valkey && if apk search -q -x valkey-lua | grep -qx valkey-lua; then apk add --no-cache valkey-lua; fi",
     "uninstall": "true",
     "data": [],
     "run": [],
