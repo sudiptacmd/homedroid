@@ -173,8 +173,8 @@
     <string name="lock_use_pin">Usar PIN</string>
 
     <string name="settings_language">Idioma</string>
-    <string name="settings_language_body">Idioma de las pantallas principales de la app del teléfono. Por defecto está seleccionado el inglés; también están disponibles Português (Brasil), العربية, 繁體中文（台灣）, Español y Русский. El panel y las páginas de ayuda siguen en inglés, y algunas pantallas del teléfono aún no están traducidas.</string>
     <string name="settings_language_follows">«Predeterminado del sistema» usa el idioma del teléfono (%1$s).</string>
+    <string name="settings_language_note">Esto solo cambia el idioma de la aplicación del teléfono. El panel web usa el idioma del navegador si es compatible.</string>
     <string name="settings_language_system">Predeterminado del sistema</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
