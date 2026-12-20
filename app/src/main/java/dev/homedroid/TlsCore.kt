@@ -222,4 +222,19 @@ object HttpsCore {
         val name = h.substringBefore(':')
         return name.takeIf { Regex("[A-Za-z0-9.-]{1,253}").matches(it) && h.count { it == ':' } <= 1 }
     }
+
+    /** A private IPv4 visitor: the sources RootPorts redirects from 443 to [HttpsGateway.PORT]. */
+    fun privateV4(remote: String): Boolean {
+        if (remote.startsWith("::ffff:")) return privateV4(remote.removePrefix("::ffff:"))
+        val b = remote.split('.').mapNotNull { it.toIntOrNull()?.takeIf { n -> n in 0..255 } }
+        if (b.size != 4) return false
+        return b[0] == 10 || b[0] == 192 && b[1] == 168 || b[0] == 172 && b[1] in 16..31 || b[0] == 169 && b[1] == 254
+    }
+
+    /**
+     * The host[:port] to redirect a browser on 8800 to. Use port 443 when RootPorts is redirecting
+     * 443 to the HTTPS listener and the visitor is a private IPv4 source (IPv6 NAT is often absent).
+     */
+    fun httpsTarget(host: String, port: Int, rootRedirect: Boolean, remote: String): String =
+        if (rootRedirect && !host.startsWith("[") && privateV4(remote)) host else "$host:$port"
 }

@@ -22,13 +22,11 @@ object RootPortsCore {
     const val DNS = 53
 
     /**
-     * The port Homedroid serves HTTPS on, or null while it has no HTTPS listener: Caddy runs with
-     * `auto_https off` on the web port only (see CaddyConfigCore), so a 443 mapping has nowhere to go.
-     * When Homedroid gets an HTTPS listener, set this and the default of [Settings.https] follows.
+     * The port Homedroid serves HTTPS on (see [HttpsGateway]), so traffic to port 443 can be
+     * redirected to the dashboard's HTTPS listener. The server runs unprivileged on [HttpsGateway.PORT].
      */
-    val HTTPS_LISTEN_PORT: Int? = null
+    val HTTPS_LISTEN_PORT: Int? = HttpsGateway.PORT
 
-    /** Interfaces whose traffic is never redirected. */
     /**
      * Traffic arriving on these is never redirected: loopback, Tailscale (tailscaled maps its own 53), and the
      * interfaces Android forwards for (Wi-Fi Direct repeater groups, USB/Bluetooth tethering, hotspot), whose
@@ -53,6 +51,18 @@ object RootPortsCore {
     }
 
     private fun JSONObject.optBooleanOr(key: String, fallback: Boolean): Boolean = if (has(key) && opt(key) is Boolean) getBoolean(key) else fallback
+
+    /**
+     * Older installs saved https=false while Homedroid had no HTTPS listener (the checkbox was
+     * disabled). Once the listener exists, turn 443 on once; null means nothing to migrate.
+     */
+    fun enableHttpsOnUpgrade(current: JSONObject): JSONObject? {
+        val s = parse(current)
+        return if (s.https) null else s.copy(https = true).json()
+    }
+
+    /** True when [maps] redirects port 443 to the dashboard's HTTPS listener. */
+    fun mapsHttps(maps: List<Mapping>): Boolean = maps.any { it.proto == "tcp" && it.from == HTTPS && it.to == HTTPS_LISTEN_PORT }
 
     /** Validates a posted form over [current]: only booleans for http, https and dns; anything else is rejected. */
     fun validate(posted: JSONObject, current: JSONObject): JSONObject {

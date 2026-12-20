@@ -130,4 +130,15 @@ class HttpsCoreTest {
         for (p in listOf("/desktop/v1/events", "/hooks/x", "/mcp", "/mcp/sse", "/ca.crt")) assertTrue(p, HttpsCore.exempt(p))
         for (p in listOf("/", "/api/status", "/mcpx", "/api/mcp")) assertFalse(p, HttpsCore.exempt(p))
     }
+
+    @Test fun rootRedirectUsesPort443OnlyForPrivateIpv4Visitors() {
+        assertEquals("192.168.1.5", HttpsCore.httpsTarget("192.168.1.5", 8843, true, "192.168.1.20"))
+        assertEquals("192.168.1.5:8843", HttpsCore.httpsTarget("192.168.1.5", 8843, false, "192.168.1.20"))
+        assertEquals("192.168.1.5:8843", HttpsCore.httpsTarget("192.168.1.5", 8843, true, "100.101.102.103"))
+        assertEquals("192.168.1.5:8843", HttpsCore.httpsTarget("192.168.1.5", 8843, true, "127.0.0.1"))
+        assertEquals("[fe80::1]:8843", HttpsCore.httpsTarget("[fe80::1]", 8843, true, "192.168.1.20"))
+        assertEquals("192.168.1.5", HttpsCore.httpsTarget("192.168.1.5", 8843, true, "::ffff:192.168.1.20"))
+        assertTrue(HttpsCore.privateV4("10.1.2.3")); assertTrue(HttpsCore.privateV4("172.20.0.1")); assertTrue(HttpsCore.privateV4("169.254.1.2"))
+        assertFalse(HttpsCore.privateV4("172.32.0.1")); assertFalse(HttpsCore.privateV4("8.8.8.8")); assertFalse(HttpsCore.privateV4("2001:db8::1"))
+    }
 }

@@ -165,8 +165,9 @@ class Dashboard(private val ctx: Context) {
     private fun httpsOnly(r: Request): Response? {
         if (!cfg.httpsOnly || r.secure || https == null || HttpsCore.loopback(r.remote) || HttpsCore.exempt(r.path)) return null
         val host = HttpsCore.host(r.headers["host"])
-        return if (r.method == "GET" && host != null) Response(302, ByteArray(0), "text/plain", mapOf("Location" to "https://$host:${HttpsGateway.PORT}${r.target}"))
-        else Response.error(403, "This dashboard is HTTPS only: open https://${host ?: "<phone>"}:${HttpsGateway.PORT}")
+        val target = host?.let { HttpsCore.httpsTarget(it, HttpsGateway.PORT, RootPorts.httpsMappedNow, r.remote) } ?: "<phone>:${HttpsGateway.PORT}"
+        return if (r.method == "GET" && host != null) Response(302, ByteArray(0), "text/plain", mapOf("Location" to "https://$target${r.target}"))
+        else Response.error(403, "This dashboard is HTTPS only: open https://$target")
     }
 
     private fun httpsRoute(r: Request, peer: Peer?): Response {
@@ -180,7 +181,8 @@ class Dashboard(private val ctx: Context) {
         }
         val now = System.currentTimeMillis()
         return Response.json(JSONObject()
-            .put("port", HttpsGateway.PORT).put("httpsOnly", cfg.httpsOnly).put("secure", r.secure)
+            .put("port", HttpsGateway.PORT).put("port443", RootPorts.httpsMappedNow)
+            .put("httpsOnly", cfg.httpsOnly).put("secure", r.secure)
             .put("root", JSONObject().put("name", g.authority.root.subjectX500Principal.name.removePrefix("CN="))
                 .put("fingerprint", TlsCore.fingerprint(g.authority.root)).put("notAfter", g.authority.root.notAfter.time))
             .put("server", JSONObject().put("names", jsonArray(TlsCore.names(g.server).sorted())).put("notAfter", g.server.notAfter.time)
