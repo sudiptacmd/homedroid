@@ -652,4 +652,36 @@
     <string name="disclosure_install_updates_body">若要從控制台更新 Homedroid，Android 需要為 Homedroid 開啟「安裝不明應用程式」。Homedroid 只會用它來安裝自己的更新，更新檔會對照該版本的 SHA256SUMS 檢查，並且必須與本應用程式使用相同的金鑰簽署。它不會安裝其他任何東西，Android 仍會要求你確認每次更新。接下來 Android 會開啟其設定頁面。你可以隨時在那裡關閉。</string>
     <string name="update_allow_notification_title">允許 Homedroid 更新</string>
     <string name="update_allow_notification_text">點一下查看原因並開啟 Android 設定</string>
+
+    <!-- Dock companion -->
+    <string name="dock_pet_section">夥伴</string>
+    <string name="dock_pet_intro">一隻住在時鐘旁的貓。隨著時間過去，牠會打盹、玩耍，也會肚子餓。從應用程式開啟 Dock 時，輕觸貓咪即可玩耍，長按則可餵食。</string>
+    <string name="dock_pet_show">顯示夥伴</string>
+    <string name="dock_pet_coat_calico">三花</string>
+    <string name="dock_pet_coat_tabby">虎斑</string>
+    <string name="dock_pet_coat_grey">灰色</string>
+    <string name="dock_pet_coat_black">黑色</string>
+    <string name="dock_pet_name">名稱</string>
+    <string name="dock_pet_name_title">為你的夥伴取名</string>
+    <string name="dock_pet_name_hint">名稱</string>
+    <string name="dock_pet_save">儲存</string>
+    <string name="dock_pet_full_color">全彩</string>
+    <string name="dock_pet_full_color_detail">關閉後，貓咪會改用 Dock 的強調色。</string>
+    <string name="dock_pet_vary">整天變換姿勢</string>
+    <string name="dock_pet_vary_detail">會坐著、趴著和玩耍，夜晚睡覺。</string>
+    <string name="dock_pet_server">回應伺服器狀態</string>
+    <string name="dock_pet_server_detail">有事需要處理時會擔心，伺服器運作時心情較好。</string>
+    <string name="dock_pet_reset">重設夥伴</string>
+    <string name="dock_pet_reset_detail">以一隻全新的貓重新開始。</string>
+    <string name="dock_pet_reset_title">要重設夥伴嗎？</string>
+    <string name="dock_pet_reset_body">飢餓、心情和精力會回到初始值。</string>
+    <string name="dock_pet_reset_confirm">重設</string>
+    <string name="dock_pet_cd">貓咪%1$s，%2$s</string>
+    <string name="dock_pet_mood_happy">開心</string>
+    <string name="dock_pet_mood_content">放鬆</string>
+    <string name="dock_pet_mood_meh">有點低落</string>
+    <string name="dock_pet_mood_hungry">肚子餓</string>
+    <string name="dock_pet_mood_sleepy">想睡</string>
+    <string name="dock_pet_mood_worried">擔心</string>
+    <string name="dock_pet_mood_sleeping">睡著了</string>
 </resources>

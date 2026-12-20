@@ -655,4 +655,36 @@
     <string name="disclosure_install_updates_body">To update Homedroid from its dashboard, Android needs “Install unknown apps” turned on for Homedroid. Homedroid uses it only to install its own updates, which are checked against the release\'s SHA256SUMS and must be signed with the same key as this app. It installs nothing else, and Android still asks you to confirm each update. Android will open its settings next. You can turn it off at any time there.</string>
     <string name="update_allow_notification_title">Allow Homedroid updates</string>
     <string name="update_allow_notification_text">Tap to read why and open the Android setting</string>
+
+    <!-- Dock companion -->
+    <string name="dock_pet_section">Companion</string>
+    <string name="dock_pet_intro">A cat that lives beside the clock. It naps, plays and gets hungry as time passes. When Dock is opened from the app, tap the cat to play and long-press it to feed it.</string>
+    <string name="dock_pet_show">Show companion</string>
+    <string name="dock_pet_coat_calico">Calico</string>
+    <string name="dock_pet_coat_tabby">Tabby</string>
+    <string name="dock_pet_coat_grey">Grey</string>
+    <string name="dock_pet_coat_black">Black</string>
+    <string name="dock_pet_name">Name</string>
+    <string name="dock_pet_name_title">Name your companion</string>
+    <string name="dock_pet_name_hint">Name</string>
+    <string name="dock_pet_save">Save</string>
+    <string name="dock_pet_full_color">Full color</string>
+    <string name="dock_pet_full_color_detail">Turn off to tint the cat with the dock accent color.</string>
+    <string name="dock_pet_vary">Change pose through the day</string>
+    <string name="dock_pet_vary_detail">Sits, lies around and plays. Sleeps at night.</string>
+    <string name="dock_pet_server">React to server status</string>
+    <string name="dock_pet_server_detail">Worried when something needs attention, happier while the server runs.</string>
+    <string name="dock_pet_reset">Reset companion</string>
+    <string name="dock_pet_reset_detail">Start again with a fresh cat.</string>
+    <string name="dock_pet_reset_title">Reset companion?</string>
+    <string name="dock_pet_reset_body">Hunger, mood and energy go back to their starting values.</string>
+    <string name="dock_pet_reset_confirm">Reset</string>
+    <string name="dock_pet_cd">%1$s the cat, %2$s</string>
+    <string name="dock_pet_mood_happy">happy</string>
+    <string name="dock_pet_mood_content">relaxed</string>
+    <string name="dock_pet_mood_meh">a little down</string>
+    <string name="dock_pet_mood_hungry">hungry</string>
+    <string name="dock_pet_mood_sleepy">sleepy</string>
+    <string name="dock_pet_mood_worried">worried</string>
+    <string name="dock_pet_mood_sleeping">asleep</string>
 </resources>

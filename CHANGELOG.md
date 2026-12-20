@@ -5,6 +5,7 @@ What changed in each Homedroid release, newest first. Each release also has full
 
 ## Unreleased
 
+- New: an optional Dock companion, a cat that lives beside the clock. It sits, lies around, plays and sleeps through the day, gets hungry as time passes and when the phone is not charging, worries when the server needs attention, and turns red with the rest of the dock at night. Off by default: Dock > Customize > Companion.
 - New module: Node-RED (`nodered/node-red:5.0.10-minimal`, port 1880), with an admin login set up before the port opens and telemetry off.
 
 ## 2.0.1

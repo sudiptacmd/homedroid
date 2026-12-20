@@ -668,4 +668,36 @@
     <string name="disclosure_install_updates_body">لتحديث Homedroid من لوحة التحكم، يحتاج Android إلى تفعيل «تثبيت التطبيقات غير المعروفة» لـ Homedroid. يستخدم Homedroid ذلك لتثبيت تحديثاته فقط، وهي تُفحص مقابل SHA256SUMS الخاص بالإصدار ويجب أن تكون موقّعة بالمفتاح نفسه الذي وُقّع به هذا التطبيق. لا يثبّت أي شيء آخر، وما زال Android يطلب منك تأكيد كل تحديث. سيفتح Android إعداداته بعد ذلك. يمكنك إيقاف ذلك في أي وقت من هناك.</string>
     <string name="update_allow_notification_title">السماح بتحديثات Homedroid</string>
     <string name="update_allow_notification_text">اضغط لمعرفة السبب وفتح إعداد Android</string>
+
+    <!-- Dock companion -->
+    <string name="dock_pet_section">الرفيق</string>
+    <string name="dock_pet_intro">قطة تعيش بجانب الساعة. تغفو وتلعب وتجوع مع مرور الوقت. عند فتح الـ Dock من التطبيق، المس القطة لتلعب معها واضغط مطولًا لإطعامها.</string>
+    <string name="dock_pet_show">إظهار الرفيق</string>
+    <string name="dock_pet_coat_calico">ثلاثي الألوان</string>
+    <string name="dock_pet_coat_tabby">مخطط</string>
+    <string name="dock_pet_coat_grey">رمادي</string>
+    <string name="dock_pet_coat_black">أسود</string>
+    <string name="dock_pet_name">الاسم</string>
+    <string name="dock_pet_name_title">سمِّ رفيقك</string>
+    <string name="dock_pet_name_hint">الاسم</string>
+    <string name="dock_pet_save">حفظ</string>
+    <string name="dock_pet_full_color">ألوان كاملة</string>
+    <string name="dock_pet_full_color_detail">أوقفه لتلوين القطة بلون التمييز الخاص بالـ Dock.</string>
+    <string name="dock_pet_vary">تغيير الوضعية خلال اليوم</string>
+    <string name="dock_pet_vary_detail">تجلس وتستلقي وتلعب. وتنام ليلًا.</string>
+    <string name="dock_pet_server">التفاعل مع حالة الخادم</string>
+    <string name="dock_pet_server_detail">تقلق عندما يحتاج شيء إلى انتباه وتسعد أثناء عمل الخادم.</string>
+    <string name="dock_pet_reset">إعادة ضبط الرفيق</string>
+    <string name="dock_pet_reset_detail">ابدأ من جديد بقطة جديدة.</string>
+    <string name="dock_pet_reset_title">إعادة ضبط الرفيق؟</string>
+    <string name="dock_pet_reset_body">يعود الجوع والمزاج والطاقة إلى قيمها الأولية.</string>
+    <string name="dock_pet_reset_confirm">إعادة ضبط</string>
+    <string name="dock_pet_cd">القطة %1$s، %2$s</string>
+    <string name="dock_pet_mood_happy">سعيدة</string>
+    <string name="dock_pet_mood_content">مرتاحة</string>
+    <string name="dock_pet_mood_meh">حزينة قليلًا</string>
+    <string name="dock_pet_mood_hungry">جائعة</string>
+    <string name="dock_pet_mood_sleepy">نعسانة</string>
+    <string name="dock_pet_mood_worried">قلقة</string>
+    <string name="dock_pet_mood_sleeping">نائمة</string>
 </resources>
