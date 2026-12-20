@@ -685,4 +685,36 @@
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+
+    <!-- Dock companion -->
+    <string name="dock_pet_section">Компаньйон</string>
+    <string name="dock_pet_intro">Кіт, що живе поруч із годинником. Він дрімає, грається й з часом зголоднює. Коли Dock відкрито із застосунку, торкніться кота, щоб пограти, і натисніть та утримуйте, щоб нагодувати.</string>
+    <string name="dock_pet_show">Показувати компаньйона</string>
+    <string name="dock_pet_coat_calico">Триколірний</string>
+    <string name="dock_pet_coat_tabby">Смугастий</string>
+    <string name="dock_pet_coat_grey">Сірий</string>
+    <string name="dock_pet_coat_black">Чорний</string>
+    <string name="dock_pet_name">Ім’я</string>
+    <string name="dock_pet_name_title">Дайте ім’я компаньйону</string>
+    <string name="dock_pet_name_hint">Ім’я</string>
+    <string name="dock_pet_save">Зберегти</string>
+    <string name="dock_pet_full_color">Повний колір</string>
+    <string name="dock_pet_full_color_detail">Вимкніть, щоб пофарбувати кота в акцентний колір Dock.</string>
+    <string name="dock_pet_vary">Змінювати позу протягом дня</string>
+    <string name="dock_pet_vary_detail">Сидить, лежить і грається. Уночі спить.</string>
+    <string name="dock_pet_server">Реагувати на стан сервера</string>
+    <string name="dock_pet_server_detail">Хвилюється, коли щось потребує уваги, і більше радіє, поки сервер працює.</string>
+    <string name="dock_pet_reset">Скинути дані компаньйона</string>
+    <string name="dock_pet_reset_detail">Почати знову з новим котом.</string>
+    <string name="dock_pet_reset_title">Скинути дані компаньйона?</string>
+    <string name="dock_pet_reset_body">Голод, настрій і енергія повернуться до початкових значень.</string>
+    <string name="dock_pet_reset_confirm">Скинути</string>
+    <string name="dock_pet_cd">Кіт %1$s: %2$s</string>
+    <string name="dock_pet_mood_happy">щасливий</string>
+    <string name="dock_pet_mood_content">спокійний</string>
+    <string name="dock_pet_mood_meh">трохи сумний</string>
+    <string name="dock_pet_mood_hungry">голодний</string>
+    <string name="dock_pet_mood_sleepy">сонний</string>
+    <string name="dock_pet_mood_worried">стурбований</string>
+    <string name="dock_pet_mood_sleeping">спить</string>
 </resources>

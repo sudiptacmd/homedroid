@@ -653,4 +653,36 @@
     <string name="settings_language_ukrainian">Українська</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+
+    <!-- Dock companion -->
+    <string name="dock_pet_section">반려 고양이</string>
+    <string name="dock_pet_intro">시계 옆에서 사는 고양이입니다. 낮잠을 자고, 놀고, 시간이 지나면 배가 고파집니다. 앱에서 Dock을 열었을 때 고양이를 탭하면 함께 놀고, 길게 누르면 먹이를 줍니다.</string>
+    <string name="dock_pet_show">반려 고양이 표시</string>
+    <string name="dock_pet_coat_calico">삼색</string>
+    <string name="dock_pet_coat_tabby">줄무늬</string>
+    <string name="dock_pet_coat_grey">회색</string>
+    <string name="dock_pet_coat_black">검은색</string>
+    <string name="dock_pet_name">이름</string>
+    <string name="dock_pet_name_title">반려 고양이 이름 짓기</string>
+    <string name="dock_pet_name_hint">이름</string>
+    <string name="dock_pet_save">저장</string>
+    <string name="dock_pet_full_color">원래 색상</string>
+    <string name="dock_pet_full_color_detail">끄면 고양이가 Dock 강조 색상으로 표시됩니다.</string>
+    <string name="dock_pet_vary">하루 동안 자세 바꾸기</string>
+    <string name="dock_pet_vary_detail">앉고, 뒹굴고, 놉니다. 밤에는 잡니다.</string>
+    <string name="dock_pet_server">서버 상태에 반응</string>
+    <string name="dock_pet_server_detail">확인이 필요한 일이 있으면 걱정하고, 서버가 실행되는 동안에는 더 행복해합니다.</string>
+    <string name="dock_pet_reset">반려 고양이 초기화</string>
+    <string name="dock_pet_reset_detail">새 고양이로 다시 시작합니다.</string>
+    <string name="dock_pet_reset_title">반려 고양이를 초기화하시겠습니까?</string>
+    <string name="dock_pet_reset_body">배고픔, 기분, 에너지가 초기값으로 돌아갑니다.</string>
+    <string name="dock_pet_reset_confirm">초기화</string>
+    <string name="dock_pet_cd">%1$s 고양이, %2$s</string>
+    <string name="dock_pet_mood_happy">행복함</string>
+    <string name="dock_pet_mood_content">느긋함</string>
+    <string name="dock_pet_mood_meh">조금 우울함</string>
+    <string name="dock_pet_mood_hungry">배고픔</string>
+    <string name="dock_pet_mood_sleepy">졸림</string>
+    <string name="dock_pet_mood_worried">걱정함</string>
+    <string name="dock_pet_mood_sleeping">자는 중</string>
 </resources>

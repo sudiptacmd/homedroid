@@ -3,6 +3,10 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## Unreleased
+
+- New: an optional Dock companion, a cat that lives beside the clock. It sits, lies around, plays and sleeps through the day, gets hungry as time passes and when the phone is not charging, worries when the server needs attention, and turns red with the rest of the dock at night. Off by default: Dock > Customize > Companion.
+
 ## 2.1.1
 
 - Security: a device on your network could keep the dashboard from answering by holding many slow connections open; each address now gets a limited share.
