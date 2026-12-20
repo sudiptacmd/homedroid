@@ -80,6 +80,12 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
     private val blanker = View(ctx)
     private var settings: DockSettings? = null
 
+    /** The companion cat: settings, live state and view. It is only attached to the layout when enabled. */
+    val petPrefs = PetPrefs(ctx)
+    private val petView = PetView(ctx)
+    private var petState = petPrefs.state
+    private var petSavedAt = 0L
+
     init {
         root.setBackgroundColor(colors.bg)
         root.setPadding(dp(20f), dp(20f), dp(20f), dp(20f))
@@ -113,6 +119,7 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         running = true
         lastMinute = -1
         tick.run()
+        petView.animating = display?.blank != true
         sampler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "dock-sampler").apply { isDaemon = true } }.also {
             it.scheduleWithFixedDelay({
                 val s = runCatching { DockData.sample(ctx, prefs.use24h, storage) }.getOrNull() ?: return@scheduleWithFixedDelay
@@ -158,6 +165,8 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         running = false
         ui.removeCallbacksAndMessages(null)
         sampler?.shutdownNow(); sampler = null
+        petView.animating = false
+        if (petPrefs.enabled) savePet(System.currentTimeMillis())
         // Finish any crossfade now, so the colours never freeze half-way.
         colorAnim?.end()
         chromeAnim?.end()
@@ -213,6 +222,7 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         layout.removeViews(1, layout.childCount - 1)
         val shown: List<Any> = tiles + storage.map { "storage:${it.id}" }
         for (t in DockCore.rotate(shown, slot)) layout.addView(tileViews.getOrPut(t) { TileView(ctx, colors) })
+        layout.attachPet(if (petPrefs.enabled) petView else null)
         layout.requestLayout()
     }
 
@@ -227,12 +237,14 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         night = d.night
         host.setDim(d.lowLight)
         host.setKeepScreenOn(!d.mayTimeout)
+        petView.animating = running && !d.blank
         if (old == null || old.night != d.night || old.level != d.level) { target = palette(d.night).dimmed(d.level); animateColors() }
         if (old?.blank != d.blank) {
             blanker.animate().cancel()
             if (d.blank) { blanker.alpha = 0f; blanker.visibility = View.VISIBLE; blanker.animate().alpha(1f).setDuration(1500).start() }
             else blanker.animate().alpha(0f).setDuration(400).withEndAction { blanker.visibility = View.GONE }.start()
         }
+        petView.setLook(petLook())
     }
 
     // ---- Preferences and colour ------------------------------------------------------------
@@ -310,6 +322,63 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
             tileViews["storage:${t.id}"]?.set(DockCore.storageTile(t, s.storageTiles[t.id],
                 { total -> ctx.getString(R.string.dock_storage_free_of, total) }, ctx.getString(R.string.dock_storage_unavailable)))
         }
+        petUpdate(s)
+    }
+
+    // ---- Companion -------------------------------------------------------------------------
+
+    /** Tinted cats use the accent the dock is heading for, already dimmed with the rest of the palette, so no second dimming. */
+    private fun petLook() = PetCore.Look(night, if (petPrefs.fullColour) display?.level ?: 1f else 1f, petPrefs.fullColour, target.accent)
+
+    private fun petInputs(s: DockCore.Snapshot) = PetCore.Inputs(
+        charging = s.charging, battery = s.battery, serverActive = s.serverActive, serverRunning = s.serverRunning,
+        attention = s.attention, night = night, serverTie = petPrefs.serverTie)
+
+    /** Brings the cat up to date from the latest figures and shows the matching pose. */
+    private fun petUpdate(s: DockCore.Snapshot) {
+        if (!petPrefs.enabled) return
+        val now = System.currentTimeMillis()
+        val inputs = petInputs(s)
+        petState = PetCore.step(petState, inputs, now)
+        val mood = PetCore.mood(petState, inputs)
+        val pose = PetCore.pose(mood, petState, now, petPrefs.varyPose)
+        val feeling = ctx.getString(when (mood) {
+            PetCore.Mood.HAPPY -> R.string.dock_pet_mood_happy
+            PetCore.Mood.CONTENT -> R.string.dock_pet_mood_content
+            PetCore.Mood.MEH -> R.string.dock_pet_mood_meh
+            PetCore.Mood.HUNGRY -> R.string.dock_pet_mood_hungry
+            PetCore.Mood.SLEEPY -> R.string.dock_pet_mood_sleepy
+            PetCore.Mood.WORRIED -> R.string.dock_pet_mood_worried
+            PetCore.Mood.SLEEPING -> R.string.dock_pet_mood_sleeping
+        })
+        petView.update(pose, PetCore.Coat.of(petPrefs.coat), petLook(), ctx.getString(R.string.dock_pet_cd, petPrefs.name, feeling))
+        if (now - petSavedAt > PET_SAVE_MS) savePet(now)
+    }
+
+    private fun savePet(now: Long) { petPrefs.state = petState; petSavedAt = now }
+
+    /** Back to a fresh cat (Settings > Companion > Reset). */
+    fun resetPet() {
+        petState = PetCore.State()
+        savePet(System.currentTimeMillis())
+        petUpdate(snapshot)
+    }
+
+    private fun petPlay() { petState = PetCore.play(petState, System.currentTimeMillis()); petUpdate(snapshot) }
+
+    private fun petFeed() {
+        val before = petState
+        petState = PetCore.feed(petState, System.currentTimeMillis())
+        if (petState !== before) root.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        petUpdate(snapshot)
+    }
+
+    /** Whether the touch at [e] landed on the cat (the cat is only touchable in the app's own Dock). */
+    private fun onPet(e: MotionEvent): Boolean {
+        if (!petPrefs.enabled || petView.parent == null || !petView.isShown) return false
+        val loc = IntArray(2)
+        petView.getLocationOnScreen(loc)
+        return e.rawX >= loc[0] && e.rawX <= loc[0] + petView.width && e.rawY >= loc[1] && e.rawY <= loc[1] + petView.height
     }
 
     // ---- Controls --------------------------------------------------------------------------
@@ -352,7 +421,17 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
                 return false
             }
         })
-        root.setOnTouchListener { _, e -> gestures.onTouchEvent(e) }
+        // Touches that start on the cat play (tap) or feed (long-press); everywhere else keeps its usual meaning.
+        val petGestures = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean { touched(); return true }
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { petPlay(); return true }
+            override fun onLongPress(e: MotionEvent) = petFeed()
+        })
+        var onCat = false
+        root.setOnTouchListener { _, e ->
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) onCat = onPet(e)
+            if (onCat) petGestures.onTouchEvent(e) else gestures.onTouchEvent(e)
+        }
         root.performClickAction = { fadeControls(true) }
         if (alwaysShowControls) fadeControls(true)
     }
@@ -404,6 +483,7 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
 
     companion object {
         private const val SAMPLE_SECONDS = 3L
+        private const val PET_SAVE_MS = 5 * 60_000L
         private const val BURN_IN_DP = 10f
     }
 }
@@ -424,6 +504,15 @@ class DockLayout(ctx: Context) : ViewGroup(ctx) {
     private val density = ctx.resources.displayMetrics.density
     private val gap = (12 * density).toInt()
     private val rects = ArrayList<IntArray>()
+    /** The companion, when shown: always the last child, placed beside the clock (not counted as a tile). */
+    private var pet: View? = null
+
+    fun attachPet(v: View?) {
+        pet = v
+        if (v != null && v.parent == null) addView(v)
+    }
+
+    private fun hasPet() = pet?.parent === this
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val w = MeasureSpec.getSize(wSpec); val h = MeasureSpec.getSize(hSpec)
@@ -437,10 +526,10 @@ class DockLayout(ctx: Context) : ViewGroup(ctx) {
 
     private fun plan(w: Int, h: Int) {
         rects.clear()
-        val n = childCount - 1
+        val n = childCount - 1 - (if (hasPet()) 1 else 0)
         val landscape = w > h
         val (cols, rows) = DockCore.grid(n, landscape)
-        if (n <= 0) { rects += intArrayOf(0, 0, w, h); return }
+        if (n <= 0) { rects += intArrayOf(0, 0, w, h); placePet(landscape); return }
         if (landscape) {
             val areaW = min((w * 0.36f).toInt(), (cols * 210 * density).toInt())
             val cellW = (areaW - gap * (cols - 1)) / cols
@@ -469,6 +558,28 @@ class DockLayout(ctx: Context) : ViewGroup(ctx) {
                 val x = offset + c * (cellW + gap); val y = tilesY + r * (cellH + gap)
                 rects += intArrayOf(x, y, x + cellW, y + cellH)
             }
+        }
+        placePet(landscape)
+    }
+
+    /**
+     * Gives the companion a square beside the clock, on the side facing the tiles, and shrinks the clock's
+     * area to match. The pet's rectangle goes last in [rects], matching its place as the last child.
+     */
+    private fun placePet(landscape: Boolean) {
+        if (!hasPet()) return
+        val c = rects[0]
+        val cw = c[2] - c[0]; val ch = c[3] - c[1]
+        if (landscape) {
+            val s = min((cw * 0.38f).toInt(), ch)
+            val y = c[1] + (ch - s) / 2
+            if (mirrored) { rects[0] = intArrayOf(c[0] + s + gap, c[1], c[2], c[3]); rects += intArrayOf(c[0], y, c[0] + s, y + s) }
+            else { rects[0] = intArrayOf(c[0], c[1], c[2] - s - gap, c[3]); rects += intArrayOf(c[2] - s, y, c[2], y + s) }
+        } else {
+            val s = min((ch * 0.4f).toInt(), cw)
+            val x = c[0] + (cw - s) / 2
+            if (mirrored) { rects[0] = intArrayOf(c[0], c[1] + s + gap, c[2], c[3]); rects += intArrayOf(x, c[1], x + s, c[1] + s) }
+            else { rects[0] = intArrayOf(c[0], c[1], c[2], c[3] - s - gap); rects += intArrayOf(x, c[3] - s, x + s, c[3]) }
         }
     }
 

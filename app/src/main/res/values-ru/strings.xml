@@ -661,4 +661,36 @@
     <string name="disclosure_install_updates_body">Чтобы обновить Homedroid из панели управления, Android должен разрешить Homedroid «Установку неизвестных приложений». Homedroid использует это только для установки собственных обновлений: они проверяются по SHA256SUMS выпуска и должны быть подписаны тем же ключом, что и это приложение. Больше ничего он не устанавливает, а Android по-прежнему просит подтвердить каждое обновление. Далее Android откроет свои настройки. Отключить это можно в любой момент там же.</string>
     <string name="update_allow_notification_title">Разрешить обновления Homedroid</string>
     <string name="update_allow_notification_text">Нажмите, чтобы узнать причину и открыть настройку Android</string>
+
+    <!-- Dock companion -->
+    <string name="dock_pet_section">Питомец</string>
+    <string name="dock_pet_intro">Кот, который живёт рядом с часами. Он дремлет, играет и со временем проголодается. Если Dock открыт из приложения, коснитесь кота, чтобы поиграть, и удерживайте, чтобы покормить.</string>
+    <string name="dock_pet_show">Показывать питомца</string>
+    <string name="dock_pet_coat_calico">Трёхцветный</string>
+    <string name="dock_pet_coat_tabby">Полосатый</string>
+    <string name="dock_pet_coat_grey">Серый</string>
+    <string name="dock_pet_coat_black">Чёрный</string>
+    <string name="dock_pet_name">Имя</string>
+    <string name="dock_pet_name_title">Назовите питомца</string>
+    <string name="dock_pet_name_hint">Имя</string>
+    <string name="dock_pet_save">Сохранить</string>
+    <string name="dock_pet_full_color">Полноцветный режим</string>
+    <string name="dock_pet_full_color_detail">Выключите, чтобы окрасить кота в акцентный цвет дока.</string>
+    <string name="dock_pet_vary">Менять позу в течение дня</string>
+    <string name="dock_pet_vary_detail">Сидит, лежит и играет. Ночью спит.</string>
+    <string name="dock_pet_server">Реагировать на состояние сервера</string>
+    <string name="dock_pet_server_detail">Тревожится, когда что-то требует внимания, и радуется, пока сервер работает.</string>
+    <string name="dock_pet_reset">Сбросить питомца</string>
+    <string name="dock_pet_reset_detail">Начать заново с новым котом.</string>
+    <string name="dock_pet_reset_title">Сбросить питомца?</string>
+    <string name="dock_pet_reset_body">Голод, настроение и энергия вернутся к начальным значениям.</string>
+    <string name="dock_pet_reset_confirm">Сбросить</string>
+    <string name="dock_pet_cd">Кот %1$s, %2$s</string>
+    <string name="dock_pet_mood_happy">весёлый</string>
+    <string name="dock_pet_mood_content">спокойный</string>
+    <string name="dock_pet_mood_meh">слегка грустный</string>
+    <string name="dock_pet_mood_hungry">голодный</string>
+    <string name="dock_pet_mood_sleepy">сонный</string>
+    <string name="dock_pet_mood_worried">встревоженный</string>
+    <string name="dock_pet_mood_sleeping">спит</string>
 </resources>

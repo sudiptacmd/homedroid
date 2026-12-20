@@ -646,4 +646,36 @@
     <string name="disclosure_install_updates_body">Para atualizar o Homedroid pelo painel, o Android precisa que “Instalar apps desconhecidos” esteja ativado para o Homedroid. O Homedroid usa isso apenas para instalar as próprias atualizações, que são verificadas com o SHA256SUMS da versão e precisam ser assinadas com a mesma chave deste app. Ele não instala mais nada, e o Android ainda pede que você confirme cada atualização. O Android abrirá as configurações em seguida. Você pode desativar isso a qualquer momento por lá.</string>
     <string name="update_allow_notification_title">Permitir atualizações do Homedroid</string>
     <string name="update_allow_notification_text">Toque para ver o motivo e abrir a configuração do Android</string>
+
+    <!-- Dock companion -->
+    <string name="dock_pet_section">Companheiro</string>
+    <string name="dock_pet_intro">Um gato que mora ao lado do relógio. Ele tira sonecas, brinca e sente fome com o passar do tempo. Com o Dock aberto pelo app, toque no gato para brincar e mantenha pressionado para alimentá-lo.</string>
+    <string name="dock_pet_show">Mostrar companheiro</string>
+    <string name="dock_pet_coat_calico">Tricolor</string>
+    <string name="dock_pet_coat_tabby">Rajado</string>
+    <string name="dock_pet_coat_grey">Cinza</string>
+    <string name="dock_pet_coat_black">Preto</string>
+    <string name="dock_pet_name">Nome</string>
+    <string name="dock_pet_name_title">Dê um nome ao seu companheiro</string>
+    <string name="dock_pet_name_hint">Nome</string>
+    <string name="dock_pet_save">Salvar</string>
+    <string name="dock_pet_full_color">Cores completas</string>
+    <string name="dock_pet_full_color_detail">Desative para tingir o gato com a cor de destaque do dock.</string>
+    <string name="dock_pet_vary">Mudar de pose ao longo do dia</string>
+    <string name="dock_pet_vary_detail">Senta, deita e brinca. Dorme à noite.</string>
+    <string name="dock_pet_server">Reagir ao status do servidor</string>
+    <string name="dock_pet_server_detail">Fica preocupado quando algo precisa de atenção e mais feliz enquanto o servidor funciona.</string>
+    <string name="dock_pet_reset">Redefinir companheiro</string>
+    <string name="dock_pet_reset_detail">Recomeçar com um gato novo.</string>
+    <string name="dock_pet_reset_title">Redefinir companheiro?</string>
+    <string name="dock_pet_reset_body">Fome, humor e energia voltam aos valores iniciais.</string>
+    <string name="dock_pet_reset_confirm">Redefinir</string>
+    <string name="dock_pet_cd">%1$s, o gato, %2$s</string>
+    <string name="dock_pet_mood_happy">feliz</string>
+    <string name="dock_pet_mood_content">relaxado</string>
+    <string name="dock_pet_mood_meh">meio desanimado</string>
+    <string name="dock_pet_mood_hungry">com fome</string>
+    <string name="dock_pet_mood_sleepy">com sono</string>
+    <string name="dock_pet_mood_worried">preocupado</string>
+    <string name="dock_pet_mood_sleeping">dormindo</string>
 </resources>
