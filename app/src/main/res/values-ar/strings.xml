@@ -184,6 +184,7 @@
     <string name="settings_language">اللغة</string>
     <string name="settings_language_body">لغة الشاشات الرئيسية في تطبيق الهاتف. الإنجليزية هي الافتراضية، ويمكن أيضًا اختيار Português (Brasil) أو العربية أو 繁體中文（台灣） أو 简体中文 أو Español أو Русский. لوحة التحكم على الويب وصفحات المساعدة ما زالت بالإنجليزية، ولم تُترجم بعض شاشات الهاتف بعد.</string>
     <string name="settings_language_follows">«الافتراضي للنظام» يتبع لغة الهاتف (%1$s).</string>
+    <string name="settings_language_note">يغيّر هذا الخيار لغة تطبيق الهاتف فقط. تستخدم لوحة التحكم على الويب لغة المتصفح إذا كانت مدعومة.</string>
     <string name="settings_language_system">الافتراضي للنظام</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>

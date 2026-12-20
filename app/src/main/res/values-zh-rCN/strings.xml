@@ -173,6 +173,7 @@
     <string name="settings_language">语言</string>
     <string name="settings_language_body">手机主要画面的接口语言。缺省为英文；也可选择 Português (Brasil)、العربية、繁体中文（台湾）、简体中文、Español 或 Русский。控制台和说明页仍为英文，部分手机画面也尚未翻译。</string>
     <string name="settings_language_follows">系统缺省会使用手机语言（%1$s）。</string>
+    <string name="settings_language_note">此设置只会更改手机应用的语言。网页控制台会使用浏览器的语言（如有支持）。</string>
     <string name="settings_language_system">系统缺省</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>

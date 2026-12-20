@@ -175,6 +175,7 @@
     <string name="settings_language">Language</string>
     <string name="settings_language_body">Language for the main phone app screens. English is selected by default; Português (Brasil), العربية, 繁體中文（台灣）, 简体中文, Español and Русский are also available. The dashboard and help pages are still in English, and some phone screens are not translated yet.</string>
     <string name="settings_language_follows">System default follows the phone (%1$s).</string>
+    <string name="settings_language_note">This changes only the phone app language. The web dashboard follows your browser language when supported.</string>
     <string name="settings_language_system">System default</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
