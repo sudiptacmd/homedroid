@@ -3151,6 +3151,7 @@ const DASH_ROWS = [
   ['HTTPS only is on', 'Somente HTTPS ativado', 'تم تشغيل HTTPS فقط', 'Только HTTPS включено', 'Nur HTTPS ist aktiviert'],
   ['HTTPS only is off', 'Somente HTTPS desativado', 'تم إيقاف HTTPS فقط', 'Только HTTPS выключено', 'Nur HTTPS ist deaktiviert'],
   ['Fingerprint copied', 'Impressão digital copiada', 'نُسخت البصمة', 'Отпечаток скопирован', 'Fingerabdruck kopiert'],
+  ["Port 443 is redirected to this phone's HTTPS port for devices on your network (Root → Standard ports).", 'A porta 443 é redirecionada para a porta HTTPS deste celular nos dispositivos da sua rede (Root → Portas padrão).', 'يُحوَّل المنفذ 443 إلى منفذ HTTPS في هذا الهاتف للأجهزة الموجودة على شبكتك (Root ← المنافذ القياسية).', 'Порт 443 перенаправляется на HTTPS-порт этого телефона для устройств вашей сети (Root → Стандартные порты).', 'Port 443 wird für Geräte in deinem Netzwerk auf den HTTPS-Port dieses Handys umgeleitet (Root → Standardports).'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -11851,7 +11852,7 @@ ROOT_UI.ports = {
       note: 'Nur Geräte im eigenen Netzwerk werden umgeleitet. Die Homedroid-Server laufen auch ohne Root auf ihren eigenen Ports.'},
   },
   body(f, c) {
-    const s = f.settings || {}, st = f.status || {}, on = {http: s.http ?? true, https: s.https ?? false, dns: s.dns ?? false};
+    const s = f.settings || {}, st = f.status || {}, on = {http: s.http ?? true, https: s.https ?? (st.https !== false), dns: s.dns ?? false};
     const row = (k, label, extra = '') => `<label class="check"><input type="checkbox" data-port="${k}" ${on[k] ? 'checked' : ''} ${extra}> <span>${esc(label)}</span></label>`;
     const maps = (st.mappings || []).map(m => `<li><bdi dir="ltr" translate="no">${esc(rtFill(c.map, {from: m.from, to: m.to, proto: m.proto}))}</bdi></li>`).join('');
     const skipped = (st.skipped || []).map(x => notice('warn', esc(c[x.reason] || x.reason))).join('');
@@ -12522,7 +12523,7 @@ $('#apiTokenForm').onsubmit = async e => {
 };
 
 // ---- HTTPS -------------------------------------------------------------------------------
-// This phone's certificate authority (HttpsGateway.kt): install it once per device, then use :8843.
+// This phone's certificate authority (HttpsGateway.kt): install it once per device, then use :8843 (or port 443 when Root → Standard ports redirects it).
 const HTTPS_STEPS = [
   ['Windows', 'Open <b>homedroid-ca.crt</b> → <b>Install Certificate…</b> → <b>Current User</b> → <b>Place all certificates in the following store</b> → Browse → <b>Trusted Root Certification Authorities</b> → Finish, then confirm.'],
   ['macOS', 'Open <b>homedroid-ca.crt</b> (it goes into Keychain Access), double-click the certificate, open <b>Trust</b> and set <b>When using this certificate</b> to <b>Always Trust</b>.'],
@@ -12555,12 +12556,17 @@ async function renderHttps() {
   try { h = await api('https', {local: true}); }
   catch (e) { return setHTML(box, notice(e.status === 503 ? 'info' : 'bad', esc(e.message))); }
   if (!h?.root) return; // an older phone without HTTPS
-  const host = location.hostname.includes(':') ? `[${location.hostname}]` : location.hostname, url = `https://${host}:${h.port}/`;
+  const host = location.hostname.includes(':') ? `[${location.hostname}]` : location.hostname;
+  const portUrl = `https://${host}:${h.port}/`;
+  // RootPorts redirects 443 only for LAN sources (not loopback or Tailscale), so offer it only for LAN addresses/names.
+  const lanHost = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(location.hostname) || /\.(local|lan|home\.arpa|internal)$/i.test(location.hostname);
+  const port443 = !!h.port443 && lanHost, url = port443 ? `https://${host}/` : portUrl;
   const until = t => dateFmt.format(t);
   setHTML(box, `
     ${h.secure ? notice('info', `<b>This page uses HTTPS</b> with this phone's certificate: what you type here can't be read on the network.`)
       : notice('', `<b>This page uses plain HTTP.</b> Your password and everything you do here can be read by others on the network. Install this phone's certificate once on each device, then use <a href="${esc(url)}">${esc(url)}</a>.`)}
     <div class="hint">The certificate only vouches for addresses on your own network (private IPs and <code>.local</code> names), so installing it can't affect any other website.</div>
+    ${port443 ? `<div class="hint">${esc(t("Port 443 is redirected to this phone's HTTPS port for devices on your network (Root → Standard ports)."))} <a href="${esc(url)}">${esc(url)}</a> · <a href="${esc(portUrl)}">${esc(portUrl)}</a></div>` : ''}
     <div><div style="font-weight:600">${esc(h.root.name)}</div><div class="hint">SHA-256 fingerprint: check it matches the one the Homedroid app on the phone shows under <b>Dashboard login</b> before you trust it.</div>${copyLine(h.root.fingerprint, 'Fingerprint copied')}</div>
     <div class="row" style="gap:8px;flex-wrap:wrap">
       <a class="btn primary" href="/ca.crt" download="homedroid-ca.crt" data-ca-download>${icon('download')}Download certificate</a>

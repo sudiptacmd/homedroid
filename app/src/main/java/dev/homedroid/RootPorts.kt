@@ -17,6 +17,10 @@ object RootPorts : RootFeature {
     @Volatile private var applied: RootPortsCore.Plan? = null
     /** What the last apply wanted, for the status (including what was skipped). */
     @Volatile private var shown: RootPortsCore.Plan? = null
+    /** True while the installed rules send port 443 to Homedroid's HTTPS listener (for the dashboard's links). */
+    @Volatile private var httpsMapped = false
+
+    val httpsMappedNow: Boolean get() = httpsMapped
 
     override fun settings(posted: JSONObject, current: JSONObject): JSONObject = RootPortsCore.validate(posted, current)
 
@@ -25,13 +29,20 @@ object RootPorts : RootFeature {
         val cfg = Config(ctx)
         return RootPortsCore.Targets(
             web = if (cfg.webEnabled) cfg.webPort else null,
-            https = RootPortsCore.HTTPS_LISTEN_PORT?.takeIf { cfg.webEnabled },
+            https = RootPortsCore.HTTPS_LISTEN_PORT,
             dns = Tailscale.DNS_PORT.takeIf { adguardEnabled(ctx, cfg) },
         )
     }
 
     override fun apply(ctx: Context, shell: RootShell, settings: JSONObject): RootCore.Outcome {
-        val plan = RootPortsCore.plan(RootPortsCore.parse(settings), targets(ctx))
+        val cfg = Config(ctx)
+        val active = if (cfg.rootPortsHttpsMigrated) settings else {
+            val next = RootPortsCore.enableHttpsOnUpgrade(settings)
+            if (next != null) cfg.setRootFeatureSettings(id, next.toString())
+            cfg.rootPortsHttpsMigrated = true
+            next ?: settings
+        }
+        val plan = RootPortsCore.plan(RootPortsCore.parse(active), targets(ctx))
         shown = plan
         val skipped = if (plan.skipped.isEmpty()) null else RootCore.Outcome.unsupported(RootPortsCore.skippedText(plan.skipped))
         val before = applied
@@ -39,6 +50,7 @@ object RootPorts : RootFeature {
             // Nothing changed: one cheap check that the rules are still there (netd or a user may have flushed them).
             if (before.mappings.isEmpty() || shell.run(RootPortsCore.checkScript(before.mappings.size), RootCore.COMMAND_TIMEOUT_MS).ok) {
                 applied = plan
+                httpsMapped = RootPortsCore.mapsHttps(plan.mappings)
                 return skipped ?: RootCore.Outcome.OK
             }
         }
@@ -47,17 +59,19 @@ object RootPorts : RootFeature {
             val r = shell.run(RootPortsCore.revertScript(), RootCore.COMMAND_TIMEOUT_MS)
             if (!r.ok) return RootCore.Outcome.of(r.code, r.output)
             applied = plan
+            httpsMapped = false
             return skipped ?: RootCore.Outcome.OK
         }
         val r = shell.run(if (plan.mappings.isEmpty()) RootPortsCore.revertScript() else RootPortsCore.applyScript(plan.mappings), RootCore.COMMAND_TIMEOUT_MS)
-        if (!r.ok) { applied = null; return RootCore.Outcome.of(r.code, r.output) }
+        if (!r.ok) { applied = null; httpsMapped = false; return RootCore.Outcome.of(r.code, r.output) }
         applied = plan
+        httpsMapped = RootPortsCore.mapsHttps(plan.mappings)
         return skipped ?: RootCore.Outcome.OK
     }
 
     override fun revert(ctx: Context, shell: RootShell, settings: JSONObject): RootCore.Outcome {
         val r = shell.run(RootPortsCore.revertScript(), RootCore.COMMAND_TIMEOUT_MS)
-        applied = null; shown = null
+        applied = null; shown = null; httpsMapped = false
         return if (r.ok) RootCore.Outcome.OK else RootCore.Outcome.of(r.code, r.output)
     }
 

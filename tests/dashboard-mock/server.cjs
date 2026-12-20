@@ -564,7 +564,9 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         if (b.httpsOnly) fail(409, 'Open the dashboard over HTTPS first (https://…:8843), so you know it works on this device');
         cluster.httpsOnly = false;
       }
-      return send(res, {port: 8843, httpsOnly: !!cluster.httpsOnly, secure: false, root: F.HTTPS.root,
+      const ports = p.root.features.ports, port443 = !!p.root.enabled && p.root.granted && ports.enabled &&
+        (F.ROOT_MOCK.ports.status(p, ports).mappings || []).some(m => m.proto === 'tcp' && m.from === 443 && m.to === 8843);
+      return send(res, {port: 8843, port443, httpsOnly: !!cluster.httpsOnly, secure: false, root: F.HTTPS.root,
         server: {names: ['127.0.0.1', '192.168.1.42', 'localhost'], notAfter: Date.now() + 380 * 86400000, expired: false}});
     }
     if (action === 'ui/prefs') {

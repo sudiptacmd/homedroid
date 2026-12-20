@@ -883,7 +883,7 @@ test('the dashboard shows API tokens in Settings: made once, copied, revoked', (
 test('HTTPS: the root certificate to download, its fingerprint, and HTTPS only refused from plain HTTP', async t => {
   const f = await fixture(t);
   const h = (await f.request('https')).data;
-  assert.equal(h.port, 8843); assert.equal(h.secure, false); assert.equal(h.httpsOnly, false);
+  assert.equal(h.port, 8843); assert.equal(h.port443, false); assert.equal(h.secure, false); assert.equal(h.httpsOnly, false);
   assert.match(h.root.fingerprint, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
   assert.ok(h.server.names.includes('localhost'));
   const crt = await fetch(f.base + '/ca.crt');
@@ -896,6 +896,10 @@ test('HTTPS: the root certificate to download, its fingerprint, and HTTPS only r
   assert.equal(new crypto.X509Certificate(pem).fingerprint256, h.root.fingerprint);
   const on = await f.request('https', 'POST', {httpsOnly: true});
   assert.equal(on.status, 409, 'not from a plain HTTP page'); assert.match(on.data.error, /over HTTPS first/);
+  // With root and Standard ports on, the HTTPS listener is mapped at 443 too.
+  await f.request('root', 'POST', {enabled: true});
+  await f.request('root/ports', 'POST', {enabled: true, settings: {https: true}});
+  assert.equal((await f.request('https')).data.port443, true);
 });
 
 test('the dashboard explains HTTPS in Settings, with install steps for each system', () => {
@@ -909,6 +913,7 @@ test('the dashboard explains HTTPS in Settings, with install steps for each syst
   assert.match(html, /\$\$\('#httpsBox \[data-ca-download\]'\)\.forEach\(a => a\.onclick = saveCaFile\)/);
   assert.match(html, /async function saveCaFile\(e\) \{[\s\S]*?fetch\(a\.getAttribute\('href'\)[\s\S]*?URL\.createObjectURL[\s\S]*?save\.download = a\.getAttribute\('download'\)/);
   assert.match(html, /\$\{h\.secure \|\| h\.httpsOnly \? '' : 'disabled'\}/, 'HTTPS only can only be switched on from an HTTPS page');
+  assert.match(html, /const port443 = !!h\.port443 && lanHost, url = port443 \? `https:\/\/\$\{host\}\/` : portUrl/);
 });
 
 test('Open links use https:// only for apps whose port answers it, and only when the page itself is HTTPS', async t => {

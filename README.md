@@ -1014,9 +1014,11 @@ use one of its HTTPS options and keep the raw dashboard port off the public inte
   using the hostname for private services such as the camera.
 - **On your own network:** the dashboard also answers on `https://<phone>:8843` with a
   certificate authority the phone makes for itself, limited to private addresses and `.local`
-  names. **Settings → Secure connection** downloads it, shows its fingerprint (check it against the
-  one in the Homedroid app) and the steps to trust it on each system, and can send browsers on the
-  network from `8800` to HTTPS. The login gates for Syncthing and AdGuard Home answer over HTTPS too.
+  names. With the optional root **Standard ports** feature on, port `443` is redirected to that
+  listener, so `https://<phone>/` works without a port. **Settings → Secure connection** downloads
+  the certificate, shows its fingerprint (check it against the one in the Homedroid app) and the
+  steps to trust it on each system, and can send browsers on the network from `8800` to HTTPS. The
+  login gates for Syncthing and AdGuard Home answer over HTTPS too.
 
 ## How it works
 
@@ -1061,8 +1063,9 @@ against the one the phone app shows under **Dashboard login**. It is name-constr
 own network (private and Tailscale IP ranges, `localhost`, `.local`, `.home.arpa`, `.lan`), so
 it can't vouch for any other website, and its root key is discarded once it has signed the one
 intermediate that issues the phone's certificate. That certificate is renewed when the phone's
-address changes. **HTTPS only** then sends browsers on the network from 8800 to 8843; the
-Cloudflare tunnel, Tailscale, the desktop app, deploy hooks and MCP clients are left as they are.
+address changes. **HTTPS only** then sends browsers on the network from 8800 to 8843 (or to
+443 when the root **Standard ports** feature is on); the Cloudflare tunnel, Tailscale, the
+desktop app, deploy hooks and MCP clients are left as they are.
 
 **Turn off Homedroid login** on a module's card passes everything on: anyone on the network can then reach the page. An app whose own settings
 keep it elsewhere is left alone and the card says so: a web address you changed, AdGuard Home with
