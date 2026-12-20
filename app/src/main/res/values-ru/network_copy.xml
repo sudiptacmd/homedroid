@@ -1,0 +1,10 @@
+<resources>
+    <string name="smb_title">Копии SMB</string>
+    <string name="smb_body">Создайте пустой файл %1$s в целевой папке. При работе сервера Homedroid устанавливает rclone в Alpine и копирует общие медиа и резервные копии по Wi-Fi каждые 6 часов. Оригиналы остаются здесь. Гости могут читать и менять файлы, включая пароли в копиях.</string>
+    <string name="smb_path">Частный IPv4/ресурс/папка</string>
+    <string name="smb_enable">Включить и копировать</string>
+    <string name="smb_done">Копирование завершено</string>
+    <string name="smb_error">Ошибка. Проверьте доступ, маркер и ресурс.</string>
+    <string name="smb_running">Копирование</string>
+    <string name="smb_wait">Ожидание сервера и Wi-Fi</string>
+</resources>
