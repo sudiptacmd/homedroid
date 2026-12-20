@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(25, catalog.size)
+        assertEquals(26, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -77,6 +77,20 @@ class AppsTest {
         assertNull(filex.noticePattern)
 
         assertEquals("oci", byId.getValue("seerr").update.kind)
+        val holyarrs = byId.getValue("holyarrs")
+        assertEquals("stamp", holyarrs.update.kind)
+        assertEquals("/usr/local/share/holyarrs.version", holyarrs.update.file)
+        assertEquals("1.4.10", holyarrs.update.target)
+        assertEquals(6262, holyarrs.port)
+        assertTrue(holyarrs.openable)
+        assertEquals(listOf("arm64", "arm", "amd64"), holyarrs.arches)
+        assertEquals("/media", holyarrs.storagePath)
+        assertEquals("Media", holyarrs.storageShared)
+        assertEquals(listOf("/var/lib/holyarrs"), holyarrs.data)
+        assertEquals("0", holyarrs.env["PUID"])
+        assertEquals("0", holyarrs.env["PGID"])
+        assertEquals("6262", holyarrs.env["HOLYARRS_PORT"])
+        assertTrue(holyarrs.services.isEmpty())
         val immich = byId.getValue("immich")
         assertEquals("oci", immich.update.kind)
         val valkey = immich.services.single { it.name == "valkey" }
