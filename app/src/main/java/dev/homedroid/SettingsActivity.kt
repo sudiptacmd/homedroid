@@ -57,15 +57,16 @@ class SettingsActivity : MobileActivity() {
         cfg = Config(this)
         val page = design.page(SettingsActivity::class.java, getString(R.string.nav_settings))
 
-        // Language (applies to the phone app only; the web dashboard and help pages stay English)
+        // The dashboard follows the browser locale.
         val language = design.group(page, getString(R.string.settings_language))
         language.item(design.listRow(Icon.Globe, getString(R.string.settings_language),
-            getString(R.string.settings_language_body), value = languageName(cfg.language)) {
+            value = languageName(cfg.language)) {
             val values = LocaleCore.offered
             val follows = if (LocaleCore.pinned(cfg.language)) null else
                 getString(R.string.settings_language_follows, languageName(LocaleCore.effective(cfg.language, Locale.getDefault())))
+            val subtitle = listOfNotNull(follows, getString(R.string.settings_language_note)).joinToString("\n\n")
             design.choose(getString(R.string.settings_language), values.map { languageName(it) to null },
-                values.indexOf(cfg.language), follows) { i ->
+                values.indexOf(cfg.language), subtitle) { i ->
                 cfg.language = values[i]
                 ui.postDelayed({ recreate() }, 180)
             }

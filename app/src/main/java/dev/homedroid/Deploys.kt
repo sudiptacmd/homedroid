@@ -275,7 +275,7 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
     )
 
     /** Shell script that prints the branch's latest commit, for auto-deploy. */
-    fun remoteHeadScript() = """git ls-remote "${'$'}REPO" "refs/heads/${'$'}BRANCH" | cut -f1"""
+    fun remoteHeadScript() = """git ls-remote "${'$'}REPO" "refs/heads/${'$'}BRANCH" """.trimEnd()
 
     /** How the supervisor runs [d] once built, or null if it hasn't been built yet. */
     fun spec(d: Deploy, alpine: Alpine): Spec? {
