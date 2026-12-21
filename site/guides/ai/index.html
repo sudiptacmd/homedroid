@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to run a local AI model on an Android phone | Homedroid</title>
-<meta name="description" content="Run a local AI model on an Android phone with Homedroid. Install llama.cpp, download a GGUF model, chat and connect an API client. Includes memory estimates.">
+<meta name="description" content="Run a local AI model on an Android phone with Homedroid. Install LiteRT-LM, download a .litertlm model, chat and connect an API client. Uses NPU → GPU → CPU fallback.">
 <link rel="canonical" href="https://homedroid.seltiv.com/guides/ai/">
 <meta name="theme-color" content="#0a100f">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Homedroid">
 <meta property="og:title" content="How to run a local AI model on an Android phone | Homedroid">
-<meta property="og:description" content="Run a local AI model on an Android phone with Homedroid. Install llama.cpp, download a GGUF model, chat and connect an API client. Includes memory estimates.">
+<meta property="og:description" content="Run a local AI model on an Android phone with Homedroid. Install LiteRT-LM, download a .litertlm model, chat and connect an API client. Uses NPU → GPU → CPU fallback.">
 <meta property="og:url" content="https://homedroid.seltiv.com/guides/ai/">
 <meta property="og:image" content="https://homedroid.seltiv.com/img/social-preview.png">
 <meta property="og:image:width" content="1280">
@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="Homedroid 1.3.0: an old Android phone running a home server and web dashboard">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="How to run a local AI model on an Android phone | Homedroid">
-<meta name="twitter:description" content="Run a local AI model on an Android phone with Homedroid. Install llama.cpp, download a GGUF model, chat and connect an API client. Includes memory estimates.">
+<meta name="twitter:description" content="Run a local AI model on an Android phone with Homedroid. Install LiteRT-LM, download a .litertlm model, chat and connect an API client. Uses NPU → GPU → CPU fallback.">
 <meta name="twitter:image" content="https://homedroid.seltiv.com/img/social-preview.png">
 <meta name="twitter:image:alt" content="Homedroid phone app and web dashboard">
 <link rel="icon" type="image/svg+xml" href="/img/homedroid-mark.svg">
@@ -34,7 +34,7 @@
   "@context": "https://schema.org",
   "@type": "HowTo",
   "name": "How to run a local AI model on an Android phone",
-  "description": "Run a local AI model on an Android phone with Homedroid’s AI page. Download a GGUF model, choose it under Model to run and chat in the dashboard, or connect another app to the OpenAI-compatible API.",
+  "description": "Run a local AI model on an Android phone with Homedroid’s AI page. Download a .litertlm model, choose it under Model to run and chat in the dashboard, or connect another app to the OpenAI-compatible API.",
   "url": "https://homedroid.seltiv.com/guides/ai/",
   "video": {
     "@id": "https://homedroid.seltiv.com/guides/ai/#video"
@@ -43,13 +43,13 @@
     {
       "@type": "HowToStep",
       "name": "Install the local runtime",
-      "text": "Enable AI in Modules and open AI. Under On this phone, select Install if llama.cpp is not installed yet. If the page says local models are unsupported, this build cannot run them on that phone.",
+      "text": "Enable AI in Modules and open AI. Under On this phone, select Install if LiteRT-LM is not installed yet. If the page says local models are unsupported, this build cannot run them on that phone.",
       "url": "https://homedroid.seltiv.com/guides/ai/#step-1"
     },
     {
       "@type": "HowToStep",
       "name": "Download a model",
-      "text": "Choose a model from the catalog and select Download. Start with a small model that fits the phone. You can also supply a GGUF download URL or upload a .gguf file to AI models in Files.",
+      "text": "Choose a model from the catalog and select Download. Start with a small model that fits the phone (such as LFM2.5 1.2B Instruct). You can also check NPU availability to add an optional chipset-matched NPU version, supply a .litertlm download URL, or upload a .litertlm file to AI models in Files.",
       "url": "https://homedroid.seltiv.com/guides/ai/#step-2"
     },
     {
@@ -111,7 +111,7 @@
 <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Homedroid</a><span>/</span><a href="/guides/">Guides</a><span>/</span>Run a local AI model on the phone</nav>
 <span class="eyebrow">VIDEO GUIDE / DASHBOARD</span>
 <h1>How to run a local AI model on an Android phone</h1>
-<p class="lead">Run a local AI model on an Android phone with Homedroid’s AI page. Download a GGUF model, choose it under Model to run and chat in the dashboard, or connect another app to the OpenAI-compatible API.</p>
+<p class="lead">Run a local AI model on an Android phone with Homedroid’s AI page. Download a .litertlm model, choose it under Model to run and chat in the dashboard, or connect another app to the OpenAI-compatible API.</p>
 <figure class="guide-video" id="video">
 <video controls playsinline preload="none" poster="/media/guide-ai.webp" width="1280" height="800" aria-label="Run a local AI model on the phone">
 <source src="/media/guide-ai.webm" type="video/webm">
@@ -123,8 +123,8 @@
 <ul><li>A supported 64-bit phone with Android 10 or newer, free storage for a model and enough available RAM. A phone with 6 GB or more gives you more room alongside other services.</li><li>A running Homedroid server and internet for the runtime and model downloads. No cloud account is needed for local inference.</li></ul>
 <h2>How to run a local AI model on an Android phone: step by step</h2>
 <ol class="guide-steps">
-<li id="step-1"><h3>Install the local runtime</h3><p>Enable AI in Modules and open AI. Under On this phone, select Install if llama.cpp is not installed yet. If the page says local models are unsupported, this build cannot run them on that phone.</p></li>
-<li id="step-2"><h3>Download a model</h3><p>Choose a model from the catalog and select Download. Start with a small model that fits the phone. You can also supply a GGUF download URL or upload a .gguf file to AI models in Files.</p></li>
+<li id="step-1"><h3>Install the local runtime</h3><p>Enable AI in Modules and open AI. Under On this phone, select Install if LiteRT-LM is not installed yet. If the page says local models are unsupported, this build cannot run them on that phone.</p></li>
+<li id="step-2"><h3>Download a model</h3><p>Choose a model from the catalog and select Download. Start with a small model that fits the phone (such as LFM2.5 1.2B Instruct). You can also check NPU availability to add an optional chipset-matched NPU version, supply a .litertlm download URL, or upload a .litertlm file to AI models in Files.</p></li>
 <li id="step-3"><h3>Choose what runs</h3><p>Under Model to run, select the downloaded file. Choose Context and CPU threads, leaving conservative settings for the first attempt, then Save. Wait for Ready.</p></li>
 <li id="step-4"><h3>Try local chat</h3><p>Choose the model under On this phone in the chat model picker. Send a short prompt and watch the phone’s memory and temperature while it answers.</p></li>
 <li id="step-5"><h3>Connect another app</h3><p>Scroll to Use from other apps. Copy the API address and connection details shown there into an OpenAI-compatible client. Use the model identifier shown by Homedroid.</p></li>

@@ -60,7 +60,7 @@ test('the download total includes published APKs and Desktop packages across rel
   const {releaseDownloads} = await load();
   const android = {name: 'homedroid-0.9.8-beta-arm64-v8a.apk', download_count: 12};
   const desktop = {name: 'homedroid-desktop-v0.9.8-beta-linux-x86_64.tar.gz', download_count: 3};
-  const runtime = {name: 'llama-runtime-x86_64.tar.gz', download_count: 10};
+  const runtime = {name: 'litertlm-runtime-x86_64.tar.gz', download_count: 10};
   const published_at = '2026-12-04T14:57:50Z';
   assert.equal(releaseDownloads([
     {published_at, prerelease: true, assets: [android, desktop, runtime]},

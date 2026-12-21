@@ -124,9 +124,9 @@ test('the Android catalogues carry the setup notice in every locale with the sam
   }
 });
 
-test('THIRD_PARTY lists llama.cpp and the n8n license note', () => {
+test('THIRD_PARTY lists LiteRT-LM and the n8n license note', () => {
   const t = fs.readFileSync('THIRD_PARTY.md', 'utf8');
-  assert.match(t, /llama\.cpp[^\n]*MIT/);
+  assert.match(t, /LiteRT-LM[^\n]*Apache-2\.0/);
   assert.match(t, /n8n is not open source[\s\S]*Sustainable\s+Use License/);
 });
 

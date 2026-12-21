@@ -34,8 +34,8 @@ Android 10 and one current), both on 0.9.0, same Wi-Fi:
 
 ## AI
 
-1. Turn on AI, install llama.cpp, download Qwen2.5 0.5B; it becomes Ready. Chat streams.
-   Kill the download mid-way and start again: it resumes.
+1. Turn on AI, install LiteRT-LM, download LFM2.5 1.2B Instruct (or Qwen3 0.6B); it becomes Ready. Chat streams.
+   Kill the download mid-way and start again: it resumes. Check NPU availability and verify the fallback order (NPU → GPU → CPU).
 2. Connect OpenAI and Gemini with real keys (and a wrong key: refused with the service's
    message), and Ollama on a computer as an OpenAI-compatible service.
 3. From a computer: `curl http://<phone>:8090/v1/models` with and without the key; chat

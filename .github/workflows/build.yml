@@ -66,8 +66,17 @@ jobs:
           path: app/src/main/jniLibs
           key: native-out-${{ env.ABIS }}-ndk${{ env.NDK_VERSION }}-go${{ steps.go.outputs.go-version }}-${{ hashFiles('native/build.sh', 'native/prepare-go-sources.sh', 'native/versions.env', 'native/build-all.sh', 'native/build-proot.sh', 'native/build-ffmpeg.sh','native/patches/**', 'native/sshd/**', 'native/go-security-deps.txt') }}
 
+      - name: Cache LiteRT-LM runtime
+        id: litertlm
+        uses: actions/cache@v4
+        with:
+          path: |
+            native/out/litertlm-runtime-*.tar.gz
+            app/src/main/assets/litertlm-runtime.json
+          key: litertlm-out-ndk${{ env.NDK_VERSION }}-${{ hashFiles('native/build-litertlm.sh', 'native/litertlm-server/**') }}
+
       - name: Install NDK
-        if: steps.native.outputs.cache-hit != 'true'
+        if: steps.native.outputs.cache-hit != 'true' || steps.litertlm.outputs.cache-hit != 'true'
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
@@ -86,6 +95,12 @@ jobs:
         if: steps.native.outputs.cache-hit != 'true'
         run: native/build-all.sh $ABIS
 
+      - name: Build LiteRT-LM runtime
+        if: steps.litertlm.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y ninja-build cmake > /dev/null
+          native/build-litertlm.sh arm64-v8a x86_64
+
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build APKs
@@ -95,3 +110,10 @@ jobs:
         with:
           name: homedroid-apks
           path: app/build/outputs/apk/release/*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: litertlm-runtime
+          path: |
+            native/out/litertlm-runtime-*.tar.gz
+            app/src/main/assets/litertlm-runtime.json

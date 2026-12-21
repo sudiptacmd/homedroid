@@ -5,7 +5,7 @@
   "tunnel": {"ram": "30–60 MB", "cpu": "low", "note": "Grows with the traffic it carries."},
   "tailscale": {"ram": "40–80 MB", "cpu": "medium", "note": "Encrypts traffic in software, so large transfers keep a core busy."},
   "camera": {"ram": "50–120 MB", "cpu": "medium", "note": "Only while streaming or recording. Uses more battery and warms the phone."},
-  "ai": {"ram": "model size + 0.3–1 GB", "cpu": "high", "note": "Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB."},
+  "ai": {"ram": "model size + 0.4–1 GB", "cpu": "high", "note": "Uses NPU, then GPU, then CPU as available (NPU needs a chipset-matched model and vendor runtime libraries). LFM2.5 1.2B needs about 1.3 GB in all, Gemma 4 E2B about 2.2 GB."},
   "wol": {"ram": "under 1 MB", "cpu": "low", "note": "Runs only while sending a wake-up packet."},
   "ir": {"ram": "under 1 MB", "cpu": "low", "note": "Runs only while sending an infrared signal."},
   "battery": {"ram": "under 1 MB", "cpu": "low", "note": "Checks the battery once a minute and sends one request when the plug has to switch."},

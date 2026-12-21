@@ -1,10 +1,10 @@
-name: llama.cpp runtime
+name: LiteRT-LM runtime
 
-# Builds the on-phone AI runtime (native/build-llama.sh) on its own, for testing changes to it.
+# Builds the on-phone AI runtime (native/build-litertlm.sh) on its own, for testing changes to it.
 # Releases build it in release.yml and attach it to the GitHub release.
 on:
   push:
-    paths: [native/build-llama.sh, .github/workflows/llama.yml]
+    paths: [native/build-litertlm.sh, native/litertlm-server/**, .github/workflows/litertlm.yml]
   workflow_dispatch:
 
 jobs:
@@ -18,21 +18,20 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;30.0.16248370" > /dev/null
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
-          sudo apt-get install -y ninja-build glslc > /dev/null
-          glslc --version
+          sudo apt-get install -y ninja-build cmake > /dev/null
 
       - name: Cache sources
         uses: actions/cache@v4
         with:
-          path: native/.work/llama/*/
-          key: llama-src-${{ hashFiles('native/build-llama.sh') }}
+          path: native/.work/litertlm/*/
+          key: litertlm-src-${{ hashFiles('native/build-litertlm.sh') }}
 
       - name: Build
-        run: native/build-llama.sh arm64-v8a x86_64
+        run: native/build-litertlm.sh arm64-v8a x86_64
 
       - uses: actions/upload-artifact@v4
         with:
-          name: llama-runtime
+          name: litertlm-runtime
           path: |
             native/out/*.tar.gz
-            app/src/main/assets/llama-runtime.json
+            app/src/main/assets/litertlm-runtime.json

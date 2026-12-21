@@ -142,7 +142,7 @@
 <p>Homedroid runs without root. Linux apps use proot, which adds overhead to system calls. Apps cannot bind ports below 1024 or access GPIO, serial devices and USB Zigbee/Z-Wave radios. Home Assistant is for network and cloud integrations here.</p>
 <p>Vendor battery savers and Android 12+ background process limits need one-time setup. USB storage depends on OTG support, the adapter and the filesystem. FAT32 files cannot exceed 4 GB.</p>
 <h2>Jellyfin and local AI depend on the phone</h2>
-<p>Jellyfin uses the phone’s MediaCodec encoder where supported; decoding, scaling and subtitle burn-in remain on the CPU. Small llama.cpp models run on 64-bit phones, with speed limited by memory, temperature and GPU drivers. There is no useful single “phone vs Pi” benchmark for all of that.</p>
+<p>Jellyfin uses the phone’s MediaCodec encoder where supported; decoding, scaling and subtitle burn-in remain on the CPU. Small LiteRT-LM models run on 64-bit phones with fixed NPU → GPU → CPU fallback, with speed limited by memory, temperature and vendor drivers. There is no useful single “phone vs Pi” benchmark for all of that.</p>
 <p>
 <a href="https://github.com/sudiptacmd/homedroid/blob/main/tools/bench.py">Measure your own phone with tools/bench.py</a> and share the result with its model and Android version.</p>
 <aside class="article-cta">

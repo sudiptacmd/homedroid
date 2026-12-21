@@ -50,7 +50,7 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
 
-    <!-- Cleartext HTTP is allowed: the app talks to its own servers on 127.0.0.1 (llama.cpp on
+    <!-- Cleartext HTTP is allowed: the app talks to its own servers on 127.0.0.1 (LiteRT-LM on
          :8091) and to LAN services the user points it at (Ollama, feeds, ntfy). Android's default
          blocked these silently, so on-phone AI never became ready in 0.9.0. -->
     <application

@@ -1435,7 +1435,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <form id="aiRunForm" class="ai-row">
           <label class="field">Model to run<select name="localModel"></select></label>
           <label class="field">Context<select name="contextSize"><option value="2048">2k tokens</option><option value="4096">4k tokens</option><option value="8192">8k tokens</option><option value="16384">16k tokens</option></select></label>
-          <label class="field">Run on<select name="device"><option value="auto">Auto (fastest)</option><option value="cpu">CPU</option><option value="gpu">GPU</option></select></label>
+          <label class="field">Run on<select name="device"><option value="auto">Auto (NPU → GPU → CPU)</option><option value="npu">NPU</option><option value="gpu">GPU</option><option value="cpu">CPU</option></select></label>
           <label class="field">CPU threads<select name="threads"></select></label>
           <label class="field">Models are kept<select name="modelsDir"></select></label>
           <div style="align-self:end"><button class="btn" type="submit">Save</button></div>
@@ -1443,10 +1443,10 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <div id="aiDownload"></div>
         <div id="aiCatalog"></div>
         <form id="aiUrlForm" class="row" style="flex-wrap:wrap">
-          <input name="url" aria-label="Model download URL" placeholder="Or paste a Hugging Face link to a .gguf file" spellcheck="false" autocomplete="off" style="flex:1 1 260px">
+          <input name="url" aria-label="Model download URL" placeholder="Or paste a Hugging Face link to a .litertlm file" spellcheck="false" autocomplete="off" style="flex:1 1 260px">
           <button class="btn" type="submit">Download</button>
         </form>
-        <div class="hint">Models run on the phone's CPU with llama.cpp. Bigger models answer better but slower, use more memory and make the phone warm. You can also upload a .gguf file to <b>AI models</b> in Files.</div>
+        <div class="hint">Models run on this phone with LiteRT-LM (fallback order: NPU → GPU → CPU). Bigger models answer better but slower, use more memory and make the phone warm. You can also upload a .litertlm file to <b>AI models</b> in Files.</div>
       </div>
 
       <h2>Cloud services</h2>
@@ -2016,15 +2016,19 @@ const DASH_ROWS = [
   ['8k tokens', '8 mil tokens', '8 آلاف رمز', '8 тыс. токенов'],
   ['16k tokens', '16 mil tokens', '16 ألف رمز', '16 тыс. токенов'],
   ['Run on', 'Executar em', 'التشغيل على', 'Запускать на'],
-  ['Auto (fastest)', 'Automático (mais rápido)', 'تلقائي (الأسرع)', 'Авто (самый быстрый)'],
+  ['Auto (NPU → GPU → CPU)', 'Automático (NPU → GPU → CPU)', 'تلقائي (NPU ← GPU ← CPU)', 'Авто (NPU → GPU → CPU)'],
   ['CPU', 'CPU', 'المعالج', 'Процессор'],
   ['GPU', 'GPU', 'GPU', 'GPU'],
   ['CPU threads', 'Threads da CPU', 'خيوط المعالج', 'Потоки процессора'],
   ['Models are kept', 'Local dos modelos', 'مكان حفظ النماذج', 'Где хранятся модели'],
   ['Model download URL', 'URL de download do modelo', 'رابط تنزيل النموذج', 'Ссылка для загрузки модели'],
-  ['Or paste a Hugging Face link to a .gguf file', 'Ou cole um link do Hugging Face para um arquivo .gguf', 'أو الصق رابط Hugging Face لملف .gguf', 'Или вставьте ссылку Hugging Face на файл .gguf'],
+  ['Or paste a Hugging Face link to a .litertlm file', 'Ou cole um link do Hugging Face para um arquivo .litertlm', 'أو الصق رابط Hugging Face لملف .litertlm', 'Или вставьте ссылку Hugging Face на файл .litertlm'],
   ['Download', 'Baixar', 'تنزيل', 'Скачать'],
-  ['Models run on the phone\'s CPU with llama.cpp. Bigger models answer better but slower, use more memory and make the phone warm. You can also upload a .gguf file to <b>AI models</b> in Files.', 'Os modelos rodam na CPU do celular com llama.cpp. Modelos maiores respondem melhor, mas mais devagar, usam mais memória e aquecem o celular. Você também pode enviar um arquivo .gguf para <b>AI models</b> em Arquivos.', 'تعمل النماذج على معالج الهاتف باستخدام llama.cpp. النماذج الأكبر تجيب بشكل أفضل لكن ببطء أكثر، وتستهلك ذاكرة أكبر وتُسخّن الهاتف. يمكنك أيضًا رفع ملف .gguf إلى <b>AI models</b> في الملفات.', 'Модели работают на процессоре телефона через llama.cpp. Большие модели отвечают лучше, но медленнее, занимают больше памяти и нагревают телефон. Файл .gguf также можно загрузить в <b>AI models</b> в разделе «Файлы».'],
+  ['Models run on this phone with LiteRT-LM (fallback order: NPU → GPU → CPU). Bigger models answer better but slower, use more memory and make the phone warm. You can also upload a .litertlm file to <b>AI models</b> in Files.', 'Os modelos rodam neste celular com LiteRT-LM (ordem de fallback: NPU → GPU → CPU). Modelos maiores respondem melhor, mas mais devagar, usam mais memória e aquecem o celular. Você também pode enviar um arquivo .litertlm para <b>AI models</b> em Arquivos.', 'تعمل النماذج على هذا الهاتف باستخدام LiteRT-LM (ترتيب الاحتياطي: NPU ← GPU ← CPU). النماذج الأكبر تجيب بشكل أفضل لكن ببطء أكثر، وتستهلك ذاكرة أكبر وتُسخّن الهاتف. يمكنك أيضًا رفع ملف .litertlm إلى <b>AI models</b> في الملفات.', 'Модели работают на этом телефоне через LiteRT-LM (порядок резервирования: NPU → GPU → CPU). Большие модели отвечают лучше, но медленнее, занимают больше памяти и нагревают телефон. Файл .litertlm также можно загрузить в <b>AI models</b> в разделе «Файлы».'],
+  ['Check NPU', 'Verificar NPU', 'فحص NPU', 'Проверить NPU'],
+  ['Add NPU version', 'Adicionar versão NPU', 'إضافة نسخة NPU', 'Добавить версию NPU'],
+  ['NPU ready', 'NPU pronta', 'NPU جاهز', 'NPU готова'],
+  ['Not supported by LiteRT-LM', 'Não compatível com LiteRT-LM', 'غير مدعوم بواسطة LiteRT-LM', 'Не поддерживается LiteRT-LM'],
   ['Cloud services', 'Serviços na nuvem', 'الخدمات السحابية', 'Облачные сервисы'],
   ['Service', 'Serviço', 'الخدمة', 'Сервис'],
   ['OpenAI-compatible (OpenRouter, Groq, Ollama, LM Studio…)', 'Compatível com OpenAI (OpenRouter, Groq, Ollama, LM Studio…)', 'متوافق مع OpenAI (OpenRouter وGroq وOllama وLM Studio…)', 'Совместимый с OpenAI (OpenRouter, Groq, Ollama, LM Studio…)'],
@@ -2725,7 +2729,7 @@ const DASH_ROWS = [
   ['Archives can be up to 512 MB', 'Os arquivos podem ter até 512 MB', 'يصل حجم الأرشيف إلى 512 ميغابايت', 'Архивы могут быть до 512 МБ'],
   ['Wait for the current upload to finish', 'Aguarde o envio atual terminar', 'انتظر انتهاء الرفع الحالي', 'Дождитесь окончания текущей загрузки'],
   ['Download a model or connect a cloud service first', 'Baixe um modelo ou conecte um serviço na nuvem primeiro', 'نزّل نموذجًا أو اربط خدمة سحابية أولًا', 'Сначала скачайте модель или подключите облачный сервис'],
-  ['llama.cpp installed', 'llama.cpp instalado', 'تم تثبيت llama.cpp', 'llama.cpp установлен'],
+  ['LiteRT-LM installed', 'LiteRT-LM instalado', 'تم تثبيت LiteRT-LM', 'LiteRT-LM установлен'],
   ['Downloading the update', 'Baixando a atualização', 'جارٍ تنزيل التحديث', 'Скачивание обновления'],
   ['Checked for updates', 'Atualizações verificadas', 'تم التحقق من التحديثات', 'Обновления проверены'],
   ['API key not available', 'Chave da API indisponível', 'مفتاح API غير متاح', 'Ключ API недоступен'],
@@ -2772,7 +2776,8 @@ const DASH_ROWS = [
   ['Reading it aloud on the phone', 'Lendo em voz alta no celular', 'جارٍ القراءة بصوت عالٍ على الهاتف', 'Озвучивание на телефоне'],
   ['Cleared', 'Limpo', 'تم المسح', 'Очищено'],
   ['Turning on AI', 'Ligando a IA', 'جارٍ تشغيل الذكاء الاصطناعي', 'Включение ИИ'],
-  ['Installing llama.cpp: follow it in Modules', 'Instalando o llama.cpp: acompanhe em Módulos', 'جارٍ تثبيت llama.cpp: تابعه في «الوحدات»', 'Установка llama.cpp: следите за ней в разделе «Модули»'],
+  ['Installing LiteRT-LM: follow it in Modules', 'Instalando o LiteRT-LM: acompanhe em Módulos', 'جارٍ تثبيت LiteRT-LM: تابعه في «الوحدات»', 'Установка LiteRT-LM: следите за ней в разделе «Модули»'],
+  ['Checking NPU availability…', 'Verificando disponibilidade da NPU…', 'جارٍ التحقق من توفر NPU…', 'Проверка доступности NPU…'],
   ['Model list updated', 'Lista de modelos atualizada', 'تم تحديث قائمة النماذج', 'Список моделей обновлён'],
   ['Disconnected', 'Desconectado', 'تم قطع الاتصال', 'Отключено'],
   ['New key made', 'Nova chave criada', 'تم إنشاء مفتاح جديد', 'Новый ключ создан'],
@@ -6519,25 +6524,33 @@ async function renderAi() {
 
   const st = {ready: ['running', 'Ready'], loading: ['starting', 'Loading the model…'], starting: ['starting', 'Starting…'], benchmarking: ['starting', 'Benchmarking…'], backoff: ['backoff', 'Keeps crashing: see its logs'], stopped: ['', 'Not running'], none: ['', 'No model chosen']}[s.localState] || ['', s.localState];
   const bm = s.benchmark, speed = x => x ? `${x.tg.toFixed(1)} words/s (reads ${Math.round(x.pp)}/s)` : 'not measured';
-  const failed = (bm?.failed || []).map(x => x.device), gpus = s.devices.filter(d => !failed.includes(d.id));
-  // A GPU that crashed in the benchmark is never used; the server falls back to the CPU.
-  const where = s.device === 'cpu' ? 'CPU' : s.device === 'gpu' ? (gpus[0]?.name || 'CPU (no working GPU)') : bm ? ((bm.gpu?.tg || 0) > (bm.cpu?.tg || 0) ? bm.gpu.name : 'CPU') + ' (fastest)' : 'CPU (run the benchmark to compare)';
+  const backendLabel = b => b === 'npu' ? (s.soc ? `NPU (${s.soc})` : 'NPU') : b === 'gpu' ? 'GPU' : 'CPU';
+  const activeText = s.activeBackend ? backendLabel(s.activeBackend)
+    : s.device === 'cpu' ? 'CPU'
+    : s.device === 'gpu' ? (s.gpuSupported ? 'GPU' : 'CPU (no working GPU)')
+    : s.device === 'npu' ? (s.npuSupported ? backendLabel('npu') : 'CPU (NPU unavailable)')
+    : (s.npuSupported ? 'NPU → GPU → CPU' : s.gpuSupported ? 'GPU → CPU' : 'CPU');
+  const failedList = s.failedBackends || [];
   const fromFile = `<button class="btn ghost sm" data-act="aiRuntimeFile" title="For testing a build before its release">Install from a file…</button>`;
   setHTML($('#aiLocalStatus'), !s.localSupported
     ? `<div class="notice">${icon('alert')}<span>${s.localUnsupported === 'android'
       ? 'Models on this phone need Android 10 or newer. Connect a cloud service below; everything else works.'
       : "Models can't run on this phone's CPU in this build. Connect a cloud service below; everything else works."}</span></div>`
     : !s.runtimeInstalled
-      ? `<div class="notice info wrap">${icon('download')}<span>Install llama.cpp to run models on this phone, on its GPU where it can (a ${bytes(s.runtimeBytes)} download).</span><button class="btn primary sm" data-act="aiRuntime">Install</button>${fromFile}</div>`
-      : `${s.runtimeOutdated ? `<div class="notice info wrap" style="margin-bottom:10px">${icon('sparkle')}<span>This Homedroid version comes with a newer llama.cpp.</span><button class="btn primary sm" data-act="aiRuntime">Update</button>${fromFile}</div>` : ''}
-        <div class="row" style="flex-wrap:wrap"><span class="badge ${st[0]}">${esc(st[1])}</span><span class="hint grow">${s.localModel ? esc(s.localModel) : ''} · runs on ${esc(where)} · ${s.effectiveThreads} threads · ${Math.round(s.ramTotalMb / 1024)} GB RAM</span>
+      ? `<div class="notice info wrap">${icon('download')}<span>Install LiteRT-LM to run models on this phone with NPU → GPU → CPU fallback (a ${bytes(s.runtimeBytes)} download).</span><button class="btn primary sm" data-act="aiRuntime">Install</button>${fromFile}</div>`
+      : `${s.runtimeOutdated ? `<div class="notice info wrap" style="margin-bottom:10px">${icon('sparkle')}<span>This Homedroid version comes with a newer LiteRT-LM.</span><button class="btn primary sm" data-act="aiRuntime">Update</button>${fromFile}</div>` : ''}
+        <div class="row" style="flex-wrap:wrap"><span class="badge ${st[0]}">${esc(st[1])}</span><span class="hint grow">${s.localModel ? `<span translate="no">${esc(s.localModel)}</span> · ` : ''}${s.activeBackend ? 'running on ' : 'order '}<span translate="no">${esc(activeText)}</span> · ${s.effectiveThreads} threads · ${Math.round(s.ramTotalMb / 1024)} GB RAM</span>
+        <button class="btn ghost sm" data-act="aiProbe" ${s.probing ? 'disabled' : ''}>${icon('sparkle')}Check NPU</button>
         <button class="btn ghost sm" data-act="aiBenchmark" ${s.localModel ? '' : 'disabled'}>${icon('pulse')}Benchmark</button>
         <button class="btn ghost sm" data-act="logs" data-svc="ai-llama" data-name="AI model">${icon('logs')}Logs</button></div>
         ${s.localState === 'loading' && s.localError ? `<div class="hint">Waiting for the model: ${esc(s.localError)}</div>` : ''}
-        <div class="hint">GPU: ${s.devices.length ?s.devices.map(d => esc(d.name)).join(', ') : 'none that llama.cpp can use'}${bm?.failed?.length ? ` · <span style="color:var(--bad)">${bm.failed.map(x => esc(x.name)).join(', ')} crashed llama.cpp in the benchmark, so models run on the CPU</span>` : ''}${bm ? ` · Benchmark of ${esc(bm.model)}: CPU ${speed(bm.cpu)}${bm.gpu ? `, ${esc(bm.gpu.name)} ${speed(bm.gpu)}` : ''}` : ''}</div>`);
+        <div class="hint">Backends: ${s.npuSupported ? `<span translate="no">${esc(backendLabel('npu'))}</span>, ` : ''}${s.gpuSupported ? 'GPU, ' : ''}CPU${!s.npuProbed ? ' · NPU not checked yet' : !s.npuSupported && s.npuReason ? ` · NPU unavailable (${esc(s.npuReason)})` : ''}${failedList.length ? ` · <span style="color:var(--bad)">Skipped after crash/error: <span translate="no">${esc(failedList.join(', '))}</span></span>` : ''}${bm ? ` · Benchmark of <span translate="no">${esc(bm.model)}</span>: CPU ${speed(bm.cpu)}${bm.gpu ? `, GPU ${speed(bm.gpu)}` : ''}${bm.npu ? `, NPU ${speed(bm.npu)}` : ''}` : ''}</div>`);
   const f = $('#aiRunForm').elements;
   $('#aiRunForm').classList.toggle('hidden', !s.localSupported || !s.runtimeInstalled);
-  setHTML(f.localModel, `<option value="">None</option>` + s.files.map(x => `<option value="${esc(x.file)}">${esc(x.file)} (${bytes(x.bytes)})</option>`).join(''));
+  const runnableFiles = s.files.filter(x => !x.legacy && !x.npuOnly);
+  setHTML(f.localModel, `<option value="">None</option>` + runnableFiles.map(x => `<option translate="no" value="${esc(x.file)}">${esc(x.file)} (${bytes(x.bytes)})</option>`).join(''));
+  const npuOpt = f.device.querySelector?.('option[value="npu"]');
+  if (npuOpt) npuOpt.disabled = !s.npuSupported;
   setHTML(f.threads, `<option value="0">Auto (${s.effectiveThreads})</option>` + Array.from({length: s.cores}, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join(''));
   setHTML(f.modelsDir, s.modelsDirs.map(d => `<option value="${esc(d.path || '')}">${esc(d.label)}</option>`).join(''));
   f.modelsDir.closest('label').classList.toggle('hidden', s.modelsDirs.length < 2);
@@ -6552,17 +6565,23 @@ async function renderAi() {
     : d.state === 'failed' ? `<div class="notice">${icon('alert')}<span>Downloading ${esc(d.name)} failed: ${esc(d.error)}. Downloading it again resumes where it stopped.</span></div>` : '');
   if (!s.localSupported) return setHTML($('#aiCatalog'), ''), renderAiCloud(s);
   const busy = d && (d.state === 'running' || d.state === 'checking');
-  const extra = s.files.filter(x => !s.catalog.some(c => c.file === x.file));
+  const npuFiles = new Set(s.catalog.filter(c => c.npu).map(c => c.npu.file));
+  const extra = s.files.filter(x => !s.catalog.some(c => c.file === x.file) && !npuFiles.has(x.file));
   // The recommendation first: the best model this phone runs comfortably and quickly enough.
   const catalog = [...s.catalog].sort((a, b) => b.recommended - a.recommended);
   setHTML($('#aiCatalog'), `<div class="card" style="box-shadow:none">${catalog.map(c => {
     const [cls, fit] = c.recommended ? ['running', 'Recommended for this phone'] : FIT[c.fit] || fits(c.ramMb, s.ramTotalMb);
     const why = [bytes(c.bytes), c.reason || c.note].filter(Boolean).join(' · ');
-    return `<div class="item"${c.recommended ? ' style="background:var(--ok-soft)"' : ''}><div class="grow"><div class="name">${esc(c.name)}</div><div class="hint">${esc(why)}</div></div>
+    const npuBtn = !c.npu || !s.npuSupported ? ''
+      : c.npu.downloaded
+        ? `<span class="badge running">NPU ready</span><button class="btn ghost sm icon danger" data-act="aiDelete" data-file="${esc(c.npu.file)}" title="Delete" aria-label="Delete">${icon('trash')}</button>`
+        : `<button class="btn sm" data-act="aiDownloadNpu" data-id="${esc(c.id)}" ${busy ? 'disabled' : ''}>${icon('download')}Add NPU version (${bytes(c.npu.bytes)})</button>`;
+    return `<div class="item"${c.recommended ? ' style="background:var(--ok-soft)"' : ''}><div class="grow"><div class="name" translate="no">${esc(c.name)}</div><div class="hint">${esc(why)}</div></div>
       <span class="badge ${cls}" title="Needs about ${(c.ramMb / 1024).toFixed(1)} GB of RAM${c.wordsPerSecond ? `; about ${c.wordsPerSecond.toFixed(1)} words/s here` : ''}">${fit}</span>
+      ${npuBtn}
       ${c.downloaded ? `<button class="btn ghost sm icon danger" data-act="aiDelete" data-file="${esc(c.file)}" title="Delete" aria-label="Delete">${icon('trash')}</button>`
         : `<button class="btn ${c.recommended ? 'primary ' : ''}sm" data-act="aiDownload" data-id="${esc(c.id)}" ${busy || c.fit === 'no-space' ? 'disabled' : ''}>${icon('download')}Download</button>`}</div>`;
-  }).join('')}${extra.map(x => `<div class="item"><div class="grow"><div class="name" translate="no">${esc(x.file)}</div><div class="hint">${bytes(x.bytes)} · added by you</div></div>
+  }).join('')}${extra.map(x => `<div class="item"><div class="grow"><div class="name" translate="no">${esc(x.file)}</div><div class="hint">${bytes(x.bytes)} · ${x.legacy ? 'Not supported by LiteRT-LM' : 'added by you'}</div></div>
       <button class="btn ghost sm icon danger" data-act="aiDelete" data-file="${esc(x.file)}" title="Delete" aria-label="Delete">${icon('trash')}</button></div>`).join('')}</div>`);
   renderAiCloud(s);
 }
@@ -6615,7 +6634,7 @@ $('#aiRuntimePick').onchange = async e => {
   toast('Uploading ' + file.name + '…');
   const res = await fetch(apiBase() + 'ai/runtime/upload', {method: 'POST', headers: {'X-Homedroid-Request': '1'}, body: file});
   const data = await res.json().catch(() => ({}));
-  if (res.ok) toast('llama.cpp installed'); else toast(data.error || res.statusText, true);
+  if (res.ok) toast('LiteRT-LM installed'); else toast(data.error || res.statusText, true);
   refresh();
 };
 $('#aiFallback').onchange = e => run(api('ai/settings', {method: 'POST', body: {fallback: e.target.value}}), 'Saved');
@@ -6932,10 +6951,12 @@ const ACT = {
   },
   aiNew() { aiState.ctrl?.abort(); aiState.msgs = []; aiSave(); drawChat(); $('#aiText').focus(); },
   aiEnable: () => run(api('modules/ai/enable', {method: 'POST'}), 'Turning on AI'),
-  aiRuntime: () => run(api('ai/runtime/install', {method: 'POST'}), 'Installing llama.cpp: follow it in Modules'),
+  aiRuntime: () => run(api('ai/runtime/install', {method: 'POST'}), 'Installing LiteRT-LM: follow it in Modules'),
+  aiProbe: () => run(api('ai/probe', {method: 'POST'}), 'Checking NPU availability…'),
   aiBenchmark: () => run(api('ai/benchmark', {method: 'POST'}), 'Benchmarking: the model pauses for a minute or two; follow it in Modules'),
   aiRuntimeFile: () => $('#aiRuntimePick').click(),
   aiDownload: b => run(api('ai/download', {method: 'POST', body: {id: b.dataset.id}}), 'Downloading'),
+  aiDownloadNpu: b => run(api('ai/download', {method: 'POST', body: {id: b.dataset.id, variant: 'npu'}}), 'Downloading'),
   aiCancel: () => run(api('ai/download/cancel', {method: 'POST'})),
   async aiDelete(b) {
     if (await ask({title: `Delete ${b.dataset.file}?`, text: 'You can download it again later.', confirm: 'Delete', danger: true}))

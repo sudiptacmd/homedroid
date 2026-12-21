@@ -151,7 +151,7 @@
     <string name="service_web">Hospedagem web</string>
     <string name="service_cloudflare">Túnel Cloudflare</string>
     <string name="service_tailscale">Tailscale</string>
-    <string name="service_ai">IA (llama.cpp)</string>
+    <string name="service_ai">IA (LiteRT-LM)</string>
 
     <string name="lock_title">O Homedroid está bloqueado</string>
     <string name="lock_subtitle">Digite seu PIN para continuar.</string>

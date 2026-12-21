@@ -9,7 +9,10 @@ are the patch files in `native/patches/`.
 | Caddy | v2.11.4 | Apache-2.0 | https://github.com/caddyserver/caddy |
 | cloudflared | 2026.9.3 | Apache-2.0 | https://github.com/cloudflare/cloudflared |
 | Tailscale (tailscaled and CLI) | v1.102.5 | BSD-3-Clause | https://github.com/tailscale/tailscale |
-| llama.cpp (server and llama-bench, built by `native/build-llama.sh`; downloaded when local AI is turned on, not in the APK) | v0.5.0 (see `native/build-llama.sh`) | MIT | https://github.com/ggml-org/llama.cpp |
+| LiteRT-LM (`litertlm-server` built by `native/build-litertlm.sh` with prebuilt `liblitert-lm.so`; downloaded when local AI is turned on, not in the APK) | v0.21.0 (see `native/build-litertlm.sh`) | Apache-2.0 | https://github.com/google-ai-edge/LiteRT-LM |
+| LiteRT NPU Runtime dispatch libraries (Qualcomm, MediaTek, Google Tensor; bundled in `dispatch/` on `arm64-v8a`, downloaded with the AI runtime) | 2.5.0 (see `native/build-litertlm.sh`) | Apache-2.0 | https://github.com/google-ai-edge/LiteRT |
+| cpp-httplib (HTTP server used by `litertlm-server`) | v0.72.0 (see `native/build-litertlm.sh`) | MIT | https://github.com/yhirose/cpp-httplib |
+| nlohmann/json (JSON library used by `litertlm-server`) | v3.12.0 (see `native/build-litertlm.sh`) | MIT | https://github.com/nlohmann/json |
 | PRoot (Termux fork) | 5.1.107.95 | GPL-2.0-or-later | https://github.com/termux/proot |
 | talloc | 2.4.3 | LGPL-3.0-or-later | https://talloc.samba.org |
 | FFmpeg | 9.0.2 (LGPL build, no GPL components enabled) | LGPL-2.1-or-later | https://ffmpeg.org |
@@ -75,3 +78,4 @@ user installs the corresponding app, and remain under their own licenses:
 - YTPTube container image (MIT, with Debian, Python, ffmpeg and yt-dlp inside under their own licenses): https://github.com/arabcoders/ytptube
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
+- Optional local AI models from Hugging Face (`litert-community`): downloaded only when you choose them, each under its own license. Qwen and Gemma 4 models are Apache-2.0; Liquid AI **LFM2.5** and **LFM3** models are under the **LFM Open License v1.0** (https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/blob/main/LICENSE).

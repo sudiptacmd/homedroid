@@ -386,8 +386,8 @@
 <article class="feature">
 <span class="eyebrow">06 / COMPUTE & CONTROL</span>
 <h3>Local AI, data and phone clusters</h3>
-<p>Run llama.cpp with an OpenAI-compatible API on :8090/v1. Pair phones, move apps, or load-balance deployments. Browse SQLite databases with a schema diagram and SQL console, and let AI assistants manage the server over MCP.</p>
-<span class="feature-meta">llama.cpp · SQLite · MCP · clusters</span>
+<p>Run LiteRT-LM (NPU → GPU → CPU) with an OpenAI-compatible API on :8090/v1. Pair phones, move apps, or load-balance deployments. Browse SQLite databases with a schema diagram and SQL console, and let AI assistants manage the server over MCP.</p>
+<span class="feature-meta">LiteRT-LM · SQLite · MCP · clusters</span>
 </article>
 <article class="feature">
 <span class="eyebrow">07 / MAIL</span>
@@ -487,10 +487,10 @@
 <td>Only while streaming or recording. Uses more battery and warms the phone.</td>
 </tr>
 <tr>
-<th scope="row">Local AI (llama.cpp)</th>
-<td>model size + 0.3–1 GB</td>
+<th scope="row">Local AI (LiteRT-LM)</th>
+<td>model size + 0.4–1 GB</td>
 <td><span class="cpu high">high</span></td>
-<td>Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB.</td>
+<td>Uses NPU, then GPU, then CPU as available (NPU needs a chipset-matched model and vendor runtime libraries). LFM2.5 1.2B needs about 1.3 GB in all, Gemma 4 E2B about 2.2 GB.</td>
 </tr>
 <tr>
 <th scope="row">Wake on LAN</th>
@@ -1098,7 +1098,7 @@
 </details>
 <details>
 <summary>Which Android versions are supported?</summary>
-<p>Android 8.0 or newer is required. On Android 7 or older, installing the APK fails with &ldquo;There was a problem parsing the package&rdquo;; the phone is too old, and the download is not damaged. APKs are available for arm64-v8a, armeabi-v7a and x86_64, plus a universal build. A 64-bit phone is recommended; Immich, Home Assistant, Jellyfin and local llama.cpp models need one, and local models also need Android 10 or newer. Leave storage for the apps and media you install.</p>
+<p>Android 8.0 or newer is required. On Android 7 or older, installing the APK fails with &ldquo;There was a problem parsing the package&rdquo;; the phone is too old, and the download is not damaged. APKs are available for arm64-v8a, armeabi-v7a and x86_64, plus a universal build. A 64-bit phone is recommended; Immich, Home Assistant, Jellyfin and local LiteRT-LM models need one, and local models also need Android 10 or newer. Leave storage for the apps and media you install.</p>
 </details>
 </div>
 </section>

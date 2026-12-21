@@ -358,7 +358,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       const tick = () => { if (res.destroyed) return; if (i === words.length) return res.end('data: [DONE]\n\n'); res.write('data: ' + JSON.stringify({choices: [{delta: {content: words[i++] + ' '}}]}) + '\n\n'); later(tick, 35); }; tick(); return;
     }
     if (action === 'settings') {
-      if (b.localModel && !a.files.some(x => x.file === b.localModel)) fail(400, 'Download that model first');
+      if (b.localModel && (!String(b.localModel).endsWith('.litertlm') || !a.files.some(x => x.file === b.localModel))) fail(400, 'Download that model first');
+      if ('device' in b && !['auto', 'npu', 'gpu', 'cpu'].includes(b.device)) fail(400, 'Pick Auto, NPU, GPU or CPU');
       if ('contextSize' in b && (b.contextSize < 512 || b.contextSize > 32768)) fail(400, 'Context must be 512–32768 tokens');
       for (const k of ['localModel', 'contextSize', 'threads', 'device', 'modelsDir', 'fallback']) if (k in b) a[k] = b[k];
       a.loadingUntil = Date.now() + delayMs; return send(res, ok);
@@ -374,17 +375,28 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (action === 'download') {
       if (a.download?.state === 'running') fail(409, 'Another model is downloading');
       const entry = F.AI_CATALOG.find(x => x.id === b.id);
-      const file = entry?.file || String(b.url || '').split('/').pop().split('?')[0];
-      if (!entry && (!String(b.url).startsWith('https://') || !/^[\w.-]+\.gguf$/.test(file))) fail(400, 'Paste an https:// link to a .gguf file');
+      const isNpu = b.variant === 'npu';
+      let file, total, name;
+      if (isNpu) {
+        if (!a.npuSupported) fail(409, 'Check NPU availability before downloading an NPU version');
+        const npuVar = entry && a.soc && entry.npu[a.soc];
+        if (!npuVar) fail(404, 'No NPU version for ' + (a.soc || 'this device'));
+        file = npuVar.file; total = npuVar.bytes; name = `${entry.name} (NPU · ${a.soc})`;
+      } else {
+        file = entry?.file || String(b.url || '').split('/').pop().split('?')[0];
+        if (!entry && (!String(b.url).startsWith('https://') || !/^[\w.-]+\.litertlm$/.test(file))) fail(400, 'Paste an https:// link to a .litertlm file');
+        total = entry?.bytes || 100000000; name = entry?.name || file;
+      }
       if (a.files.some(x => x.file === file)) fail(409, 'Model already downloaded');
-      const d = a.download = {name: entry?.name || file, file, state: 'running', done: 0, total: entry?.bytes || 100000000, error: null};
-      const tick = () => { if (d.state !== 'running') return; d.done = Math.min(d.total, d.done + Math.ceil(d.total / 5)); if (d.done === d.total) { d.state = 'done'; a.files.push({file, bytes: d.total}); } else later(tick); }; later(tick);
+      const d = a.download = {name, file, state: 'running', done: 0, total, error: null};
+      const tick = () => { if (d.state !== 'running') return; d.done = Math.min(d.total, d.done + Math.ceil(d.total / 5)); if (d.done === d.total) { d.state = 'done'; a.files.push({file, bytes: d.total, legacy: false, npuOnly: isNpu}); } else later(tick); }; later(tick);
       return send(res, d);
     }
     if (action === 'download/cancel') { if (a.download) a.download.state = 'cancelled'; return send(res, ok); }
-    if (action === 'runtime/install' || action === 'runtime/upload') return send(res, job(p, 'Installing llama.cpp', () => { a.runtimeInstalled = true; a.runtimeOutdated = false; }));
+    if (action === 'probe') { a.npuProbed = true; a.npuSupported = true; a.npuReason = 'Qualcomm NPU runtime available'; a.gpuSupported = true; return send(res, ok); }
+    if (action === 'runtime/install' || action === 'runtime/upload') return send(res, job(p, 'Installing LiteRT-LM', () => { a.runtimeInstalled = true; a.runtimeOutdated = false; a.npuProbed = true; }));
     if (action === 'benchmark') {
-      const result = job(p, 'Benchmarking AI', () => { a.benchmarking = false; a.benchmark = {model: a.localModel, bytes: 1117320736, at: Date.now(), cpu: {pp: 61, tg: 12}, gpu: {pp: 142, tg: 17, name: 'Demo GPU', device: 'Vulkan0'}}; });
+      const result = job(p, 'Benchmarking AI', () => { a.benchmarking = false; a.benchmark = {model: a.localModel, bytes: 737427456, at: Date.now(), cpu: {pp: 81, tg: 18}, gpu: {pp: 162, tg: 24}, npu: a.npuSupported ? {pp: 320, tg: 42} : undefined}; });
       a.benchmarking = true; return send(res, result);
     }
     if (action === 'speak') { p.lastSpoken = b.text; return send(res, ok); }

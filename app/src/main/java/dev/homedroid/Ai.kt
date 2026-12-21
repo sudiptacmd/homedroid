@@ -9,8 +9,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.net.URL
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -36,8 +34,8 @@ class AiConfig(ctx: Context) {
         set(v) = secrets.put("key", v)
 
     /**
-     * The key llama-server's loopback port requires (LLAMA_API_KEY) and our own proxy sends, so a
-     * program on the phone or a tailnet peer can't use the model by connecting to 127.0.0.1:8091.
+     * The key litertlm-server's loopback port requires (LITERTLM_API_KEY) and our own proxy sends,
+     * so a program on the phone or a tailnet peer can't use the model by connecting to 127.0.0.1:8091.
      */
     val localKey: String
         get() = secrets.get("local_key") ?: if (secrets.unreadable("local_key")) "" else newKey().also { secrets.put("local_key", it) }
@@ -48,9 +46,9 @@ class AiConfig(ctx: Context) {
         } catch (_: Exception) { emptyList() }
         set(v) = secrets.put("providers", JSONArray().apply { v.forEach { put(it.toStored()) } }.toString())
 
-    /** The downloaded model file the phone runs, if any. */
+    /** The downloaded `.litertlm` model file the phone runs, if any. Legacy `.gguf` selections migrate to null. */
     var localModel: String?
-        get() = prefs.getString("local_model", null)
+        get() = prefs.getString("local_model", null)?.takeUnless { it.endsWith(".gguf") }
         set(v) = prefs.edit().putString("local_model", v).apply()
 
     var contextSize: Int
@@ -82,19 +80,18 @@ class AiConfig(ctx: Context) {
 /**
  * The AI module: an OpenAI-compatible API on [AiCore.PORT] for other apps (with its own key),
  * the dashboard's chat, model downloads, and the cloud services the user connected. Models
- * on the phone run in llama.cpp built for Android (see [LlamaRuntime], [spec]); the API forwards to it or
- * to a cloud service by the model's id.
+ * on the phone run in LiteRT-LM built for Android (see [LiteRtRuntime], [spec]); the API forwards
+ * to it or to a cloud service by the model's id.
  */
 class Ai(context: Context) {
     private val ctx: Context = context.applicationContext
     val cfg = AiConfig(ctx)
-    private val paths = Paths(ctx)
-    private val llama = LlamaRuntime(ctx)
+    private val rt = LiteRtRuntime(ctx)
     private var router: Http? = null
     // Wrong keys on the API count like wrong dashboard passwords: a cooldown per address.
     private val guard = AuthSecurity()
 
-    class Download(val name: String, val file: String) {
+    class Download(val name: String, val file: String, val isNpu: Boolean = false) {
         @Volatile var total = 0L
         @Volatile var done = 0L
         @Volatile var state = "running"
@@ -105,6 +102,7 @@ class Ai(context: Context) {
     }
 
     @Volatile private var download: Download? = null
+    @Volatile private var probing = false
 
     @Synchronized fun start() {
         if (!cfg.enabled || router != null) return
@@ -118,27 +116,36 @@ class Ai(context: Context) {
     val running get() = router != null
 
     val modelsDir get() = dir(ctx)
-    val localSupported get() = llama.supported
+    val localSupported get() = rt.supported
     private fun unsupportedMessage() =
-        if (llama.unsupported == LlamaRuntime.UNSUPPORTED_ANDROID) "Models on this phone need Android 10 or newer; connect a cloud service instead"
+        if (rt.unsupported == LiteRtRuntime.UNSUPPORTED_ANDROID) "Models on this phone need Android 10 or newer; connect a cloud service instead"
         else "Models can't run on this phone's CPU; connect a cloud service instead"
-    val runtimeInstalled get() = llama.installed
-    private val localAlias get() = cfg.localModel?.takeIf { File(modelsDir, it).isFile }?.let(::alias)
+    val runtimeInstalled get() = rt.installed
+    private val localAlias get() = cfg.localModel?.takeIf { it.endsWith(".litertlm") && File(modelsDir, it).isFile }?.let(::alias)
 
-    /** The local server answers /health once the model is loaded. */
+    /** The local server answers /health once the model is loaded, reporting the active backend. */
     private fun localUp(): Boolean = localAlias != null && try {
         (URL("http://127.0.0.1:${AiCore.LOCAL_PORT}/health").openConnection() as HttpURLConnection).run {
             connectTimeout = 500; readTimeout = 1000
-            try { (responseCode == 200).also { healthError = if (it) null else "health check answered $responseCode" } } finally { disconnect() }
+            try {
+                val code = responseCode
+                val body = (if (code == 200) inputStream else errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+                (code == 200).also { ok ->
+                    healthError = if (ok) null else "health check answered $code"
+                    activeBackend = if (ok) LiteRtBackendsCore.parseHealth(body) else null
+                }
+            } finally { disconnect() }
         }
     } catch (e: IOException) {
         // Expected while the model loads; shown in the dashboard if it stays that way.
         healthError = e.message ?: e.javaClass.simpleName
+        activeBackend = null
         false
     }
 
     /** Why the last health check of the local model failed, for the dashboard. */
     @Volatile private var healthError: String? = null
+    @Volatile private var activeBackend: String? = null
 
     // Android 9 has no thermal status API; there the local model is never skipped for heat.
     private fun hot() = Build.VERSION.SDK_INT >= 29 &&
@@ -250,8 +257,20 @@ class Ai(context: Context) {
 
     fun json(): JSONObject {
         val dev = Device(ctx)
-        val files = modelsDir.listFiles { f -> f.isFile && f.name.endsWith(".gguf") }.orEmpty().sortedBy { it.name }
+        val dirFile = modelsDir.apply { mkdirs() }
+        val allFiles = dirFile.listFiles { f -> f.isFile && (f.name.endsWith(".litertlm") || f.name.endsWith(".gguf")) }.orEmpty().sortedBy { it.name }
+        val npuFileNames = AiCore.CATALOG.flatMap { m -> m.npu.values.map { it.file } }.toSet()
         val daemon = ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == SERVICE }
+        val probe = rt.probe()
+        val isReady = cfg.localModel != null && daemon?.state == Supervisor.State.RUNNING && localUp()
+        val localState = when {
+            cfg.localModel == null -> "none"
+            benchmarking -> "benchmarking"
+            daemon == null -> "stopped"
+            daemon.state != Supervisor.State.RUNNING -> daemon.state.name.lowercase()
+            isReady -> "ready"
+            else -> "loading"
+        }
         return JSONObject()
             .put("enabled", cfg.enabled)
             .put("running", running)
@@ -261,47 +280,58 @@ class Ai(context: Context) {
             .put("ramTotalMb", dev.ramTotalMb)
             .put("cores", Runtime.getRuntime().availableProcessors())
             .put("localSupported", localSupported)
-            .put("localUnsupported", llama.unsupported ?: JSONObject.NULL)
+            .put("localUnsupported", rt.unsupported ?: JSONObject.NULL)
             .put("runtimeInstalled", runtimeInstalled)
-            .put("runtimeOutdated", llama.outdated)
-            .put("runtimeBytes", llama.bundle?.optLong("bytes") ?: 0)
-            .put("runtimeAbi", llama.abi)
-            .put("device", llama.device)
-            // Only once installed: listing devices runs the runtime.
-            .put("devices", JSONArray().apply { if (llama.installed) llama.devices().forEach { put(JSONObject().put("id", it.first).put("name", it.second)) } })
-            .put("benchmark", llama.benchmark ?: JSONObject.NULL)
+            .put("runtimeOutdated", rt.outdated)
+            .put("runtimeBytes", rt.bundle?.optLong("bytes") ?: 0)
+            .put("runtimeAbi", rt.abi)
+            .put("soc", rt.soc ?: JSONObject.NULL)
+            .put("npuProbed", probe != null)
+            .put("npuSupported", rt.npuReady)
+            .put("npuReason", probe?.npuReason ?: JSONObject.NULL)
+            .put("gpuSupported", rt.gpuReady)
+            .put("probing", probing)
+            .put("activeBackend", if (isReady) activeBackend ?: JSONObject.NULL else JSONObject.NULL)
+            .put("failedBackends", JSONArray(rt.failed().toList()))
+            .put("device", rt.device)
+            .put("devices", JSONArray().apply { rt.devices().forEach { put(JSONObject().put("id", it.first).put("name", it.second)) } })
+            .put("benchmark", rt.benchmark ?: JSONObject.NULL)
             .put("localModel", cfg.localModel ?: JSONObject.NULL)
-            .put("localState", when {
-                cfg.localModel == null -> "none"
-                benchmarking -> "benchmarking"
-                daemon == null -> "stopped"
-                daemon.state != Supervisor.State.RUNNING -> daemon.state.name.lowercase()
-                localUp() -> "ready"
-                else -> "loading"
-            })
+            .put("localState", localState)
             .put("localError", healthError ?: JSONObject.NULL)
             .put("contextSize", cfg.contextSize)
             .put("threads", cfg.threads)
             .put("effectiveThreads", cfg.effectiveThreads)
             .put("fallback", cfg.fallback)
-            .put("modelsDir", modelsDir.path)
-            .put("modelsFree", modelsDir.apply { mkdirs() }.usableSpace)
+            .put("modelsDir", dirFile.path)
+            .put("modelsFree", dirFile.usableSpace)
             .put("modelsDirs", JSONArray().apply {
                 put(JSONObject().put("path", JSONObject.NULL).put("label", "Inside the app"))
                 Storage.volumes(ctx).filter { it.removable }.forEach { v -> v.appDir?.let { put(JSONObject().put("path", File(it, "models").path).put("label", v.label)) } }
             })
-            .put("files", JSONArray().apply { files.forEach { put(JSONObject().put("file", it.name).put("bytes", it.length())) } })
+            .put("files", JSONArray().apply {
+                allFiles.forEach { f ->
+                    val legacy = f.name.endsWith(".gguf")
+                    val npuOnly = !legacy && f.name in npuFileNames
+                    put(JSONObject().put("file", f.name).put("bytes", f.length()).put("legacy", legacy).put("npuOnly", npuOnly))
+                }
+            })
             .put("catalog", JSONArray().apply {
-                val advice = AiCore.advise(AiCore.CATALOG, dev.ramTotalMb, modelsDir.usableSpace, Runtime.getRuntime().availableProcessors(),
-                    llama.measuredSpeed(), llama.benchmark?.let { b ->
+                val advice = AiCore.advise(AiCore.CATALOG, dev.ramTotalMb, dirFile.usableSpace, Runtime.getRuntime().availableProcessors(),
+                    rt.measuredSpeed(), rt.benchmark?.let { b ->
                         AiCore.CATALOG.firstOrNull { it.file == b.optString("model") }?.activeBytes ?: b.optLong("bytes")
                     }?.takeIf { it > 0 })
                 AiCore.CATALOG.forEach { m ->
                     val a = advice.getValue(m.id)
+                    val npuVar = rt.soc?.let { m.npu[it] }
                     put(JSONObject().put("id", m.id).put("name", m.name).put("bytes", m.bytes).put("ramMb", m.ramMb).put("note", m.note)
-                        .put("file", m.file).put("downloaded", File(modelsDir, m.file).isFile)
+                        .put("file", m.file).put("downloaded", File(dirFile, m.file).isFile)
                         .put("fit", a.fit).put("recommended", a.recommended).put("reason", a.reason)
-                        .put("wordsPerSecond", a.wordsPerSecond ?: JSONObject.NULL))
+                        .put("wordsPerSecond", a.wordsPerSecond ?: JSONObject.NULL)
+                        .put("npu", if (npuVar != null) {
+                            JSONObject().put("file", npuVar.file).put("bytes", npuVar.bytes)
+                                .put("downloaded", File(dirFile, npuVar.file).isFile)
+                        } else JSONObject.NULL))
                 }
             })
             .put("download", download?.json() ?: JSONObject.NULL)
@@ -310,7 +340,7 @@ class Ai(context: Context) {
     }
 
     fun handle(r: Request, seg: List<String>): Response {
-        // Read only by routes that take JSON: the runtime upload streams a 17 MB body instead.
+        // Read only by routes that take JSON: the runtime upload streams a binary tarball instead.
         val body by lazy { if (r.method == "POST") r.json() else JSONObject() }
         return when {
             r.method == "GET" && seg.isEmpty() -> Response.json(json())
@@ -331,22 +361,32 @@ class Ai(context: Context) {
             r.method == "POST" && seg == listOf("download", "cancel") -> { download?.cancelled = true; Response.ok() }
             r.method == "DELETE" && seg.size == 2 && seg[0] == "files" -> deleteModel(seg[1])
             r.method == "POST" && seg == listOf("runtime", "install") -> installRuntime()
-            r.method == "POST" && seg == listOf("runtime", "upload") -> llama.upload(r)?.let { Response.error(400, it) } ?: Response.ok().also {
-                // Listing devices runs the runtime for seconds: off the request thread, before the restart.
-                Thread({ llama.refreshDevices(); if (cfg.enabled) ServerService.reconcile(ctx, forceRestart = setOf(SERVICE)) }, "ai-runtime").apply { isDaemon = true; start() }
+            r.method == "POST" && seg == listOf("runtime", "upload") -> rt.upload(r)?.let { Response.error(400, it) } ?: Response.ok().also {
+                Thread({ rt.refreshProbe(); if (cfg.enabled) ServerService.reconcile(ctx, forceRestart = setOf(SERVICE)) }, "ai-runtime").apply { isDaemon = true; start() }
             }
+            r.method == "POST" && seg == listOf("probe") -> triggerProbe()
             r.method == "POST" && seg == listOf("benchmark") -> benchmark()
-            r.method == "POST" && seg == listOf("runtime", "remove") -> { llama.remove(); if (cfg.enabled) ServerService.reconcile(ctx); Response.ok() }
+            r.method == "POST" && seg == listOf("runtime", "remove") -> { rt.remove(); if (cfg.enabled) ServerService.reconcile(ctx); Response.ok() }
             else -> Response.error(404, "No such AI endpoint")
         }
+    }
+
+    private fun triggerProbe(): Response {
+        if (!rt.installed) return Response.error(409, "Install LiteRT-LM first")
+        if (probing) return Response.ok()
+        probing = true
+        Thread({
+            try { rt.refreshProbe() } finally { probing = false }
+        }, "litertlm-probe").apply { isDaemon = true; start() }
+        return Response.ok()
     }
 
     private fun saveSettings(body: JSONObject): Response {
         var restart = false
         if (body.has("localModel")) {
             val f = body.optString("localModel").ifEmpty { null }
-            if (f != null && !File(modelsDir, f).isFile) return Response.error(400, "Download that model first")
-            if (f != cfg.localModel) { cfg.localModel = f; restart = true }
+            if (f != null && (!f.endsWith(".litertlm") || !File(modelsDir, f).isFile)) return Response.error(400, "Download that model first")
+            if (f != cfg.localModel) { cfg.localModel = f; rt.clearFailed(); restart = true }
         }
         if (body.has("contextSize")) {
             val c = body.getInt("contextSize")
@@ -360,8 +400,8 @@ class Ai(context: Context) {
         }
         if (body.has("device")) {
             val d = body.optString("device")
-            if (d !in setOf("auto", "cpu", "gpu")) return Response.error(400, "Pick Auto, CPU or GPU")
-            if (d != llama.device) { llama.device = d; restart = true }
+            if (d !in setOf("auto", "npu", "gpu", "cpu")) return Response.error(400, "Pick Auto, NPU, GPU or CPU")
+            if (d != rt.device) { rt.device = d; rt.clearFailed(); restart = true }
         }
         if (body.has("fallback")) {
             val f = body.optString("fallback")
@@ -425,18 +465,33 @@ class Ai(context: Context) {
         if (!localSupported) return Response.error(409, unsupportedMessage())
         if (download?.state == "running") return Response.error(409, "Another model is downloading")
         val entry = AiCore.CATALOG.firstOrNull { it.id == body.optString("id") }
-        val url = entry?.url ?: body.optString("url").trim()
-        val name = Regex("[A-Za-z0-9._-]+\\.gguf").matchEntire(url.substringBefore('?').substringAfterLast('/'))?.value
-        if (!url.startsWith("https://") || name == null) return Response.error(400, "Paste an https:// link to a .gguf file, like a Hugging Face \"resolve\" link")
+        val isNpu = body.optString("variant") == "npu"
+        val url: String
+        val sha256: String?
+        val displayName: String
+        if (isNpu) {
+            if (!rt.npuReady) return Response.error(409, "Check NPU availability before downloading an NPU version")
+            val soc = rt.soc ?: return Response.error(409, "No NPU version is available for this phone's chipset")
+            val variant = entry?.npu?.get(soc) ?: return Response.error(404, "No NPU version for $soc")
+            url = variant.url
+            sha256 = variant.sha256
+            displayName = "${entry.name} (NPU · $soc)"
+        } else {
+            url = entry?.url ?: body.optString("url").trim()
+            sha256 = entry?.sha256
+            displayName = entry?.name ?: url.substringBefore('?').substringAfterLast('/')
+        }
+        val name = MODEL_FILE_REGEX.matchEntire(url.substringBefore('?').substringAfterLast('/'))?.value
+        if (!url.startsWith("https://") || name == null) return Response.error(400, "Paste an https:// link to a .litertlm file, like a Hugging Face \"resolve\" link")
         if (File(modelsDir, name).isFile) return Response.error(409, "$name is already downloaded")
-        val d = Download(entry?.name ?: name, name)
+        val d = Download(displayName, name, isNpu)
         download = d
-        Thread({ fetch(d, url, entry?.sha256) }, "ai-download").apply { isDaemon = true; start() }
+        Thread({ fetch(d, url, sha256, entry?.file) }, "ai-download").apply { isDaemon = true; start() }
         return Response.json(d.json())
     }
 
     /** Downloads into a .part file (resuming one left by an earlier attempt), checks it, then renames it. */
-    private fun fetch(d: Download, url: String, sha256: String?) {
+    private fun fetch(d: Download, url: String, sha256: String?, baseModelFile: String?) {
         val dir = modelsDir.apply { mkdirs() }
         val part = File(dir, d.file + ".part")
         try {
@@ -475,8 +530,17 @@ class Ai(context: Context) {
                 }
             }
             if (!part.renameTo(File(dir, d.file))) throw IOException("could not save the model")
-            // The first model is the one to run.
-            if (cfg.localModel == null) { cfg.localModel = d.file; if (cfg.enabled && runtimeInstalled) ServerService.reconcile(ctx) }
+            if (d.isNpu) {
+                // If the matching base model is active, restart so litertlm-server picks up --npu-model.
+                if (baseModelFile != null && cfg.localModel == baseModelFile && cfg.enabled && runtimeInstalled) {
+                    rt.clearFailed()
+                    ServerService.reconcile(ctx, forceRestart = setOf(SERVICE))
+                }
+            } else if (cfg.localModel == null) {
+                // The first universal model is the one to run.
+                cfg.localModel = d.file
+                if (cfg.enabled && runtimeInstalled) ServerService.reconcile(ctx)
+            }
             d.state = "done"
         } catch (e: Exception) {
             if (d.cancelled) part.delete()
@@ -486,12 +550,26 @@ class Ai(context: Context) {
     }
 
     private fun deleteModel(file: String): Response {
-        if (!Regex("[A-Za-z0-9._-]+\\.gguf").matches(file)) return Response.error(400, "invalid file")
+        if (!DELETE_FILE_REGEX.matches(file)) return Response.error(400, "invalid file")
         val f = File(modelsDir, file)
         if (!f.isFile) return Response.error(404, "No such model")
-        if (cfg.localModel == file) { cfg.localModel = null; if (cfg.enabled) ServerService.reconcile(ctx) }
-        // Give the server a moment to let go of it.
-        Thread({ Thread.sleep(1500); f.delete() }, "ai-delete").start()
+        val isActiveBase = cfg.localModel == file
+        val isActiveNpu = cfg.localModel?.let { active ->
+            AiCore.CATALOG.firstOrNull { it.file == active }?.npu?.values?.any { it.file == file }
+        } == true
+        if (isActiveBase) {
+            cfg.localModel = null
+            if (cfg.enabled) ServerService.reconcile(ctx)
+            // Give the server a moment to let go of it.
+            Thread({ Thread.sleep(1500); f.delete() }, "ai-delete").start()
+        } else if (isActiveNpu && cfg.enabled) {
+            // Unlink first so Ai.spec(ctx) stops passing --npu-model on the immediate restart.
+            f.delete()
+            ServerService.reconcile(ctx, forceRestart = setOf(SERVICE))
+        } else {
+            // Give the server a moment to let go of it.
+            Thread({ Thread.sleep(1500); f.delete() }, "ai-delete").start()
+        }
         return Response.ok()
     }
 
@@ -507,34 +585,35 @@ class Ai(context: Context) {
         return Response.ok()
     }
 
-    /** Downloads llama.cpp for this phone from this version's release. */
+    /** Downloads LiteRT-LM for this phone from this version's release. */
     private fun installRuntime(): Response {
-        if (!llama.supported) return Response.error(409, unsupportedMessage())
-        return job("Installing llama.cpp for this phone") {
-            Jobs.line("Downloading ${llama.bundle?.optString("file")} (${(llama.bundle?.optLong("bytes") ?: 0) shr 20} MB)")
-            llama.download()?.also { Jobs.line(it) } ?: run {
-                val devices = llama.refreshDevices()
-                Jobs.line(if (devices.isEmpty()) "Installed. No GPU that llama.cpp can use was found; models run on the CPU."
-                    else "Installed. GPU: " + devices.joinToString { "${it.second} (${it.first})" })
+        if (!rt.supported) return Response.error(409, unsupportedMessage())
+        return job("Installing LiteRT-LM for this phone") {
+            Jobs.line("Downloading ${rt.bundle?.optString("file")} (${(rt.bundle?.optLong("bytes") ?: 0) shr 20} MB)")
+            rt.download()?.also { Jobs.line(it) } ?: run {
+                val p = rt.refreshProbe()
+                Jobs.line("Installed. NPU: ${if (p.npu) "available" else p.npuReason}. GPU: ${if (p.gpu) "available" else p.gpuReason}.")
                 null
             }
         }
     }
 
     /**
-     * Measures the chosen model on the CPU and the GPU and keeps the result; "Auto" then uses
-     * the faster. The model server is stopped meanwhile: the phone has memory for one copy.
+     * Measures the chosen model across CPU, GPU (if available), and NPU (if available and
+     * downloaded). The model server is stopped meanwhile: the phone has memory for one copy.
      */
     private fun benchmark(): Response {
-        val file = cfg.localModel?.let { File(modelsDir, it) }?.takeIf { it.isFile } ?: return Response.error(409, "Pick a model to run first")
-        if (!llama.installed) return Response.error(409, "Install llama.cpp first")
+        val activeName = cfg.localModel ?: return Response.error(409, "Pick a model to run first")
+        val file = File(modelsDir, activeName).takeIf { it.isFile } ?: return Response.error(409, "Pick a model to run first")
+        if (!rt.installed) return Response.error(409, "Install LiteRT-LM first")
+        val npuFile = npuCompanionFor(activeName, modelsDir, rt.soc)
         return job("Benchmarking ${file.name}") {
             benchmarking = true
             try {
                 ServerService.reconcile(ctx)
                 val deadline = System.currentTimeMillis() + 30_000
                 while (ServerService.supervisor?.daemons?.any { it.spec.name == SERVICE } != false && System.currentTimeMillis() < deadline) Thread.sleep(500)
-                llama.benchmark = llama.bench(file, Jobs::line)
+                rt.benchmark = rt.bench(file, npuFile, Jobs::line)
                 null
             } finally { benchmarking = false }
         }
@@ -543,34 +622,48 @@ class Ai(context: Context) {
     companion object {
         const val SERVICE = "ai-llama"
 
+        private val MODEL_FILE_REGEX = Regex("[A-Za-z0-9._-]+\\.litertlm")
+        private val DELETE_FILE_REGEX = Regex("[A-Za-z0-9._-]+\\.(litertlm|gguf)")
+
         /** Set while a benchmark runs, so the model server stays stopped. */
         @Volatile var benchmarking = false
 
         fun dir(ctx: Context) = AiConfig(ctx).modelsDir?.let(::File) ?: File(ctx.filesDir, "ai/models")
 
         /** The model's name in the API: its file name without the extension. */
-        fun alias(file: String) = file.removeSuffix(".gguf").lowercase()
+        fun alias(file: String) = file.removeSuffix(".litertlm").lowercase()
 
-        /** The llama.cpp server for the chosen model, if the module is on and everything is in place. */
+        private fun npuCompanionFor(baseFile: String, dir: File, soc: String?): File? {
+            if (soc == null) return null
+            val variant = AiCore.CATALOG.firstOrNull { it.file == baseFile }?.npu?.get(soc) ?: return null
+            return File(dir, variant.file).takeIf { it.isFile }
+        }
+
+        /** The LiteRT-LM server for the chosen model, if the module is on and everything is in place. */
         fun spec(ctx: Context): Spec? {
             val c = AiConfig(ctx)
             val file = c.localModel ?: return null
-            val model = File(dir(ctx), file)
-            val llama = LlamaRuntime(ctx)
-            if (!c.enabled || benchmarking || !model.isFile || !llama.installed) return null
-            val args = listOf(
-                "-m", model.absolutePath, "--alias", alias(file),
-                "--host", "127.0.0.1", "--port", AiCore.LOCAL_PORT.toString(),
-                "-c", c.contextSize.toString(), "-t", c.effectiveThreads.toString(),
-                // llama.cpp's threads busy-wait for work by default (poll 50): on a phone that kept
-                // ~7 cores spinning while idle and drained the battery (0.9.0). Sleep instead, and
-                // let go of the model after 10 idle minutes (it reloads in seconds when asked).
-                "--poll", "0", "--sleep-idle-seconds", "600",
-                // The model's own chat template, which the MCP agent's tool calls need.
-                "--jinja",
-            ) + llama.deviceArgs()
+            val modelDir = dir(ctx)
+            val model = File(modelDir, file)
+            val rt = LiteRtRuntime(ctx)
+            if (!c.enabled || benchmarking || !model.isFile || !rt.installed) return null
+            val npuModel = npuCompanionFor(file, modelDir, rt.soc)
+            val args = buildList {
+                add("--model"); add(model.absolutePath)
+                if (npuModel != null) { add("--npu-model"); add(npuModel.absolutePath) }
+                add("--alias"); add(alias(file))
+                add("--host"); add("127.0.0.1")
+                add("--port"); add(AiCore.LOCAL_PORT.toString())
+                add("--max-tokens"); add(c.contextSize.toString())
+                add("--threads"); add(c.effectiveThreads.toString())
+                add("--backends"); add(rt.order(npuModel != null).joinToString(","))
+                add("--idle-seconds"); add("600")
+                add("--cache-dir"); add(rt.cacheDir.absolutePath)
+                add("--state-dir"); add(rt.stateDir.absolutePath)
+                add("--dispatch-dir"); add(rt.dispatchDir.absolutePath)
+            }
             // The key goes through the environment so it doesn't show up in the process list.
-            return Spec(SERVICE, llama.command("llama-server", args), mapOf("LLAMA_API_KEY" to c.localKey), llama.serverDir())
+            return Spec(SERVICE, rt.command(LiteRtRuntime.SERVER_BIN, args), mapOf("LITERTLM_API_KEY" to c.localKey), rt.dir)
         }
     }
 }

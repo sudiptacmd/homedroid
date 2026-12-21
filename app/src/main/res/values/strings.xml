@@ -159,7 +159,7 @@
     <string name="service_web">Web hosting</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>
-    <string name="service_ai">AI (llama.cpp)</string>
+    <string name="service_ai">AI (LiteRT-LM)</string>
 
     <!-- App lock screen. -->
     <string name="lock_title">Homedroid is locked</string>

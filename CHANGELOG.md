@@ -5,6 +5,7 @@ What changed in each Homedroid release, newest first. Each release also has full
 
 ## Unreleased
 
+- Replace llama.cpp with Google LiteRT-LM (`v0.21.0`) for on-phone AI inference with fixed `NPU → GPU → CPU` fallback, crash protection, optional on-demand NPU compatibility probe and AOT NPU model variants, and a refreshed `litert-community` `.litertlm` model catalog featuring Liquid AI LFM2.5 1.2B and LFM3 1.7B. **Breaking change:** existing `.gguf` models are no longer supported and can be deleted from AI → On this phone.
 - New module: Node-RED (`nodered/node-red:5.0.10-minimal`, port 1880), with an admin login set up before the port opens and telemetry off.
 
 ## 2.0.1

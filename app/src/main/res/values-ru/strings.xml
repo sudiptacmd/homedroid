@@ -163,7 +163,7 @@
     <string name="service_web">Веб-хостинг</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>
-    <string name="service_ai">ИИ (llama.cpp)</string>
+    <string name="service_ai">ИИ (LiteRT-LM)</string>
 
     <!-- App lock screen. -->
     <string name="lock_title">Homedroid заблокирован</string>

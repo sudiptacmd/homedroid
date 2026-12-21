@@ -87,36 +87,38 @@ class AiCoreTest {
         AiCore.advise(AiCore.CATALOG, ramMb, free, cores, tg, benchBytes).filterValues { it.recommended }.keys.singleOrNull()
 
     @Test fun recommendsTheBestModelThatFitsMemory() {
-        // 12 GB flagship: Gemma 4 E2B, the most capable model here, fits comfortably.
-        assertEquals("gemma4-e2b", pick(11_500))
-        // ~6 GB phone: Gemma 4 E2B still runs in ~2.2 GB; Gemma 3 4B would take too much.
+        // 12 GB flagship: Gemma 4 E4B fits comfortably in ~3.5 GB active RAM (< 55% of 11.5 GB).
+        assertEquals("gemma4-e4b", pick(11_500))
+        // ~6 GB phone: Gemma 4 E2B runs in ~2.2 GB; Gemma 4 E4B is tight.
         assertEquals("gemma4-e2b", pick(5_600))
-        assertEquals("tight", AiCore.advise(AiCore.CATALOG, 5_600, 50L shl 30, 8, null, null).getValue("gemma3-4b").fit)
-        // 3 GB phone: a 1B model (~1.4 GB to run) still fits comfortably.
-        assertEquals("llama3.2-1b", pick(3_000))
-        // 2 GB phone: nothing fits comfortably.
-        assertNull(pick(1_500))
+        assertEquals("tight", AiCore.advise(AiCore.CATALOG, 5_600, 50L shl 30, 8, null, null).getValue("gemma4-e4b").fit)
+        // 3 GB phone: LFM2.5 1.2B (~1.3 GB) or Qwen3/LFM3 1.7B (~1.6 GB) fit comfortably.
+        assertEquals("lfm3-1.7b", pick(3_000))
+        // 2.5 GB phone: LFM2.5 1.2B fits comfortably (< 55% of 2500 MB = 1375 MB).
+        assertEquals("lfm2.5-1.2b", pick(2_500))
+        // 1.4 GB phone: even Qwen3 0.6B (~825 MB to run) does not fit comfortably.
+        assertNull(pick(1_400))
     }
 
     @Test fun storageAndCoresLimitTheRecommendation() {
         // Not enough free space for the bigger ones.
-        assertEquals("qwen2.5-0.5b", pick(11_500, free = 1_200_000_000L))
-        assertEquals("no-space", AiCore.advise(AiCore.CATALOG, 11_500, 1_200_000_000L, 8, null, null).getValue("gemma3-4b").fit)
-        // A 4-core phone without a benchmark: no model over 1.2 GB.
-        assertEquals("qwen2.5-1.5b", pick(11_500, cores = 4))
+        assertEquals("qwen3-0.6b", pick(11_500, free = 1_200_000_000L))
+        assertEquals("no-space", AiCore.advise(AiCore.CATALOG, 11_500, 1_200_000_000L, 8, null, null).getValue("gemma4-e4b").fit)
+        // A 4-core phone without a benchmark: no model over 1.2 GB activeBytes.
+        assertEquals("lfm3-1.7b", pick(11_500, cores = 4))
     }
 
     @Test fun aBenchmarkDecidesBySpeed() {
-        val half = 491_400_032L // measured with the 0.5B model
-        // 0.5B writes 30 tokens/s: Gemma 4 E2B runs ~3x more weights per token → ~10, recommended.
-        assertEquals("gemma4-e2b", pick(11_500, tg = 30.0, benchBytes = half))
-        // 0.5B writes only 12 tokens/s: 1.5B ~5.3 is the largest usable one.
-        assertEquals("qwen2.5-1.5b", pick(11_500, tg = 12.0, benchBytes = half))
-        val advice = AiCore.advise(AiCore.CATALOG, 11_500, 50L shl 30, 8, 12.0, half)
-        assertTrue(advice.getValue("gemma3-4b").reason.contains("slow"))
-        assertEquals(12.0, advice.getValue("qwen2.5-0.5b").wordsPerSecond!!, 0.01)
+        val small = 343_490_560L // measured with Qwen3 0.6B
+        // 0.6B writes 40 tokens/s: Gemma 4 E4B runs ~2.5 GB active → ~5.5 tokens/s, recommended.
+        assertEquals("gemma4-e4b", pick(11_500, tg = 40.0, benchBytes = small))
+        // 0.6B writes only 15 tokens/s: LFM3 1.7B (~5.2 tok/s) is the largest usable one.
+        assertEquals("lfm3-1.7b", pick(11_500, tg = 15.0, benchBytes = small))
+        val advice = AiCore.advise(AiCore.CATALOG, 11_500, 50L shl 30, 8, 15.0, small)
+        assertTrue(advice.getValue("gemma4-e4b").reason.contains("slow"))
+        assertEquals(15.0, advice.getValue("qwen3-0.6b").wordsPerSecond!!, 0.01)
         // Even a slow benchmark never leaves the user without advice for the smallest model.
-        assertTrue(advice.getValue("qwen2.5-0.5b").reason.isNotEmpty())
+        assertTrue(advice.getValue("qwen3-0.6b").reason.isNotEmpty())
     }
 
     @Test fun gemma4EModelsAreJudgedByTheWeightsTheyRun() {
@@ -125,14 +127,24 @@ class AiCoreTest {
         assertTrue(e2b.ramMb < 2_500)
         // A 4-core phone without a benchmark only gets models that run under 1.2 GB per token.
         assertNotEquals("gemma4-e2b", pick(11_500, cores = 4))
+        assertNotEquals("gemma4-e4b", pick(11_500, cores = 4))
     }
 
-    @Test fun catalogFilesAreGgufWithPinnedHashes() {
+    @Test fun catalogFilesAreLitertlmWithPinnedHashes() {
+        val hex64 = Regex("[0-9a-f]{64}")
         for (m in AiCore.CATALOG) {
-            assertTrue(m.file.endsWith(".gguf"))
+            assertTrue(m.file.endsWith(".litertlm"))
             assertTrue(m.url.startsWith("https://huggingface.co/"))
-            assertTrue(Regex("[0-9a-f]{64}").matches(m.sha256))
+            assertTrue(hex64.matches(m.sha256))
+            for ((soc, v) in m.npu) {
+                assertTrue("bad soc key $soc", soc.isNotBlank())
+                assertTrue(v.file.endsWith(".litertlm"))
+                assertTrue(v.url.startsWith("https://huggingface.co/"))
+                assertTrue(hex64.matches(v.sha256))
+                assertTrue(v.bytes > 0)
+            }
         }
         assertEquals(AiCore.CATALOG.size, AiCore.CATALOG.map { it.id }.toSet().size)
+        assertTrue(AiCore.CATALOG.any { it.id == "lfm2.5-1.2b" && it.npu.containsKey("SM8850") && it.npu.containsKey("Tensor_G6") })
     }
 }
