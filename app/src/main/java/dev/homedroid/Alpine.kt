@@ -43,6 +43,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         addAll(listOf("-0", "--link2symlink", "--kill-on-exit", "-r", rootfs.path, "-w", workdir))
         if (sysvipc) add("--sysvipc")
         for (bind in BINDS) addAll(listOf("-b", bind))
+        // Android's /dev has no shm: give the rootfs a writable /dev/shm (POSIX semaphores, Python multiprocessing).
+        addAll(ShmCore.bindArgs(shmDir(rootfs).path))
         // Android hides these from apps; programs that read them get plausible stand-ins.
         for (name in FAKE_PROC.keys + "meminfo") addAll(listOf("-b", "${File(meta, "proc/$name").path}:/proc/$name"))
         addAll(homeBind(paths.home.path, bindHome))
@@ -64,6 +66,15 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         add("-i")
         for ((k, v) in baseEnv + env) add("$k=$v")
         addAll(argv)
+    }
+
+    /** App-private folder bound at /dev/shm for [rootfs]; created here so it exists before any process starts. */
+    private fun shmDir(rootfs: File): File {
+        val name = if (rootfs == root) "alpine" else rootfs.name
+        return File(ShmCore.hostDir(ctx.filesDir.path, name)).also {
+            if (!it.isDirectory) it.mkdirs()
+            it.setReadable(true, false); it.setWritable(true, false); it.setExecutable(true, false)
+        }
     }
 
     /**
