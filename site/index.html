@@ -676,6 +676,18 @@
 <td><span class="cpu medium">medium</span></td>
 <td>PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.</td>
 </tr>
+<tr>
+<th scope="row">Adminer</th>
+<td>25–50 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>Estimated for PHP's built-in server; uses a little more memory and CPU while running large queries or imports.</td>
+</tr>
+<tr>
+<th scope="row">MariaDB</th>
+<td>120–250 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>Estimated with a 64 MB InnoDB buffer pool; memory and CPU rise during large queries, imports or indexing.</td>
+</tr>
 </tbody>
 </table>
 </div>

@@ -137,7 +137,9 @@
     },
     "notice": {
       "fields": {
-        "password": {"file": "/var/lib/qbittorrent/.homedroid-webui"}
+        "password": {
+          "file": "/var/lib/qbittorrent/.homedroid-webui"
+        }
       },
       "text": "Web UI login: admin / {password} (also used by the torrent command, Radarr, Sonarr and Prowlarr; if you change it in Tools → Options → Web UI, update those too)"
     },
@@ -171,7 +173,10 @@
     },
     "notice": {
       "fields": {
-        "secret": {"file": "/var/lib/aria2/aria2.conf", "pattern": "^rpc-secret=(\\S+)$"}
+        "secret": {
+          "file": "/var/lib/aria2/aria2.conf",
+          "pattern": "^rpc-secret=(\\S+)$"
+        }
       },
       "text": "RPC on this phone only, port 6800, path /jsonrpc, secret {secret} (Radarr, Sonarr and Prowlarr are connected for you)"
     },
@@ -371,7 +376,9 @@
     "name": "Home Assistant",
     "description": "Home automation hub. Network and cloud integrations work; USB radios and Bluetooth need root.",
     "port": 8123,
-    "after": ["mosquitto"],
+    "after": [
+      "mosquitto"
+    ],
     "setupNotice": true,
     "size": "≈ 900 MB",
     "arches": [
@@ -406,12 +413,27 @@
     "port": 18830,
     "size": "≈ 15 MB",
     "openable": false,
-    "connection": { "username": "homedroid", "passwordFile": "/var/lib/homedroid-mosquitto/default-password" },
+    "connection": {
+      "username": "homedroid",
+      "passwordFile": "/var/lib/homedroid-mosquitto/default-password"
+    },
     "install": "apk add --no-cache mosquitto mosquitto-clients\numask 077\ndata=/var/lib/homedroid-mosquitto\nmkdir -p \"$data\"\nif [ ! -s \"$data/passwords\" ]; then\n  if [ ! -s \"$data/default-password\" ]; then\n    password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n    [ \"${#password}\" -eq 32 ]\n    printf '%s\\n' \"$password\" > \"$data/default-password.tmp\"\n    mv -f \"$data/default-password.tmp\" \"$data/default-password\"\n  fi\n  mosquitto_passwd -b -c \"$data/passwords.tmp\" homedroid \"$(cat \"$data/default-password\")\"\n  mv -f \"$data/passwords.tmp\" \"$data/passwords\"\nfi\nif [ ! -e \"$data/mosquitto.conf\" ]; then\n  cat > \"$data/mosquitto.conf.tmp\" <<'CONF'\n# proot already confines this service to Homedroid's unprivileged Android UID.\nuser root\nlistener 18830 0.0.0.0\nallow_anonymous false\npassword_file /var/lib/homedroid-mosquitto/passwords\npersistence true\npersistence_location /var/lib/homedroid-mosquitto/\nlog_dest stderr\nCONF\n  mv -f \"$data/mosquitto.conf.tmp\" \"$data/mosquitto.conf\"\nfi",
     "uninstall": "apk del mosquitto mosquitto-clients",
-    "data": ["/var/lib/homedroid-mosquitto"],
-    "run": ["/usr/sbin/mosquitto", "-c", "/var/lib/homedroid-mosquitto/mosquitto.conf"],
-    "update": { "kind": "apk", "packages": ["mosquitto", "mosquitto-clients"] }
+    "data": [
+      "/var/lib/homedroid-mosquitto"
+    ],
+    "run": [
+      "/usr/sbin/mosquitto",
+      "-c",
+      "/var/lib/homedroid-mosquitto/mosquitto.conf"
+    ],
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "mosquitto",
+        "mosquitto-clients"
+      ]
+    }
   },
   {
     "id": "immich",
@@ -530,7 +552,9 @@
     "env": {},
     "notice": {
       "fields": {
-        "password": {"file": "/var/lib/adguardhome/.initial-password"}
+        "password": {
+          "file": "/var/lib/adguardhome/.initial-password"
+        }
       },
       "text": "Web UI login: admin / {password} · DNS on port 1053; open the setup guide to point your devices at it"
     },
@@ -562,8 +586,12 @@
     },
     "notice": {
       "fields": {
-        "user": {"file": "/var/lib/stalwart/admin-user"},
-        "password": {"file": "/var/lib/stalwart/admin-password"}
+        "user": {
+          "file": "/var/lib/stalwart/admin-user"
+        },
+        "password": {
+          "file": "/var/lib/stalwart/admin-password"
+        }
       },
       "text": "Web admin login: {user} / {password} · open Mail in the dashboard for DNS records and mail app settings"
     },
@@ -598,7 +626,9 @@
     },
     "notice": {
       "fields": {
-        "password": {"file": "/var/lib/syncthing/.initial-password"}
+        "password": {
+          "file": "/var/lib/syncthing/.initial-password"
+        }
       },
       "text": "Web UI login: admin / {password} · show this phone's device ID under Actions → Show ID to pair your other devices"
     },
@@ -1351,6 +1381,105 @@
     "connection": {
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
+    }
+  },
+  {
+    "id": "adminer",
+    "name": "Adminer",
+    "description": "Lightweight web database manager for MySQL, MariaDB, PostgreSQL and SQLite. Sign in with your database server's address, username and password (for local databases on this phone, use 127.0.0.1). Keep it on a trusted network or private tunnel.",
+    "port": 8085,
+    "size": "≈ 120 MB",
+    "images": {
+      "server": "adminer:6.3.2-standalone"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/usr/local/bin/entrypoint.sh",
+          "/usr/local/bin/docker-php-entrypoint",
+          "php",
+          "-S",
+          "0.0.0.0:8085",
+          "-t",
+          "/var/www/html"
+        ],
+        "env": {},
+        "binds": [
+          [
+            "@data/sqlite",
+            "/data"
+          ]
+        ]
+      }
+    ],
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
+    "id": "mariadb",
+    "name": "MariaDB",
+    "description": "Standalone MariaDB (MySQL-compatible) database server listening on 127.0.0.1:3307 so it stays private to this phone and does not conflict with Romm. Connect from Adminer with System MySQL, Server 127.0.0.1:3307, username root and the password under Connection details.",
+    "port": 3307,
+    "openable": false,
+    "size": "≈ 340 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "db": "mariadb:11.4.8"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "db",
+        "image": "db",
+        "env": {
+          "MARIADB_DATABASE": "homedroid",
+          "MARIADB_ROOT_PASSWORD": "{{secret}}",
+          "MARIADB_ROOT_HOST": "%"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "d=/var/lib/mysql\nc=/etc/homedroid-mariadb\nmkdir -p \"$c\" && chmod 700 \"$c\"\nif [ ! -s \"$c/.homedroid-password\" ]; then\n  (umask 077; printf '%s\\n' \"$MARIADB_ROOT_PASSWORD\" > \"$c/.homedroid-password.new\" && mv \"$c/.homedroid-password.new\" \"$c/.homedroid-password\")\nfi\n# MariaDB's first start runs DROP USER root@<hostname> to tidy up. Android's hostname is\n# localhost, so that drops root@localhost and the next statement fails with ERROR 1133.\nif [ -d \"$d/mysql\" ] && [ ! -d \"$d/$MARIADB_DATABASE\" ]; then\n  echo 'Homedroid: clearing a MariaDB folder left by a failed first start'\n  find \"$d\" -mindepth 1 -maxdepth 1 -exec rm -rf {} +\nfi\ne=/tmp/homedroid-mariadb-entrypoint.sh\nsed \"s/@@hostname,/IF(@@hostname='localhost','',@@hostname),/\" /usr/local/bin/docker-entrypoint.sh > \"$e\"\nchmod 755 \"$e\"\nexec \"$e\" mariadbd \"$@\"",
+          "sh"
+        ],
+        "args": [
+          "--port=3307",
+          "--innodb-use-native-aio=0",
+          "--innodb-buffer-pool-size=64M",
+          "--skip-name-resolve",
+          "--bind-address=127.0.0.1"
+        ],
+        "binds": [
+          [
+            "@data/mysql",
+            "/var/lib/mysql"
+          ],
+          [
+            "@data/config",
+            "/etc/homedroid-mariadb"
+          ]
+        ]
+      }
+    ],
+    "update": {
+      "kind": "oci"
+    },
+    "connection": {
+      "username": "root",
+      "passwordFile": "@data/config/.homedroid-password"
     }
   }
 ]

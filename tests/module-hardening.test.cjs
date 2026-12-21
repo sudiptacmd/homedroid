@@ -136,3 +136,51 @@ test('the Node-RED logo is attributed and its Apache-2.0 license is bundled', ()
   assert.match(fs.readFileSync('app/src/main/assets/module-icons/LICENSES.txt', 'utf8'), /Home Assistant, Node-RED\n=+\n[\s\S]*?Apache License/);
   assert.match(fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8'), /'node-red', 'opencode'/);
 });
+
+test('Adminer uses a pinned OCI image on port 8085 and ships an original attributed glyph', () => {
+  const adminer = byId.adminer;
+  assert.ok(adminer, 'adminer catalog entry exists');
+  assert.equal(adminer.port, 8085);
+  assert.equal(adminer.update.kind, 'oci');
+  assert.equal(adminer.setupNotice, undefined);
+  assert.match(adminer.images.server, /^adminer:[^:\s]+-standalone$/);
+  assert.doesNotMatch(adminer.images.server, /:latest$/);
+  assert.deepEqual(adminer.services[0].run, [
+    '/usr/local/bin/entrypoint.sh',
+    '/usr/local/bin/docker-php-entrypoint',
+    'php',
+    '-S',
+    '0.0.0.0:8085',
+    '-t',
+    '/var/www/html',
+  ]);
+  assert.ok(fs.existsSync('app/src/main/assets/module-icons/adminer.png'));
+  assert.match(fs.readFileSync('THIRD_PARTY.md', 'utf8'), /adminer\.png.*original glyphs/i);
+  assert.match(fs.readFileSync('THIRD_PARTY.md', 'utf8'), /Adminer container image \(Apache-2\.0 or GPL-2\.0/);
+  assert.match(fs.readFileSync('app/src/main/assets/module-icons/LICENSES.txt', 'utf8'), /adminer\.png/);
+  assert.match(fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8'), /'adminer'/);
+});
+
+test('MariaDB binds loopback on port 3307, protects its password file, and avoids localhost root drop', () => {
+  const db = byId.mariadb;
+  assert.ok(db, 'mariadb catalog entry exists');
+  assert.equal(db.port, 3307);
+  assert.equal(db.openable, false);
+  assert.equal(db.update.kind, 'oci');
+  assert.equal(db.images.db, 'mariadb:11.4.8');
+  assert.equal(db.connection?.username, 'root');
+  assert.equal(db.connection?.passwordFile, '@data/config/.homedroid-password');
+  const svc = db.services[0];
+  assert.equal(svc.env.MARIADB_ROOT_PASSWORD, '{{secret}}');
+  assert.ok(svc.args.includes('--bind-address=127.0.0.1'));
+  assert.ok(svc.args.includes('--port=3307'));
+  assert.ok(svc.args.includes('--innodb-use-native-aio=0'));
+  const sh = svc.run.join('\n');
+  assert.match(sh, /umask 077/);
+  assert.match(sh, /IF\(@@hostname='localhost','',@@hostname\)/);
+  assert.doesNotMatch(sh, /echo.*MARIADB_ROOT_PASSWORD/);
+  assert.ok(fs.existsSync('app/src/main/assets/module-icons/mariadb.png'));
+  assert.match(fs.readFileSync('THIRD_PARTY.md', 'utf8'), /mariadb\.png.*original glyphs/i);
+  assert.match(fs.readFileSync('app/src/main/assets/module-icons/LICENSES.txt', 'utf8'), /mariadb\.png/);
+  assert.match(fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8'), /'mariadb'/);
+});
