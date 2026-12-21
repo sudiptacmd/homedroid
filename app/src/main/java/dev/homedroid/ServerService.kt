@@ -544,24 +544,40 @@ class ServerService : Service() {
         }
     }
 
-    /** Redeploys auto-deploy apps whose branch has new commits. */
+    /** Last reason an auto-deploy check failed per deployment, so a persistent failure is logged once. */
+    private val autoDeployFailures = HashMap<String, String>()
+
+    /** Redeploys auto-deploy apps whose branch has new commits. Never throws, so the schedule keeps running. */
     private fun checkAutoDeploys() {
-        if (Jobs.running) return
-        val paths = Paths(this)
-        val alpine = Alpine(this, paths)
-        if (!alpine.installed) return
-        val deploys = Deploys(this, paths)
-        for (d in deploys.all().filter { it.autoDeploy }) {
-            val head = StringBuilder()
-            val rc = try {
-                alpine.run(deploys.remoteHeadScript(), { head.append(it.trim()) }, deploys.buildEnv(d))
-            } catch (_: Exception) {
-                continue
+        try {
+            if (Jobs.running) return
+            val paths = Paths(this)
+            val alpine = Alpine(this, paths)
+            if (!alpine.installed) return
+            val deploys = Deploys(this, paths)
+            val auto = deploys.all().filter { it.autoDeploy }
+            autoDeployFailures.keys.retainAll(auto.map { it.id }.toSet())
+            // The phone's DNS servers change with the network (Wi-Fi switch); a stale resolv.conf made every check fail.
+            if (auto.isNotEmpty()) runCatching { alpine.prepareRootfs(alpine.root) }
+            for (d in auto) {
+                val result = try {
+                    val lines = ArrayList<String>()
+                    val rc = alpine.run(deploys.remoteHeadScript(), { lines.add(it) }, deploys.buildEnv(d))
+                    GitDeploy.poll(rc, lines, d.branch, deploys.state(d, alpine).commit)
+                } catch (e: Exception) {
+                    GitDeploy.Poll.Failed(e.message ?: e.toString())
+                }
+                if (result is GitDeploy.Poll.Failed) {
+                    if (autoDeployFailures.put(d.id, result.reason) != result.reason) {
+                        Jobs.line("Auto-deploy check for ${d.name} failed: ${result.reason}")
+                    }
+                } else {
+                    autoDeployFailures.remove(d.id)
+                    if (result is GitDeploy.Poll.Redeploy) installer.execute { runDeployJob(d.id, true) }
+                }
             }
-            val current = deploys.state(d, alpine).commit
-            if (rc == 0 && head.length == 40 && head.toString() != current) {
-                installer.execute { runDeployJob(d.id, true) }
-            }
+        } catch (e: Exception) {
+            Jobs.line("Auto-deploy check failed: ${e.message ?: e}")
         }
     }
 
