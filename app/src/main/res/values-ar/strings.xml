@@ -641,6 +641,8 @@
     <string name="apps_opencode_resource_note">شبه خامل بين الطلبات؛ وعندما يبني الوكيل مشروعًا أو يفهرسه أو ينفّذ أوامر يرتفع استهلاك المعالج والذاكرة.</string>
     <string name="apps_brightbean_description">جدولة منشورات الشبكات الاجتماعية والموافقات وصندوق الوارد ومكتبة الوسائط عبر أكثر من 10 منصات على هاتفك. سجّل الدخول بحساب المسؤول الظاهر في بيانات الاتصال وغيّر كلمة المرور بعد أول دخول. يستغرق التثبيت الأول بعض الوقت (نحو 450 ميغابايت، بما في ذلك بناء أصول الويب).</string>
     <string name="apps_brightbean_resource_note">يبقى PostgreSQL وGunicorn وعامل الخلفية في الذاكرة؛ وتستهلك معالجة الوسائط المرفوعة والمنشورات المجدولة قدرًا أكبر من المعالج لفترة وجيزة.</string>
+    <string name="apps_affine_description">مساحة عمل مستضافة ذاتيًا للمستندات واللوحات البيضاء وقواعد البيانات والجداول. يعمل PostgreSQL وValkey إلى جانبها، وتُنشئ الزيارة الأولى حساب المسؤول.</string>
+    <string name="apps_affine_resource_note">نحو 370 MB في وضع الخمول مع قاعدة البيانات والذاكرة المؤقتة؛ ويستهلك التحرير والاستيراد مزيدًا من المعالج.</string>
     <string name="job_progress_download">جارٍ تنزيل %1$s</string>
     <string name="job_progress_download_plain">جارٍ التنزيل</string>
     <string name="job_progress_packages_download">جارٍ تنزيل الحزم</string>
