@@ -1,0 +1,10 @@
+<resources>
+    <string name="smb_title">SMB 複製</string>
+    <string name="smb_body">請在目標資料夾建立名為 %1$s 的空白檔案。伺服器執行時，Homedroid 在 Alpine 安裝 rclone，每 6 小時透過 Wi-Fi 複製共用媒體和備份。保留原始檔。訪客可讀取或修改檔案，包括備份中的密碼。</string>
+    <string name="smb_path">私人 IPv4/共用名稱/資料夾</string>
+    <string name="smb_enable">啟用並複製</string>
+    <string name="smb_done">上次複製完成</string>
+    <string name="smb_error">失敗。請檢查權限、標記和共用。</string>
+    <string name="smb_running">正在複製</string>
+    <string name="smb_wait">等待伺服器和 Wi-Fi</string>
+</resources>

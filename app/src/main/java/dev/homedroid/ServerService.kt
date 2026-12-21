@@ -206,6 +206,7 @@ class ServerService : Service() {
 
     // App installs can take many minutes; they run beside the supervisor, one at a time.
     private val installer = Executors.newSingleThreadExecutor()
+    private val networkCopy by lazy { NetworkCopy(this, installer) }
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     private var dashboard: Dashboard? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -255,6 +256,7 @@ class ServerService : Service() {
         // Home-screen widgets, if any are placed. A failure must not cancel the schedule.
         scheduler.scheduleWithFixedDelay({ runCatching { StatusWidget.refresh(this) } }, 5, 60, TimeUnit.SECONDS)
         // Scheduled module backups: only queues the job; it runs behind installs and updates. Stops with the server.
+        networkCopy.start()
         scheduler.scheduleWithFixedDelay(::checkBackups, 45, BACKUP_CHECK_SECONDS, TimeUnit.SECONDS)
         // Opt-in automatic updates (both off by default); stops with the service like the other schedules.
         scheduler.scheduleWithFixedDelay(::autoUpdateTick, 90, 60, TimeUnit.SECONDS)
@@ -315,6 +317,7 @@ class ServerService : Service() {
         stopping = true
         active = false
         if (current === this) current = null
+        networkCopy.stop()
         installer.shutdownNow()
         scheduler.shutdownNow()
         worker.execute(::shutdown)

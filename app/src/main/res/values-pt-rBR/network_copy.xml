@@ -1,0 +1,10 @@
+<resources>
+    <string name="smb_title">Cópias SMB</string>
+    <string name="smb_body">Crie um arquivo vazio chamado %1$s na pasta de destino. Com o servidor ativo, o Homedroid instala rclone no Alpine e copia mídia e backups compartilhados por Wi-Fi a cada 6 horas. Os originais ficam aqui. Visitantes podem ler ou alterar arquivos, inclusive senhas nos backups.</string>
+    <string name="smb_path">IPv4 privado/compartilhamento/pasta</string>
+    <string name="smb_enable">Ativar e copiar</string>
+    <string name="smb_done">Última cópia concluída</string>
+    <string name="smb_error">Falha. Confira acesso, marcador e compartilhamento.</string>
+    <string name="smb_running">Copiando</string>
+    <string name="smb_wait">Aguardando servidor e Wi-Fi</string>
+</resources>

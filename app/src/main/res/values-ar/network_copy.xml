@@ -1,0 +1,10 @@
+<resources>
+    <string name="smb_title">نسخ SMB</string>
+    <string name="smb_body">أنشئ ملفًا فارغًا باسم %1$s في مجلد الوجهة. عند تشغيل الخادم يثبت Homedroid أداة rclone في Alpine وينسخ الوسائط والنسخ الاحتياطية المشتركة عبر Wi-Fi كل 6 ساعات. تبقى الملفات الأصلية هنا. يستطيع الضيوف قراءة الملفات وتعديلها بما فيها كلمات المرور في النسخ.</string>
+    <string name="smb_path">عنوان IPv4 خاص/المشاركة/المجلد</string>
+    <string name="smb_enable">تفعيل ونسخ</string>
+    <string name="smb_done">اكتمل آخر نسخ</string>
+    <string name="smb_error">فشل النسخ. تحقق من الوصول والعلامة والمشاركة.</string>
+    <string name="smb_running">جارٍ النسخ</string>
+    <string name="smb_wait">بانتظار الخادم وWi-Fi</string>
+</resources>
