@@ -377,8 +377,11 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     fun prepareRootfs(dir: File) {
         val etc = File(dir, "etc").also { it.mkdirs() }
         File(etc, "resolv.conf").let {
+            val conf = DnsConfig.resolvConf(dnsServers())
+            // Unchanged: leave it, so running programs never see it missing (auto-deploy checks call this every few minutes).
+            if (!java.nio.file.Files.isSymbolicLink(it.toPath()) && it.isFile && runCatching { it.readText() }.getOrNull() == conf) return@let
             it.delete() // images often ship it as a symlink into /run
-            it.writeText(DnsConfig.resolvConf(dnsServers()))
+            it.writeText(conf)
         }
         File(etc, "hosts").let {
             if (!it.exists() || it.length() == 0L) it.writeText("127.0.0.1 localhost\n::1 localhost\n")
