@@ -13,9 +13,9 @@ native/.work/
 keystore.properties
 *.jks
 
-# Built by native/build-llama.sh: release assets and their hashes for the app.
+# Built by native/build-litertlm.sh: release assets and their hashes for the app.
 native/out/
-app/src/main/assets/llama-runtime.json
+app/src/main/assets/litertlm-runtime.json
 site/media/homedroid-walkthrough.mp4
 
 # Local agent worktrees and settings

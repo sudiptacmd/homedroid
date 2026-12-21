@@ -1090,3 +1090,15 @@ test('start order: the card names what a module waits for, and the dialog saves 
   await cancelled;
   assert.equal(calls.length, 1);
 });
+
+test('AI panel renders LiteRT-LM fallback options, NPU button gated on npuSupported, and legacy gguf hint', () => {
+  const html = fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8');
+  assert.match(html, /<option value="auto">Auto \(NPU → GPU → CPU\)<\/option>/);
+  assert.match(html, /<option value="npu">NPU<\/option>/);
+  assert.match(html, /data-act="aiProbe"/);
+  assert.match(html, /data-act="aiDownloadNpu"/);
+  assert.match(html, /Add NPU version/);
+  assert.match(html, /Not supported by LiteRT-LM/);
+  assert.doesNotMatch(html, /llama\.cpp/);
+  assert.doesNotMatch(html, /Or paste a Hugging Face link to a \.gguf file/);
+});

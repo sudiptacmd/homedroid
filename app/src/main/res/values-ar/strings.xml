@@ -168,7 +168,7 @@
     <string name="service_web">استضافة الويب</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>
-    <string name="service_ai">الذكاء الاصطناعي (llama.cpp)</string>
+    <string name="service_ai">الذكاء الاصطناعي (LiteRT-LM)</string>
 
     <!-- App lock screen. -->
     <string name="lock_title">Homedroid مقفل</string>

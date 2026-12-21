@@ -30,14 +30,31 @@ class Provider(
     }
 }
 
-/** A model the dashboard offers to download and run on the phone. */
+/** An AOT-compiled NPU companion file for a specific SoC (e.g. `SM8850`, `Tensor_G6`, `MT6993`). */
+class NpuVariant(val url: String, val bytes: Long, val sha256: String) {
+    val file get() = url.substringAfterLast('/')
+}
+
 /**
+ * A model the dashboard offers to download and run on the phone.
+ *
  * [activeBytes] is the part of the weights each token actually runs through. It is all of them
  * for most models; Gemma 4's per-layer embeddings are only looked up, so its E models write
  * and use memory like a model a fraction of their file size.
+ *
+ * [npu] maps normalized SoC keys (see [LiteRtBackendsCore.socKey]) to optional AOT-compiled NPU
+ * `.litertlm` files. The main [url] is always the universal GPU/CPU file so fallback works.
  */
-class LocalModel(val id: String, val name: String, val url: String, val bytes: Long, val sha256: String, val note: String,
-                 val activeBytes: Long = bytes) {
+class LocalModel(
+    val id: String,
+    val name: String,
+    val url: String,
+    val bytes: Long,
+    val sha256: String,
+    val note: String,
+    val activeBytes: Long = bytes,
+    val npu: Map<String, NpuVariant> = emptyMap(),
+) {
     val file get() = url.substringAfterLast('/')
 
     /** Rough memory needed to run it with a 4k context: weights plus cache and runtime. */
@@ -46,8 +63,9 @@ class LocalModel(val id: String, val name: String, val url: String, val bytes: L
 
 /**
  * Where an AI request goes. Model ids carry their origin: "local/<name>" runs on this phone
- * (llama.cpp's server on [LOCAL_PORT]), "<provider id>/<model>" goes to that cloud service.
- * Every service speaks the OpenAI chat API, Gemini through Google's compatibility endpoint.
+ * (LiteRT-LM's OpenAI-compatible server on [LOCAL_PORT]), "<provider id>/<model>" goes to that
+ * cloud service. Every service speaks the OpenAI chat API, Gemini through Google's compatibility
+ * endpoint.
  */
 object AiCore {
     const val PORT = 8090
@@ -55,24 +73,92 @@ object AiCore {
 
     private const val HF = "https://huggingface.co"
     val CATALOG = listOf(
-        LocalModel("qwen2.5-0.5b", "Qwen2.5 0.5B Instruct", "$HF/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf",
-            491400032, "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db", "Fastest; fine for short summaries"),
-        LocalModel("qwen2.5-1.5b", "Qwen2.5 1.5B Instruct", "$HF/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
-            1117320736, "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", "Good balance for most phones"),
-        LocalModel("qwen2.5-3b", "Qwen2.5 3B Instruct", "$HF/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf",
-            2104932768, "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d", "Better answers; needs 6 GB of RAM or more"),
-        LocalModel("llama3.2-1b", "Llama 3.2 1B Instruct", "$HF/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
-            807694464, "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83", "Small and quick"),
-        LocalModel("llama3.2-3b", "Llama 3.2 3B Instruct", "$HF/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
-            2019377696, "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff", "Good writing; needs 6 GB of RAM or more"),
-        LocalModel("gemma3-1b", "Gemma 3 1B", "$HF/ggml-org/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf",
-            806058240, "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135", "Small, multilingual"),
-        // Google's quantization-aware 4-bit build: close to full quality at a quarter of the size.
-        LocalModel("gemma4-e2b", "Gemma 4 E2B", "$HF/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/main/gemma-4-E2B_q4_0-it.gguf",
-            3349516256, "fa401b55b07ee70a54c6dae3903c783a6e65064312529ea57175cb5f8dec6634",
-            "Newest Gemma: smart for its speed, multilingual; runs like a 2B model", activeBytes = 1_450_000_000),
-        LocalModel("gemma3-4b", "Gemma 3 4B", "$HF/ggml-org/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf",
-            2489757856, "882e8d2db44dc554fb0ea5077cb7e4bc49e7342a1f0da57901c0802ea21a0863", "Best quality here; needs 8 GB of RAM"),
+        LocalModel(
+            "qwen3-0.6b", "Qwen3 0.6B",
+            "$HF/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+            343490560L, "bf1aba9ce8d963124407353c6aa4cbf72eba78db21ae133de983eac672ce83e0",
+            "Fastest; fine for short summaries",
+            npu = mapOf(
+                "MT6993" to NpuVariant(
+                    "$HF/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.mediatek.mt6993.litertlm",
+                    1202913280L, "cc87c8a3df6eb680266a385c22fc3e867824495ff676583716ebe77e6ddd6c97",
+                ),
+            ),
+        ),
+        LocalModel(
+            "lfm2.5-1.2b", "LFM2.5 1.2B Instruct",
+            "$HF/litert-community/LFM2.5-1.2B-Instruct/resolve/main/LFM2.5-1.2B-Instruct_int4_v0200.litertlm",
+            737427456L, "44d1e3d002b84f68fe22ebd5605499d5b4dcfa721f9db0160db1ec7d2519591e",
+            "Liquid AI (LFM Open License v1.0): fast hybrid model, good balance for most phones",
+            npu = mapOf(
+                "SM8850" to NpuVariant(
+                    "$HF/litert-community/LFM2.5-1.2B-Instruct/resolve/main/LFM2.5-1.2B-Instruct_Qualcomm_SM8850.litertlm",
+                    1349289216L, "86f17dbcd82ccfcf651d36a2c1712e9cef99bec740e2eea17c918142d55c8a0e",
+                ),
+                "Tensor_G6" to NpuVariant(
+                    "$HF/litert-community/LFM2.5-1.2B-Instruct/resolve/main/LFM2.5-1.2B-Instruct_Google_Tensor_G6.litertlm",
+                    2317075712L, "f405004b1d7644e7dc0551b92241762c4986def0b6d4098344ebd4b75b3f1e9e",
+                ),
+            ),
+        ),
+        LocalModel(
+            "qwen3-1.7b", "Qwen3 1.7B",
+            "$HF/litert-community/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+            977184032L, "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8",
+            "Small, multilingual",
+        ),
+        LocalModel(
+            "lfm3-1.7b", "LFM3 1.7B",
+            "$HF/litert-community/LFM3-1.7B-LiteRT/resolve/main/LFM3-1.7B_int4_gpu_ekv2048.litertlm",
+            989282304L, "b78c1171786072fe6a820df196392b7823822ab6206bb8df4113051642ecf7a0",
+            "Liquid AI (LFM Open License v1.0): more capable hybrid model",
+            npu = mapOf(
+                "SM8850" to NpuVariant(
+                    "$HF/litert-community/LFM3-1.7B-LiteRT/resolve/main/LFM3-1.7B_Qualcomm_SM8850.litertlm",
+                    2078032624L, "6922ffa70cbc2fdfe1f4f481a3dc1dab844aec4f36bb96bb8cd54384e61c9355",
+                ),
+                "Tensor_G6" to NpuVariant(
+                    "$HF/litert-community/LFM3-1.7B-LiteRT/resolve/main/LFM3-1.7B_Google_Tensor_G6.litertlm",
+                    1036665584L, "9af0d87f20aaa948210c9e3a6e9a68b1933a7144da184619436bac85f93ddb3c",
+                ),
+            ),
+        ),
+        LocalModel(
+            "qwen3.5-2b", "Qwen3.5 2B",
+            "$HF/litert-community/Qwen3.5-2B/resolve/main/Qwen3.5-2B_int8_gpu_composite_v0200.litertlm",
+            2042986496L, "3310d2c2694c7a452e07100802d0e47bd19586be597ad2c3ff8af2cfcce17de7",
+            "Better answers; needs 6 GB of RAM or more",
+        ),
+        LocalModel(
+            "gemma4-e2b", "Gemma 4 E2B",
+            "$HF/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-gpu.litertlm",
+            2386877044L, "3128b3d7ac7f261fce24d69fb25f1c6138be9abda54f54d6693c759564121396",
+            "Newest Gemma: smart for its speed, multilingual; runs like a 2B model",
+            activeBytes = 1_450_000_000L,
+            npu = mapOf(
+                "Tensor_G5" to NpuVariant(
+                    "$HF/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it_Google_Tensor_G5.litertlm",
+                    3206299658L, "72d056066f34362adcecf6b76995de67ad899f6f33dfe9079593c1acd2984191",
+                ),
+                "Tensor_G6" to NpuVariant(
+                    "$HF/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it_Google_Tensor_G6.litertlm",
+                    3453960202L, "d6cbe8d625f4965a8c32565f65ae774d19598d0d967a4c2101a7e04988daaf58",
+                ),
+            ),
+        ),
+        LocalModel(
+            "qwen3.5-4b", "Qwen3.5 4B",
+            "$HF/litert-community/Qwen3.5-4B/resolve/main/Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm",
+            2698231808L, "50bdbc9196d24b427e8b36175bec357dcb5200986f331f5ecd77ded009c187ef",
+            "Strong reasoning; needs 8 GB of RAM",
+        ),
+        LocalModel(
+            "gemma4-e4b", "Gemma 4 E4B",
+            "$HF/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it-gpu.litertlm",
+            3357796980L, "06ae3ca30bb4d7f98b4a34444cf67d31ce822d71af91de7ad5b3f808d4508e2a",
+            "Best quality here; needs 8 GB of RAM or more",
+            activeBytes = 2_500_000_000L,
+        ),
     )
 
     /** How a catalog model suits this phone; see [advise]. */

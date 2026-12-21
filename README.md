@@ -143,7 +143,7 @@ release.
 
 Homedroid is **1.3.0**. Android 8.0+ is required. On Android 7 or older, installing the APK fails with
 "There was a problem parsing the package" because the phone is too old; it is not a damaged download. Use ARM64 for most modern phones;
-Immich, Home Assistant, Jellyfin and local llama.cpp need 64-bit; local llama.cpp also needs Android 10+. Per-ABI APKs are about 50 to 60 MB and the universal
+Immich, Home Assistant, Jellyfin and local LiteRT-LM need 64-bit; local LiteRT-LM also needs Android 10+. Per-ABI APKs are about 50 to 60 MB and the universal
 APK is larger. Apps and AI models download separately.
 
 | Phone | APK |
@@ -232,7 +232,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Jellyseerr (Seerr) | Search and request page that feeds Radarr and Sonarr | 5055 |
 | Home Assistant | Network and cloud integrations (64-bit phones) | 8123 |
 | IPCam | Live camera, photos, motion clips, microphone and spoken announcements | 8800 |
-| Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
+| Local AI | LiteRT-LM (NPU → GPU → CPU), chat, routines, OpenAI-compatible API at `/v1` | 8090 |
 | AdGuard Home | DNS filtering, blocklists and query logs | UI 3000, DNS 1053 |
 | Eclipse Mosquitto | Password-protected MQTT broker for Home Assistant and other smart home devices | 18830 |
 | Network tools | Discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, speed tests | 8800 |
@@ -285,7 +285,7 @@ each module card, and the phone app on each app.
 | Cloudflare Tunnel | 30–60 MB | low | Grows with the traffic it carries. |
 | Tailscale | 40–80 MB | medium | Encrypts traffic in software, so large transfers keep a core busy. |
 | IPCam | 50–120 MB | medium | Only while streaming or recording. Uses more battery and warms the phone. |
-| Local AI (llama.cpp) | model size + 0.3–1 GB | high | Every core while it answers, nothing in between. A 1.5B model needs about 1.5 GB in all, a 3B model about 2.5 GB. |
+| Local AI (LiteRT-LM) | model size + 0.4–1 GB | high | Uses NPU, then GPU, then CPU as available. LFM2.5 1.2B needs about 1.3 GB in all, Gemma 4 E2B about 2.2 GB. |
 | Wake on LAN | under 1 MB | low | Runs only while sending a wake-up packet. |
 | Battery guard | under 1 MB | low | Checks the battery once a minute and sends one request when the plug has to switch. |
 | IR blaster | under 1 MB | low | Runs only while sending an infrared signal. |
@@ -713,7 +713,7 @@ Load balancing has emulator verification, not verification across two physical p
 
 ## Local AI, MCP and databases
 
-**Local AI:** install llama.cpp and a GGUF model on a 64-bit phone with Android 10 or newer. Benchmark CPU and GPU to
+**Local AI:** install LiteRT-LM and a `.litertlm` model (such as Liquid AI LFM2.5 1.2B Instruct) on a 64-bit phone with Android 10 or newer. It uses fixed `NPU → GPU → CPU` fallback (check NPU availability first before downloading optional chipset-matched NPU variants). Benchmark NPU, GPU, and CPU to
 pick the faster; GPU support depends on drivers. Chat locally or expose the keyed,
 OpenAI-compatible API at `http://<phone-ip>:8090/v1`. Optional cloud providers and scheduled
 routines can summarize feeds, email and server health. Local inference stays on the phone;

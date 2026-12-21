@@ -30,7 +30,7 @@
 
 ## 下載
 
-目前版本為 **1.0.0**，需求為 Android 8.0 以上。Android 7 以下的手機安裝 APK 時會出現「There was a problem parsing the package」，這是因為手機版本過舊，並非檔案損毀。大多數較新的手機請選 ARM64；Immich 和本機 llama.cpp 需要 64 位元。各 ABI APK 約 50–60 MB，通用版較大。伺服器應用程式與 AI 模型會另外下載。
+目前版本為 **1.0.0**，需求為 Android 8.0 以上。Android 7 以下的手機安裝 APK 時會出現「There was a problem parsing the package」，這是因為手機版本過舊，並非檔案損毀。大多數較新的手機請選 ARM64；Immich 和本機 LiteRT-LM 需要 64 位元。各 ABI APK 約 50–60 MB，通用版較大。伺服器應用程式與 AI 模型會另外下載。
 
 | 手機 | APK |
 |---|---|
@@ -99,7 +99,7 @@ ssh -p 8022 <phone-ip> torrent list        # 查看進度
 | Jellyseerr（Seerr） | 提出電影和節目請求，並傳送給 Radarr／Sonarr | 5055 |
 | Home Assistant | 網路與雲端整合 | 8123 |
 | IPCam | 即時相機、照片、動態影像、麥克風與語音公告 | 8800 |
-| 本機 AI | llama.cpp、聊天、例行工作及 OpenAI 相容 `/v1` API | 8090 |
+| 本機 AI | LiteRT-LM（NPU → GPU → CPU）、聊天、例行工作及 OpenAI 相容 `/v1` API | 8090 |
 | AdGuard Home | DNS 過濾、封鎖清單與查詢記錄 | 網頁介面 3000，DNS 1053 |
 | Eclipse Mosquitto | Home Assistant 與智慧家庭裝置使用的 MQTT Broker | 18830 |
 | 網路工具 | 裝置探索、ping、traceroute、DNS、nmap、HTTP、whois、速度測試 | 8800 |
@@ -128,7 +128,7 @@ ssh -p 8022 <phone-ip> torrent list        # 查看進度
 | Cloudflare Tunnel | 30–60 MB | 隨通道流量增加 |
 | Tailscale | 40–80 MB | 軟體加密大量傳輸時會占用 CPU |
 | IPCam | 50–120 MB | 串流或錄影時耗電與發熱增加 |
-| llama.cpp 本機 AI | 模型大小 + 0.3–1 GB | 回答時使用多個 CPU 核心；1.5B 模型約需 1.5 GB，3B 約需 2.5 GB |
+| LiteRT-LM 本機 AI | 模型大小 + 0.4–1 GB | 依序使用 NPU → GPU → CPU；LFM2.5 1.2B 約需 1.3 GB，Gemma 4 E2B 約需 2.2 GB |
 | Jellyfin | 200–450 MB | 軟體轉碼可能使用所有核心 |
 | Immich | 0.8–1.5 GB | 上傳後建立縮圖和轉影片會使用多個核心；臉部與物件辨識關閉 |
 | Home Assistant | 300–500 MB | 依整合項目而異 |
@@ -243,7 +243,7 @@ Immich 可備份相片和影片，機器學習功能（人臉與智慧搜尋）�
 
 ## 本機 AI、MCP 與資料庫
 
-**本機 AI：** 在 64 位元手機安裝 llama.cpp 和 GGUF 模型。請比較 CPU 與 GPU 效能，選擇較快的執行方式；GPU 支援取決於驅動程式。可在本機聊天，或使用有權杖保護、與 OpenAI API 相容的 `http://<phone-ip>:8090/v1`。選用的雲端服務供應商和排程例行工作可摘要訂閱內容、電子郵件與伺服器狀態。本機推論留在手機上；雲端要求會傳送至你選擇的供應商。
+**本機 AI：** 在 Android 10 以上的 64 位元手機安裝 LiteRT-LM 和 `.litertlm` 模型（如 Liquid AI LFM2.5 1.2B Instruct）。預設使用固定順序 `NPU → GPU → CPU`（下載 NPU 版本前請先檢查裝置是否支援 NPU）。可在本機聊天，或使用有權杖保護、與 OpenAI API 相容的 `http://<phone-ip>:8090/v1`。選用的雲端服務供應商和排程例行工作可摘要訂閱內容、電子郵件與伺服器狀態。本機推論留在手機上；雲端要求會傳送至你選擇的供應商。
 
 **MCP：** Claude、Cursor 和 VS Code 等助理可讀取狀態、記錄、部署與檔案。`/mcp` 使用獨立權杖保護，預設關閉；寫入工具需啟用「允許寫入」。控制台助理後端使用相同工具，並會在套用變更前等待核准。控制台的 **MCP** 頁面提供切換開關、伺服器網址、權杖與稽核記錄。用戶端設定請見 [MCP 指南](docs/guides/mcp.md)。
 

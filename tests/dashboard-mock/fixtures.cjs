@@ -37,16 +37,16 @@ const CORE = [
 
 // AiCore.CATALOG
 const AI_CATALOG = [
-  ['qwen2.5-0.5b', 'Qwen2.5 0.5B Instruct', 'qwen2.5-0.5b-instruct-q4_k_m.gguf', 491400032, 'Fastest; fine for short summaries'],
-  ['qwen2.5-1.5b', 'Qwen2.5 1.5B Instruct', 'qwen2.5-1.5b-instruct-q4_k_m.gguf', 1117320736, 'Good balance for most phones'],
-  ['qwen2.5-3b', 'Qwen2.5 3B Instruct', 'qwen2.5-3b-instruct-q4_k_m.gguf', 2104932768, 'Better answers; needs 6 GB of RAM or more'],
-  ['llama3.2-1b', 'Llama 3.2 1B Instruct', 'Llama-3.2-1B-Instruct-Q4_K_M.gguf', 807694464, 'Small and quick'],
-  ['llama3.2-3b', 'Llama 3.2 3B Instruct', 'Llama-3.2-3B-Instruct-Q4_K_M.gguf', 2019377696, 'Good writing; needs 6 GB of RAM or more'],
-  ['gemma3-1b', 'Gemma 3 1B', 'gemma-3-1b-it-Q4_K_M.gguf', 806058240, 'Small, multilingual'],
-  ['gemma4-e2b', 'Gemma 4 E2B', 'gemma-4-E2B_q4_0-it.gguf', 3349516256, 'Newest Gemma: smart for its speed, multilingual; runs like a 2B model'],
-  ['gemma3-4b', 'Gemma 3 4B', 'gemma-3-4b-it-Q4_K_M.gguf', 2489757856, 'Best quality here; needs 8 GB of RAM'],
-].map(([id, name, file, bytes, note]) => ({id, name, file, bytes, note, ramMb: Math.round(bytes / 1048576 * 1.25 + 300)}));
-const aiAlias = file => file.replace(/\.gguf$/, '').toLowerCase();
+  ['qwen3-0.6b', 'Qwen3 0.6B', 'Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm', 343490560, 'Fastest; fine for short summaries', 343490560, {MT6993: {file: 'Qwen3-0.6B.mediatek.mt6993.litertlm', bytes: 1202913280}}],
+  ['lfm2.5-1.2b', 'LFM2.5 1.2B Instruct', 'LFM2.5-1.2B-Instruct_int4_v0200.litertlm', 737427456, 'Liquid AI (LFM Open License v1.0): fast hybrid model, good balance for most phones', 737427456, {SM8850: {file: 'LFM2.5-1.2B-Instruct_Qualcomm_SM8850.litertlm', bytes: 1349289216}, Tensor_G6: {file: 'LFM2.5-1.2B-Instruct_Google_Tensor_G6.litertlm', bytes: 2317075712}}],
+  ['qwen3-1.7b', 'Qwen3 1.7B', 'Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm', 977184032, 'Small, multilingual', 977184032, {}],
+  ['lfm3-1.7b', 'LFM3 1.7B', 'LFM3-1.7B_int4_gpu_ekv2048.litertlm', 989282304, 'Liquid AI (LFM Open License v1.0): more capable hybrid model', 989282304, {SM8850: {file: 'LFM3-1.7B_Qualcomm_SM8850.litertlm', bytes: 2078032624}, Tensor_G6: {file: 'LFM3-1.7B_Google_Tensor_G6.litertlm', bytes: 1036665584}}],
+  ['qwen3.5-2b', 'Qwen3.5 2B', 'Qwen3.5-2B_int8_gpu_composite_v0200.litertlm', 2042986496, 'Better answers; needs 6 GB of RAM or more', 2042986496, {}],
+  ['gemma4-e2b', 'Gemma 4 E2B', 'gemma-4-E2B-it-gpu.litertlm', 2386877044, 'Newest Gemma: smart for its speed, multilingual; runs like a 2B model', 1450000000, {Tensor_G5: {file: 'gemma-4-E2B-it_Google_Tensor_G5.litertlm', bytes: 3206299658}, Tensor_G6: {file: 'gemma-4-E2B-it_Google_Tensor_G6.litertlm', bytes: 3453960202}}],
+  ['qwen3.5-4b', 'Qwen3.5 4B', 'Qwen3.5-4B_mixed_int4_gpu_composite_v0200.litertlm', 2698231808, 'Strong reasoning; needs 8 GB of RAM', 2698231808, {}],
+  ['gemma4-e4b', 'Gemma 4 E4B', 'gemma-4-E4B-it-gpu.litertlm', 3357796980, 'Best quality here; needs 8 GB of RAM or more', 2500000000, {}],
+].map(([id, name, file, bytes, note, activeBytes, npu]) => ({id, name, file, bytes, note, activeBytes, npu, ramMb: Math.round(activeBytes / 1048576 * 1.3 + 400)}));
+const aiAlias = file => file.replace(/\.litertlm$/, '').toLowerCase();
 
 // ---- Files: an in-memory tree per location ------------------------------------------------
 const DAY = 86400000;
@@ -79,7 +79,7 @@ function fileRoots(variant) {
     d('Documents', [f('lease.pdf', 2_404_112, 200), f('recipes.txt', 6_002, 90)], 90),
     d('Music', [], 300),
   ], 1);
-  const models = d('', variant === 'self' ? [f('qwen2.5-1.5b-instruct-q4_k_m.gguf', 1117320736, 15)] : [], 15);
+  const models = d('', variant === 'self' ? [f('LFM2.5-1.2B-Instruct_int4_v0200.litertlm', 737427456, 15)] : [], 15);
   const roots = [
     {id: 'media', label: 'Media library (Jellyfin, qBittorrent)', free: 98_311_221_248, total: 238_370_684_928, tree: media},
     {id: 'audiobookshelf', label: 'Audiobook library (Audiobookshelf)', free: 98_311_221_248, total: 238_370_684_928,
@@ -197,12 +197,14 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
         notes: 'Faster file browser\nCluster: copy folders between phones\nAI: Gemma 4 E2B in the catalog\nFixes for Tailscale Funnel'}},
     version: VERSION,
     ai: {
-      enabled: self, key: 'hd-' + hex(40), localSupported: true, localUnsupported: null, runtimeInstalled: self, runtimeOutdated: false, runtimeBytes: 17_301_504,
-      device: 'auto', devices: self ? [{id: 'Vulkan0', name: 'Adreno (TM) 740'}] : [],
-      benchmark: self ? {model: 'qwen2.5-1.5b-instruct-q4_k_m.gguf', bytes: 1117320736, at: now() - 6 * DAY,
-        cpu: {pp: 61.4, tg: 11.8}, gpu: {pp: 142.9, tg: 17.3, device: 'Vulkan0', name: 'Adreno (TM) 740'}} : null,
-      localModel: self ? 'qwen2.5-1.5b-instruct-q4_k_m.gguf' : null,
-      files: self ? [{file: 'qwen2.5-1.5b-instruct-q4_k_m.gguf', bytes: 1117320736}] : [],
+      enabled: self, key: 'hd-' + hex(40), localSupported: true, localUnsupported: null, runtimeInstalled: self, runtimeOutdated: false, runtimeBytes: 22_020_096,
+      soc: self ? 'SM8850' : null, npuProbed: self, npuSupported: self, npuReason: self ? 'Qualcomm NPU runtime available' : null,
+      gpuSupported: self, probing: false, activeBackend: self ? 'gpu' : null, failedBackends: [],
+      device: 'auto', devices: self ? [{id: 'npu', name: 'NPU (SM8850)'}, {id: 'gpu', name: 'GPU'}, {id: 'cpu', name: 'CPU'}] : [],
+      benchmark: self ? {model: 'LFM2.5-1.2B-Instruct_int4_v0200.litertlm', bytes: 737427456, at: now() - 6 * DAY,
+        cpu: {pp: 81.4, tg: 18.2}, gpu: {pp: 162.9, tg: 24.3}} : null,
+      localModel: self ? 'LFM2.5-1.2B-Instruct_int4_v0200.litertlm' : null,
+      files: self ? [{file: 'LFM2.5-1.2B-Instruct_int4_v0200.litertlm', bytes: 737427456, legacy: false, npuOnly: false}] : [],
       contextSize: 4096, threads: 0, fallback: self ? 'openai/gpt-4o-mini' : '',
       modelsDir: '/data/user/0/dev.homedroid/files/ai/models',
       download: null, benchmarking: false,
@@ -613,7 +615,7 @@ const LOG_LINES = {
   adguard: () => `${stamp()} [info] ${pick(['dnsproxy: starting', 'blocked doubleclick.net for 192.168.1.23', 'filter list updated: 142,331 rules'])}`,
   syncthing: () => `${stamp()} INF ${pick(['GUI and API listening (address="[::]:8384")', 'TCP listener starting (address="[::]:22000")', 'Completed initial scan of sendreceive folder "Notes"'])}`,
   vaultwarden: () => `[${stamp()}][vaultwarden::api::core][INFO] ${pick(['Rocket has launched from http://127.0.0.1:8000', 'POST /identity/connect/token => 200 OK', 'GET /api/sync => 200 OK'])}`,
-  'ai-llama': () => pick(['srv  update_slots: all slots are idle', 'slot launch_slot_: id 0 | task 41 | processing task', 'prompt eval time = 812.11 ms / 211 tokens', 'eval time = 4120.07 ms / 72 tokens (17.47 tokens per second)']),
+  'ai-llama': () => pick(['litertlm-server listening on 127.0.0.1:8091', "Trying backend 'gpu' with LFM2.5-1.2B-Instruct_int4_v0200.litertlm", 'LiteRT-LM ready on backend: gpu', 'Unloading LiteRT-LM engine after 600s idle']),
 };
 function logs(p, name) {
   if (!serviceList(p).includes(name)) return null;
@@ -638,21 +640,24 @@ function aiJson(p) {
   const a = p.ai, ram = p.ramTotalMb, free = 98_311_221_248;
   const localState = !a.localModel ? 'none' : a.benchmarking ? 'benchmarking' : !a.enabled || !a.runtimeInstalled ? 'stopped'
     : a.loadingUntil > now() ? 'loading' : 'ready';
-  const speed = a.benchmark ? Math.max(a.benchmark.cpu?.tg || 0, a.benchmark.gpu?.tg || 0) : null;
+  const speed = a.benchmark ? Math.max(a.benchmark.cpu?.tg || 0, a.benchmark.gpu?.tg || 0, a.benchmark.npu?.tg || 0) : null;
   let recommended = null;
   const cat = AI_CATALOG.map(m => {
     const fit = m.bytes > free ? 'no-space' : m.ramMb < ram * 0.55 ? 'fits' : m.ramMb < ram * 0.75 ? 'tight' : 'too-big';
-    const wps = speed ? round1(speed * 1117320736 / m.bytes * 0.75) : null;
+    const wps = speed ? round1(speed * 737427456 / m.activeBytes) : null;
+    const npuVar = a.soc && m.npu[a.soc];
     return {id: m.id, name: m.name, bytes: m.bytes, ramMb: m.ramMb, note: m.note, file: m.file, downloaded: a.files.some(x => x.file === m.file),
       fit, recommended: false, reason: fit === 'fits' ? (wps ? `about ${wps.toFixed(1)} words/s on this phone` : 'fits in memory') : fit === 'tight' ? 'leaves little memory for other apps' : 'needs more memory than this phone has',
-      wordsPerSecond: wps};
+      wordsPerSecond: wps, npu: npuVar ? {file: npuVar.file, bytes: npuVar.bytes, downloaded: a.files.some(x => x.file === npuVar.file)} : null};
   });
   recommended = cat.filter(c => c.fit === 'fits' && (c.wordsPerSecond ?? 10) >= 8).sort((x, y) => y.bytes - x.bytes)[0];
   if (recommended) { recommended.recommended = true; recommended.reason = 'The best model this phone runs comfortably and quickly enough'; }
   return {
     enabled: a.enabled, running: a.enabled, port: 8090, key: a.key, ips: p.ips, ramTotalMb: ram, cores: p.metrics.cores,
     localSupported: a.localSupported, localUnsupported: a.localUnsupported, runtimeInstalled: a.runtimeInstalled, runtimeOutdated: a.runtimeOutdated, runtimeBytes: a.runtimeBytes,
-    runtimeAbi: 'arm64-v8a', device: a.device, devices: a.runtimeInstalled ? a.devices : [], benchmark: a.benchmark,
+    runtimeAbi: 'arm64-v8a', soc: a.soc, npuProbed: a.npuProbed, npuSupported: a.npuSupported, npuReason: a.npuReason,
+    gpuSupported: a.gpuSupported, probing: a.probing, activeBackend: localState === 'ready' ? a.activeBackend : null, failedBackends: a.failedBackends,
+    device: a.device, devices: a.runtimeInstalled ? a.devices : [], benchmark: a.benchmark,
     localModel: a.localModel, localState, localError: localState === 'loading' ? 'Loading model' : null,
     contextSize: a.contextSize, threads: a.threads, effectiveThreads: a.threads || 4, fallback: a.fallback,
     modelsDir: a.modelsDir, modelsFree: free,

@@ -98,7 +98,7 @@ object Services {
             )
         )
         if (c.tailscaleEnabled) add(Tailscale(p, c).spec())
-        // llama.cpp is built for Android itself (LlamaRuntime), so it needs no Alpine.
+        // LiteRT-LM is built for Android itself (LiteRtRuntime), so it needs no Alpine.
         Ai.spec(ctx)?.let(::add)
         val alpine = Alpine(ctx, p)
         if (alpine.installed) {

@@ -691,7 +691,7 @@ test('mock network jobs, AI streaming/downloads/routines and deployments complet
   const ai = (await f.request('ai')).data;
   const chat = await fetch(f.base + '/api/ai/chat', {method: 'POST', headers: {Authorization: 'Bearer demo', 'Content-Type': 'application/json'}, body: JSON.stringify({model: ai.models[0].id, messages: [{role: 'user', content: 'Hello'}]})});
   assert.equal(chat.headers.get('content-type'), 'text/event-stream'); assert.match(await chat.text(), /data: \[DONE\]/);
-  assert.equal((await f.request('ai/download', 'POST', {id: 'qwen2.5-0.5b'})).status, 200);
+  assert.equal((await f.request('ai/download', 'POST', {id: 'qwen3-0.6b'})).status, 200);
   await waitFor('ai', data => data.download.state === 'done');
   const id = (await f.request('ai/routines')).data.routines[0].id;
   const previousBrief = (await f.request('ai/briefs')).data[0]?.id;
@@ -945,4 +945,26 @@ test('start order: modules list shows catalog and user "start after"; saving val
   assert.match(JSON.stringify(cycle.data), /already starts after/);
   assert.equal((await bad('homeassistant', {after: []})).status, 200);
   assert.deepEqual((await app('homeassistant')).startAfterUser, []);
+});
+
+test('AI mock uses LiteRT-LM catalog, supports NPU probe and optional NPU variant downloads', async t => {
+  const f = await fixture(t);
+  const initial = (await f.request('ai')).data;
+  assert.equal(initial.runtimeInstalled, true);
+  assert.ok(initial.catalog.every(m => m.file.endsWith('.litertlm')));
+  const lfm = initial.catalog.find(m => m.id === 'lfm2.5-1.2b');
+  assert.ok(lfm && lfm.npu && lfm.npu.file.endsWith('.litertlm'));
+  assert.equal((await f.request('ai/probe', 'POST')).status, 200);
+  assert.equal((await f.request('ai/settings', 'POST', {device: 'npu'})).status, 200);
+  assert.equal((await f.request('ai/settings', 'POST', {device: 'invalid'})).status, 400);
+  assert.equal((await f.request('ai/download', 'POST', {url: 'https://example.com/old.gguf'})).status, 400);
+  const dl = await f.request('ai/download', 'POST', {id: 'lfm2.5-1.2b', variant: 'npu'});
+  assert.equal(dl.status, 200);
+  assert.equal(dl.data.file, lfm.npu.file);
+  const after = await f.waitFor('ai', d => !d.download || d.download.state === 'done');
+  assert.ok(after.files.some(x => x.file === lfm.npu.file && x.npuOnly));
+  const lfmAfter = after.catalog.find(m => m.id === 'lfm2.5-1.2b');
+  assert.equal(lfmAfter.npu.downloaded, true);
+  // Restore auto order
+  assert.equal((await f.request('ai/settings', 'POST', {device: 'auto'})).status, 200);
 });
