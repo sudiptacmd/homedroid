@@ -401,7 +401,8 @@ class Ai(context: Context) {
         if (body.has("device")) {
             val d = body.optString("device")
             if (d !in setOf("auto", "npu", "gpu", "cpu")) return Response.error(400, "Pick Auto, NPU, GPU or CPU")
-            if (d != rt.device) { rt.device = d; rt.clearFailed(); restart = true }
+            val retryFailed = (d != "cpu" && d in rt.failed()) || (d == "auto" && rt.failed().isNotEmpty())
+            if (d != rt.device || retryFailed) { rt.device = d; rt.clearFailed(); restart = true }
         }
         if (body.has("fallback")) {
             val f = body.optString("fallback")

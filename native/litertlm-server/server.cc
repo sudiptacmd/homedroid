@@ -511,18 +511,17 @@ class EngineManager {
   }
 
   std::string active_backend() const {
-    std::lock_guard<std::mutex> lk(mu_);
+    std::lock_guard<std::mutex> lk(status_mu_);
     return active_backend_;
   }
 
   bool initialized() const {
-    std::lock_guard<std::mutex> lk(mu_);
-    return initialized_;
+    return initialized_.load(std::memory_order_acquire);
   }
 
   bool is_idle() const {
-    std::lock_guard<std::mutex> lk(mu_);
-    return initialized_ && engine_ == nullptr;
+    std::lock_guard<std::mutex> lk(status_mu_);
+    return initialized_.load(std::memory_order_acquire) && idle_;
   }
 
   void maybe_unload_idle() {
@@ -550,6 +549,10 @@ class EngineManager {
       std::string model_path = (active_backend_ == "npu" && !opt_.npu_model.empty()) ? opt_.npu_model : opt_.model;
       engine_ = create_engine(opt_, active_backend_, model_path, /*enable_benchmark=*/false, err_out);
       if (engine_) {
+        {
+          std::lock_guard<std::mutex> slk(status_mu_);
+          idle_ = false;
+        }
         std::cerr << "Reloaded LiteRT-LM engine on " << active_backend_ << std::endl;
         return engine_;
       }
@@ -577,6 +580,8 @@ class EngineManager {
       litert_lm_engine_delete(engine_);
       engine_ = nullptr;
     }
+    std::lock_guard<std::mutex> slk(status_mu_);
+    idle_ = true;
   }
 
   bool load_with_fallback_locked(bool first_boot) {
@@ -589,8 +594,12 @@ class EngineManager {
       fs::path attempt_file = state_dir / "attempt.txt";
       std::string crashed = read_file_trimmed(attempt_file);
       if (!crashed.empty()) {
-        std::cerr << "Previous startup crashed on backend '" << crashed << "'; adding to failed.txt" << std::endl;
-        append_failed(state_dir, crashed);
+        if (crashed != "cpu") {
+          std::cerr << "Previous startup crashed on backend '" << crashed << "'; adding to failed.txt" << std::endl;
+          append_failed(state_dir, crashed);
+        } else {
+          std::cerr << "Previous startup crashed on backend 'cpu'" << std::endl;
+        }
         std::error_code ec;
         fs::remove(attempt_file, ec);
       }
@@ -626,8 +635,12 @@ class EngineManager {
       }
       if (eng) {
         engine_ = eng;
-        active_backend_ = b;
-        initialized_ = true;
+        {
+          std::lock_guard<std::mutex> slk(status_mu_);
+          active_backend_ = b;
+          idle_ = false;
+        }
+        initialized_.store(true, std::memory_order_release);
         last_used_ = std::chrono::steady_clock::now();
         if (!state_dir.empty()) {
           write_file_sync(state_dir / "active.json", json({{"backend", b}}).dump());
@@ -643,10 +656,12 @@ class EngineManager {
 
   Options opt_;
   mutable std::mutex mu_;
+  mutable std::mutex status_mu_;
   std::mutex inf_mu_;
   LiteRtLmEngine* engine_ = nullptr;
   std::string active_backend_;
-  bool initialized_ = false;
+  std::atomic<bool> initialized_{false};
+  bool idle_ = true;
   bool busy_ = false;
   std::chrono::steady_clock::time_point last_used_ = std::chrono::steady_clock::now();
 };

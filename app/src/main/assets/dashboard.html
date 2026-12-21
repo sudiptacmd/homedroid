@@ -6525,12 +6525,14 @@ async function renderAi() {
   const st = {ready: ['running', 'Ready'], loading: ['starting', 'Loading the model…'], starting: ['starting', 'Starting…'], benchmarking: ['starting', 'Benchmarking…'], backoff: ['backoff', 'Keeps crashing: see its logs'], stopped: ['', 'Not running'], none: ['', 'No model chosen']}[s.localState] || ['', s.localState];
   const bm = s.benchmark, speed = x => x ? `${x.tg.toFixed(1)} words/s (reads ${Math.round(x.pp)}/s)` : 'not measured';
   const backendLabel = b => b === 'npu' ? (s.soc ? `NPU (${s.soc})` : 'NPU') : b === 'gpu' ? 'GPU' : 'CPU';
+  const failedList = (s.failedBackends || []).filter(b => b !== 'cpu');
+  const skip = b => failedList.includes(b);
+  const autoOrder = [s.npuSupported && !skip('npu') ? backendLabel('npu') : '', s.gpuSupported && !skip('gpu') ? 'GPU' : '', 'CPU'].filter(Boolean).join(' → ');
   const activeText = s.activeBackend ? backendLabel(s.activeBackend)
     : s.device === 'cpu' ? 'CPU'
-    : s.device === 'gpu' ? (s.gpuSupported ? 'GPU' : 'CPU (no working GPU)')
-    : s.device === 'npu' ? (s.npuSupported ? backendLabel('npu') : 'CPU (NPU unavailable)')
-    : (s.npuSupported ? 'NPU → GPU → CPU' : s.gpuSupported ? 'GPU → CPU' : 'CPU');
-  const failedList = s.failedBackends || [];
+    : s.device === 'gpu' ? (s.gpuSupported && !skip('gpu') ? 'GPU → CPU' : `CPU (${s.gpuSupported ? 'GPU skipped' : 'no working GPU'})`)
+    : s.device === 'npu' ? (s.npuSupported && !skip('npu') ? `${backendLabel('npu')} → CPU` : `CPU (${s.npuSupported ? 'NPU skipped' : 'NPU unavailable'})`)
+    : autoOrder;
   const fromFile = `<button class="btn ghost sm" data-act="aiRuntimeFile" title="For testing a build before its release">Install from a file…</button>`;
   setHTML($('#aiLocalStatus'), !s.localSupported
     ? `<div class="notice">${icon('alert')}<span>${s.localUnsupported === 'android'
