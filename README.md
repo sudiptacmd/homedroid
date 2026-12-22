@@ -257,6 +257,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| AFFiNE | Workspace for docs, whiteboards, databases and tables, with PostgreSQL and Valkey alongside (64-bit phones) | 3010 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -320,6 +321,7 @@ each module card, and the phone app on each app.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| AFFiNE | 350–600 MB | medium | About 370 MB idle with the database and cache; editing and importing content use more CPU. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -625,6 +627,19 @@ sign-in. Open sign-up starts off (`SIGNUP_MODE=invite`); edit `/var/lib/brightbe
 to set your public `APP_URL`, SMTP, or platform OAuth credentials when exposing it behind
 **Domains** or a tunnel for OAuth callbacks and webhooks.
 
+## Workspace, docs and whiteboards (AFFiNE)
+
+Install **AFFiNE** on a 64-bit phone for a self-hosted workspace of documents, whiteboards,
+databases and tables. It runs its own PostgreSQL (with pgvector) and Valkey inside the module:
+both listen on 127.0.0.1 only, use separate ports (5434 and 6381) and require a generated
+password. The first visit creates the administrator account, so open port 3010 and finish setup
+right away; the card shows a notice until you dismiss it. Workspace files live in the card's
+**Workspace files** folder (the module's `/root/.affine/storage`); settings, keys and the database
+stay in the module's data. The server image is AFFiNE's Enterprise Edition under its own license
+(an EE subscription covers enterprise features), not a fully open-source license; see
+[THIRD_PARTY.md](THIRD_PARTY.md). Keep it on your network or reach it over HTTPS through
+**Domains** or a tunnel, and leave about 1 GB free for the images.
+
 ## Jellyfin, Immich and home automation
 
 Jellyfin and qBittorrent share the Media folder. Completed downloads appear in Jellyfin’s
@@ -660,7 +675,7 @@ shows an "unsupported installation method" repair notice for Core; it does not s
 running, and the module's **Update** button keeps it current. IPCam offers live view, captures and motion-triggered clips.
 Camera/microphone access must be enabled from the phone, including again after a reboot.
 
-**Finish first-visit setup right away.** Jellyfin, Immich, Home Assistant, Romm and Seerr let
+**Finish first-visit setup right away.** AFFiNE, Jellyfin, Immich, Home Assistant, Romm and Seerr let
 whoever opens them first create the administrator account. Their module cards show a notice until
 you dismiss it: install, open the app and create your account before anyone else on your network
 can. Immich and Romm keep their job queues (Valkey) behind a generated password, and Immich's

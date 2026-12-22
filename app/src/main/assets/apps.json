@@ -1352,5 +1352,113 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "affine",
+    "name": "AFFiNE",
+    "description": "Self-hosted workspace for docs, whiteboards, databases and tables. PostgreSQL and Valkey run alongside it, and the first visit creates your administrator account.",
+    "port": 3010,
+    "setupNotice": true,
+    "size": "≈ 1.1 GB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/toeverything/affine:0.27.4",
+      "postgres": "pgvector/pgvector:0.8.7-pg16"
+    },
+    "install": "apk add --no-cache valkey valkey-lua",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "postgres",
+        "image": "postgres",
+        "sysvipc": true,
+        "env": {
+          "POSTGRES_USER": "affine",
+          "POSTGRES_PASSWORD": "{{secret}}",
+          "POSTGRES_DB": "affine",
+          "PGPORT": "5434",
+          "POSTGRES_INITDB_ARGS": "--data-checksums --auth-host=scram-sha-256 --auth-local=scram-sha-256"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "# initdb's default pg_hba.conf trusts every connection over 127.0.0.1 and ::1, and loopback is\n# not a trust boundary. New data folders get scram-sha-256 from POSTGRES_INITDB_ARGS; this tightens\n# the ones created before that, in place and only where a loopback line still says trust. md5 here,\n# not scram-sha-256: it accepts a password stored either way (and uses SCRAM when it is stored as\n# SCRAM), so an older database whose password hash is MD5 keeps working. The password is the one\n# the server already connects with.\nh=\"${PGDATA:-/var/lib/postgresql/data}/pg_hba.conf\"\nif [ -f \"$h\" ] && grep -Eq '^host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+trust' \"$h\"; then\n  sed -E 's,^(host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128)[[:space:]]+)trust,\\1md5,' \"$h\" > \"$h.homedroid\" &&\n    cat \"$h.homedroid\" > \"$h\"\n  rm -f \"$h.homedroid\"\n  echo 'Homedroid: pg_hba.conf now requires a password on loopback'\nfi\nexec /usr/local/bin/docker-entrypoint.sh \"$@\"",
+          "sh",
+          "postgres"
+        ],
+        "args": [
+          "-c",
+          "listen_addresses=127.0.0.1",
+          "-c",
+          "port=5434",
+          "-c",
+          "dynamic_shared_memory_type=mmap",
+          "-c",
+          "shared_buffers=64MB",
+          "-c",
+          "max_connections=30"
+        ],
+        "binds": [
+          [
+            "@data/postgres",
+            "/var/lib/postgresql/data"
+          ]
+        ]
+      },
+      {
+        "name": "valkey",
+        "env": {
+          "VALKEY_PASSWORD": "{{secret}}"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "umask 077\nmkdir -p /var/lib/affine-valkey\n# Loopback is not a trust boundary (Tailscale and other apps reach 127.0.0.1), and AFFiNE keeps\n# sessions and queues in this cache, so it needs the app's generated password. Kept in a private\n# file, not argv.\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/affine-valkey/valkey.conf\n# Valkey 9 (Alpine 3.25) ships Lua as the separate valkey-lua module; without it EVAL fails\n# (\"Could not find scripting engine 'lua'\"). Load it when installed; Valkey 8 has Lua built in.\nm=/usr/lib/valkey/modules/lua.so\nif [ -f \"$m\" ]; then\n  printf 'loadmodule %s\\n' \"$m\" >> /var/lib/affine-valkey/valkey.conf\nelse\n  case \"$(valkey-server --version 2>/dev/null)\" in\n    *v=[0-8].*) ;;\n    *) echo 'Homedroid: valkey-lua is not installed, Lua scripts (EVAL) will fail; update or reinstall this module' ;;\n  esac\nfi\nexec valkey-server /var/lib/affine-valkey/valkey.conf --bind 127.0.0.1 --port 6381 --dir /var/lib/affine-valkey --save '' --appendonly no"
+        ]
+      },
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "DATABASE_URL": "postgresql://affine:{{secret}}@127.0.0.1:5434/affine",
+          "REDIS_SERVER_HOST": "127.0.0.1",
+          "REDIS_SERVER_PORT": "6381",
+          "REDIS_SERVER_PASSWORD": "{{secret}}",
+          "AFFINE_INDEXER_ENABLED": "false",
+          "AFFINE_SERVER_PORT": "3010",
+          "LISTEN_ADDR": "0.0.0.0",
+          "NODE_OPTIONS": "--max-old-space-size=512",
+          "HOME": "/root",
+          "TMPDIR": "/tmp"
+        },
+        "binds": [
+          [
+            "@data/config",
+            "/root/.affine/config"
+          ],
+          [
+            "@storage",
+            "/root/.affine/storage"
+          ]
+        ],
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p /root/.affine/config /root/.affine/storage\n# The image has no curl, wget or nc; wait with Node's own network stack until the database and\n# cache accept connections (the postgres entrypoint keeps its temporary init server off TCP).\nport_wait() {\n  node -e '\nconst net = require(\"net\"), port = +process.argv[1], deadline = Date.now() + 180000;\nconst attempt = () => {\n  const s = net.connect(port, \"127.0.0.1\");\n  s.once(\"connect\", () => { s.end(); process.exit(0); });\n  s.once(\"error\", () => { s.destroy(); Date.now() > deadline ? process.exit(1) : setTimeout(attempt, 1000); });\n};\nattempt();\n' \"$1\" || { echo \"Homedroid: AFFiNE gave up waiting for 127.0.0.1:$1\"; exit 1; }\n}\nport_wait 5434\nport_wait 6381\ncd /app\n# Creates ~/.affine/config/private.key and applies the database and data migrations; the server\n# itself does not migrate.\nnode ./scripts/self-host-predeploy.js\nexec node ./dist/main.js"
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/root/.affine/storage",
+      "label": "Workspace files"
+    },
+    "update": {
+      "kind": "oci"
+    }
   }
 ]

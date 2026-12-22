@@ -29,6 +29,7 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 | Local asset | Upstream artwork | Upstream license |
 |-------------|------------------|------------------|
 | adguard.png | [AdguardTeam/AdGuardHome/client_v2/public/assets/favicon.svg](https://github.com/AdguardTeam/AdGuardHome/blob/9b0e2cc755c3bcb9aa88a4ee2ee228bdb2407d49/client_v2/public/assets/favicon.svg) | GPL-3.0 |
+| affine.png | [toeverything/AFFiNE/packages/frontend/core/public/favicon-192.png](https://github.com/toeverything/AFFiNE/blob/v0.27.4/packages/frontend/core/public/favicon-192.png) | MIT |
 | audiobookshelf.png | [advplyr/audiobookshelf/client/static/icon.svg](https://github.com/advplyr/audiobookshelf/blob/1430c9fc642d586ff91c8d4cbed20aab2c47e473/client/static/icon.svg) | GPL-3.0 |
 | filex.png | [BRF-Tech/filex/web/public/favicon.svg](https://github.com/BRF-Tech/filex/blob/5c2050b950a1ff159228fcfcf77c08141843f048/web/public/favicon.svg) | MIT |
 | homeassistant.png | [home-assistant/frontend/public/static/icons/favicon-192x192.png](https://github.com/home-assistant/frontend/blob/fb36af8945d972744bc14c6b3c16bcd2e4e81995/public/static/icons/favicon-192x192.png) | Apache-2.0 |
@@ -75,3 +76,9 @@ user installs the corresponding app, and remain under their own licenses:
 - YTPTube container image (MIT, with Debian, Python, ffmpeg and yt-dlp inside under their own licenses): https://github.com/arabcoders/ytptube
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
+- AFFiNE server image: https://affine.pro. **AFFiNE is not fully open source**: the image carries
+  AFFiNE's Enterprise Edition license (an EE subscription covers enterprise features). The
+  upstream repository licenses the backend under a separate license and other content under MIT
+  (`LICENSE-MIT`). Homedroid does not bundle or redistribute the image; it is pulled from its
+  registry when you install the module, and you accept AFFiNE's terms by using it.
+- PostgreSQL/pgvector image (PostgreSQL License for PostgreSQL and pgvector): https://github.com/pgvector/pgvector

@@ -585,6 +585,8 @@
     <string name="apps_opencode_resource_note">請求之間幾乎閒置；當助理建置或索引專案、或執行指令時，CPU 與記憶體用量會上升。</string>
     <string name="apps_brightbean_description">自架社群媒體排程、審核流程、收件匣與媒體庫，支援 10 個以上平台。請以「連線資訊」中的管理員帳號登入，並在第一次登入後變更密碼。首次安裝需要一些時間（約 450 MB，包含建置網頁資源）。</string>
     <string name="apps_brightbean_resource_note">PostgreSQL、Gunicorn 與背景 worker 會常駐記憶體；處理上傳媒體與排程貼文時會短暫提高 CPU 使用率。</string>
+    <string name="apps_affine_description">自架的檔案、白板、資料庫與表格工作空間。PostgreSQL 與 Valkey 會一同執行，第一次造訪時會建立管理員帳號。</string>
+    <string name="apps_affine_resource_note">閒置時約 370 MB（含資料庫與快取）；編輯與匯入內容時 CPU 用量會增加。</string>
     <string name="settings_repeater_unsupported">這支手機不支援訊號延伸器所需的 Wi-Fi Direct 功能</string>
     <string name="settings_repeater_error">無法建立 Wi-Fi 網路。請查看服務記錄以瞭解詳細資訊。</string>
     <string name="module_audiobookshelf_description">串流播放有聲書與 Podcast，並在各裝置間同步收聽進度。</string>

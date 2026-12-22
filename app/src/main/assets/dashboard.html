@@ -3838,7 +3838,7 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
+  'adguard', 'affine', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
   'node-red', 'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
   'tailscale', 'vaultwarden', 'ytptube',
 ]);
@@ -3962,6 +3962,12 @@ const localizedModules = {
     'pt-BR': {description: 'Biblioteca de ROMs para jogos retrô hospedada no seu celular. Busque capas e metadados, navegue pela coleção por plataforma e jogue no navegador. O MariaDB roda junto, e a primeira visita cria a conta de administrador.', note: 'O MariaDB e os processos Python ficam residentes; buscar metadados de uma biblioteca nova usa um núcleo por um tempo.'},
     ar: {description: 'مكتبة ROMs لألعاب الطراز القديم مستضافة على هاتفك. اجلب أغلفة اللعب والبيانات الوصفية، وتصفّح مجموعتك حسب المنصة، والعب داخل المتصفح. يعمل MariaDB إلى جانبها، وتُنشئ الزيارة الأولى حساب المسؤول.', note: 'يبقى MariaDB وعمليات Python في الذاكرة؛ ويستهلك جلب بيانات مكتبة جديدة نواة معالجة لبعض الوقت.'},
     ru: {description: 'Библиотека ROM для ретро-игр на вашем телефоне. Загружайте обложки и метаданные, просматривайте коллекцию по платформам и играйте в браузере. Рядом работает MariaDB, а первый визит создаёт аккаунт администратора.', note: 'MariaDB и процессы Python остаются в памяти; сбор метаданных для новой библиотеки на время занимает одно ядро.'},
+  },
+  affine: {
+    en: {description: 'Self-hosted workspace for docs, whiteboards, databases and tables. PostgreSQL and Valkey run alongside it, and the first visit creates your administrator account.', note: 'About 370 MB idle with the database and cache; editing and importing content use more CPU.'},
+    'pt-BR': {description: 'Espaço de trabalho auto-hospedado para documentos, quadros brancos, bancos de dados e tabelas. O PostgreSQL e o Valkey rodam junto, e a primeira visita cria sua conta de administrador.', note: 'Cerca de 370 MB ocioso com o banco de dados e o cache; editar e importar conteúdo usa mais CPU.'},
+    ar: {description: 'مساحة عمل مستضافة ذاتيًا للمستندات واللوحات البيضاء وقواعد البيانات والجداول. يعمل PostgreSQL وValkey إلى جانبها، وتُنشئ الزيارة الأولى حساب المسؤول.', note: 'نحو 370 MB في وضع الخمول مع قاعدة البيانات والذاكرة المؤقتة؛ ويستهلك التحرير والاستيراد مزيدًا من المعالج.'},
+    ru: {description: 'Самостоятельно размещённое рабочее пространство для документов, досок, баз данных и таблиц. Рядом работают PostgreSQL и Valkey, а первый визит создаёт учётную запись администратора.', note: 'Около 370 MB в простое вместе с базой данных и кешем; редактирование и импорт содержимого нагружают процессор сильнее.'},
   },
   fireshare: {
     en: {description: 'Share game clips and videos as a browsable gallery. Fireshare scans a videos folder, makes thumbnails, and serves public links, tags and game pages. Sign in with the admin password under Connection details and change it after the first sign-in.', note: 'About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while.'},

@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(25, catalog.size)
+        assertEquals(26, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -295,6 +295,30 @@ class AppsTest {
         val bbWorker = brightbean.services.single { it.name == "worker" }
         assertEquals("{{secret}}", bbWorker.env["POSTGRES_PASSWORD"])
         assertTrue(bbWorker.run!!.joinToString(" ").contains("run_studio_worker"))
+
+        val affine = byId.getValue("affine")
+        assertEquals(3010, affine.port)
+        assertTrue(affine.setupNotice)
+        assertEquals(listOf("arm64", "amd64"), affine.arches)
+        assertEquals("oci", affine.update.kind)
+        assertEquals("ghcr.io/toeverything/affine:0.27.4", affine.images["server"])
+        assertEquals("pgvector/pgvector:0.8.7-pg16", affine.images["postgres"])
+        assertEquals("/root/.affine/storage", affine.storagePath)
+        assertEquals("Workspace files", affine.storageLabel)
+        assertEquals(listOf("postgres", "valkey", "server"), affine.services.map { it.name })
+        assertEquals(listOf("affine-postgres", "affine-valkey", "affine-server"), affine.serviceNames)
+        val affinePg = affine.services.single { it.name == "postgres" }
+        assertTrue(affinePg.sysvipc)
+        assertEquals("{{secret}}", affinePg.env["POSTGRES_PASSWORD"])
+        assertEquals(listOf("@data/postgres" to "/var/lib/postgresql/data"), affinePg.binds)
+        assertTrue(affinePg.run!!.joinToString(" ").contains("exec /usr/local/bin/docker-entrypoint.sh"))
+        assertTrue(affinePg.args.contains("port=5434"))
+        val affineServer = affine.services.single { it.name == "server" }
+        assertEquals("postgresql://affine:{{secret}}@127.0.0.1:5434/affine", affineServer.env["DATABASE_URL"])
+        assertEquals("{{secret}}", affineServer.env["REDIS_SERVER_PASSWORD"])
+        assertEquals("3010", affineServer.env["AFFINE_SERVER_PORT"])
+        assertEquals("0.0.0.0", affineServer.env["LISTEN_ADDR"])
+        assertEquals(listOf("@data/config" to "/root/.affine/config", "@storage" to "/root/.affine/storage"), affineServer.binds)
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {
