@@ -1352,5 +1352,35 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "runwisp",
+    "name": "RunWisp",
+    "description": "Cron and supervisord in one binary, with a web dashboard, terminal UI and REST API. Schedule jobs and keep long-running services alive, watch run history and live logs, and get failure alerts.",
+    "port": 9477,
+    "size": "≈ 35 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "# RunWisp's static Linux builds from GitHub, pinned and checked against their SHA-256\n# (Alpine has no runwisp package). One Go binary with the web UI embedded.\nVER=1.14.0\napk add --no-cache ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=arm64; SUM=4f9d6247520037232910478c2d0a77283a92ce5096944e9f7ed37f4fb980fdf3 ;;\n  x86_64)  T=x64;   SUM=778bfa1c5e4f5b1f0444fec6b5164fff72fd273cd409657858c6bb3aecc07089 ;;\n  *) echo \"RunWisp has no build for this CPU\"; exit 1 ;;\nesac\nmkdir -p /var/lib/runwisp /usr/local/bin /usr/local/share\nchmod 700 /var/lib/runwisp\nif [ ! -s /var/lib/runwisp/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#password}\" -eq 32 ]\n   printf '%s\\n' \"$password\" > /var/lib/runwisp/.homedroid-password.new\n   mv /var/lib/runwisp/.homedroid-password.new /var/lib/runwisp/.homedroid-password)\nfi\nif [ ! -f /var/lib/runwisp/runwisp.toml ]; then\n  (umask 077\n   printf '[daemon]\\ncheck_updates = false\\n' > /var/lib/runwisp/runwisp.toml)\nfi\nif [ \"$(cat /usr/local/share/runwisp.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/runwisp/runwisp/releases/download/v$VER/runwisp-linux-$T.tar.gz\"\n  rm -rf /tmp/runwisp-dl\n  mkdir -p /tmp/runwisp-dl\n  cd /tmp/runwisp-dl\n  wget -q -O runwisp.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  runwisp.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf runwisp.tgz runwisp || { echo \"Could not unpack $URL\"; exit 1; }\n  chmod 755 runwisp\n  mv runwisp /usr/local/bin/runwisp.new\n  mv /usr/local/bin/runwisp.new /usr/local/bin/runwisp\n  cd /\n  rm -rf /tmp/runwisp-dl\n  printf '%s' \"$VER\" > /usr/local/share/runwisp.version.new\n  mv /usr/local/share/runwisp.version.new /usr/local/share/runwisp.version\nfi",
+    "uninstall": "rm -f /usr/local/bin/runwisp /usr/local/share/runwisp.version",
+    "data": [
+      "/var/lib/runwisp"
+    ],
+    "run": [
+      "/bin/sh",
+      "-ec",
+      "cfg=/var/lib/runwisp/runwisp.toml\n[ -f \"$cfg\" ] || printf '[daemon]\\ncheck_updates = false\\n' > \"$cfg\"\npw=/var/lib/runwisp/.homedroid-password\n[ -s \"$pw\" ] || { echo \"Missing the RunWisp password: reinstall the module\"; exit 1; }\nRUNWISP_PASSWORD=$(cat \"$pw\")\nexport RUNWISP_PASSWORD\nexec /usr/local/bin/runwisp --config \"$cfg\" --data /var/lib/runwisp/data --host 127.0.0.1 --port 9477 daemon"
+    ],
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/runwisp.version",
+      "target": "1.14.0"
+    },
+    "connection": {
+      "username": "runwisp",
+      "passwordFile": "/var/lib/runwisp/.homedroid-password"
+    }
   }
 ]

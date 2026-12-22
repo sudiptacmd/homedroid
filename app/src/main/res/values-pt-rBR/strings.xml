@@ -563,6 +563,8 @@
     <string name="apps_connection_details">Porta %1$d\nUsuário %2$s\nSenha padrão %3$s</string>
     <string name="apps_filex_description">Compartilhe arquivos por links e solicitações, gerencie contas com acesso por pasta e use WebDAV.</string>
     <string name="apps_filex_resource_note">A indexação e a criação de miniaturas aumentam o uso da CPU após envios grandes.</string>
+    <string name="apps_runwisp_description">Tarefas agendadas e serviços de longa duração em um só lugar, com painel web, interface de terminal e API REST. Agende tarefas, acompanhe histórico e logs ao vivo e receba alertas quando algo falhar. Entre com a senha em Dados de conexão; as tarefas ficam em runwisp.toml.</string>
+    <string name="apps_runwisp_resource_note">Cerca de 30 MB sem tarefas rodando; cada tarefa ou serviço adiciona seu próprio processo, e os logs ao vivo usam um pouco mais.</string>
     <string name="apps_n8n_description">Plataforma visual de automação de fluxos. Conecte apps, webhooks, APIs e agendamentos em um editor visual. Entre com o login inicial em Dados de conexão e troque a senha após o primeiro acesso.</string>
     <string name="apps_n8n_resource_note">Cerca de 400 MB ocioso; sobe ao executar fluxos e nós de código.</string>
     <string name="apps_node_red_description">Editor de fluxos low-code para IoT e automação residencial. Conecte MQTT, HTTP, webhooks, agendamentos e dispositivos no navegador. Entre como admin com a senha em Dados de conexão; para usar o Mosquitto, adicione um broker MQTT em 127.0.0.1:18830 com as credenciais dele.</string>

@@ -587,6 +587,8 @@
     <string name="minecraft_plugin_no_picker">لا يوجد منتقي ملفات متاح</string>
     <string name="apps_filex_description">شارك الملفات عبر الروابط والطلبات، وأدر الحسابات بصلاحيات لكل مجلد، واستخدم WebDAV.</string>
     <string name="apps_filex_resource_note">تزداد حمولة المعالج أثناء الفهرسة وإنشاء الصور المصغّرة بعد رفع ملفات كبيرة.</string>
+    <string name="apps_runwisp_description">مهام cron وخدمات طويلة التشغيل في مكان واحد، مع لوحة ويب وواجهة طرفية وواجهة REST. جدول المهام، وتابع السجل والسجلات المباشرة، واستقبل تنبيهات عند الفشل. سجّل الدخول بكلمة المرور في بيانات الاتصال؛ المهام محفوظة في runwisp.toml.</string>
+    <string name="apps_runwisp_resource_note">نحو 30 MB دون مهام تعمل؛ وكل مهمة أو خدمة تضيف عمليتها الخاصة، والبث المباشر للسجلات يستهلك القليل إضافيًا.</string>
     <string name="module_audiobookshelf_description">استمع إلى الكتب الصوتية والبودكاست وزامن تقدّم الاستماع عبر أجهزتك.</string>
     <string name="module_audiobookshelf_library">مكتبة الكتب الصوتية</string>
     <string name="module_audiobookshelf_resources">يستخدم التشغيل المباشر قدرًا قليلًا من المعالج. قد يستهلك الفحص وتحويل الصوت المزيد.</string>

@@ -3839,7 +3839,7 @@ const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 1
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
   'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
-  'node-red', 'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
+  'node-red', 'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'runwisp', 'seerr', 'sonarr', 'stalwart', 'syncthing',
   'tailscale', 'vaultwarden', 'ytptube',
 ]);
 const MODULE_GLYPHS = new Map([
@@ -3938,6 +3938,12 @@ const localizedModules = {
     'pt-BR': {description: 'Compartilhe arquivos por links e solicitações, gerencie contas com acesso por pasta e use WebDAV.', note: 'A indexação e a criação de miniaturas aumentam o uso da CPU após envios grandes.'},
     ar: {description: 'شارك الملفات عبر الروابط والطلبات، وأدر الحسابات بصلاحيات لكل مجلد، واستخدم WebDAV.', note: 'تزداد حمولة المعالج أثناء الفهرسة وإنشاء الصور المصغّرة بعد رفع ملفات كبيرة.'},
     ru: {description: 'Делитесь файлами по ссылкам и запросам файлов, управляйте аккаунтами с доступом по папкам и используйте WebDAV.', note: 'Индексация и создание миниатюр повышают нагрузку на процессор после больших отправок.'},
+  },
+  runwisp: {
+    en: {description: 'Cron and supervisord in one place. Schedule jobs, keep services running, watch run history and live logs, and get alerts when something fails. Sign in with the password under Connection details; your jobs live in runwisp.toml.', note: 'About 30 MB with no jobs running; each job or service adds its own process, and live log streaming adds a little more.'},
+    'pt-BR': {description: 'Cron e supervisord em um só lugar. Agende tarefas, mantenha serviços rodando, acompanhe histórico e logs ao vivo e receba alertas quando algo falhar. Entre com a senha em Dados de conexão; suas tarefas ficam em runwisp.toml.', note: 'Cerca de 30 MB sem tarefas rodando; cada tarefa ou serviço adiciona seu próprio processo, e os logs ao vivo usam um pouco mais.'},
+    ar: {description: 'أداة cron وsupervisord في مكان واحد. جدول المهام، وأبقِ الخدمات تعمل، وتابع سجل التشغيل والسجلات المباشرة، واستقبل تنبيهات عند الفشل. سجّل الدخول بكلمة المرور الظاهرة في بيانات الاتصال؛ ومهامك محفوظة في runwisp.toml.', note: 'نحو 30 MB دون مهام تعمل؛ وكل مهمة أو خدمة تضيف عمليتها الخاصة، والبث المباشر للسجلات يستهلك القليل إضافيًا.'},
+    ru: {description: 'cron и supervisord в одном месте. Планируйте задания, держите сервисы запущенными, смотрите историю и живые логи и получайте уведомления о сбоях. Войдите с паролем из «Данных подключения»; задания хранятся в runwisp.toml.', note: 'Около 30 MB без запущенных заданий; каждое задание или сервис добавляет свой процесс, а потоковые логи немного больше.'},
   },
   minecraft: {
     en: {description: 'Host a Minecraft Java Edition server with Paper. Pick a Paper version, accept the Minecraft EULA from the module card, turn it on, and join this phone on TCP port 25565 with a matching Java Edition client.', note: 'World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings.'},

@@ -257,6 +257,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| RunWisp | Cron jobs and long-running services with a web dashboard, terminal UI and REST API (64-bit phones) | 9477 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -320,6 +321,7 @@ each module card, and the phone app on each app.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| RunWisp | 30–60 MB | low | About 30 MB with no jobs running; each job or service adds its own process, and live log streaming adds a little more. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -624,6 +626,16 @@ password under **Connection details** (or **Manage** in the phone app) and chang
 sign-in. Open sign-up starts off (`SIGNUP_MODE=invite`); edit `/var/lib/brightbean-studio/config/env`
 to set your public `APP_URL`, SMTP, or platform OAuth credentials when exposing it behind
 **Domains** or a tunnel for OAuth callbacks and webhooks.
+
+## Cron jobs and process supervision (RunWisp)
+
+Install **RunWisp** on a 64-bit phone to run scheduled jobs and keep long-running services
+alive with one small daemon. Its web dashboard is on port 9477; sign in with the generated
+password under **Connection details** on the RunWisp card. Define jobs and services in
+`runwisp.toml` inside the module's data folder. Run history, logs and the SQLite database live
+beside it, so everything survives restarts and updates. It binds to loopback only: reach it
+through the dashboard, Tailscale or a private domain. The upstream update check is off, since
+Homedroid updates the module itself.
 
 ## Jellyfin, Immich and home automation
 

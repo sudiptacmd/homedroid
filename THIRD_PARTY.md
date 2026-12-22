@@ -41,6 +41,7 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 | prowlarr.png | [Prowlarr/Prowlarr/Logo/64.png](https://github.com/Prowlarr/Prowlarr/blob/a5cc0a70c5560b4ff1b5c4857dcab765fb8b27c2/Logo/64.png) | GPL-3.0 |
 | qbittorrent.png | [qbittorrent/qBittorrent/dist/unix/menuicons/64x64/apps/qbittorrent.png](https://github.com/qbittorrent/qBittorrent/blob/7502f6cfa6d62579a8ec372d068bde0b947a28c8/dist/unix/menuicons/64x64/apps/qbittorrent.png) | GPL-3.0-or-later |
 | radarr.png | [Radarr/Radarr/Logo/64.png](https://github.com/Radarr/Radarr/blob/33b361f3b2dffe73535387a6798c43c20e48147e/Logo/64.png) | GPL-3.0 |
+| runwisp.png | [runwisp.com/apple-touch-icon.png](https://runwisp.com/apple-touch-icon.png) | GPL-3.0-or-later |
 | seerr.png | [seerr-team/seerr/public/os_icon.svg](https://github.com/seerr-team/seerr/blob/e460211e0f6e0bd43e2a5cd429d46267321a216f/public/os_icon.svg) | MIT |
 | sonarr.png | [Sonarr/Sonarr/Logo/64.png](https://github.com/Sonarr/Sonarr/blob/03f822c78293981e6e1459fbce59d11476b2107f/Logo/64.png) | GPL-3.0 |
 | stalwart.png | [stalwartlabs/webadmin/src/assets/favicon-32x32.png](https://github.com/stalwartlabs/webadmin/blob/200e34e2484d06ffc9f4a3e87a3804554f8f0024/src/assets/favicon-32x32.png) | AGPL-3.0-only |
@@ -75,3 +76,4 @@ user installs the corresponding app, and remain under their own licenses:
 - YTPTube container image (MIT, with Debian, Python, ffmpeg and yt-dlp inside under their own licenses): https://github.com/arabcoders/ytptube
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
+- RunWisp release binary (GPL-3.0-or-later; shared libraries under `packages/` are Apache-2.0): https://github.com/runwisp/runwisp
