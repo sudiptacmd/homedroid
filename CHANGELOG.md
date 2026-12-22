@@ -3,9 +3,14 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
-## Unreleased
+## 2.0.2
 
-- New module: Node-RED (`nodered/node-red:5.0.10-minimal`, port 1880), with an admin login set up before the port opens and telemetry off.
+- Fix Romm and Immich installation on older Alpine systems with Lua built into Valkey (#314, #318).
+- Fix mobile dashboard drawer focus and scrolling (#256, #317).
+- Move the language explanation into the Settings picker (#301, #304).
+- Keep a failed HTTP connection from taking down the server (#269).
+
+See the [2.0.2 release notes](docs/releases/v2.0.2.md).
 
 ## 2.0.1
 

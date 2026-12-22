@@ -100,8 +100,8 @@ main { min-width: 0; padding: 28px clamp(16px, 4vw, 40px) 48px; max-width: 1180p
 h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin: 28px 0 10px; }
 @media (max-width: 860px) {
   .shell { display: block; }
-  .side { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; width: min(300px, calc(100vw - 48px)); height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom)); visibility: hidden; transform: translateX(-100%); transition: transform .2s var(--ease), visibility .2s; box-shadow: var(--pop); }
-  .nav-open .side { visibility: visible; transform: translateX(0); }
+  .side { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; width: min(300px, calc(100vw - 48px)); height: 100vh; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: calc(16px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom)); visibility: hidden; transform: translateX(-100%); transition: transform .2s var(--ease), visibility 0s linear .2s; box-shadow: var(--pop); }
+  .nav-open .side { visibility: visible; transform: translateX(0); transition: transform .2s var(--ease), visibility 0s; }
   body.nav-open { overflow: hidden; }
   .side .brand { padding-bottom: 12px; }
   .btn.side-close { display: inline-flex; margin-left: auto; }
@@ -628,7 +628,7 @@ html[data-nature="dark"][data-bg="grain"] body::before { opacity: .35; }
 html[data-tnum="1"] .stat .v, html[data-tnum="1"] .stat .s, html[data-tnum="1"] .member .mini b, html[data-tnum="1"] .wnum { font-variant-numeric: tabular-nums; }
 html[data-tnum="0"] .stat .v, html[data-tnum="0"] .ftable td { font-variant-numeric: normal; }
 html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-body { line-height: var(--lh); font-family: var(--font-sans); overflow-x: hidden; }
+body { line-height: var(--lh); font-family: var(--font-sans); overflow-x: clip; }
 h1, h2, h3, .brand, .stat .v, .dlg-head h3, .mod .title { font-family: var(--font-head); }
 h1, .stat .v, .brand { font-weight: var(--hw); }
 .mono, pre, .pair-code { font-family: var(--font-mono); }
