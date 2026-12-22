@@ -784,7 +784,13 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (s[0] === 'tailscale' && method === 'POST') {
       if (s.length === 1) {
         if ('loginServer' in b) { const server = normalizeLoginServer(b.loginServer); if (server === null) fail(400, 'Use an https:// address with a host for the login server, like https://headscale.example.com (no username, query or #)'); b.loginServer = server; }
-        const {authKey, clearAuthKey, appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false; if (appRoutes) saveTailscaleAppRoutes(p, appRoutes);
+        const {authKey, clearAuthKey, apiToken, clearApiToken, appRoutes, ...safe} = b;
+        // Like Dashboard.saveTailscale: the token lands first (a Service may be saved with it),
+        // then routes are validated before the remaining settings are applied.
+        if (apiToken) p.tailscale.hasApiToken = true; if (clearApiToken) p.tailscale.hasApiToken = false;
+        if (appRoutes) saveTailscaleAppRoutes(p, appRoutes);
+        Object.assign(p.tailscale, safe);
+        if (authKey) p.tailscale.hasAuthKey = true; if (clearAuthKey) p.tailscale.hasAuthKey = false;
       }
       else if (s[1] === 'login') p.tailscale.loggedOut = false;
       else if (s[1] === 'logout') p.tailscale.loggedOut = true;

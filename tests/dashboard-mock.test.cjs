@@ -893,6 +893,39 @@ test('Tailscale app routes are saved per phone, validated, and dropped when an a
   assert.deepEqual((await f.request('tailscale')).data.appRoutes, {jellyfin: 'tailnet'});
 });
 
+test('Tailscale Service routes need an API token, suffix taken names and report approval', async t => {
+  const f = await fixture(t);
+  const phone = f.server.state.self.tailscale;
+  // Without a token a Service cannot be created; nothing is saved.
+  const noToken = await f.request('tailscale', 'POST', {appRoutes: {jellyfin: 'service'}});
+  assert.equal(noToken.status, 400);
+  assert.match(noToken.data.error, /API access token/);
+  assert.deepEqual((await f.request('tailscale')).data.appRoutes, {jellyfin: 'tailnet'});
+
+  // The token can arrive in the same save. An existing tailnet name is never reused: jellyfin is taken.
+  phone.apiServices = ['svc:jellyfin'];
+  assert.equal((await f.request('tailscale', 'POST', {apiToken: 'tskey-api-demo', appRoutes: {jellyfin: 'service'}})).status, 200);
+  const data = (await f.request('tailscale')).data;
+  assert.equal(data.hasApiToken, true);
+  assert.deepEqual(data.appRoutes, {jellyfin: 'service'});
+  assert.deepEqual(data.status.routes, [{app: 'jellyfin', mode: 'service', port: 8096, listen: 443,
+    service: 'svc:jellyfin-2', url: 'https://jellyfin-2.tail1234.ts.net'}]);
+  assert.deepEqual(data.status.serviceApprovals, {'svc:jellyfin-2': 'approved'});
+  assert.deepEqual(data.status.serveWarnings, [], 'Services have their own address, so 443 is not a conflict');
+
+  // Pending host approval is surfaced for the dashboard notice.
+  phone.serviceApprovals = {'svc:jellyfin-2': 'pending'};
+  assert.deepEqual((await f.request('tailscale')).data.status.serviceApprovals, {'svc:jellyfin-2': 'pending'});
+
+  // Saving again keeps the app's own name instead of suffixing forever.
+  assert.equal((await f.request('tailscale', 'POST', {appRoutes: {jellyfin: 'service'}})).status, 200);
+  assert.equal((await f.request('tailscale')).data.status.routes[0].service, 'svc:jellyfin-2');
+
+  // Turning the route off drops its Service allocation.
+  assert.equal((await f.request('tailscale', 'POST', {appRoutes: {jellyfin: 'off'}})).status, 200);
+  assert.deepEqual((await f.request('tailscale')).data.status.routes, []);
+});
+
 test('mock surfaces transient stopping state while a disabled service exits without disturbing siblings', async t => {
   const f = await fixture(t);
   const res = await f.request('modules/jellyfin/disable', 'POST');

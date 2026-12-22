@@ -5277,10 +5277,15 @@ const tailscaleServeCopy = {
     appRoutes: 'App HTTPS addresses',
     loginServer: 'Login server (optional)',
     loginServerHint: 'Leave empty to use Tailscale. For a self-hosted Headscale server, enter its https:// address. Changing it signs this phone out of the old server, so you need to log in again.',
-    appRoutesHint: 'Tailnet keeps an app private on your tailnet at https://<host>:<port>; Public publishes it on the internet with Funnel on port 8443 or 10000. Homedroid restores these routes after every restart and update. Public makes the app reachable by anyone on the internet. Only choose it for apps with their own login.',
+    apiToken: 'API access token (for Services)',
+    apiTokenHint: 'Create an API access token in the Tailscale admin console → Settings → Keys with permission to manage Services and read devices. Stored encrypted on this phone; used to create and approve named Tailscale Services.',
+    savedApiToken: 'Saved; leave empty to keep it', clearApiToken: 'Forget the saved API access token',
+    savedAuthKey: 'Saved; leave empty to keep it', clearAuthKey: 'Forget the saved auth key',
+    appRoutesHint: 'Tailnet keeps an app private on your tailnet at https://<host>:<port>; Public publishes it on the internet with Funnel on port 8443 or 10000; Service gives it a stable svc:<app> address through Tailscale Services (needs an API access token and a tagged device approved by an admin or auto-approver). Homedroid restores these routes after every restart and update. Public makes the app reachable by anyone on the internet. Only choose it for apps with their own login.',
     confirmPublicTitle: 'Publish to the internet?', confirmPublicText: 'Anyone on the internet will be able to reach: %1. Only continue if each app has its own login.', confirmPublic: 'Make public', cancel: 'Cancel',
-    optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)',
-    publicChip: 'Public', tailnetChip: 'Tailnet',
+    optOff: 'Off', optTailnet: 'Tailnet', optFunnel: 'Public (Funnel)', optService: 'Service',
+    publicChip: 'Public', tailnetChip: 'Tailnet', serviceChip: 'Service',
+    pendingApproval: 'A Tailscale Service needs host approval: %1. Approve it in the admin console under Services, or add a tag and an auto-approver for it.',
     vpnConflictOut: 'Another VPN app on this phone (probably the Tailscale app) is using tailnet address %1. Homedroid\'s services are not reachable at that address. Turn off the other app\'s VPN, or sign in to Homedroid\'s Tailscale module and use its own address.',
     vpnConflictIn: 'Another VPN app on this phone (probably the Tailscale app) is using tailnet address %1. Homedroid\'s services are only reachable at Homedroid\'s own Tailscale address, not at that one. Turn off the other app\'s VPN to avoid mix-ups.',
     conflict: 'Two routes share one address: %1. Give each app its own address.',
@@ -5289,10 +5294,15 @@ const tailscaleServeCopy = {
     appRoutes: 'Endereços HTTPS dos apps',
     loginServer: 'Servidor de login (opcional)',
     loginServerHint: 'Deixe vazio para usar o Tailscale. Para um servidor Headscale próprio, informe o endereço https://. Alterar isso desconecta este celular do servidor antigo, então você precisa entrar de novo.',
-    appRoutesHint: 'Tailnet mantém o app privado na sua tailnet em https://<host>:<porta>; Público publica o app na internet pelo Funnel, na porta 8443 ou 10000. O Homedroid restaura essas rotas após cada reinício e atualização. Público deixa o app acessível a qualquer pessoa na internet. Escolha essa opção apenas para apps com login próprio.',
+    apiToken: 'Token de acesso da API (para Serviços)',
+    apiTokenHint: 'Crie um token de acesso da API no console administrativo do Tailscale → Configurações → Chaves, com permissão para gerenciar Serviços e ler dispositivos. Fica criptografado neste celular; usado para criar e aprovar Serviços Tailscale com nome.',
+    savedApiToken: 'Salvo; deixe vazio para manter', clearApiToken: 'Esquecer o token de acesso da API salvo',
+    savedAuthKey: 'Salvo; deixe vazio para manter', clearAuthKey: 'Esquecer a chave de autenticação salva',
+    appRoutesHint: 'Tailnet mantém o app privado na sua tailnet em https://<host>:<porta>; Público publica o app na internet pelo Funnel, na porta 8443 ou 10000; Serviço dá a ele um endereço estável svc:<app> pelos Serviços do Tailscale (precisa de token de acesso da API e de um dispositivo com tag aprovado por um administrador ou aprovação automática). O Homedroid restaura essas rotas após cada reinício e atualização. Público deixa o app acessível a qualquer pessoa na internet. Escolha essa opção apenas para apps com login próprio.',
     confirmPublicTitle: 'Publicar na internet?', confirmPublicText: 'Qualquer pessoa na internet poderá acessar: %1. Continue apenas se cada app tiver login próprio.', confirmPublic: 'Tornar público', cancel: 'Cancelar',
-    optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)',
-    publicChip: 'Público', tailnetChip: 'Tailnet',
+    optOff: 'Desligado', optTailnet: 'Tailnet', optFunnel: 'Público (Funnel)', optService: 'Serviço',
+    publicChip: 'Público', tailnetChip: 'Tailnet', serviceChip: 'Serviço',
+    pendingApproval: 'Um Serviço do Tailscale aguarda aprovação do host: %1. Aprove em Serviços no console administrativo, ou adicione uma tag e uma aprovação automática para ele.',
     vpnConflictOut: 'Outro app de VPN neste celular (provavelmente o app Tailscale) está usando o endereço de tailnet %1. Os serviços do Homedroid não respondem nesse endereço. Desative a VPN do outro app ou entre no módulo Tailscale do Homedroid e use o endereço dele.',
     vpnConflictIn: 'Outro app de VPN neste celular (provavelmente o app Tailscale) está usando o endereço de tailnet %1. Os serviços do Homedroid só respondem no endereço Tailscale do próprio Homedroid, não nesse. Desative a VPN do outro app para evitar confusão.',
     conflict: 'Duas rotas usam o mesmo endereço: %1. Dê a cada app um endereço próprio.',
@@ -5301,10 +5311,15 @@ const tailscaleServeCopy = {
     appRoutes: 'عناوين HTTPS للتطبيقات',
     loginServer: 'خادم تسجيل الدخول (اختياري)',
     loginServerHint: 'اتركه فارغًا لاستخدام Tailscale. لخادم Headscale مستضاف ذاتيًا، أدخل عنوانه https://. تغييره يسجّل خروج هذا الهاتف من الخادم القديم، لذا ستحتاج إلى تسجيل الدخول من جديد.',
-    appRoutesHint: 'يُبقي Tailnet التطبيق خاصًا داخل شبكتك على https://<host>:<port>؛ و«عام» ينشر التطبيق على الإنترنت عبر Funnel على المنفذ 8443 أو 10000. يعيد Homedroid إنشاء هذه المسارات بعد كل إعادة تشغيل أو تحديث. «عام» يجعل التطبيق متاحًا لأي شخص على الإنترنت. اختره فقط للتطبيقات التي لها تسجيل دخول خاص بها.',
+    apiToken: 'رمز وصول API (للخدمات)',
+    apiTokenHint: 'أنشئ رمز وصول API في لوحة إدارة Tailscale ← الإعدادات ← المفاتيح مع صلاحية إدارة الخدمات وقراءة الأجهزة. يُحفظ مشفّرًا على هذا الهاتف ويُستخدم لإنشاء الخدمات المسماة والموافقة عليها.',
+    savedApiToken: 'محفوظ؛ اتركه فارغًا للإبقاء عليه', clearApiToken: 'نسيان رمز وصول API المحفوظ',
+    savedAuthKey: 'محفوظ؛ اتركه فارغًا للإبقاء عليه', clearAuthKey: 'نسيان مفتاح المصادقة المحفوظ',
+    appRoutesHint: 'يُبقي Tailnet التطبيق خاصًا داخل شبكتك على https://<host>:<port>؛ و«عام» ينشر التطبيق على الإنترنت عبر Funnel على المنفذ 8443 أو 10000؛ و«خدمة» تمنحه عنوانًا ثابتًا svc:<app> عبر خدمات Tailscale (يتطلب رمز وصول API وجهازًا بوسم يوافق عليه المسؤول أو قاعدة موافقة تلقائية). يعيد Homedroid إنشاء هذه المسارات بعد كل إعادة تشغيل أو تحديث. «عام» يجعل التطبيق متاحًا لأي شخص على الإنترنت. اختره فقط للتطبيقات التي لها تسجيل دخول خاص بها.',
     confirmPublicTitle: 'النشر على الإنترنت؟', confirmPublicText: 'سيتمكن أي شخص على الإنترنت من الوصول إلى: %1. تابع فقط إذا كان لكل تطبيق تسجيل دخول خاص به.', confirmPublic: 'جعله عامًا', cancel: 'إلغاء',
-    optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)',
-    publicChip: 'عام', tailnetChip: 'Tailnet',
+    optOff: 'إيقاف', optTailnet: 'Tailnet', optFunnel: 'عام (Funnel)', optService: 'خدمة',
+    publicChip: 'عام', tailnetChip: 'Tailnet', serviceChip: 'خدمة',
+    pendingApproval: 'تنتظر خدمة Tailscale موافقة المضيف: %1. وافق عليها في لوحة الإدارة تحت الخدمات، أو أضف وسمًا وقاعدة موافقة تلقائية لها.',
     vpnConflictOut: 'يستخدم تطبيق VPN آخر على هذا الهاتف (على الأرجح تطبيق Tailscale) عنوان tailnet ‏%1. خدمات Homedroid غير متاحة على هذا العنوان. أوقف VPN في التطبيق الآخر، أو سجّل الدخول إلى وحدة Tailscale في Homedroid واستخدم عنوانها الخاص.',
     vpnConflictIn: 'يستخدم تطبيق VPN آخر على هذا الهاتف (على الأرجح تطبيق Tailscale) عنوان tailnet ‏%1. خدمات Homedroid متاحة فقط على عنوان Tailscale الخاص بـ Homedroid وليس على هذا العنوان. أوقف VPN في التطبيق الآخر لتجنب الالتباس.',
     conflict: 'مساران يستخدمان العنوان نفسه: %1. امنح كل تطبيق عنوانًا خاصًا به.',
@@ -5313,10 +5328,15 @@ const tailscaleServeCopy = {
     appRoutes: 'HTTPS-адреса приложений',
     loginServer: 'Сервер входа (необязательно)',
     loginServerHint: 'Оставьте пустым, чтобы использовать Tailscale. Для собственного сервера Headscale укажите его адрес https://. После изменения телефон выйдет из старого сервера, и нужно будет войти снова.',
-    appRoutesHint: 'Tailnet держит приложение приватным в вашей tailnet на https://<host>:<port>; «Публичный» публикует его в интернете через Funnel на порту 8443 или 10000. Homedroid восстанавливает эти маршруты после каждого перезапуска и обновления. «Публичный» делает приложение доступным любому в интернете. Выбирайте его только для приложений со своим логином.',
+    apiToken: 'Токен доступа API (для сервисов)',
+    apiTokenHint: 'Создайте токен доступа API в консоли Tailscale → Настройки → Ключи с правом управлять сервисами и читать устройства. Он хранится в зашифрованном виде на телефоне и используется для создания и подтверждения именованных сервисов Tailscale.',
+    savedApiToken: 'Сохранён; оставьте пустым, чтобы оставить', clearApiToken: 'Забыть сохранённый токен API',
+    savedAuthKey: 'Сохранён; оставьте пустым, чтобы оставить', clearAuthKey: 'Забыть сохранённый ключ авторизации',
+    appRoutesHint: 'Tailnet держит приложение приватным в вашей tailnet на https://<host>:<port>; «Публичный» публикует его в интернете через Funnel на порту 8443 или 10000; «Сервис» даёт ему стабильный адрес svc:<app> через сервисы Tailscale (нужны токен API и устройство с тегом, подтверждённое администратором или автоматическим правилом). Homedroid восстанавливает эти маршруты после каждого перезапуска и обновления. «Публичный» делает приложение доступным любому в интернете. Выбирайте его только для приложений со своим логином.',
     confirmPublicTitle: 'Опубликовать в интернете?', confirmPublicText: 'Доступ из интернета получит: %1. Продолжайте, только если у каждого приложения есть свой логин.', confirmPublic: 'Сделать публичным', cancel: 'Отмена',
-    optOff: 'Выключено', optTailnet: 'Tailnet', optFunnel: 'Публичный (Funnel)',
-    publicChip: 'Публичный', tailnetChip: 'Tailnet',
+    optOff: 'Выключено', optTailnet: 'Tailnet', optFunnel: 'Публичный (Funnel)', optService: 'Сервис',
+    publicChip: 'Публичный', tailnetChip: 'Tailnet', serviceChip: 'Сервис',
+    pendingApproval: 'Сервис Tailscale ожидает подтверждения узла: %1. Подтвердите его в консоли администратора в разделе Services или добавьте тег и правило автоодобрения.',
     vpnConflictOut: 'Другое VPN-приложение на этом телефоне (вероятно, приложение Tailscale) использует адрес tailnet %1. Службы Homedroid по этому адресу недоступны. Отключите VPN в другом приложении или войдите в модуле Tailscale в Homedroid и используйте его собственный адрес.',
     vpnConflictIn: 'Другое VPN-приложение на этом телефоне (вероятно, приложение Tailscale) использует адрес tailnet %1. Службы Homedroid доступны только по собственному адресу Tailscale в Homedroid, а не по этому. Отключите VPN в другом приложении, чтобы избежать путаницы.',
     conflict: 'Два маршрута используют один адрес: %1. Дайте каждому приложению свой адрес.',
@@ -5347,12 +5367,20 @@ function tailscaleInfo(t) {
     chips.push(`<span class="chip">${st.peersOnline} of ${st.peers} device${st.peers === 1 ? '' : 's'} online</span>`);
     if (st.serveUrl) chips.push(`<a class="chip" href="${esc(st.serveUrl)}" target="_blank" rel="noopener">${icon('external')}${t.serve === 'funnel' ? 'Public' : 'Tailnet'} HTTPS</a>`);
     // One chip per saved app route, linking straight at the app's own https address.
-    if (st.dnsName) (st.routes || []).forEach(r => chips.push(`<a class="chip" href="https://${esc(st.dnsName)}:${r.listen}" target="_blank" rel="noopener" title="https://${esc(st.dnsName)}:${r.listen}">${icon('external')}${esc((findMod(r.app) || {}).name || r.app)} ${esc(r.mode === 'funnel' ? copy.publicChip : copy.tailnetChip)}</a>`));
+    if (st.dnsName) (st.routes || []).forEach(r => {
+      const url = r.url || (r.mode === 'service' ? '' : `https://${st.dnsName}:${r.listen}`);
+      const label = `${esc((findMod(r.app) || {}).name || r.app)} ${esc(r.mode === 'funnel' ? copy.publicChip : r.mode === 'service' ? copy.serviceChip : copy.tailnetChip)}`;
+      chips.push(url
+        ? `<a class="chip" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(url)}">${icon('external')}${label}</a>`
+        : `<span class="chip">${label}</span>`);
+    });
     if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
   if (st.vpnConflict) parts.push(`<div class="notice" role="status" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc((st.vpnConflict.key === 'conflictLoggedIn' ? copy.vpnConflictIn : copy.vpnConflictOut).replace('%1', st.vpnConflict.address))}</span></div>`);
   if ((st.serveWarnings || []).length) parts.push(`<div class="notice" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc(copy.conflict.replace('%1', st.serveWarnings.join('; ')))}</span></div>`);
+  const pending = (st.routes || []).filter(r => r.mode === 'service' && (st.serviceApprovals || {})[r.service] === 'pending').map(r => r.service);
+  if (pending.length) parts.push(`<div class="notice" role="status" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${icon('alert')}<span>${esc(copy.pendingApproval.replace('%1', pending.join(', ')))}</span></div>`);
   return `<div class="chips">${chips.join('')}</div>${parts.join('')}`;
 }
 /** The settings form; resolves the body to send, or null if cancelled. */
@@ -5365,17 +5393,20 @@ function tailscaleDialog(turnOn) {
   const routeRow = a => {
     const mode = routeMode(a), opt = (value, label) => `<option value="${value}"${mode === value ? ' selected' : ''}>${esc(label)}</option>`;
     return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--text-sm)"><span translate="no">${esc(a.name)}</span>
-      <select name="route_${esc(a.id)}">${opt('off', copy.optOff)}${opt('tailnet', copy.optTailnet)}${opt('funnel', copy.optFunnel)}</select></label>`;
+      <select name="route_${esc(a.id)}">${opt('off', copy.optOff)}${opt('tailnet', copy.optTailnet)}${opt('funnel', copy.optFunnel)}${opt('service', copy.optService)}</select></label>`;
   };
   form.innerHTML = `
     <div class="dlg-head"><h3 id="modalTitle">${turnOn ? 'Turn on Tailscale' : 'Tailscale settings'}</h3><button type="button" class="btn ghost sm" data-act="guide" data-id="tailscale">${icon('book')}Setup guide</button></div>
     <div class="dlg-body">
       <label class="field">Device name<input name="hostname" required maxlength="63" spellcheck="false" autocomplete="off">
         <span class="hint" style="font-weight:400">How the phone shows up in your tailnet. With MagicDNS, other devices reach it as <span class="mono">http://<span data-host></span>:8800</span>.</span></label>
-      <label class="field">Auth key (optional)<input name="authKey" type="password" autocomplete="off" spellcheck="false" placeholder="${t.hasAuthKey ? 'Saved; leave empty to keep it' : 'tskey-auth-…, or leave empty to log in with a link'}"></label>
-      ${t.hasAuthKey ? `<label class="check"><input type="checkbox" name="clearAuthKey"><span>Forget the saved auth key</span></label>` : ''}
+      <label class="field">Auth key (optional)<input name="authKey" type="password" autocomplete="off" spellcheck="false" placeholder="${t.hasAuthKey ? esc(copy.savedAuthKey) : 'tskey-auth-…, or leave empty to log in with a link'}"></label>
+      ${t.hasAuthKey ? `<label class="check"><input type="checkbox" name="clearAuthKey"><span>${esc(copy.clearAuthKey)}</span></label>` : ''}
       <label class="field" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${esc(copy.loginServer)}<input name="loginServer" type="url" maxlength="255" placeholder="https://headscale.example.com" spellcheck="false" autocomplete="off" translate="no">
         <span class="hint" style="font-weight:400">${esc(copy.loginServerHint)}</span></label>
+      <label class="field" lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}>${esc(copy.apiToken)}<input name="apiToken" type="password" autocomplete="off" spellcheck="false" placeholder="${t.hasApiToken ? esc(copy.savedApiToken) : 'tskey-api-…'}">
+        <span class="hint" style="font-weight:400">${esc(copy.apiTokenHint)}</span></label>
+      ${t.hasApiToken ? `<label class="check"><input type="checkbox" name="clearApiToken"><span>${esc(copy.clearApiToken)}</span></label>` : ''}
       <label class="field">HTTPS address for this dashboard<select name="serve">
         <option value="off">Off</option>
         <option value="tailnet">Tailnet only (Tailscale Serve)</option>
@@ -5405,6 +5436,7 @@ function tailscaleDialog(turnOn) {
   return new Promise(resolve => {
     dlg.onclose = () => resolve(dlg.returnValue !== 'ok' ? null : {
       hostname: f.hostname.value.trim(), authKey: f.authKey.value.trim(), loginServer: f.loginServer.value.trim(), clearAuthKey: !!f.clearAuthKey?.checked,
+      apiToken: f.apiToken?.value.trim() || '', clearApiToken: !!f.clearApiToken?.checked,
       serve: f.serve.value, exitNode: f.exitNode.checked, routes: f.routes.value, tags: f.tags.value, proxy: f.proxy.checked,
       // "off" is sent too, so turning a route off is saved like turning one on.
       appRoutes: Object.fromEntries(routeApps.map(a => [a.id, f[`route_${a.id}`]?.value || 'off'])),

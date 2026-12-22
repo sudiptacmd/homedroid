@@ -203,6 +203,16 @@ class Config(ctx: Context) {
         get() = secrets.get("tailscale_authkey").orEmpty()
         set(v) = secrets.put("tailscale_authkey", v)
 
+    /** Tailscale API access token used to define and approve Tailscale Services (encrypted). */
+    var tailscaleApiToken: String
+        get() = secrets.get("tailscale_api_token").orEmpty()
+        set(v) = secrets.put("tailscale_api_token", v)
+
+    /** Approval state of Service hosts by service name, as JSON; updated after applying settings. */
+    var tailscaleServiceApprovals: String
+        get() = prefs.getString("tailscale_service_approvals", "{}")!!
+        set(v) = prefs.edit().putString("tailscale_service_approvals", v).apply()
+
     /** Optional Headscale-style login server (https URL); empty is Tailscale's own. See TailscaleLoginCore. */
     var tailscaleLoginServer: String
         get() = prefs.getString("tailscale_login_server", "")!!

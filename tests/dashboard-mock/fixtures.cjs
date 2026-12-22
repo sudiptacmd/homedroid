@@ -131,10 +131,12 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     batteryGuard: {enabled: self, control: 'plug', stopped: false, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
-    tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, loginServer: '', exitNode: false,
+    tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, hasApiToken: false, loginServer: '', exitNode: false,
       routes: '', tags: '', serve: 'tailnet', proxy: false,
       // One saved app route on the phone serving the dashboard, so the card and dialog show one.
-      appRoutes: self ? {jellyfin: 'tailnet'} : {}},
+      appRoutes: self ? {jellyfin: 'tailnet'} : {},
+      // Tailscale Services seed: existing names in the tailnet, this phone's allocations and approvals.
+      apiServices: [], serviceNames: {}, serviceApprovals: {}},
     apps: apps.map(a => ({
       def: a,
       installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant', 'minecraft'].includes(a.id) : a.id === 'adguard',
@@ -415,14 +417,16 @@ function minecraftVersions(p) {
 
 function tailscaleJson(p) {
   const t = p.tailscale;
-  return {enabled: p.core.tailscale, hostname: t.hostname, loginServer: t.loginServer || '', hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
+  return {enabled: p.core.tailscale, hostname: t.hostname, loginServer: t.loginServer || '', hasAuthKey: t.hasAuthKey, hasApiToken: !!t.hasApiToken,
+    exitNode: t.exitNode, routes: t.routes, tags: t.tags,
     serve: t.serve, appRoutes: {...(t.appRoutes || {})}, proxy: t.proxy, proxyPort: 1055,
     status: !p.core.tailscale ? {state: 'Stopped'} : t.loggedOut
       ? {error: null, ...(t.vpnConflict ? {vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedOut'}} : {}), state: 'NeedsLogin', authUrl: 'https://login.tailscale.com/a/1a2b3c4d5e6f', ips: [], dnsName: '', tailnet: '', peers: 0, peersOnline: 0, version: '1.90.4'}
       : {error: null, state: 'Running', authUrl: '', ips: ['100.101.102.103', 'fd7a:115c:a1e0::6a01:6667'], dnsName: `${t.hostname}.tail1234.ts.net.`.replace(/\.$/, ''),
+        magicDns: 'tail1234.ts.net',
         ...(t.vpnConflict ? {vpnConflict: {address: '100.90.80.70', key: 'conflictLoggedIn'}} : {}),
         tailnet: 'you@example.com', peers: 5, peersOnline: 3, version: '1.90.4', ...(t.serve !== 'off' ? {serveUrl: `https://${t.hostname}.tail1234.ts.net`} : {}),
-        ...tailscaleServeRoutes(p)}};
+        ...tailscaleServeRoutes(p), serviceApprovals: tailscaleServiceApprovals(p)}};
 }
 
 /** Public Funnel listen ports the tailnet allows, in the order Homedroid prefers them. */
@@ -434,12 +438,17 @@ const FUNNEL_PORTS = [8443, 10000];
  * Funnel ports are handed out by app id, so an unchanged set keeps its addresses.
  */
 function tailscaleServeRoutes(p) {
-  const saved = p.tailscale.appRoutes || {};
-  const wanted = p.apps.filter(a => a.installed && a.def.port > 0 && ['tailnet', 'funnel'].includes(saved[a.def.id]))
+  const t = p.tailscale, saved = t.appRoutes || {};
+  const wanted = p.apps.filter(a => a.installed && a.def.port > 0 && ['tailnet', 'funnel', 'service'].includes(saved[a.def.id]))
     .map(a => ({app: a.def.id, mode: saved[a.def.id], port: a.def.port}))
     .sort((x, y) => x.app.localeCompare(y.app));
   const taken = new Set([443, ...wanted.filter(r => r.mode === 'tailnet').map(r => r.port)]);
   const routes = wanted.map(r => {
+    // A Service has its own TailVIP, so it always listens on 443 and keeps its allocated name.
+    if (r.mode === 'service') {
+      const service = t.serviceNames?.[r.app] || `svc:${r.app}`;
+      return {...r, listen: 443, service, url: `https://${service.slice(4)}.tail1234.ts.net`};
+    }
     if (r.mode !== 'funnel') return {...r, listen: r.port};
     const listen = FUNNEL_PORTS.find(port => !taken.has(port));
     if (listen) taken.add(listen);
@@ -448,10 +457,17 @@ function tailscaleServeRoutes(p) {
   return {routes, serveWarnings: tailscaleRouteConflicts(p.tailscale, routes)};
 }
 
-/** Warnings for listen ports two routes share, as TailscaleServeCore.conflicts phrases them. */
+/** Approval state per Service host, as TailscaleServiceCore reports it (default: auto-approved). */
+function tailscaleServiceApprovals(p) {
+  const out = {};
+  for (const r of tailscaleServeRoutes(p).routes) if (r.mode === 'service') out[r.service] = p.tailscale.serviceApprovals?.[r.service] || 'approved';
+  return out;
+}
+
+/** Warnings for listen ports two device-level routes share, as TailscaleServeCore.conflicts phrases them. */
 function tailscaleRouteConflicts(t, routes) {
   const byListen = new Map();
-  for (const r of routes) byListen.set(r.listen, [...(byListen.get(r.listen) || []), r.app]);
+  for (const r of routes.filter(r => r.mode !== 'service')) byListen.set(r.listen, [...(byListen.get(r.listen) || []), r.app]);
   return [...byListen.keys()].sort((a, b) => a - b)
     .filter(port => byListen.get(port).length > 1)
     .map(port => `${byListen.get(port).join(', ')} both use port ${port}`);
@@ -462,15 +478,31 @@ function tailscaleRouteConflicts(t, routes) {
  * dropped, and every public route takes the first free Funnel port. Returns {routes, error}.
  */
 function saveAppRoutes(p, body) {
-  const known = new Map(p.apps.filter(a => a.installed && a.def.port > 0).map(a => [a.def.id, a.def]));
-  const next = {};
+  const t = p.tailscale, known = new Map(p.apps.filter(a => a.installed && a.def.port > 0).map(a => [a.def.id, a.def]));
+  const next = {}, names = {...(t.serviceNames || {})};
   for (const [app, mode] of Object.entries(body || {})) {
-    if (['tailnet', 'funnel'].includes(mode) && known.has(app)) next[app] = mode;
+    if (mode === 'service' && known.has(app)) {
+      if (!t.hasApiToken) return {routes: null, error: 'Save a Tailscale API access token before choosing Service'};
+      // Always suffix on a clash with another Service or device; an app keeps its own name.
+      const taken = [...(t.apiServices || []), ...Object.entries(names).filter(([id]) => id !== app).map(([, n]) => n), t.hostname];
+      names[app] = allocateServiceName(app, taken);
+      next[app] = mode;
+    } else if (['tailnet', 'funnel'].includes(mode) && known.has(app)) next[app] = mode;
   }
   if (Object.values(next).filter(mode => mode === 'funnel').length > FUNNEL_PORTS.length) {
     return {routes: null, error: 'Only two public app routes fit (ports 8443 and 10000)'};
   }
+  for (const app of Object.keys(names)) if (!(app in next)) delete names[app];
+  t.serviceNames = names;
   return {routes: next, error: null};
+}
+
+/** The next free `svc:<appId>[-n]`, mirroring TailscaleServiceCore.allocateName. */
+function allocateServiceName(app, taken) {
+  const used = new Set(taken.map(n => String(n).trim().toLowerCase().replace(/^svc:/, '').split('.')[0]));
+  let name = app, n = 2;
+  while (used.has(name)) name = `${app}-${n++}`;
+  return `svc:${name}`;
 }
 
 function modules(p) {

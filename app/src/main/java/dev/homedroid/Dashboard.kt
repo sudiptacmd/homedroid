@@ -1060,6 +1060,7 @@ class Dashboard(private val ctx: Context) {
         .put("hostname", cfg.tailscaleHostname)
         .put("loginServer", cfg.tailscaleLoginServer)
         .put("hasAuthKey", cfg.tailscaleAuthKey.isNotEmpty())
+        .put("hasApiToken", cfg.tailscaleApiToken.isNotEmpty())
         .put("exitNode", cfg.tailscaleExitNode)
         .put("routes", cfg.tailscaleRoutes)
         .put("tags", cfg.tailscaleTags)
@@ -1097,6 +1098,15 @@ class Dashboard(private val ctx: Context) {
 
     /** Validates and saves Tailscale settings present in [body]; returns an error, or null. */
     private fun saveTailscale(body: JSONObject): Response? {
+        // An empty key keeps the saved one; "clearApiToken" forgets it. Persisted only after the
+        // save validates, so a rejected form changes nothing.
+        val newApiToken = body.optString("apiToken").trim()
+        val clearApiToken = body.optBoolean("clearApiToken")
+        val apiToken = when {
+            clearApiToken -> ""
+            newApiToken.isNotEmpty() -> newApiToken
+            else -> cfg.tailscaleApiToken
+        }
         val host = body.optString("hostname", cfg.tailscaleHostname).trim().lowercase()
         if (!Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?").matches(host)) {
             return Response.error(400, "Use letters, digits and dashes for the device name")
@@ -1111,26 +1121,59 @@ class Dashboard(private val ctx: Context) {
         else cfg.tailscaleLoginServer
         val serve = body.optString("serve", cfg.tailscaleServe)
         if (serve !in setOf("off", "tailnet", "funnel")) return Response.error(400, "Unknown Serve mode")
-        // Per-app Serve/Funnel routes; a body without the key keeps what Settings already saved.
-        val appRoutes = if (body.has("appRoutes")) {
-            val (appRouteList, error) = TailscaleServeCore.validateAppRoutes(
-                body.optJSONObject("appRoutes") ?: JSONObject(),
-                apps.installed().associate { it.id to it.port },
-                TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes),
-                apps.installed().filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
-                    .associate { it.id to it.name },
-            )
-            if (error != null) return Response.error(400, error)
-            TailscaleServeCore.routesJson(appRouteList)
-        } else cfg.tailscaleAppRoutes
+        // Per-app Serve/Funnel/Service routes; a body without the key keeps what Settings already saved.
+        val current = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
+        val bodyAppRoutes = body.optJSONObject("appRoutes")
+        val installedPorts = apps.installed().associate { it.id to it.port }
+        val pendingLogin = apps.installed().filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
+            .associate { it.id to it.name }
+        val appRouteList = when {
+            bodyAppRoutes == null -> current
+            bodyAppRoutes.keys().asSequence().none { bodyAppRoutes.optString(it) == "service" } -> {
+                val (list, error) = TailscaleServeCore.validateAppRoutes(bodyAppRoutes, installedPorts, current, pendingLogin)
+                if (error != null) return Response.error(400, error)
+                list
+            }
+            else -> {
+                // Tailscale Services are defined in Tailscale's control plane, not on Headscale.
+                if (loginServer.isNotEmpty()) return Response.error(400, "Tailscale Services need Tailscale's own login server; clear the custom login server first")
+                if (apiToken.isEmpty()) return Response.error(400, "Save a Tailscale API access token before choosing Service")
+                val api = TailscaleApi()
+                val (sc, sbody) = api.listServices(apiToken)
+                if (sc != 200) return Response.error(502, "Could not list Tailscale Services: ${api.errorMessage(sc, sbody)}")
+                val (dc, dbody) = api.listDevices(apiToken)
+                if (dc != 200) return Response.error(502, "Could not list tailnet devices: ${api.errorMessage(dc, dbody)}")
+                val existing = TailscaleServiceCore.parseServices(sbody).toSet()
+                val taken = TailscaleServiceCore.takenNames(existing, TailscaleServiceCore.parseDevices(dbody))
+                val (list, error) = TailscaleServeCore.validateAppRoutes(
+                    bodyAppRoutes, installedPorts, current, pendingLogin, taken,
+                )
+                if (error != null) return Response.error(400, error)
+                // Create only Services that don't exist yet: a name clash always gets the next
+                // -2/-3 suffix, and a PUT over an existing Service could reset its other settings.
+                for (route in list) {
+                    val service = route.service ?: continue
+                    if (route.mode != "service" || service in existing) continue
+                    val (cc, cbody) = api.createService(apiToken, service, route.listen)
+                    if (cc !in 200..299) return Response.error(502, "Could not create $service: ${api.errorMessage(cc, cbody)}")
+                }
+                list
+            }
+        }
+        val wantedServices = appRouteList.mapNotNull { it.service }.toSet()
+        val approvals = runCatching { JSONObject(cfg.tailscaleServiceApprovals) }.getOrDefault(JSONObject())
+        val kept = JSONObject()
+        for (service in wantedServices) if (approvals.has(service)) kept.put(service, approvals.get(service))
+        cfg.tailscaleServiceApprovals = kept.toString()
         cfg.tailscaleHostname = host
         cfg.tailscaleLoginServer = loginServer
         cfg.tailscaleRoutes = routes.joinToString(",")
         cfg.tailscaleTags = tags.joinToString(",")
         cfg.tailscaleServe = serve
-        cfg.tailscaleAppRoutes = appRoutes
+        cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(appRouteList)
         if (body.has("exitNode")) cfg.tailscaleExitNode = body.optBoolean("exitNode")
         if (body.has("proxy")) cfg.tailscaleProxy = body.optBoolean("proxy")
+        if (newApiToken.isNotEmpty() || clearApiToken) cfg.tailscaleApiToken = apiToken
         // An empty key keeps the saved one; "clearAuthKey" forgets it.
         body.optString("authKey").trim().takeIf { it.isNotEmpty() }?.let { cfg.tailscaleAuthKey = it }
         if (body.optBoolean("clearAuthKey")) cfg.tailscaleAuthKey = ""
