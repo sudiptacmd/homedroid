@@ -7,7 +7,7 @@ https://github.com/sudiptacmd/homedroid/blob/main/THIRD_PARTY.md
 romm.png, fireshare.png and brightbean.png are original Homedroid glyphs, not
 upstream brand marks, and are licensed GPL-3.0 with Homedroid itself (see LICENSE).
 
-AdGuard Home, Audiobookshelf, Prowlarr, qBittorrent, Radarr, Sonarr
+AdGuard Home, Audiobookshelf, ByteStash, Prowlarr, qBittorrent, Radarr, Sonarr
 ===================================================================
 
                     GNU GENERAL PUBLIC LICENSE

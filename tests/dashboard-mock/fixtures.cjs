@@ -137,7 +137,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       appRoutes: self ? {jellyfin: 'tailnet'} : {}},
     apps: apps.map(a => ({
       def: a,
-      installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant', 'minecraft'].includes(a.id) : a.id === 'adguard',
+      installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant', 'minecraft', 'bytestash'].includes(a.id) : a.id === 'adguard',
       enabled: true,
       loginPending: Boolean(a.authSetup),
       notice: null,

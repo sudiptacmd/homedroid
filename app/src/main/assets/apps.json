@@ -1352,5 +1352,53 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "bytestash",
+    "name": "ByteStash",
+    "description": "Self-hosted code snippet library: save, tag, search and share snippets in a web UI, with SQLite on the phone and an MCP endpoint for AI assistants. Sign in as admin with the password under Connection details; new sign-ups stay closed.",
+    "port": 5000,
+    "size": "≈ 450 MB",
+    "images": {
+      "server": "ghcr.io/jordan-dalby/bytestash:1.6.3"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "d=/data/snippets\npw=$d/.homedroid-password\nmkdir -p \"$d\"\nif [ ! -s \"$pw\" ]; then\n  (umask 077\n   p=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#p}\" -eq 32 ]\n   printf '%s\\n' \"$p\" > \"$pw.new\"\n   mv \"$pw.new\" \"$pw\")\n  # A new password means the saved admin must be re-seeded with it.\n  rm -f \"$d/.homedroid-admin\"\nfi\nif [ ! -f \"$d/.homedroid-admin\" ]; then\n  cat > /tmp/homedroid-seed.mjs <<'JS'\nimport fs from 'node:fs';\nconst {initializeDatabase, shutdownDatabase} = await import('/app/src/config/database.js');\nconst {default: userRepository} = await import('/app/src/repositories/userRepository.js');\nawait initializeDatabase({backup: false});\nconst pw = fs.readFileSync('/data/snippets/.homedroid-password', 'utf8').trim();\nconst existing = await userRepository.findByUsername('admin');\nif (!existing || existing.id === 0) {\n  const user = await userRepository.create('admin', pw);\n  await userRepository.setAdmin(user.id, true);\n} else {\n  await userRepository.updatePassword(existing.id, pw);\n}\nawait shutdownDatabase();\nJS\n  node /tmp/homedroid-seed.mjs || { echo \"Could not create the ByteStash admin account\"; exit 1; }\n  rm -f /tmp/homedroid-seed.mjs\n  printf '1' > \"$d/.homedroid-admin\"\nfi\nexec node src/app.js"
+        ],
+        "env": {
+          "JWT_SECRET": "{{secret}}",
+          "ALLOW_NEW_ACCOUNTS": "false",
+          "ALLOW_PASSWORD_CHANGES": "true",
+          "DEBUG": "false",
+          "DISABLE_ACCOUNTS": "false",
+          "DISABLE_INTERNAL_ACCOUNTS": "false",
+          "TOKEN_EXPIRY": "24h",
+          "BASE_PATH": ""
+        },
+        "binds": [
+          [
+            "@data/bytestash",
+            "/data/snippets"
+          ]
+        ]
+      }
+    ],
+    "update": {
+      "kind": "oci"
+    },
+    "connection": {
+      "username": "admin",
+      "passwordFile": "@data/bytestash/.homedroid-password"
+    }
   }
 ]
