@@ -38,6 +38,6 @@ class SetupNoticeCoreTest {
     @Test fun catalogDeclaresTheNoticeForFirstVisitorWizards() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val flagged = Apps.parse(file.readText()).filter { it.setupNotice }.map { it.id }.toSet()
-        assertEquals(setOf("homeassistant", "immich", "jellyfin", "romm", "seerr", "ytptube"), flagged)
+        assertEquals(setOf("gramps", "homeassistant", "immich", "jellyfin", "romm", "seerr", "ytptube"), flagged)
     }
 }

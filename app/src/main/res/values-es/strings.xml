@@ -588,6 +588,8 @@
     <string name="apps_opencode_resource_note">Casi inactivo entre peticiones; mientras el agente compila o indexa un proyecto o ejecuta comandos, sube el uso de CPU y de memoria.</string>
     <string name="apps_brightbean_description">Programación de redes sociales, aprobaciones, bandeja de entrada y biblioteca multimedia en más de 10 plataformas en tu teléfono. Inicia sesión con la cuenta de administrador en Detalles de conexión y cambia la contraseña tras el primer acceso. La primera instalación tarda un poco (unos 450 MB, incluida la compilación de los recursos web).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn y el worker en segundo plano permanecen residentes; procesar archivos subidos y publicaciones programadas usa más CPU brevemente.</string>
+    <string name="apps_gramps_description">Aplicación web de genealogía autoalojada para tu árbol familiar de Gramps. Explora y edita personas, familias, eventos y medios, con gráficos y mapas interactivos. La primera visita crea la cuenta del propietario y puede importar un archivo XML de Gramps.</string>
+    <string name="apps_gramps_resource_note">Unos 350 MB inactivo con dos workers web; importar, exportar o generar informes usa un núcleo durante un rato.</string>
     <string name="settings_repeater_unsupported">Este teléfono no admite la función Wi-Fi Direct que necesita el repetidor</string>
     <string name="settings_repeater_error">No se pudo crear la red Wi-Fi. Consulta el registro del servicio para más detalles.</string>
     <string name="module_audiobookshelf_description">Escucha audiolibros y podcasts y sincroniza tu progreso de escucha entre dispositivos.</string>

@@ -3838,7 +3838,7 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
+  'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'gramps', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
   'node-red', 'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
   'tailscale', 'vaultwarden', 'ytptube',
 ]);
@@ -3992,6 +3992,12 @@ const localizedModules = {
     'pt-BR': {description: 'Agendamento de redes sociais, aprovações, caixa de entrada e biblioteca de mídia em mais de 10 plataformas no seu celular. Entre com a conta de administrador em Dados de conexão e troque a senha após o primeiro acesso.', note: 'PostgreSQL, Gunicorn e o worker em segundo plano ficam residentes; processar mídias enviadas e publicações agendadas usa mais CPU brevemente.'},
     ar: {description: 'جدولة منشورات الشبكات الاجتماعية والموافقات وصندوق الوارد ومكتبة الوسائط عبر أكثر من 10 منصات على هاتفك. سجّل الدخول بحساب المسؤول الظاهر في بيانات الاتصال وغيّر كلمة المرور بعد أول دخول.', note: 'يبقى PostgreSQL وGunicorn وعامل الخلفية في الذاكرة؛ وتستهلك معالجة الوسائط المرفوعة والمنشورات المجدولة قدرًا أكبر من المعالج لفترة وجيزة.'},
     ru: {description: 'Самостоятельная платформа для планирования публикаций в соцсетях, согласований, единого ящика и медиатеки на более чем 10 платформах. Войдите под учётной записью администратора из «Деталей подключения» и смените пароль после первого входа.', note: 'PostgreSQL, Gunicorn и фоновый воркер остаются в памяти; обработка загруженных медиафайлов и отложенных публикаций ненадолго повышает нагрузку на процессор.'},
+  },
+  gramps: {
+    en: {description: 'Self-hosted genealogy web app for your Gramps family tree. Browse and edit people, families, events and media, with interactive charts and maps. The first visit creates the owner account and can import a Gramps XML file.', note: 'About 350 MB idle with two web workers; importing, exporting or generating reports keeps a core busy for a while.'},
+    'pt-BR': {description: 'Aplicativo web de genealogia auto-hospedado para sua árvore familiar do Gramps. Navegue e edite pessoas, famílias, eventos e mídias, com gráficos e mapas interativos. A primeira visita cria a conta do proprietário e pode importar um arquivo XML do Gramps.', note: 'Cerca de 350 MB ocioso com dois workers web; importar, exportar ou gerar relatórios usa um núcleo por um tempo.'},
+    ar: {description: 'تطبيق نسب مستضاف ذاتيًا لشجرة عائلتك في Gramps. تصفّح وحرّر الأشخاص والعائلات والأحداث والوسائط، مع مخططات وخرائط تفاعلية. تُنشئ الزيارة الأولى حساب المالك ويمكنها استيراد ملف Gramps XML.', note: 'نحو 350 MB في وضع الخمول مع عاملي ويب؛ ويستهلك الاستيراد أو التصدير أو إنشاء التقارير نواة معالجة لبعض الوقت.'},
+    ru: {description: 'Самостоятельно размещённое веб-приложение для генеалогии вашего семейного дерева Gramps. Просматривайте и редактируйте людей, семьи, события и медиафайлы с интерактивными схемами и картами. Первый визит создаёт учётную запись владельца и позволяет импортировать файл Gramps XML.', note: 'Около 350 MB в простое с двумя веб-воркерами; импорт, экспорт или создание отчётов на время занимают одно ядро.'},
   },
 };
 const APP_LOGIN_COPY = {
