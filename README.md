@@ -257,6 +257,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| ByteStash | Code snippet library with tags, search, sharing and an MCP endpoint for AI assistants | 5000 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -320,6 +321,7 @@ each module card, and the phone app on each app.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| ByteStash | 100–250 MB | low | A single Node process with SQLite. Light while browsing; saving or searching many snippets adds a little CPU. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -624,6 +626,15 @@ password under **Connection details** (or **Manage** in the phone app) and chang
 sign-in. Open sign-up starts off (`SIGNUP_MODE=invite`); edit `/var/lib/brightbean-studio/config/env`
 to set your public `APP_URL`, SMTP, or platform OAuth credentials when exposing it behind
 **Domains** or a tunnel for OAuth callbacks and webhooks.
+
+## Code snippets (ByteStash)
+
+Install **ByteStash** to keep a private library of code snippets with tags, language
+filters and share links. Open it on port 5000 and sign in as `admin` with the password
+under **Connection details**; Homedroid creates that admin on the first start, so open
+sign-ups stay closed. Snippets and the SQLite database live in the module's data folder.
+The MCP endpoint at `/mcp` lets AI assistants search and edit snippets with an API key made
+in **Settings → API Keys**.
 
 ## Jellyfin, Immich and home automation
 

@@ -588,6 +588,8 @@
     <string name="apps_opencode_resource_note">Casi inactivo entre peticiones; mientras el agente compila o indexa un proyecto o ejecuta comandos, sube el uso de CPU y de memoria.</string>
     <string name="apps_brightbean_description">Programación de redes sociales, aprobaciones, bandeja de entrada y biblioteca multimedia en más de 10 plataformas en tu teléfono. Inicia sesión con la cuenta de administrador en Detalles de conexión y cambia la contraseña tras el primer acceso. La primera instalación tarda un poco (unos 450 MB, incluida la compilación de los recursos web).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn y el worker en segundo plano permanecen residentes; procesar archivos subidos y publicaciones programadas usa más CPU brevemente.</string>
+    <string name="apps_bytestash_description">Biblioteca de fragmentos de código autoalojada: guarda, etiqueta, busca y comparte fragmentos en una interfaz web, con SQLite en el teléfono y un endpoint MCP para asistentes de IA. Inicia sesión como admin con la contraseña en Datos de conexión; los registros nuevos quedan cerrados.</string>
+    <string name="apps_bytestash_resource_note">Un único proceso Node con SQLite. Ligero al navegar; guardar o buscar muchos fragmentos usa algo más de CPU.</string>
     <string name="settings_repeater_unsupported">Este teléfono no admite la función Wi-Fi Direct que necesita el repetidor</string>
     <string name="settings_repeater_error">No se pudo crear la red Wi-Fi. Consulta el registro del servicio para más detalles.</string>
     <string name="module_audiobookshelf_description">Escucha audiolibros y podcasts y sincroniza tu progreso de escucha entre dispositivos.</string>
