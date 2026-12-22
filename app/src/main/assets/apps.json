@@ -1352,5 +1352,47 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "termix",
+    "name": "Termix",
+    "description": "Self-hosted server manager with SSH terminals, a file manager, remote desktop and other plugin tools. The first visit creates the administrator account.",
+    "port": 8092,
+    "setupNotice": true,
+    "size": "≈ 900 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/termix-ssh/termix:26.12.2"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "PORT": "8092",
+          "DATA_DIR": "/app/data",
+          "HOME": "/root",
+          "NODE_ENV": "production",
+          "TERMIX_PLUGIN_LAUNCHER": "1",
+          "NODE_OPTIONS": "--max-old-space-size=512"
+        },
+        "binds": [
+          [
+            "@data/termix",
+            "/app/data"
+          ]
+        ]
+      }
+    ],
+    "update": {
+      "kind": "oci"
+    }
   }
 ]

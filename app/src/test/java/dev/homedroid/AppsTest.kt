@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(25, catalog.size)
+        assertEquals(26, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -295,6 +295,22 @@ class AppsTest {
         val bbWorker = brightbean.services.single { it.name == "worker" }
         assertEquals("{{secret}}", bbWorker.env["POSTGRES_PASSWORD"])
         assertTrue(bbWorker.run!!.joinToString(" ").contains("run_studio_worker"))
+
+        val termix = byId.getValue("termix")
+        assertEquals(8092, termix.port)
+        assertTrue(termix.setupNotice)
+        assertEquals(listOf("arm64", "amd64"), termix.arches)
+        assertEquals("oci", termix.update.kind)
+        assertEquals("ghcr.io/termix-ssh/termix:26.12.2", termix.images["server"])
+        assertNull(termix.storagePath)
+        assertEquals(listOf("server"), termix.services.map { it.name })
+        assertEquals(listOf("termix-server"), termix.serviceNames)
+        val termixServer = termix.services.single()
+        assertEquals("8092", termixServer.env["PORT"])
+        assertEquals("/app/data", termixServer.env["DATA_DIR"])
+        assertEquals("1", termixServer.env["TERMIX_PLUGIN_LAUNCHER"])
+        assertEquals(listOf("@data/termix" to "/app/data"), termixServer.binds)
+        assertNull(termixServer.run)
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {
