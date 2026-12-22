@@ -257,6 +257,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| Gitea | Git hosting for your own repositories, with issues, pull requests and webhooks (64-bit phones) | 8094 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -320,6 +321,7 @@ each module card, and the phone app on each app.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| Gitea | 80–250 MB | medium | About 100 MB idle; cloning, packing or serving large repositories keeps a core busy for a while. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -624,6 +626,19 @@ password under **Connection details** (or **Manage** in the phone app) and chang
 sign-in. Open sign-up starts off (`SIGNUP_MODE=invite`); edit `/var/lib/brightbean-studio/config/env`
 to set your public `APP_URL`, SMTP, or platform OAuth credentials when exposing it behind
 **Domains** or a tunnel for OAuth callbacks and webhooks.
+
+## Git hosting (Gitea)
+
+Install **Gitea** on a 64-bit phone to host your own Git repositories with issues, pull requests
+and webhooks. Open port **8094** and finish the install page on the first visit: it creates the
+administrator account and writes the configuration; the card shows a notice until you dismiss
+it. Gitea runs as a single service with SQLite (no separate database), keeps its database,
+configuration and attachments in the module's data, and stores repositories and LFS objects in
+the card's **Git repositories** folder (`/data/git`), which you can move to another volume.
+Clone and push over HTTP using an access token; there is no separate SSH port, and Homedroid's
+own SSH server stays on 8022. Self registration is off; the administrator adds users from Site
+Administration. Keep it on a trusted network or reach it over HTTPS through **Domains** or a
+tunnel, and leave about 200 MB free for the image.
 
 ## Jellyfin, Immich and home automation
 

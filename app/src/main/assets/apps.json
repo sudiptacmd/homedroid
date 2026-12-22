@@ -1352,5 +1352,76 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "gitea",
+    "name": "Gitea",
+    "description": "Self-hosted Git service for your own repositories, issues and pull requests. Clone and push over HTTP with an access token. The first visit creates the administrator account.",
+    "port": 8094,
+    "setupNotice": true,
+    "size": "≈ 200 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "gitea/gitea:28.5.0"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "APP_NAME": "Gitea",
+          "RUN_MODE": "prod",
+          "DOMAIN": "localhost",
+          "SSH_DOMAIN": "localhost",
+          "HTTP_PORT": "8094",
+          "ROOT_URL": "http://localhost:8094/",
+          "DISABLE_SSH": "true",
+          "SSH_PORT": "2222",
+          "SSH_LISTEN_PORT": "2222",
+          "LFS_START_SERVER": "false",
+          "DB_TYPE": "sqlite3",
+          "DB_HOST": "localhost:3306",
+          "DB_NAME": "gitea",
+          "DB_USER": "root",
+          "DB_PASSWD": "",
+          "INSTALL_LOCK": "false",
+          "DISABLE_REGISTRATION": "true",
+          "REQUIRE_SIGNIN_VIEW": "false",
+          "SECRET_KEY": "{{secret}}",
+          "GITEA__picture__DISABLE_GRAVATAR": "true",
+          "GITEA__picture__ENABLE_FEDERATED_AVATAR": "false"
+        },
+        "binds": [
+          [
+            "@data/gitea",
+            "/data/gitea"
+          ],
+          [
+            "@storage",
+            "/data/git"
+          ]
+        ],
+        "run": [
+          "/usr/bin/entrypoint",
+          "/bin/sh",
+          "-ec",
+          "if [ ! -f /data/gitea/conf/app.ini ]; then\n  envsubst < /etc/templates/app.ini > /data/gitea/conf/app.ini\n  # No weekly version check to dl.gitea.com from a phone module.\n  printf '\\n[cron.update_checker]\\nENABLED = false\\n' >> /data/gitea/conf/app.ini\nfi\nenvironment-to-ini --config /data/gitea/conf/app.ini\nexec /app/gitea/gitea web"
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/data/git",
+      "label": "Git repositories"
+    },
+    "update": {
+      "kind": "oci"
+    }
   }
 ]

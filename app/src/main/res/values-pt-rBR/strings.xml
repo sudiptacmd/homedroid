@@ -579,6 +579,8 @@
     <string name="apps_opencode_resource_note">Quase ocioso entre solicitações; enquanto o agente compila ou indexa um projeto ou executa comandos, o uso de CPU e de memória aumenta.</string>
     <string name="apps_brightbean_description">Agendamento de redes sociais, aprovações, caixa de entrada e biblioteca de mídia em mais de 10 plataformas no seu celular. Entre com a conta de administrador em Dados de conexão e troque a senha após o primeiro acesso. A primeira instalação demora (cerca de 450 MB, incluindo a compilação dos recursos web).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn e o worker em segundo plano ficam residentes; processar mídias enviadas e publicações agendadas usa mais CPU brevemente.</string>
+    <string name="apps_gitea_description">Serviço Git auto-hospedado para seus próprios repositórios, issues e pull requests. Clone e envie por HTTP com um token de acesso. A primeira visita cria a conta de administrador.</string>
+    <string name="apps_gitea_resource_note">Cerca de 100 MB ocioso; clonar, empacotar ou servir repositórios grandes usa um núcleo por um tempo.</string>
     <string name="settings_repeater_unsupported">Este celular não oferece o Wi-Fi Direct necessário para o repetidor</string>
     <string name="settings_repeater_error">Não foi possível criar a rede Wi-Fi. Consulte o log do serviço para ver os detalhes.</string>
     <string name="module_audiobookshelf_description">Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.</string>
