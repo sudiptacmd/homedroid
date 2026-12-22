@@ -1352,5 +1352,63 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "frigate",
+    "name": "Frigate",
+    "description": "NVR for your IP cameras: live views, object detection, recording and review in a web UI. Add cameras in its config and keep recordings in a storage folder you can move. Homedroid cannot pass a Coral or GPU, so detection runs on the CPU: use a low-resolution detect stream and few cameras.",
+    "port": 8971,
+    "size": "≈ 6 GB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/blakeblackshear/frigate@sha256:8fb6d291e58e6ace8bf597a88090b54a4227f01f52573f3c7aec421e3de9821b"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/bin/bash",
+          "-c",
+          "cfg=/config/config.yml\nif [ ! -f \"$cfg\" ]; then\n  umask 077\n  printf '%s\\n' 'mqtt:\n  enabled: false\ncameras: {}\nauth:\n  enabled: true\ntls:\n  enabled: false\nnetworking:\n  listen:\n    internal: 127.0.0.1:5000\n    external: 8971\ngo2rtc:\n  api:\n    listen: 127.0.0.1:1984\n  rtsp:\n    listen: 127.0.0.1:8554\n  webrtc:\n    listen: 127.0.0.1:8555\nversion: 0.18-0' > \"$cfg\"\nfi\n# Frigate prints the generated admin password once on first start; keep it for Connection details.\npw=/config/.homedroid-password\nexec > >(while IFS= read -r line; do\n  case \"$line\" in\n    *\"Password: \"*)\n      if [ ! -s \"$pw\" ]; then\n        rest=${line#*Password: }\n        candidate=${rest%% *}\n        case \"$candidate\" in\n          *[!0-9a-f]*) ;;\n          *) if [ \"${#candidate}\" -eq 32 ]; then\n               umask 077\n               printf '%s\\n' \"$candidate\" > \"${pw}.new\"\n               mv \"${pw}.new\" \"$pw\"\n             fi ;;\n        esac\n      fi ;;\n  esac\n  printf '%s\\n' \"$line\"\ndone) 2>&1\n# Frigate's /init (s6-overlay) refuses to run unless it is PID 1, which an Android app can\n# never be. Boot the same s6-rc graph directly: preinit prepares /run, then s6-svscan and the\n# \"top\" bundle, the sequence s6-overlay's stage 2 runs inside the container.\nenv UID=0 USER=root EUID=0 GID=0 GROUP=root EGID=0 /package/admin/s6-overlay/libexec/preinit\nmkdir -p /run/s6/container_environment\ns6-dumpenv -N /run/s6/container_environment\ns6-svscan /run/service &\nscan=$!\ntrap 's6-rc -d change top 2>/dev/null; s6-svscanctl -t /run/service' TERM INT\ns6-rc-compile /run/s6/db /etc/s6-overlay/s6-rc.d /package/admin/s6-overlay/etc/s6-rc/sources\ns6-rc-init -c /run/s6/db /run/service\ns6-rc -u change top\nwait $scan"
+        ],
+        "env": {
+          "FRIGATE_RUN_AS_ROOT": "true",
+          "FRIGATE_DEVICE_ACLS": "false"
+        },
+        "binds": [
+          [
+            "@data/frigate/config",
+            "/config"
+          ],
+          [
+            "@storage",
+            "/media/frigate"
+          ],
+          [
+            "@data/frigate/cache",
+            "/tmp/cache"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/media/frigate",
+      "label": "Recordings"
+    },
+    "update": {
+      "kind": "oci"
+    },
+    "connection": {
+      "username": "admin",
+      "passwordFile": "@data/frigate/config/.homedroid-password"
+    }
   }
 ]

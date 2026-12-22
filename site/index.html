@@ -676,6 +676,12 @@
 <td><span class="cpu medium">medium</span></td>
 <td>PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.</td>
 </tr>
+<tr>
+<th scope="row">Frigate</th>
+<td>1–3 GB</td>
+<td><span class="cpu high">high</span></td>
+<td>Several ffmpeg processes per camera plus the CPU detector. A few low-resolution cameras fit a modern phone; more cameras raise CPU and memory fast.</td>
+</tr>
 </tbody>
 </table>
 </div>

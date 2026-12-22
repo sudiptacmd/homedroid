@@ -588,6 +588,8 @@
     <string name="apps_opencode_resource_note">Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.</string>
     <string name="apps_brightbean_description">Self-hosted social media scheduling, approvals, inbox and media library across 10+ platforms. Sign in with the admin account under Connection details and change the password after first sign-in. The first install takes a while (about 450 MB, including building the web assets).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.</string>
+    <string name="apps_frigate_description">NVR for your IP cameras with live views, object detection, recording and review in a web UI. Add cameras in its config; recordings go to a storage folder you can move. No Coral or GPU inside Homedroid, so detection runs on the CPU: keep the detect stream small and use few cameras.</string>
+    <string name="apps_frigate_resource_note">Several ffmpeg processes per camera plus the CPU detector. A few low-resolution cameras fit a modern phone; more cameras raise CPU and memory fast.</string>
     <string name="settings_repeater_unsupported">This phone does not support the Wi-Fi Direct feature the repeater needs</string>
     <string name="settings_repeater_error">Could not create the Wi-Fi network. See the service log for details.</string>
     <string name="module_audiobookshelf_description">Stream audiobooks and podcasts and sync your listening progress across devices.</string>
