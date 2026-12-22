@@ -81,21 +81,32 @@ class Tailscale(private val p: Paths, private val c: Config) {
         val loginPending = "To authenticate" in out || "timeout waiting" in out
         if (rc != 0 && !loginPending) return remember(out.lines().lastOrNull { it.isNotBlank() } ?: "tailscale up failed ($rc)")
         c.tailscaleLoginServerApplied = server
-        return remember(applyServe())
+        val error = remember(applyServe())
+        approveServices()
+        return error
     }
 
     /**
      * Publishes the dashboard and every saved app over HTTPS: Serve on the tailnet, Funnel on
-     * the internet. Re-applies all routes after the one clean-slate reset, so a route the user
-     * saved for an app survives restarts and updates (issue #120).
+     * the internet, and named Tailscale Services (`--service=svc:...`) on their own TailVIPs.
+     * Re-applies all routes after the one clean-slate reset, so a route the user saved for an
+     * app survives restarts and updates (issue #120).
      */
     private fun applyServe(): String? {
         if (state().optString("BackendState") != "Running") return null
-        val plan = TailscaleServeCore.applyPlan(
-            c.tailscaleServe,
-            c.dashboardPort,
-            TailscaleServeCore.parseRoutes(c.tailscaleAppRoutes),
-        )
+        val desired = TailscaleServeCore.parseRoutes(c.tailscaleAppRoutes)
+        // Drain Services that were configured locally but are no longer desired, so removing one
+        // doesn't abruptly drop live connections (Tailscale Services docs).
+        val (_, configJson) = cli(listOf("serve", "get-config", "--all"), 10)
+        // The config file uses lowercase keys; older CLI JSON output capitalizes them.
+        val configured = runCatching {
+            JSONObject(configJson).let { it.optJSONObject("services") ?: it.optJSONObject("Services") }
+        }.getOrNull()
+        val wantedServices = desired.mapNotNull { it.service }.toSet()
+        configured?.keys()?.asSequence()?.filter { it !in wantedServices }?.forEach { service ->
+            cli(TailscaleServiceCore.drainCommand(service), 15)
+        }
+        val plan = TailscaleServeCore.applyPlan(c.tailscaleServe, c.dashboardPort, desired)
         var error: String? = null
         // Every route runs even when one fails: a single bad route must not drop the others.
         for (command in plan) {
@@ -108,6 +119,39 @@ class Tailscale(private val p: Paths, private val c: Config) {
             if (!reset) error = error ?: message
         }
         return error
+    }
+
+    /**
+     * Asks the Tailscale API to approve this phone as a host for every saved Service route.
+     * An admin or an auto-approver policy may also do it; when that happens the API returns
+     * `approved: true` and the dashboard shows the Service as ready. Only runs from [apply],
+     * never from [status].
+     */
+    private fun approveServices() {
+        val token = c.tailscaleApiToken.takeIf { it.isNotEmpty() } ?: return
+        if (state().optString("BackendState") != "Running") return
+        val services = TailscaleServeCore.parseRoutes(c.tailscaleAppRoutes)
+            .mapNotNull { it.service?.takeIf { s -> TailscaleServiceCore.isServiceName(s) } }
+        if (services.isEmpty()) {
+            c.tailscaleServiceApprovals = "{}"
+            return
+        }
+        val api = TailscaleApi()
+        val (code, body) = api.listDevices(token)
+        if (code != 200) return
+        val raw = state()
+        val ips = raw.optJSONArray("TailscaleIPs")?.let { arr ->
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotEmpty) }
+        }.orEmpty()
+        val self = TailscaleServiceCore.findDevice(TailscaleServiceCore.parseDevices(body), c.tailscaleHostname, ips + deviceAddresses())
+            ?: return
+        val approvals = JSONObject()
+        for (service in services) {
+            val (rc, out) = api.approve(token, service, self.approvalId)
+            val approved = rc in 200..299 && (TailscaleServiceCore.parseApproved(out) ?: true)
+            approvals.put(service, if (approved) "approved" else "pending")
+        }
+        c.tailscaleServiceApprovals = approvals.toString()
     }
 
     fun logout(): String? = synchronized(LOCK) {
@@ -147,18 +191,24 @@ class Tailscale(private val p: Paths, private val c: Config) {
             .put("ips", s.optJSONArray("TailscaleIPs") ?: org.json.JSONArray())
             .put("dnsName", dns)
             .put("tailnet", s.optJSONObject("CurrentTailnet")?.optString("Name").orEmpty())
+            .put("magicDns", s.optJSONObject("CurrentTailnet")?.optString("MagicDNSSuffix").orEmpty())
             .put("peers", peers?.length() ?: 0)
             .put("peersOnline", online)
             .put("version", s.optString("Version"))
         if (dns.isNotEmpty() && c.tailscaleServe != "off" && s.optString("BackendState") == "Running") o.put("serveUrl", "https://$dns")
         s.optJSONArray("Health")?.let { o.put("health", it) }
         if (s.optString("BackendState") == "Running") {
+            val magicDns = o.optString("magicDns").ifEmpty { dns.substringAfter('.') }
             val saved = TailscaleServeCore.parseRoutes(c.tailscaleAppRoutes)
             val routes = org.json.JSONArray()
             saved.forEach {
-                routes.put(JSONObject().put("app", it.app).put("mode", it.mode).put("port", it.port).put("listen", it.listen))
+                val entry = JSONObject().put("app", it.app).put("mode", it.mode).put("port", it.port).put("listen", it.listen)
+                it.service?.let { service -> entry.put("service", service) }
+                if (it.mode == "service") TailscaleServiceCore.serviceUrl(it.service.orEmpty(), magicDns, it.listen)?.let { url -> entry.put("url", url) }
+                routes.put(entry)
             }
             o.put("routes", routes)
+            o.put("serviceApprovals", runCatching { JSONObject(c.tailscaleServiceApprovals) }.getOrDefault(JSONObject()))
             val warnings = org.json.JSONArray()
             TailscaleServeCore.conflicts(listOfNotNull(TailscaleServeCore.dashboardRoute(c.tailscaleServe, c.dashboardPort)) + saved)
                 .forEach { warnings.put(it) }

@@ -216,7 +216,7 @@ class TailscaleServeCoreTest {
 
     @Test
     fun anAppWhoseFirstRunLoginIsMissingCannotBePublished() {
-        for (mode in listOf("tailnet", "funnel")) {
+        for (mode in listOf("tailnet", "funnel", "service")) {
             val (routes, error) = TailscaleServeCore.validateAppRoutes(
                 org.json.JSONObject().put("audiobookshelf", mode).put("filex", "tailnet"),
                 mapOf("audiobookshelf" to 13378, "filex" to 8080),
@@ -238,5 +238,63 @@ class TailscaleServeCoreTest {
         )
         assertNull(error)
         assertEquals(listOf(TailscaleServeCore.Route("filex", "funnel", 8080, 8443)), routes)
+    }
+
+    @Test
+    fun serviceRoutesGetTheirOwnNamesAndCommands() {
+        val (routes, error) = TailscaleServeCore.validateAppRoutes(
+            org.json.JSONObject().put("jellyfin", "service").put("filex", "service"),
+            mapOf("jellyfin" to 8096, "filex" to 8080),
+            emptyList(),
+            takenNames = listOf("svc:jellyfin", "filex.tail1.ts.net"),
+        )
+        assertNull(error)
+        // A taken Service name and a device hostname both force the next suffix.
+        assertEquals(
+            listOf(
+                TailscaleServeCore.Route("filex", "service", 8080, 443, "svc:filex-2"),
+                TailscaleServeCore.Route("jellyfin", "service", 8096, 443, "svc:jellyfin-2"),
+            ),
+            routes,
+        )
+        // The allocated name survives the Settings JSON round-trip.
+        assertEquals(routes, TailscaleServeCore.parseRoutes(TailscaleServeCore.routesJson(routes)))
+        // Each Service configures its own host endpoint and advertises it; 443 never conflicts.
+        assertEquals(
+            listOf(
+                listOf("serve", "--bg", "--yes", "--service=svc:filex-2", "--https=443", "127.0.0.1:8080"),
+                listOf("serve", "advertise", "svc:filex-2"),
+                listOf("serve", "--bg", "--yes", "--service=svc:jellyfin-2", "--https=443", "127.0.0.1:8096"),
+                listOf("serve", "advertise", "svc:jellyfin-2"),
+            ),
+            TailscaleServeCore.applyPlan("off", 8800, routes).drop(1),
+        )
+        assertEquals(emptyList<String>(), TailscaleServeCore.conflicts(routes))
+    }
+
+    @Test
+    fun twoAppsNeverAllocateTheSameServiceName() {
+        // "jellyfin" takes the -2 suffix, so app id "jellyfin-2" must move past it.
+        val (routes, error) = TailscaleServeCore.validateAppRoutes(
+            org.json.JSONObject().put("jellyfin", "service").put("jellyfin-2", "service"),
+            mapOf("jellyfin" to 8096, "jellyfin-2" to 8097),
+            emptyList(),
+            takenNames = listOf("svc:jellyfin"),
+        )
+        assertNull(error)
+        assertEquals(listOf("svc:jellyfin-2", "svc:jellyfin-2-2"), routes.map { it.service })
+    }
+
+    @Test
+    fun aServiceTheAppAlreadyOwnsKeepsItsName() {
+        val current = listOf(TailscaleServeCore.Route("jellyfin", "service", 8096, 443, "svc:jellyfin-2"))
+        val (routes, error) = TailscaleServeCore.validateAppRoutes(
+            org.json.JSONObject().put("jellyfin", "service"),
+            mapOf("jellyfin" to 8096),
+            current,
+            takenNames = listOf("svc:jellyfin", "svc:jellyfin-2"),
+        )
+        assertNull(error)
+        assertEquals(listOf("svc:jellyfin-2"), routes.map { it.service })
     }
 }

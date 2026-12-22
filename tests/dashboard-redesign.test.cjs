@@ -653,6 +653,46 @@ test('the Tailscale card links each app route and warns about port conflicts', (
   const quiet = ctx.tailscaleInfo({serve: 'tailnet', status: {state: 'Running', dnsName: 'homedroid.tail1234.ts.net',
     ips: [], peers: 0, peersOnline: 0, routes: [], serveWarnings: []}});
   assert.doesNotMatch(quiet, /Two routes share one address/);
+  // A Service links its own TailVIP address (not the device name) and says when approval is pending.
+  const service = ctx.tailscaleInfo({serve: 'tailnet', status: {state: 'Running', dnsName: 'homedroid.tail1234.ts.net',
+    ips: [], peers: 0, peersOnline: 0, serveWarnings: [],
+    routes: [{app: 'filex', mode: 'service', port: 8080, listen: 443, service: 'svc:filex-2', url: 'https://filex-2.tail1234.ts.net'}],
+    serviceApprovals: {'svc:filex-2': 'pending'}}});
+  assert.match(service, /href="https:\/\/filex-2\.tail1234\.ts\.net"/);
+  assert.match(service, /Filex Service/);
+  assert.match(service, /needs host approval: svc:filex-2/);
+});
+
+test('the Tailscale dialog offers Service and sends the API token', async () => {
+  const start = script.indexOf('// ---- Tailscale');
+  const end = script.indexOf('// ---- Setup guides', start);
+  const elements = {
+    hostname: {value: 'homedroid', focus() {}}, authKey: {value: ''}, loginServer: {value: ''}, clearAuthKey: {checked: false},
+    apiToken: {value: ' tskey-api-demo '}, clearApiToken: {checked: false},
+    serve: {value: 'tailnet'}, exitNode: {checked: false}, routes: {value: ''}, tags: {value: ''}, proxy: {checked: false},
+    route_jellyfin: {value: 'service'},
+  };
+  const form = {innerHTML: '', elements, textContent: ''};
+  const dialog = {returnValue: '', showModal() {}};
+  const tailscale = {hostname: 'homedroid', loginServer: '', hasAuthKey: false, hasApiToken: true, exitNode: false,
+    routes: '', tags: '', serve: 'tailnet', proxy: false, proxyPort: 1055, appRoutes: {}};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? ''), icon: name => `<i-${name}/>`, navigator: {language: 'en-US'},
+    moduleConnectionLocale: () => 'en',
+    findMod: id => id === 'tailscale' ? {id, tailscale} : null,
+    modules: {core: [], apps: [{id: 'jellyfin', name: 'Jellyfin', installed: true, port: 8096}]},
+    $: selector => selector === '#modal' ? dialog : form,
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.tailscaleDialog = tailscaleDialog;', ctx);
+  const body = ctx.tailscaleDialog(false);
+  assert.match(form.innerHTML, /<option value="service">Service<\/option>/);
+  assert.match(form.innerHTML, /<input name="apiToken" type="password"/);
+  assert.match(form.innerHTML, /Forget the saved API access token/);
+  dialog.returnValue = 'ok';
+  dialog.onclose();
+  const sent = await body;
+  assert.equal(sent.apiToken, 'tskey-api-demo', 'the API token is sent trimmed');
+  assert.deepEqual(JSON.parse(JSON.stringify(sent.appRoutes)), {jellyfin: 'service'});
 });
 
 test('the app route copy is translated for every dashboard locale', () => {
@@ -668,7 +708,7 @@ test('the app route copy is translated for every dashboard locale', () => {
       assert.equal(value.includes('%1'), en[key].includes('%1'), `${locale}.${key} must keep the placeholder`);
     }
     // Product wording stays, everything the user reads is translated.
-    for (const key of ['appRoutes', 'appRoutesHint', 'optOff', 'optFunnel', 'conflict', 'loginServer', 'loginServerHint']) {
+    for (const key of ['appRoutes', 'appRoutesHint', 'optOff', 'optFunnel', 'optService', 'serviceChip', 'pendingApproval', 'conflict', 'loginServer', 'loginServerHint']) {
       assert.notEqual(ctx.copy[locale][key], en[key], `${locale}.${key} is still English`);
     }
   }

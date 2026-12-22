@@ -360,12 +360,17 @@ class ServerService : Service() {
         if (cfg.tailscaleEnabled) Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
     }
 
-    /** Forgets [app]'s saved Tailscale Serve/Funnel route; returns whether there was one. */
+    /** Forgets [app]'s saved Tailscale Serve/Funnel/Service route; returns whether there was one. */
     private fun removeTailscaleRoute(app: AppDef): Boolean {
         val cfg = Config(this)
         val savedRoutes = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
         if (savedRoutes.none { it.app == app.id }) return false
-        cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(savedRoutes.filter { it.app != app.id })
+        val kept = savedRoutes.filter { it.app != app.id }
+        cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(kept)
+        // Forget approvals for Services the app no longer publishes.
+        cfg.tailscaleServiceApprovals = TailscaleServiceCore.pruneApprovals(
+            cfg.tailscaleServiceApprovals, kept.mapNotNull { it.service }.toSet(),
+        )
         return true
     }
 

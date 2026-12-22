@@ -217,6 +217,8 @@ the same way; see [Requirements and limitations](#requirements-and-limitations).
 
 To use a self-hosted Headscale server instead of Tailscale's own, enter its `https://` address as the **Login server** in the Tailscale settings (dashboard or phone). Changing it signs the phone out of the old server, so log in again afterwards; leave it empty for Tailscale.
 
+On Tailscale's own server, an app's HTTPS address can also be set to **Service**: Homedroid creates a named [Tailscale Service](https://tailscale.com/docs/features/tailscale-services) with its own stable address (`svc:<app>`, suffixed `-2`, `-3`… when the name is already taken) instead of sharing the phone's address. Paste an API access token with permission to manage Services in the Tailscale settings first. Services need a tagged device and approval of this phone as a Service host, which Homedroid requests automatically and the admin console (or an auto-approver) can grant. Only Tailscale's own server supports Services, not Headscale. Removing a Service route leaves the Service in the tailnet; delete it in the admin console when nothing else uses it.
+
 ## What runs on the phone
 
 | Service | What it does | Default port |
