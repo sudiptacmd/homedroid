@@ -257,6 +257,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| Frigate | NVR for IP cameras: live views, object detection, recording and review (64-bit phones) | 8971 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -320,6 +321,7 @@ each module card, and the phone app on each app.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| Frigate | 1–3 GB | high | Several ffmpeg processes per camera plus the CPU detector. A few low-resolution cameras fit a modern phone; more cameras raise CPU and memory fast. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -624,6 +626,17 @@ password under **Connection details** (or **Manage** in the phone app) and chang
 sign-in. Open sign-up starts off (`SIGNUP_MODE=invite`); edit `/var/lib/brightbean-studio/config/env`
 to set your public `APP_URL`, SMTP, or platform OAuth credentials when exposing it behind
 **Domains** or a tunnel for OAuth callbacks and webhooks.
+
+## NVR for IP cameras (Frigate)
+
+Install **Frigate** on a 64-bit phone to watch and record IP cameras with local object
+detection. Open its web UI on port 8971, sign in as `admin` with the password under
+**Connection details**, and add cameras in the config. Recordings and snapshots go to the
+card's **Recordings** folder, which can be moved to an SD card or USB drive; the config and
+database stay in the module data folder. There is no Coral or GPU inside Homedroid, so
+detection runs on the CPU: use a low-resolution detect stream and start with one or two
+cameras. The authenticated UI on 8971 is reachable on your network (and through Tailscale);
+the internal unauthenticated port and the RTSP/WebRTC ports are bound to 127.0.0.1 only.
 
 ## Jellyfin, Immich and home automation
 
