@@ -567,6 +567,22 @@ test('brightbean runs as one card over three supervised processes and protects c
   assert.equal(connection.headers.get('cache-control'), 'no-store');
   assert.deepEqual(connection.data, {port: 8020, username: 'admin@homedroid.local', password: 'mock-default-password'});
 });
+test('termix installs as one card with a first-run notice and no storage library', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'termix');
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8092);
+  assert.equal((await f.request('modules/termix/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'termix')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'termix');
+  assert.deepEqual(mod.services, ['termix-server']);
+  assert.equal(mod.state, 'running');
+  assert.equal(mod.setupNotice, true);
+  assert.equal(mod.openable, true);
+  assert.equal(mod.storageLabel, null);
+  assert.equal(mod.resources.cpu, 'medium');
+});
 test('mock serves a redacted plain-text diagnostics report as a download, for this phone and others', async t => {
   const {base, request} = await fixture(t);
   const get = async (route, auth = true) => fetch(`${base}/api/${route}`, {headers: auth ? {Authorization: 'Bearer demo'} : {}});
