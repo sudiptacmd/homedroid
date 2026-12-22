@@ -220,7 +220,7 @@
     <string name="settings_start_on_boot_body">Відновити роботу сервера після перезавантаження цього телефону</string>
     <string name="settings_memory_logs">Зберігати журнали лише в пам’яті</string>
     <string name="settings_memory_logs_body">Економить місце на пам\'яті телефону. Журнали служби, інсталяції, SSH та веб-доступу втрачаються під час перезапуску сервера</string>
-    <string name="settings_root">Root</string>
+    <string name="settings_root">Root-доступ</string>
     <string name="settings_root_body">Для телефонів, на яких виконано рут за допомогою Magisk, KernelSU або APatch. За замовчуванням вимкнено; Homedroid ніколи не виконує рут телефону самостійно</string>
     <string name="settings_root_switch">Функції root</string>
     <string name="settings_root_manage">Управління функціями root</string>
@@ -291,8 +291,8 @@
     <string name="settings_lock_after">Блокування через</string>
     <string name="settings_lock_after_body">Час перебування у фоновому режимі, після якого знову вимагається PIN-код</string>
     <string name="settings_lock_immediately">Негайно</string>
-    <string name="settings_lock_minutes_value">%1$d min</string>
-    <string name="settings_lock_seconds_value">%1$d s</string>
+    <string name="settings_lock_minutes_value">%1$d хв</string>
+    <string name="settings_lock_seconds_value">%1$d с</string>
     <string name="settings_access">Доступ</string>
     <string name="settings_dashboard_password">Пароль панелі управління</string>
     <string name="settings_dashboard_password_body">Змінити його та вийти з браузерів</string>
@@ -330,11 +330,11 @@
     <string name="settings_days_every">Щодня</string>
     <string name="settings_days_weekdays">Робочі дні</string>
     <string name="settings_days_weekends">Вихідні</string>
-    <string name="settings_hours_short">%1$d h</string>
+    <string name="settings_hours_short">%1$d год</string>
     <string name="settings_version">Homedroid %1$s\nВаш старий телефон, тепер домашній сервер.</string>
     <string name="settings_burn_in_on_body">Незайманий «Огляд» перетворюється на тьмяний годинник, що рухається щохвилини</string>
     <string name="settings_burn_in_off_body">Вимкнено: «Огляд» залишається без змін, поки екран увімкнено</string>
-    <string name="settings_minutes_short">%1$d min</string>
+    <string name="settings_minutes_short">%1$d хв</string>
     <string name="settings_ssh_support">Безпечний оболонка та передача файлів · порт %1$d</string>
     <string name="settings_repeater_on">Увімкнено · %1$s · %2$d підключено</string>
     <string name="settings_repeater_off_body">Поділіться інтернетом цього телефону з іншими пристроями через проксі</string>
@@ -382,7 +382,7 @@
     <string name="settings_login_server_error">Використовуйте адресу https:// з хостом, наприклад https://headscale.example.com, без імені користувача, запиту або символу #.</string>
     <string name="settings_hostname_error">Використовуйте 1–63 літери, цифри або дефіси; починайте та закінчуйте літерою або цифрою</string>
     <string name="settings_mcp_token_sheet_body">Асистенти надсилають це як токен носія. Зберігайте його в таємниці, як пароль.</string>
-    <string name="settings_token">Token</string>
+    <string name="settings_token">Токен</string>
     <string name="settings_endpoint">Кінцева точка</string>
     <string name="settings_copy_token">Скопіювати токен</string>
     <string name="settings_copy_endpoint">Скопіювати кінцеву точку</string>
@@ -534,7 +534,7 @@
     <string name="minecraft_plugins_empty">Поки що немає плагінів. Перемістіть файл .jar у папку «plugins» Minecraft.</string>
     <string name="minecraft_plugins_restart_note">Зміни в налаштуваннях плагінів набудуть чинності після наступного запуску сервера</string>
     <string name="minecraft_plugins_restart_running">Сервер працює. Перезапустіть його, щоб застосувати зміни в налаштуваннях плагінів.</string>
-    <string name="minecraft_plugin_size">%1$s · %2$d KB</string>
+    <string name="minecraft_plugin_size">%1$s · %2$d КБ</string>
     <string name="minecraft_plugin_enable">Увімкнути</string>
     <string name="minecraft_plugin_disable">Вимкнути</string>
     <string name="minecraft_advanced_row">Додаткові налаштування</string>
