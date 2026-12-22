@@ -20,6 +20,7 @@ class Dashboard(private val ctx: Context) {
     private val cfg = Config(ctx)
     private val paths = Paths(ctx)
     private val apps = Apps(ctx, paths)
+    private val customApps = CustomApps(ctx)
     private val deploys = Deploys(ctx, paths)
     private val deployApi = DeployApi(ctx, paths)
     private val alpine = Alpine(ctx, paths)
@@ -264,6 +265,7 @@ class Dashboard(private val ctx: Context) {
             }
             r.method == "POST" && seg == listOf("modules", "check-updates") -> checkModuleUpdates()
             r.method == "POST" && seg == listOf("modules", "update-all") -> updateAllModules(r)
+            seg.size >= 2 && seg[0] == "modules" && seg[1] == "custom" -> customModulesRoute(r, seg.drop(2))
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "export" -> exportApp(seg[1], r, peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "connection" -> moduleConnection(seg[1])
             r.method == "GET" && seg.size == 3 && seg[0] == "modules" && seg[2] == "notice" -> moduleNotice(seg[1])
@@ -476,6 +478,8 @@ class Dashboard(private val ctx: Context) {
                 .put("startAfterCatalog", jsonArray(a.after))
                 .put("startAfterUser", jsonArray(cfg.startAfter(a.id)))
                 .put("setupNotice", SetupNoticeCore.visible(a.setupNotice, installed, apps.dataDir(a)))
+                .put("custom", a.custom)
+            if (a.custom) o.put("image", a.images["server"] ?: "")
             var mcState: MinecraftCore.State? = null
             if (installed) {
                 AppUpdates.statusFor(ctx, apps, alpine, a)?.let { o.put("update", it.toJson()) }
@@ -813,6 +817,105 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun minecraftApp() = apps.catalog.firstOrNull { it.id == "minecraft" && apps.isInstalled(it) }
+
+    // --- custom OCI containers ---------------------------------------------------------------
+
+    private fun customModulesRoute(r: Request, seg: List<String>): Response {
+        return when {
+        r.method == "GET" && seg.isEmpty() -> Response.json(
+            JSONObject().put("apps", jsonArray(customApps.all().map(CustomAppsCore::toEditableJson))),
+            headers = mapOf("Cache-Control" to "no-store"),
+        )
+        r.method == "POST" && seg == listOf("import") -> {
+            val body = try { r.json() } catch (_: Exception) { return Response.error(400, "Invalid request body") }
+            try {
+                val parsed = CustomAppsCore.parseImport(body.optString("text"))
+                Response.json(
+                    JSONObject()
+                        .put("config", CustomAppsCore.toEditableJson(parsed.config))
+                        .put("warnings", jsonArray(parsed.warnings)),
+                    headers = mapOf("Cache-Control" to "no-store"),
+                )
+            } catch (e: IllegalArgumentException) {
+                Response.error(400, e.message ?: "Could not parse input")
+            }
+        }
+        r.method == "POST" && seg.isEmpty() -> {
+            val body = try { r.json() } catch (_: Exception) { return Response.error(400, "Invalid request body") }
+            val installNow = body.optBoolean("install", false)
+            if (installNow && Jobs.running) return Response.error(409, "another install is running")
+            val registryPassword = if (body.has("registryPassword") && !body.isNull("registryPassword")) {
+                body.optString("registryPassword")
+            } else null
+            val created = try {
+                customApps.create(CustomAppsCore.fromJson(body), registryPassword, apps.reservedIds)
+            } catch (e: IllegalArgumentException) {
+                return Response.error(400, e.message ?: "Invalid custom container")
+            }
+            if (installNow) {
+                ServerService.install(ctx, CustomAppsCore.toAppDef(created))
+            }
+            Response.json(
+                JSONObject().put("ok", true).put("app", CustomAppsCore.toEditableJson(created)).put("installing", installNow),
+                headers = mapOf("Cache-Control" to "no-store"),
+            )
+        }
+        r.method == "GET" && seg.size == 1 -> {
+            val item = customApps.get(seg[0]) ?: return Response.error(404, "No custom container ${seg[0]}")
+            Response.json(CustomAppsCore.toEditableJson(item), headers = mapOf("Cache-Control" to "no-store"))
+        }
+        r.method == "PUT" && seg.size == 1 -> {
+            val id = seg[0]
+            val body = try { r.json() } catch (_: Exception) { return Response.error(400, "Invalid request body") }
+            val updateNow = body.optBoolean("updateNow", false)
+            val registryPassword = if (body.has("registryPassword") && !body.isNull("registryPassword")) {
+                body.optString("registryPassword")
+            } else null
+            val clearRegistryPassword = body.optBoolean("clearRegistryPassword", false)
+            val (previous, updated) = try {
+                customApps.update(id, CustomAppsCore.fromJson(body, existingId = id), registryPassword, clearRegistryPassword, apps.reservedIds)
+            } catch (_: NoSuchElementException) {
+                return Response.error(404, "No custom container $id")
+            } catch (e: IllegalArgumentException) {
+                return Response.error(400, e.message ?: "Invalid custom container")
+            }
+            val app = CustomAppsCore.toAppDef(updated)
+            val installed = apps.isInstalled(app)
+            val imageChanged = previous.image != updated.image
+            var updating = false
+            if (installed) {
+                if (imageChanged) {
+                    AppUpdates.invalidate(id)
+                    if (updateNow && !Jobs.running) {
+                        ServerService.update(ctx, app)
+                        updating = true
+                    }
+                } else {
+                    ServerService.reconcile(ctx)
+                }
+            }
+            Response.json(
+                JSONObject().put("ok", true).put("app", CustomAppsCore.toEditableJson(updated))
+                    .put("imageChanged", imageChanged).put("updating", updating),
+                headers = mapOf("Cache-Control" to "no-store"),
+            )
+        }
+        r.method == "DELETE" && seg.size == 1 -> {
+            val id = seg[0]
+            val existing = customApps.get(id) ?: return Response.error(404, "No custom container $id")
+            val app = CustomAppsCore.toAppDef(existing)
+            if (apps.isInstalled(app)) {
+                return Response.error(409, "Remove ${existing.name} first before deleting its definition")
+            }
+            if (Jobs.running) return Response.error(409, "another install is running")
+            customApps.delete(id)
+            alpine.removeGuestHost(apps.dataDir(app))
+            AppUpdates.invalidate(id)
+            Response.ok()
+        }
+        else -> Response.error(404, "No such custom container endpoint")
+        }
+    }
 
     private fun moduleConnection(id: String): Response {
         val app = apps.catalog.firstOrNull { it.id == id && it.connection != null && apps.isInstalled(it) }

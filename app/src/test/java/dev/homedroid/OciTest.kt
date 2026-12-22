@@ -22,14 +22,22 @@ class OciTest {
         val ref = "ghcr.io/seerr-team/seerr:v3.5.2"
         Oci.writeMeta(dir, ref, "sha256:deadbeef")
         assertEquals(ref, Oci.installedRef(dir))
+        assertEquals("sha256:deadbeef", Oci.installedDigest(dir))
         val meta = JSONObject(File(dir, Oci.META_FILE).readText())
         assertEquals("sha256:deadbeef", meta.getString("digest"))
 
         File(dir, Oci.META_FILE).writeText("""{"ref":""}""")
         assertNull(Oci.installedRef(dir))
+        assertNull(Oci.installedDigest(dir))
 
         File(dir, Oci.META_FILE).writeText("{not json")
         assertNull(Oci.installedRef(dir))
+        assertNull(Oci.installedDigest(dir))
+    }
+
+    @Test fun ociAuthBuildsStandardBasicHeader() {
+        val auth = Oci.Auth("alice", "s3cret")
+        assertEquals("Basic YWxpY2U6czNjcmV0", auth.basicHeader())
     }
 
     @Test fun imageConfigReadsAlongsideMetaAndIsUpToDateRequiresBoth() {

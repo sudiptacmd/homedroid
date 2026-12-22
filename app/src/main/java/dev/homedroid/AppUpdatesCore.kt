@@ -108,6 +108,55 @@ object AppUpdatesCore {
         return UpdateInfo(STATUS_CURRENT, avail, avail, checkedAt = nowSec)
     }
 
+    /**
+     * Evaluates an `oci-remote` app (user-defined custom OCI containers) against live registry digests.
+     * Detects both image ref edits (e.g., tag changed in Edit) and upstream digest changes on moving tags.
+     */
+    fun checkOciRemote(
+        expectedImages: Map<String, String>,
+        installedRefs: Map<String, String?>,
+        installedDigests: Map<String, String?>,
+        remoteDigests: Map<String, String?>,
+        nowSec: Long = 0L,
+    ): UpdateInfo {
+        if (expectedImages.isEmpty()) return UpdateInfo(STATUS_UNKNOWN, checkedAt = nowSec)
+        val primary = if ("server" in expectedImages) "server" else expectedImages.keys.first()
+        val expectedRef = expectedImages.getValue(primary)
+        val installedRef = installedRefs[primary]
+        val instDigest = installedDigests[primary]
+        val remDigest = remoteDigests[primary]
+
+        fun shortDigest(d: String?): String? = d?.trim()?.ifEmpty { null }?.removePrefix("sha256:")?.take(12)
+        fun label(ref: String?, digest: String?): String? {
+            val v = ref?.let(::shortImageVersion) ?: return shortDigest(digest)
+            val sd = shortDigest(digest)
+            return if (sd != null && !v.startsWith(sd)) "$v ($sd)" else v
+        }
+
+        val refMismatch = expectedImages.any { (k, exp) ->
+            val got = installedRefs[k]
+            got != null && got != exp
+        }
+        if (refMismatch) {
+            return UpdateInfo(
+                status = STATUS_OUTDATED,
+                installedVersion = installedRef?.let(::shortImageVersion),
+                availableVersion = shortImageVersion(expectedRef),
+                checkedAt = nowSec,
+            )
+        }
+        if (expectedImages.keys.any { installedRefs[it] == null || installedDigests[it] == null || remoteDigests[it] == null }) {
+            return UpdateInfo(STATUS_UNKNOWN, installedRef?.let(::shortImageVersion), checkedAt = nowSec)
+        }
+        val digestMismatch = expectedImages.keys.any { k -> installedDigests[k] != remoteDigests[k] }
+        return if (digestMismatch) {
+            UpdateInfo(STATUS_OUTDATED, label(installedRef, instDigest), label(expectedRef, remDigest), checkedAt = nowSec)
+        } else {
+            val cur = shortImageVersion(expectedRef)
+            UpdateInfo(STATUS_CURRENT, cur, cur, checkedAt = nowSec)
+        }
+    }
+
     fun parseApkInstalled(dbText: String): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         var pkg: String? = null

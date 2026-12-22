@@ -626,7 +626,7 @@ class ServerService : Service() {
                         val rc = alpine.upgradePackages(Jobs::line)
                         if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
                     }
-                    installApp(app, apps, alpine, paths)
+                    installApp(app, apps, alpine, paths, checkRemoteDigest = app.update.kind == "oci-remote")
                 }
             } else if (install) {
                 installApp(app, apps, alpine, paths)
@@ -777,7 +777,7 @@ class ServerService : Service() {
                         apkUpgradeError
                     } else {
                         try {
-                            installApp(app, apps, alpine, paths)
+                            installApp(app, apps, alpine, paths, checkRemoteDigest = app.update.kind == "oci-remote")
                         } catch (e: Exception) {
                             e.message ?: e.toString()
                         }
@@ -805,20 +805,31 @@ class ServerService : Service() {
     }
 
     /** Pulls [app]'s images and runs its install script; returns an error, or null. */
-    private fun installApp(app: AppDef, apps: Apps, alpine: Alpine, paths: Paths): String? {
+    private fun installApp(
+        app: AppDef,
+        apps: Apps,
+        alpine: Alpine,
+        paths: Paths,
+        checkRemoteDigest: Boolean = false,
+    ): String? {
         val arch = Oci.archFor(paths.libDir)
         if (app.arches.isNotEmpty() && arch !in app.arches) {
             throw java.io.IOException("${app.name} isn't available for this phone's CPU ($arch)")
         }
         alpine.ensure(Jobs::line)
+        val auth = if (app.custom) CustomApps(this).registryAuth(app.id) else null
         for ((key, ref) in app.images) {
             val dir = apps.imageDir(app, key)
-            if (Oci.isUpToDate(dir, ref)) {
+            val oci = Oci(arch, zstd = { input -> alpineZstdStream(alpine, input) }, auth = auth)
+            val upToDate = Oci.isUpToDate(dir, ref) && (!checkRemoteDigest || run {
+                val installedDigest = Oci.installedDigest(dir)
+                installedDigest != null && oci.resolveDigest(ref) == installedDigest
+            })
+            if (upToDate) {
                 Jobs.line("$ref already up to date")
             } else {
                 Jobs.clearProgress()
-                Oci(arch, zstd = { input -> alpineZstdStream(alpine, input) })
-                    .pull(ref, dir, Jobs::line) { done, total -> Jobs.reportBytes(done, total) }
+                oci.pull(ref, dir, Jobs::line) { done, total -> Jobs.reportBytes(done, total) }
                 Jobs.clearProgress()
             }
             alpine.prepareRootfs(dir)

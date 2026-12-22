@@ -8,6 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.zip.GZIPInputStream
 
 /** What an image needs to run: its default command, environment and working directory. */
@@ -30,33 +31,30 @@ class ImageConfig(
 }
 
 /**
- * Pulls container images (Docker Hub, ghcr.io, any registry with anonymous pulls) into a
- * directory, without a container runtime: layers are streamed through gunzip (or [zstd]) into
- * [Tar], which applies whiteouts and stays inside the rootfs. Each layer's digest is verified.
+ * Pulls container images (Docker Hub, ghcr.io, any registry with anonymous or basic/bearer pulls)
+ * into a directory, without a container runtime: layers are streamed through gunzip (or [zstd])
+ * into [Tar], which applies whiteouts and stays inside the rootfs. Each layer's digest is verified.
  */
 class Oci(
     private val arch: String,
     private val zstd: ((InputStream) -> InputStream)? = null,
+    private val auth: Auth? = null,
 ) {
+    /** Optional registry credentials for private repositories. Never forwarded to blob redirect URLs. */
+    data class Auth(val username: String, val password: String) {
+        internal fun basicHeader(): String =
+            "Basic " + Base64.getEncoder().encodeToString("$username:$password".toByteArray(Charsets.UTF_8))
+    }
+
+    private class ManifestReply(val json: JSONObject, val headerDigest: String?)
+
     /** Pulls [ref] (like ghcr.io/org/app:tag) into [dest], replacing what is there. */
     fun pull(ref: String, dest: File, log: (String) -> Unit, onProgress: ((done: Long, total: Long?) -> Unit)? = null) {
         val image = parse(ref)
         log("Pulling $ref")
-        var manifest = fetchJson(image, "manifests/${image.reference}", MANIFEST_TYPES)
-        var resolvedDigest: String? = null
-        if (manifest.has("manifests")) {
-            val list = manifest.getJSONArray("manifests")
-            val match = (0 until list.length()).map(list::getJSONObject).firstOrNull { m ->
-                val p = m.optJSONObject("platform") ?: return@firstOrNull false
-                p.optString("os") == "linux" && p.optString("architecture") == arch &&
-                    (arch != "arm" || p.optString("variant", "v7") == "v7")
-            } ?: throw IOException("$ref has no linux/$arch image")
-            resolvedDigest = match.getString("digest")
-            manifest = fetchJson(image, "manifests/$resolvedDigest", MANIFEST_TYPES)
-        }
+        val (manifest, resolvedDigest) = resolvePlatformManifest(image)
         val configDigest = manifest.getJSONObject("config").getString("digest")
-        if (resolvedDigest == null) resolvedDigest = configDigest
-        val config = fetchJson(image, "blobs/$configDigest", "*/*")
+        val config = fetchJson(image, "blobs/$configDigest", "*/*").json
 
         val partial = File(dest.path + ".partial")
         partial.deleteRecursivelyNoFollow()
@@ -71,7 +69,7 @@ class Oci(
             val type = layer.optString("mediaType")
             if (!supportsLayer(type)) throw IOException("unsupported layer type $type")
             log("  layer ${i + 1}/${layers.length()}: ${layer.optLong("size") shr 20} MB")
-            open(image, "blobs/$digest", "*/*").use { raw ->
+            open(image, "blobs/$digest", "*/*").first.use { raw ->
                 // Counts the compressed bytes read from the registry, which is what the manifest's sizes are.
                 val counted = if (onProgress == null) raw
                 else JobProgressCore.CountingInputStream(raw) { n -> onProgress(doneBefore + n, total) }
@@ -86,8 +84,31 @@ class Oci(
         log("  done")
     }
 
+    /** Resolves the current remote manifest digest for [ref] and [arch] without downloading layers. */
+    fun resolveDigest(ref: String): String {
+        val image = parse(ref)
+        val (manifest, resolvedDigest) = resolvePlatformManifest(image)
+        return resolvedDigest ?: manifest.getJSONObject("config").getString("digest")
+    }
+
+    private fun resolvePlatformManifest(image: ImageRef): Pair<JSONObject, String?> {
+        var reply = fetchJson(image, "manifests/${image.reference}", MANIFEST_TYPES)
+        var resolvedDigest = reply.headerDigest
+        if (reply.json.has("manifests")) {
+            val list = reply.json.getJSONArray("manifests")
+            val match = (0 until list.length()).map(list::getJSONObject).firstOrNull { m ->
+                val p = m.optJSONObject("platform") ?: return@firstOrNull false
+                p.optString("os") == "linux" && p.optString("architecture") == arch &&
+                    (arch != "arm" || p.optString("variant", "v7") == "v7")
+            } ?: throw IOException("${image.repo}:${image.reference} has no linux/$arch image")
+            resolvedDigest = match.getString("digest")
+            reply = fetchJson(image, "manifests/$resolvedDigest", MANIFEST_TYPES)
+        }
+        return reply.json to resolvedDigest
+    }
+
     private class ImageRef(val registry: String, val repo: String, val reference: String) {
-        var token: String? = null
+        var authHeader: String? = null
     }
 
     private fun parse(ref: String): ImageRef {
@@ -115,11 +136,13 @@ class Oci(
         return ImageRef(registry, repo, reference)
     }
 
-    private fun fetchJson(image: ImageRef, path: String, accept: String) =
-        open(image, path, accept).use { JSONObject(it.readBytes().toString(Charsets.UTF_8)) }
+    private fun fetchJson(image: ImageRef, path: String, accept: String): ManifestReply {
+        val (stream, digest) = open(image, path, accept)
+        return stream.use { ManifestReply(JSONObject(it.readBytes().toString(Charsets.UTF_8)), digest) }
+    }
 
-    /** GET from the registry, handling anonymous token auth and blob redirects. */
-    private fun open(image: ImageRef, path: String, accept: String): InputStream {
+    /** GET from the registry, handling anonymous or credentialed Bearer/Basic auth and blob redirects. */
+    private fun open(image: ImageRef, path: String, accept: String): Pair<InputStream, String?> {
         var url = URL("https://${image.registry}/v2/${image.repo}/$path")
         var withAuth = true
         var retries = 0
@@ -129,10 +152,10 @@ class Oci(
                 connectTimeout = 20_000
                 readTimeout = 120_000
                 setRequestProperty("Accept", accept)
-                if (withAuth) image.token?.let { setRequestProperty("Authorization", "Bearer $it") }
+                if (withAuth) image.authHeader?.let { setRequestProperty("Authorization", it) }
             }
             when (val code = c.responseCode) {
-                200 -> return c.inputStream
+                200 -> return c.inputStream to c.getHeaderField("Docker-Content-Digest")?.trim()?.ifEmpty { null }
                 301, 302, 303, 307, 308 -> {
                     // Blob storage URLs are pre-signed; the registry token must not follow.
                     url = URL(url, c.getHeaderField("Location"))
@@ -140,8 +163,9 @@ class Oci(
                     c.disconnect()
                 }
                 401 -> {
-                    if (image.token != null || !withAuth) throw IOException("${image.repo}: not authorized")
-                    image.token = token(c.getHeaderField("WWW-Authenticate") ?: throw IOException("no auth challenge"), image)
+                    if (image.authHeader != null || !withAuth) throw IOException("${image.repo}: not authorized (check registry credentials)")
+                    val challenge = c.getHeaderField("WWW-Authenticate") ?: throw IOException("no auth challenge")
+                    image.authHeader = authenticate(challenge, image)
                     c.disconnect()
                 }
                 429, 500, 502, 503, 504 -> {
@@ -157,12 +181,24 @@ class Oci(
         throw IOException("too many redirects or retries for ${image.repo}")
     }
 
+    private fun authenticate(challenge: String, image: ImageRef): String {
+        val trimmed = challenge.trim()
+        if (trimmed.startsWith("Basic", ignoreCase = true)) {
+            return auth?.basicHeader() ?: throw IOException("${image.repo}: registry requires login credentials")
+        }
+        return "Bearer " + token(trimmed, image)
+    }
+
     private fun token(challenge: String, image: ImageRef): String {
         val params = Regex("""(\w+)="([^"]*)"""").findAll(challenge).associate { it.groupValues[1] to it.groupValues[2] }
         val realm = params["realm"] ?: throw IOException("bad auth challenge")
         val service = params["service"]?.let { "&service=$it" }.orEmpty()
         val scope = params["scope"] ?: "repository:${image.repo}:pull"
-        val c = URL("$realm?scope=$scope$service").openConnection() as HttpURLConnection
+        val c = (URL("$realm?scope=$scope$service").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            auth?.let { setRequestProperty("Authorization", it.basicHeader()) }
+        }
         if (c.responseCode != 200) throw IOException("token request failed: HTTP ${c.responseCode}")
         val o = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
         return o.optString("token").ifEmpty { o.getString("access_token") }
@@ -183,6 +219,17 @@ class Oci(
             if (!f.isFile) return null
             return try {
                 JSONObject(f.readText()).optString("ref").ifEmpty { null }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        /** The resolved manifest/config digest recorded when [rootfs] was pulled, or null. */
+        fun installedDigest(rootfs: File): String? {
+            val f = File(rootfs, META_FILE)
+            if (!f.isFile) return null
+            return try {
+                JSONObject(f.readText()).optString("digest").ifEmpty { null }
             } catch (_: Exception) {
                 null
             }
