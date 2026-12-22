@@ -1352,5 +1352,78 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "gramps",
+    "name": "Gramps Web",
+    "description": "Self-hosted genealogy web app for your Gramps family tree. Browse and edit people, families, events and media, with interactive charts and maps. The first visit creates the owner account and can import a Gramps XML file.",
+    "port": 8093,
+    "setupNotice": true,
+    "size": "≈ 1.9 GB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/gramps-project/grampsweb:26.12.1"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "GRAMPSWEB_TREE": "Gramps Web",
+          "GRAMPSWEB_BASE_URL": "http://localhost:8093",
+          "GRAMPSWEB_SECRET_KEY": "{{secret}}",
+          "GRAMPSWEB_DISABLE_TELEMETRY": "true",
+          "GRAMPSWEB_REGISTRATION_DISABLED": "true",
+          "GUNICORN_NUM_WORKERS": "2",
+          "GUNICORN_TIMEOUT": "600"
+        },
+        "binds": [
+          [
+            "@data/users",
+            "/app/users"
+          ],
+          [
+            "@data/indexdir",
+            "/app/indexdir"
+          ],
+          [
+            "@data/thumbnails",
+            "/app/thumbnail_cache"
+          ],
+          [
+            "@data/cache",
+            "/app/cache"
+          ],
+          [
+            "@data/db",
+            "/root/.gramps/grampsdb"
+          ],
+          [
+            "@storage",
+            "/app/media"
+          ]
+        ],
+        "run": [
+          "/docker-entrypoint.sh",
+          "/bin/sh",
+          "-c",
+          "exec gunicorn -w ${GUNICORN_NUM_WORKERS:-2} -b 0.0.0.0:8093 gramps_webapi.wsgi:app --timeout ${GUNICORN_TIMEOUT:-600} --limit-request-line 8190 --preload"
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/app/media",
+      "label": "Media files"
+    },
+    "update": {
+      "kind": "oci"
+    }
   }
 ]

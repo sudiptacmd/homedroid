@@ -257,6 +257,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| Gramps Web | Genealogy web app for your Gramps family tree, with charts, maps and media (64-bit phones) | 8093 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -320,6 +321,7 @@ each module card, and the phone app on each app.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| Gramps Web | 300–600 MB | medium | About 350 MB idle with two web workers; importing, exporting or generating reports keeps a core busy for a while. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -624,6 +626,19 @@ password under **Connection details** (or **Manage** in the phone app) and chang
 sign-in. Open sign-up starts off (`SIGNUP_MODE=invite`); edit `/var/lib/brightbean-studio/config/env`
 to set your public `APP_URL`, SMTP, or platform OAuth credentials when exposing it behind
 **Domains** or a tunnel for OAuth callbacks and webhooks.
+
+## Family trees (Gramps Web)
+
+Install **Gramps Web** on a 64-bit phone to browse and edit your genealogy in the browser, with
+the same data model as the Gramps desktop app. Open port **8093**: the first visit creates the
+owner account and can import a Gramps XML file, so finish setup right away; the card shows a
+notice until you dismiss it. The tree database, user accounts, search index and caches stay in
+the module's data, and media files live in the card's **Media files** folder (the module's
+`/app/media`), which you can move to another volume. Self sign-up is off; the owner adds family
+members from the Users page. Long tasks (large imports, exports, reports) run inside the web
+process, so a big import can take a while - keep the screen open. Gramps Web is designed to be
+reached over HTTPS: keep it on a trusted network or use **Domains** or a tunnel, and leave about
+1.9 GB free for the image.
 
 ## Jellyfin, Immich and home automation
 

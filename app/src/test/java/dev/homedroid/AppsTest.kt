@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(25, catalog.size)
+        assertEquals(26, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -295,6 +295,24 @@ class AppsTest {
         val bbWorker = brightbean.services.single { it.name == "worker" }
         assertEquals("{{secret}}", bbWorker.env["POSTGRES_PASSWORD"])
         assertTrue(bbWorker.run!!.joinToString(" ").contains("run_studio_worker"))
+
+        val gramps = byId.getValue("gramps")
+        assertEquals(8093, gramps.port)
+        assertTrue(gramps.setupNotice)
+        assertEquals(listOf("arm64", "amd64"), gramps.arches)
+        assertEquals("oci", gramps.update.kind)
+        assertEquals("ghcr.io/gramps-project/grampsweb:26.12.1", gramps.images["server"])
+        assertEquals("/app/media", gramps.storagePath)
+        assertEquals("Media files", gramps.storageLabel)
+        assertEquals(listOf("server"), gramps.services.map { it.name })
+        assertEquals(listOf("gramps-server"), gramps.serviceNames)
+        val grampsServer = gramps.services.single()
+        assertEquals("{{secret}}", grampsServer.env["GRAMPSWEB_SECRET_KEY"])
+        assertEquals("Gramps Web", grampsServer.env["GRAMPSWEB_TREE"])
+        assertEquals("2", grampsServer.env["GUNICORN_NUM_WORKERS"])
+        assertEquals("/docker-entrypoint.sh", grampsServer.run!!.first())
+        assertTrue(grampsServer.run!!.joinToString(" ").contains("-b 0.0.0.0:8093"))
+        assertTrue(grampsServer.binds.contains("@storage" to "/app/media"))
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {
