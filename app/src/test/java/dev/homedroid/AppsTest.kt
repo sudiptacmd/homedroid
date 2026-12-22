@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(25, catalog.size)
+        assertEquals(26, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -75,6 +75,15 @@ class AppsTest {
         assertEquals("/srv/filex", filex.env["FILEX_DEFAULT_STORAGE_PATH"])
         assertEquals("admin", filex.connection?.username)
         assertNull(filex.noticePattern)
+
+        val runwisp = byId.getValue("runwisp")
+        assertEquals(9477, runwisp.port)
+        assertEquals("stamp", runwisp.update.kind)
+        assertEquals("/usr/local/share/runwisp.version", runwisp.update.file)
+        assertEquals(listOf("arm64", "amd64"), runwisp.arches)
+        assertEquals(listOf("/var/lib/runwisp"), runwisp.data)
+        assertEquals("runwisp", runwisp.connection?.username)
+        assertEquals("/var/lib/runwisp/.homedroid-password", runwisp.connection?.passwordPath)
 
         assertEquals("oci", byId.getValue("seerr").update.kind)
         val immich = byId.getValue("immich")
