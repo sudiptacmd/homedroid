@@ -34,6 +34,10 @@ class SimpleFuture<T> {
         return value as? T ?: default
     }
 
+    /** True once this future has completed (successfully, with a value or null); never blocks. */
+    val isDone: Boolean
+        get() = done.count == 0L
+
     /** Waits up to [timeout] for completion, then returns the value or throws [TimeoutException]. */
     fun get(timeout: Long, unit: TimeUnit): T {
         if (!done.await(timeout, unit)) throw TimeoutException("timed out after $timeout $unit")
