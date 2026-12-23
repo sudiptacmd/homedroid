@@ -1352,5 +1352,42 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+    },
+  {
+  "id": "paynote",
+  "name": "PayNote",
+  "description": "Receipts and payments workspace with a web interface. Sign in as admin@paynote.local with the password under Connection details and change it after first sign-in. Receipts, uploads and backups stay in the module data folder.",
+  "port": 8787,
+  "openable": true,
+  "size": "≈ 180 MB",
+  "arches": [
+    "arm64",
+    "amd64"
+  ],
+  "install": "# PayNote's prebuilt Homedroid bundle (Node.js server + web UI), pinned and checked by SHA-256.\nVER=0.4.0\nSUM=28f0f514987072c78a8ad01e5fbaa88ed9a1df187c1a2d414982b5bc9e8b695f\nURL=https://github.com/NeedEvery/PayNote/releases/download/v$VER/paynote-homedroid-v$VER.tar.gz\napk add --no-cache nodejs-current ca-certificates\nmkdir -p /var/lib/paynote /opt\nrm -rf /opt/paynote-dl\nmkdir -p /opt/paynote-dl\ncd /opt/paynote-dl\nwget -q -O paynote.tgz \"$URL\" || { echo \"Download failed: $URL\"; cd /; rm -rf /opt/paynote-dl; exit 1; }\necho \"$SUM  paynote.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; cd /; rm -rf /opt/paynote-dl; exit 1; }\ntar xzf paynote.tgz || { echo \"Could not unpack $URL\"; cd /; rm -rf /opt/paynote-dl; exit 1; }\n[ -f paynote-homedroid-v$VER/server/src/index.ts ] || { echo \"PayNote bundle is incomplete\"; cd /; rm -rf /opt/paynote-dl; exit 1; }\nrm -rf /opt/paynote.new\nmv paynote-homedroid-v$VER /opt/paynote.new\ncd /\nrm -rf /opt/paynote-dl\nrm -rf /opt/paynote.old\nif [ -e /opt/paynote ]; then mv /opt/paynote /opt/paynote.old; fi\nmv /opt/paynote.new /opt/paynote\nrm -rf /opt/paynote.old\nif [ ! -s /var/lib/paynote/.homedroid-password ]; then\n  (umask 077\n   password=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \\n')\n   [ \"${#password}\" -eq 48 ]\n   printf '%s\\n' \"$password\" > /var/lib/paynote/.homedroid-password.new\n   mv /var/lib/paynote/.homedroid-password.new /var/lib/paynote/.homedroid-password)\nfi\nnode --experimental-strip-types /opt/paynote/scripts/admin.mjs /var/lib/paynote --email=admin@paynote.local --name=Admin --password-file=/var/lib/paynote/.homedroid-password --disable-public-signup --quiet || echo \"Homedroid paynote: admin bootstrap skipped\"\nprintf '%s' \"$VER\" > /usr/local/share/paynote.version.new\nmv /usr/local/share/paynote.version.new /usr/local/share/paynote.version",
+  "uninstall": "rm -rf /opt/paynote /usr/local/share/paynote.version",
+  "data": [
+    "/var/lib/paynote"
+  ],
+  "run": [
+    "node",
+    "--experimental-strip-types",
+    "/opt/paynote/server/src/index.ts"
+  ],
+  "env": {
+    "PORT": "8787",
+    "PAYNOTE_HOST": "0.0.0.0",
+    "PAYNOTE_DATA_DIR": "/var/lib/paynote",
+    "NODE_ENV": "production"
+  },
+  "update": {
+    "kind": "stamp",
+    "file": "/usr/local/share/paynote.version",
+    "target": "0.4.0"
+  },
+  "connection": {
+    "username": "admin@paynote.local",
+    "passwordFile": "/var/lib/paynote/.homedroid-password"
   }
+}
 ]

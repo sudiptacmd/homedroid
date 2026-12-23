@@ -187,6 +187,7 @@ class AppsActivity : MobileActivity() {
             "opentubex-sync" -> getString(R.string.apps_opentubex_sync_description)
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
+            "paynote" -> getString(R.string.apps_paynote_description)
             "brightbean" -> getString(R.string.apps_brightbean_description)
             else -> appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }

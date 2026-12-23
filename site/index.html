@@ -676,6 +676,12 @@
 <td><span class="cpu medium">medium</span></td>
 <td>PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.</td>
 </tr>
+<tr>
+<th scope="row">PayNote</th>
+<td>120–250 MB (estimate)</td>
+<td><span class="cpu low">low</span></td>
+<td>Mostly idle between requests; receipt QR generation and database backups use a little CPU and memory briefly.</td>
+</tr>
 </tbody>
 </table>
 </div>
