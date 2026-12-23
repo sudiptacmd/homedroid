@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import android.graphics.Color
 import android.view.KeyEvent
@@ -570,8 +569,7 @@ class MainActivity : MobileActivity() {
         }, (t - 20f) / 30f, when { dev.hot -> Tone.Error; t >= 40f -> Tone.Warning; else -> Tone.Primary }, spoken = getString(R.string.home_temperature_spoken, String.format(uiLocale, "%.0f", t)))
         heat.view.setVisibleIfChanged(dev.hot)
         // Doze drops the network with the screen off unless Homedroid is exempt.
-        doze.view.setVisibleIfChanged(ServerService.running &&
-            !ApiCompat.systemService(this, PowerManager::class.java)!!.isIgnoringBatteryOptimizations(packageName))
+        doze.view.setVisibleIfChanged(ServerService.running && !ApiCompat.isIgnoringBatteryOptimizations(this))
 
         val load = m?.optDouble("cpu", 0.0) ?: 0.0
         val cores = m?.optInt("cores", Runtime.getRuntime().availableProcessors()) ?: Runtime.getRuntime().availableProcessors()

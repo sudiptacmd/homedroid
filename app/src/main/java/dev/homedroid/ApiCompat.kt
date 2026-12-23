@@ -21,6 +21,19 @@ object ApiCompat {
     fun immutableFlag(): Int = if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
 
     /**
+     * [android.os.PowerManager.isIgnoringBatteryOptimizations], which only exists since API 23.
+     * Lollipop (API 21/22) has no Doze battery optimizations at all, so there is nothing to
+     * ignore there and the answer is always true. Calling the method directly on those
+     * releases throws NoSuchMethodError.
+     */
+    fun isIgnoringBatteryOptimizations(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 23) {
+            return (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
+        }
+        return true
+    }
+
+    /**
      * [Context.getSystemService] by class, which only exists since API 23. On older releases the
      * class is mapped to its service name; services Lollipop doesn't have (biometrics) return null.
      */

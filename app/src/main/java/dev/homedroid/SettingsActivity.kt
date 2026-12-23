@@ -6,7 +6,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import org.json.JSONObject
@@ -187,8 +186,7 @@ class SettingsActivity : MobileActivity() {
         // Phone & permissions
         val phone = design.group(page, getString(R.string.settings_phone))
         background = design.listRow(Icon.Bolt, getString(R.string.settings_background), "") {
-            val pm = ApiCompat.systemService(this, PowerManager::class.java)!!
-            if (pm.isIgnoringBatteryOptimizations(packageName)) systemSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            if (ApiCompat.isIgnoringBatteryOptimizations(this)) systemSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             else design.disclose(DisclosureCore.Kind.BATTERY) {
                 systemSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
             }
@@ -301,7 +299,7 @@ class SettingsActivity : MobileActivity() {
         root.row.setSupporting(rootStatus(Root.get(this).state()))
         rootManage.setVisible(cfg.rootEnabled)
 
-        val allowed = ApiCompat.systemService(this, PowerManager::class.java)!!.isIgnoringBatteryOptimizations(packageName)
+        val allowed = ApiCompat.isIgnoringBatteryOptimizations(this)
         background.setSupporting(if (allowed) getString(R.string.settings_battery_ok) else getString(R.string.settings_battery_action))
         backgroundPill.set(if (allowed) getString(R.string.settings_allowed) else getString(R.string.settings_action_needed), if (allowed) Tone.Success else Tone.Warning)
     }
