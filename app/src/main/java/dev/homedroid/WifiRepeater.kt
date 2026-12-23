@@ -31,7 +31,9 @@ import java.util.concurrent.TimeUnit
 class WifiRepeater private constructor(private val app: Context) {
     private val cfg = Config(app)
     private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "repeater-control").apply { isDaemon = true } }
-    private val manager: WifiP2pManager? get() = ApiCompat.systemService(app, WifiP2pManager::class.java)!!
+    // Null where the phone has no Wi-Fi Direct (or the service is missing): [supported] reports
+    // false then, instead of crashing as it did on Android 5 before "wifi_p2p" was mapped.
+    private val manager: WifiP2pManager? get() = ApiCompat.systemService(app, WifiP2pManager::class.java)
 
     private var channel: WifiP2pManager.Channel? = null
     private var proxy: ProxyServer? = null

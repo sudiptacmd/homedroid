@@ -43,6 +43,8 @@ object ApiCompat {
             android.hardware.SensorManager::class.java -> Context.SENSOR_SERVICE
             android.media.AudioManager::class.java -> Context.AUDIO_SERVICE
             android.net.wifi.WifiManager::class.java -> Context.WIFI_SERVICE
+            // WIFI_P2P_SERVICE constant only exists on API 29+; the name works everywhere.
+            android.net.wifi.p2p.WifiP2pManager::class.java -> "wifi_p2p"
             android.telephony.TelephonyManager::class.java -> Context.TELEPHONY_SERVICE
             android.app.DownloadManager::class.java -> Context.DOWNLOAD_SERVICE
             android.content.ClipboardManager::class.java -> Context.CLIPBOARD_SERVICE
