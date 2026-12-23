@@ -40,15 +40,14 @@ object LlamaBackendsCore {
             val src = File(runtimeDir, name)
             val link = File(cpuDir, name)
             if (isCurrent(src, link)) continue
-            Files.deleteIfExists(link.toPath())
-            try { Files.createSymbolicLink(link.toPath(), src.absoluteFile.toPath()) }
-            catch (_: Exception) { Files.copy(src.toPath(), link.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES) }
+            link.delete()
+            try { NioCore.createSymlink(src.absoluteFile, link) }
+            catch (_: Exception) { NioCore.copy(src, link) }
         }
     }
 
     private fun isCurrent(src: File, link: File): Boolean {
-        val p = link.toPath()
-        if (Files.isSymbolicLink(p)) return try { Files.readSymbolicLink(p) == src.absoluteFile.toPath() && src.exists() } catch (_: Exception) { false }
+        if (NioCore.isSymlink(link)) return try { NioCore.readSymlink(link) == src.absoluteFile.path && src.exists() } catch (_: Exception) { false }
         return link.isFile && link.length() == src.length() && link.lastModified() == src.lastModified()
     }
 }

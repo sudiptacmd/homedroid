@@ -9,7 +9,6 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -141,10 +140,10 @@ class DesktopLink private constructor(private val ctx: Context) {
             })
     }
     /** A broadcast succeeds only when every selected computer acknowledges successfully. */
-    @Synchronized fun send(action: JSONObject, target: String?): CompletableFuture<String?> {
+    @Synchronized fun send(action: JSONObject, target: String?): SimpleFuture<String?> {
         val ids = if (target != null) listOf(target) else streams.filterValues { it.active }.keys.toList()
-        if (ids.isEmpty() || ids.any { streams[it]?.active != true }) return CompletableFuture.completedFuture("Computer is offline; open Homedroid Desktop")
-        if (!acknowledgements.hasCapacity(ids.size)) return CompletableFuture.completedFuture("Too many pending actions; try again shortly")
+        if (ids.isEmpty() || ids.any { streams[it]?.active != true }) return SimpleFuture.completedFuture("Computer is offline; open Homedroid Desktop")
+        if (!acknowledgements.hasCapacity(ids.size)) return SimpleFuture.completedFuture("Too many pending actions; try again shortly")
         val futures = ids.map { computer ->
             val stream = streams.getValue(computer); val id = "a-${UUID.randomUUID()}"
             val future = acknowledgements.add(id, computer)
@@ -153,7 +152,7 @@ class DesktopLink private constructor(private val ctx: Context) {
                 acknowledgements.ack(id, computer, "Computer action queue is full")
             future
         }
-        return CompletableFuture.allOf(*futures.toTypedArray()).thenApply { futures.firstNotNullOfOrNull { it.getNow(null) } }
+        return SimpleFuture.allOf(*futures.toTypedArray()).thenApply { futures.firstNotNullOfOrNull { it.getNow(null) } }
     }
     fun api(r: Request): Response = when {
         r.path == "/api/desktop/pair" && r.method == "POST" -> Response.json(issueCode())

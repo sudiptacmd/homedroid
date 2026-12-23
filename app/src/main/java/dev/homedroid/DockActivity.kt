@@ -159,16 +159,22 @@ class DockActivity : Activity(), DockScreen.Host {
     }
 
     override fun requestUnlock(then: () -> Unit) {
-        val km = getSystemService(KeyguardManager::class.java)
+        val km = ApiCompat.systemService(this, KeyguardManager::class.java)!!
         if (km?.isKeyguardLocked != true) return then()
-        km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-            override fun onDismissSucceeded() = then()
-        })
+        if (Build.VERSION.SDK_INT >= 26) {
+            km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() = then()
+            })
+        } else {
+            // Android 7 and older dismiss nonsecure keyguards with the window flag; assume it worked.
+            @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+            then()
+        }
     }
 
     override fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41)
+        if (Build.VERSION.SDK_INT >= 33 && !ApiCompat.hasPermission(this, Manifest.permission.POST_NOTIFICATIONS)) {
+            ApiCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41)
         }
     }
 }

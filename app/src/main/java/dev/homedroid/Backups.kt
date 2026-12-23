@@ -158,7 +158,7 @@ class Backups(context: Context) {
         try {
             // Only this module's own services are stopped, and only while its archive is written.
             pause(app) { writeArchive(roots, partial, bytes) }
-            Files.move(partial.toPath(), final.toPath())
+            NioCore.move(partial, final)
         } catch (e: Exception) {
             partial.delete()
             throw e
@@ -230,7 +230,7 @@ class Backups(context: Context) {
                     try {
                         Jobs.line("Keeping the current state as ${pre.name}")
                         writeArchive(roots, partial, AppArchive.size(roots))
-                        Files.move(partial.toPath(), pre.toPath())
+                        NioCore.move(partial, pre)
                     } catch (e: Exception) { partial.delete(); throw e }
                 }
                 try {

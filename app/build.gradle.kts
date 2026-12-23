@@ -5,6 +5,7 @@ plugins {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
@@ -39,7 +40,7 @@ android {
     defaultConfig {
         // Hardware checks can run beside the release install without replacing its data.
         applicationId = if (providers.gradleProperty("cameraTest").orNull == "true") "dev.homedroid.cameratest" else "dev.homedroid"
-        minSdk = 26
+        minSdk = 21
         targetSdk = 36
         // Reserve ten Android version codes per release (2.0.2 = 20020, 0.9.9 = 9090).
         versionCode = 20020
@@ -89,5 +90,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // java.time, streams, Optional, java.nio.file on Android 5
+        isCoreLibraryDesugaringEnabled = true
     }
 }

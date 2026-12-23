@@ -195,7 +195,7 @@ class AppsActivity : MobileActivity() {
         ModuleResources.of(this, app.id)?.let { resources ->
             box.addView(design.text(resources.summary, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-                tooltipText = resources.summary
+                if (Build.VERSION.SDK_INT >= 26) tooltipText = resources.summary
             }, design.lp(top = Space.XS))
         }
         val startsAfter = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { visibility = View.GONE }
@@ -384,7 +384,8 @@ class AppsActivity : MobileActivity() {
         }
         val detail = when {
             p.unit == JobProgressCore.UNIT_BYTES -> {
-                val (done, total) = JobProgressCore.formatPair(p.done, p.total, resources.configuration.locales[0])
+                val locale = if (Build.VERSION.SDK_INT >= 24) resources.configuration.locales[0] else @Suppress("DEPRECATION") resources.configuration.locale
+                val (done, total) = JobProgressCore.formatPair(p.done, p.total, locale)
                 if (total != null) getString(R.string.job_progress_pair, done, total) else done
             }
             else -> p.percent?.let { getString(R.string.job_progress_percent, it) }
@@ -441,7 +442,7 @@ class AppsActivity : MobileActivity() {
             AppUpdatesCore.STATUS_ERROR -> "Couldn't check for updates: ${upd?.error ?: "check failed"}. Tap to update anyway."
             else -> "Update ${app.name}"
         }
-        if (c.update.tooltipText != tip) c.update.tooltipText = tip
+        if (Build.VERSION.SDK_INT >= 26 && c.update.tooltipText != tip) c.update.tooltipText = tip
         if (c.update.contentDescription != tip) c.update.contentDescription = tip
     }
 
@@ -930,7 +931,7 @@ class AppsActivity : MobileActivity() {
     private fun lowRamPhone(): Boolean {
         lowRam?.let { return it }
         val memory = ActivityManager.MemoryInfo()
-        getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        ApiCompat.systemService(this, ActivityManager::class.java)!!.getMemoryInfo(memory)
         val low = MinecraftCore.isLowRamPhone(memory.totalMem / (1024L * 1024L))
         lowRam = low
         return low

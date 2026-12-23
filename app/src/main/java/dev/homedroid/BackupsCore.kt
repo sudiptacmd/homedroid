@@ -77,8 +77,7 @@ object BackupsCore {
         if (!validModuleId(module)) return emptyList()
         val base = try { dir.canonicalFile } catch (_: Exception) { return emptyList() }
         return base.listFiles().orEmpty().mapNotNull { f ->
-            val path = f.toPath()
-            if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(path)) return@mapNotNull null
+            if (!NioCore.isRegularFile(f) || NioCore.isSymlink(f)) return@mapNotNull null
             parseName(f.name, module)?.let { Entry(f.name, it, f.length(), false) }
                 ?: parsePreRestore(f.name, module)?.let { Entry(f.name, it, f.length(), true) }
         }.sortedWith(compareByDescending<Entry> { it.time }.thenByDescending { it.name })
@@ -117,8 +116,7 @@ object BackupsCore {
         if (!validModuleId(module)) return emptyList()
         val base = try { dir.canonicalFile } catch (_: Exception) { return emptyList() }
         val own = base.listFiles().orEmpty().filter { f ->
-            val path = f.toPath()
-            Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(path) && f.parentFile.canonicalFile == base
+            NioCore.isRegularFile(f) && !NioCore.isSymlink(f) && f.parentFile.canonicalFile == base
         }
         val finished = own.mapNotNull { f -> parseName(f.name, module)?.let { it to f } }
             .sortedWith(compareByDescending<Pair<Instant, File>> { it.first }.thenByDescending { it.second.name })
@@ -135,8 +133,7 @@ object BackupsCore {
 
     /** [child] is [parent] or lies inside it, comparing real paths (links resolved). */
     fun isInside(child: File, parent: File): Boolean = try {
-        val c = child.canonicalFile.toPath(); val p = parent.canonicalFile.toPath()
-        c.startsWith(p)
+        NioCore.isInside(child.canonicalFile, parent.canonicalFile)
     } catch (_: Exception) { false }
 
     /**

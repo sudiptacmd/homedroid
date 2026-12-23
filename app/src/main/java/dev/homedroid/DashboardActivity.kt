@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.os.Build
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.Intent
@@ -114,7 +115,7 @@ class DashboardActivity : MobileActivity() {
                             .setTitle(name).setMimeType(mime)
                             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-                        getSystemService(DownloadManager::class.java).enqueue(download)
+                        ApiCompat.systemService(this@DashboardActivity, DownloadManager::class.java)!!.enqueue(download)
                         Toast.makeText(this@DashboardActivity, "Saving to Downloads", Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) { Toast.makeText(this@DashboardActivity, "Download failed: ${e.message}", Toast.LENGTH_LONG).show() }
                 } else Toast.makeText(this@DashboardActivity, "Use the browser dashboard to save this generated file", Toast.LENGTH_LONG).show()
@@ -125,7 +126,8 @@ class DashboardActivity : MobileActivity() {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { goBack() }
         }
-        val engineVersion = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull()
+        // getCurrentWebViewPackage is API 26; Android 5's WebView is always older than the 86 the check wants.
+        val engineVersion = if (android.os.Build.VERSION.SDK_INT >= 26) WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull() else 61
         if (engineVersion != null && engineVersion < 86) {
             showError("Update Android System WebView to use the control panel inside Homedroid. You can also use a current browser. Use Back to Homedroid for native settings and app controls.")
             browser.visibility = View.VISIBLE

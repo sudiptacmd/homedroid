@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.os.Build
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -247,9 +248,12 @@ class Mail(private val cfg: Config, private val apps: Apps, private val alpine: 
             // Only the certificate is read; nothing is sent over this connection.
             val cert = (ctx.socketFactory.createSocket("127.0.0.1", MailCore.Ports.IMAPS) as SSLSocket).use { sock ->
                 sock.soTimeout = 4000
-                val params = sock.sslParameters
-                params.serverNames = listOf(javax.net.ssl.SNIHostName(s.hostname))
-                sock.sslParameters = params
+                // SNI on sockets is API 24; Android 5 falls back to the connection's own name check.
+                if (android.os.Build.VERSION.SDK_INT >= 24) {
+                    val params = sock.sslParameters
+                    params.serverNames = listOf(javax.net.ssl.SNIHostName(s.hostname))
+                    sock.sslParameters = params
+                }
                 sock.startHandshake()
                 sock.session.peerCertificates.first() as X509Certificate
             }

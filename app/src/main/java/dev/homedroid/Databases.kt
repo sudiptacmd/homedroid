@@ -113,7 +113,7 @@ class Databases(
             fun walk(dir: File, depth: Int) {
                 if (found.size >= MAX_FILES || dirs++ >= MAX_DIRS || System.currentTimeMillis() > deadline) return
                 for (f in dir.listFiles().orEmpty().sortedBy { it.name }) {
-                    if (Files.isSymbolicLink(f.toPath())) continue
+                    if (NioCore.isSymlink(f)) continue
                     if (f.isDirectory) {
                         if (!DbFiles.skip(f.name, depth + 1, root.id)) walk(f, depth + 1)
                     } else if (DbFiles.candidate(f.name) && found.size < MAX_FILES) {

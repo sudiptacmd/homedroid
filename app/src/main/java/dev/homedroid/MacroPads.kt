@@ -7,7 +7,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.Executors
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
@@ -49,22 +48,22 @@ class MacroPads private constructor(ctx: Context) {
         if (embedded != null) assets.import(embedded)
         save(doc)
     }
-    fun press(profile: String, page: String, button: String): CompletableFuture<Result> {
+    fun press(profile: String, page: String, button: String): SimpleFuture<Result> {
         val doc = read(); val profiles = doc.getJSONArray("profiles")
         val p = (0 until profiles.length()).map { profiles.getJSONObject(it) }.firstOrNull { it.getString("id") == profile }
-            ?: return CompletableFuture.completedFuture(Result("Unknown profile"))
+            ?: return SimpleFuture.completedFuture(Result("Unknown profile"))
         val pages = p.getJSONArray("pages")
         val pg = (0 until pages.length()).map { pages.getJSONObject(it) }.firstOrNull { it.getString("id") == page }
-            ?: return CompletableFuture.completedFuture(Result("Unknown page"))
+            ?: return SimpleFuture.completedFuture(Result("Unknown page"))
         val buttons = pg.getJSONArray("buttons")
         val b = (0 until buttons.length()).map { buttons.getJSONObject(it) }.firstOrNull { it.getString("id") == button }
-            ?: return CompletableFuture.completedFuture(Result("Unknown button"))
-        if (b.optBoolean("disabled")) return CompletableFuture.completedFuture(Result("Configure this button and enable it in the editor first"))
+            ?: return SimpleFuture.completedFuture(Result("Unknown button"))
+        if (b.optBoolean("disabled")) return SimpleFuture.completedFuture(Result("Configure this button and enable it in the editor first"))
         val a = b.getJSONObject("action")
         return when (a.getString("kind")) {
-            "page", "profile", "back" -> CompletableFuture.completedFuture(Result(navigation = a))
+            "page", "profile", "back" -> SimpleFuture.completedFuture(Result(navigation = a))
             "http" -> {
-                val future = CompletableFuture<Result>()
+                val future = SimpleFuture<Result>()
                 try { workers.execute { future.complete(runCatching { request(a); Result() }.getOrElse { Result(it.message ?: "HTTP request failed") }) } }
                 catch (_: java.util.concurrent.RejectedExecutionException) { future.complete(Result("Too many phone requests; try again shortly")) }
                 future
@@ -72,7 +71,7 @@ class MacroPads private constructor(ctx: Context) {
             else -> {
                 val target = b.optString("computer").takeIf { !b.isNull("computer") && it.isNotEmpty() }
                     ?: a.optString("computer").takeIf { !a.isNull("computer") && it.isNotEmpty() }
-                runCatching { desktop.send(a, target).thenApply { Result(it) } }.getOrElse { CompletableFuture.completedFuture(Result(it.message ?: "Action failed")) }
+                runCatching { desktop.send(a, target).thenApply { Result(it) } }.getOrElse { SimpleFuture.completedFuture(Result(it.message ?: "Action failed")) }
             }
         }
     }

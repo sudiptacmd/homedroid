@@ -13,12 +13,23 @@ import java.io.File
  *
  * When setsid forked, the program's process group is the child's pid, not setsid's, so
  * [groupOf] looks it up in /proc.
+ *
+ * Android 5 (Lollipop) has no setsid at all - toolbox predates toybox, which only arrived
+ * with Marshmallow - so there the prefix is empty and programs run as plain children of
+ * the app. With no session to signal, stops sweep the daemon's /proc descendants with
+ * [killTree] instead (what the process-group kill would have caught).
  */
 object Setsid {
     private const val BIN = "/system/bin/setsid"
 
-    /** argv prefix to put in front of a command. */
-    val prefix: List<String> by lazy { if (supportsWait()) listOf(BIN, "-w") else listOf(BIN) }
+    /** argv prefix to put in front of a command; empty on Android 5, which has no setsid. */
+    val prefix: List<String> by lazy {
+        when {
+            !File(BIN).canExecute() -> emptyList()
+            supportsWait() -> listOf(BIN, "-w")
+            else -> listOf(BIN)
+        }
+    }
 
     private fun supportsWait(): Boolean = try {
         val p = ProcessBuilder(BIN, "-w", "/system/bin/true").redirectErrorStream(true).start()
@@ -61,6 +72,7 @@ object Setsid {
     /** Waits up to [timeoutMs] for [resolveGroup] to find the group, falling back to [pid]. */
     fun groupOf(pid: Int, timeoutMs: Long = 1_000): Int {
         if (pid <= 0) return pid
+        if (prefix.isEmpty()) return pid  // no setsid: no session leader to look for
         val deadline = System.nanoTime() + timeoutMs * 1_000_000
         while (true) {
             resolveGroup(pid, ::readStat, ::listPids)?.let { return it }
@@ -78,6 +90,36 @@ object Setsid {
         parseStat(File("/proc/$pid/stat").readText())
     } catch (_: Exception) {
         null
+    }
+
+    /** Parent of every process in /proc, for [killTree]. */
+    private fun parents(): Map<Int, Int> {
+        val out = HashMap<Int, Int>()
+        File("/proc").list()?.forEach { pid ->
+            val p = pid.toIntOrNull() ?: return@forEach
+            readStat(p)?.let { out[p] = it.ppid }
+        }
+        return out
+    }
+
+    /**
+     * Signals [pid] and every descendant it left behind (deepest first, so grandchildren go
+     * before the parent can notice and reparent them) with SIGKILL or SIGTERM. For the
+     * process groups setsid creates this is a no-op; on Android 5 it's the only stop there
+     * is. Returns true when anything was signalled.
+     */
+    fun killTree(pid: Int, force: Boolean): Boolean {
+        if (pid <= 0) return false
+        val tree = parents()
+        val kids = tree.entries.filter { it.value == pid }.map { it.key }
+        var hit = false
+        for (child in kids) hit = killTree(child, force) || hit
+        try {
+            android.system.Os.kill(pid, if (force) android.system.OsConstants.SIGKILL else android.system.OsConstants.SIGTERM)
+            hit = true
+        } catch (_: Exception) {
+        }
+        return hit
     }
 
     private fun listPids(): List<Int> = File("/proc").list()?.mapNotNull { it.toIntOrNull() } ?: emptyList()

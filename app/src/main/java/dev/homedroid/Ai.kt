@@ -142,7 +142,7 @@ class Ai(context: Context) {
 
     // Android 9 has no thermal status API; there the local model is never skipped for heat.
     private fun hot() = Build.VERSION.SDK_INT >= 29 &&
-        ctx.getSystemService(PowerManager::class.java).currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+        ApiCompat.systemService(ctx, PowerManager::class.java)!!.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
 
     fun target(model: String) = AiCore.resolve(model, cfg.providers, localAlias, localUp(), hot(), cfg.fallback, cfg.localKey)
 
@@ -449,7 +449,7 @@ class Ai(context: Context) {
                 val status = conn.responseCode
                 if (status !in setOf(200, 206)) throw IOException("the server answered HTTP $status")
                 if (status == 200) have = 0
-                d.total = have + conn.contentLengthLong.coerceAtLeast(0)
+                d.total = have + conn.contentLength.toLong().coerceAtLeast(0)
                 d.done = have
                 if (d.total - have > dir.usableSpace - (512L shl 20)) throw IOException("not enough space: needs ${d.total shr 20} MB")
                 conn.inputStream.use { input ->

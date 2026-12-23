@@ -172,7 +172,7 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
             if (it) host.requestNotificationPermission()
             changed()
         }
-        if (prefs.openOnCharge && Build.VERSION.SDK_INT >= 34 && !ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) {
+        if (prefs.openOnCharge && Build.VERSION.SDK_INT >= 34 && !ApiCompat.systemService(ctx, NotificationManager::class.java)!!.canUseFullScreenIntent()) {
             action("Allow full-screen", "Needed to open over the lock screen") {
                 val go = { launch(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${ctx.packageName}"))) }
                 if (ctx is android.app.Activity) {
@@ -246,8 +246,11 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
     private fun switchView(checked: Boolean) = Switch(ctx).apply {
         isChecked = checked
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-        thumbTintList = ColorStateList(states, intArrayOf(c.accent, c.muted))
-        trackTintList = ColorStateList(states, intArrayOf(DockCore.blend(c.accent, c.bg, 0.45f), c.track))
+        // Switch tinting is API 23; Android 5 shows the default switch look.
+        if (Build.VERSION.SDK_INT >= 23) {
+            thumbTintList = ColorStateList(states, intArrayOf(c.accent, c.muted))
+            trackTintList = ColorStateList(states, intArrayOf(DockCore.blend(c.accent, c.bg, 0.45f), c.track))
+        }
         isClickable = false; isFocusable = false // the row handles the tap
     }
 

@@ -315,7 +315,7 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
     // ---- Controls --------------------------------------------------------------------------
 
     private val hideControls = Runnable { fadeControls(false) }
-    private val alwaysShowControls get() = ctx.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    private val alwaysShowControls get() = ApiCompat.systemService(ctx, AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun buildControls() {
@@ -631,7 +631,7 @@ object DockData {
             tailscaleAt = now
             tailscale = runCatching { Tailscale(Paths(ctx), cfg).status().let { it.optString("state") to it.optInt("peersOnline") } }.getOrNull()
         }
-        val alarm = ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime
+        val alarm = ApiCompat.systemService(ctx, AlarmManager::class.java)?.nextAlarmClock?.triggerTime
         val cal = Calendar.getInstance()
         val locale = Locale.getDefault()
         var alarmLabel: String? = null; var alarmDetail: String? = null

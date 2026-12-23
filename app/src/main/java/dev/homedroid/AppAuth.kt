@@ -257,9 +257,9 @@ object AppAuth {
     private fun unixSocketTransport(configDir: File): HttpTransport = HttpTransport { method, path, jsonBody ->
         val setupDir = File(configDir, AppAuthCore.SETUP_DIR)
         val sockFile = File(setupDir, AppAuthCore.SETUP_SOCKET)
-        if (Files.isSymbolicLink(configDir.toPath()) || !setupDir.exists() || !sockFile.exists() ||
-            Files.isSymbolicLink(setupDir.toPath()) || Files.isSymbolicLink(sockFile.toPath()) ||
-            Files.isDirectory(sockFile.toPath())
+        if (NioCore.isSymlink(configDir) || !setupDir.exists() || !sockFile.exists() ||
+            NioCore.isSymlink(setupDir) || NioCore.isSymlink(sockFile) ||
+            NioCore.isDirectory(sockFile)
         ) {
             throw IOException("Setup socket unavailable")
         }

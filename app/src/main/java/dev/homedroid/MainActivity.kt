@@ -83,6 +83,9 @@ class MainActivity : MobileActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
+        ApiCompat.enableTls12()
+        CrashLog.maybeShow(this)
         cfg = Config(this)
         Paths(this).ensure()
         val page = design.page(MainActivity::class.java, getString(R.string.nav_overview), maxWidth = 1040)
@@ -142,8 +145,8 @@ class MainActivity : MobileActivity() {
         ))
 
         if (savedInstanceState == null) design.enter(page)
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        if (Build.VERSION.SDK_INT >= 33 && !ApiCompat.hasPermission(this, Manifest.permission.POST_NOTIFICATIONS))
+            ApiCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         refresh()
     }
 
@@ -161,7 +164,7 @@ class MainActivity : MobileActivity() {
         val name = runCatching { android.provider.Settings.Global.getString(contentResolver, android.provider.Settings.Global.DEVICE_NAME) }.getOrNull()
             ?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
         phone = design.text(name, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
-            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; tooltipText = name
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; if (Build.VERSION.SDK_INT >= 26) tooltipText = name
             gravity = android.view.Gravity.END
         }
         top.addView(phone, design.lp(0, -2, 1f, start = Space.SM))
@@ -303,8 +306,8 @@ class MainActivity : MobileActivity() {
             CameraService.stop(this)
         } else {
             val permissions = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-            if (permissions.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) armCamera()
-            else design.disclose(DisclosureCore.Kind.CAMERA_MIC) { requestPermissions(permissions, 2) }
+            if (permissions.all { ApiCompat.hasPermission(this, it) }) armCamera()
+            else design.disclose(DisclosureCore.Kind.CAMERA_MIC) { ApiCompat.requestPermissions(this, permissions, 2) }
         }
         ui.postDelayed(::refresh, 400)
     }
@@ -335,7 +338,7 @@ class MainActivity : MobileActivity() {
     private fun maybeAskInstallAccess() {
         if (!intent.getBooleanExtra(Updater.EXTRA_ALLOW_INSTALLS, false)) return
         intent.removeExtra(Updater.EXTRA_ALLOW_INSTALLS)
-        getSystemService(android.app.NotificationManager::class.java).cancel(Updater.ALLOW_NOTIFICATION_ID)
+        ApiCompat.systemService(this, android.app.NotificationManager::class.java)!!.cancel(Updater.ALLOW_NOTIFICATION_ID)
         if (!DisclosureCore.needed(!Updater.needsInstallAccess(this))) return
         design.disclose(DisclosureCore.forInstallPackages()) {
             try { startActivity(Updater.installAccessIntent(this)) } catch (_: android.content.ActivityNotFoundException) {
@@ -568,7 +571,7 @@ class MainActivity : MobileActivity() {
         heat.view.setVisibleIfChanged(dev.hot)
         // Doze drops the network with the screen off unless Homedroid is exempt.
         doze.view.setVisibleIfChanged(ServerService.running &&
-            !getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
+            !ApiCompat.systemService(this, PowerManager::class.java)!!.isIgnoringBatteryOptimizations(packageName))
 
         val load = m?.optDouble("cpu", 0.0) ?: 0.0
         val cores = m?.optInt("cores", Runtime.getRuntime().availableProcessors()) ?: Runtime.getRuntime().availableProcessors()
@@ -586,7 +589,7 @@ class MainActivity : MobileActivity() {
     }
 
     /** The language this screen is in, for numbers; services and logs keep the phone's own locale. */
-    private val uiLocale get() = resources.configuration.locales[0]
+    private val uiLocale get() = if (Build.VERSION.SDK_INT >= 24) resources.configuration.locales[0] else @Suppress("DEPRECATION") resources.configuration.locale
 
     private fun gb(mb: Long, decimals: Int = 1) =
         if (decimals == 0) String.format(uiLocale, "%.0f GB", mb / 1024.0) else String.format(uiLocale, "%.1f GB", mb / 1024.0)

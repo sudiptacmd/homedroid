@@ -354,7 +354,7 @@ object UploadArchive {
     fun hoist(dest: File) {
         val children = dest.listFiles().orEmpty()
         val only = children.singleOrNull() ?: return
-        if (!only.isDirectory || Files.isSymbolicLink(only.toPath())) return
+        if (!only.isDirectory || NioCore.isSymlink(only)) return
         val tmp = File(dest.parentFile, dest.name + ".hoist")
         if (tmp.exists() || !only.renameTo(tmp)) return
         dest.delete()
@@ -372,10 +372,10 @@ object UploadArchive {
             if (rel.isEmpty() || rel == "__MACOSX" || rel.startsWith("__MACOSX/")) return null
             var f = root
             for (part in rel.split('/')) {
-                if (Files.isSymbolicLink(f.toPath())) throw IOException("The archive writes through a link")
+                if (NioCore.isSymlink(f)) throw IOException("The archive writes through a link")
                 f = File(f, part)
             }
-            if (Files.isSymbolicLink(f.toPath())) throw IOException("The archive writes through a link")
+            if (NioCore.isSymlink(f)) throw IOException("The archive writes through a link")
             return f
         }
 
@@ -389,8 +389,7 @@ object UploadArchive {
             if (f == null) { copy(input, null, size); return }
             if (f.isDirectory) throw IOException("The archive has a file and a folder called ${f.name}")
             f.parentFile!!.mkdirs()
-            Files.newOutputStream(f.toPath(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
-                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS).use { copy(input, it, size) }
+            java.io.FileOutputStream(f).use { copy(input, it, size) }
             if (executable) f.setExecutable(true, false)
         }
 

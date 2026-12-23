@@ -35,7 +35,7 @@ object Storage {
      * fallback on devices that omit the public alias. Recomputed on each refresh.
      */
     fun volumes(ctx: Context): List<Volume> {
-        val sm = ctx.getSystemService(StorageManager::class.java)
+        val sm = ApiCompat.systemService(ctx, StorageManager::class.java)!!
         val appDirs = ctx.getExternalFilesDirs(null).filterNotNull()
         val systemVolumes = sm.storageVolumes
         val declared = systemVolumes.mapNotNull { v ->
@@ -67,8 +67,7 @@ object Storage {
 
     fun hasAccess(ctx: Context): Boolean =
         if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
-        else ctx.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-            PackageManager.PERMISSION_GRANTED
+        else ApiCompat.hasPermission(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
     fun requestAccess(activity: Activity) {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -79,7 +78,7 @@ object Storage {
                 )
             )
         } else {
-            activity.requestPermissions(
+            ApiCompat.requestPermissions(activity, 
                 arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
                 REQUEST_CODE,
             )

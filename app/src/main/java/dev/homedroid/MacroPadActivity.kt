@@ -211,7 +211,7 @@ class MacroPadActivity : MobileActivity() {
                 this.gravity = if (inside) Gravity.CENTER_VERTICAL or (if (align == "end") Gravity.END else Gravity.START) else when (align) { "start" -> Gravity.START; "end" -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
                 maxLines = 2; typeface = face; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 if (fixed > 0) setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, fixed.toFloat() * look.scale)
-                else setAutoSizeTextTypeUniformWithConfiguration(maxOf(4, (8 * look.scale).toInt()), maxOf(6, (13 * look.scale).toInt()), 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                else if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(maxOf(4, (8 * look.scale).toInt()), maxOf(6, (13 * look.scale).toInt()), 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 visibility = if (look.position == "none" || label.isEmpty()) View.GONE else View.VISIBLE
             }, if (inside) ui.lp(0, -2, 1f, start = 6) else ui.lp(-1, ui.dp(34), top = 5))
             key.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
@@ -235,7 +235,10 @@ class MacroPadActivity : MobileActivity() {
             }
             key.setOnLongClickListener {
                 ui.haptic(key, Haptic.Confirm)
-                if (editing && button != null) key.startDragAndDrop(ClipData.newPlainText("key", id), View.DragShadowBuilder(key), id, 0)
+                if (editing && button != null) {
+                    if (Build.VERSION.SDK_INT >= 24) key.startDragAndDrop(ClipData.newPlainText("key", id), View.DragShadowBuilder(key), id, 0)
+                    else @Suppress("DEPRECATION") key.startDrag(ClipData.newPlainText("key", id), View.DragShadowBuilder(key), id, 0)
+                }
                 else { editing = true; render(); edit(button, row, col) }
                 true
             }
@@ -402,7 +405,7 @@ class MacroPadActivity : MobileActivity() {
     }
     private fun importDeck() {
         val sheet = design.sheet("Import deck", "Replaces all profiles after validation, including their look. Copy your current JSON first to keep a backup.")
-        val clip = getSystemService(ClipboardManager::class.java).primaryClip
+        val clip = ApiCompat.systemService(this, ClipboardManager::class.java)!!.primaryClip
         val value = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
         val field = design.field(sheet.body, "Deck JSON", value.take(3_000_000), multiline = true, mono = true)
         sheet.actions("Import") { pads.import(JSONObject(field.value)); model = pads.read(); profileId = ""; pageId = ""; toggled.clear(); render(); true }; sheet.show()
@@ -419,7 +422,7 @@ class MacroPadActivity : MobileActivity() {
         sheet.body.addView(design.button("Pair a computer", ButtonKind.Filled, Icon.Plus) { sheet.close(); pairing() }, design.lp(top = 16))
         sheet.body.addView(design.button(if (DesktopWebcamService.instance == null) "Enable Desktop webcam" else "Disable Desktop webcam", ButtonKind.Tonal, Icon.Camera) {
             if (DesktopWebcamService.instance != null) DesktopWebcamService.stop(this)
-            else if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) design.disclose(DisclosureCore.Kind.CAMERA) { requestPermissions(arrayOf(Manifest.permission.CAMERA), 42) }
+            else if (!ApiCompat.hasPermission(this, Manifest.permission.CAMERA)) design.disclose(DisclosureCore.Kind.CAMERA) { ApiCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), 42) }
             else { DesktopWebcamService.arm(this); toast("Webcam enabled; connect from Homedroid Desktop") }
             sheet.close()
         }, design.lp(top = 12))

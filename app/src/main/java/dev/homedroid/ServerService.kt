@@ -72,18 +72,18 @@ class ServerService : Service() {
             private set
 
         fun start(ctx: Context) {
-            ctx.startForegroundService(Intent(ctx, ServerService::class.java))
+            ApiCompat.serviceStart(ctx, Intent(ctx, ServerService::class.java))
         }
 
         fun restart(ctx: Context) {
-            ctx.startForegroundService(Intent(ctx, ServerService::class.java).setAction(ACTION_RESTART))
+            ApiCompat.serviceStart(ctx, Intent(ctx, ServerService::class.java).setAction(ACTION_RESTART))
         }
 
         /** Reconciles running daemons with current config; only added, removed, changed, or [forceRestart] daemons cycle. */
         fun reconcile(ctx: Context, forceRestart: Collection<String> = emptyList()) {
             val intent = Intent(ctx, ServerService::class.java).setAction(ACTION_RECONCILE)
             if (forceRestart.isNotEmpty()) intent.putStringArrayListExtra(EXTRA_SERVICES, ArrayList(forceRestart))
-            ctx.startForegroundService(intent)
+            ApiCompat.serviceStart(ctx, intent)
         }
 
         /**
@@ -112,7 +112,7 @@ class ServerService : Service() {
         /** Updates each app in [ids] sequentially, pausing and restarting only the affected apps. */
         fun updateAll(ctx: Context, ids: List<String>) {
             if (ids.isEmpty()) return
-            ctx.startForegroundService(
+            ApiCompat.serviceStart(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(ACTION_UPDATE_ALL)
                     .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids))
             )
@@ -120,7 +120,7 @@ class ServerService : Service() {
 
         /** Backs up modules [ids] now, as one job queued behind any install or update running. */
         fun backup(ctx: Context, ids: List<String>, scheduled: Boolean) {
-            ctx.startForegroundService(
+            ApiCompat.serviceStart(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(ACTION_BACKUP)
                     .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids)).putExtra(EXTRA_SCHEDULED, scheduled)
             )
@@ -128,7 +128,7 @@ class ServerService : Service() {
 
         /** Restores module [id] from its backup file [file] (a name in its backup folder), as a job. */
         fun restoreBackup(ctx: Context, id: String, file: String) {
-            ctx.startForegroundService(
+            ApiCompat.serviceStart(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(ACTION_RESTORE_BACKUP).putExtra(EXTRA_APP, id).putExtra(EXTRA_FILE, file)
             )
         }
@@ -144,7 +144,7 @@ class ServerService : Service() {
         private fun startJob(
             ctx: Context, action: String, app: AppDef, deleteData: Boolean = false, deleteLibrary: Boolean = false,
         ) {
-            ctx.startForegroundService(
+            ApiCompat.serviceStart(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(action).putExtra(EXTRA_APP, app.id)
                     .putExtra(EXTRA_DELETE_DATA, deleteData).putExtra(EXTRA_DELETE_LIBRARY, deleteLibrary)
             )
@@ -152,7 +152,7 @@ class ServerService : Service() {
 
         /** Takes over app or deployment [id] ([kind] "app" or "deploy") from cluster member [from]. */
         fun move(ctx: Context, kind: String, id: String, from: String, library: Boolean, removeSource: Boolean) {
-            ctx.startForegroundService(
+            ApiCompat.serviceStart(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(ACTION_MOVE).putExtra(EXTRA_KIND, kind)
                     .putExtra(EXTRA_APP, id).putExtra(EXTRA_FROM, from)
                     .putExtra(EXTRA_DELETE_LIBRARY, library).putExtra(EXTRA_DELETE_DATA, removeSource)
@@ -176,13 +176,13 @@ class ServerService : Service() {
 
         /** Installs Paper [version] with its required Java runtime and restarts Minecraft if enabled. */
         fun switchMinecraftVersion(ctx: Context, version: String) {
-            ctx.startForegroundService(
+            ApiCompat.serviceStart(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(ACTION_MINECRAFT_VERSION).putExtra(EXTRA_VERSION, version)
             )
         }
 
         private fun startDeployJob(ctx: Context, action: String, id: String) {
-            ctx.startForegroundService(
+            ApiCompat.serviceStart(ctx, 
                 Intent(ctx, ServerService::class.java).setAction(action).putExtra(EXTRA_DEPLOY, id)
             )
         }
@@ -217,6 +217,8 @@ class ServerService : Service() {
     override fun onCreate() {
         super.onCreate()
         active = true
+        CrashLog.install(this)
+        ApiCompat.enableTls12()
         // Install and update output survives the app being killed or updated, unless the user
         // keeps logs in memory only; set that before anything logs.
         LogStore.setMemoryOnly(Config(this).memoryOnlyLogs)
@@ -224,16 +226,16 @@ class ServerService : Service() {
         startInForeground()
         // Dock mode's "open when charging" listens for the charger while the server runs.
         DockLauncher.register(this)
-        wakeLock = getSystemService(PowerManager::class.java)
+        wakeLock = ApiCompat.systemService(this, PowerManager::class.java)!!
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "homedroid:server")
             .apply { setReferenceCounted(false); acquire() }
         @Suppress("DEPRECATION")
-        wifiLock = getSystemService(WifiManager::class.java)
+        wifiLock = ApiCompat.systemService(this, WifiManager::class.java)!!
             .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "homedroid:server")
             .apply { setReferenceCounted(false); acquire() }
         // Without this, Wi-Fi drivers drop multicast and broadcast frames, so SSDP and mDNS
         // clients only find Jellyfin and other services intermittently.
-        multicastLock = getSystemService(WifiManager::class.java)
+        multicastLock = ApiCompat.systemService(this, WifiManager::class.java)!!
             .createMulticastLock("homedroid:discovery")
             .apply { setReferenceCounted(false); acquire() }
         dashboard = Dashboard(this).also {
@@ -1063,12 +1065,12 @@ class ServerService : Service() {
     }
 
     private fun startInForeground() {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Server", NotificationManager.IMPORTANCE_LOW))
+        val nm = ApiCompat.systemService(this, NotificationManager::class.java)!!
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Server", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            this, 0, Intent(this, MainActivity::class.java), ApiCompat.immutableFlag()
         )
-        val notification = Notification.Builder(this, CHANNEL)
+        val notification = ApiCompat.notificationBuilder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Homedroid server running")
             .setContentIntent(open)

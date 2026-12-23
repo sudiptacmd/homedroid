@@ -3,7 +3,6 @@ package dev.homedroid
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.concurrent.CompletableFuture
 
 /** Android-free wire format, credentials and pairing policy. */
 object DesktopCore {
@@ -61,15 +60,15 @@ object DesktopCore {
 
     /** Only the receiving computer may acknowledge; deadlines never extend on reconnect. */
     class Acknowledgements(private val now: () -> Long = { System.nanoTime() / 1_000_000 }) {
-        private data class Pending(val computer: String, val deadline: Long, val result: CompletableFuture<String?>)
+        private data class Pending(val computer: String, val deadline: Long, val result: SimpleFuture<String?>)
         private val pending = HashMap<String, Pending>()
         @Synchronized fun hasCapacity(count: Int): Boolean = pending.size + count <= 256
         @Synchronized fun isPending(id: String, computer: String): Boolean =
             pending[id]?.let { it.computer == computer && now() < it.deadline } == true
-        @Synchronized fun add(id: String, computer: String): CompletableFuture<String?> {
+        @Synchronized fun add(id: String, computer: String): SimpleFuture<String?> {
             require(pending.size < 256) { "Too many pending actions" }
             require(id !in pending)
-            return CompletableFuture<String?>().also { pending[id] = Pending(computer, now() + 10_000, it) }
+            return SimpleFuture<String?>().also { pending[id] = Pending(computer, now() + 10_000, it) }
         }
         @Synchronized fun ack(id: String, computer: String, error: String?): Boolean {
             val p = pending[id] ?: return false

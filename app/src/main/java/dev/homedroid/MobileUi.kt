@@ -236,7 +236,7 @@ class MobileUi(val activity: Activity) {
         if (sensitive && Build.VERSION.SDK_INT >= 33) {
             clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
         }
-        activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        ApiCompat.systemService(activity, ClipboardManager::class.java)!!.setPrimaryClip(clip)
         if (Build.VERSION.SDK_INT < 33) snackbar(activity.getString(R.string.common_copied, label), host = host)
     }
 
@@ -327,7 +327,8 @@ class MobileUi(val activity: Activity) {
 
         // Give the fixed title bar a surface colour once content scrolls underneath it.
         var lastLift = -1f
-        scroll.setOnScrollChangeListener { _, _, y, _, _ ->
+        // Scroll listeners are API 23; Android 5 keeps the title bar's base colour.
+        if (Build.VERSION.SDK_INT >= 23) scroll.setOnScrollChangeListener { _, _, y, _, _ ->
             val lift = (y / dpf(12f)).coerceIn(0f, 1f)
             if (lift != lastLift) {
                 lastLift = lift
@@ -578,7 +579,7 @@ class MobileUi(val activity: Activity) {
             contentDescription = description; isClickable = true; isFocusable = true
             role(this, "android.widget.Button")
             setOnClickListener { action() }
-            tooltipText = description
+            if (Build.VERSION.SDK_INT >= 26) tooltipText = description
         }
 
     inner class Segmented(val view: LinearLayout, private val items: List<TextView>, private val pick: (Int) -> Unit) {
@@ -862,7 +863,7 @@ class MobileUi(val activity: Activity) {
             // setSingleLine resets the transformation, which would show secrets in plain text.
             if (secret) transformationMethod = PasswordTransformationMethod.getInstance()
             if (mono) { typeface = android.graphics.Typeface.MONOSPACE; textSize = 13f }
-            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            if (Build.VERSION.SDK_INT >= 26) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             contentDescription = null
             setOnFocusChangeListener { _, focused -> if (title.currentTextColor != p.error) title.setTextColor(if (focused) p.primary else p.onSurfaceVariant) }
         }

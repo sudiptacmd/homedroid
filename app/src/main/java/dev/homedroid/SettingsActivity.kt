@@ -187,7 +187,7 @@ class SettingsActivity : MobileActivity() {
         // Phone & permissions
         val phone = design.group(page, getString(R.string.settings_phone))
         background = design.listRow(Icon.Bolt, getString(R.string.settings_background), "") {
-            val pm = getSystemService(PowerManager::class.java)
+            val pm = ApiCompat.systemService(this, PowerManager::class.java)!!
             if (pm.isIgnoringBatteryOptimizations(packageName)) systemSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             else design.disclose(DisclosureCore.Kind.BATTERY) {
                 systemSettings(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
@@ -301,7 +301,7 @@ class SettingsActivity : MobileActivity() {
         root.row.setSupporting(rootStatus(Root.get(this).state()))
         rootManage.setVisible(cfg.rootEnabled)
 
-        val allowed = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val allowed = ApiCompat.systemService(this, PowerManager::class.java)!!.isIgnoringBatteryOptimizations(packageName)
         background.setSupporting(if (allowed) getString(R.string.settings_battery_ok) else getString(R.string.settings_battery_action))
         backgroundPill.set(if (allowed) getString(R.string.settings_allowed) else getString(R.string.settings_action_needed), if (allowed) Tone.Success else Tone.Warning)
     }
@@ -363,7 +363,7 @@ class SettingsActivity : MobileActivity() {
         if (on && !r.hasPermission()) {
             design.disclose(DisclosureCore.Kind.NEARBY_WIFI) {
                 repeaterPending = true
-                requestPermissions(arrayOf(WifiRepeater.permission()), REQUEST_REPEATER)
+                ApiCompat.requestPermissions(this, arrayOf(WifiRepeater.permission()), REQUEST_REPEATER)
             }
             return
         }

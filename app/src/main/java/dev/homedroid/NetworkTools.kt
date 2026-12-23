@@ -133,8 +133,8 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
     }
 
     private fun state(): JSONObject {
-        val cm = ctx.getSystemService(ConnectivityManager::class.java)
-        val lp = cm.activeNetwork?.let(cm::getLinkProperties)
+        val cm = ApiCompat.systemService(ctx, ConnectivityManager::class.java)!!
+        val lp = if (Build.VERSION.SDK_INT >= 23) cm.activeNetwork?.let(cm::getLinkProperties) else null
         val interfaces = runCatching {
             NetworkInterface.getNetworkInterfaces().toList().map { i ->
                 JSONObject().put("name", i.name).put("addresses", jsonArray(i.interfaceAddresses.map { "${it.address.hostAddress}/${it.networkPrefixLength}" }))
@@ -142,7 +142,7 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
         }.getOrDefault(emptyList())
         val ssid = runCatching {
             val info = if (Build.VERSION.SDK_INT >= 29) cm.activeNetwork?.let(cm::getNetworkCapabilities)?.transportInfo as? WifiInfo
-            else @Suppress("DEPRECATION") ctx.applicationContext.getSystemService(WifiManager::class.java)?.connectionInfo
+            else @Suppress("DEPRECATION") ApiCompat.systemService(ctx.applicationContext, WifiManager::class.java)?.connectionInfo
             info?.ssid?.takeIf { it != "<unknown ssid>" }?.trim('"')
         }.getOrNull()
         return JSONObject().put("enabled", enabled).put("interfaces", jsonArray(interfaces))
@@ -240,7 +240,7 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
 
         @Synchronized fun kill() {
             if (pgid > 0) runCatching { Os.kill(-pgid, SIGKILL) }
-            process?.takeIf { it.isAlive }?.destroyForcibly()
+            process?.takeIf { ApiCompat.isAlive(it) }?.destroy()
         }
 
         fun run(argv: List<String>, upload: Boolean = false): Int {

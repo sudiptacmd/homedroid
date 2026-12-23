@@ -93,7 +93,7 @@ object Metrics {
     }
 
     // The thermal status API arrived in Android 10; Android 9 reports "unknown".
-    private fun thermalStatus(ctx: Context) = if (Build.VERSION.SDK_INT < 29) "unknown" else when (ctx.getSystemService(PowerManager::class.java).currentThermalStatus) {
+    private fun thermalStatus(ctx: Context) = if (Build.VERSION.SDK_INT < 29) "unknown" else when (ApiCompat.systemService(ctx, PowerManager::class.java)!!.currentThermalStatus) {
         PowerManager.THERMAL_STATUS_NONE -> "normal"
         PowerManager.THERMAL_STATUS_LIGHT -> "warm"
         PowerManager.THERMAL_STATUS_MODERATE -> "hot"

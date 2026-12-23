@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.os.Build
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
@@ -58,7 +59,7 @@ class LlamaRuntime(context: Context) {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 60_000 }
             try {
                 if (conn.responseCode != 200) return "Couldn't download the runtime (HTTP ${conn.responseCode}) from $url"
-                val total = conn.contentLengthLong
+                val total = conn.contentLength.toLong()
                 conn.inputStream.use { input -> tmp.outputStream().use { out -> copy(input, out, total) } }
             } finally { conn.disconnect() }
             return install(tmp)
@@ -140,7 +141,7 @@ class LlamaRuntime(context: Context) {
         p.outputStream.close()
         val out = StringBuilder()
         val reader = ProcessOutputCore.reader("llama-run-out", p.inputStream) { synchronized(out) { if (out.length < 200_000) out.append(it).append('\n') } }
-        if (!p.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); throw IOException("$program took too long") }
+        if (!ApiCompat.waitFor(p, timeoutSeconds * 1000L)) { ApiCompat.kill(p); throw IOException("$program took too long") }
         reader.join(2000)
         return p.exitValue() to synchronized(out) { out.toString() }
     }

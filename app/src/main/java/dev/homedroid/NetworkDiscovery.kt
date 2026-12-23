@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.os.Build
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -24,7 +25,7 @@ import java.util.concurrent.TimeUnit
 /** A bounded, on-demand survey. Silence never establishes that a device is offline. */
 class NetworkDiscovery(private val ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
-    private val nsd = ctx.getSystemService(NsdManager::class.java)
+    private val nsd = ApiCompat.systemService(ctx, NsdManager::class.java)!!
     private val devices = linkedMapOf<String, Found>()
     private var current: Scan? = null
     private val reverse = ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, ArrayBlockingQueue(16),
@@ -39,9 +40,9 @@ class NetworkDiscovery(private val ctx: Context) {
 
     @Synchronized fun scan() {
         check(current?.active != true) { "Discovery is already running" }
-        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val cm = ApiCompat.systemService(ctx, ConnectivityManager::class.java)!!
         val network = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
-            ?: cm.activeNetwork
+            ?: if (Build.VERSION.SDK_INT >= 23) cm.activeNetwork else null
         val lp = network?.let(cm::getLinkProperties)
         val address = lp?.linkAddresses?.firstOrNull { it.address is Inet4Address && !it.address.isLoopbackAddress }
         require(address != null) { "No local IPv4 network is available" }
@@ -60,7 +61,7 @@ class NetworkDiscovery(private val ctx: Context) {
                         try {
                             Socket().use { s ->
                                 scan.sockets.add(s)
-                                network?.bindSocket(s)
+                                if (Build.VERSION.SDK_INT >= 22) if (Build.VERSION.SDK_INT >= 22) network?.bindSocket(s)
                                 try { s.connect(InetSocketAddress(ip, port), 250); found(scan, ip, "", "TCP", port) }
                                 finally { scan.sockets.remove(s) }
                             }
@@ -112,7 +113,7 @@ class NetworkDiscovery(private val ctx: Context) {
         fun browse() {
             if (!active) return
             lock = runCatching {
-                ctx.applicationContext.getSystemService(WifiManager::class.java).createMulticastLock("homedroid:network")
+                ApiCompat.systemService(ctx.applicationContext, WifiManager::class.java)!!.createMulticastLock("homedroid:network")
                     .apply { setReferenceCounted(false); acquire() }
             }.getOrNull()
             ready.countDown()
@@ -153,7 +154,7 @@ class NetworkDiscovery(private val ctx: Context) {
                     DatagramSocket().use { s ->
                         udp = s
                         if (!active) return@Thread
-                        network?.bindSocket(s)
+                        if (Build.VERSION.SDK_INT >= 22) if (Build.VERSION.SDK_INT >= 22) network?.bindSocket(s)
                         s.soTimeout = 500
                         val request = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: ssdp:all\r\n\r\n".toByteArray()
                         s.send(DatagramPacket(request, request.size, InetAddress.getByName("239.255.255.250"), 1900))

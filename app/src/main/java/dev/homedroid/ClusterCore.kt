@@ -42,7 +42,7 @@ fun writeDurably(file: File, bytes: ByteArray): Boolean {
     val tmp = File(file.path + ".tmp")
     return try {
         FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        NioCore.move(tmp, file, replaceExisting = true)
         true
     } catch (_: IOException) {
         false

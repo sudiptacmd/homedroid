@@ -165,18 +165,18 @@ class Supervisor internal constructor(
             if (!killGroup(force = false)) process?.destroy()
         }
 
-        fun isAlive(): Boolean = thread?.isAlive == true || process?.isAlive == true
+        fun isAlive(): Boolean = thread?.isAlive == true || process?.let { ApiCompat.isAlive(it) } == true
 
         fun awaitExit(deadlineMs: Long) {
             val threadRemaining = deadlineMs - clockMs()
             // Guard strictly > 0: Thread.join(0) waits forever in Java.
             if (threadRemaining > 0) thread?.join(threadRemaining)
             val proc = process
-            if (proc != null && proc.isAlive) {
+            if (proc != null && ApiCompat.isAlive(proc)) {
                 val procRemaining = deadlineMs - clockMs()
                 if (procRemaining > 0) {
                     try {
-                        proc.waitFor(procRemaining, TimeUnit.MILLISECONDS)
+                        ApiCompat.waitFor(proc, procRemaining)
                     } catch (_: InterruptedException) {
                         Thread.currentThread().interrupt()
                     }
@@ -186,7 +186,7 @@ class Supervisor internal constructor(
 
         fun forceKill() {
             killGroup(force = true)
-            process?.takeIf { it.isAlive }?.destroyForcibly()
+            process?.takeIf { ApiCompat.isAlive(it) }?.destroy()
             pgid = 0
         }
 
@@ -195,7 +195,14 @@ class Supervisor internal constructor(
             // A root daemon (chroot) first; for every other daemon this is a no-op returning false.
             val viaRoot = try { rootSignal(spec, force) } catch (_: Exception) { false }
             val id = pgid.takeIf { it > 0 } ?: return viaRoot
-            return signalGroup(id, force) || viaRoot
+            if (signalGroup(id, force)) return true
+            // Android 5 has no setsid, so no session or process group to signal: the daemon
+            // and whatever it left running get swept out of /proc instead.
+            if (Setsid.prefix.isEmpty()) {
+                val pid = process?.let { pidOf(it) } ?: 0
+                if (pid > 0 && Setsid.killTree(pid, force)) return true
+            }
+            return viaRoot
         }
 
         private fun loop() {

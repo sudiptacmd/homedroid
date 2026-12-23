@@ -544,7 +544,7 @@ class Domains(
         val p = pb.start()
         val out = StringBuilder()
         val reader = ProcessOutputCore.reader("caddy-out", p.inputStream) { synchronized(out) { if (out.length < 8192) out.append(it).append('\n') } }
-        if (!p.waitFor(30, TimeUnit.SECONDS)) { p.destroyForcibly(); "Caddy took too long" }
+        if (!ApiCompat.waitFor(p, 30_000L)) { ApiCompat.kill(p); "Caddy took too long" }
         else {
             reader.join(1000)
             // adapt prints the JSON config on success, so only read the output on failure.

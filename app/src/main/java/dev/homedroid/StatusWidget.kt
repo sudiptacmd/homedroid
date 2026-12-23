@@ -220,16 +220,17 @@ class StatusWidget : AppWidgetProvider() {
         }
 
         private fun appIntent(ctx: Context) =
-            PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
+            PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), ApiCompat.immutableFlag())
 
         /** Running: open the dashboard in the browser. Stopped: start the server. */
         private fun action(ctx: Context, v: RemoteViews, d: Data) {
             val running = d.running && d.url != null
             v.setTextViewText(R.id.widget_action, if (d.running) "Dashboard" else if (ServerService.active) "Starting…" else "Start server")
             val intent = when {
-                running -> PendingIntent.getActivity(ctx, 1, Intent(Intent.ACTION_VIEW, Uri.parse(d.url)), PendingIntent.FLAG_IMMUTABLE)
+                running -> PendingIntent.getActivity(ctx, 1, Intent(Intent.ACTION_VIEW, Uri.parse(d.url)), ApiCompat.immutableFlag())
                 d.running -> appIntent(ctx)
-                else -> PendingIntent.getForegroundService(ctx, 2, Intent(ctx, ServerService::class.java), PendingIntent.FLAG_IMMUTABLE)
+                else -> if (android.os.Build.VERSION.SDK_INT >= 26) PendingIntent.getForegroundService(ctx, 2, Intent(ctx, ServerService::class.java), ApiCompat.immutableFlag())
+                    else PendingIntent.getService(ctx, 2, Intent(ctx, ServerService::class.java), ApiCompat.immutableFlag())
             }
             v.setOnClickPendingIntent(R.id.widget_action, intent)
         }
@@ -301,7 +302,7 @@ class DockClockWidget : AppWidgetProvider() {
             AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, DockClockWidget::class.java))
 
         fun dockIntent(ctx: Context): PendingIntent =
-            PendingIntent.getActivity(ctx, 3, DockActivity.intent(ctx, false), PendingIntent.FLAG_IMMUTABLE)
+            PendingIntent.getActivity(ctx, 3, DockActivity.intent(ctx, false), ApiCompat.immutableFlag())
 
         internal fun views(ctx: Context, options: Bundle, status: WidgetModel.Status, battery: Int, charging: Boolean): RemoteViews {
             fun build(layout: Int) = RemoteViews(ctx.packageName, layout).apply {

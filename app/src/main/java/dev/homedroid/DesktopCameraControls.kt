@@ -27,7 +27,7 @@ internal object DesktopCameraControls {
         val cap = JSONObject().put("torch", c.get(C.FLASH_INFO_AVAILABLE) == true)
             .put("focus", JSONArray(focus.filter { (k, v) -> v in af && (k != "manual" || distance > 0) }.keys))
             .put("focusDistance", distance.toDouble()).put("tapFocus", (c.get(C.CONTROL_MAX_REGIONS_AF) ?: 0) > 0 && R.CONTROL_AF_MODE_AUTO in af)
-            .put("aeLock", c.get(C.CONTROL_AE_LOCK_AVAILABLE) == true).put("awbLock", c.get(C.CONTROL_AWB_LOCK_AVAILABLE) == true)
+            .put("aeLock", android.os.Build.VERSION.SDK_INT >= 23 && c.get(C.CONTROL_AE_LOCK_AVAILABLE) == true).put("awbLock", android.os.Build.VERSION.SDK_INT >= 23 && c.get(C.CONTROL_AWB_LOCK_AVAILABLE) == true)
             .put("wb", JSONArray(wb.filterValues { it in (c.get(C.CONTROL_AWB_AVAILABLE_MODES) ?: intArrayOf()) }.keys))
             .put("antiBanding", JSONArray(bands.filterValues { it in (c.get(C.CONTROL_AE_AVAILABLE_ANTIBANDING_MODES) ?: intArrayOf()) }.keys))
             .put("stabilization", R.CONTROL_VIDEO_STABILIZATION_MODE_ON in (c.get(C.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES) ?: intArrayOf()))

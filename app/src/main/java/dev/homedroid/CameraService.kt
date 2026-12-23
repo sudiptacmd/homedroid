@@ -1,5 +1,6 @@
 package dev.homedroid
 
+import android.os.Build
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -26,7 +27,6 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 /** An explicitly armed camera foreground service. All hardware access runs on one looper. */
@@ -37,21 +37,21 @@ class CameraService : Service() {
         private const val CHANNEL = "camera"
         private const val STOP = "dev.homedroid.STOP_CAMERA"
         private const val VIEWER_TIMEOUT_MS = 15_000L
-        fun arm(ctx: Context) = ctx.startForegroundService(Intent(ctx, CameraService::class.java))
+        fun arm(ctx: Context) = ApiCompat.serviceStart(ctx, Intent(ctx, CameraService::class.java))
         fun stop(ctx: Context) = ctx.stopService(Intent(ctx, CameraService::class.java))
 
         /** Arms the camera again when the server comes back, if the person left it armed (see [CameraArmCore]). */
         fun rearm(ctx: Context, inForeground: Boolean) {
             val cfg = Config(ctx)
             val permitted = listOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-                .all { ctx.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+                .all { ApiCompat.hasPermission(ctx, it) }
             if (!CameraArmCore.shouldRearm(cfg.cameraEnabled, cfg.cameraArmed, instance != null, permitted,
                     Build.VERSION.SDK_INT, inForeground)) return
             try { arm(ctx) } catch (e: Exception) { Jobs.line("Camera could not be armed again: ${e.message}") }
         }
         fun directory(ctx: Context) = File(ctx.filesDir, "camera").apply { mkdirs() }
         fun cameras(ctx: Context): List<JSONObject> {
-            val manager = ctx.getSystemService(CameraManager::class.java)
+            val manager = ApiCompat.systemService(ctx, CameraManager::class.java)!!
             return manager.cameraIdList.map { id ->
                 val c = manager.getCameraCharacteristics(id)
                 val facing = when (c.get(CameraCharacteristics.LENS_FACING)) {
@@ -114,27 +114,27 @@ class CameraService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        manager = getSystemService(CameraManager::class.java)
+        manager = ApiCompat.systemService(this, CameraManager::class.java)!!
         preferences = CameraPreferences(this)
         store = CaptureStore(directory(this)) { preferences.quotaMb * 1024L * 1024 }
         microphone = Microphone(directory(this), store)
         thread.start()
         handler = Handler(thread.looper)
-        if (!Config(this).cameraEnabled || checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
-            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (!Config(this).cameraEnabled || !ApiCompat.hasPermission(this, Manifest.permission.CAMERA) ||
+            !ApiCompat.hasPermission(this, Manifest.permission.RECORD_AUDIO)) {
             stopSelf()
             return
         }
         try {
-            val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "IPCam", NotificationManager.IMPORTANCE_LOW).apply {
+            val nm = ApiCompat.systemService(this, NotificationManager::class.java)!!
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "IPCam", NotificationManager.IMPORTANCE_LOW).apply {
                 setSound(null, null)
                 enableVibration(false)
             })
             val notification = notification("Camera ready for remote controls")
             if (Build.VERSION.SDK_INT >= 30) startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(2, notification)
-            wakeLock = getSystemService(PowerManager::class.java)
+            wakeLock = ApiCompat.systemService(this, PowerManager::class.java)!!
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "homedroid:camera")
                 .apply { setReferenceCounted(false); acquire() }
             instance = this
@@ -157,20 +157,20 @@ class CameraService : Service() {
     }
 
     private fun notification(text: String): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val stop = PendingIntent.getService(this, 0, Intent(this, CameraService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), ApiCompat.immutableFlag())
+        val stop = PendingIntent.getService(this, 0, Intent(this, CameraService::class.java).setAction(STOP), ApiCompat.immutableFlag())
+        return ApiCompat.notificationBuilder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Homedroid IPCam").setContentText(text).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(null, "Stop IPCam", stop).build()).build()
+            .addAction(ApiCompat.actionBuilder("Stop IPCam", stop).build()).build()
     }
 
-    private fun notifyState(text: String) = getSystemService(NotificationManager::class.java).notify(2, notification(text))
+    private fun notifyState(text: String) = ApiCompat.systemService(this, NotificationManager::class.java)!!.notify(2, notification(text))
 
     /** Short commands are serialized; asynchronous camera callbacks report completion via status. */
     fun request(action: String, body: JSONObject = JSONObject()): Response {
         if (closing) return Response.error(409, "Camera access is stopping")
-        val result = CompletableFuture<Response>()
+        val result = SimpleFuture<Response>()
         handler.post {
             if (closing || !Config(this).cameraEnabled) {
                 result.complete(Response.error(409, "Camera module is disabled"))
@@ -248,6 +248,7 @@ class CameraService : Service() {
                             liveTorch = body.getBoolean("enabled")
                             startLive(id)
                         } else {
+                            if (Build.VERSION.SDK_INT < 23) throw IllegalStateException("The torch control needs Android 6")
                             check(!liveActive) { "Stop the other camera's live view before changing its torch" }
                             torchId?.let { manager.setTorchMode(it, false) }
                             torchId = null
@@ -505,7 +506,7 @@ class CameraService : Service() {
         runCatching { recorder?.release() }; recorder = null
         runCatching { reader?.close() }; reader = null
         runCatching { previewReader?.close() }; previewReader = null
-        torchId?.let { runCatching { manager.setTorchMode(it, false) } }; torchId = null
+        torchId?.let { if (Build.VERSION.SDK_INT >= 23) runCatching { manager.setTorchMode(it, false) } }; torchId = null
         CameraOwnership.release(this)
         output?.delete(); output = null
         selected = null
