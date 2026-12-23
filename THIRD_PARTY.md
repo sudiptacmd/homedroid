@@ -38,6 +38,7 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 | node-red.png | [node-red/node-red/packages/node_modules/@node-red/editor-client/src/images/node-red-256.png](https://github.com/node-red/node-red/blob/f613ba109eff360a1c8f8cb9add7b39531c75f12/packages/node_modules/@node-red/editor-client/src/images/node-red-256.png) | Apache-2.0 |
 | opencode.png | [anomalyco/opencode/packages/ui/src/assets/favicon/favicon.svg](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/ui/src/assets/favicon/favicon.svg) | MIT |
 | opentubex-sync.png | [OpenTubeX/OpenTubeX/_icons/icon.svg](https://github.com/OpenTubeX/OpenTubeX/blob/ece46535319d8cffb81766a944b06e7580a17731/_icons/icon.svg) | AGPL-3.0-or-later |
+| paynote.png | [NeedEvery/PayNote/public/paynote.png](https://github.com/NeedEvery/PayNote/blob/255fc413f908ba8e2b5b1ecf9887dedf5e7dd81a/public/paynote.png) | MIT |
 | prowlarr.png | [Prowlarr/Prowlarr/Logo/64.png](https://github.com/Prowlarr/Prowlarr/blob/a5cc0a70c5560b4ff1b5c4857dcab765fb8b27c2/Logo/64.png) | GPL-3.0 |
 | qbittorrent.png | [qbittorrent/qBittorrent/dist/unix/menuicons/64x64/apps/qbittorrent.png](https://github.com/qbittorrent/qBittorrent/blob/7502f6cfa6d62579a8ec372d068bde0b947a28c8/dist/unix/menuicons/64x64/apps/qbittorrent.png) | GPL-3.0-or-later |
 | radarr.png | [Radarr/Radarr/Logo/64.png](https://github.com/Radarr/Radarr/blob/33b361f3b2dffe73535387a6798c43c20e48147e/Logo/64.png) | GPL-3.0 |
@@ -75,3 +76,4 @@ user installs the corresponding app, and remain under their own licenses:
 - YTPTube container image (MIT, with Debian, Python, ffmpeg and yt-dlp inside under their own licenses): https://github.com/arabcoders/ytptube
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
+- PayNote Homedroid bundle (MIT): https://github.com/NeedEvery/PayNote

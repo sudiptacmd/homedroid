@@ -37,4 +37,6 @@
   "ytptube": {"ram": "135–400 MB", "cpu": "medium", "note": "Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed."},
   "opencode": {"ram": "340–600 MB", "cpu": "medium", "note": "Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise."},
   "brightbean": {"ram": "220–450 MB", "cpu": "medium", "note": "PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly."}
+,
+  "paynote": {"ram": "120–250 MB (estimate)", "cpu": "low", "note": "Mostly idle between requests; receipt QR generation and database backups use a little CPU and memory briefly."}
 }
