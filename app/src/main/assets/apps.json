@@ -1069,6 +1069,49 @@
         ]
       },
       {
+        "name": "scan-worker",
+        "image": "server",
+        "env": {
+          "DB_HOST": "127.0.0.1",
+          "DB_PORT": "3306",
+          "DB_NAME": "romm",
+          "DB_USER": "romm",
+          "DB_PASSWD": "{{secret}}",
+          "REDIS_HOST": "127.0.0.1",
+          "REDIS_PORT": "6380",
+          "REDIS_PASSWORD": "{{secret}}",
+          "ROMM_AUTH_SECRET_KEY": "{{secret}}",
+          "SCAN_WORKERS": "2",
+          "WEB_SERVER_CONCURRENCY": "1",
+          "LOGLEVEL": "INFO",
+          "OTEL_SDK_DISABLED": "true",
+          "HASHEOUS_API_ENABLED": "true"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "export PYTHONPATH=/backend\nexport RQ_REDIS_URL=\"redis://:${REDIS_PASSWORD}@127.0.0.1:6380/0\"\nexec rq worker --path /backend --worker-class handler.rq_worker.RomMWorker --connection-class handler.redis_handler.RomMRedis --results-ttl 86400 --logging_level INFO scans"
+        ],
+        "binds": [
+          [
+            "@storage",
+            "/romm/library"
+          ],
+          [
+            "@data/romm-resources",
+            "/romm/resources"
+          ],
+          [
+            "@data/romm-assets",
+            "/romm/assets"
+          ],
+          [
+            "@data/romm-config",
+            "/romm/config"
+          ]
+        ]
+      },
+      {
         "name": "web",
         "image": "server",
         "env": {
