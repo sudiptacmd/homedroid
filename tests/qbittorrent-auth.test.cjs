@@ -28,8 +28,11 @@ function setup(root) {
 }
 
 function runSetup(root) {
-  // On stdin, not as an argument: Git for Windows' sh would turn the script's \\ into \.
-  const r = spawnSync('sh', ['-es'], {input: setup(root), encoding: 'utf8'});
+  // On Windows on stdin, not as an argument: Git for Windows' sh would turn the script's \\ into \.
+  // Elsewhere as an argument, so a command reading stdin can't swallow the rest of the script.
+  const r = process.platform === 'win32'
+    ? spawnSync('sh', ['-es'], {input: setup(root), encoding: 'utf8'})
+    : spawnSync('sh', ['-ec', setup(root)], {encoding: 'utf8'});
   assert.equal(r.status, 0, r.stderr + r.stdout);
 }
 

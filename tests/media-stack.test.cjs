@@ -22,7 +22,8 @@ function missingTools() {
   return r.stdout.split(/\s+/).filter(Boolean).join(', ');
 }
 const MISSING = missingTools();
-const SKIP = MISSING ? `needs ${MISSING} on PATH` : false;
+// CI must run them: there a missing tool fails instead of skipping.
+const SKIP = MISSING && !process.env.CI ? `needs ${MISSING} on PATH` : false;
 /** A test that runs the real helper script. */
 const integration = (name, fn) => test(name, {skip: SKIP}, fn);
 const catalog = JSON.parse(fs.readFileSync('app/src/main/assets/apps.json', 'utf8'));

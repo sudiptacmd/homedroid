@@ -7,12 +7,12 @@ import java.nio.file.Path
 /**
  * Creates a symbolic link, or returns null where the OS refuses (Windows without admin rights
  * or Developer Mode), so tests can skip just the symlink checks there instead of failing.
+ * Anywhere else a failure is a real one and is thrown.
  */
 fun symlinkOrNull(link: Path, target: Path): Path? = try {
     Files.createSymbolicLink(link, target)
-} catch (_: FileSystemException) {
-    null
-} catch (_: UnsupportedOperationException) {
+} catch (e: FileSystemException) {
+    if (java.io.File.separatorChar != '\\') throw e
     null
 }
 

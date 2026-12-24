@@ -125,7 +125,9 @@ class StorageCoreTest {
         val fromMountInfo = tmp.newFolder("media_rw", "0123456789ABCDEF")
         try {
             // Windows can't take read permission away from a folder this way; skip there.
-            org.junit.Assume.assumeTrue("this OS can't make a folder unreadable", raw.setReadable(false, false) && !raw.canRead())
+            val refused = raw.setReadable(false, false)
+            if (File.separatorChar == '\\') org.junit.Assume.assumeTrue("this OS can't make a folder unreadable", refused && !raw.canRead())
+            else assertTrue(refused)
             val names = listOf(known.name, "missing", "BBBB-0002", "../outside")
             val discovered = StorageCore.scanMediaRw(raw, names) { listOf(fromMountInfo.name) }
             assertEquals(listOf(known.canonicalFile, fromMountInfo.canonicalFile).sortedBy { it.name }, discovered)
