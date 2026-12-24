@@ -8,12 +8,11 @@ import org.junit.Test
 import java.io.File
 
 class GateCoreTest {
-    private val mailOpen = listOf("/.well-known/", "/jmap", "/autodiscover/", "/mail/config-v1.1.xml")
     private val html = "text/html,application/xhtml+xml"
 
     @Test fun decisions() {
-        fun d(method: String, path: String, session: Boolean, accept: String? = html, open: List<String> = emptyList()) =
-            GateCore.decide(method, path, accept, session, open)
+        fun d(method: String, path: String, session: Boolean, accept: String? = html) =
+            GateCore.decide(method, path, accept, session)
         assertEquals(GateCore.Action.PROXY, d("GET", "/", session = true))
         assertEquals(GateCore.Action.PROXY, d("DELETE", "/rest/x", session = true))
         assertEquals("a browser is sent to log in", GateCore.Action.REDIRECT_TO_LOGIN, d("GET", "/", session = false))
@@ -24,40 +23,6 @@ class GateCoreTest {
         assertEquals("the gate's own paths never reach the app", GateCore.Action.UNAUTHORIZED, d("GET", "/__homedroid/other", session = true))
     }
 
-    @Test fun openPathsPassWithoutASessionAndNothingElseDoes() {
-        fun open(p: String) = GateCore.decide("GET", p, "application/json", false, mailOpen) == GateCore.Action.PROXY
-        for (p in listOf("/.well-known/jmap", "/.well-known/autoconfig/mail/config-v1.1.xml", "/jmap", "/jmap/session",
-            "/autodiscover/autodiscover.xml", "/mail/config-v1.1.xml")) assertTrue(p, open(p))
-        for (p in listOf("/", "/admin", "/api/principal", "/jmapx", "/jmap-admin", "/.well-knownx",
-            // Ways back out of an open prefix to the admin API.
-            "/mail/config-v1.1.xml/../../api", "/jmap/../api/principal", "/jmap/./../api", "/.well-known/..", "/jmap\\..\\api",
-            "/jmap/%2e%2e/api", "/jmap/%2E%2E%2Fapi")) assertFalse(p, open(p))
-        assertEquals("with a session it goes to the app as is", GateCore.Action.PROXY, GateCore.decide("GET", "/jmap/../api", null, true, mailOpen))
-    }
-
-    @Test fun anAppWithItsOwnLoginPassesEverythingButItsSetup() {
-        val closed = listOf("/api/onboarding", "/onboarding.html")
-        fun d(method: String, path: String, accept: String? = html, appAuth: Boolean = true) =
-            GateCore.decide(method, path, accept, false, emptyList(), appAuth, false, closed)
-        val pass = GateCore.Action.PROXY
-        for (p in listOf("/", "/lovelace/0", "/local/floorplan.png", "/hacsfiles/card.js", "/api/camera_proxy/camera.door"))
-            assertEquals(p, pass, d("GET", p, accept = "*/*"))
-        assertEquals(pass, d("POST", "/api/services/light/turn_on", accept = "application/json"))
-        // The app's account setup is open to anyone until it is done: never without a session.
-        for (p in listOf("/api/onboarding", "/api/onboarding/users", "/api/onboarding/core_config"))
-            assertEquals(p, GateCore.Action.UNAUTHORIZED, d("POST", p, accept = "application/json"))
-        assertEquals("a browser is sent to log in", GateCore.Action.REDIRECT_TO_LOGIN, d("GET", "/onboarding.html"))
-        assertEquals("only the prefix itself is closed", pass, d("GET", "/api/onboardingx", accept = "application/json"))
-        // No ways round: the gate's own paths, and paths the app would read differently.
-        assertEquals(GateCore.Action.UNAUTHORIZED, d("GET", "/__homedroid/x"))
-        for (p in listOf("/x/../api/onboarding/users", "/api/./onboarding", "/a/%2e%2e/api/onboarding", "/a\\..\\api",
-            "//api/onboarding/users", "/api//onboarding/users", "/api/onboarding#x"))
-            assertFalse(p, d("POST", p, accept = "application/json") == pass)
-        // Other apps keep the full gate.
-        assertEquals(GateCore.Action.REDIRECT_TO_LOGIN, d("GET", "/", appAuth = false))
-        assertEquals(GateCore.Action.UNAUTHORIZED, d("GET", "/rest/system", accept = "application/json", appAuth = false))
-    }
-
     @Test fun anAppsOwnCredentialsAreForTheAppToCheck() {
         val names = listOf("x-api-key", "authorization")
         assertTrue(GateCore.hasCredentials(mapOf("x-api-key" to "k"), names))
@@ -65,9 +30,9 @@ class GateCoreTest {
         for (h in listOf(emptyMap(), mapOf("x-api-key" to " "), mapOf("authorization" to "Bearer "), mapOf("authorization" to "Basic"),
             mapOf("cookie" to "x=1"))) assertFalse(h.toString(), GateCore.hasCredentials(h, names))
         assertFalse(GateCore.hasCredentials(mapOf("authorization" to "Basic YTpi"), emptyList()))
-        assertEquals(GateCore.Action.PROXY, GateCore.decide("POST", "/rest/db/scan", null, false, emptyList(), credentials = true))
+        assertEquals(GateCore.Action.PROXY, GateCore.decide("POST", "/rest/db/scan", null, false, credentials = true))
         assertEquals("never the gate's own paths", GateCore.Action.UNAUTHORIZED,
-            GateCore.decide("GET", "/__homedroid/x", null, false, emptyList(), credentials = true))
+            GateCore.decide("GET", "/__homedroid/x", null, false, credentials = true))
     }
 
     @Test fun afterLoginOnlyPathsOnThisGate() {
@@ -125,7 +90,7 @@ class GateCoreTest {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val apps = Apps.parse(file.readText())
         val gated = apps.filter { it.gate != null }.associateBy { it.id }
-        assertEquals(setOf("syncthing", "adguard", "homeassistant"), gated.keys)
+        assertEquals(setOf("syncthing", "adguard"), gated.keys)
         val internal = gated.values.map { it.gate!!.internalPort }
         assertEquals("internal ports are unique and not another app's", internal.size, internal.toSet().size)
         assertTrue(internal.none { p -> apps.any { it.port == p } })
@@ -135,20 +100,7 @@ class GateCoreTest {
         val ag = gated.getValue("adguard")
         assertTrue(ag.install.contains("address: 127.0.0.1:${ag.gate!!.internalPort}"))
         assertTrue("older installs move on start", ag.run.joinToString(" ").contains("address: 127.0.0.1:${ag.gate!!.internalPort}#"))
-        // Home Assistant 2026.12+ reads its http: YAML once, then its .storage/http: older installs move on start.
-        val ha = gated.getValue("homeassistant")
-        val haRun = ha.run.joinToString(" ")
-        assertTrue(haRun.contains("\"server_host\": [\"127.0.0.1\"], \"server_port\": ${ha.gate!!.internalPort}"))
-        assertTrue(haRun.contains("server_host: 127.0.0.1\\n  server_port: ${ha.gate!!.internalPort}"))
-        // The gate adds X-Forwarded-For, which Home Assistant answers with 400 unless it trusts the gate.
-        assertTrue(haRun.contains("use_x_forwarded_for: true\\n  trusted_proxies:\\n    - 127.0.0.1"))
-        assertTrue("its stored settings too, keeping the user's own proxies", haRun.contains("c[\"trusted_proxies\"] = proxies + [\"127.0.0.1\"]"))
-        assertFalse("the companion app's paths, not setup", ha.gate!!.open.any { it == "/" || it == "/api/" || "onboarding" in it })
-        // Home Assistant checks every request itself, except its first-account setup.
-        assertTrue(ha.gate!!.appAuth)
-        assertEquals(listOf("/api/onboarding", "/onboarding.html", "/onboarding"), ha.gate!!.closed)
-        assertTrue("only Syncthing needs the loopback Host", gated.values.filter { it.gate!!.rewriteHost }.map { it.id } == listOf("syncthing"))
-        assertEquals("only Home Assistant", setOf("homeassistant"), gated.values.filter { it.gate!!.appAuth }.map { it.id }.toSet())
+        assertEquals("only Syncthing needs the loopback Host", listOf("syncthing"), gated.values.filter { it.gate!!.rewriteHost }.map { it.id })
         // Start commands mention the old address (to move from it, or back to it with AdGuard's encryption on):
         // tests/app-gate.test.cjs runs them.
         for (a in gated.values) assertFalse("${a.id} doesn't listen on every address", Regex("0\\.0\\.0\\.0:${a.port}\\b").containsMatchIn(a.install))

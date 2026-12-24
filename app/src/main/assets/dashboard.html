@@ -2750,7 +2750,7 @@ const DASH_ROWS = [
   ['backup script', 'script de backup', 'نص النسخ الاحتياطي', 'скрипт резервного копирования'],
   ['Admin', 'Admin', 'مسؤول', 'Администратор'],
   ['Never expires', 'Nunca expira', 'لا ينتهي أبدًا', 'Бессрочный'],
-  ['No API tokens: scripts can\'t use this phone\'s API.', 'Nenhum token de API: scripts não podem usar a API deste celular.', 'لا توجد رموز API: لا يمكن للنصوص البرمجية استخدام واجهة API لهذا الهاتف.', 'Нет API-токенов: скрипты не могут использовать API этого телефона.'],
+  ['No API tokens yet.', 'Nenhum token de API ainda.', 'لا توجد رموز API بعد.', 'API-токенов пока нет.'],
   ['<b>Copy the token now.</b> It is shown only this once; if you lose it, revoke it and make another.', '<b>Copie o token agora.</b> Ele é exibido só esta vez; se você perdê-lo, revogue-o e crie outro.', '<b>انسخ الرمز الآن.</b> يُعرض هذه المرة فقط؛ إذا فقدته فألغِه وأنشئ رمزًا آخر.', '<b>Скопируйте токен сейчас.</b> Он показывается только один раз; если потеряете его, отзовите и создайте новый.'],
   ['Scripts using it stop working at once, including a terminal opened with it.', 'Os scripts que o usam param de funcionar na hora, incluindo um terminal aberto com ele.', 'تتوقف النصوص البرمجية التي تستخدمه عن العمل فورًا، بما في ذلك أي طرفية فُتحت به.', 'Скрипты, использующие его, сразу перестанут работать, включая открытый с ним терминал.'],
   ['Revoke', 'Revogar', 'إلغاء', 'Отозвать'],
@@ -11844,7 +11844,7 @@ function drawApiTokens(tokens) {
         <div class="hint">Made ${esc(when(t.created))} · ${state} · ${t.lastUsed ? 'last used ' + esc(when(t.lastUsed)) : 'never used'}</div></div>
       <div class="acts"><button class="btn ghost sm icon danger" data-act="revokeApiToken" data-id="${esc(t.id)}" data-name="${esc(t.name)}" title="Revoke" aria-label="Revoke ${esc(t.name)}">${icon('trash')}</button></div>
     </div>`;
-  }).join('') || `<div class="empty">${icon('key')}<div>No API tokens: scripts can't use this phone's API.</div></div>`);
+  }).join('') || `<div class="empty">${icon('key')}<div>No API tokens yet.</div></div>`);
 }
 async function renderApiTokens() {
   try {

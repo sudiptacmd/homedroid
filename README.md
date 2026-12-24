@@ -992,19 +992,19 @@ HttpOnly/SameSite sessions. That password also opens the web terminal, so treat 
 SSH key. Authentication attempts are rate-limited; changing the password revokes sessions.
 
 The web pages of Syncthing (8384) and AdGuard Home (3000) sit behind Homedroid's login: the apps listen
-only on the phone itself, a browser logged in to the dashboard goes straight through, and anyone else is
-asked for the dashboard password first. Requests that carry the app's own credentials (`X-API-Key` or
-`Authorization`) are passed on for the app to check, so scripts and integrations keep working; if you
-removed an app's own password, such a request is let in by the app. Home Assistant (8123) keeps its own
-login: everything reaches it directly except its first-run setup, which needs the dashboard password, so
-nobody else on the network can create the owner account. The login page follows the browser's language.
+only on the phone itself, a browser logged in to the dashboard goes straight through, and a browser
+without a session is asked for the dashboard password. Requests that carry credentials of their own
+(`X-API-Key` for Syncthing, `Authorization` for both) skip that step and are checked by the app alone, so
+scripts and integrations keep working. The app's own password is therefore still what protects it: keep
+one set. The login page follows the browser's language. Home Assistant and the mail server are not
+behind it and keep their own logins.
 
 **Turn off Homedroid login** on a module's card passes everything on as before. An app whose own settings
-keep it elsewhere is left alone and the card says so: an AdGuard Home or Syncthing web address you changed,
-AdGuard Home with encryption on (DNS-over-HTTPS shares the web address; restart the module after turning
-encryption on), Syncthing with HTTPS, or Home Assistant with its own HTTPS, port or listen address. The gate
-speaks plain HTTP and does not accept chunked request bodies. qBittorrent gets its own generated Web UI
-password, which Homedroid's `torrent` command, Radarr, Sonarr and Prowlarr log in with.
+keep it elsewhere is left alone and the card says so: a web address you changed, AdGuard Home with
+encryption on (DNS-over-HTTPS shares the web address; restart the module after turning encryption on) or
+Syncthing with HTTPS (restart it too). The gate speaks plain HTTP and does not accept chunked request
+bodies. qBittorrent gets its own generated Web UI password, which Homedroid's `torrent` command, Radarr,
+Sonarr and Prowlarr log in with.
 
 PIN/biometric app lock protects the phone UI, and Android Keystore encrypts stored secrets.
 MCP has its own token and call audit log. Desktop command execution requires local opt-in.

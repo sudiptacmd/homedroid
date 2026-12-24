@@ -28,7 +28,7 @@ class AppGateTest {
                 Thread { serveApp(s) }.apply { isDaemon = true }.start()
             }
         }.apply { isDaemon = true }.start()
-        gate = AppGate("Syncthing", 0, app.localPort, listOf("/.well-known/"), cookieName = "homedroid_session",
+        gate = AppGate("Syncthing", 0, app.localPort, listOf("x-api-key"), cookieName = "homedroid_session",
             session = { it.cookie("homedroid_session") == "good" },
             login = { _, pw -> if (pw == "right") Result.success("homedroid_session=good; Path=/; HttpOnly; SameSite=Strict") else Result.failure(Exception("Incorrect password")) },
             allowed = { !blocked },
@@ -67,26 +67,6 @@ class AppGateTest {
     }
 
     private fun get(target: String, headers: String = "") = send("GET $target HTTP/1.1\r\nHost: phone\r\n$headers\r\n")
-
-    @Test fun anAppWithItsOwnLoginGetsPagesAndTokenCallsWithoutTheDashboardPassword() {
-        gate.stop()
-        gate = AppGate("Home Assistant", 0, app.localPort, listOf("/auth/"), appAuth = true, closed = listOf("/api/onboarding"),
-            cookieName = "homedroid_session", session = { false },
-            login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
-        gate.start()
-        val page = get("/lovelace/0?external_auth=1", "Accept: text/html,application/xhtml+xml\r\n")
-        assertEquals(200, page.status)
-        assertTrue(page.body, page.body.contains("app saw: GET /lovelace/0?external_auth=1"))
-        val call = get("/api/states", "Accept: application/json\r\nAuthorization: Bearer abc.def\r\n")
-        assertEquals(200, call.status)
-        assertTrue("the token reaches the app, which checks it", seen.last().contains("authorization: Bearer abc.def", ignoreCase = true))
-        assertEquals("what needs no token in the app needs none here", 200, get("/local/plan.png").status)
-        val before = seen.size
-        val setup = "{}"
-        assertEquals("the first-account setup needs the dashboard", 401, send("POST /api/onboarding/users HTTP/1.1\r\nHost: phone\r\n" +
-            "Authorization: Bearer x\r\nContent-Length: ${setup.length}\r\n\r\n$setup").status)
-        assertEquals("nothing else reached the app", before, seen.size)
-    }
 
     @Test fun withoutASessionABrowserIsSentToLogIn() {
         val r = get("/rest/system?x=1", "Accept: text/html\r\n")
@@ -132,12 +112,11 @@ class AppGateTest {
         assertTrue(r.body, r.body.contains("PATCH /rest/config/gui") && r.body.endsWith("body=$body"))
     }
 
-    @Test fun openPathsNeedNoSession() {
-        assertEquals(200, get("/.well-known/jmap", "Accept: application/json\r\n").status)
-        assertEquals(302, get("/admin", "Accept: text/html\r\n").status)
-        // Out of the open prefix, raw or encoded once or twice: not without a session.
-        for (t in listOf("/.well-known/../admin", "/.well-known/%2e%2e/admin", "/.well-known/%252e%252e/admin", "/.well-known/..%2fadmin"))
-            assertEquals(t, 401, get(t, "Accept: application/json\r\n").status)
+    @Test fun theAppsOwnKeyReachesTheAppAndNothingElseDoes() {
+        assertEquals(200, get("/rest/system", "X-API-Key: k\r\n").status)
+        assertTrue("the app checks the key", seen.last().contains("x-api-key: k", ignoreCase = true))
+        assertEquals(401, get("/rest/system", "X-API-Key: \r\n").status)
+        assertEquals(401, get("/rest/system", "Authorization: Basic YTpi\r\n").status)
         assertEquals(1, seen.size)
     }
 
@@ -180,12 +159,11 @@ class AppGateTest {
         val got = CopyOnWriteArrayList<String>()
         keepAliveApp(got).use { server ->
             gate.stop()
-            gate = AppGate("Home Assistant", 0, server.localPort, emptyList(), appAuth = true, closed = listOf("/api/onboarding"),
-                cookieName = "homedroid_session", session = { false }, login = { _, _ -> Result.failure(Exception("no")) },
-                bindAddress = InetAddress.getLoopbackAddress())
+            gate = AppGate("X", 0, server.localPort, listOf("x-api-key"), cookieName = "c", session = { false },
+                login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
             gate.start()
-            val r = send("GET /static/x HTTP/1.1\r\nHost: phone\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n" +
-                "POST /api/onboarding/users HTTP/1.1\r\nHost: phone\r\nContent-Length: 0\r\n\r\n")
+            val r = send("GET /static/x HTTP/1.1\r\nHost: phone\r\nX-API-Key: k\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n" +
+                "POST /admin HTTP/1.1\r\nHost: phone\r\nContent-Length: 0\r\n\r\n")
             assertEquals(200, r.status)
             assertEquals("ok", r.body)
             assertTrue(r.headers, r.headers.contains("Connection: close"))
@@ -198,11 +176,11 @@ class AppGateTest {
         val got = CopyOnWriteArrayList<String>()
         keepAliveApp(got).use { server ->
             gate.stop()
-            gate = AppGate("X", 0, server.localPort, listOf("/open"), cookieName = "c", session = { false },
+            gate = AppGate("X", 0, server.localPort, listOf("x-api-key"), cookieName = "c", session = { false },
                 login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
             gate.start()
             Socket(InetAddress.getLoopbackAddress(), gate.localPort).use { s ->
-                s.getOutputStream().write(("GET /open HTTP/1.1\r\nHost: phone\r\n\r\nGET /admin HTTP/1.1\r\nHost: phone\r\n\r\n").toByteArray())
+                s.getOutputStream().write(("GET /open HTTP/1.1\r\nHost: phone\r\nX-API-Key: k\r\n\r\nGET /admin HTTP/1.1\r\nHost: phone\r\n\r\n").toByteArray())
                 Thread.sleep(300)
             }
             assertEquals(got.toString(), 1, got.size)
@@ -220,7 +198,7 @@ class AppGateTest {
     @Test fun loggingOutEndsAnOpenWebSocket() {
         var signedIn = true
         gate.stop()
-        gate = AppGate("X", 0, app.localPort, emptyList(), cookieName = "c", session = { signedIn },
+        gate = AppGate("X", 0, app.localPort, cookieName = "c", session = { signedIn },
             login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
         gate.start()
         Socket(InetAddress.getLoopbackAddress(), gate.localPort).use { s ->
@@ -237,7 +215,7 @@ class AppGateTest {
     @Test fun turnedOffPassesEverythingOnAsBefore() {
         var on = false
         gate.stop()
-        gate = AppGate("X", 0, app.localPort, emptyList(), cookieName = "c", session = { false },
+        gate = AppGate("X", 0, app.localPort, cookieName = "c", session = { false },
             login = { _, _ -> Result.failure(Exception("no")) }, enforce = { on }, bindAddress = InetAddress.getLoopbackAddress())
         gate.start()
         assertEquals(200, get("/rest/system", "Accept: application/json\r\n").status)

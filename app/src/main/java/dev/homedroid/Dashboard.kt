@@ -100,8 +100,7 @@ class Dashboard(private val ctx: Context) {
                 // A restarting app keeps its gate for a few seconds.
                 if (!installed || misses >= 3) { have.stop(); gates.remove(app.id) }
             } else if (have == null && up) {
-                val gate = AppGate(app.name, app.port, spec.internalPort, spec.open, spec.appAuth, spec.closed,
-                    spec.credentials, spec.rewriteHost, COOKIE,
+                val gate = AppGate(app.name, app.port, spec.internalPort, spec.credentials, spec.rewriteHost, COOKIE,
                     session = { r -> synchronized(auth) { auth.session(r.cookie(COOKIE)) } },
                     login = ::gateLogin, allowed = firewall::allows, enforce = { app.id !in cfg.gateOff })
                 try {

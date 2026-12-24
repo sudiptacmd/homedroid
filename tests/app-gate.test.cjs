@@ -27,40 +27,15 @@ test('AdGuard Home moves its default web address, and nothing else', {skip: !has
 
 test('Syncthing moves its default web address, not a chosen one or an HTTPS one', {skip: !has('sed')}, t => {
   const file = path.join(tmp(t), 'config.xml');
-  const script = run('syncthing').match(/gui=\$\([\s\S]*?\nfi\n/)[0] + 'printf %s "$flag"';
+  const script = run('syncthing').match(/gui=\$\([\s\S]*\nfi\n/)[0] + 'printf %s "$flag"';
   const flag = (address, tls) => {
     fs.writeFileSync(file, `<configuration>\n    <gui enabled="true" tls="${tls}">\n        <address>${address}</address>\n    </gui>\n</configuration>\n`);
     return spawnSync('sh', ['-c', script], {env: {...process.env, cfg: file}, encoding: 'utf8'}).stdout;
   };
   for (const a of ['0.0.0.0:8384', '127.0.0.1:18384']) assert.equal(flag(a, false), '--gui-address=127.0.0.1:18384');
   assert.equal(flag('0.0.0.0:8384', true), '');
+  // HTTPS turned on after the move: back on every address, not stuck on loopback.
+  assert.equal(flag('127.0.0.1:18384', true), '');
+  assert.match(fs.readFileSync(file, 'utf8'), /<address>0\.0\.0\.0:8384<\/address>/);
   for (const own of ['127.0.0.1:8384', '0.0.0.0:9000', '192.168.1.5:8384']) assert.equal(flag(own, false), '');
-});
-
-test('Home Assistant moves only default HTTP settings, in every layout it keeps them', {skip: !has('python3')}, t => {
-  const python = run('homeassistant').match(/<<'PY'\n([\s\S]*?)\nPY\n/)[1];
-  const start = ({yaml, store}) => {
-    const d = tmp(t);
-    fs.mkdirSync(path.join(d, '.storage'));
-    if (yaml !== undefined) fs.writeFileSync(path.join(d, 'configuration.yaml'), yaml);
-    if (store) fs.writeFileSync(path.join(d, '.storage/http'), JSON.stringify({data: store}));
-    const script = path.join(d, 'gate.py');
-    fs.writeFileSync(script, python.replace('d = "/var/lib/homeassistant"', `d = ${JSON.stringify(d)}`));
-    const r = spawnSync('python3', ['-I', script], {encoding: 'utf8'});
-    assert.equal(r.status, 0, r.stderr);
-    return {yaml: yaml === undefined ? undefined : fs.readFileSync(path.join(d, 'configuration.yaml'), 'utf8'),
-      data: store ? JSON.parse(fs.readFileSync(path.join(d, '.storage/http'), 'utf8')).data : undefined};
-  };
-  const moved = /server_host: 127\.0\.0\.1\n  server_port: 18123\n  use_x_forwarded_for: true/;
-  assert.match(start({yaml: 'default_config:\n'}).yaml, moved);
-  // Older versions keep a flat copy in storage and still read the YAML.
-  assert.match(start({yaml: 'default_config:\n', store: {server_port: 8123}}).yaml, moved);
-  const own = 'default_config:\nhttp:\n  ssl_certificate: /ssl/x.pem\n';
-  assert.equal(start({yaml: own}).yaml, own);
-  const stored = start({yaml: '', store: {stable: {server_port: 8123, server_host: ['0.0.0.0', '::'], trusted_proxies: ['192.168.1.20']}}}).data.stable;
-  assert.deepEqual(stored.server_host, ['127.0.0.1']);
-  assert.equal(stored.server_port, 18123);
-  assert.deepEqual(stored.trusted_proxies, ['192.168.1.20', '127.0.0.1']);
-  for (const chosen of [{server_port: 8123, ssl_certificate: '/ssl/x.pem'}, {server_port: 8124}, {server_port: 8123, server_host: ['192.168.1.5']}])
-    assert.deepEqual(start({yaml: '', store: {stable: chosen}}).data.stable, chosen);
 });

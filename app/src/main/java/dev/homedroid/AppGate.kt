@@ -15,12 +15,11 @@ import java.util.concurrent.TimeUnit
  * What an app's login gate decides, and how it rewrites what passes through. Kept free of
  * Android and sockets so it can be tested.
  *
- * Some apps' admin pages listened on every address over plain HTTP (Syncthing, AdGuard Home,
- * and Home Assistant's first-account setup). With a catalog "gate", the app listens on loopback only and Homedroid listens on
- * its usual port instead: a request passes once the browser has a dashboard session (the
- * dashboard's cookie is sent to every port of the phone's address), or when its path is one the
- * app must serve to anyone; otherwise the gate shows a login
- * page that takes the dashboard password.
+ * Some apps' admin pages listened on every address over plain HTTP (Syncthing, AdGuard Home).
+ * With a catalog "gate", the app listens on loopback only and Homedroid listens on its usual
+ * port instead: a request passes once the browser has a dashboard session (the dashboard's
+ * cookie is sent to every port of the phone's address), or when it carries the app's own
+ * credentials; otherwise the gate shows a login page that takes the dashboard password.
  */
 object GateCore {
     /** Gate paths of its own, under a prefix no app uses. */
@@ -30,23 +29,15 @@ object GateCore {
     enum class Action { LOGIN_PAGE, LOGIN_POST, PROXY, REDIRECT_TO_LOGIN, UNAUTHORIZED }
 
     /**
-     * [path] is decoded; [open] are prefixes that pass without a session. With [appAuth] (the app
-     * checks every request with its own login, like Home Assistant) everything passes except
-     * [closed]: what the app serves without its own login (it creates the first admin account for
-     * anyone until someone has). [credentials]: the request carries the app's own API key or
-     * login, which the app checks itself, so scripts and integrations keep working.
+     * [path] is decoded. A dashboard session passes, and so do [credentials]: the request carries
+     * the app's own API key or login, which the app checks itself, so scripts and integrations
+     * keep working.
      */
-    fun decide(
-        method: String, path: String, accept: String?, hasSession: Boolean, open: List<String>,
-        appAuth: Boolean = false, credentials: Boolean = false, closed: List<String> = emptyList(),
-    ): Action = when {
+    fun decide(method: String, path: String, accept: String?, hasSession: Boolean, credentials: Boolean = false): Action = when {
         path == LOGIN && method == "GET" -> Action.LOGIN_PAGE
         path == LOGIN && method == "POST" -> Action.LOGIN_POST
         path.startsWith(PREFIX) -> Action.UNAUTHORIZED
-        hasSession -> Action.PROXY
-        plainPath(path) && under(path, open) -> Action.PROXY
-        appAuth && plainPath(path) && !under(path, closed) -> Action.PROXY
-        credentials && plainPath(path) && !under(path, closed) -> Action.PROXY
+        hasSession || credentials -> Action.PROXY
         // A browser opening a page gets the login form; scripts and the app's own requests get 401.
         method == "GET" && accept.orEmpty().contains("text/html") -> Action.REDIRECT_TO_LOGIN
         else -> Action.UNAUTHORIZED
@@ -58,18 +49,6 @@ object GateCore {
         // "Authorization" needs more than a scheme: "Bearer " alone is no credential.
         if (n == "authorization") v.substringAfter(' ', "").isNotBlank() else v.isNotEmpty()
     }
-
-    /** [path] is one of [prefixes] or below one: "/jmap" covers "/jmap/session", never "/jmapx". */
-    private fun under(path: String, prefixes: List<String>) =
-        prefixes.any { o -> path == o.trimEnd('/') || path.startsWith(if (o.endsWith('/')) o else "$o/") }
-
-    /**
-     * A path the app will read as written, so an open prefix can be trusted: no "." or ".."
-     * segments ("/jmap/../api" is the admin API to the app), no empty segments ("//api"), "#" or
-     * backslashes (some servers take them as "/"), and nothing still percent-encoded after decoding (the app might decode again).
-     */
-    fun plainPath(path: String): Boolean =
-        '\\' !in path && '%' !in path && '#' !in path && "//" !in path && path.split('/').none { it == "." || it == ".." } && path.none { it.isISOControl() }
 
     /** Where to go after logging in: a path on this gate only, never another site. */
     fun safeNext(next: String?): String {
@@ -198,10 +177,6 @@ class AppGate(
     val name: String,
     val port: Int,
     val internalPort: Int,
-    private val open: List<String>,
-    /** The app checks every request itself (see [GateSpec.appAuth]), except under [closed]. */
-    private val appAuth: Boolean = false,
-    private val closed: List<String> = emptyList(),
     /** Headers carrying the app's own key or login (see [GateSpec.credentials]). */
     private val credentials: List<String> = emptyList(),
     /** Send the app "127.0.0.1:port" as Host, for apps that refuse other names on loopback. */
@@ -236,8 +211,7 @@ class AppGate(
         if (r.target.any { it <= ' ' || it.code == 127 }) return Response.error(400, "bad request")
         if (!enforce()) return Response(200, ByteArray(0), raw = { client, input, out -> proxy(r, client, input, out, false) })
         val signedIn = session(r)
-        val action = GateCore.decide(r.method, r.path, r.headers["accept"], signedIn, open, appAuth,
-            GateCore.hasCredentials(r.headers, credentials), closed)
+        val action = GateCore.decide(r.method, r.path, r.headers["accept"], signedIn, GateCore.hasCredentials(r.headers, credentials))
         if ((action == GateCore.Action.LOGIN_PAGE || action == GateCore.Action.LOGIN_POST) && !allowed(r))
             return Response.error(403, "This address is blocked by the dashboard firewall")
         return when (action) {
