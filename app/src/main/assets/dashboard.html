@@ -2983,6 +2983,40 @@ const DASH_ROWS = [
   ['Only addresses on your own network are allowed', 'Somente endereços da sua própria rede são permitidos', 'يُسمح فقط بعناوين شبكتك الخاصة', 'Разрешены только адреса вашей собственной сети'],
   ['That isn’t a valid IP address', 'Esse não é um endereço IP válido', 'هذا ليس عنوان IP صالحًا', 'Это не похоже на IP-адрес'],
   ['That isn’t a valid hostname', 'Esse não é um nome de host válido', 'هذا ليس اسم مضيف صالحًا', 'Это не похоже на имя хоста'],
+  ['Add container', 'Adicionar contêiner', 'إضافة حاوية', 'Добавить контейнер'],
+  ['Custom', 'Personalizado', 'مخصّص', 'Свой'],
+  ['Save & install', 'Salvar e instalar', 'حفظ وتثبيت', 'Сохранить и установить'],
+  ['Save only', 'Apenas salvar', 'حفظ فقط', 'Только сохранить'],
+  ['Save changes', 'Salvar alterações', 'حفظ التغييرات', 'Сохранить изменения'],
+  ['Add custom container', 'Adicionar contêiner personalizado', 'إضافة حاوية مخصّصة', 'Добавить свой контейнер'],
+  ['Edit custom container', 'Editar contêiner personalizado', 'تعديل الحاوية المخصّصة', 'Редактировать свой контейнер'],
+  ['Import from docker run or docker-compose.yml', 'Importar de docker run ou docker-compose.yml', 'استيراد من docker run أو docker-compose.yml', 'Импорт из docker run или docker-compose.yml'],
+  ['Parse', 'Analisar', 'تحليل', 'Разобрать'],
+  ['Container image', 'Imagem do contêiner', 'صورة الحاوية', 'Образ контейнера'],
+  ['Environment variables', 'Variáveis de ambiente', 'متغيرات البيئة', 'Переменные окружения'],
+  ['Persistent folders', 'Pastas persistentes', 'مجلدات دائمة', 'Постоянные папки'],
+  ['Library folder (optional)', 'Pasta de biblioteca (opcional)', 'مجلد المكتبة (اختياري)', 'Папка библиотеки (необязательно)'],
+  ['Command / Entrypoint', 'Comando / Entrypoint', 'الأمر / نقطة الدخول', 'Команда / Entrypoint'],
+  ['Working directory', 'Diretório de trabalho', 'مجلد العمل', 'Рабочий каталог'],
+  ['System V IPC', 'System V IPC', 'System V IPC', 'System V IPC'],
+  ['Private registry login', 'Login de registro privado', 'تسجيل دخول السجل الخاص', 'Вход в приватный реестр'],
+  ['Registry username', 'Usuário do registro', 'اسم مستخدم السجل', 'Имя пользователя реестра'],
+  ['Registry password', 'Senha do registro', 'كلمة مرور السجل', 'Пароль реестра'],
+  ['Clear saved password', 'Remover senha salva', 'مسح كلمة المرور المحفوظة', 'Удалить сохранённый пароль'],
+  ['Open in browser', 'Abrir no navegador', 'فتح في المتصفح', 'Открывать в браузере'],
+  ['Description', 'Descrição', 'الوصف', 'Описание'],
+  ['Advanced', 'Avançado', 'متقدّم', 'Дополнительно'],
+  ['Custom container added', 'Contêiner personalizado adicionado', 'تمت إضافة الحاوية المخصّصة', 'Контейнер добавлен'],
+  ['Custom container saved', 'Contêiner personalizado salvo', 'تم حفظ الحاوية المخصّصة', 'Контейнер сохранён'],
+  ['Custom container deleted', 'Contêiner personalizado excluído', 'تم حذف الحاوية المخصّصة', 'Контейнер удалён'],
+  ['Remove %1 before deleting its definition', 'Remova %1 antes de excluir a definição', 'أزِل %1 قبل حذف تعريفه', 'Сначала удалите %1, прежде чем удалять его конфигурацию'],
+  ['Update image now', 'Atualizar imagem agora', 'تحديث الصورة الآن', 'Обновить образ сейчас'],
+  ['Pull and run any Linux OCI image from Docker Hub, ghcr.io or a private registry.', 'Baixe e execute qualquer imagem OCI Linux do Docker Hub, ghcr.io ou de um registro privado.', 'اسحب وشغّل أي صورة Linux OCI من Docker Hub أو ghcr.io أو سجل خاص.', 'Скачайте и запустите любой Linux OCI-образ из Docker Hub, ghcr.io или приватного реестра.'],
+  ['Unrooted phones need ports 1024–65535 (or 0 for no port).', 'Celulares sem root precisam de portas 1024–65535 (ou 0 sem porta).', 'الهواتف بدون روت تحتاج المنافذ 1024–65535 (أو 0 بدون منفذ).', 'Без root нужны порты 1024–65535 (или 0, если порт не нужен).'],
+  ['One KEY=value per line. Supports {{secret}} for a generated password.', 'Um KEY=valor por linha. Suporta {{secret}} para gerar uma senha.', 'سطر واحد لكل KEY=value. يدعم {{secret}} لكلمة مرور مولّدة.', 'По одному KEY=value в строке. Поддерживается {{secret}} для сгенерированного пароля.'],
+  ['One name:/container/path per line. Kept inside app-private storage.', 'Um nome:/caminho/no/contêiner por linha. Guardado no armazenamento privado do app.', 'سطر واحد لكل name:/container/path. يُحفظ داخل التخزين الخاص بالتطبيق.', 'По одному name:/container/path в строке. Хранится в приватной папке приложения.'],
+  ['Container path (like /media) movable to an SD card or USB drive.', 'Caminho no contêiner (como /media) movível para cartão SD ou USB.', 'مسار داخل الحاوية (مثل /media) قابل للنقل إلى بطاقة SD أو USB.', 'Путь в контейнере (например /media), который можно перенести на SD или USB.'],
+  ['Parsed! Review the fields below before saving.', 'Analisado! Revise os campos abaixo antes de salvar.', 'تم التحليل! راجع الحقول أدناه قبل الحفظ.', 'Разобрано! Проверьте поля ниже перед сохранением.'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -3877,14 +3911,15 @@ function modUpdateBtn(x, busy) {
 }
 function renderModAppsActsMarkup(m) {
   const installed = (m?.apps || []).filter(x => x.installed);
-  if (!installed.length) return '';
-  const busy = !!m.job?.running;
+  const busy = !!m?.job?.running;
+  const addBtn = `<button class="btn primary sm" data-act="addCustomMod" ${busy ? 'disabled' : ''}>${icon('plus')}Add container</button>`;
+  if (!installed.length) return addBtn;
   const checking = !!m.updateChecking || installed.some(x => x.update?.status === 'checking');
   const outdated = installed.filter(x => x.update?.status === 'outdated');
   const allCurrent = installed.every(x => x.update?.status === 'current');
   const allLabel = outdated.length ? `Update all (${outdated.length})` : allCurrent ? 'All up to date' : 'Update all';
   const allIcon = allCurrent && !outdated.length ? 'check' : 'sync';
-  return `<button class="btn sm" data-act="checkModUpdates" ${busy || checking ? 'disabled' : ''}>${checking ? '<span class="spinner" aria-hidden="true"></span>Checking…' : `${icon('sync')}Check for updates`}</button>
+  return `${addBtn}<button class="btn sm" data-act="checkModUpdates" ${busy || checking ? 'disabled' : ''}>${checking ? '<span class="spinner" aria-hidden="true"></span>Checking…' : `${icon('sync')}Check for updates`}</button>
     <button class="btn ${outdated.length ? 'primary ' : ''}sm" data-act="updateAllMods" ${busy || !outdated.length ? 'disabled' : ''}>${icon(allIcon)}${allLabel}</button>`;
 }
 function moduleAvatar(id) {
@@ -5019,6 +5054,8 @@ function modCard(x) {
   const notice = localizeModuleNotice(x, locale);
   const state = !x.installed ? '<span class="badge plain">Not installed</span>' : x.state === 'stopping' ? badge(x.state, x.restarts) : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
   const chips = [];
+  if (x.custom) chips.push(`<span class="chip">${icon('modules')}Custom</span>`);
+  if (x.custom && x.image) chips.push(`<span class="chip" title="${esc(x.image)}"><span class="ellipsis mono" translate="no">${esc(x.image)}</span></span>`);
   if (x.port) chips.push(`<span class="chip">${icon('port')}Port ${x.port}</span>`);
   if (x.id === 'minecraft' && x.installed && x.server?.version) chips.push(`<span class="chip">${icon('sparkle')}Paper ${esc(x.server.version)} · Java ${esc(x.server.javaMajor ?? 25)}</span>`);
   if (x.size) chips.push(`<span class="chip">${icon('download')}${esc(x.size)}</span>`);
@@ -5061,9 +5098,13 @@ function modCard(x) {
       ${videoGuideLink(x.id)}
       ${x.kind === 'app' && x.installed ? `
         ${x.id === 'minecraft' ? '' : modUpdateBtn(x, busy)}
+        ${x.custom ? `<button class="btn ghost sm" data-act="editCustomMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('edit')}Edit</button>` : ''}
         <button class="btn ghost sm" style="margin-left:auto" data-act="startOrder" data-id="${esc(x.id)}">${icon('settings')}Start order</button>
         <button class="btn ghost sm" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
         <button class="btn ghost sm danger" data-act="removeMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('trash')}Remove</button>` : ''}
+      ${x.custom && !x.installed ? `
+        <button class="btn ghost sm" style="margin-left:auto" data-act="editCustomMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('edit')}Edit</button>
+        <button class="btn ghost sm danger" data-act="deleteCustomMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('trash')}Delete</button>` : ''}
     </div></div>`;
 }
 // Typical memory and CPU use (assets/resources.json): one quiet line plus what drives it.
@@ -5268,6 +5309,211 @@ async function startOrderEdit(id) {
   if (body) run(api(`modules/${x.id}/start-after`, {method: 'POST', body}), 'Start order saved');
 }
 // ---- End start order -------------------------------------------------------------------
+
+// ---- Custom containers -----------------------------------------------------------------
+function customFormatEnv(env) {
+  return Object.entries(env || {}).map(([k, v]) => `${k}=${v}`).join('\n');
+}
+function customParseEnv(text) {
+  const out = {};
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq <= 0) throw new Error(`Invalid environment line: ${line}`);
+    out[line.slice(0, eq).trim()] = line.slice(eq + 1);
+  }
+  return out;
+}
+function customFormatVolumes(volumes) {
+  return (volumes || []).map(v => `${v.name}:${v.guestPath}`).join('\n');
+}
+function customParseVolumes(text) {
+  const out = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const colon = line.indexOf(':');
+    if (colon <= 0) throw new Error(`Invalid folder mapping: ${line} (use name:/container/path)`);
+    out.push({name: line.slice(0, colon).trim(), guestPath: line.slice(colon + 1).trim()});
+  }
+  return out;
+}
+function customFormatArgs(list) {
+  return (list || []).map(a => /[\s"'\\]/.test(a) ? `"${a.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : a).join(' ');
+}
+async function customContainerForm(existing = null, installed = false) {
+  const editing = !!existing;
+  const c = existing || {
+    id: '', name: '', image: '', description: '', port: 0, openable: true,
+    env: {}, volumes: [], storageGuestPath: '', storageLabel: '',
+    entrypoint: [], args: [], workdir: '', sysvipc: false, registryUser: '', hasRegistryPassword: false,
+  };
+  const dlg = $('#modal'), form = $('#modalForm');
+  form.onsubmit = null;
+  const advOpen = !!(c.entrypoint?.length || c.args?.length || c.workdir || c.sysvipc || c.registryUser || c.hasRegistryPassword);
+  form.innerHTML = `<div class="dlg-head"><h3 id="modalTitle">${esc(editing ? 'Edit custom container' : 'Add custom container')}</h3></div>
+    <div class="dlg-body">
+      <div class="hint">Pull and run any Linux OCI image from Docker Hub, ghcr.io or a private registry.</div>
+      ${editing ? '' : `<details class="card pad" style="margin:4px 0">
+        <summary style="cursor:pointer;font-weight:500">Import from docker run or docker-compose.yml</summary>
+        <div class="ipcam-stack" style="margin-top:10px">
+          <textarea name="importText" rows="4" class="mono" spellcheck="false" placeholder="docker run -p 8088:8088 -e WHOAMI_PORT_NUMBER=8088 traefik/whoami:v1.10.3"></textarea>
+          <div class="row" style="gap:8px;align-items:center">
+            <button type="button" class="btn sm" data-custom-parse>Parse</button>
+            <span class="hint" data-custom-import-msg></span>
+          </div>
+        </div>
+      </details>`}
+      <div class="ai-row">
+        <label class="field">Name<input name="name" required maxlength="60" value="${esc(c.name)}" placeholder="Whoami" spellcheck="false"></label>
+        <label class="field">Container image<input name="image" required maxlength="255" class="mono" value="${esc(c.image)}" placeholder="traefik/whoami:v1.10.3" spellcheck="false"></label>
+      </div>
+      <div class="ai-row">
+        <label class="field">Port<input name="port" type="number" min="0" max="65535" step="1" value="${esc(c.port || 0)}"><span class="hint">Unrooted phones need ports 1024–65535 (or 0 for no port).</span></label>
+        <label class="field">Description<input name="description" maxlength="240" value="${esc(c.description || '')}" placeholder="Optional short note"></label>
+      </div>
+      <label class="check"><input name="openable" type="checkbox" style="width:auto"${c.openable !== false ? ' checked' : ''}> Open in browser</label>
+      <label class="field">Environment variables<textarea name="env" rows="3" class="mono" spellcheck="false" placeholder="PORT=8088">${esc(customFormatEnv(c.env))}</textarea><span class="hint">One KEY=value per line. Supports {{secret}} for a generated password.</span></label>
+      <label class="field">Persistent folders<textarea name="volumes" rows="2" class="mono" spellcheck="false" placeholder="data:/data">${esc(customFormatVolumes(c.volumes))}</textarea><span class="hint">One name:/container/path per line. Kept inside app-private storage.</span></label>
+      <label class="field">Library folder (optional)<input name="storageGuestPath" class="mono" value="${esc(c.storageGuestPath || '')}" placeholder="/media" spellcheck="false"><span class="hint">Container path (like /media) movable to an SD card or USB drive.</span></label>
+      <details${advOpen ? ' open' : ''}>
+        <summary style="cursor:pointer;font-weight:500">Advanced</summary>
+        <div class="ipcam-stack" style="margin-top:10px">
+          <div class="ai-row">
+            <label class="field">Command / Entrypoint<input name="entrypoint" class="mono" value="${esc(customFormatArgs(c.entrypoint))}" placeholder="Image default" spellcheck="false"></label>
+            <label class="field">Arguments<input name="args" class="mono" value="${esc(customFormatArgs(c.args))}" placeholder="--port 8088" spellcheck="false"></label>
+          </div>
+          <label class="field">Working directory<input name="workdir" class="mono" value="${esc(c.workdir || '')}" placeholder="Image default" spellcheck="false"></label>
+          <label class="check"><input name="sysvipc" type="checkbox" style="width:auto"${c.sysvipc ? ' checked' : ''}> System V IPC</label>
+          <div class="hint" style="margin-top:4px;font-weight:500">Private registry login</div>
+          <div class="ai-row">
+            <label class="field">Registry username<input name="registryUser" maxlength="128" value="${esc(c.registryUser || '')}" autocomplete="off" spellcheck="false"></label>
+            <label class="field">Registry password<input name="registryPassword" type="password" maxlength="512" autocomplete="new-password" placeholder="${c.hasRegistryPassword ? 'Saved (leave blank to keep)' : ''}"></label>
+          </div>
+          ${c.hasRegistryPassword ? '<label class="check"><input name="clearRegistryPassword" type="checkbox" style="width:auto"> Clear saved password</label>' : ''}
+        </div>
+      </details>
+      ${editing && installed ? '<label class="check"><input name="updateNow" type="checkbox" style="width:auto" checked> Update image now</label>' : ''}
+      <div class="hint" data-custom-error style="color:var(--bad)"></div>
+    </div>
+    <div class="dlg-foot">
+      ${editing
+        ? '<button class="btn primary" value="save">Save changes</button>'
+        : '<button class="btn primary" value="install">Save & install</button><button class="btn" value="save">Save only</button>'}
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  const f = form.elements;
+  const errEl = $('[data-custom-error]', form);
+  const parseBtn = $('[data-custom-parse]', form);
+  const importMsg = $('[data-custom-import-msg]', form);
+  if (parseBtn) {
+    parseBtn.onclick = async () => {
+      errEl.textContent = '';
+      if (importMsg) importMsg.textContent = '';
+      const raw = f.importText.value.trim();
+      if (!raw) return;
+      parseBtn.disabled = true;
+      try {
+        const res = await api('modules/custom/import', {method: 'POST', body: {text: raw}});
+        const p = res.config || {};
+        if (p.name) f.name.value = p.name;
+        if (p.image) f.image.value = p.image;
+        f.port.value = String(p.port || 0);
+        f.openable.checked = p.port ? p.openable !== false : true;
+        f.env.value = customFormatEnv(p.env);
+        f.volumes.value = customFormatVolumes(p.volumes);
+        if (p.entrypoint?.length) f.entrypoint.value = customFormatArgs(p.entrypoint);
+        if (p.args?.length) f.args.value = customFormatArgs(p.args);
+        if (p.workdir) f.workdir.value = p.workdir;
+        if (importMsg) {
+          const warn = (res.warnings || []).join(' ');
+          importMsg.textContent = warn ? `Parsed! ${warn}` : 'Parsed! Review the fields below before saving.';
+        }
+      } catch (e) {
+        if (importMsg) importMsg.textContent = e.message || 'Could not parse input';
+      } finally {
+        parseBtn.disabled = false;
+      }
+    };
+  }
+  const outcome = await new Promise(resolve => {
+    dlg.onclose = () => {
+      const action = dlg.returnValue;
+      if (action !== 'save' && action !== 'install') { form.replaceChildren(); resolve(null); return; }
+      try {
+        const payload = {
+          name: f.name.value.trim(),
+          image: f.image.value.trim(),
+          description: f.description.value.trim(),
+          port: Number(f.port.value || 0),
+          openable: !!f.openable.checked,
+          env: customParseEnv(f.env.value),
+          volumes: customParseVolumes(f.volumes.value),
+          storageGuestPath: f.storageGuestPath.value.trim() || null,
+          entrypoint: f.entrypoint.value.trim(),
+          args: f.args.value.trim(),
+          workdir: f.workdir.value.trim() || null,
+          sysvipc: !!f.sysvipc.checked,
+          registryUser: f.registryUser.value.trim(),
+        };
+        if (f.registryPassword.value) payload.registryPassword = f.registryPassword.value;
+        if (f.clearRegistryPassword?.checked) payload.clearRegistryPassword = true;
+        if (editing && installed) payload.updateNow = !!f.updateNow?.checked;
+        if (!editing) payload.install = action === 'install';
+        form.replaceChildren();
+        resolve(payload);
+      } catch (e) {
+        errEl.textContent = e.message || 'Invalid input';
+        dlg.showModal();
+      }
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+    f.name.focus();
+  });
+  return outcome;
+}
+async function addCustomMod() {
+  const payload = await customContainerForm(null, false);
+  if (!payload) return;
+  try {
+    const res = await api('modules/custom', {method: 'POST', body: payload});
+    toast(res.installing ? `Installing ${payload.name}` : 'Custom container added');
+    refresh();
+  } catch (e) { toast(e.message, true); }
+}
+async function editCustomMod(id) {
+  const x = findMod(id);
+  let current;
+  try { current = await api(`modules/custom/${encodeURIComponent(id)}`); }
+  catch (e) { toast(e.message, true); return; }
+  const payload = await customContainerForm(current, !!x?.installed);
+  if (!payload) return;
+  try {
+    const res = await api(`modules/custom/${encodeURIComponent(id)}`, {method: 'PUT', body: payload});
+    toast(res.updating ? `Updating ${payload.name}` : 'Custom container saved');
+    refresh();
+  } catch (e) { toast(e.message, true); }
+}
+async function deleteCustomMod(id) {
+  const x = findMod(id);
+  if (!x) return;
+  if (x.installed) { toast(t('Remove %1 before deleting its definition', x.name), true); return; }
+  const ok = await ask({
+    title: t('Delete %1?', x.name),
+    text: 'Removes this custom container definition and any saved registry credentials.',
+    confirm: 'Delete',
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    await api(`modules/custom/${encodeURIComponent(id)}`, {method: 'DELETE'});
+    toast('Custom container deleted');
+    refresh();
+  } catch (e) { toast(e.message, true); }
+}
+// ---- End custom containers -------------------------------------------------------------
 
 // ---- Tailscale -------------------------------------------------------------------------
 const TS_STATE = {Running: 'Connected', NeedsLogin: 'Needs login', NeedsMachineAuth: 'Waiting for approval', Starting: 'Connecting', NoState: 'Starting', Stopped: 'Starting'};
@@ -6864,6 +7110,9 @@ const ACT = {
   startOrder: b => startOrderEdit(b.dataset.id),
   mcEula: () => minecraftEula(),
   mcSettings: () => minecraftSettings(),
+  addCustomMod: () => addCustomMod(),
+  editCustomMod: b => editCustomMod(b.dataset.id),
+  deleteCustomMod: b => deleteCustomMod(b.dataset.id),
   newDeploy: () => newDeploy(),
   redeploy: b => run(api(`deploys/${b.dataset.id}/redeploy`, {method: 'POST'}), 'Redeploying ' + b.dataset.name),
   wolEdit: b => wolForm(wolDevices.find(d => d.id === b.dataset.id)),

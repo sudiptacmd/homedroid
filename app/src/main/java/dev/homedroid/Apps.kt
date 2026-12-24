@@ -20,6 +20,8 @@ class ServiceDef(
     val env: Map<String, String>,
     val binds: List<Pair<String, String>>,
     val sysvipc: Boolean,
+    val workdir: String? = null,
+    val replaceCmdWithArgs: Boolean = false,
 )
 
 /** Declarative first-run login protection/setup driver for an app, e.g. "audiobookshelf". */
@@ -81,6 +83,8 @@ class AppDef(
     val noticeFields: List<NoticeField> = emptyList(),
     /** Modules this one starts after: it waits for their [port] (see [StartOrderCore]). */
     val after: List<String> = emptyList(),
+    /** True for user-defined OCI containers persisted outside assets/apps.json. */
+    val custom: Boolean = false,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -90,9 +94,21 @@ class AppDef(
     val storageFolder get() = storageShared ?: name
 }
 
-/** The app directory: what can be installed, and what is. */
+/** The app directory: built-in catalog apps plus user-defined custom OCI containers. */
 class Apps(ctx: Context, private val paths: Paths) {
-    val catalog: List<AppDef> = ctx.assets.open("apps.json").bufferedReader().use { parse(it.readText()) }
+    private val appCtx: Context = ctx.applicationContext
+    val builtInCatalog: List<AppDef> = appCtx.assets.open("apps.json").bufferedReader().use { parse(it.readText()) }
+    private val customApps = CustomApps(appCtx)
+
+    /** Built-in catalog merged with current user-defined containers (re-read when custom-apps.json changes). */
+    val catalog: List<AppDef>
+        get() {
+            val custom = customApps.all()
+            return if (custom.isEmpty()) builtInCatalog else builtInCatalog + custom.map(CustomAppsCore::toAppDef)
+        }
+
+    /** IDs reserved by built-in catalog apps and built-in non-catalog modules. */
+    val reservedIds: Set<String> get() = CustomAppsCore.RESERVED_IDS + builtInCatalog.map { it.id }
 
     private val dir = File(paths.root, "apps").also { it.mkdirs() }
 
