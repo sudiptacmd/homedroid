@@ -663,7 +663,7 @@
     <string name="update_allow_notification_text">Нажмите, чтобы узнать причину и открыть настройку Android</string>
     <string name="battery_guard_channel">Защита батареи</string>
     <string name="battery_guard_critical_title">Батарея %1$d%% и не заряжается</string>
-    <string name="battery_guard_critical_body">Защита батареи не может включить зарядку. Проверьте умную розетку и зарядное устройство сейчас, иначе телефон выключится, а вместе с ним и сервер.</string>
+    <string name="battery_guard_critical_body">Заряд на исходе, а питание не поступает. Проверьте зарядное устройство сейчас (и умную розетку, если пользуетесь ею), иначе телефон выключится, а вместе с ним и сервер.</string>
     <string name="battery_guard_not_charging_title">Зарядка не возобновилась</string>
     <string name="battery_guard_not_charging_body">Защита батареи попросила розетку включиться %1$d мин назад, но телефон всё ещё не заряжается (%2$d%%). Проверьте, отвечает ли розетка и есть ли питание у зарядного устройства.</string>
 </resources>

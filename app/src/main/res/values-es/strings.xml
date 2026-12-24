@@ -657,7 +657,7 @@
     <string name="update_allow_notification_text">Toca para ver el motivo y abrir el ajuste de Android</string>
     <string name="battery_guard_channel">Protección de batería</string>
     <string name="battery_guard_critical_title">Batería al %1$d%% y sin cargar</string>
-    <string name="battery_guard_critical_body">La Protección de batería no consigue encender el cargador. Revisa ahora el enchufe inteligente y el cargador, o el teléfono se apagará y con él el servidor.</string>
+    <string name="battery_guard_critical_body">El teléfono se está quedando sin batería y no recibe corriente. Revisa ahora el cargador, y el enchufe inteligente si usas uno, o el teléfono se apagará y con él el servidor.</string>
     <string name="battery_guard_not_charging_title">La carga no se ha reanudado</string>
     <string name="battery_guard_not_charging_body">La Protección de batería pidió al enchufe que se encendiera hace %1$d minutos y el teléfono sigue sin cargar (%2$d%%). Comprueba que el enchufe responde y que el cargador tiene corriente.</string>
 </resources>

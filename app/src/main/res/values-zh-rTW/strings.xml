@@ -654,7 +654,7 @@
     <string name="update_allow_notification_text">點一下查看原因並開啟 Android 設定</string>
     <string name="battery_guard_channel">電池保護</string>
     <string name="battery_guard_critical_title">電池剩 %1$d%% 且未充電</string>
-    <string name="battery_guard_critical_body">電池保護無法開啟充電器。請立即檢查智慧插座與充電器，否則手機會關機，伺服器也會跟著停止。</string>
+    <string name="battery_guard_critical_body">手機電量不足且沒有供電。請立即檢查充電器（若使用智慧插座也請一併檢查），否則手機會關機，伺服器也會跟著停止。</string>
     <string name="battery_guard_not_charging_title">尚未恢復充電</string>
     <string name="battery_guard_not_charging_body">電池保護在 %1$d 分鐘前要求插座開啟，但手機仍未充電（%2$d%%）。請確認插座有回應、充電器有電。</string>
 </resources>

@@ -55,7 +55,8 @@ class BatteryGuard(context: Context, private val cfg: Config) {
     private fun warn(w: BatteryGuardCore.Warning?, level: Int, now: Long) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         if (w == null) {
-            if (warned != null) nm.cancel(NOTIFICATION_ID)
+            // Unconditionally: a warning shown before the app restarted is still on screen.
+            nm.cancel(NOTIFICATION_ID)
             warned = null
             return
         }
@@ -186,14 +187,14 @@ class BatteryGuard(context: Context, private val cfg: Config) {
             val d = Device(ctx)
             val now = System.currentTimeMillis()
             // With root control only the low-battery warning applies: the not-charging one is about the plug.
-            if (s.root) { onSince = null; warn(BatteryGuardCore.warning(d.batteryPercent, d.charging, null, now), d.batteryPercent, now); tickRoot(s, d.batteryPercent); return }
+            if (s.root) { onSince = null; warn(BatteryGuardCore.warning(d.batteryPercent, d.charging, null, now, s.low), d.batteryPercent, now); tickRoot(s, d.batteryPercent); return }
             val wanted = BatteryGuardCore.decide(d.batteryPercent, d.charging, s.low, s.high)
             onSince = when {
                 d.charging -> null
                 wanted == BatteryGuardCore.Action.ON -> onSince ?: now
                 else -> onSince
             }
-            warn(BatteryGuardCore.warning(d.batteryPercent, d.charging, onSince, now), d.batteryPercent, now)
+            warn(BatteryGuardCore.warning(d.batteryPercent, d.charging, onSince, now, s.low), d.batteryPercent, now)
             val action = wanted ?: return
             val before = synchronized(lock) { last }
             if (!BatteryGuardCore.due(action, before?.action, before?.at ?: 0, System.currentTimeMillis())) return

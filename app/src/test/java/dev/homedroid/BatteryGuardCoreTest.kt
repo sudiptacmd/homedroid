@@ -352,6 +352,14 @@ class BatteryGuardCoreTest {
         assertNull("a nonsense reading", BatteryGuardCore.warning(-1, false, t, t + after))
     }
 
+    @Test fun aLowLevelSetUnderTheCriticalOneIsNotAFault() {
+        val t = 1_700_000_000_000L
+        assertNull("off on purpose until 5%", BatteryGuardCore.warning(8, false, null, t, 5))
+        assertNull("just asked to charge", BatteryGuardCore.warning(5, false, t, t, 5))
+        assertEquals(BatteryGuardCore.Warning.CRITICAL, BatteryGuardCore.warning(2, false, t, t, 5))
+        assertEquals(BatteryGuardCore.Warning.CRITICAL, BatteryGuardCore.warning(10, false, null, t, 40))
+    }
+
     @Test fun repeatsAWarningHourlyButAChangeAtOnce() {
         val t = 1_700_000_000_000L
         val nc = BatteryGuardCore.Warning.NOT_CHARGING

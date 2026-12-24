@@ -247,6 +247,7 @@ object BatteryGuardCore {
     const val WARN_AFTER_MS = 10 * 60_000L
     /** Below this, an unplugged phone is reported whatever the guard asked for. */
     const val CRITICAL_LEVEL = 10
+    private const val BELOW_LOW = 3
     /** How often a warning that still holds is repeated. */
     const val REPEAT_MS = 60 * 60_000L
 
@@ -259,9 +260,11 @@ object BatteryGuardCore {
      * [CRITICAL_LEVEL] without power. Either way the plug didn't switch, or the charger has no
      * power, and the phone will run flat and take the server with it unless someone looks.
      */
-    fun warning(level: Int, charging: Boolean, onSince: Long?, now: Long): Warning? = when {
+    fun warning(level: Int, charging: Boolean, onSince: Long?, now: Long, low: Int = 100): Warning? = when {
         charging || level !in 0..100 -> null
-        level <= CRITICAL_LEVEL -> Warning.CRITICAL
+        // With the lower level [low] set this far down, the guard leaves the charger off on purpose
+        // until then, so only well below it is the missing power a fault.
+        level <= (if (low > CRITICAL_LEVEL) CRITICAL_LEVEL else low - BELOW_LOW) -> Warning.CRITICAL
         onSince != null && now - onSince >= WARN_AFTER_MS -> Warning.NOT_CHARGING
         else -> null
     }
