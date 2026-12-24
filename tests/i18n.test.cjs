@@ -1,5 +1,5 @@
-// Localization guards: the English catalogue is the key set; Brazilian Portuguese and Arabic
-// must translate every key without changing placeholders. Migrated screens must not carry
+// Localization guards: the English catalogue is the key set; every shipped locale must translate
+// every key without changing placeholders. Migrated screens must not carry
 // hardcoded UI text. See docs/i18n.md.
 "use strict";
 const { test } = require("node:test");
@@ -14,6 +14,7 @@ const AR = path.join(root, "app/src/main/res/values-ar/strings.xml");
 const ZH_TW = path.join(root, "app/src/main/res/values-zh-rTW/strings.xml");
 const ES = path.join(root, "app/src/main/res/values-es/strings.xml");
 const RU = path.join(root, "app/src/main/res/values-ru/strings.xml");
+const DE = path.join(root, "app/src/main/res/values-de/strings.xml");
 
 function read(file) {
   return fs.readFileSync(file, "utf8");
@@ -166,6 +167,23 @@ test("Russian plurals use the locale's categories", () => {
   assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(RU)).plurals, "ru");
 });
 
+test("German translates every English string", () => {
+  const en = catalog(read(EN)).strings;
+  const de = catalog(read(DE)).strings;
+  const missing = [...en.keys()].filter((k) => !de.has(k));
+  const extra = [...de.keys()].filter((k) => !en.has(k));
+  assert.deepEqual(missing, [], "missing de strings: " + missing.join(", "));
+  assert.deepEqual(extra, [], "unknown de strings: " + extra.join(", "));
+  for (const [key, body] of de) {
+    assert.ok(body.trim().length > 0, key + " is empty");
+    assert.deepEqual(placeholders(body), placeholders(en.get(key)), key + " changed its placeholders");
+  }
+});
+
+test("German plurals use one and other", () => {
+  assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(DE)).plurals, "de");
+});
+
 test("Arabic is laid out right to left with digits that can be typed elsewhere", () => {
   const manifest = read(path.join(root, "app/src/main/AndroidManifest.xml"));
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
@@ -186,9 +204,11 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
+  assert.ok(fs.existsSync(DE), "values-de/strings.xml is missing");
+  assert.match(core, /const val GERMAN = "de"/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
   assert.ok(fs.existsSync(AR), "values-ar/strings.xml is missing");
   assert.ok(fs.existsSync(ZH_TW), "values-zh-rTW/strings.xml is missing");
@@ -197,6 +217,7 @@ test("language preference only offers shipped catalogues", () => {
   assert.match(core, /const val SPANISH = "es"/);
   assert.ok(fs.existsSync(RU), "values-ru/strings.xml is missing");
   assert.match(core, /const val RUSSIAN = "ru"/);
+  assert.match(read(path.join(root, "app/src/main/java/dev/homedroid/SettingsActivity.kt")), /LocaleCore.GERMAN -> getString\(R.string.settings_language_german\)/);
 });
 
 test("migrated screens carry no hardcoded UI text", () => {

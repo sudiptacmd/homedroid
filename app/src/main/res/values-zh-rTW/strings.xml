@@ -180,6 +180,7 @@
     <string name="settings_language_chinese">繁體中文（台灣）</string>
     <string name="settings_language_spanish">Español</string>
     <string name="settings_language_russian">Русский</string>
+    <string name="settings_language_german">德語</string>
     <string name="settings_display">顯示</string>
     <string name="settings_theme">主題</string>
     <string name="settings_theme_body">OLED 黑色主題可節省電力，也最適合 OLED 螢幕</string>
