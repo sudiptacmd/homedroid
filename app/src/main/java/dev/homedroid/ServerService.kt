@@ -628,7 +628,7 @@ class ServerService : Service() {
                         val rc = alpine.upgradePackages(Jobs::line)
                         if (rc != 0) throw java.io.IOException("apk upgrade exited with $rc")
                     }
-                    installApp(app, apps, alpine, paths, checkRemoteDigest = app.update.kind == "oci-remote")
+                    installApp(app, apps, alpine, paths)
                 }
             } else if (install) {
                 installApp(app, apps, alpine, paths)
@@ -779,7 +779,7 @@ class ServerService : Service() {
                         apkUpgradeError
                     } else {
                         try {
-                            installApp(app, apps, alpine, paths, checkRemoteDigest = app.update.kind == "oci-remote")
+                            installApp(app, apps, alpine, paths)
                         } catch (e: Exception) {
                             e.message ?: e.toString()
                         }
@@ -807,13 +807,9 @@ class ServerService : Service() {
     }
 
     /** Pulls [app]'s images and runs its install script; returns an error, or null. */
-    private fun installApp(
-        app: AppDef,
-        apps: Apps,
-        alpine: Alpine,
-        paths: Paths,
-        checkRemoteDigest: Boolean = false,
-    ): String? {
+    private fun installApp(app: AppDef, apps: Apps, alpine: Alpine, paths: Paths): String? {
+        // A user's tag can move, and an image left by a failed install may predate a digest pin.
+        val checkRemoteDigest = app.update.kind == "oci-remote"
         val arch = Oci.archFor(paths.libDir)
         if (app.arches.isNotEmpty() && arch !in app.arches) {
             throw java.io.IOException("${app.name} isn't available for this phone's CPU ($arch)")
