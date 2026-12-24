@@ -17,7 +17,22 @@ format is in [`docs/desktop-protocol.md`](../docs/desktop-protocol.md).
 
 Download `homedroid-desktop-<version>-<platform>` from the
 [GitHub releases](https://github.com/sudiptacmd/homedroid/releases) page (Linux x86_64/aarch64
-static, Windows x86_64, macOS universal) and unpack it. On Linux/macOS:
+static, Windows x86_64, macOS universal) and unpack it.
+
+Check what you downloaded before running it. `SHA256SUMS-desktop.txt` in the same release lists
+each archive's checksum, and every archive has a signed build provenance from GitHub, which
+shows it was built by this repository's Desktop workflow (needs the [GitHub CLI](https://cli.github.com)):
+
+```sh
+sha256sum -c --ignore-missing SHA256SUMS-desktop.txt
+gh attestation verify homedroid-desktop-*-linux-x86_64.tar.gz --repo sudiptacmd/homedroid
+```
+
+On Windows, `Get-FileHash homedroid-desktop-*.zip` gives the checksum to compare. The binaries
+themselves are not code-signed (that needs a paid certificate), so Windows SmartScreen and macOS
+Gatekeeper still warn on first run; the provenance above is what ties them to this source.
+
+On Linux/macOS:
 
 ```sh
 tar xf homedroid-desktop-*-linux-x86_64.tar.gz
