@@ -587,6 +587,9 @@
     <string name="minecraft_plugin_no_picker">لا يوجد منتقي ملفات متاح</string>
     <string name="apps_filex_description">شارك الملفات عبر الروابط والطلبات، وأدر الحسابات بصلاحيات لكل مجلد، واستخدم WebDAV.</string>
     <string name="apps_filex_resource_note">تزداد حمولة المعالج أثناء الفهرسة وإنشاء الصور المصغّرة بعد رفع ملفات كبيرة.</string>
+    <string name="module_navidrome_description">استمع إلى موسيقاك في المتصفح أو تطبيق Subsonic. أنشئ أول حساب مسؤول على شبكة موثوقة.</string>
+    <string name="module_navidrome_library">مكتبة الموسيقى</string>
+    <string name="module_navidrome_resources">يستهلك البث المباشر القليل من موارد المعالج. يستهلك الفحص وتحويل الترميز موارد أكثر.</string>
     <string name="module_audiobookshelf_description">استمع إلى الكتب الصوتية والبودكاست وزامن تقدّم الاستماع عبر أجهزتك.</string>
     <string name="module_audiobookshelf_library">مكتبة الكتب الصوتية</string>
     <string name="module_audiobookshelf_resources">يستخدم التشغيل المباشر قدرًا قليلًا من المعالج. قد يستهلك الفحص وتحويل الصوت المزيد.</string>

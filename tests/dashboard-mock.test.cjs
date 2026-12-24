@@ -732,6 +732,20 @@ test('mock includes Vaultwarden and supports installing, running, notice and log
   assert.ok(logs.data.lines.some(l => l.includes('vaultwarden')));
 });
 
+test('Navidrome exposes its own music library and first-admin warning after install', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.request('files/navidrome')).status, 404);
+  assert.equal((await f.request('modules/navidrome/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const app = (await f.request('modules')).data.apps.find(a => a.id === 'navidrome');
+  assert.equal(app.port, 4533);
+  assert.equal(app.setupNotice, true);
+  assert.equal(app.storageLabel, 'Music library');
+  assert.deepEqual(app.sharedWith, []);
+  assert.deepEqual(app.services, ['navidrome-server']);
+  assert.equal((await f.request('files/navidrome')).status, 200);
+});
+
 test('Audiobookshelf protects first-run setup until login is created via setup-login and resets on clear', async t => {
   const f = await fixture(t);
   const find = async () => (await f.request('modules')).data.apps.find(a => a.id === 'audiobookshelf');

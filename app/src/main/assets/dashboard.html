@@ -2523,6 +2523,9 @@ const DASH_ROWS = [
   ['Home (SSH, web hosting in www)', 'Início (SSH, hospedagem web em www)', 'الرئيسي (SSH واستضافة الويب في www)', 'Домашняя папка (SSH, веб-хостинг в www)'],
   ['AI models', 'Modelos de IA', 'نماذج الذكاء الاصطناعي', 'Модели ИИ'],
   ['Phone storage', 'Armazenamento do celular', 'تخزين الهاتف', 'Память телефона'],
+  ['Music library', 'Biblioteca de músicas', 'مكتبة الموسيقى', 'Музыкальная библиотека'],
+  ['Music library: %1', 'Biblioteca de músicas: %1', 'مكتبة الموسيقى: %1', 'Музыкальная библиотека: %1'],
+  ['Music library (Navidrome)', 'Biblioteca de músicas (Navidrome)', 'مكتبة الموسيقى (Navidrome)', 'Музыкальная библиотека (Navidrome)'],
   ['Media library', 'Biblioteca de mídia', 'مكتبة الوسائط', 'Медиатека'],
   ['Name ↑', 'Nome ↑', 'الاسم ↑', 'Имя ↑'],
   ['Name ↓', 'Nome ↓', 'الاسم ↓', 'Имя ↓'],
@@ -3838,7 +3841,7 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
+  'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'navidrome',
   'node-red', 'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
   'tailscale', 'vaultwarden', 'ytptube',
 ]);
@@ -3906,6 +3909,12 @@ const localizedModules = {
     'pt-BR': {name: 'Proteção da bateria', description: 'Para um telefone que fica sempre na tomada: liga e desliga uma tomada inteligente para a bateria ficar entre dois níveis, em vez de parada em 100%.', note: 'Verifica a bateria uma vez por minuto e envia uma requisição quando a tomada precisa alternar.', open: 'Abrir', setUp: 'Configurar'},
     ar: {name: 'حماية البطارية', description: 'لهاتف يبقى موصولًا بالشاحن دائمًا: تشغّل مقبسًا ذكيًا وتطفئه لتبقى البطارية بين مستويين بدل أن تبقى عند 100%.', note: 'تفحص البطارية مرة كل دقيقة وترسل طلبًا واحدًا عندما يجب أن يبدّل المقبس حالته.', open: 'فتح', setUp: 'إعداد'},
     ru: {name: 'Защита батареи', description: 'Для телефона, который всегда на зарядке: умная розетка включает и выключает зарядное устройство, чтобы батарея держалась между двумя уровнями, а не простаивала на 100%.', note: 'Раз в минуту проверяет батарею и отправляет один запрос, когда розетку нужно переключить.', open: 'Открыть', setUp: 'Настроить'},
+  },
+  navidrome: {
+    en: {description: 'Stream your music in a browser or a Subsonic app. Create the first admin account on a trusted network.', note: 'Direct streaming uses little CPU. Scanning and transcoding use more.'},
+    'pt-BR': {description: 'Ouça suas músicas no navegador ou em um app Subsonic. Crie a primeira conta de administrador em uma rede confiável.', note: 'A transmissão direta usa pouca CPU. A varredura e a transcodificação usam mais.'},
+    ar: {description: 'استمع إلى موسيقاك في المتصفح أو تطبيق Subsonic. أنشئ أول حساب مسؤول على شبكة موثوقة.', note: 'يستهلك البث المباشر القليل من موارد المعالج. يستهلك الفحص وتحويل الترميز موارد أكثر.'},
+    ru: {description: 'Слушайте музыку в браузере или приложении Subsonic. Создайте первую учётную запись администратора в доверенной сети.', note: 'Прямая передача почти не нагружает процессор. Сканирование и перекодирование требуют больше ресурсов.'},
   },
   audiobookshelf: {
     en: {
