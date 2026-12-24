@@ -234,7 +234,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Cloudflare solver | Passes Cloudflare browser checks for Prowlarr indexers with the phone's WebView (FlareSolverr-compatible); this phone only | 8191 |
 | Radarr / Sonarr | Find, download and file movies / TV shows | 7878 / 8989 |
 | Jellyseerr (Seerr) | Search and request page that feeds Radarr and Sonarr | 5055 |
-| HolyArrs | All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr. Its metadata server, `api.holyarrs.com`, counts installs by country; turn off **Count this install** in HolyArrs under **Settings > General** | 6262 |
+| HolyArrs | All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr. It contacts `api.holyarrs.com` as soon as it starts and registers the install there; that server counts installs by country. **Count this install** (HolyArrs **Settings > General**) can only be turned off after that first contact | 6262 |
 | Home Assistant | Network and cloud integrations (64-bit phones) | 8123 |
 | IPCam | Live camera, photos, motion clips, microphone and spoken announcements | 8800 |
 | Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
@@ -649,9 +649,9 @@ visitor becomes the owner. It shares the Media folder with Jellyfin and qBittorr
 let it and Radarr or Sonarr manage the same folders, or they can rename, replace or re-download each
 other's files; use separate folders, HolyArrs' hands-off mode, or import and then turn the old apps
 off. Homedroid updates the program, so HolyArrs' own updater and update check are off. HolyArrs
-looks up titles and artwork through `api.holyarrs.com`, which also counts installs by country from
-the first start. Homedroid cannot turn the count off: in HolyArrs, turn off **Count this install**
-under **Settings > General**. To save settings through a
+contacts `api.holyarrs.com` as soon as it starts and registers the install there, to look up titles
+and artwork; that server counts installs by country. You can turn off **Count this install** in
+HolyArrs under **Settings > General**, but only after that first contact. To save settings through a
 domain or host name, first add it under **Settings > Sign-in > Allowed host names**.
 
 For music, install **Navidrome** on a trusted network. Open port **4533** from its module

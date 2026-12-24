@@ -674,7 +674,7 @@
     <string name="module_navidrome_description">Слухайте свою музику в браузері або в застосунку з підтримкою Subsonic. Створіть перший обліковий запис адміністратора в довіреній мережі.</string>
     <string name="module_navidrome_library">Музична бібліотека</string>
     <string name="module_navidrome_resources">Пряме відтворення майже не навантажує процесор. Сканування та перекодування потребують більше ресурсів.</string>
-    <string name="apps_holyarrs_description">Універсальна заміна Radarr, Sonarr, Prowlarr і Seerr: фільми, серіали, музика, запити, субтитри та керування завантаженнями в одному легкому застосунку. Використовує спільну папку Media з Jellyfin і qBittorrent/aria2. Не дозволяйте йому керувати тими самими папками, що й Radarr чи Sonarr: вони можуть перейменовувати, замінювати або повторно завантажувати файли одне одного. Відкрийте сторінку в довіреній мережі, щоб створити обліковий запис власника. HolyArrs шукає назви та обкладинки через api.holyarrs.com, який від першого запуску підраховує встановлення за країнами. Homedroid не може вимкнути цей підрахунок: у HolyArrs вимкніть “Count this install” у розділі Settings &gt; General.</string>
+    <string name="apps_holyarrs_description">Універсальна заміна Radarr, Sonarr, Prowlarr і Seerr: фільми, серіали, музика, запити, субтитри та керування завантаженнями в одному легкому застосунку. Використовує спільну папку Media з Jellyfin і qBittorrent/aria2. Не дозволяйте йому керувати тими самими папками, що й Radarr чи Sonarr: вони можуть перейменовувати, замінювати або повторно завантажувати файли одне одного. Відкрийте сторінку в довіреній мережі, щоб створити обліковий запис власника. HolyArrs звертається до api.holyarrs.com одразу після запуску й реєструє там це встановлення; цей сервер підраховує встановлення за країнами. “Count this install” можна вимкнути в HolyArrs у розділі Settings &gt; General, але лише після цього першого звернення.</string>
     <string name="apps_holyarrs_resource_note">Один застосунок на Go із SQLite; навантаження зростає під час пошуку, сканування бібліотеки та розпакування архівів.</string>
     <string name="battery_guard_channel">Захист акумулятора</string>
     <string name="battery_guard_critical_title">Заряд %1$d%%, і телефон не заряджається</string>
@@ -682,4 +682,5 @@
     <string name="battery_guard_not_charging_title">Заряджання не відновилося</string>
     <string name="battery_guard_not_charging_body">Захист акумулятора попросив розетку увімкнутися %1$d хв тому, а телефон досі не заряджається (%2$d%%). Перевірте, чи відповідає розетка і чи є живлення на зарядному пристрої.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="settings_language_korean">한국어</string>
 </resources>
