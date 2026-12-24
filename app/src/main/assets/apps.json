@@ -417,15 +417,16 @@
   {
     "id": "holyarrs",
     "name": "HolyArrs",
-    "description": "All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr: movies, shows, music, requests, subtitles and download management in one lightweight app. Shares the Media library folder with Jellyfin and qBittorrent/aria2. Open the page to create your owner account.",
+    "description": "All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr: movies, shows, music, requests, subtitles and download management in one lightweight app. Shares the Media library folder with Jellyfin and qBittorrent/aria2. Do not let it manage the same folders as Radarr or Sonarr: they can rename, replace or re-download each other’s files. Open the page on a trusted network to create your owner account.",
     "port": 6262,
+    "setupNotice": true,
     "size": "≈ 60 MB",
     "arches": [
       "arm64",
       "arm",
       "amd64"
     ],
-    "install": "# HolyArrs's static Linux builds from GitHub, pinned and checked against their SHA-256\n# (Alpine has no HolyArrs package, and the upstream OCI image is FROM scratch without /usr/bin/env).\nVER=1.4.10\napk add --no-cache ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=linux_arm64; SUM=3de88aa080d0bde69aab113cfba9a8e71f3931a7d4e81feeaf4f93c6351a1d2b ;;\n  armv7)   T=linux_armv7; SUM=b155d2da32a94917c6c7a046b96d25403b77bf200bf6f8b99b5fcceba0a77237 ;;\n  x86_64)  T=linux_amd64; SUM=ed4c7218562a11c9fdda82eabef0aea681b4f30fcbb0cb84b16e734fb1677e12 ;;\n  *) echo \"HolyArrs has no build for this CPU\"; exit 1 ;;\nesac\nmkdir -p /var/lib/holyarrs /media /usr/local/bin /usr/local/share\nif [ \"$(cat /usr/local/share/holyarrs.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/HolyArrs/HolyArrs/releases/download/$VER/holyarrs_${VER}_$T.tar.gz\"\n  rm -rf /tmp/holyarrs-dl\n  mkdir -p /tmp/holyarrs-dl\n  cd /tmp/holyarrs-dl\n  wget -q -O holyarrs.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  holyarrs.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf holyarrs.tgz \"holyarrs_${VER}_$T/holyarrs\" || { echo \"Could not unpack $URL\"; exit 1; }\n  chmod 755 \"holyarrs_${VER}_$T/holyarrs\"\n  mv \"holyarrs_${VER}_$T/holyarrs\" /usr/local/bin/holyarrs.new\n  mv /usr/local/bin/holyarrs.new /usr/local/bin/holyarrs\n  cd /\n  rm -rf /tmp/holyarrs-dl\n  printf '%s' \"$VER\" > /usr/local/share/holyarrs.version.new\n  mv /usr/local/share/holyarrs.version.new /usr/local/share/holyarrs.version\nfi",
+    "install": "# HolyArrs's static Linux builds from GitHub, pinned and checked against their SHA-256\n# (Alpine has no HolyArrs package, and the upstream OCI image is FROM scratch without /usr/bin/env).\nVER=1.4.14\napk add --no-cache ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=linux_arm64; SUM=e2a4ceabe8b89ebcb4e81bc5adb68e4eb737bb8cb09573211c5fd6b8330ebf5f ;;\n  armv7)   T=linux_armv7; SUM=23edadc9246959d87bebceaf59095eb5506731e0035d560e587e7dda6391ecfa ;;\n  x86_64)  T=linux_amd64; SUM=8a52cb8a49628e3ab562a6f4221b5b200bd0a8a3dd5bd90b10430b8f43dba9e0 ;;\n  *) echo \"HolyArrs has no build for this CPU\"; exit 1 ;;\nesac\nmkdir -p /var/lib/holyarrs /media /usr/local/bin /usr/local/share\nif [ \"$(cat /usr/local/share/holyarrs.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/HolyArrs/HolyArrs/releases/download/$VER/holyarrs_${VER}_$T.tar.gz\"\n  rm -rf /tmp/holyarrs-dl\n  mkdir -p /tmp/holyarrs-dl\n  cd /tmp/holyarrs-dl\n  wget -q -O holyarrs.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  holyarrs.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf holyarrs.tgz \"holyarrs_${VER}_$T/holyarrs\" || { echo \"Could not unpack $URL\"; exit 1; }\n  chmod 755 \"holyarrs_${VER}_$T/holyarrs\"\n  mv \"holyarrs_${VER}_$T/holyarrs\" /usr/local/bin/holyarrs.new\n  mv /usr/local/bin/holyarrs.new /usr/local/bin/holyarrs\n  cd /\n  rm -rf /tmp/holyarrs-dl\n  printf '%s' \"$VER\" > /usr/local/share/holyarrs.version.new\n  mv /usr/local/share/holyarrs.version.new /usr/local/share/holyarrs.version\nfi",
     "uninstall": "rm -f /usr/local/bin/holyarrs /usr/local/share/holyarrs.version",
     "data": [
       "/var/lib/holyarrs"
@@ -438,7 +439,9 @@
     "env": {
       "PUID": "0",
       "PGID": "0",
-      "HOLYARRS_PORT": "6262"
+      "HOLYARRS_PORT": "6262",
+      "HOLYARRS_UPDATES": "off",
+      "HOLYARRS_UPDATE_CHECK": "off"
     },
     "storage": {
       "path": "/media",
@@ -448,7 +451,7 @@
     "update": {
       "kind": "stamp",
       "file": "/usr/local/share/holyarrs.version",
-      "target": "1.4.10"
+      "target": "1.4.14"
     }
   },
   {

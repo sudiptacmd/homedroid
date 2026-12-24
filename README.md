@@ -639,6 +639,16 @@ Jellyfin for you. qBittorrent's Web UI login (user `admin`) is on its module car
 for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
 that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
 
+**HolyArrs** is an all-in-one alternative to Radarr, Sonarr, Prowlarr and Seerr. Open port
+**6262** from its module card on a trusted network and make the owner account at once: the first
+visitor becomes the owner. It shares the Media folder with Jellyfin and qBittorrent/aria2. Do not
+let it and Radarr or Sonarr manage the same folders, or they can rename, replace or re-download each
+other's files; use separate folders, HolyArrs' hands-off mode, or import and then turn the old apps
+off. Homedroid updates the program, so HolyArrs' own updater and update check are off. HolyArrs
+looks up titles and artwork through `api.holyarrs.com`, which also keeps an install count by country;
+turn off **Count this install** under **Settings > General** to opt out. To save settings through a
+domain or host name, first add it under **Settings > Sign-in > Allowed host names**.
+
 For music, install **Navidrome** on a trusted network. Open port **4533** from its module
 card and create the administrator account immediately. The first visitor can claim it.
 In **Files → Music library (Navidrome)**, upload your music. Navidrome scans this folder
