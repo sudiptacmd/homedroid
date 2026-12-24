@@ -62,7 +62,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         // Root feature "disks": USB disks are mounted under this folder after modules start, so bind the folder itself.
         if (Config(ctx).rootFeatureEnabled("disks")) File(ctx.filesDir, RootDisksCore.DIR_NAME).also { it.mkdirs() }.let { addAll(listOf("-b", it.path)) }
         for ((host, guest) in binds) addAll(listOf("-b", "$host:$guest"))
-        val envBin = envBinary(rootfs)
+        val envBin = RootfsCore.envBinary(rootfs)
         if (envBin != null) {
             add(envBin)
             add("-i")
@@ -378,7 +378,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
 
     /** Network config for a rootfs (Alpine or an image); DNS servers change with the network. */
     fun prepareRootfs(dir: File) {
-        val etc = File(dir, "etc").also { it.mkdirs() }
+        // Images are untrusted: resolve their links inside the rootfs, and never write through one.
+        val etc = RootfsCore.resolve(dir, "etc").also { it.mkdirs() }
         File(etc, "resolv.conf").let {
             val conf = DnsConfig.resolvConf(dnsServers())
             // Unchanged: leave it, so running programs never see it missing (auto-deploy checks call this every few minutes).
@@ -387,6 +388,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             it.writeText(conf)
         }
         File(etc, "hosts").let {
+            if (java.nio.file.Files.isSymbolicLink(it.toPath())) it.delete()
             if (!it.exists() || it.length() == 0L) it.writeText("127.0.0.1 localhost\n::1 localhost\n")
         }
     }
@@ -489,18 +491,6 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     }
 
     companion object {
-        /**
-         * Path of `env` inside [rootfs], or null for scratch/distroless images without one.
-         * Uses [java.nio.file.Files.exists] with NOFOLLOW_LINKS so BusyBox symlinks like
-         * `/usr/bin/env -> /bin/busybox` are detected cleanly on the host.
-         */
-        fun envBinary(rootfs: File): String? {
-            val noFollow = java.nio.file.LinkOption.NOFOLLOW_LINKS
-            if (java.nio.file.Files.exists(File(rootfs, "usr/bin/env").toPath(), noFollow)) return "/usr/bin/env"
-            if (java.nio.file.Files.exists(File(rootfs, "bin/env").toPath(), noFollow)) return "/bin/env"
-            return null
-        }
-
         /** proot arguments that mount the SSH [home] at /mnt/homedroid, or none. */
         fun homeBind(home: String, bind: Boolean): List<String> = if (bind) listOf("-b", "$home:/mnt/homedroid") else emptyList()
 

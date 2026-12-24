@@ -833,7 +833,7 @@ class Dashboard(private val ctx: Context) {
                 Response.json(
                     JSONObject()
                         .put("config", CustomAppsCore.toEditableJson(parsed.config))
-                        .put("warnings", jsonArray(parsed.warnings)),
+                        .put("warnings", jsonArray(parsed.warnings.map { JSONObject().put("text", it.template).put("args", jsonArray(it.args)) })),
                     headers = mapOf("Cache-Control" to "no-store"),
                 )
             } catch (e: IllegalArgumentException) {
@@ -848,7 +848,7 @@ class Dashboard(private val ctx: Context) {
                 body.optString("registryPassword")
             } else null
             val created = try {
-                customApps.create(CustomAppsCore.fromJson(body), registryPassword, apps.reservedIds)
+                customApps.create(CustomAppsCore.fromJson(body), registryPassword, apps.reservedIds, takenPorts())
             } catch (e: IllegalArgumentException) {
                 return Response.error(400, e.message ?: "Invalid custom container")
             }
@@ -873,7 +873,7 @@ class Dashboard(private val ctx: Context) {
             } else null
             val clearRegistryPassword = body.optBoolean("clearRegistryPassword", false)
             val (previous, updated) = try {
-                customApps.update(id, CustomAppsCore.fromJson(body, existingId = id), registryPassword, clearRegistryPassword, apps.reservedIds)
+                customApps.update(id, CustomAppsCore.fromJson(body, existingId = id), registryPassword, clearRegistryPassword, apps.reservedIds, takenPorts())
             } catch (_: NoSuchElementException) {
                 return Response.error(404, "No custom container $id")
             } catch (e: IllegalArgumentException) {
@@ -884,13 +884,12 @@ class Dashboard(private val ctx: Context) {
             val imageChanged = previous.image != updated.image
             var updating = false
             if (installed) {
-                if (imageChanged) {
-                    AppUpdates.invalidate(id)
-                    if (updateNow && !Jobs.running) {
-                        ServerService.update(ctx, app)
-                        updating = true
-                    }
+                if (imageChanged) AppUpdates.invalidate(id)
+                if (imageChanged && updateNow && !Jobs.running) {
+                    ServerService.update(ctx, app)
+                    updating = true
                 } else {
+                    // Also when the new image waits for a manual update: the other edits apply now.
                     ServerService.reconcile(ctx)
                 }
             }
@@ -908,13 +907,27 @@ class Dashboard(private val ctx: Context) {
                 return Response.error(409, "Remove ${existing.name} first before deleting its definition")
             }
             if (Jobs.running) return Response.error(409, "another install is running")
-            customApps.delete(id)
+            try { customApps.delete(id) } catch (e: IllegalArgumentException) {
+                return Response.error(409, e.message ?: "Could not delete")
+            }
             alpine.removeGuestHost(apps.dataDir(app))
+            for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))
+            // A later container may reuse the id: it must not inherit these choices.
+            cfg.setDisabled(id, false)
+            cfg.setStartAfter(id, emptyList())
+            cfg.setStorageDir(app, null)
             AppUpdates.invalidate(id)
             Response.ok()
         }
         else -> Response.error(404, "No such custom container endpoint")
         }
+    }
+
+    /** Ports a custom container may not take: Homedroid's own, deployments and installed catalog apps. */
+    private fun takenPorts(): Map<Int, String> = buildMap {
+        for (a in apps.builtInCatalog) if (a.port > 0 && apps.isInstalled(a)) put(a.port, a.name)
+        for (d in deploys.all()) put(d.port, d.name)
+        for (p in listOf(cfg.sshPort, cfg.dashboardPort, cfg.webPort, Terminal.port(cfg.sshPort), ClusterState.PORT)) put(p, "Homedroid")
     }
 
     private fun moduleConnection(id: String): Response {

@@ -36,10 +36,13 @@ class CustomApps(context: Context) {
             cachedList = parsed
             parsed
         }
-        base.map { it.copy(hasRegistryPassword = hasPassword(it.id)) }
+        // No password lookup here: this runs on every status poll, and reading it would decrypt it.
+        base
     }
 
-    fun get(id: String): CustomAppsCore.CustomAppConfig? = all().firstOrNull { it.id == id }
+    /** One definition, with whether a registry password is saved for it. */
+    fun get(id: String): CustomAppsCore.CustomAppConfig? =
+        all().firstOrNull { it.id == id }?.let { it.copy(hasRegistryPassword = hasPassword(it.id)) }
 
     /** Registry Basic/Bearer credentials for [id], or null for anonymous pulls. */
     fun registryAuth(id: String): Oci.Auth? {
@@ -55,6 +58,7 @@ class CustomApps(context: Context) {
         raw: CustomAppsCore.CustomAppConfig,
         registryPassword: String?,
         reservedIds: Set<String>,
+        takenPorts: Map<Int, String> = emptyMap(),
     ): CustomAppsCore.CustomAppConfig = synchronized(LOCK) {
         val current = readRaw()
         if (current.size >= CustomAppsCore.MAX_APPS) {
@@ -65,6 +69,8 @@ class CustomApps(context: Context) {
         if (validated.id in existingIds) {
             throw IllegalArgumentException("A custom container with ID \"${validated.id}\" already exists")
         }
+        CustomAppsCore.portConflict(validated.port, takenPorts + otherPorts(current, validated.id))
+            ?.let { throw IllegalArgumentException(it) }
         if (!registryPassword.isNullOrEmpty()) {
             secrets.put(passwordKey(validated.id), registryPassword)
         }
@@ -79,12 +85,21 @@ class CustomApps(context: Context) {
         registryPassword: String?,
         clearRegistryPassword: Boolean,
         reservedIds: Set<String>,
+        takenPorts: Map<Int, String> = emptyMap(),
     ): Pair<CustomAppsCore.CustomAppConfig, CustomAppsCore.CustomAppConfig> = synchronized(LOCK) {
         val current = readRaw()
         val idx = current.indexOfFirst { it.id == id }
         if (idx < 0) throw NoSuchElementException("No custom container \"$id\"")
         val previous = current[idx].copy(hasRegistryPassword = hasPassword(id))
         val validated = CustomAppsCore.validate(raw.copy(id = id), reservedIds)
+        // Only a new port is checked, so an app installed later on the same one doesn't block other edits.
+        if (validated.port != previous.port) {
+            CustomAppsCore.portConflict(validated.port, takenPorts + otherPorts(current, id))
+                ?.let { throw IllegalArgumentException(it) }
+        }
+        // A saved password belongs to one registry: never send it to another one.
+        val moved = CustomAppsCore.registryHost(previous.image) != CustomAppsCore.registryHost(validated.image)
+        if (moved) secrets.remove(passwordKey(id))
         when {
             clearRegistryPassword -> secrets.remove(passwordKey(id))
             !registryPassword.isNullOrEmpty() -> secrets.put(passwordKey(id), registryPassword)
@@ -104,8 +119,20 @@ class CustomApps(context: Context) {
         true
     }
 
-    private fun readRaw(): List<CustomAppsCore.CustomAppConfig> =
-        if (!file.isFile) emptyList() else runCatching { CustomAppsCore.parseStoredList(file.readText()) }.getOrDefault(emptyList())
+    private fun otherPorts(list: List<CustomAppsCore.CustomAppConfig>, id: String): Map<Int, String> =
+        list.filter { it.id != id && it.port > 0 }.associate { it.port to it.name }
+
+    /** For changes: a file that can't be read in full is left alone rather than rewritten without its entries. */
+    private fun readRaw(): List<CustomAppsCore.CustomAppConfig> {
+        if (!file.isFile) return emptyList()
+        val text = file.readText()
+        val list = runCatching { CustomAppsCore.parseStoredList(text) }.getOrNull()
+        val count = if (text.isBlank()) 0 else runCatching { JSONArray(text).length() }.getOrNull()
+        if (list == null || list.size != count) {
+            throw IllegalArgumentException("The saved custom containers file is damaged; nothing was changed")
+        }
+        return list
+    }
 
     private fun writeRaw(list: List<CustomAppsCore.CustomAppConfig>) {
         val arr = JSONArray().apply { list.forEach { put(CustomAppsCore.toStoredJson(it)) } }

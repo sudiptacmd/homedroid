@@ -29,7 +29,7 @@ class CustomAppsCoreTest {
             registryUser = "alice",
         )
         val validated = CustomAppsCore.validate(raw, CustomAppsCore.RESERVED_IDS + "jellyfin")
-        assertEquals("whoami-demo", validated.id)
+        assertEquals("custom-whoami-demo", validated.id)
         assertEquals("/config", validated.volumes.single().guestPath)
         assertEquals("/media", validated.storageGuestPath)
         assertEquals("Whoami Demo data", validated.storageLabel)
@@ -38,11 +38,12 @@ class CustomAppsCoreTest {
 
         val def = CustomAppsCore.toAppDef(validated)
         assertTrue(def.custom)
-        assertEquals("whoami-demo", def.id)
+        assertEquals("custom-whoami-demo", def.id)
         assertEquals(8088, def.port)
         assertEquals("oci-remote", def.update.kind)
         assertEquals(mapOf("server" to "traefik/whoami:v1.10.3"), def.images)
-        assertEquals(listOf("whoami-demo-server"), def.serviceNames)
+        assertEquals(listOf("custom-whoami-demo-server"), def.serviceNames)
+        assertEquals("custom-whoami-demo", def.storageFolder)
         val svc = def.services.single()
         assertEquals(listOf("@data/config" to "/config", "@storage" to "/media"), svc.binds)
         assertEquals("/app", svc.workdir)
@@ -53,16 +54,12 @@ class CustomAppsCoreTest {
     @Test fun rejectsReservedIdsBadImagesUnsafeMountsAndBadPorts() {
         val base = CustomAppsCore.CustomAppConfig(id = "my-app", name = "My App", image = "nginx:alpine", port = 8088)
 
-        // Built-in or core ID collision
-        assertThrows(IllegalArgumentException::class.java) {
-            CustomAppsCore.validate(base.copy(id = "jellyfin"), setOf("jellyfin"))
+        // A requested id can never name a built-in or core module: it always lands in the custom namespace.
+        for (taken in listOf("jellyfin", "ssh", "custom", "custom-jellyfin")) {
+            assertTrue(CustomAppsCore.validate(base.copy(id = taken), setOf("jellyfin", "ssh")).id.startsWith("custom-"))
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            CustomAppsCore.validate(base.copy(id = "ssh"))
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            CustomAppsCore.validate(base.copy(id = "custom"))
-        }
+        assertEquals(40, CustomAppsCore.customId("a".repeat(60)).length)
+        assertThrows(IllegalArgumentException::class.java) { CustomAppsCore.validate(base.copy(id = "../..")) }
 
         // Invalid image refs
         for (bad in listOf("", "nginx:alpine; rm -rf /", "../evil:latest", "UPPER/repo:1")) {
@@ -72,14 +69,14 @@ class CustomAppsCoreTest {
         }
 
         // Low and reserved ports
-        for (badPort in listOf(-1, 80, 443, 1023, 8800, 8801, 70000)) {
+        for (badPort in listOf(-1, 80, 443, 1023, 8080, 8800, 8801, 70000)) {
             assertThrows("expected rejection for port $badPort", IllegalArgumentException::class.java) {
                 CustomAppsCore.validate(base.copy(port = badPort))
             }
         }
 
         // Unsafe container mount paths
-        for (badPath in listOf("/", "/etc", "/etc/passwd", "/proc/self", "/usr/bin", "/mnt/homedroid", "/app/../etc", "relative")) {
+        for (badPath in listOf("/", "/etc", "/etc/passwd", "/proc/self", "/usr/bin", "/mnt/homedroid", "/app/../etc", "relative", "/data:/etc")) {
             assertThrows("expected rejection for mount $badPath", IllegalArgumentException::class.java) {
                 CustomAppsCore.validate(base.copy(volumes = listOf(CustomAppsCore.VolumeMount("data", badPath))))
             }
@@ -114,7 +111,7 @@ class CustomAppsCoreTest {
     @Test fun roundTripsJsonWithoutLeakingRegistryPassword() {
         val cfg = CustomAppsCore.validate(
             CustomAppsCore.CustomAppConfig(
-                id = "echo",
+                id = "custom-echo",
                 name = "Echo",
                 image = "ghcr.io/org/echo:1.2.3",
                 port = 9090,
@@ -149,7 +146,7 @@ class CustomAppsCoreTest {
               traefik/whoami:v1.10.3 --port 8088
             """.trimIndent(),
         )
-        assertEquals("my-whoami", res.config.id)
+        assertEquals("custom-my-whoami", res.config.id)
         assertEquals("my-whoami", res.config.name)
         assertEquals("traefik/whoami:v1.10.3", res.config.image)
         assertEquals(8088, res.config.port)
@@ -157,8 +154,8 @@ class CustomAppsCoreTest {
         assertEquals(listOf(CustomAppsCore.VolumeMount("config", "/config")), res.config.volumes)
         assertEquals("/app", res.config.workdir)
         assertEquals(listOf("--port", "8088"), res.config.args)
-        assertTrue(res.warnings.any { "80" in it && "8088" in it })
-        assertTrue(res.warnings.any { "app-private" in it })
+        assertTrue(res.warnings.any { "80" in it.message && "8088" in it.message })
+        assertTrue(res.warnings.any { "private app folder" in it.message })
     }
 
     @Test fun parsesDockerComposeYamlFirstService() {
@@ -179,7 +176,7 @@ class CustomAppsCoreTest {
                 image: redis:7-alpine
         """.trimIndent()
         val res = CustomAppsCore.parseImport(yaml)
-        assertEquals("pocket-whoami", res.config.id)
+        assertEquals("custom-pocket-whoami", res.config.id)
         assertEquals("Pocket Whoami", res.config.name)
         assertEquals("traefik/whoami:v1.10.3", res.config.image)
         assertEquals(8089, res.config.port)
@@ -187,23 +184,97 @@ class CustomAppsCoreTest {
         assertEquals("HomeDroid", res.config.env["WHOAMI_NAME"])
         assertEquals(listOf(CustomAppsCore.VolumeMount("whoami_data", "/data")), res.config.volumes)
         assertEquals(listOf("--port", "8089"), res.config.args)
-        assertTrue(res.warnings.any { "multiple services" in it })
+        assertTrue(res.warnings.any { "multiple services" in it.message })
     }
 
-    @Test fun envBinaryDetectsUsrBinEnvBinEnvSymlinksAndScratchImages() {
-        val scratch = tmp.newFolder("scratch")
-        assertNull(Alpine.envBinary(scratch))
+    private val base = CustomAppsCore.CustomAppConfig(id = "", name = "My App", image = "nginx:alpine", port = 8088)
 
-        val busybox = tmp.newFolder("busybox")
-        File(busybox, "usr/bin").mkdirs()
-        // Symlink to a guest-absolute target that does not exist on the host (just like Alpine/BusyBox)
-        Files.createSymbolicLink(File(busybox, "usr/bin/env").toPath(), File("/bin/busybox").toPath())
-        assertEquals("/usr/bin/env", Alpine.envBinary(busybox))
+    private fun warned(input: String) = CustomAppsCore.parseImport(input).warnings.map { it.message }
 
-        val binOnly = tmp.newFolder("binOnly")
-        File(binOnly, "bin").mkdirs()
-        File(binOnly, "bin/env").writeText("")
-        assertEquals("/bin/env", Alpine.envBinary(binOnly))
+    @Test fun dockerRunNeverDropsAFlagSilently() {
+        val dropped = listOf(
+            "--privileged", "--cap-add=SYS_ADMIN", "--security-opt seccomp=unconfined", "--device /dev/ttyUSB0",
+            "--user 1000:1000", "-u root", "--pid host", "--restart always", "--memory 1g", "-m1g", "--env-file .env",
+            "--mount type=bind,src=/,dst=/host", "--something-new", "-P",
+        )
+        for (flag in dropped) {
+            val res = CustomAppsCore.parseImport("docker run $flag nginx:alpine")
+            assertEquals(flag, "nginx:alpine", res.config.image)
+            assertTrue(flag, res.warnings.isNotEmpty())
+        }
+        assertTrue(warned("docker run --privileged nginx").single().contains("--privileged is not supported"))
+        assertTrue(warned("docker run --network host nginx").single().contains("shares the phone"))
+        assertTrue(warned("docker run -v /var/run/docker.sock:/var/run/docker.sock nginx").any { "no Docker" in it })
+        assertTrue(warned("docker run -v data:/data:ro nginx").single().startsWith("Read-only"))
+        assertTrue(warned("docker run -p 127.0.0.1:8088:8088 nginx").single().contains("every interface"))
+        assertTrue(warned("docker run -p 5000:5000/udp nginx").single().contains("not TCP"))
+        assertTrue(warned("docker run -p 3000-3005:3000-3005 nginx").single().contains("ranges"))
+        assertTrue(warned("docker run -p 3000:3000 -p 3001:3001 nginx").single().contains("Only one port"))
+    }
+
+    @Test fun dockerRunReadsAttachedAndAnonymousForms() {
+        val res = CustomAppsCore.parseImport("docker run -dit -p8088:8088 -eA=1 -v /data nginx:alpine serve -x")
+        assertEquals(8088, res.config.port)
+        assertEquals(mapOf("A" to "1"), res.config.env)
+        assertEquals(listOf(CustomAppsCore.VolumeMount("data", "/data")), res.config.volumes)
+        assertEquals("nginx:alpine", res.config.image)
+        assertEquals(listOf("serve", "-x"), res.config.args)
+        assertThrows(IllegalArgumentException::class.java) { CustomAppsCore.parseImport("docker run " + "a".repeat(70_000)) }
+    }
+
+    @Test fun composeWarnsAboutWhatItDropsAndReadsValidListStyles() {
+        val res = CustomAppsCore.parseImport(
+            """
+            services:
+              app:
+                image: nginx:alpine
+                privileged: true
+                network_mode: host
+                user: "1000"
+                cap_add:
+                  - SYS_ADMIN
+                depends_on: [db]
+                ports:
+                - "8088:8088"
+                environment: ["A=1"]
+                volumes:
+                  - type: bind
+                    source: /
+                    target: /host
+                  - ${'$'}{DIR}/cfg:/config
+            """.trimIndent(),
+        )
+        assertEquals(8088, res.config.port)
+        assertEquals(mapOf("A" to "1"), res.config.env)
+        assertEquals(listOf("/config"), res.config.volumes.map { it.guestPath })
+        val text = res.warnings.joinToString("\n") { it.message }
+        for (key in listOf("privileged", "host", "user", "cap_add", "depends_on", "long-form volumes", "not filled in", "not shared")) {
+            assertTrue("$key in $text", key in text)
+        }
+    }
+
+    @Test fun storedDefinitionsAreValidatedAgainAndEnvOrderIsStable() {
+        val stored = """[{"id":"../../x","name":"Bad","image":"a b"},{"id":"ok","name":"Ok","image":"nginx","env":{"B":"2","A":"1"}}]"""
+        val only = CustomAppsCore.parseStoredList(stored).single()
+        assertEquals("custom-ok", only.id)
+        assertEquals(listOf("A", "B"), only.env.keys.toList())
+        assertEquals(listOf("A", "B"), CustomAppsCore.validate(base.copy(env = linkedMapOf("B" to "2", "A" to "1"))).env.keys.toList())
+    }
+
+    @Test fun commandsThatProotOrEnvWouldMisreadAreNeverRun() {
+        for (bad in listOf(emptyList(), listOf(""), listOf("-b", "/:/host"), listOf("A=B"))) {
+            assertEquals(listOf("/homedroid-image-has-no-usable-command"), CustomAppsCore.safeArgv(bad))
+        }
+        assertEquals(listOf("/bin/app", "-v", "x=1"), CustomAppsCore.safeArgv(listOf("/bin/app", "-v", "x=1")))
+    }
+
+    @Test fun portsAndRegistriesAreCompared() {
+        assertNull(CustomAppsCore.portConflict(0, mapOf(0 to "x")))
+        assertEquals("Port 8088 is already used by Jellyfin", CustomAppsCore.portConflict(8088, mapOf(8088 to "Jellyfin")))
+        assertEquals("docker.io", CustomAppsCore.registryHost("nginx:alpine"))
+        assertEquals("docker.io", CustomAppsCore.registryHost("library/nginx@sha256:" + "a".repeat(64)))
+        assertEquals("ghcr.io", CustomAppsCore.registryHost("ghcr.io/org/app:1"))
+        assertEquals("localhost:5000", CustomAppsCore.registryHost("localhost:5000/app"))
     }
 
     @Test fun viewerAccessBlocksCustomContainerEndpoints() {

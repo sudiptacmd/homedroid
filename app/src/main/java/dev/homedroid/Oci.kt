@@ -58,30 +58,44 @@ class Oci(
 
         val partial = File(dest.path + ".partial")
         partial.deleteRecursivelyNoFollow()
-        val tar = Tar(partial, oci = true)
-        val layers = manifest.getJSONArray("layers")
-        val total = totalLayerBytes(layers)
-        var doneBefore = 0L
-        onProgress?.invoke(0, total)
-        for (i in 0 until layers.length()) {
-            val layer = layers.getJSONObject(i)
-            val digest = layer.getString("digest")
-            val type = layer.optString("mediaType")
-            if (!supportsLayer(type)) throw IOException("unsupported layer type $type")
-            log("  layer ${i + 1}/${layers.length()}: ${layer.optLong("size") shr 20} MB")
-            open(image, "blobs/$digest", "*/*").first.use { raw ->
-                // Counts the compressed bytes read from the registry, which is what the manifest's sizes are.
-                val counted = if (onProgress == null) raw
-                else JobProgressCore.CountingInputStream(raw) { n -> onProgress(doneBefore + n, total) }
-                extractLayer(counted, type, digest, tar::extract, zstd)
+        try {
+            val tar = Tar(partial, oci = true)
+            val layers = manifest.getJSONArray("layers")
+            val total = totalLayerBytes(layers)
+            var doneBefore = 0L
+            onProgress?.invoke(0, total)
+            for (i in 0 until layers.length()) {
+                val layer = layers.getJSONObject(i)
+                val digest = layer.getString("digest")
+                val type = layer.optString("mediaType")
+                if (!supportsLayer(type)) throw IOException("unsupported layer type $type")
+                RootfsCore.requireRoom(dest, layer.optLong("size"))
+                log("  layer ${i + 1}/${layers.length()}: ${layer.optLong("size") shr 20} MB")
+                open(image, "blobs/$digest", "*/*").first.use { raw ->
+                    // Counts the compressed bytes read from the registry, which is what the manifest's sizes are.
+                    val counted = if (onProgress == null) raw
+                    else JobProgressCore.CountingInputStream(raw) { n -> onProgress(doneBefore + n, total) }
+                    // Sizes in the manifest are untrusted, so watch the free space while unpacking too.
+                    extractLayer(counted, type, digest, { unpacked ->
+                        var checked = 0L
+                        tar.extract(JobProgressCore.CountingInputStream(unpacked) { n ->
+                            if (n - checked >= (32L shl 20)) { checked = n; RootfsCore.requireRoom(dest, 0) }
+                        })
+                    }, zstd)
+                }
+                doneBefore += layer.optLong("size")
             }
-            doneBefore += layer.optLong("size")
+            // A layer may ship links under our file names: unlink them so nothing is written through them.
+            File(partial, CONFIG_FILE).apply { delete() }.writeText(config.getJSONObject("config").toString())
+            File(partial, META_FILE).delete()
+            writeMeta(partial, ref, resolvedDigest ?: configDigest)
+            dest.deleteRecursivelyNoFollow()
+            if (!partial.renameTo(dest)) throw IOException("could not move image into place")
+            log("  done")
+        } finally {
+            // Gone already on success; after a failure don't leave half an image filling the phone.
+            partial.deleteRecursivelyNoFollow()
         }
-        File(partial, CONFIG_FILE).writeText(config.getJSONObject("config").toString())
-        writeMeta(partial, ref, resolvedDigest ?: configDigest)
-        dest.deleteRecursivelyNoFollow()
-        if (!partial.renameTo(dest)) throw IOException("could not move image into place")
-        log("  done")
     }
 
     /** Resolves the current remote manifest digest for [ref] and [arch] without downloading layers. */
@@ -118,6 +132,9 @@ class Oci(
         if (at >= 0) {
             reference = name.substring(at + 1)
             name = name.substring(0, at)
+            // repo:tag@sha256:… pins by digest; the tag is only a label.
+            val tag = name.lastIndexOf(':')
+            if (tag > name.lastIndexOf('/')) name = name.substring(0, tag)
         } else {
             val colon = name.lastIndexOf(':')
             if (colon > name.lastIndexOf('/')) {
@@ -138,7 +155,7 @@ class Oci(
 
     private fun fetchJson(image: ImageRef, path: String, accept: String): ManifestReply {
         val (stream, digest) = open(image, path, accept)
-        return stream.use { ManifestReply(JSONObject(it.readBytes().toString(Charsets.UTF_8)), digest) }
+        return stream.use { ManifestReply(JSONObject(RootfsCore.readCapped(it, MAX_JSON).toString(Charsets.UTF_8)), digest) }
     }
 
     /** GET from the registry, handling anonymous or credentialed Bearer/Basic auth and blob redirects. */
@@ -158,7 +175,7 @@ class Oci(
                 200 -> return c.inputStream to c.getHeaderField("Docker-Content-Digest")?.trim()?.ifEmpty { null }
                 301, 302, 303, 307, 308 -> {
                     // Blob storage URLs are pre-signed; the registry token must not follow.
-                    url = URL(url, c.getHeaderField("Location"))
+                    url = RootfsCore.requireHttps(URL(url, c.getHeaderField("Location")))
                     withAuth = false
                     c.disconnect()
                 }
@@ -194,17 +211,20 @@ class Oci(
         val realm = params["realm"] ?: throw IOException("bad auth challenge")
         val service = params["service"]?.let { "&service=$it" }.orEmpty()
         val scope = params["scope"] ?: "repository:${image.repo}:pull"
-        val c = (URL("$realm?scope=$scope$service").openConnection() as HttpURLConnection).apply {
+        val tokenUrl = RootfsCore.requireHttps(URL("$realm?scope=$scope$service"))
+        val c = (tokenUrl.openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
             connectTimeout = 20_000
             readTimeout = 30_000
             auth?.let { setRequestProperty("Authorization", it.basicHeader()) }
         }
         if (c.responseCode != 200) throw IOException("token request failed: HTTP ${c.responseCode}")
-        val o = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+        val o = JSONObject(c.inputStream.use { RootfsCore.readCapped(it, MAX_JSON).toString(Charsets.UTF_8) })
         return o.optString("token").ifEmpty { o.getString("access_token") }
     }
 
     companion object {
+        private const val MAX_JSON = 4 shl 20
         const val CONFIG_FILE = ".homedroid-image.json"
         const val META_FILE = ".homedroid-image-meta.json"
 

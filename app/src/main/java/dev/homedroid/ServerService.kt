@@ -833,10 +833,25 @@ class ServerService : Service() {
                 Jobs.clearProgress()
             }
             alpine.prepareRootfs(dir)
+            if (app.custom) checkCustomImage(app, dir)?.let { return it }
         }
         val rc = alpine.run(app.install, Jobs::line, progress = true)
         if (rc == 0) apps.markInstalled(app, true)
         return if (rc == 0) null else "install script exited with $rc"
+    }
+
+    /** Why a custom container's image cannot be started, or null; also notes variables that had to be dropped. */
+    private fun checkCustomImage(app: AppDef, rootfs: File): String? {
+        val svc = app.services.single()
+        val image = ImageConfig.read(rootfs)
+        val argv = CustomAppsCore.resolveArgv(image?.entrypoint.orEmpty(), image?.cmd.orEmpty(), svc.run, svc.args)
+        if (CustomAppsCore.safeArgv(argv) != argv) return "The image has no usable start command; set one under Advanced"
+        if (RootfsCore.envBinary(rootfs) == null) {
+            val env = image?.env.orEmpty() + svc.env
+            val dropped = env.keys - RootfsCore.hostSafeEnv(env).keys
+            if (dropped.isNotEmpty()) Jobs.line("Not passed to this image (it has no env program): ${dropped.joinToString()}")
+        }
+        return null
     }
 
     /** Streams a zstd-compressed layer through Alpine's `zstd -dc` without closing [input]. */

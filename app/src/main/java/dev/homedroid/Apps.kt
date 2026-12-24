@@ -91,7 +91,8 @@ class AppDef(
 
     /** Settings key and folder name for this app's data location. */
     val storageKey get() = storageShared ?: id
-    val storageFolder get() = storageShared ?: name
+    /** A custom container's name is free text, so its library folder is named by id instead. */
+    val storageFolder get() = storageShared ?: if (custom) id else name
 }
 
 /** The app directory: built-in catalog apps plus user-defined custom OCI containers. */

@@ -446,6 +446,7 @@
     <string name="settings_keys_saved">SSH keys saved</string>
     <string name="apps_search">Search apps</string>
     <string name="apps_no_matches">No matching apps</string>
+    <string name="apps_custom_not_isolated">Custom image: not isolated like Docker. It runs with Homedroid\'s own access, so only run images you trust.</string>
     <string name="apps_mosquitto_description">MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.</string>
     <string name="apps_mosquitto_resource_note">Memory use grows with connected devices and queued messages.</string>
     <string name="apps_minecraft_description">Host a Minecraft Java Edition server with Paper. Pick a Paper version, accept the Minecraft EULA from the manage sheet, and join this phone on port 25565 with a matching Java Edition client.</string>

@@ -170,7 +170,7 @@ class AppsActivity : MobileActivity() {
         }, design.lp(design.dp(40), design.dp(40), end = Space.SM))
         val words = design.column()
         words.addView(design.text(app.name, TypeStyle.TitleMedium).apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
-        words.addView(design.text("Port ${app.port} · ${app.size}", TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = 2))
+        words.addView(design.text(if (app.custom && app.port == 0) "" else if (app.custom) "Port ${app.port}" else "Port ${app.port} · ${app.size}", TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = 2))
         head.addView(words, design.lp(0, -2, 1f))
         val pill = design.pill()
         head.addView(pill.view, design.lp(-2, -2, start = Space.SM))
@@ -188,10 +188,12 @@ class AppsActivity : MobileActivity() {
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
             "brightbean" -> getString(R.string.apps_brightbean_description)
-            else -> appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
+            else -> if (app.custom) app.description else appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }
-        box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
+        if (description.isNotEmpty()) box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
             design.lp(top = Space.SM))
+        if (app.custom) box.addView(design.text(getString(R.string.apps_custom_not_isolated), TypeStyle.BodySmall, p.onSurfaceVariant),
+            design.lp(top = Space.XS))
         ModuleResources.of(this, app.id)?.let { resources ->
             box.addView(design.text(resources.summary, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
@@ -1468,7 +1470,7 @@ class AppsActivity : MobileActivity() {
         }
         cfg.setStorageDir(app, dir?.path)
         if (ServerService.running) ServerService.reconcile(this)
-        val sharing = apps.catalog.filter { it.storageKey == app.storageKey && it != app }.joinToString { it.name }
+        val sharing = apps.catalog.filter { it.storageKey == app.storageKey && it.id != app.id }.joinToString { it.name }
         design.snackbar("${app.name}${if (sharing.isEmpty()) "" else " and $sharing"} now use ${dir ?: "app storage"}. Existing files were not moved.", long = true)
     }
 

@@ -26,7 +26,7 @@ object Services {
             CustomAppsCore.resolveArgv(image?.entrypoint.orEmpty(), image?.cmd.orEmpty(), svc.run, svc.args)
         } else {
             (svc.run ?: image?.let { it.entrypoint + it.cmd }.orEmpty()) + svc.args
-        }
+        }.let { if (svc.replaceCmdWithArgs) CustomAppsCore.safeArgv(it) else it }
         val secret = if (svc.env.values.any { "{{secret}}" in it }) apps.secret(app) else ""
         val env = svc.env.mapValues { it.value.replace("{{secret}}", secret) }
         val binds = svc.binds.map { (host, guest) ->
@@ -48,8 +48,11 @@ object Services {
             baseEnv = baseEnv,
             sysvipc = svc.sysvipc,
         )
-        // Scratch/distroless images have no /usr/bin/env: pass guest env through proot's host env.
-        val effectiveProcEnv = if (Alpine.envBinary(rootfs) == null) baseEnv + env + procEnv else procEnv
+        // Scratch/distroless images have no env: their variables travel through proot's own environment,
+        // without the ones that would act on proot itself.
+        val effectiveProcEnv =
+            if (svc.image != null && RootfsCore.envBinary(rootfs) == null) RootfsCore.hostSafeEnv(baseEnv + env) + procEnv
+            else procEnv
         return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), effectiveProcEnv)
     }
 

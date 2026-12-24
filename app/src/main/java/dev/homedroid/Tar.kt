@@ -49,7 +49,7 @@ class Tar(private val root: File, private val oci: Boolean = false) {
             pax = emptyMap()
 
             val rel = normalize(name)
-            if (rel == null) {
+            if (rel == null || !RootfsCore.tarEntryAllowed(rel, type)) {
                 skip(input, size)
                 continue
             }
@@ -57,7 +57,8 @@ class Tar(private val root: File, private val oci: Boolean = false) {
             if (oci && base.startsWith(WHITEOUT)) {
                 skip(input, size)
                 val dir = rel.substringBeforeLast('/', "")
-                if (base == OPAQUE) clearDir(dir) else delete(join(dir, base.removePrefix(WHITEOUT)))
+                val gone = base.removePrefix(WHITEOUT)
+                if (base == OPAQUE) clearDir(dir) else if (RootfsCore.whiteoutNameAllowed(gone)) delete(join(dir, gone))
                 continue
             }
             val target = resolve(rel, followLast = false)

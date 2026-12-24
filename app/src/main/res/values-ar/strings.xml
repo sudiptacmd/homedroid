@@ -459,6 +459,7 @@
     <string name="settings_keys_saved">تم حفظ مفاتيح SSH</string>
     <string name="apps_search">البحث في التطبيقات</string>
     <string name="apps_no_matches">لا توجد تطبيقات مطابقة</string>
+    <string name="apps_custom_not_isolated">صورة مخصّصة: ليست معزولة مثل Docker. تعمل بصلاحيات Homedroid نفسها، لذا شغّل فقط الصور التي تثق بها.</string>
     <string name="apps_mosquitto_description">وسيط MQTT لأنظمة Home Assistant وZigbee2MQTT وأجهزة المنزل الذكي الأخرى.</string>
     <string name="apps_mosquitto_resource_note">يزداد استخدام الذاكرة مع عدد الأجهزة المتصلة والرسائل في قائمة الانتظار.</string>
     <string name="apps_connection_details">المنفذ %1$d\nاسم المستخدم %2$s\nكلمة المرور الافتراضية %3$s</string>
