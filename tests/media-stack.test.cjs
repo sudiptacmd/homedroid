@@ -37,7 +37,13 @@ const SCHEMAS = {
 };
 
 function arr(app, ver, category, store) {
-  return (req, body) => {
+  return (req, body, raw) => {
+    if (req.url === '/login' && req.method === 'POST') {
+      const form = new URLSearchParams(raw);
+      store.logins = (store.logins || 0) + 1;
+      const ok = form.get('username') === 'sonarr' && !!store.generatedPassword && form.get('password') === store.generatedPassword;
+      return [302, '', {Location: ok ? '/' : '/login?returnUrl=&loginFailed=true'}];
+    }
     if (req.headers['x-api-key'] !== KEYS[app]) return [401, {}];
     const p = req.url.replace(`/api/${ver}`, '');
     const list = p.split('?')[0];
@@ -99,8 +105,8 @@ function serve(port, handler) {
       req.on('end', () => {
         let json = null;
         try { json = data ? JSON.parse(data) : null; } catch {}
-        const [status, out] = handler(req, json, data);
-        res.writeHead(status, {'Content-Type': typeof out === 'string' ? 'text/plain' : 'application/json'});
+        const [status, out, headers] = handler(req, json, data);
+        res.writeHead(status, {'Content-Type': typeof out === 'string' ? 'text/plain' : 'application/json', ...(headers || {})});
         res.end(typeof out === 'string' ? out : JSON.stringify(out));
       });
     });
@@ -459,6 +465,74 @@ test('first login repairs an empty Forms account and preserves existing accounts
   assert.equal((await run(['initial-login', 'radarr'])).code, 0);
   assert.equal(stores.radarr.hostWrites, 1);
   assert.equal(stores.radarr.host.username, 'existing-user');
+});
+
+test('first login also repairs the untouched account Sonarr 5 creates for itself', async () => {
+  const config = {id: 1, username: 'sonarr', authenticationMethod: 'forms', authenticationRequired: 'enabled', instanceName: 'My Sonarr'};
+  stores.sonarr.host = config;
+  stores.sonarr.hostWrites = 0;
+  const generated = 'abcdefghijklmnopqrst';
+  stores.sonarr.generatedPassword = generated;
+  const logFile = path.join(root, 'var/lib/sonarr/logs/sonarr.txt');
+  fs.mkdirSync(path.dirname(logFile), {recursive: true});
+  fs.writeFileSync(logFile, `2026-12-22 10:00:00.000|Warn|Auth|Authentication is enabled and no user existed, created 'sonarr' with the password: ${generated}\n2026-12-22 10:00:00.001|Warn|Auth|Change this password from Settings: General once you have signed in.\n`);
+  const passwordFile = path.join(root, 'var/lib/sonarr/.homedroid-password');
+  fs.rmSync(passwordFile, {force: true});
+  stores.sonarr.logins = 0;
+  const first = await run(['initial-login', 'sonarr']);
+  assert.equal(first.code, 0, first.out);
+  const password = fs.readFileSync(passwordFile, 'utf8').trim();
+  assert.match(password, /^[0-9a-f]{32}$/);
+  assert.equal(fs.statSync(passwordFile).mode & 0o777, 0o600);
+  assert.equal(first.out.includes(password), false);
+  assert.deepEqual(stores.sonarr.host, {...config, username: 'homedroid', password, passwordConfirmation: password});
+  assert.equal(stores.sonarr.logins, 1, 'the logged generated password signed in');
+  assert.equal((await run(['initial-login', 'sonarr'])).code, 0);
+  assert.equal(stores.sonarr.hostWrites, 1, 'the repaired account is not written again');
+  assert.equal(stores.sonarr.logins, 1, 'the repaired account is not checked again');
+  // Only Sonarr creates that default account; Radarr and Prowlarr never take one over.
+  const radarr = stores.radarr.host;
+  stores.radarr.host = {...config};
+  stores.radarr.hostWrites = 0;
+  assert.equal((await run(['initial-login', 'radarr'])).code, 0);
+  assert.equal(stores.radarr.hostWrites, 0);
+  assert.equal(stores.radarr.host.username, 'sonarr');
+  stores.radarr.host = radarr;
+});
+
+test('first login leaves an existing Sonarr account named sonarr alone', async () => {
+  const config = {id: 1, username: 'sonarr', authenticationMethod: 'forms', authenticationRequired: 'enabled', instanceName: 'My Sonarr'};
+  const passwordFile = path.join(root, 'var/lib/sonarr/.homedroid-password');
+  const logFile = path.join(root, 'var/lib/sonarr/logs/sonarr.txt');
+  const marker = path.join(root, 'var/lib/sonarr/.homedroid-generated-login-rejected');
+  stores.sonarr.host = config;
+  stores.sonarr.hostWrites = 0;
+  stores.sonarr.generatedPassword = 'abcdefghijklmnopqrst';
+  fs.rmSync(passwordFile, {force: true});
+  fs.rmSync(logFile, {force: true});
+  fs.rmSync(marker, {force: true});
+  stores.sonarr.logins = 0;
+  // No proof of a fresh InitialUserService account: the user's own account is untouched.
+  assert.equal((await run(['initial-login', 'sonarr'])).code, 0);
+  assert.equal(stores.sonarr.hostWrites, 0);
+  assert.equal(stores.sonarr.host.username, 'sonarr');
+  assert.equal(stores.sonarr.logins, 0, 'no login is attempted without InitialUserService proof');
+  assert.equal(fs.existsSync(passwordFile), false);
+  // A stale log entry no longer matches the account's password: still untouched, and the
+  // rejected login is never repeated (Sonarr locks the browser out after 5 failed attempts).
+  fs.mkdirSync(path.dirname(logFile), {recursive: true});
+  fs.writeFileSync(logFile, `2026-12-22 10:00:00.000|Warn|Auth|Authentication is enabled and no user existed, created 'sonarr' with the password: ${'z'.repeat(20)}\n`);
+  stores.sonarr.generatedPassword = 'changed-password';
+  assert.equal((await run(['initial-login', 'sonarr'])).code, 0);
+  assert.equal(stores.sonarr.hostWrites, 0);
+  assert.equal(stores.sonarr.host.username, 'sonarr');
+  assert.equal(stores.sonarr.logins, 1);
+  assert.equal(fs.existsSync(marker), true);
+  assert.equal((await run(['initial-login', 'sonarr'])).code, 0);
+  assert.equal(stores.sonarr.logins, 1, 'the rejected login is not attempted again');
+  assert.equal(fs.existsSync(passwordFile), false);
+  fs.rmSync(logFile, {force: true});
+  fs.rmSync(marker, {force: true});
 });
 
 test('an existing qBittorrent connection made without a login gets the login, once', async () => {
