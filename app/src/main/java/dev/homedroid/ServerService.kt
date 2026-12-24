@@ -341,9 +341,11 @@ class ServerService : Service() {
     private fun startSupervisor() {
         val paths = Paths(this).also { it.ensure() }
         val alpine = Alpine(this, paths)
+        val cfg = Config(this)
+        // Before anything talks to or starts a daemon: an orphaned one still holds its ports, locks and sockets.
+        Leftovers.sweepOnce(this, paths) { Services.enabled(this, paths, cfg) }
         refreshAlpine(paths, alpine)
         alpine.refreshShellRc()
-        val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
         val next = Supervisor(
             paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
