@@ -61,6 +61,9 @@ class CustomAppsCoreTest {
         assertEquals(40, CustomAppsCore.customId("a".repeat(60)).length)
         assertThrows(IllegalArgumentException::class.java) { CustomAppsCore.validate(base.copy(id = "../..")) }
 
+        // A name without Latin letters takes its id from the image.
+        assertEquals("custom-nginx", CustomAppsCore.validate(base.copy(id = "", name = "Сервер")).id)
+
         // Invalid image refs
         for (bad in listOf("", "nginx:alpine; rm -rf /", "../evil:latest", "UPPER/repo:1")) {
             assertThrows("expected rejection for $bad", IllegalArgumentException::class.java) {

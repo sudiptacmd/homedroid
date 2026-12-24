@@ -120,7 +120,8 @@ object CustomAppsCore {
             throw IllegalArgumentException("Enter a name (1–60 characters without control characters)")
         }
         // A name without Latin letters or digits gives no id: use the image's name then.
-        val id = customId(raw.id.ifBlank { name }).ifEmpty { customId(raw.image.substringBefore('@').substringAfterLast('/').substringBefore(':')) }
+        val id = if (raw.id.isNotBlank()) customId(raw.id)
+        else customId(name).ifEmpty { customId(raw.image.substringBefore('@').substringAfterLast('/').substringBefore(':')) }
         if (!ID_RE.matches(id)) {
             throw IllegalArgumentException("Module ID must be 2–40 lowercase letters, numbers or hyphens")
         }
