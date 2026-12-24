@@ -19,6 +19,7 @@ object LocaleCore {
     const val SPANISH = "es"
     const val RUSSIAN = "ru"
     const val UKRAINIAN = "uk"
+    const val KOREAN = "ko"
     /**
      * Arabic with Western digits. Arabic locales format numbers as ٠١٢٣ by default, which
      * would turn ports, addresses and links shown by the app into text that can't be typed
@@ -28,7 +29,7 @@ object LocaleCore {
     const val DEFAULT = ENGLISH
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
-    val offered = listOf(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN, UKRAINIAN)
+    val offered = listOf(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN)
 
     /** Maps stored or hand-typed values to one of [offered]; anything unknown follows the phone. */
     fun normalize(pref: String?): String {
@@ -46,6 +47,8 @@ object LocaleCore {
                 value == "русский" -> RUSSIAN
             value == "uk" || value.startsWith("uk-") || value.startsWith("uk_") ||
                 value == "українська" || value == "украинский" -> UKRAINIAN
+            value == "ko" || value.startsWith("ko-") || value.startsWith("ko_") ||
+                value == "korean" || value == "한국어" -> KOREAN
             value == "zh" || value == "zh-tw" || value.startsWith("zh-tw-") ||
                 value == "zh_tw" || value.startsWith("zh_tw_") ||
                 value == "zh-hant" || value.startsWith("zh-hant-") || value.startsWith("zh-hant_") ||
@@ -64,6 +67,7 @@ object LocaleCore {
         SPANISH -> "es"
         RUSSIAN -> "ru"
         UKRAINIAN -> "uk"
+        KOREAN -> "ko"
         else -> null
     }
 
@@ -74,7 +78,7 @@ object LocaleCore {
     fun supported(tag: String?): Boolean {
         val language = tag?.substringBefore('-')?.lowercase(Locale.ROOT) ?: return false
         return language == "en" || language == "pt" || language == "ar" || language == "es" ||
-            language == "ru" || language == "uk" ||
+            language == "ru" || language == "uk" || language == "ko" ||
             (language == "zh" && isTraditionalChinese(Locale.forLanguageTag(tag)))
     }
 
@@ -91,6 +95,7 @@ object LocaleCore {
             "es" -> SPANISH
             "ru" -> RUSSIAN
             "uk" -> UKRAINIAN
+            "ko" -> KOREAN
             "zh" -> if (isTraditionalChinese(system)) TRADITIONAL_CHINESE else ENGLISH
             else -> ENGLISH
         }

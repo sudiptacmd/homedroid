@@ -32,6 +32,8 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.UKRAINIAN, LocaleCore.normalize("uk"))
         assertEquals(LocaleCore.UKRAINIAN, LocaleCore.normalize("uk-UA"))
         assertEquals(LocaleCore.UKRAINIAN, LocaleCore.normalize(" Українська "))
+        for (value in listOf("ko", "ko-KR", "ko_KR", " 한국어 ")) assertEquals(LocaleCore.KOREAN, LocaleCore.normalize(value))
+        assertEquals(LocaleCore.SYSTEM, LocaleCore.normalize("kok"))
         assertEquals(LocaleCore.SYSTEM, LocaleCore.normalize("arm"))
     }
 
@@ -48,6 +50,7 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.SPANISH, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("es-AR")))
         assertEquals(LocaleCore.RUSSIAN, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("ru-RU")))
         assertEquals(LocaleCore.UKRAINIAN, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("uk-UA")))
+        assertEquals(LocaleCore.KOREAN, LocaleCore.effective(LocaleCore.SYSTEM, Locale.KOREA))
     }
 
     @Test fun pinnedLanguagesWin() {
@@ -74,6 +77,9 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.UKRAINIAN, LocaleCore.effective(LocaleCore.UKRAINIAN, Locale.ENGLISH))
         assertTrue(LocaleCore.pinned(LocaleCore.RUSSIAN))
         assertEquals(LocaleCore.RUSSIAN, LocaleCore.effective(LocaleCore.RUSSIAN, Locale.ENGLISH))
+        assertEquals("ko", LocaleCore.tag(LocaleCore.KOREAN))
+        assertTrue(LocaleCore.pinned(LocaleCore.KOREAN))
+        assertEquals(LocaleCore.KOREAN, LocaleCore.effective(LocaleCore.KOREAN, Locale.ENGLISH))
         assertNull(LocaleCore.locale(null))
     }
 
@@ -92,6 +98,7 @@ class LocaleCoreTest {
         assertTrue(LocaleCore.supported("ru-RU"))
         assertTrue(LocaleCore.supported("uk"))
         assertTrue(LocaleCore.supported("uk-UA"))
+        assertTrue(LocaleCore.supported("ko-KR"))
         assertFalse(LocaleCore.supported("fr"))
         assertFalse(LocaleCore.supported(null))
     }
@@ -111,7 +118,7 @@ class LocaleCoreTest {
     }
 
     @Test fun offeredKeepsAStableOrder() {
-        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC, LocaleCore.TRADITIONAL_CHINESE, LocaleCore.SPANISH, LocaleCore.RUSSIAN, LocaleCore.UKRAINIAN), LocaleCore.offered)
+        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC, LocaleCore.TRADITIONAL_CHINESE, LocaleCore.SPANISH, LocaleCore.RUSSIAN, LocaleCore.UKRAINIAN, LocaleCore.KOREAN), LocaleCore.offered)
     }
 
     @Test fun englishIsTheDefaultAndPortugueseBrazilRemainsSelectable() {

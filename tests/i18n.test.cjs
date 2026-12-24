@@ -14,7 +14,6 @@ const AR = path.join(root, "app/src/main/res/values-ar/strings.xml");
 const ZH_TW = path.join(root, "app/src/main/res/values-zh-rTW/strings.xml");
 const ES = path.join(root, "app/src/main/res/values-es/strings.xml");
 const RU = path.join(root, "app/src/main/res/values-ru/strings.xml");
-const UK = path.join(root, "app/src/main/res/values-uk/strings.xml");
 
 function read(file) {
   return fs.readFileSync(file, "utf8");
@@ -167,21 +166,43 @@ test("Russian plurals use the locale's categories", () => {
   assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(RU)).plurals, "ru");
 });
 
-test("Ukrainian translates every English string and preserves placeholders", () => {
-  const en = catalog(read(EN)).strings;
-  const uk = catalog(read(UK)).strings;
-  assert.deepEqual([...en.keys()].filter((k) => !uk.has(k)), []);
-  assert.deepEqual([...uk.keys()].filter((k) => !en.has(k)), []);
-  for (const [key, body] of uk) {
-    assert.ok(body.trim().length > 0, `${key} is empty`);
-    assert.deepEqual(placeholders(body), placeholders(en.get(key)), `${key} changed its placeholders`);
-  }
-});
+// Catalogues added after the first set. Each must be complete, with every plural category the
+// language uses, in strings.xml and in widget.xml.
+const ADDED = [
+  ["Ukrainian", "values-uk", "uk", "UKRAINIAN"],
+  ["Korean", "values-ko", "ko", "KOREAN"],
+];
 
-test("Ukrainian plurals use one, few, many and other", () => {
-  const uk = catalog(read(UK)).plurals;
-  assertPluralCatalog(catalog(read(EN)).plurals, uk, "uk");
-});
+for (const [name, dir, locale, constant] of ADDED) {
+  const file = (leaf) => path.join(root, "app/src/main/res", dir, leaf);
+
+  test(`${name} translates every English string and preserves placeholders`, () => {
+    for (const leaf of ["strings.xml", "widget.xml"]) {
+      const en = catalog(read(path.join(root, "app/src/main/res/values", leaf))).strings;
+      const translated = catalog(read(file(leaf))).strings;
+      assert.deepEqual([...translated.keys()].sort(), [...en.keys()].sort(), leaf);
+      for (const [key, body] of translated) {
+        assert.ok(body.trim().length > 0, `${key} is empty`);
+        assert.deepEqual(placeholders(body), placeholders(en.get(key)), `${key} changed its placeholders`);
+      }
+    }
+  });
+
+  test(`${name} plurals carry every category of the locale`, () => {
+    const plurals = catalog(read(file("strings.xml"))).plurals;
+    assertPluralCatalog(catalog(read(EN)).plurals, plurals, locale);
+    const categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+    for (const [key, forms] of plurals) {
+      assert.deepEqual(categories.filter((c) => !forms.has(c)), [], `${key} is missing a category`);
+    }
+  });
+
+  test(`${name} is offered`, () => {
+    const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
+    assert.match(core, new RegExp(`const val ${constant} = "${locale}"`));
+    assert.match(core, new RegExp(`val offered = listOf\\([^)]*\\b${constant}\\b`));
+  });
+}
 
 test("Arabic is laid out right to left with digits that can be typed elsewhere", () => {
   const manifest = read(path.join(root, "app/src/main/AndroidManifest.xml"));
@@ -203,7 +224,7 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN, UKRAINIAN\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
@@ -214,8 +235,6 @@ test("language preference only offers shipped catalogues", () => {
   assert.match(core, /const val SPANISH = "es"/);
   assert.ok(fs.existsSync(RU), "values-ru/strings.xml is missing");
   assert.match(core, /const val RUSSIAN = "ru"/);
-  assert.ok(fs.existsSync(UK), "values-uk/strings.xml is missing");
-  assert.match(core, /const val UKRAINIAN = "uk"/);
 });
 
 test("migrated screens carry no hardcoded UI text", () => {
