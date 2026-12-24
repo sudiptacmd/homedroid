@@ -987,8 +987,10 @@ Tailscale, Caddy and Cloudflare traffic arrives from localhost too, so qBittorre
 on every connection, this phone included. Its random password is on the module card (and in
 `/var/lib/qbittorrent/.homedroid-webui`); the `torrent` helper, Radarr, Sonarr and Prowlarr use
 it. Older installs get a login when qBittorrent is next updated. Radarr, Sonarr and Prowlarr create
-an initial login only if Forms authentication is
-enabled and the app has no account. Open **Connection details** on the dashboard module card,
+an initial login only if Forms authentication is enabled and the app has no account (Sonarr 5
+creates its own default Forms account first; Homedroid takes it over only when Sonarr's log
+proves InitialUserService created it and its generated password still signs in, leaving any
+account named `sonarr` that the user made themselves untouched). Open **Connection details** on the dashboard module card,
 then change the initial password in the app's settings after signing in. Existing logins stay
 in place.
 

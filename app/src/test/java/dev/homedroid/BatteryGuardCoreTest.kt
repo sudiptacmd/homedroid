@@ -246,6 +246,35 @@ class BatteryGuardCoreTest {
         val detect = BatteryGuardCore.detectScript().lines()
         assertEquals(BatteryGuardCore.CHARGE_CONTROLS.size, detect.size)
         assertEquals("if [ -e '/sys/class/power_supply/battery/batt_slate_mode' ]; then echo '/sys/class/power_supply/battery/batt_slate_mode'; fi", detect[0])
+        assertEquals("cat '/sys/class/power_supply/battery/batt_slate_mode'", BatteryGuardCore.readScript(slate))
+        assertEquals("cat '/sys/it'\\''s'", BatteryGuardCore.readScript(odd))
+    }
+
+    @Test fun externalResumeIsDetectedWithoutOverridingUnknownOrExternalPauses() {
+        val coral = BatteryGuardCore.CHARGE_CONTROLS.single { it.path == "/sys/class/power_supply/charger/charge_disable" }
+        assertEquals(true, BatteryGuardCore.parseControl(coral, "0\n"))
+        assertEquals(false, BatteryGuardCore.parseControl(coral, " 1 \r\n"))
+        assertNull(BatteryGuardCore.parseControl(coral, ""))
+        assertNull(BatteryGuardCore.parseControl(coral, "cat: Permission denied"))
+
+        val mtk = BatteryGuardCore.CHARGE_CONTROLS.last()
+        assertEquals(false, BatteryGuardCore.parseControl(mtk, "0 1\n"))
+        assertEquals(true, BatteryGuardCore.parseControl(mtk, "0 0\n"))
+        assertNull(BatteryGuardCore.parseControl(mtk, "0 0 0"))
+
+        // Stopped in memory, but the kernel reset the node to charging (e.g. USB replug on coral).
+        assertTrue(BatteryGuardCore.stopWasUndone(55, false, true, 45))
+        assertTrue(BatteryGuardCore.stopWasUndone(50, false, true, 45))
+        assertTrue(BatteryGuardCore.stopWasUndone(100, false, true, 45))
+        // At the lower level charging is resumed, even if the node never reads back the stop.
+        assertFalse(BatteryGuardCore.stopWasUndone(45, false, true, 45))
+        assertEquals(Action.ON, BatteryGuardCore.decideRoot(45, false, 45, 55))
+        // Still stopped, unreadable, unknown, externally paused or no battery level: nothing to do.
+        assertFalse(BatteryGuardCore.stopWasUndone(50, false, false, 45))
+        assertFalse(BatteryGuardCore.stopWasUndone(50, false, null, 45))
+        assertFalse(BatteryGuardCore.stopWasUndone(50, null, true, 45))
+        assertFalse(BatteryGuardCore.stopWasUndone(50, true, false, 45))
+        assertFalse(BatteryGuardCore.stopWasUndone(-1, false, true, 45))
     }
 
     @Test fun rootControlStopsAtTheUpperLevelAndResumesAtTheLowerOne() {

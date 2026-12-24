@@ -128,6 +128,32 @@ object BatteryGuardCore {
     fun writeScript(control: ChargeControl, action: Action): String =
         "printf '%s' ${RootCore.quote(control.value(action))} > ${RootCore.quote(control.path)}"
 
+    /** The script that prints [control]'s current value. Quoted for the root shell. */
+    fun readScript(control: ChargeControl): String =
+        "cat ${RootCore.quote(control.path)}"
+
+    /**
+     * Whether charging is currently allowed according to [readScript]'s [output], or null when the
+     * output does not match either [ChargeControl.resume] or [ChargeControl.stop] (for instance a
+     * write-only node or an unexpected format).
+     */
+    fun parseControl(control: ChargeControl, output: String): Boolean? = when (output.trim()) {
+        control.resume -> true
+        control.stop -> false
+        else -> null
+    }
+
+    /**
+     * Whether a stop the guard is holding was undone behind its back: between the levels or above,
+     * it believes charging is stopped ([allowed] false) but the control reads "charge" ([actual]),
+     * as some drivers reset it when USB is replugged (Pixel 4 XL). The stop is then written again.
+     * The remembered state is not changed on the strength of a read: a node that doesn't read back
+     * what was written would otherwise make the guard forget to resume at [low], and the phone would
+     * drain with charging switched off. At [low] and under, [decideRoot] resumes as usual.
+     */
+    fun stopWasUndone(level: Int, allowed: Boolean?, actual: Boolean?, low: Int): Boolean =
+        level in (low + 1)..100 && allowed == false && actual == true
+
     /** The script that prints which of the known control files exist on this phone, one per line. */
     fun detectScript(): String = CHARGE_CONTROLS.joinToString("\n") { "if [ -e ${RootCore.quote(it.path)} ]; then echo ${RootCore.quote(it.path)}; fi" }
 

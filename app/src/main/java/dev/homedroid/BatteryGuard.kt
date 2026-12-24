@@ -30,7 +30,7 @@ class BatteryGuard(context: Context, private val cfg: Config) {
     private val ctx: Context = context.applicationContext
     private var clock: ScheduledExecutorService? = null
 
-    private class Sent(val action: BatteryGuardCore.Action, val at: Long, val outcome: BatteryGuardCore.Outcome)
+    private class Sent(val action: BatteryGuardCore.Action, val at: Long, val outcome: BatteryGuardCore.Outcome, val again: Boolean = false)
     /** Guards the saved settings, [generation] and [last]. */
     private val lock = Any()
     /** Counts saves, so the result of a request made with older settings is not recorded over newer ones. */
@@ -163,17 +163,24 @@ class BatteryGuard(context: Context, private val cfg: Config) {
         if (file.isEmpty()) return
         val control = BatteryGuardCore.CHARGE_CONTROLS.first { it.path == file }
         val (known, made) = synchronized(lock) { allowed to generation }
-        val action = BatteryGuardCore.decideRoot(level, known, s.low, s.high) ?: return
+        val due = BatteryGuardCore.decideRoot(level, known, s.low, s.high)
+        // Some drivers (sm8150_bms on Pixel 4 XL) reset the control to "charge" on USB replug, so
+        // while we hold a stop the file is read back. A failed read or an unknown format changes nothing.
+        val again = due == null && known == false && Root.get(ctx).run(BatteryGuardCore.readScript(control)).let {
+            it.code == 0 && BatteryGuardCore.stopWasUndone(level, known, BatteryGuardCore.parseControl(control, it.output), s.low)
+        }
+        val action = due ?: if (again) BatteryGuardCore.Action.OFF else return
         val before = synchronized(lock) { last }
-        val sent = Sent(action, System.currentTimeMillis(), BatteryGuardCore.writeOutcome(Root.get(ctx).run(BatteryGuardCore.writeScript(control, action)).code))
+        val sent = Sent(action, System.currentTimeMillis(), BatteryGuardCore.writeOutcome(Root.get(ctx).run(BatteryGuardCore.writeScript(control, action)).code), again)
         synchronized(lock) {
             // What the hardware does is recorded whatever happened to the settings meanwhile; a release
             // queued behind this tick writes "charge" after it.
             if (sent.outcome.ok) allowed = action == BatteryGuardCore.Action.ON
             if (made == generation) last = sent
         }
-        if (before?.action != action || before.outcome.ok != sent.outcome.ok)
-            Jobs.line("Battery guard: $level%, ${if (action == BatteryGuardCore.Action.OFF) "stopped" else "resumed"} charging" + if (sent.outcome.ok) "" else " (${sent.outcome.text}); trying again next minute")
+        // Logged once, not every minute, even for a control that keeps reading "charge".
+        if (before?.action != action || before.outcome.ok != sent.outcome.ok || (again && !before.again))
+            Jobs.line("Battery guard: $level%, ${if (again) "charging came back on by itself; stopped" else if (action == BatteryGuardCore.Action.OFF) "stopped" else "resumed"} charging" + if (sent.outcome.ok) "" else " (${sent.outcome.text}); trying again next minute")
     }
 
     /**

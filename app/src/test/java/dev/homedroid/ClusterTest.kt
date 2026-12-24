@@ -124,6 +124,35 @@ class ClusterTest {
         assertEquals(2, state.peers().size)
     }
 
+    @Test fun tailscaleAddressIsKeptWhileItAnswers() {
+        var saves = 0
+        val state = ClusterState("{}", "f".repeat(64), persist = { saves++ })
+        val p = peer('a', address = "100.101.102.103")
+        state.add(p)
+        val before = saves
+        state.seen(p, "192.168.0.20") // mDNS or a request over Wi-Fi
+        assertEquals("100.101.102.103", p.address)
+        assertEquals(before, saves)
+        state.seen(p, "100.64.0.9") // a new Tailscale address is still followed
+        assertEquals("100.64.0.9", p.address)
+    }
+
+    @Test fun lanAddressReplacesATailscaleAddressThatStoppedAnswering() {
+        val state = ClusterState("{}", "f".repeat(64))
+        val p = peer('a', address = "100.101.102.103")
+        state.add(p)
+        p.failing = true
+        state.seen(p, p.address) // it answers again
+        state.seen(p, "192.168.0.20")
+        assertEquals("100.101.102.103", p.address)
+        p.failing = true
+        state.seen(p, "192.168.0.20")
+        assertEquals("192.168.0.20", p.address)
+        assertFalse(p.failing)
+        state.seen(p, "192.168.0.21") // LAN addresses change freely, as before
+        assertEquals("192.168.0.21", p.address)
+    }
+
     @Test fun peerAddressesCannotCarryPathsOrHeaders() {
         assertTrue(Peer.validHost("192.168.1.20"))
         assertTrue(Peer.validHost("fe80::1%wlan0"))
