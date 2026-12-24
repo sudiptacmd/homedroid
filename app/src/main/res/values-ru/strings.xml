@@ -452,7 +452,7 @@
     <string name="settings_keys_saved">Ключи SSH сохранены</string>
     <string name="apps_search">Поиск приложений</string>
     <string name="apps_no_matches">Нет подходящих приложений</string>
-    <string name="apps_custom_not_isolated">Свой образ: без изоляции Docker. Он работает с доступом самого Homedroid — запускайте только те образы, которым доверяете.</string>
+    <string name="apps_custom_not_isolated">Свой образ: без изоляции Docker. Он работает с доступом самого Homedroid, включая общую память, — запускайте только те образы, которым доверяете.</string>
     <string name="apps_mosquitto_description">Брокер MQTT для Home Assistant, Zigbee2MQTT и других устройств умного дома.</string>
     <string name="apps_mosquitto_resource_note">Потребление памяти растёт с числом подключённых устройств и сообщений в очереди.</string>
     <string name="apps_minecraft_description">Хостите сервер Minecraft Java Edition на Paper. Выберите версию Paper, примите EULA Minecraft в панели управления и заходите на этот телефон по порту 25565 из клиента Java Edition.</string>

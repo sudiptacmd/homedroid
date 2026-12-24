@@ -829,7 +829,12 @@ class ServerService : Service() {
                 Jobs.line("$ref already up to date")
             } else {
                 Jobs.clearProgress()
-                oci.pull(ref, dir, Jobs::line) { done, total -> Jobs.reportBytes(done, total) }
+                try {
+                    oci.pull(ref, dir, Jobs::line) { done, total -> Jobs.reportBytes(done, total) }
+                } finally {
+                    // Gone already on success; after a failure don't leave half an image filling the phone.
+                    alpine.removeGuestHost(File(dir.path + ".partial"))
+                }
                 Jobs.clearProgress()
             }
             alpine.prepareRootfs(dir)

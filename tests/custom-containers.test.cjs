@@ -165,3 +165,18 @@ test('mock server forgets a registry password when the image changes registry', 
     srv.close();
   }
 });
+
+test('hostile names, descriptions, images and labels are escaped on the card and in start order', () => {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const start = script.indexOf('// ---- Modules');
+  const end = script.indexOf('const findMod =', start);
+  const ctx = vm.createContext({esc, icon: () => '', badge: () => '', appUrl: p => `http://host:${p}`, GUIDES: {}, tailscaleInfo: () => '', setHTML() {}, renderJob() {}, $: () => ({}), api: async () => ({}), node: null});
+  vm.runInContext(script.slice(start, end) + '\nthis.exports = {modCard, setModules: m => { modules = m; }};', ctx);
+  const evil = '"><img src=x onerror=alert(1)>';
+  ctx.exports.setModules({job: {running: false}, core: [], apps: []});
+  for (const installed of [false, true]) {
+    const out = ctx.exports.modCard({id: 'custom-x', name: evil, description: evil, image: evil, storageLabel: evil, storageDir: evil, port: 8088, kind: 'app',
+      custom: true, installed, enabled: true, state: 'running', update: {status: 'error', error: evil, installedVersion: evil}});
+    assert.doesNotMatch(out, /<img/);
+  }
+});

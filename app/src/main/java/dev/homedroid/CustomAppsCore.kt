@@ -119,7 +119,8 @@ object CustomAppsCore {
         if (name.isEmpty() || name.length > 60 || name.any { it.isISOControl() }) {
             throw IllegalArgumentException("Enter a name (1–60 characters without control characters)")
         }
-        val id = customId(raw.id.ifBlank { name })
+        // A name without Latin letters or digits gives no id: use the image's name then.
+        val id = customId(raw.id.ifBlank { name }).ifEmpty { customId(raw.image.substringBefore('@').substringAfterLast('/').substringBefore(':')) }
         if (!ID_RE.matches(id)) {
             throw IllegalArgumentException("Module ID must be 2–40 lowercase letters, numbers or hyphens")
         }
@@ -738,7 +739,7 @@ object CustomAppsCore {
         }
         if (out.any { it.guestPath == guest }) return
         val hostPath = host.startsWith("/") || host.startsWith(".") || host.startsWith("~") || host.startsWith("$")
-        if (hostPath) warnings += warning("Phone folder %1 is not shared; a private app folder is used instead", host)
+        if (hostPath) warnings += warning("Phone folder %1 is not mounted at that path; a private app folder is used instead", host)
         val base = if (hostPath || host.isEmpty()) guest.substringAfterLast('/') else host
         var name = base.lowercase().replace(Regex("[^a-z0-9_-]+"), "-").trim('-').take(28)
         if (name.isEmpty() || !name[0].isLetterOrDigit() || name == "storage") name = "data"

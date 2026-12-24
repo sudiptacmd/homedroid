@@ -58,44 +58,39 @@ class Oci(
 
         val partial = File(dest.path + ".partial")
         partial.deleteRecursivelyNoFollow()
-        try {
-            val tar = Tar(partial, oci = true)
-            val layers = manifest.getJSONArray("layers")
-            val total = totalLayerBytes(layers)
-            var doneBefore = 0L
-            onProgress?.invoke(0, total)
-            for (i in 0 until layers.length()) {
-                val layer = layers.getJSONObject(i)
-                val digest = layer.getString("digest")
-                val type = layer.optString("mediaType")
-                if (!supportsLayer(type)) throw IOException("unsupported layer type $type")
-                RootfsCore.requireRoom(dest, layer.optLong("size"))
-                log("  layer ${i + 1}/${layers.length()}: ${layer.optLong("size") shr 20} MB")
-                open(image, "blobs/$digest", "*/*").first.use { raw ->
-                    // Counts the compressed bytes read from the registry, which is what the manifest's sizes are.
-                    val counted = if (onProgress == null) raw
-                    else JobProgressCore.CountingInputStream(raw) { n -> onProgress(doneBefore + n, total) }
-                    // Sizes in the manifest are untrusted, so watch the free space while unpacking too.
-                    extractLayer(counted, type, digest, { unpacked ->
-                        var checked = 0L
-                        tar.extract(JobProgressCore.CountingInputStream(unpacked) { n ->
-                            if (n - checked >= (32L shl 20)) { checked = n; RootfsCore.requireRoom(dest, 0) }
-                        })
-                    }, zstd)
-                }
-                doneBefore += layer.optLong("size")
+        val tar = Tar(partial, oci = true)
+        val layers = manifest.getJSONArray("layers")
+        val total = totalLayerBytes(layers)
+        var doneBefore = 0L
+        onProgress?.invoke(0, total)
+        for (i in 0 until layers.length()) {
+            val layer = layers.getJSONObject(i)
+            val digest = layer.getString("digest")
+            val type = layer.optString("mediaType")
+            if (!supportsLayer(type)) throw IOException("unsupported layer type $type")
+            RootfsCore.requireRoom(dest, layer.optLong("size"))
+            log("  layer ${i + 1}/${layers.length()}: ${layer.optLong("size") shr 20} MB")
+            open(image, "blobs/$digest", "*/*").first.use { raw ->
+                // Counts the compressed bytes read from the registry, which is what the manifest's sizes are.
+                val counted = if (onProgress == null) raw
+                else JobProgressCore.CountingInputStream(raw) { n -> onProgress(doneBefore + n, total) }
+                // Sizes in the manifest are untrusted, so watch the free space while unpacking too.
+                extractLayer(counted, type, digest, { unpacked ->
+                    var checked = 0L
+                    tar.extract(JobProgressCore.CountingInputStream(unpacked) { n ->
+                        if (n - checked >= (32L shl 20)) { checked = n; RootfsCore.requireRoom(dest, 0) }
+                    })
+                }, zstd)
             }
-            // A layer may ship links under our file names: unlink them so nothing is written through them.
-            File(partial, CONFIG_FILE).apply { delete() }.writeText(config.getJSONObject("config").toString())
-            File(partial, META_FILE).delete()
-            writeMeta(partial, ref, resolvedDigest ?: configDigest)
-            dest.deleteRecursivelyNoFollow()
-            if (!partial.renameTo(dest)) throw IOException("could not move image into place")
-            log("  done")
-        } finally {
-            // Gone already on success; after a failure don't leave half an image filling the phone.
-            partial.deleteRecursivelyNoFollow()
+            doneBefore += layer.optLong("size")
         }
+        // A layer may ship links under our file names: unlink them so nothing is written through them.
+        File(partial, CONFIG_FILE).apply { delete() }.writeText(config.getJSONObject("config").toString())
+        File(partial, META_FILE).delete()
+        writeMeta(partial, ref, resolvedDigest ?: configDigest)
+        dest.deleteRecursivelyNoFollow()
+        if (!partial.renameTo(dest)) throw IOException("could not move image into place")
+        log("  done")
     }
 
     /** Resolves the current remote manifest digest for [ref] and [arch] without downloading layers. */

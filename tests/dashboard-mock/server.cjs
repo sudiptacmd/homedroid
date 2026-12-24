@@ -598,7 +598,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       const normalize = (body, existingId = null) => {
         const name = String(body.name || '').trim();
         if (!name || name.length > 60) fail(400, 'Enter a name (1–60 characters without control characters)');
-        const slug = slugify(String(body.id || '').trim() || name).replace(/^custom-/, '').slice(0, 33).replace(/-+$/, '');
+        const slug = slugify(String(body.id || '').trim() || name).replace(/^custom-/, '').slice(0, 33).replace(/-+$/, '')
+          || slugify(String(body.image || '').split('@')[0].split('/').pop().split(':')[0]);
         const id = existingId || (slug ? `custom-${slug}` : '');
         if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) fail(400, 'Module ID must be 2–40 lowercase letters, numbers or hyphens');
         if (reserved.has(id)) fail(400, `The ID "${id}" is reserved by a built-in module; choose another name or ID`);

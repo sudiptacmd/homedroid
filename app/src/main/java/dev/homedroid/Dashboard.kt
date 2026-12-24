@@ -927,7 +927,11 @@ class Dashboard(private val ctx: Context) {
     private fun takenPorts(): Map<Int, String> = buildMap {
         for (a in apps.builtInCatalog) if (a.port > 0 && apps.isInstalled(a)) put(a.port, a.name)
         for (d in deploys.all()) put(d.port, d.name)
-        for (p in listOf(cfg.sshPort, cfg.dashboardPort, cfg.webPort, Terminal.port(cfg.sshPort), ClusterState.PORT)) put(p, "Homedroid")
+        for (r in runCatching { PortForwardCore.load(File(ctx.filesDir, "port-forwards.json").readText()) }.getOrDefault(emptyList())) put(r.listenPort, r.name)
+        for (p in listOf(
+            cfg.sshPort, cfg.dashboardPort, cfg.webPort, Terminal.port(cfg.sshPort), ClusterState.PORT,
+            AiCore.PORT, AiCore.LOCAL_PORT, SolverCore.PORT,
+        )) put(p, "Homedroid")
     }
 
     private fun moduleConnection(id: String): Response {
@@ -1130,6 +1134,8 @@ class Dashboard(private val ctx: Context) {
         if (Jobs.running) return Response.error(409, "Another job is running on ${cluster.name}; wait for it to finish")
         if (kind == "modules") {
             val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
+            // The other phone may define this id differently, so its data and library can't be matched safely.
+            if (app.custom) return Response.error(409, "Custom containers can’t be moved between phones yet")
             val arch = Oci.archFor(paths.libDir)
             if (app.arches.isNotEmpty() && arch !in app.arches) return Response.error(409, "${app.name} isn't available for ${cluster.name}'s CPU ($arch)")
         } else {
@@ -1231,7 +1237,7 @@ class Dashboard(private val ctx: Context) {
         val appRoutes = if (body.has("appRoutes")) {
             val (appRouteList, error) = TailscaleServeCore.validateAppRoutes(
                 body.optJSONObject("appRoutes") ?: JSONObject(),
-                apps.installed().associate { it.id to it.port },
+                apps.installed().filter { it.port > 0 }.associate { it.id to it.port },
                 TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes),
                 apps.installed().filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
                     .associate { it.id to it.name },

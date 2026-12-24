@@ -85,7 +85,11 @@ class Tar(private val root: File, private val oci: Boolean = false) {
                     val source = normalize(link)?.let { resolve(it, followLast = true) }
                     deleteHost(target)
                     target.parentFile?.mkdirs()
-                    if (source != null && source.isFile) source.copyTo(target, overwrite = true)
+                    if (source != null && source.isFile) {
+                        // A link costs a whole copy here, so a small layer could fill the disk.
+                        RootfsCore.requireRoom(root, source.length())
+                        source.copyTo(target, overwrite = true)
+                    }
                     chmod(target, mode)
                 }
                 '0', '\u0000', '7' -> {

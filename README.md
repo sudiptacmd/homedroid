@@ -774,6 +774,18 @@ fraction of your line speed because one radio serves both connections. Turn it o
 **Settings → Services & connections → Wi-Fi repeater** or from **Modules** in the dashboard.
 [Wi-Fi repeater guide](docs/guides/wifi-repeater.md).
 
+## Your own container images
+
+**Modules → Add container** runs a Linux image from Docker Hub, ghcr.io or a private registry. You can paste a `docker run` command or a Compose service; settings Homedroid cannot apply are listed as warnings.
+
+> [!WARNING]
+> Homedroid has no Docker. An image runs with `proot` inside Homedroid's own Android account and is **not isolated**: it can read and change Homedroid's files, including other modules' data and saved passwords, read shared storage and the SD card if Homedroid can, and use root if you granted root to Homedroid. Only run images you trust.
+
+- Ports must be 1024 or higher and free. Images that need root privileges, Linux capabilities or their own network may not work.
+- A tag such as `:latest` can change. Homedroid compares the registry's digest and offers **Update** (and **Update all**) when it does. Automatic module updates skip your own images, so new code only arrives when you ask for it. Pin `@sha256:…` to never change.
+- Registries must use HTTPS. A saved registry password is encrypted on the phone and cleared when the image moves to another registry.
+- Your container definitions are not part of module backups, and these containers cannot be moved between clustered phones.
+
 ## Module backups and restore
 
 Homedroid can back up chosen modules on a schedule, without root. Open **Backups** in the dashboard (or **Settings → Module

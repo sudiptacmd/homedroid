@@ -248,7 +248,7 @@ class CustomAppsCoreTest {
         assertEquals(mapOf("A" to "1"), res.config.env)
         assertEquals(listOf("/config"), res.config.volumes.map { it.guestPath })
         val text = res.warnings.joinToString("\n") { it.message }
-        for (key in listOf("privileged", "host", "user", "cap_add", "depends_on", "long-form volumes", "not filled in", "not shared")) {
+        for (key in listOf("privileged", "host", "user", "cap_add", "depends_on", "long-form volumes", "not filled in", "not mounted")) {
             assertTrue("$key in $text", key in text)
         }
     }

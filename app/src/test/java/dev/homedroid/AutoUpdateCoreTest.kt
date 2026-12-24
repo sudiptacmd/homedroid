@@ -117,4 +117,8 @@ class AutoUpdateCoreTest {
         assertEquals(listOf("b", "c"), AutoUpdateCore.idsToUpdate(eligible, true))
         assertTrue(AutoUpdateCore.idsToUpdate(emptyList(), true).isEmpty())
     }
+
+    @Test fun userContainersAreNeverUpdatedUnattended() {
+        assertEquals(listOf("a"), AutoUpdateCore.idsToUpdate(listOf("a" to "apk", "custom-x" to "oci-remote"), false))
+    }
 }

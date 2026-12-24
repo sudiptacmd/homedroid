@@ -437,7 +437,7 @@
     <string name="settings_keys_saved">Chaves SSH salvas</string>
     <string name="apps_search">Buscar apps</string>
     <string name="apps_no_matches">Nenhum app encontrado</string>
-    <string name="apps_custom_not_isolated">Imagem personalizada: sem o isolamento do Docker. Ela usa o mesmo acesso do Homedroid; execute apenas imagens em que você confia.</string>
+    <string name="apps_custom_not_isolated">Imagem personalizada: sem o isolamento do Docker. Ela usa o mesmo acesso do Homedroid, inclusive ao armazenamento compartilhado; execute apenas imagens em que você confia.</string>
     <string name="apps_mosquitto_description">Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.</string>
     <string name="apps_mosquitto_resource_note">O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.</string>
     <string name="apps_minecraft_description">Hospede um servidor de Minecraft Java Edition com Paper. Escolha a versão do Paper, aceite o EULA do Minecraft na folha de gerenciamento e entre neste celular na porta 25565 com um cliente Java Edition compatível.</string>
