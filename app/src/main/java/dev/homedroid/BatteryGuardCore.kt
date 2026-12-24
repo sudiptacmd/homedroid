@@ -242,4 +242,31 @@ object BatteryGuardCore {
         allowed == false -> "holding"
         else -> "charging"
     }
+
+    /** How long the charger may stay off once the guard asked for it, before that is reported. */
+    const val WARN_AFTER_MS = 10 * 60_000L
+    /** Below this, an unplugged phone is reported whatever the guard asked for. */
+    const val CRITICAL_LEVEL = 10
+    /** How often a warning that still holds is repeated. */
+    const val REPEAT_MS = 60 * 60_000L
+
+    /** Why the user should look at the charger now. */
+    enum class Warning(val id: String) { NOT_CHARGING("not_charging"), CRITICAL("critical") }
+
+    /**
+     * A phone that should be charging but isn't: the guard has wanted the charger on since
+     * [onSince] (null when it hasn't) and [WARN_AFTER_MS] have passed, or the battery is down to
+     * [CRITICAL_LEVEL] without power. Either way the plug didn't switch, or the charger has no
+     * power, and the phone will run flat and take the server with it unless someone looks.
+     */
+    fun warning(level: Int, charging: Boolean, onSince: Long?, now: Long): Warning? = when {
+        charging || level !in 0..100 -> null
+        level <= CRITICAL_LEVEL -> Warning.CRITICAL
+        onSince != null && now - onSince >= WARN_AFTER_MS -> Warning.NOT_CHARGING
+        else -> null
+    }
+
+    /** Whether to show [now]'s warning: a new or different one at once, the same one again after [REPEAT_MS]. */
+    fun shouldNotify(warning: Warning, last: Warning?, lastAt: Long, now: Long): Boolean =
+        warning != last || now - lastAt >= REPEAT_MS
 }

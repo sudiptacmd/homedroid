@@ -646,4 +646,9 @@
     <string name="disclosure_install_updates_body">Para atualizar o Homedroid pelo painel, o Android precisa que “Instalar apps desconhecidos” esteja ativado para o Homedroid. O Homedroid usa isso apenas para instalar as próprias atualizações, que são verificadas com o SHA256SUMS da versão e precisam ser assinadas com a mesma chave deste app. Ele não instala mais nada, e o Android ainda pede que você confirme cada atualização. O Android abrirá as configurações em seguida. Você pode desativar isso a qualquer momento por lá.</string>
     <string name="update_allow_notification_title">Permitir atualizações do Homedroid</string>
     <string name="update_allow_notification_text">Toque para ver o motivo e abrir a configuração do Android</string>
+    <string name="battery_guard_channel">Proteção da bateria</string>
+    <string name="battery_guard_critical_title">Bateria em %1$d%% e sem carregar</string>
+    <string name="battery_guard_critical_body">A Proteção da bateria não consegue ligar o carregador. Verifique agora a tomada inteligente e o carregador, ou o celular vai desligar e levar o servidor junto.</string>
+    <string name="battery_guard_not_charging_title">O carregamento não voltou</string>
+    <string name="battery_guard_not_charging_body">A Proteção da bateria pediu para a tomada ligar há %1$d minutos e o celular ainda não está carregando (%2$d%%). Verifique se a tomada responde e se o carregador tem energia.</string>
 </resources>

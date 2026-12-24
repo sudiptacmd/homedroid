@@ -339,4 +339,25 @@ class BatteryGuardCoreTest {
         assertEquals("root_off", BatteryGuardCore.writeOutcome(RootCore.NO_SHELL_CODE).code)
         for (code in listOf(1, 2, 126, 127, 255)) { val o = BatteryGuardCore.writeOutcome(code); assertFalse(o.ok); assertEquals("write_failed", o.code); assertTrue(o.text.isNotEmpty()) }
     }
+
+    @Test fun warnsWhenChargingDoesNotResume() {
+        val t = 1_700_000_000_000L
+        val after = BatteryGuardCore.WARN_AFTER_MS
+        assertNull("not wanted yet", BatteryGuardCore.warning(35, false, null, t))
+        assertNull("wanted, but just now", BatteryGuardCore.warning(35, false, t, t + after - 1))
+        assertEquals(BatteryGuardCore.Warning.NOT_CHARGING, BatteryGuardCore.warning(35, false, t, t + after))
+        assertNull("charging again: all is well", BatteryGuardCore.warning(35, true, t, t + after))
+        assertEquals("flat soon, whatever the guard asked", BatteryGuardCore.Warning.CRITICAL, BatteryGuardCore.warning(10, false, null, t))
+        assertNull(BatteryGuardCore.warning(10, true, null, t))
+        assertNull("a nonsense reading", BatteryGuardCore.warning(-1, false, t, t + after))
+    }
+
+    @Test fun repeatsAWarningHourlyButAChangeAtOnce() {
+        val t = 1_700_000_000_000L
+        val nc = BatteryGuardCore.Warning.NOT_CHARGING
+        assertTrue("first time", BatteryGuardCore.shouldNotify(nc, null, 0, t))
+        assertFalse("same, too soon", BatteryGuardCore.shouldNotify(nc, nc, t, t + BatteryGuardCore.REPEAT_MS - 1))
+        assertTrue("same, an hour later", BatteryGuardCore.shouldNotify(nc, nc, t, t + BatteryGuardCore.REPEAT_MS))
+        assertTrue("now critical", BatteryGuardCore.shouldNotify(BatteryGuardCore.Warning.CRITICAL, nc, t, t + 1))
+    }
 }
