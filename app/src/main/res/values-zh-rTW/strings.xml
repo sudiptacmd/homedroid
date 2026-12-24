@@ -443,6 +443,14 @@
     <string name="settings_keys_saved">SSH 金鑰已儲存</string>
     <string name="apps_search">搜尋應用程式</string>
     <string name="apps_no_matches">找不到相符的應用程式</string>
+    <string name="apps_filter_all">全部</string>
+    <string name="apps_filter_running">執行中</string>
+    <string name="apps_filter_installed">已安裝</string>
+    <string name="apps_show_all">顯示所有應用程式</string>
+    <string name="apps_empty_running_title">目前沒有執行中的應用程式</string>
+    <string name="apps_empty_running_body">安裝或啟用應用程式後，就會顯示在這裡。</string>
+    <string name="apps_empty_installed_title">尚未安裝任何應用程式</string>
+    <string name="apps_empty_installed_body">從應用程式庫挑選一個開始使用。安裝會在背景進行。</string>
     <string name="apps_mosquitto_description">供 Home Assistant、Zigbee2MQTT 和其他智慧家庭裝置使用的 MQTT Broker。</string>
     <string name="apps_mosquitto_resource_note">記憶體用量會隨連線裝置和排隊訊息數增加。</string>
     <string name="apps_minecraft_description">使用 Paper 架設 Minecraft Java Edition 伺服器。選擇 Paper 版本，從管理面板接受 Minecraft EULA，然後使用相符的 Java Edition 用戶端連線到這支手機的連接埠 25565。</string>

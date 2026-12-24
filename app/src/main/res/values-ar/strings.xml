@@ -459,6 +459,14 @@
     <string name="settings_keys_saved">تم حفظ مفاتيح SSH</string>
     <string name="apps_search">البحث في التطبيقات</string>
     <string name="apps_no_matches">لا توجد تطبيقات مطابقة</string>
+    <string name="apps_filter_all">الكل</string>
+    <string name="apps_filter_running">قيد التشغيل</string>
+    <string name="apps_filter_installed">المثبّتة</string>
+    <string name="apps_show_all">عرض كل التطبيقات</string>
+    <string name="apps_empty_running_title">لا يوجد شيء قيد التشغيل</string>
+    <string name="apps_empty_running_body">ثبّت تطبيقًا أو شغّل أحد التطبيقات ليظهر هنا.</string>
+    <string name="apps_empty_installed_title">لم يُثبَّت أي تطبيق بعد</string>
+    <string name="apps_empty_installed_body">اختر تطبيقًا من المكتبة للبدء. يستمر التثبيت في الخلفية.</string>
     <string name="apps_mosquitto_description">وسيط MQTT لأنظمة Home Assistant وZigbee2MQTT وأجهزة المنزل الذكي الأخرى.</string>
     <string name="apps_mosquitto_resource_note">يزداد استخدام الذاكرة مع عدد الأجهزة المتصلة والرسائل في قائمة الانتظار.</string>
     <string name="apps_connection_details">المنفذ %1$d\nاسم المستخدم %2$s\nكلمة المرور الافتراضية %3$s</string>

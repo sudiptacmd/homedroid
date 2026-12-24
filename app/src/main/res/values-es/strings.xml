@@ -446,6 +446,14 @@
     <string name="settings_keys_saved">Claves SSH guardadas</string>
     <string name="apps_search">Buscar apps</string>
     <string name="apps_no_matches">No hay apps que coincidan</string>
+    <string name="apps_filter_all">Todas</string>
+    <string name="apps_filter_running">En ejecución</string>
+    <string name="apps_filter_installed">Instaladas</string>
+    <string name="apps_show_all">Mostrar todas las apps</string>
+    <string name="apps_empty_running_title">No hay nada en ejecución</string>
+    <string name="apps_empty_running_body">Instala una app o activa una y aparecerá aquí.</string>
+    <string name="apps_empty_installed_title">Todavía no hay apps instaladas</string>
+    <string name="apps_empty_installed_body">Elige una de la biblioteca para empezar. La instalación continúa en segundo plano.</string>
     <string name="apps_mosquitto_description">Broker MQTT para Home Assistant, Zigbee2MQTT y otros dispositivos domóticos.</string>
     <string name="apps_mosquitto_resource_note">El uso de memoria crece con los dispositivos conectados y los mensajes en cola.</string>
     <string name="apps_minecraft_description">Aloja un servidor de Minecraft Java Edition con Paper. Elige una versión de Paper, acepta el EULA de Minecraft desde la hoja de gestión y conéctate a este teléfono por el puerto 25565 con un cliente Java Edition de la misma versión.</string>

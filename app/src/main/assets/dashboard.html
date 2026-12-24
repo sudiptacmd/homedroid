@@ -147,6 +147,8 @@ h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); t
 .section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 28px 0 10px; }
 .section-head h2 { margin: 0; }
 .section-head .acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mod-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 8px; }
+.mod-tools .seg { flex-wrap: wrap; max-width: 100%; }
 
 .badge { display: inline-flex; align-items: center; gap: 6px; height: 21px; padding: 0 8px; border-radius: 99px; font-size: calc(12px * var(--fs)); font-weight: 550; background: var(--code); color: var(--muted); white-space: nowrap; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -1501,8 +1503,17 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     <section data-view="modules" class="hidden">
       <div class="page-head"><div><h1>Modules</h1><div class="sub">Your server, built around you. Enable services and install apps as you need them.</div></div></div>
       <div id="jobBox"></div>
-      <input id="modSearch" type="search" data-input="modSearch" style="max-width:18rem">
+      <div class="mod-tools">
+        <input id="modSearch" type="search" data-input="modSearch" style="max-width:18rem">
+        <div class="seg" id="modFilter" role="group" aria-label="Show modules">
+          <button type="button" data-act="modFilter" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-act="modFilter" data-filter="running" aria-pressed="false">Running</button>
+          <button type="button" data-act="modFilter" data-filter="installed" aria-pressed="false">Installed</button>
+        </div>
+      </div>
       <p id="modNoMatches" class="hint hidden" role="status"></p>
+      <p id="modNoneRunning" class="hint hidden" role="status">No modules are running.</p>
+      <button type="button" id="modShowAll" class="btn sm hidden" data-act="modFilter" data-filter="all">Show all</button>
       <h2 id="modCoreHeading">Built-in</h2>
       <div class="grid" id="modCore"></div>
       <div class="section-head" id="modAppsHeading">
@@ -2193,6 +2204,11 @@ const DASH_ROWS = [
   ['All hosts', 'Todos os hosts', 'كل المضيفين', 'Все хосты'],
   ['Status', 'Status', 'الحالة', 'Статус'],
   ['All', 'Todos', 'الكل', 'Все'],
+  ['Running', 'Em execução', 'قيد التشغيل', 'Запущенные'],
+  ['Installed', 'Instalados', 'المثبّتة', 'Установленные'],
+  ['Show all', 'Mostrar tudo', 'عرض الكل', 'Показать все'],
+  ['Show modules', 'Mostrar módulos', 'عرض الوحدات', 'Показывать модули'],
+  ['No modules are running.', 'Nenhum módulo em execução.', 'لا توجد وحدات قيد التشغيل.', 'Нет запущенных модулей.'],
   ['How many', 'Quantas', 'العدد', 'Сколько'],
   ['Last 100', 'Últimas 100', 'آخر 100', 'Последние 100'],
   ['Last 250', 'Últimas 250', 'آخر 250', 'Последние 250'],
@@ -3666,6 +3682,7 @@ function route() {
   if (tab === 'camera' && t !== 'camera') { stopListening(); closeLive(); }
   if (tab === 'cameras' && t !== 'cameras') stopWall();
   tab = t in POLL ? t : 'overview';
+  if (tab === 'modules') modHeld = [];
   if (document.documentElement.dataset.role === 'viewer' && !['overview', 'modules', 'deploys'].includes(tab)) tab = 'overview';
   if (tab === 'settings') { settingsLoaded = false; settingsDirty.clear(); $('#settingsMessage').textContent = ''; }
   $$('[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -5089,23 +5106,49 @@ function modResources(r, note = null) {
     <span>${icon('cpu')}CPU <b class="lvl ${esc(r.cpu)}">${esc(r.cpu)}</b></span>
     ${note ? `<small lang="${note.locale}">${esc(note.text)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`;
 }
+// Filter and order: running first, then installed, then the rest, by name. [modHeld] is the list as
+// drawn: a poll keeps it and only appends new matches, so cards don't move or vanish while in use.
+// It is rebuilt on opening the page, changing the filter or changing phone.
+const MOD_FILTERS = ['all', 'running', 'installed'];
+const MOD_ACTIVE = ['running', 'starting', 'backoff', 'stopping', 'ready'];
+let modFilter = 'all', modHeld = [];
+const modStage = x => !x.installed ? 2 : x.enabled && MOD_ACTIVE.includes(x.state) ? 0 : 1;
+function modArrange(list) {
+  const limit = modFilter === 'running' ? 0 : modFilter === 'installed' ? 1 : 2;
+  const held = new Set(modHeld);
+  list.filter(x => modStage(x) <= limit && !held.has(x.id))
+    .sort((a, b) => modStage(a) - modStage(b) || a.name.localeCompare(b.name, 'en', {sensitivity: 'base'}))
+    .forEach(x => modHeld.push(x.id));
+  const byId = new Map(list.map(x => [x.id, x]));
+  return modHeld.map(id => byId.get(id)).filter(Boolean);
+}
+function setModFilter(value) {
+  modFilter = MOD_FILTERS.includes(value) ? value : 'all';
+  modHeld = [];
+  $$('#modFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === modFilter)));
+  drawModuleList();
+}
 function drawModuleList() {
   if (!modules) return;
   const query = $('#modSearch').value.trim().toLowerCase();
+  const shown = modArrange([...modules.core, ...modules.apps]);
   let count = 0;
   for (const [selector, group] of [['#modCore', modules.core], ['#modApps', modules.apps]]) {
-    const matches = group.filter(x => [x.name, x.id].some(value => value.toLowerCase().includes(query)))
-      .sort((a, b) => a.name.localeCompare(b.name, 'en', {sensitivity: 'base'}));
+    const members = new Set(group.map(x => x.id));
+    const matches = shown.filter(x => members.has(x.id) && [x.name, x.id].some(value => value.toLowerCase().includes(query)));
     setHTML($(selector), matches.map(modCard).join(''));
-    $(selector + 'Heading').classList.toggle('hidden', !!query && !matches.length);
+    $(selector + 'Heading').classList.toggle('hidden', (!!query || modFilter !== 'all') && !matches.length);
     count += matches.length;
   }
   $('#modNoMatches').classList.toggle('hidden', !query || count > 0);
+  $('#modNoneRunning').classList.toggle('hidden', !!query || count > 0 || modFilter !== 'running');
+  $('#modShowAll').classList.toggle('hidden', count > 0 || modFilter === 'all');
   setHTML($('#modAppsActs'), renderModAppsActsMarkup(modules));
 }
 async function renderModules() {
   const targetNode = node, check = modCheckedNode !== targetNode;
   modules = await api('modules' + (check ? '?check=1' : ''));
+  if (check) modHeld = [];
   modCheckedNode = targetNode;
   renderJob(modules.job, $('#jobBox'));
   drawModuleList();
@@ -6873,6 +6916,7 @@ const ACT = {
     finally { b.disabled = false; }
   },
   toggleMod,
+  modFilter: b => { store('hd.modFilter', b.dataset.filter); setModFilter(b.dataset.filter); },
   setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
@@ -8352,6 +8396,7 @@ $('#modSearch').setAttribute('aria-label', moduleSearchText.label);
 $('#modSearch').lang = $('#modNoMatches').lang = moduleSearchLocale;
 $('#modNoMatches').textContent = moduleSearchText.empty;
 INP.modSearch = drawModuleList;
+setModFilter(stored('hd.modFilter'));
 document.addEventListener('change', e => { const t = e.target.closest?.('[data-change]'); if (t) CHG[t.dataset.change]?.(t, e); });
 CHG.updSetting = el => updSettingChange(el); CHG.updWindow = el => updWindowChange(el); // Automatic updates
 document.addEventListener('input', e => { const t = e.target.closest?.('[data-input]'); if (t) INP[t.dataset.input]?.(t, e); });
@@ -12342,7 +12387,7 @@ const viewerCopy = {
 };
 const viewerText = () => viewerCopy[moduleConnectionLocale()] || viewerCopy.en;
 /** Buttons a viewer may still press: look and feel, signing out and closing dialogs. */
-const VIEWER_ACTS = new Set(['theme', 'themeMode', 'logout', 'toggleJob', 'retry', 'closeLogs', 'closeGuide', 'guide', 'guideGo', 'guideStep', 'closePreview', 'liveClose']);
+const VIEWER_ACTS = new Set(['modFilter', 'theme', 'themeMode', 'logout', 'toggleJob', 'retry', 'closeLogs', 'closeGuide', 'guide', 'guideGo', 'guideStep', 'closePreview', 'liveClose']);
 const viewerBlocks = act => document.documentElement.dataset.role === 'viewer' && !VIEWER_ACTS.has(act);
 function setRole(role) {
   const on = role === 'viewer', t = viewerText();

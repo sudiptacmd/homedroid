@@ -283,6 +283,10 @@ guidance. CPU is what to expect while the module is busy; almost everything is c
 the rest of the time. Modules you turn off use nothing. The dashboard shows the same figures on
 each module card, and the phone app on each app.
 
+Modules lists what is running first, then what is installed. The **All / Running / Installed**
+filter, on the dashboard's Modules page and in the phone app's Apps tab, is remembered on that
+device.
+
 | Module | Memory | CPU | When it works hardest |
 |---|---|---|---|
 | SSH & SFTP | about 10 MB | low | A little more while copying files over SFTP. |
