@@ -348,8 +348,8 @@ interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
 screens are also available in Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan), Spanish
-and Russian.
-Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
+Russian and Ukrainian.
+Ukrainian is available in the Android app; the web dashboard and public website do not yet have a Ukrainian translation. Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
 the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
 Battery guard and IR blaster pages, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese, Arabic and Russian. Most of
 the dashboard, app library, widget content and in-app help remain in English. The website has
