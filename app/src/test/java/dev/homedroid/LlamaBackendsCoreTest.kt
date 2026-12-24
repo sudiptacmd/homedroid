@@ -17,6 +17,7 @@ class LlamaBackendsCoreTest {
     }
 
     @Test fun syncLinksOnlyCpuBackendsAndDropsStaleEntries() {
+        assumeSymlinks()
         val rt = runtime(); val cpu = File(rt, LlamaBackendsCore.CPU_DIR)
         cpu.mkdirs(); File(cpu, "libggml-vulkan.so").writeText("old"); File(cpu, "libggml-cpu-gone.so").writeText("old")
         LlamaBackendsCore.syncCpuDir(rt, cpu)
@@ -26,10 +27,11 @@ class LlamaBackendsCoreTest {
     }
 
     @Test fun syncReplacesStaleCopiesAndWrongLinks() {
+        assumeSymlinks()
         val rt = runtime(); val cpu = File(rt, LlamaBackendsCore.CPU_DIR)
         cpu.mkdirs()
         File(cpu, "libggml-cpu-a.so").writeText("from an older runtime, longer")      // stale copy
-        Files.createSymbolicLink(File(cpu, "libggml-cpu-b.so").toPath(), File(tmp.root, "elsewhere").toPath()) // wrong target
+        linkOrSkip(File(cpu, "libggml-cpu-b.so").toPath(), File(tmp.root, "elsewhere").toPath()) // wrong target
         LlamaBackendsCore.syncCpuDir(rt, cpu)
         assertEquals("libggml-cpu-a.so", File(cpu, "libggml-cpu-a.so").readText())
         assertEquals(File(rt, "libggml-cpu-b.so").toPath(), Files.readSymbolicLink(File(cpu, "libggml-cpu-b.so").toPath()))

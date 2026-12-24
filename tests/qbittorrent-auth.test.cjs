@@ -12,6 +12,8 @@ const {spawnSync, spawn} = require('node:child_process');
 
 const app = JSON.parse(fs.readFileSync('app/src/main/assets/apps.json', 'utf8')).find(a => a.id === 'qbittorrent');
 const install = app.install;
+// sh on Windows (Git for Windows) takes C:/… paths; backslashes would be escapes in the script.
+const posix = p => p.replaceAll('\\', '/');
 const HELPER_START = "cat > /usr/local/bin/torrent <<'SH'\n";
 
 function dirs() {
@@ -22,11 +24,12 @@ function dirs() {
 // Everything before the helper is written: the configuration and the login. `apk add` is skipped.
 function setup(root) {
   const body = install.slice(install.indexOf('\n') + 1, install.indexOf(HELPER_START));
-  return body.replaceAll('/var/lib/qbittorrent', root).replaceAll('/media/Downloads', path.join(root, 'Downloads'));
+  return body.replaceAll('/var/lib/qbittorrent', posix(root)).replaceAll('/media/Downloads', posix(path.join(root, 'Downloads')));
 }
 
 function runSetup(root) {
-  const r = spawnSync('sh', ['-ec', setup(root)], {encoding: 'utf8'});
+  // On stdin, not as an argument: Git for Windows' sh would turn the script's \\ into \.
+  const r = spawnSync('sh', ['-es'], {input: setup(root), encoding: 'utf8'});
   assert.equal(r.status, 0, r.stderr + r.stdout);
 }
 
@@ -69,7 +72,8 @@ test('a fresh install requires a login and has a random password only root can r
   assert.equal(p['LegalNotice/Accepted'], 'true');
   const pw = fs.readFileSync(cred, 'utf8');
   assert.match(pw, /^[A-Za-z0-9]{20}$/);
-  assert.equal(fs.statSync(cred).mode & 0o777, 0o600);
+  // Windows has no Unix permission bits for the script's chmod to set; the phone (Linux) does.
+  if (process.platform !== 'win32') assert.equal(fs.statSync(cred).mode & 0o777, 0o600);
   assert.ok(accepts(p['Preferences/WebUI\\Password_PBKDF2'], pw), 'the hash matches the stored password');
   assert.ok(!accepts(p['Preferences/WebUI\\Password_PBKDF2'], pw + 'x'));
   fs.rmSync(root, {recursive: true});
@@ -155,7 +159,7 @@ test('the module card reads the login from the credential file, never from the l
 test('the torrent helper logs in with the stored password before it lists or adds', async () => {
   const {root, cred} = dirs();
   const helper = install.slice(install.indexOf(HELPER_START) + HELPER_START.length);
-  const script = helper.slice(0, helper.indexOf('\nSH\n')).replaceAll('/var/lib/qbittorrent', root);
+  const script = helper.slice(0, helper.indexOf('\nSH\n')).replaceAll('/var/lib/qbittorrent', posix(root));
   assert.match(script, /auth\/login/);
   fs.writeFileSync(cred, 'p&ss w+rd');
   const seen = [];
