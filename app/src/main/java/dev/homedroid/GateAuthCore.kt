@@ -123,9 +123,15 @@ class GateAuth(
         return key
     }
 
-    /** Changes when what was accepted may no longer be: connections opened with it are then closed. */
-    fun stamp(): String = if (kind == GateAuthCore.SYNCTHING) digest(apiKey().orEmpty())
-        else config()?.let { "${it.lastModified()}:${it.length()}" }.orEmpty()
+    /**
+     * Changes when what was accepted may no longer be: connections opened with it are then closed.
+     * Only for Syncthing's key: AdGuard rewrites its file on every settings change, which would cut
+     * off the answer to the very request that made it.
+     */
+    fun stamp(): String = if (kind == GateAuthCore.SYNCTHING) digest(apiKey().orEmpty()) else ""
+
+    /** One check at a time per client, so parallel guesses can't outrun its limit. */
+    private val locks = Array(16) { Any() }
 
     /** Null when the request presents no credential of this app's kind. */
     fun check(headers: Map<String, String>, client: String): Result? = when (kind) {
@@ -137,7 +143,7 @@ class GateAuth(
         GateAuthCore.ADGUARD -> GateAuthCore.basic(headers)?.let { login ->
             // Asked every time: with no user, or during first-run setup, the app answers anyone.
             if (status(client, null) != 401) Result(false)
-            else attempt(client, digest("${stamp()}\n$login"), ADGUARD_TTL) { status(client, login) == 200 }
+            else attempt(client, digest("${config()?.let { "${it.lastModified()}:${it.length()}" }}\n$login"), ADGUARD_TTL) { status(client, login) == 200 }
         }
         else -> null
     }
@@ -149,7 +155,13 @@ class GateAuth(
             verified.values.removeAll { it <= now }
             if (known in verified.keys) return Result(true, stamp = stamp())
         }
-        val r = limiter.password(client, verify)
+        // Asking the app can take seconds: never while holding the limiter every client shares.
+        val r = synchronized(locks[Math.floorMod(client.hashCode(), locks.size)]) {
+            val blocked = limiter.blockedSeconds(client)
+            if (blocked > 0) return Result(false, blocked)
+            val ok = verify()
+            limiter.password(client) { ok }
+        }
         if (r.accepted) synchronized(verified) {
             if (verified.size >= 100) verified.clear()
             verified[known] = now + ttl

@@ -213,7 +213,8 @@ class AppGate(
         var action = GateCore.decide(r.method, r.path, r.headers["accept"], signedIn)
         var verified: GateAuth.Result? = null
         if (!signedIn && !r.path.startsWith(GateCore.PREFIX)) {
-            val checked = auth?.check(r.headers, r.client)
+            // By the connecting address: a forwarding header from a loopback peer (a tailnet visitor) is no proof.
+            val checked = auth?.check(r.headers, r.remote)
             if (checked != null && checked.retrySeconds > 0 && !checked.accepted) return Response.json(
                 org.json.JSONObject().put("error", "Too many wrong keys or passwords. Try again in ${checked.retrySeconds} seconds."),
                 429, mapOf("Retry-After" to checked.retrySeconds.toString()))
@@ -250,7 +251,7 @@ class AppGate(
             !enforce() || (signedIn && session(r)) || (verified != null && auth?.stamp() == verified.stamp)
         }
         // Apart from anonymous clients, so their failed logins never block a signed-in browser's.
-        val source = auth?.source((if (signedIn) "session:" else "client:") + r.client)
+        val source = auth?.source(if (signedIn) "session:${r.remote}" else r.remote)
         return Response(200, ByteArray(0), raw = { client, input, out -> proxy(r, client, input, out, source, valid) })
     }
 

@@ -161,6 +161,17 @@ class AppGateTest {
         assertEquals(200, send("POST /rest/x HTTP/1.1\r\nHost: phone:8384\r\nOrigin: http://phone:8384\r\n${cookie}Content-Length: 0\r\n\r\n").status)
     }
 
+    @Test fun aSessionCountsAcrossThePhonesPortsAndBehindHttps() {
+        val cookie = "Cookie: homedroid_session=good\r\n"
+        assertEquals(200, send("GET / HTTP/1.1\r\nHost: phone:8384\r\nSec-Fetch-Site: same-site\r\nSec-Fetch-Mode: navigate\r\n$cookie\r\n").status)
+        assertEquals(200, send("POST /rest/x HTTP/1.1\r\nHost: sync.example.com\r\nOrigin: https://sync.example.com\r\n${cookie}Content-Length: 0\r\n\r\n").status)
+    }
+
+    @Test fun aForgedCloudflareAddressDoesNotEvadeTheLockout() {
+        repeat(AuthSecurity.PEER_LIMIT) { get("/", "X-API-Key: guess\r\nCF-Connecting-IP: 10.0.0.$it\r\n") }
+        assertEquals(429, get("/", "X-API-Key: guess\r\nCF-Connecting-IP: 10.0.9.9\r\n").status)
+    }
+
     @Test fun spoofedAddressesNeverReachTheApp() {
         get("/", "Cookie: homedroid_session=good\r\nX-Forwarded-For: 1.2.3.4\r\nX-Real-IP: 1.2.3.4\r\nTrue-Client-IP: 1.2.3.4\r\n" +
             "CF-Connecting-IP: 1.2.3.4\r\nForwarded: for=1.2.3.4\r\n")

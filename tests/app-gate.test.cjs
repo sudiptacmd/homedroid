@@ -26,6 +26,10 @@ test('AdGuard Home moves its default web address, and nothing else', {skip: !has
   fs.unlinkSync(file);
   const flag = spawnSync('sh', ['-c', script + 'printf %s "$flag"'], {encoding: 'utf8'}).stdout;
   assert.equal(flag, '--web-addr 127.0.0.2:13000');
+  const flagFor = (yaml) => { fs.writeFileSync(file, yaml); return spawnSync('sh', ['-c', script + 'printf %s "$flag"'], {encoding: 'utf8'}).stdout; };
+  assert.equal(flagFor(''), '--web-addr 127.0.0.2:13000');
+  assert.equal(flagFor('http:\n  session_ttl: 720h\n'), '--web-addr 127.0.0.2:13000');
+  assert.equal(flagFor('http:\n  address: 127.0.0.2:13000\n'), '');
   for (const own of ['0.0.0.0:3001', '192.168.1.5:3000', '127.0.0.1:3000']) assert.equal(after(conf(own, false)), conf(own, false));
 });
 
@@ -44,4 +48,17 @@ test('Syncthing moves its default web address, not a chosen one or an HTTPS one'
   fs.unlinkSync(file);
   assert.equal(spawnSync('sh', ['-c', script], {env: {...process.env, cfg: file}, encoding: 'utf8'}).stdout, '--gui-address=127.0.0.2:18384');
   for (const own of ['127.0.0.1:8384', '0.0.0.0:9000', '192.168.1.5:8384']) assert.equal(flag(own, false), '');
+});
+
+test('A lost Syncthing configuration stays behind the gate on later starts too', {skip: !has('sed')}, t => {
+  const dir = tmp(t);
+  const file = path.join(dir, 'config.xml');
+  // Stands in for `syncthing generate`, which writes its default address.
+  fs.writeFileSync(path.join(dir, 'syncthing'), '#!/bin/sh\nfor a; do case $a in --home=*) h=${a#--home=};; esac; done\n' +
+    'printf \'<configuration>\\n<gui tls="false">\\n<address>127.0.0.1:8384</address>\\n</gui>\\n</configuration>\\n\' > "$h/config.xml"\n', {mode: 0o755});
+  const make = run('syncthing').match(/if \[ ! -e "\$cfg" \]; then[\s\S]*?\nfi\n/)[0];
+  const script = make + run('syncthing').match(/gui=\$\([\s\S]*\nfi\n/)[0] + 'printf %s "$flag"';
+  const start = () => spawnSync('sh', ['-c', script], {env: {PATH: `${dir}:${process.env.PATH}`, cfg: file}, encoding: 'utf8'}).stdout;
+  for (let i = 0; i < 2; i++) assert.equal(start(), '--gui-address=127.0.0.2:18384');
+  assert.match(fs.readFileSync(file, 'utf8'), /<address>127\.0\.0\.2:18384<\/address>/);
 });

@@ -81,6 +81,16 @@ class GateAuthCoreTest {
         }
     }
 
+    @Test fun anAdGuardSettingsSaveDoesNotEndTheRequestThatMadeIt() {
+        FakeAdGuard().use { app ->
+            val config = tmp.newFile("AdGuardHome.yaml").apply { writeText("a") }
+            val auth = adguard(app)
+            val accepted = auth.check(login("right"), "a")!!
+            config.writeText("changed by that request")
+            assertEquals(accepted.stamp, auth.stamp())
+        }
+    }
+
     @Test fun anAdGuardWithNoPasswordOrInSetupAcceptsNoLogin() {
         FakeAdGuard(users = false).use { app ->
             assertFalse(adguard(app).check(login("right"), "a")!!.accepted)
