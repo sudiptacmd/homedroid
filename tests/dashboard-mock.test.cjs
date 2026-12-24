@@ -826,6 +826,12 @@ test('API tokens: made and revoked from a browser session, shown once, scoped, a
   assert.deepEqual((await call('tokens')).data.tokens, []);
   assert.equal((await call('tokens', {method: 'POST', body: {name: '', scope: 'read'}})).status, 400);
   assert.equal((await call('tokens', {method: 'POST', body: {name: 'x', scope: 'root'}})).status, 400);
+  assert.equal((await call('tokens', {method: 'POST', body: {name: 'x', scope: 'read'}})).status, 400, 'no lifetime is not "never"');
+  assert.equal((await call('tokens')).data.passwordUsed, 0);
+  const old = await fetch(f.base + '/api/status', {headers: {Authorization: 'Bearer demo'}});
+  assert.equal(old.status, 200, 'the password as a Bearer token still works');
+  assert.equal(old.headers.get('deprecation'), 'true');
+  assert.ok((await call('tokens')).data.passwordUsed > 0, 'and the dashboard says so');
 
   const made = await call('tokens', {method: 'POST', body: {name: 'grafana', scope: 'read', days: 30}});
   assert.equal(made.status, 200);

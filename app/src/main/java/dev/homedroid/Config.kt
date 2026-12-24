@@ -314,6 +314,11 @@ class Config(ctx: Context) {
         get() = prefs.getStringSet("gate_off", null)?.toSet().orEmpty()
         set(v) = prefs.edit().putStringSet("gate_off", v).apply()
 
+    /** When the dashboard password was last used as a Bearer token (deprecated); 0 never. */
+    var passwordBearerUsed: Long
+        get() = prefs.getLong("password_bearer_used", 0)
+        set(v) = prefs.edit().putLong("password_bearer_used", v).apply()
+
     /** API tokens for scripts, as stored by [ApiTokensCore] (hashes only, never the tokens). */
     var apiTokens: String
         get() = prefs.getString("api_tokens", "[]")!!

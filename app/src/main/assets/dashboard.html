@@ -1543,7 +1543,8 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
       </div>
       <h2>API tokens</h2>
       <div class="card" id="apiTokensBox">
-        <div class="pad hint">For scripts and other programs on this phone's API: send a token as <code>Authorization: Bearer hdt_…</code>. The dashboard password isn't accepted that way. A read token sees what a viewer login sees; an admin token can do what you can here, except manage tokens.</div>
+        <div class="pad hint">For scripts and other programs on this phone's API: send a token as <code>Authorization: Bearer hdt_…</code>. The dashboard password still works that way for now, but is deprecated. A read token sees what a viewer login sees; an admin token can do what you can here, except manage tokens.</div>
+        <div id="apiTokenWarn"></div>
         <div id="apiTokenNew"></div>
         <div id="apiTokenList"></div>
         <form id="apiTokenForm" class="pad" style="border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px">
@@ -2735,7 +2736,8 @@ const DASH_ROWS = [
   ['Status unknown', 'Status desconhecido', 'الحالة غير معروفة', 'Состояние неизвестно'],
 // API tokens (Settings)
   ['API tokens', 'Tokens de API', 'رموز API', 'API-токены'],
-  ['For scripts and other programs on this phone\'s API: send a token as <code>Authorization: Bearer hdt_…</code>. The dashboard password isn\'t accepted that way. A read token sees what a viewer login sees; an admin token can do what you can here, except manage tokens.', 'Para scripts e outros programas na API deste celular: envie um token como <code>Authorization: Bearer hdt_…</code>. A senha do painel não é aceita dessa forma. Um token de leitura vê o que um login de visualização vê; um token de admin pode fazer o que você faz aqui, exceto gerenciar tokens.', 'للنصوص البرمجية والبرامج الأخرى التي تستخدم واجهة API لهذا الهاتف: أرسل رمزًا بالشكل <code>Authorization: Bearer hdt_…</code>. لا تُقبل كلمة مرور لوحة التحكم بهذه الطريقة. يرى رمز القراءة ما يراه تسجيل دخول المشاهدة؛ ويستطيع رمز المسؤول فعل ما تفعله هنا، باستثناء إدارة الرموز.', 'Для скриптов и других программ, работающих с API этого телефона: передавайте токен как <code>Authorization: Bearer hdt_…</code>. Пароль панели так не принимается. Токен чтения видит то же, что вход только для просмотра; токен администратора может всё, что можете вы здесь, кроме управления токенами.'],
+  ['A script last used the dashboard password as a Bearer token on %1. Give it an API token: a later version will stop accepting the password.', 'Um script usou a senha do painel como token Bearer pela última vez em %1. Dê a ele um token de API: uma versão futura deixará de aceitar a senha.', 'استخدم برنامج نصي كلمة مرور لوحة التحكم كرمز Bearer آخر مرة في %1. امنحه رمز API: ستتوقف نسخة لاحقة عن قبول كلمة المرور.', 'Скрипт в последний раз использовал пароль панели как токен Bearer %1. Выдайте ему API-токен: в следующей версии пароль перестанет приниматься.'],
+  ['For scripts and other programs on this phone\'s API: send a token as <code>Authorization: Bearer hdt_…</code>. The dashboard password still works that way for now, but is deprecated. A read token sees what a viewer login sees; an admin token can do what you can here, except manage tokens.', 'Para scripts e outros programas na API deste celular: envie um token como <code>Authorization: Bearer hdt_…</code>. A senha do painel ainda funciona dessa forma por enquanto, mas está obsoleta. Um token de leitura vê o que um login de visualização vê; um token de admin pode fazer o que você faz aqui, exceto gerenciar tokens.', 'للنصوص البرمجية والبرامج الأخرى التي تستخدم واجهة API لهذا الهاتف: أرسل رمزًا بالشكل <code>Authorization: Bearer hdt_…</code>. لا تزال كلمة مرور لوحة التحكم تعمل بهذه الطريقة حاليًا، لكنها مهملة. يرى رمز القراءة ما يراه تسجيل دخول المشاهدة؛ ويستطيع رمز المسؤول فعل ما تفعله هنا، باستثناء إدارة الرموز.', 'Для скриптов и других программ, работающих с API этого телефона: передавайте токен как <code>Authorization: Bearer hdt_…</code>. Пароль панели пока тоже так работает, но этот способ устарел. Токен чтения видит то же, что вход только для просмотра; токен администратора может всё, что можете вы здесь, кроме управления токенами.'],
   ['It can', 'Pode', 'يمكنه', 'Может'],
   ['Read only', 'Somente leitura', 'للقراءة فقط', 'Только чтение'],
   ['Do everything (admin)', 'Fazer tudo (admin)', 'كل شيء (مسؤول)', 'Всё (администратор)'],
@@ -11845,7 +11847,11 @@ function drawApiTokens(tokens) {
   }).join('') || `<div class="empty">${icon('key')}<div>No API tokens: scripts can't use this phone's API.</div></div>`);
 }
 async function renderApiTokens() {
-  try { drawApiTokens((await api('tokens', {local: true})).tokens || []); }
+  try {
+    const r = await api('tokens', {local: true});
+    setHTML($('#apiTokenWarn'), r.passwordUsed ? `<div class="pad">${notice('warn', `A script last used the dashboard password as a Bearer token on ${esc(dateFmt.format(r.passwordUsed))}. Give it an API token: a later version will stop accepting the password.`)}</div>` : '');
+    drawApiTokens(r.tokens || []);
+  }
   catch (e) { setHTML($('#apiTokenList'), `<div class="pad">${notice('bad', esc(e.message))}</div>`); }
 }
 $('#apiTokenForm').onsubmit = async e => {

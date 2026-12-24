@@ -374,13 +374,14 @@ use it as a bearer token.
 
 ### API tokens
 
-Scripts and other programs use **API tokens**, made under **Settings → API tokens**, never the dashboard
-password: send one as `Authorization: Bearer hdt_…`. Each has a name, an expiry (30, 90 or 365 days, or
-never) and a scope: **read** gets exactly what a viewer login gets, with the same redactions; **admin** can
-do what the dashboard can, except manage tokens. The token is shown once and only its SHA-256 hash is
-kept; each can be revoked on its own, and its last use is shown. Only a browser logged in on this phone
-manages tokens. Wrong tokens count toward the same attempt limits as passwords. The dashboard password
-is not accepted as a Bearer token.
+Scripts and other programs should use **API tokens**, made under **Settings → API tokens**: send one as
+`Authorization: Bearer hdt_…`. Each has a name, an expiry (30, 90 or 365 days, or never) and a scope:
+**read** gets exactly what a viewer login gets, with the same redactions; **admin** can do what the
+dashboard can, except manage tokens. The token is shown once and only its SHA-256 hash is kept; each can
+be revoked on its own, and its last use is shown. Only a browser logged in on this phone manages tokens.
+The dashboard password as a Bearer token still works, so existing scripts keep running, but it is
+**deprecated** and will be removed in a later version; answers to it carry a `Deprecation` header and
+Settings says when it was last used.
 
 ### Direct Share
 

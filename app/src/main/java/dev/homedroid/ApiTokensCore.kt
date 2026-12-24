@@ -7,7 +7,7 @@ import java.security.SecureRandom
 import java.util.Base64
 
 /**
- * API tokens for scripts and other programs, in place of the dashboard password: each has a
+ * API tokens for scripts and other programs, instead of the dashboard password: each has a
  * name, a scope and optionally an expiry, and can be revoked on its own. Only a SHA-256 hash of
  * each token is kept; the token itself is shown once, when it is made.
  *
@@ -18,6 +18,11 @@ object ApiTokensCore {
     const val PREFIX = "hdt_"
     const val MAX_TOKENS = 20
     val SCOPES = setOf("read", "admin")
+    /** Sent with answers to requests that used the dashboard password as a Bearer token. */
+    val PASSWORD_DEPRECATION = mapOf(
+        "Deprecation" to "true",
+        "Warning" to "299 homedroid \"The dashboard password as a Bearer token is deprecated; use an API token\"",
+    )
     private const val DAY_MS = 24 * 3600_000L
     /** How often a token's "last used" time is saved, so busy scripts don't write on every call. */
     const val LAST_USED_EVERY_MS = 60_000L
@@ -63,6 +68,14 @@ object ApiTokensCore {
     fun newSecret(random: SecureRandom = SecureRandom()): String =
         PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
 
+    private val SHAPE = Regex("${PREFIX}[A-Za-z0-9_-]{43}")
+
+    /** [given] has the shape of a token from [newSecret], whether or not one exists. */
+    fun looksLikeToken(given: String) = SHAPE.matches(given)
+
+    /** The requested lifetime in whole days, or -1 (refused by [create]): never guess "never expires". */
+    fun days(value: Any?): Int = (value as? Number)?.toDouble()?.takeIf { it % 1 == 0.0 && it in 0.0..3650.0 }?.toInt() ?: -1
+
     class Created(val tokens: List<Token>, val token: Token, val secret: String)
 
     /** Makes a token; [days] 0 never expires. Fails with a message for the user. */
@@ -91,12 +104,9 @@ object ApiTokensCore {
     }
 
     /**
-     * Whether [token] may make this request. Managing tokens is for a logged-in browser only, so a
-     * leaked token can't make more; a read token can't open a terminal, which upgrades a GET.
-     */
-    /**
      * Whether [token] may make this request. A read token gets exactly what a viewer login gets
-     * ([ViewerAccessCore.allowed]), and its answers are redacted the same way.
+     * ([ViewerAccessCore.allowed]), and its answers are redacted the same way; never a terminal.
+     * Managing tokens is for a logged-in browser only, so a leaked token can't make more.
      */
     fun allows(token: Token, method: String, path: String, query: Map<String, String> = emptyMap()): Boolean {
         if (path == "/api/tokens" || path.startsWith("/api/tokens/")) return false

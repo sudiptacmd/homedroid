@@ -16,7 +16,7 @@ Notable endpoints: settings (`sshPort`, `appsDns` validation), `modules/<id>/upd
 WebSocket, `GET/PUT/DELETE /api/ui/prefs` (JSON object up to 256 KB; writes need the `X-Homedroid-Request: 1` header and return the saved
 object with `updated`), and `GET/POST /api/tokens` plus `DELETE /api/tokens/<id>` (API tokens: managed only with a browser session on this
 phone; `hdt_` tokens work as `Authorization: Bearer`, read tokens only for GET and never the terminal). The mock also still takes
-`Authorization: Bearer <password>` so its tests can log in; the phone no longer does.
+`Authorization: Bearer <password>`, deprecated, as the phone does.
 
 Direct Share (`/share/`) uses `/api/direct-share/{enter,devices,connect,depart}` for the guest device list and `{create,join,signal,poll,leave}` for pairing. The mock groups devices by same-origin browser requests and mirrors room and presence expiry. Production also checks the client’s directly connected network. Browsers running the mock exchange files directly over WebRTC.
 

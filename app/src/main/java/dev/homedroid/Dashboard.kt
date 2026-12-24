@@ -14,8 +14,8 @@ import java.security.MessageDigest
  * restarting services doesn't take it down.
  *
  * Auth: log in with the dashboard password (shown in the app) for a session cookie. Scripts send
- * an API token made under Settings → API tokens as "Authorization: Bearer hdt_…" ([ApiTokensCore]);
- * the password itself is not accepted as a Bearer token.
+ * an API token made under Settings → API tokens as "Authorization: Bearer hdt_…" ([ApiTokensCore]).
+ * The password as a Bearer token still works for older scripts, but is deprecated.
  */
 class Dashboard(private val ctx: Context) {
     private val cfg = Config(ctx)
@@ -193,25 +193,24 @@ class Dashboard(private val ctx: Context) {
         }
         if (r.path == "/api/login" && r.method == "POST") return login(r)
         if (auth.viewerSession(r.cookie(COOKIE)) && !auth.session(r.cookie(COOKIE))) return viewerRoute(r)
-        authorized(r)?.let { return it }
+        val access = authorize(r)
+        access.refusal?.let { return it }
         // A read token answers like a viewer login: the same endpoints, the same redactions.
-        if (!auth.session(r.cookie(COOKIE)) && readToken(r)) return viewerRoute(r)
+        if (access.token?.scope == "read") return viewerRoute(r)
         val seg = r.path.removePrefix("/api/").split('/')
         if (seg[0] == "nodes" && seg.size >= 3) return cluster.proxy(r, seg[1], seg.drop(2)) { sessionValid(r) }
         if (seg[0] == "cluster") return clusterRoute(r, seg.drop(1))
-        return route(r)
+        val response = route(r)
+        // Tells a script author, without logging anything they sent.
+        return if (access.password) response.withHeaders(ApiTokensCore.PASSWORD_DEPRECATION) else response
     }
 
     /** Still logged in: rechecked while a forwarded terminal is open (a revoked token closes it). */
-    private fun sessionValid(r: Request) = synchronized(auth) {
-        auth.session(r.cookie(COOKIE)) || AuthSecurity.bearer(r.headers)?.let { tokenFor(it) }
-            ?.let { ApiTokensCore.allows(it, r.method, r.path, r.query) } == true
+    private fun sessionValid(r: Request): Boolean {
+        if (synchronized(auth) { auth.session(r.cookie(COOKIE)) }) return true
+        val bearer = AuthSecurity.bearer(r.headers) ?: return false
+        return tokenFor(bearer)?.let { ApiTokensCore.allows(it, r.method, r.path, r.query) } ?: passwordMatches(bearer)
     }
-
-    /** The request carries a live read-scope API token (checked by [authorized] already). */
-    private fun readToken(r: Request) = AuthSecurity.bearer(r.headers)
-        ?.let { b -> ApiTokensCore.authenticate(ApiTokensCore.parse(cfg.apiTokens), b, System.currentTimeMillis()) }
-        ?.scope == "read"
 
     private fun clusterRoute(r: Request, seg: List<String>): Response {
         val body = if (r.method == "POST") r.json() else JSONObject()
@@ -416,23 +415,39 @@ class Dashboard(private val ctx: Context) {
         )
     }
 
+    /** Who made a request: [refusal] if nobody allowed to, the API [token] used, or the [password] as Bearer. */
+    private class Access(val refusal: Response? = null, val token: ApiTokensCore.Token? = null, val password: Boolean = false)
+
+    private fun authorized(r: Request): Response? = authorize(r).refusal
+
     /**
-     * A browser session, or an API token allowed this request. The dashboard password is no longer
-     * taken as a Bearer token: scripts get their own tokens (Settings → API tokens), each with a
-     * scope and revocable on its own. Such a request is refused without checking the password, so
-     * it neither counts toward the lockout nor tells anyone whether the password was right.
+     * A browser session, an API token allowed this request, or (deprecated) the dashboard password
+     * as a Bearer token. The token is looked up once, so a revocation can't fall between checks.
+     * Tokens are 256 random bits: they are not rate limited, so a script left with an expired one
+     * can't lock its address, or the account, out of logging in. Passwords are.
      */
-    private fun authorized(r: Request): Response? = synchronized(auth) {
-        if (auth.session(r.cookie(COOKIE))) return null
-        val bearer = AuthSecurity.bearer(r.headers) ?: return Response.error(401, "log in first")
-        if (!bearer.startsWith(ApiTokensCore.PREFIX)) return Response.error(401,
-            "The dashboard password is no longer accepted as a Bearer token. Make an API token under Settings → API tokens and send that instead.")
-        var token: ApiTokensCore.Token? = null
-        val result = auth.password(r.client) { tokenFor(bearer).also { token = it } != null }
-        val t = token ?: return if (result.retrySeconds > 0) authError(result) else Response.error(401, "Unknown, revoked or expired API token")
-        if (!ApiTokensCore.allows(t, r.method, r.path, r.query)) return Response.error(403,
-            if (t.scope == "read") "This API token can only read the overview, status and settings, like a viewer login" else "API tokens can't manage API tokens; use the dashboard")
-        null
+    private fun authorize(r: Request): Access {
+        if (synchronized(auth) { auth.session(r.cookie(COOKIE)) }) return Access()
+        val bearer = AuthSecurity.bearer(r.headers) ?: return Access(Response.error(401, "log in first"))
+        val token = tokenFor(bearer)
+        if (token != null) {
+            if (ApiTokensCore.allows(token, r.method, r.path, r.query)) return Access(token = token)
+            return Access(Response.error(403,
+                if (token.scope == "read") "This API token can only read the overview, status and settings, like a viewer login"
+                else "API tokens can't manage API tokens; use the dashboard"))
+        }
+        val unknownToken = Access(Response.error(401, "Unknown, revoked or expired API token"))
+        if (ApiTokensCore.looksLikeToken(bearer) && !cfg.dashboardPassword.startsWith(ApiTokensCore.PREFIX)) return unknownToken
+        val result = synchronized(auth) { auth.password(r.client) { passwordMatches(bearer) } }
+        if (!result.accepted) return Access(authError(result))
+        notePasswordBearer()
+        return Access(password = true)
+    }
+
+    /** When a script last sent the password as a Bearer token, for the notice under Settings → API tokens. */
+    private fun notePasswordBearer() {
+        val now = System.currentTimeMillis()
+        if (now - cfg.passwordBearerUsed >= ApiTokensCore.LAST_USED_EVERY_MS) cfg.passwordBearerUsed = now
     }
 
     /** The live API token [bearer] is, noting when it was last used; null otherwise. */
@@ -447,27 +462,34 @@ class Dashboard(private val ctx: Context) {
     private val apiTokensLock = Any()
 
     /** Listing, making and revoking API tokens: only from a logged-in browser on this phone. */
-    private fun tokensRoute(r: Request, seg: List<String>, peer: Peer?): Response = synchronized(apiTokensLock) {
-        if (peer != null || !auth.session(r.cookie(COOKIE))) return Response.error(403, "Manage API tokens from the dashboard on this phone")
-        val now = System.currentTimeMillis()
-        val tokens = ApiTokensCore.parse(cfg.apiTokens)
-        fun list(l: List<ApiTokensCore.Token>) = JSONObject().put("tokens", jsonArray(l.sortedByDescending { it.created }.map { it.toPublic(now) }))
-        return when {
-            r.method == "GET" && seg.isEmpty() -> Response.json(list(tokens))
-            r.method == "POST" && seg.isEmpty() -> {
-                val b = r.json()
-                val created = ApiTokensCore.create(tokens, b.optString("name"), b.optString("scope"), b.optInt("days", 0), now)
-                    .getOrElse { return Response.error(400, it.message ?: "Invalid token") }
-                cfg.apiTokens = ApiTokensCore.serialize(created.tokens)
-                // The only time the token is ever sent.
-                Response.json(list(created.tokens).put("token", created.secret).put("id", created.token.id))
+    private fun tokensRoute(r: Request, seg: List<String>, peer: Peer?): Response {
+        // Checked before taking the token lock: the two locks are never held together.
+        if (peer != null || !synchronized(auth) { auth.session(r.cookie(COOKIE)) }) {
+            return Response.error(403, "Manage API tokens from the dashboard on this phone")
+        }
+        val body = if (r.method == "POST") r.json() else JSONObject()
+        return synchronized(apiTokensLock) {
+            val now = System.currentTimeMillis()
+            val tokens = ApiTokensCore.parse(cfg.apiTokens)
+            fun list(l: List<ApiTokensCore.Token>) = JSONObject().put("tokens", jsonArray(l.sortedByDescending { it.created }.map { it.toPublic(now) }))
+                .put("passwordUsed", cfg.passwordBearerUsed)
+            when {
+                r.method == "GET" && seg.isEmpty() -> Response.json(list(tokens))
+                r.method == "POST" && seg.isEmpty() -> ApiTokensCore.create(tokens, body.optString("name"), body.optString("scope"),
+                    ApiTokensCore.days(body.opt("days")), now).fold(
+                    { created ->
+                        cfg.apiTokens = ApiTokensCore.serialize(created.tokens)
+                        // The only time the token is ever sent.
+                        Response.json(list(created.tokens).put("token", created.secret).put("id", created.token.id))
+                    },
+                    { Response.error(400, it.message ?: "Invalid token") },
+                )
+                r.method == "DELETE" && seg.size == 1 -> ApiTokensCore.revoke(tokens, seg[0])?.let { left ->
+                    cfg.apiTokens = ApiTokensCore.serialize(left)
+                    Response.json(list(left))
+                } ?: Response.error(404, "No such API token")
+                else -> Response.error(404, "No such API tokens endpoint")
             }
-            r.method == "DELETE" && seg.size == 1 -> {
-                val left = ApiTokensCore.revoke(tokens, seg[0]) ?: return Response.error(404, "No such API token")
-                cfg.apiTokens = ApiTokensCore.serialize(left)
-                Response.json(list(left))
-            }
-            else -> Response.error(404, "No such API tokens endpoint")
         }
     }
 
@@ -1331,6 +1353,7 @@ class Dashboard(private val ctx: Context) {
         if (password.isNotEmpty()) {
             synchronized(auth) {
                 cfg.dashboardPassword = password
+                cfg.passwordBearerUsed = 0
                 auth.revokeSessions()
                 return newSession(r)
             }

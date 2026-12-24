@@ -232,7 +232,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-s", "--serial", help="adb device serial")
     ap.add_argument("--host", default="localhost", help="phone address for SSH/HTTP (default: adb-forwarded localhost)")
-    ap.add_argument("--token", default=os.environ.get("HOMEDROID_TOKEN"),
+    ap.add_argument("--token", "--password", default=os.environ.get("HOMEDROID_TOKEN"),
                     help="dashboard API token for --soak-hours: a read token from Settings → API tokens (or HOMEDROID_TOKEN)")
     ap.add_argument("--battery-minutes", type=float, default=0)
     ap.add_argument("--soak-hours", type=float, default=0)

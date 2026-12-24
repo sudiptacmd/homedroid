@@ -73,7 +73,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     const v = req.headers.authorization || '';
     return v.startsWith('Bearer hdt_') ? apiTokens().find(t => v === 'Bearer ' + t.secret && !(t.expires && t.expires <= Date.now())) : null;
   };
-  // "Bearer <password>" is a convenience for these tests only: the phone no longer accepts it.
+  // "Bearer <password>" still works, deprecated, as on the phone.
   const authorized = req => cluster.self.sessions.has(session(req)) || req.headers.authorization === 'Bearer ' + cluster.self.password || !!tokenOf(req);
   const cookie = token => `homedroid_session=${token}; Path=/; HttpOnly; SameSite=Strict${token ? '' : '; Max-Age=0'}`;
   const newSession = (res, role = 'admin') => { const token = F.hex(40); (role === 'viewer' ? cluster.self.viewerSessions : cluster.self.sessions).add(token); send(res, {ok: true, role}, 200, {'Set-Cookie': cookie(token)}); };
@@ -511,6 +511,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return send(res, V.redact(view, views[view](p)));
     }
     if (!authorized(req)) fail(401, 'Log in first');
+    if (!cluster.self.sessions.has(session(req)) && req.headers.authorization === 'Bearer ' + cluster.self.password) {
+      cluster.self.passwordBearerUsed = Date.now();
+      res.setHeader('Deprecation', 'true');
+    }
     const token = !cluster.self.sessions.has(session(req)) && tokenOf(req);
     if (token) {
       // As on the phone: tokens never manage tokens, and read tokens only read (never a terminal).
@@ -526,10 +530,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (p !== cluster.self || !cluster.self.sessions.has(session(req))) fail(403, 'Manage API tokens from the dashboard on this phone');
       const now = Date.now();
       const list = () => ({tokens: [...apiTokens()].sort((a, c) => c.created - a.created)
-        .map(({secret, ...t}) => ({...t, expired: t.expires > 0 && t.expires <= now}))});
+        .map(({secret, ...t}) => ({...t, expired: t.expires > 0 && t.expires <= now})), passwordUsed: cluster.self.passwordBearerUsed || 0});
       if (method === 'GET' && s.length === 1) return send(res, list());
       if (method === 'POST' && s.length === 1) {
-        const name = String(b.name || '').trim(), days = Number(b.days ?? 0);
+        const name = String(b.name || '').trim(), days = typeof b.days === 'number' ? b.days : -1;
         if (!name || name.length > 40) fail(400, 'Name the token, in up to 40 characters, like "backup script"');
         if (!['read', 'admin'].includes(b.scope)) fail(400, 'Choose what the token may do: read or admin');
         if (!Number.isInteger(days) || days < 0 || days > 3650) fail(400, 'Choose when the token expires: in 1 to 3650 days, or never');

@@ -121,6 +121,10 @@ class Response(
      */
     val raw: ((Socket, InputStream, OutputStream) -> Unit)? = null,
 ) {
+    /** This response with [more] headers added. */
+    fun withHeaders(more: Map<String, String>) = Response(status, body, contentType, headers + more, stream, length,
+        upgrade, upgradeAuthorized, chunked, streamAuthorized, onClose, raw)
+
     companion object {
         fun json(o: Any, status: Int = 200, headers: Map<String, String> = emptyMap()) =
             Response(status, o.toString().toByteArray(), headers = headers)

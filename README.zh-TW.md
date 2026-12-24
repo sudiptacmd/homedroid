@@ -267,7 +267,7 @@ Immich 可備份相片和影片，機器學習功能（人臉與智慧搜尋）�
 
 **AdGuard Home** 使用 **1053** 連接埠，因為未 root 的 Android 應用程式無法監聽連接埠 53。Homedroid 的 Tailscale 會將 Tailnet DNS 的 53 連接埠轉送至此服務。可將手機設為自訂名稱伺服器並在 Tailscale 啟用 Override DNS servers，或使用支援上游 DNS 連接埠的路由器。AdGuard 網頁介面使用 3000 連接埠。
 
-**IR blaster** 讓具備紅外線發射器的手機可傳送紅外線碼給電視、冷氣等設備，例如由 Home Assistant 自動化觸發。預設關閉，只有手機回報有發射器時才可使用，否則模組卡片會說明此手機沒有紅外線發射器。它只使用 Android 的 `ConsumerIrManager`（一般的 `TRANSMIT_IR` 權限），不需要 root，也不會自行連線網路。可用 `POST /api/ir/transmit` 搭配 `Authorization: Bearer <控制台密碼>`，內容為 `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}` 或 `{"pronto": "0000 006D …"}`。目前只經過單元測試與控制台模擬測試，尚未在真正的紅外線硬體上測試。
+**IR blaster** 讓具備紅外線發射器的手機可傳送紅外線碼給電視、冷氣等設備，例如由 Home Assistant 自動化觸發。預設關閉，只有手機回報有發射器時才可使用，否則模組卡片會說明此手機沒有紅外線發射器。它只使用 Android 的 `ConsumerIrManager`（一般的 `TRANSMIT_IR` 權限），不需要 root，也不會自行連線網路。可用 `POST /api/ir/transmit` 搭配 `Authorization: Bearer <API 權杖>`，內容為 `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}` 或 `{"pronto": "0000 006D …"}`。目前只經過單元測試與控制台模擬測試，尚未在真正的紅外線硬體上測試。
 
 **Wake on LAN** 可從任何能連到控制台的位置，對已儲存的電腦傳送 Magic Packet。**網路工具**直接在手機上執行裝置探索、ping、traceroute、DNS、nmap、HTTP 檢查、whois 和 iperf3／網際網路速度測試。不包含需要 root 的封包擷取功能。
 
