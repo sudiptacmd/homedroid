@@ -438,6 +438,14 @@
     <string name="apps_search">Buscar apps</string>
     <string name="apps_no_matches">Nenhum app encontrado</string>
     <string name="apps_custom_not_isolated">Imagem personalizada: sem o isolamento do Docker. Ela usa o mesmo acesso do Homedroid, inclusive ao armazenamento compartilhado; execute apenas imagens em que você confia.</string>
+    <string name="apps_filter_all">Todos</string>
+    <string name="apps_filter_running">Em execução</string>
+    <string name="apps_filter_installed">Instalados</string>
+    <string name="apps_show_all">Mostrar todos os apps</string>
+    <string name="apps_empty_running_title">Nada em execução</string>
+    <string name="apps_empty_running_body">Instale um app ou ative um deles e ele aparecerá aqui.</string>
+    <string name="apps_empty_installed_title">Nenhum app instalado ainda</string>
+    <string name="apps_empty_installed_body">Escolha um na biblioteca para começar. As instalações continuam em segundo plano.</string>
     <string name="apps_mosquitto_description">Broker MQTT para Home Assistant, Zigbee2MQTT e outros dispositivos de automação residencial.</string>
     <string name="apps_mosquitto_resource_note">O uso de memória aumenta com a quantidade de dispositivos conectados e mensagens na fila.</string>
     <string name="apps_minecraft_description">Hospede um servidor de Minecraft Java Edition com Paper. Escolha a versão do Paper, aceite o EULA do Minecraft na folha de gerenciamento e entre neste celular na porta 25565 com um cliente Java Edition compatível.</string>
@@ -580,8 +588,13 @@
     <string name="apps_opencode_resource_note">Quase ocioso entre solicitações; enquanto o agente compila ou indexa um projeto ou executa comandos, o uso de CPU e de memória aumenta.</string>
     <string name="apps_brightbean_description">Agendamento de redes sociais, aprovações, caixa de entrada e biblioteca de mídia em mais de 10 plataformas no seu celular. Entre com a conta de administrador em Dados de conexão e troque a senha após o primeiro acesso. A primeira instalação demora (cerca de 450 MB, incluindo a compilação dos recursos web).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn e o worker em segundo plano ficam residentes; processar mídias enviadas e publicações agendadas usa mais CPU brevemente.</string>
+    <string name="apps_holyarrs_description">Alternativa tudo-em-um a Radarr, Sonarr, Prowlarr e Seerr: filmes, séries, músicas, pedidos, legendas e downloads em um único app leve. Compartilha a pasta Media com Jellyfin e qBittorrent/aria2. Não deixe que ele gerencie as mesmas pastas que o Radarr ou o Sonarr: um pode renomear, substituir ou baixar de novo os arquivos do outro. Abra a página em uma rede confiável para criar sua conta de administrador.</string>
+    <string name="apps_holyarrs_resource_note">App Go único com SQLite; mais ativo durante buscas, varreduras da biblioteca ou extração de arquivos.</string>
     <string name="settings_repeater_unsupported">Este celular não oferece o Wi-Fi Direct necessário para o repetidor</string>
     <string name="settings_repeater_error">Não foi possível criar a rede Wi-Fi. Consulte o log do serviço para ver os detalhes.</string>
+    <string name="module_navidrome_description">Ouça suas músicas no navegador ou em um app Subsonic. Crie a primeira conta de administrador em uma rede confiável.</string>
+    <string name="module_navidrome_library">Biblioteca de músicas</string>
+    <string name="module_navidrome_resources">A transmissão direta usa pouca CPU. A varredura e a transcodificação usam mais.</string>
     <string name="module_audiobookshelf_description">Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.</string>
     <string name="module_audiobookshelf_library">Biblioteca de audiolivros</string>
     <string name="module_audiobookshelf_resources">A reprodução direta usa pouca CPU. A análise da biblioteca e a conversão de áudio podem usar mais.</string>
@@ -647,4 +660,9 @@
     <string name="disclosure_install_updates_body">Para atualizar o Homedroid pelo painel, o Android precisa que “Instalar apps desconhecidos” esteja ativado para o Homedroid. O Homedroid usa isso apenas para instalar as próprias atualizações, que são verificadas com o SHA256SUMS da versão e precisam ser assinadas com a mesma chave deste app. Ele não instala mais nada, e o Android ainda pede que você confirme cada atualização. O Android abrirá as configurações em seguida. Você pode desativar isso a qualquer momento por lá.</string>
     <string name="update_allow_notification_title">Permitir atualizações do Homedroid</string>
     <string name="update_allow_notification_text">Toque para ver o motivo e abrir a configuração do Android</string>
+    <string name="battery_guard_channel">Proteção da bateria</string>
+    <string name="battery_guard_critical_title">Bateria em %1$d%% e sem carregar</string>
+    <string name="battery_guard_critical_body">O celular está com pouca bateria e sem energia. Verifique agora o carregador, e a tomada inteligente se você usar uma, ou o celular vai desligar e levar o servidor junto.</string>
+    <string name="battery_guard_not_charging_title">O carregamento não voltou</string>
+    <string name="battery_guard_not_charging_body">A Proteção da bateria pediu para a tomada ligar há %1$d minutos e o celular ainda não está carregando (%2$d%%). Verifique se a tomada responde e se o carregador tem energia.</string>
 </resources>

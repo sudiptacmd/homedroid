@@ -27,10 +27,10 @@ test('dashboard renders Add container button and custom module card controls', (
   vm.runInContext(script.slice(start, end) + '\nthis.exports = {renderModAppsActsMarkup, modCard, setModules: m => { modules = m; }};', ctx);
   const {renderModAppsActsMarkup, modCard, setModules} = ctx.exports;
 
-  // Add container button shows even when zero apps are installed
-  const emptyActs = renderModAppsActsMarkup({job: {running: false}, apps: []});
-  assert.match(emptyActs, /data-act="addCustomMod"/);
-  assert.match(emptyActs, /Add container/);
+  // Add container sits in the filter toolbar, outside everything a filter or search can hide.
+  const tools = html.slice(html.indexOf('<div class="mod-tools">'), html.indexOf('id="modNoMatches"'));
+  assert.match(tools, /data-act="addCustomMod">Add container</);
+  assert.equal(renderModAppsActsMarkup({job: {running: false}, apps: []}), '');
 
   setModules({job: {running: false}, core: [], apps: []});
   const uninstalled = modCard({
@@ -179,4 +179,14 @@ test('hostile names, descriptions, images and labels are escaped on the card and
       custom: true, installed, enabled: true, state: 'running', update: {status: 'error', error: evil, installedVersion: evil}});
     assert.doesNotMatch(out, /<img/);
   }
+});
+
+test('custom containers follow the All, Running and Installed filter, with or without a port', () => {
+  const start = script.indexOf('const MOD_FILTERS'), end = script.indexOf('function setModFilter', start);
+  const ctx = vm.createContext({});
+  vm.runInContext(script.slice(start, end) + '\nthis.exports = {modStage};', ctx);
+  const app = {id: 'custom-x', custom: true, port: 0, installed: true, enabled: true, state: 'running'};
+  assert.equal(ctx.exports.modStage(app), 0);
+  assert.equal(ctx.exports.modStage({...app, enabled: false}), 1);
+  assert.equal(ctx.exports.modStage({...app, installed: false, state: 'stopped'}), 2);
 });

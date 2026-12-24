@@ -49,6 +49,54 @@
     }
   },
   {
+    "id": "navidrome",
+    "name": "Navidrome",
+    "description": "Stream your music in a browser or a Subsonic app. Create the first admin account on a trusted network.",
+    "port": 4533,
+    "setupNotice": true,
+    "size": "≈ 215 MB",
+    "install": "apk add --no-cache navidrome",
+    "uninstall": "apk del navidrome",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "run": [
+          "/usr/bin/navidrome"
+        ],
+        "env": {
+          "ND_ADDRESS": "0.0.0.0",
+          "ND_PORT": "4533",
+          "ND_DATAFOLDER": "/var/lib/navidrome",
+          "ND_MUSICFOLDER": "/music",
+          "ND_ENABLEINSIGHTSCOLLECTOR": "false",
+          "ND_ENABLEEXTERNALSERVICES": "false"
+        },
+        "binds": [
+          [
+            "@data/navidrome",
+            "/var/lib/navidrome"
+          ],
+          [
+            "@storage",
+            "/music"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/music",
+      "label": "Music library"
+    },
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "navidrome"
+      ]
+    }
+  },
+  {
     "id": "audiobookshelf",
     "name": "Audiobookshelf",
     "description": "Stream audiobooks and podcasts and sync your listening progress across devices.",
@@ -59,7 +107,7 @@
       "amd64"
     ],
     "images": {
-      "server": "ghcr.io/advplyr/audiobookshelf:2.38.0"
+      "server": "ghcr.io/advplyr/audiobookshelf:2.38.0@sha256:60064c23f32fd9099fd39e82c5132c51701d1221135bbca04cd099b589e1edc3"
     },
     "install": "true",
     "uninstall": "true",
@@ -318,7 +366,7 @@
       "amd64"
     ],
     "images": {
-      "server": "ghcr.io/seerr-team/seerr:v3.5.2"
+      "server": "ghcr.io/seerr-team/seerr:v3.5.2@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2"
     },
     "install": "apk add --no-cache curl jq",
     "uninstall": "true",
@@ -367,6 +415,46 @@
     }
   },
   {
+    "id": "holyarrs",
+    "name": "HolyArrs",
+    "description": "All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr: movies, shows, music, requests, subtitles and download management in one lightweight app. Shares the Media library folder with Jellyfin and qBittorrent/aria2. Do not let it manage the same folders as Radarr or Sonarr: they can rename, replace or re-download each other’s files. Open the page on a trusted network to create your owner account.",
+    "port": 6262,
+    "setupNotice": true,
+    "size": "≈ 60 MB",
+    "arches": [
+      "arm64",
+      "arm",
+      "amd64"
+    ],
+    "install": "# HolyArrs's static Linux builds from GitHub, pinned and checked against their SHA-256\n# (Alpine has no HolyArrs package, and the upstream OCI image is FROM scratch without /usr/bin/env).\nVER=1.4.14\napk add --no-cache ca-certificates\ncase \"$(apk --print-arch)\" in\n  aarch64) T=linux_arm64; SUM=e2a4ceabe8b89ebcb4e81bc5adb68e4eb737bb8cb09573211c5fd6b8330ebf5f ;;\n  armv7)   T=linux_armv7; SUM=23edadc9246959d87bebceaf59095eb5506731e0035d560e587e7dda6391ecfa ;;\n  x86_64)  T=linux_amd64; SUM=8a52cb8a49628e3ab562a6f4221b5b200bd0a8a3dd5bd90b10430b8f43dba9e0 ;;\n  *) echo \"HolyArrs has no build for this CPU\"; exit 1 ;;\nesac\nmkdir -p /var/lib/holyarrs /media /usr/local/bin /usr/local/share\nif [ \"$(cat /usr/local/share/holyarrs.version 2>/dev/null)\" != \"$VER\" ]; then\n  URL=\"https://github.com/HolyArrs/HolyArrs/releases/download/$VER/holyarrs_${VER}_$T.tar.gz\"\n  rm -rf /tmp/holyarrs-dl\n  mkdir -p /tmp/holyarrs-dl\n  cd /tmp/holyarrs-dl\n  wget -q -O holyarrs.tgz \"$URL\" || { echo \"Download failed: $URL\"; exit 1; }\n  echo \"$SUM  holyarrs.tgz\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for $URL\"; exit 1; }\n  tar xzf holyarrs.tgz \"holyarrs_${VER}_$T/holyarrs\" || { echo \"Could not unpack $URL\"; exit 1; }\n  chmod 755 \"holyarrs_${VER}_$T/holyarrs\"\n  mv \"holyarrs_${VER}_$T/holyarrs\" /usr/local/bin/holyarrs.new\n  mv /usr/local/bin/holyarrs.new /usr/local/bin/holyarrs\n  cd /\n  rm -rf /tmp/holyarrs-dl\n  printf '%s' \"$VER\" > /usr/local/share/holyarrs.version.new\n  mv /usr/local/share/holyarrs.version.new /usr/local/share/holyarrs.version\nfi",
+    "uninstall": "rm -f /usr/local/bin/holyarrs /usr/local/share/holyarrs.version",
+    "data": [
+      "/var/lib/holyarrs"
+    ],
+    "run": [
+      "/usr/local/bin/holyarrs",
+      "-config",
+      "/var/lib/holyarrs"
+    ],
+    "env": {
+      "PUID": "0",
+      "PGID": "0",
+      "HOLYARRS_PORT": "6262",
+      "HOLYARRS_UPDATES": "off",
+      "HOLYARRS_UPDATE_CHECK": "off"
+    },
+    "storage": {
+      "path": "/media",
+      "label": "Media library",
+      "shared": "Media"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/holyarrs.version",
+      "target": "1.4.14"
+    }
+  },
+  {
     "id": "homeassistant",
     "name": "Home Assistant",
     "description": "Home automation hub. Network and cloud integrations work; USB radios and Bluetooth need root.",
@@ -391,7 +479,8 @@
     "env": {
       "UV_EXTRA_INDEX_URL": "https://wheels.home-assistant.io/musllinux-index/",
       "UV_INDEX_STRATEGY": "unsafe-best-match",
-      "UV_LINK_MODE": "copy"
+      "UV_LINK_MODE": "copy",
+      "OPENBLAS_NUM_THREADS": "1"
     },
     "update": {
       "kind": "pypi",
@@ -425,8 +514,8 @@
       "amd64"
     ],
     "images": {
-      "server": "ghcr.io/immich-app/immich-server:v3.2.4",
-      "postgres": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0"
+      "server": "ghcr.io/immich-app/immich-server:v3.2.4@sha256:d317916b28090c33eb36b308464ea391f8b7df1d850fcfea227a39ec879718c2",
+      "postgres": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23"
     },
     "install": "apk add --no-cache valkey && case \"$(valkey-server --version)\" in *v=[0-8].*) ;; *) apk add --no-cache valkey-lua ;; esac",
     "uninstall": "true",
@@ -731,7 +820,7 @@
       "amd64"
     ],
     "images": {
-      "server": "n8nio/n8n:3.4.5"
+      "server": "n8nio/n8n:3.4.5@sha256:099941b764c43f6f3acd2683714fe32abb3a7eb3a2f3cb9ace1c7ad9bd0d668d"
     },
     "install": "true",
     "uninstall": "true",
@@ -793,7 +882,7 @@
       "amd64"
     ],
     "images": {
-      "server": "nodered/node-red:5.0.10-minimal"
+      "server": "nodered/node-red:5.0.10-minimal@sha256:a708670129c72ea50d48a6f31bee2f7f8fc61bd0502807e68e861db878e3d111"
     },
     "install": "true",
     "uninstall": "true",
@@ -844,8 +933,8 @@
       "amd64"
     ],
     "images": {
-      "server": "rommapp/romm:5.5.2",
-      "db": "mariadb:11.4.8"
+      "server": "rommapp/romm:5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076",
+      "db": "mariadb:11.4.8@sha256:bc474f00629f0123c10f9e1bca193a45d18af15a274cf0656acda64f1086c3b6"
     },
     "install": "apk add --no-cache valkey && case \"$(valkey-server --version)\" in *v=[0-8].*) ;; *) apk add --no-cache valkey-lua ;; esac",
     "uninstall": "true",
@@ -1025,7 +1114,7 @@
       "amd64"
     ],
     "images": {
-      "server": "shaneisrael/fireshare:1.9.8-lite"
+      "server": "shaneisrael/fireshare:1.9.8-lite@sha256:2b7df076729e8574317da827b00d28723afa95ff05aaa33695aa7f0c7546f047"
     },
     "install": "true",
     "uninstall": "true",

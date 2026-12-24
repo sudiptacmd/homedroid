@@ -453,6 +453,14 @@
     <string name="apps_search">Поиск приложений</string>
     <string name="apps_no_matches">Нет подходящих приложений</string>
     <string name="apps_custom_not_isolated">Свой образ: без изоляции Docker. Он работает с доступом самого Homedroid, включая общую память, — запускайте только те образы, которым доверяете.</string>
+    <string name="apps_filter_all">Все</string>
+    <string name="apps_filter_running">Запущенные</string>
+    <string name="apps_filter_installed">Установленные</string>
+    <string name="apps_show_all">Показать все приложения</string>
+    <string name="apps_empty_running_title">Ничего не запущено</string>
+    <string name="apps_empty_running_body">Установите или включите приложение, и оно появится здесь.</string>
+    <string name="apps_empty_installed_title">Пока нет установленных приложений</string>
+    <string name="apps_empty_installed_body">Выберите приложение в библиотеке. Установка идёт в фоне.</string>
     <string name="apps_mosquitto_description">Брокер MQTT для Home Assistant, Zigbee2MQTT и других устройств умного дома.</string>
     <string name="apps_mosquitto_resource_note">Потребление памяти растёт с числом подключённых устройств и сообщений в очереди.</string>
     <string name="apps_minecraft_description">Хостите сервер Minecraft Java Edition на Paper. Выберите версию Paper, примите EULA Minecraft в панели управления и заходите на этот телефон по порту 25565 из клиента Java Edition.</string>
@@ -595,8 +603,13 @@
     <string name="apps_opencode_resource_note">Почти не нагружает систему между запросами; пока агент собирает или индексирует проект либо выполняет команды, нагрузка на процессор и память растёт.</string>
     <string name="apps_brightbean_description">Самостоятельная платформа для планирования публикаций в соцсетях, согласований, единого ящика и медиатеки на более чем 10 платформах. Войдите под учётной записью администратора из «Деталей подключения» и смените пароль после первого входа. Первая установка занимает время (около 450 МБ, включая сборку веб-ресурсов).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn и фоновый воркер остаются в памяти; обработка загруженных медиафайлов и отложенных публикаций ненадолго повышает нагрузку на процессор.</string>
+    <string name="apps_holyarrs_description">Универсальная альтернатива Radarr, Sonarr, Prowlarr и Seerr: фильмы, сериалы, музыка, запросы, субтитры и управление загрузками в одном лёгком приложении. Использует общую папку Media с Jellyfin и qBittorrent/aria2. Не позволяйте ему управлять теми же папками, что и Radarr или Sonarr: они могут переименовывать, заменять или заново скачивать файлы друг друга. Откройте страницу в доверенной сети, чтобы создать учётную запись владельца.</string>
+    <string name="apps_holyarrs_resource_note">Одно приложение на Go с SQLite; активнее работает во время поиска, сканирования медиатеки и распаковки архивов.</string>
     <string name="settings_repeater_unsupported">Этот телефон не поддерживает Wi-Fi Direct, который нужен ретранслятору</string>
     <string name="settings_repeater_error">Не удалось создать сеть Wi-Fi. Подробности в журнале службы.</string>
+    <string name="module_navidrome_description">Слушайте музыку в браузере или приложении Subsonic. Создайте первую учётную запись администратора в доверенной сети.</string>
+    <string name="module_navidrome_library">Музыкальная библиотека</string>
+    <string name="module_navidrome_resources">Прямая передача почти не нагружает процессор. Сканирование и перекодирование требуют больше ресурсов.</string>
     <string name="module_audiobookshelf_description">Слушайте аудиокниги и подкасты стримингом и синхронизируйте прогресс между устройствами.</string>
     <string name="module_audiobookshelf_library">Библиотека аудиокниг</string>
     <string name="module_audiobookshelf_resources">Прямое воспроизведение почти не грузит ЦП. Сканирование и конвертация аудио могут грузить сильнее.</string>
@@ -662,4 +675,9 @@
     <string name="disclosure_install_updates_body">Чтобы обновить Homedroid из панели управления, Android должен разрешить Homedroid «Установку неизвестных приложений». Homedroid использует это только для установки собственных обновлений: они проверяются по SHA256SUMS выпуска и должны быть подписаны тем же ключом, что и это приложение. Больше ничего он не устанавливает, а Android по-прежнему просит подтвердить каждое обновление. Далее Android откроет свои настройки. Отключить это можно в любой момент там же.</string>
     <string name="update_allow_notification_title">Разрешить обновления Homedroid</string>
     <string name="update_allow_notification_text">Нажмите, чтобы узнать причину и открыть настройку Android</string>
+    <string name="battery_guard_channel">Защита батареи</string>
+    <string name="battery_guard_critical_title">Батарея %1$d%% и не заряжается</string>
+    <string name="battery_guard_critical_body">Заряд на исходе, а питание не поступает. Проверьте зарядное устройство сейчас (и умную розетку, если пользуетесь ею), иначе телефон выключится, а вместе с ним и сервер.</string>
+    <string name="battery_guard_not_charging_title">Зарядка не возобновилась</string>
+    <string name="battery_guard_not_charging_body">Защита батареи попросила розетку включиться %1$d мин назад, но телефон всё ещё не заряжается (%2$d%%). Проверьте, отвечает ли розетка и есть ли питание у зарядного устройства.</string>
 </resources>

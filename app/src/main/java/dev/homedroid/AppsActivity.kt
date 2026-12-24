@@ -30,12 +30,16 @@ class AppsActivity : MobileActivity() {
     private val cards = mutableListOf<Card>()
     private var query = ""
     private lateinit var noMatches: TextView
-    private var filter = 0
+    private var filter = AppLibraryCore.Filter.ALL
+    /** The list as drawn (see [AppLibraryCore.arrange]); empty until the next refresh rebuilds it. */
+    private var shown = emptyList<String>()
     private var subtitle: TextView? = null
     private lateinit var job: MobileUi.Banner
     private lateinit var jobProgress: LinearProgress
     private lateinit var updateAllBanner: MobileUi.Banner
     private lateinit var emptyInstalled: View
+    private lateinit var emptyRunning: View
+    private lateinit var list: LinearLayout
     private var errorSeen: String? = null
 
     // Asked once: the phone's RAM can't change while the app runs.
@@ -80,7 +84,7 @@ class AppsActivity : MobileActivity() {
         val turnOn: UiButton,
         val update: UiButton,
         val manage: UiButton,
-        var installed: Boolean = false,
+        var stage: AppLibraryCore.Stage? = null,
         var updateVisualKey: String = "",
     )
 
@@ -115,7 +119,18 @@ class AppsActivity : MobileActivity() {
         }.view)
 
         page.addView(design.header("Library"))
-        val seg = design.segmented(listOf("All", "Installed", "Available"), 0) { filter = it; refresh() }
+        val prefs = getSharedPreferences("apps", MODE_PRIVATE)
+        filter = AppLibraryCore.Filter.of(prefs.getString("filter", null))
+        val filters = AppLibraryCore.Filter.values()
+        val labels = listOf(R.string.apps_filter_all, R.string.apps_filter_running, R.string.apps_filter_installed)
+        val seg = design.segmented(labels.map { getString(it) }, filter.ordinal) {
+            filter = filters[it]
+            prefs.edit().putString("filter", filter.key).apply()
+            shown = emptyList()
+            refresh()
+        }
+        // Each segment starts at its own label's width, so long translations fit a narrow phone.
+        for (i in 0 until seg.view.childCount) seg.view.getChildAt(i).layoutParams.width = -2
         page.addView(seg.view, design.lp(bottom = Space.MD))
         val search = SearchView(this).apply {
             isIconifiedByDefault = false
@@ -132,15 +147,24 @@ class AppsActivity : MobileActivity() {
         page.addView(search)
         noMatches = design.text(getString(R.string.apps_no_matches), TypeStyle.BodyMedium).apply { visibility = View.GONE }
         page.addView(noMatches)
-        emptyInstalled = design.state(Icon.Apps, "No apps installed yet", "Pick one from the library to get started. Installs run in the background.",
-            "Show all apps") { seg.select(0, notify = true) }
-        page.addView(emptyInstalled)
-        apps.catalog.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).forEachIndexed { i, app -> page.addView(card(app, i)) }
+        val showAll = { seg.select(AppLibraryCore.Filter.ALL.ordinal, notify = true) }
+        emptyInstalled = design.state(Icon.Apps, getString(R.string.apps_empty_installed_title),
+            getString(R.string.apps_empty_installed_body), getString(R.string.apps_show_all), action = showAll)
+        emptyRunning = design.state(Icon.Apps, getString(R.string.apps_empty_running_title),
+            getString(R.string.apps_empty_running_body), getString(R.string.apps_show_all), action = showAll)
+        for (v in listOf(emptyInstalled, emptyRunning)) {
+            v.visibility = View.GONE
+            page.addView(v)
+        }
+        list = design.column()
+        page.addView(list)
+        apps.catalog.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).forEachIndexed { i, app -> list.addView(card(app, i)) }
         if (savedInstanceState == null) design.enter(page)
     }
 
     override fun onResumeUnlocked() {
         applyPendingIfAllowed()
+        shown = emptyList()
         AppUpdates.maybeCheckAsync(this, force = false)
         ui.removeCallbacks(tick); ui.post(tick)
     }
@@ -188,6 +212,7 @@ class AppsActivity : MobileActivity() {
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
             "brightbean" -> getString(R.string.apps_brightbean_description)
+            "holyarrs" -> getString(R.string.apps_holyarrs_description)
             else -> if (app.custom) app.description else appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }
         if (description.isNotEmpty()) box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
@@ -258,12 +283,25 @@ class AppsActivity : MobileActivity() {
     }
 
     private fun applyFilter() {
-        for (c in cards) {
-            val visible = AppLibraryCore.matches(c.app.name, c.app.id, query, c.installed, filter)
-            c.view.setVisibleIfChanged(visible)
+        val entries = cards.map { AppLibraryCore.Entry(it.app.id, it.app.name, it.stage ?: return) }
+        shown = AppLibraryCore.arrange(shown, entries, filter)
+        val byId = cards.associateBy { it.app.id }
+        // Only a card that is out of place is moved, so a refresh leaves focus and scroll alone.
+        shown.forEachIndexed { i, id ->
+            val view = byId.getValue(id).view
+            if (list.getChildAt(i) !== view) {
+                list.removeView(view)
+                list.addView(view, i)
+            }
         }
-        emptyInstalled.setVisibleIfChanged(query.isEmpty() && filter == 1 && cards.none { it.installed })
-        noMatches.setVisibleIfChanged(query.isNotEmpty() && cards.none { it.view.visibility == View.VISIBLE })
+        val onScreen = shown.toHashSet()
+        for (c in cards) {
+            c.view.setVisibleIfChanged(c.app.id in onScreen && AppLibraryCore.matches(c.app.name, c.app.id, query))
+        }
+        val nothing = cards.none { it.view.visibility == View.VISIBLE }
+        emptyInstalled.setVisibleIfChanged(query.isEmpty() && filter == AppLibraryCore.Filter.INSTALLED && nothing)
+        emptyRunning.setVisibleIfChanged(query.isEmpty() && filter == AppLibraryCore.Filter.RUNNING && nothing)
+        noMatches.setVisibleIfChanged(query.isNotEmpty() && nothing)
     }
 
     private fun refresh() {
@@ -334,7 +372,8 @@ class AppsActivity : MobileActivity() {
             c.manage.setVisibleIfChanged(installed)
             if (installed) applyUpdateButton(c, app, upd, busy)
             for (b in listOf(c.install, c.setupLogin, c.turnOn, c.manage)) if (b.isEnabled == busy) b.isEnabled = !busy
-            c.installed = installed
+            c.stage = AppLibraryCore.stage(installed, off,
+                SupervisorCore.aggregateAppState(app.serviceNames.map { running[it]?.state?.name?.lowercase() }))
         }
         applyFilter()
         val checkingSuffix = if (AppUpdates.checking) " · Checking for updates…" else ""
@@ -502,10 +541,18 @@ class AppsActivity : MobileActivity() {
     }
 
     private fun appDescription(app: AppDef): String =
-        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_description) else app.description
+        when (app.id) {
+            "navidrome" -> getString(R.string.module_navidrome_description)
+            "audiobookshelf" -> getString(R.string.module_audiobookshelf_description)
+            else -> app.description
+        }
 
     private fun storageLabel(app: AppDef): String? =
-        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_library) else app.storageLabel
+        when (app.id) {
+            "navidrome" -> getString(R.string.module_navidrome_library)
+            "audiobookshelf" -> getString(R.string.module_audiobookshelf_library)
+            else -> app.storageLabel
+        }
 
     private fun setupLoginSheet(app: AppDef) {
         val s = design.sheet(
@@ -637,6 +684,7 @@ class AppsActivity : MobileActivity() {
         ModuleResources.of(this, app.id)?.let { resources ->
             s.body.addView(design.text(resources.summary, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
             val note = when (app.id) {
+                "navidrome" -> getString(R.string.module_navidrome_resources)
                 "audiobookshelf" -> getString(R.string.module_audiobookshelf_resources)
                 "mosquitto" -> getString(R.string.apps_mosquitto_resource_note)
                 "filex" -> getString(R.string.apps_filex_resource_note)
@@ -649,6 +697,7 @@ class AppsActivity : MobileActivity() {
                 "ytptube" -> getString(R.string.apps_ytptube_resource_note)
                 "opencode" -> getString(R.string.apps_opencode_resource_note)
                 "brightbean" -> getString(R.string.apps_brightbean_resource_note)
+                "holyarrs" -> getString(R.string.apps_holyarrs_resource_note)
                 else -> resources.note
             }
             if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),

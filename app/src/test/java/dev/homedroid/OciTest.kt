@@ -161,4 +161,111 @@ class OciTest {
         assertEquals(blob.size.toLong(), seen.last())
         assertTrue("running totals only grow", seen.zipWithNext().all { (a, b) -> b >= a })
     }
+
+    @Test fun referencesWithTagsAndDigestsParse() {
+        val d = "sha256:" + "a".repeat(64)
+        fun check(ref: String, registry: String, repo: String, reference: String) {
+            val r = Oci.parse(ref)
+            assertEquals(ref, listOf(registry, repo, reference), listOf(r.registry, r.repo, r.reference))
+        }
+        check("ghcr.io/immich-app/immich-server:v3.2.4@$d", "ghcr.io", "immich-app/immich-server", d)
+        check("ghcr.io/immich-app/immich-server@$d", "ghcr.io", "immich-app/immich-server", d)
+        check("ghcr.io/immich-app/immich-server:v3.2.4", "ghcr.io", "immich-app/immich-server", "v3.2.4")
+        check("postgres", "registry-1.docker.io", "library/postgres", "latest")
+        check("postgres:16@$d", "registry-1.docker.io", "library/postgres", d)
+        check("localhost:5000/app:1@$d", "localhost:5000", "app", d)
+    }
+
+    @Test fun manifestsMustMatchTheirDigest() {
+        val bytes = """{"schemaVersion":2}""".toByteArray()
+        val good = "sha256:" + java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        assertArrayEquals(bytes, Oci.verified(bytes, good))
+        assertArrayEquals("no digest expected: unchecked", bytes, Oci.verified(bytes, null))
+        assertThrows(IOException::class.java) { Oci.verified(bytes + ' '.code.toByte(), good) }
+        assertThrows(IOException::class.java) { Oci.verified(bytes, "md5:abc") }
+    }
+
+    @Test fun pinningACatalogTagDoesNotCountAsANewImage() {
+        val d = "@sha256:" + "b".repeat(64)
+        val tag = "ghcr.io/immich-app/immich-server:v3.2.4"
+        assertTrue(Oci.sameImage(tag, tag + d))
+        assertTrue(Oci.sameImage(tag + d, tag + d))
+        assertFalse("a new tag is a new image", Oci.sameImage("ghcr.io/immich-app/immich-server:v3.2.3", tag + d))
+        assertFalse(Oci.sameImage(null, tag))
+        assertFalse("a re-pinned digest under the same tag is a new image", Oci.sameImage(tag + "@sha256:" + "c".repeat(64), tag + d))
+        assertFalse("bare digests must match exactly", Oci.sameImage("app@sha256:" + "c".repeat(64), "app$d"))
+        assertEquals("v3.2.4", AppUpdatesCore.shortImageVersion(tag + d))
+        assertEquals(AppUpdatesCore.STATUS_CURRENT, AppUpdatesCore.checkOci(mapOf("server" to tag + d), mapOf("server" to tag), 1).status)
+    }
+
+    // --- the digest recorded at install and the one an update check resolves --------------------
+
+    private fun manifestBytes(config: Char) =
+        """{"schemaVersion":2,"config":{"digest":"sha256:${config.toString().repeat(64)}"},"layers":[]}""".toByteArray()
+
+    private fun indexBytes(vararg children: Pair<String, ByteArray>) = JSONObject().put("manifests", org.json.JSONArray().apply {
+        for ((arch, bytes) in children) put(JSONObject().put("digest", Oci.sha256(bytes))
+            .put("platform", JSONObject().put("os", "linux").put("architecture", arch)))
+    }).toString().toByteArray()
+
+    /** A registry holding [tag] plus every child by its digest; [header] is what it claims for the tag. */
+    private fun resolve(tag: ByteArray, vararg children: ByteArray, header: String? = null): String =
+        Oci.platformManifest("latest", "arm64", "app") { ref ->
+            if (ref == "latest") tag to header else children.first { Oci.sha256(it) == ref } to ref
+        }.second
+
+    private fun status(installed: String, remote: String) = AppUpdatesCore.checkOciRemote(
+        mapOf("server" to "app:latest"), mapOf("server" to "app:latest"), mapOf("server" to installed), mapOf("server" to remote), 1,
+    ).status
+
+    @Test fun singleManifestTagsAreComparedByTheirOwnBytes() {
+        val v1 = manifestBytes('a')
+        val installed = resolve(v1)
+        assertEquals(Oci.sha256(v1), installed)
+        assertEquals("a matching header changes nothing", installed, resolve(v1, header = installed))
+        assertEquals(AppUpdatesCore.STATUS_CURRENT, status(installed, resolve(v1)))
+        assertEquals(AppUpdatesCore.STATUS_OUTDATED, status(installed, resolve(manifestBytes('b'))))
+    }
+
+    @Test fun multiArchTagsAreComparedByThisPhonesManifest() {
+        val arm = manifestBytes('a'); val amd = manifestBytes('c')
+        val installed = resolve(indexBytes("arm64" to arm, "amd64" to amd), arm)
+        assertEquals(Oci.sha256(arm), installed)
+        // Another platform being rebuilt is not an update for this one.
+        val amdRebuilt = manifestBytes('d')
+        assertEquals(AppUpdatesCore.STATUS_CURRENT, status(installed, resolve(indexBytes("arm64" to arm, "amd64" to amdRebuilt), arm)))
+        val armRebuilt = manifestBytes('b')
+        assertEquals(AppUpdatesCore.STATUS_OUTDATED, status(installed, resolve(indexBytes("arm64" to armRebuilt, "amd64" to amd), armRebuilt)))
+    }
+
+    @Test fun aRegistryCannotNameADigestItsBytesDoNotHave() {
+        val v1 = manifestBytes('a')
+        val other = "sha256:" + "f".repeat(64)
+        assertThrows(IOException::class.java) { resolve(v1, header = other) }
+        assertThrows(IOException::class.java) { Oci.platformManifest(other, "arm64", "app") { v1 to null } }
+        val index = indexBytes("arm64" to v1)
+        assertThrows(IOException::class.java) {
+            Oci.platformManifest("latest", "arm64", "app") { ref -> if (ref == "latest") index to null else manifestBytes('b') to null }
+        }
+    }
+
+    @Test fun catalogImagesInstalledByAnOlderVersionStayCurrent() {
+        // Older versions recorded the config digest for single manifests; the catalog compares references only.
+        val dir = tmp.newFolder("installed")
+        val ref = "ghcr.io/org/app:1.0"
+        val pinned = "$ref@sha256:" + "b".repeat(64)
+        File(dir, Oci.CONFIG_FILE).writeText("{}")
+        Oci.writeMeta(dir, ref, "sha256:" + "a".repeat(64))
+        assertTrue(Oci.isUpToDate(dir, ref))
+        assertTrue(Oci.isUpToDate(dir, pinned))
+        assertEquals(AppUpdatesCore.STATUS_CURRENT,
+            AppUpdatesCore.checkOci(mapOf("server" to pinned), mapOf("server" to Oci.installedRef(dir)), 1).status)
+    }
+
+    @Test fun addingADigestToAUserImageLetsTheDigestsDecide() {
+        val d = "sha256:" + "a".repeat(64)
+        val got = AppUpdatesCore.checkOciRemote(
+            mapOf("server" to "app:1@$d"), mapOf("server" to "app:1"), mapOf("server" to d), mapOf("server" to d), 1)
+        assertEquals(AppUpdatesCore.STATUS_CURRENT, got.status)
+    }
 }

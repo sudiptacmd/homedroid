@@ -36,6 +36,9 @@ class Routines(context: Context, private val ai: Ai) {
     private val file = File(dir, "routines.json")
     private val briefsFile = File(dir, "briefs.json")
     private val prefs = ctx.getSharedPreferences("routines", Context.MODE_PRIVATE)
+    /** Email password and push tokens, encrypted; older plaintext values move over on first read. */
+    private val secrets = SecretStore(prefs)
+    private fun secret(name: String) = secrets.get(name).orEmpty()
     private val scheduler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "routines-clock").apply { isDaemon = true } }
     // One routine at a time: a phone running a model has no room for two.
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "routines").apply { isDaemon = true } }
@@ -219,7 +222,7 @@ class Routines(context: Context, private val ai: Ai) {
     private fun mail(): String {
         val host = prefs.getString("email_host", "").orEmpty()
         val user = prefs.getString("email_user", "").orEmpty()
-        val pass = prefs.getString("email_password", "").orEmpty()
+        val pass = secret("email_password")
         if (host.isEmpty() || user.isEmpty()) throw IOException("set up email in AI → Routines first")
         val since = ZonedDateTime.now().minusHours(prefs.getInt("email_hours", 12).toLong())
         return imap(host, prefs.getInt("email_port", 993), user, pass) { cmd ->
@@ -292,11 +295,11 @@ class Routines(context: Context, private val ai: Ai) {
             post("$server/${URLEncoder.encode(topic, "UTF-8")}", text.take(4000).toByteArray(), "text/plain",
                 buildMap {
                     put("Title", title.filter { it.code in 32..126 }.ifEmpty { "Homedroid" })
-                    prefs.getString("ntfy_token", "")?.takeIf { it.isNotEmpty() }?.let { put("Authorization", "Bearer $it") }
+                    secret("ntfy_token").takeIf { it.isNotEmpty() }?.let { put("Authorization", "Bearer $it") }
                 })
         }
         if (r.optBoolean("telegram")) attempt("telegram") {
-            val token = prefs.getString("telegram_token", "").orEmpty().ifEmpty { throw IOException("set up Telegram first") }
+            val token = secret("telegram_token").ifEmpty { throw IOException("set up Telegram first") }
             val body = JSONObject().put("chat_id", prefs.getString("telegram_chat", "")).put("text", "$title\n\n$text".take(4000))
             post("https://api.telegram.org/bot$token/sendMessage", body.toString().toByteArray(), "application/json")
         }
@@ -354,11 +357,11 @@ class Routines(context: Context, private val ai: Ai) {
             .put("maxChars", BriefingOptions.DEFAULT_CHARS).put("maxPrompt", BriefingOptions.MAX_PROMPT))
         .put("settings", JSONObject()
             .put("email", JSONObject().put("host", prefs.getString("email_host", "")).put("port", prefs.getInt("email_port", 993))
-                .put("user", prefs.getString("email_user", "")).put("hasPassword", !prefs.getString("email_password", "").isNullOrEmpty())
+                .put("user", prefs.getString("email_user", "")).put("hasPassword", secret("email_password").isNotEmpty())
                 .put("hours", prefs.getInt("email_hours", 12)))
             .put("ntfy", JSONObject().put("server", prefs.getString("ntfy_server", "https://ntfy.sh")).put("topic", prefs.getString("ntfy_topic", ""))
-                .put("hasToken", !prefs.getString("ntfy_token", "").isNullOrEmpty()))
-            .put("telegram", JSONObject().put("chat", prefs.getString("telegram_chat", "")).put("hasToken", !prefs.getString("telegram_token", "").isNullOrEmpty())))
+                .put("hasToken", secret("ntfy_token").isNotEmpty()))
+            .put("telegram", JSONObject().put("chat", prefs.getString("telegram_chat", "")).put("hasToken", secret("telegram_token").isNotEmpty())))
 
     private fun saveRoutine(b: JSONObject): Response {
         val name = Peer.cleanName(b.optString("name")).ifEmpty { return Response.error(400, "Give the routine a name") }
@@ -404,6 +407,8 @@ class Routines(context: Context, private val ai: Ai) {
 
     private fun saveSettings(b: JSONObject): Response {
         val e = prefs.edit()
+        // Secrets are written only after every field has been checked, like the rest.
+        val newSecrets = LinkedHashMap<String, String?>()
         b.optJSONObject("email")?.let { m ->
             val host = m.optString("host").trim()
             if (host.isNotEmpty() && !Peer.validHost(host)) return Response.error(400, "Enter the IMAP server, like imap.gmail.com")
@@ -411,8 +416,11 @@ class Routines(context: Context, private val ai: Ai) {
             if (port !in 1..65535) return Response.error(400, "Invalid port")
             e.putString("email_host", host).putInt("email_port", port).putString("email_user", m.optString("user").trim())
                 .putInt("email_hours", m.optInt("hours", 12).coerceIn(1, 168))
-            m.optString("password").takeIf { it.isNotEmpty() }?.let { e.putString("email_password", it) }
-            if (m.optBoolean("clear")) e.remove("email_password").remove("email_host").remove("email_user")
+            m.optString("password").takeIf { it.isNotEmpty() }?.let { newSecrets["email_password"] = it }
+            if (m.optBoolean("clear")) {
+                e.remove("email_host").remove("email_user")
+                newSecrets["email_password"] = null
+            }
         }
         b.optJSONObject("ntfy")?.let { m ->
             val server = m.optString("server", "https://ntfy.sh").trim().trimEnd('/').ifEmpty { "https://ntfy.sh" }
@@ -420,7 +428,7 @@ class Routines(context: Context, private val ai: Ai) {
             val topic = m.optString("topic").trim()
             if (topic.isNotEmpty() && !Regex("[A-Za-z0-9_-]{1,64}").matches(topic)) return Response.error(400, "Topics use letters, digits, - and _")
             e.putString("ntfy_server", server).putString("ntfy_topic", topic)
-            m.optString("token").takeIf { it.isNotEmpty() }?.let { e.putString("ntfy_token", it) }
+            m.optString("token").takeIf { it.isNotEmpty() }?.let { newSecrets["ntfy_token"] = it }
         }
         b.optJSONObject("telegram")?.let { m ->
             val chat = m.optString("chat").trim()
@@ -428,10 +436,11 @@ class Routines(context: Context, private val ai: Ai) {
             e.putString("telegram_chat", chat)
             m.optString("token").trim().takeIf { it.isNotEmpty() }?.let {
                 if (!Regex("\\d{5,15}:[A-Za-z0-9_-]{20,64}").matches(it)) return Response.error(400, "That bot token doesn't look right")
-                e.putString("telegram_token", it)
+                newSecrets["telegram_token"] = it
             }
         }
         e.commit()
+        newSecrets.forEach { (name, value) -> if (value == null) secrets.remove(name) else secrets.put(name, value) }
         // Check the email login right away, so mistakes show now rather than at 7 am.
         if (b.optJSONObject("email")?.optString("host")?.isNotEmpty() == true) {
             try { mail() } catch (ex: Exception) { return Response.error(400, "Saved, but reading email failed: ${ex.message}") }

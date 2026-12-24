@@ -128,6 +128,32 @@ object BatteryGuardCore {
     fun writeScript(control: ChargeControl, action: Action): String =
         "printf '%s' ${RootCore.quote(control.value(action))} > ${RootCore.quote(control.path)}"
 
+    /** The script that prints [control]'s current value. Quoted for the root shell. */
+    fun readScript(control: ChargeControl): String =
+        "cat ${RootCore.quote(control.path)}"
+
+    /**
+     * Whether charging is currently allowed according to [readScript]'s [output], or null when the
+     * output does not match either [ChargeControl.resume] or [ChargeControl.stop] (for instance a
+     * write-only node or an unexpected format).
+     */
+    fun parseControl(control: ChargeControl, output: String): Boolean? = when (output.trim()) {
+        control.resume -> true
+        control.stop -> false
+        else -> null
+    }
+
+    /**
+     * Whether a stop the guard is holding was undone behind its back: between the levels or above,
+     * it believes charging is stopped ([allowed] false) but the control reads "charge" ([actual]),
+     * as some drivers reset it when USB is replugged (Pixel 4 XL). The stop is then written again.
+     * The remembered state is not changed on the strength of a read: a node that doesn't read back
+     * what was written would otherwise make the guard forget to resume at [low], and the phone would
+     * drain with charging switched off. At [low] and under, [decideRoot] resumes as usual.
+     */
+    fun stopWasUndone(level: Int, allowed: Boolean?, actual: Boolean?, low: Int): Boolean =
+        level in (low + 1)..100 && allowed == false && actual == true
+
     /** The script that prints which of the known control files exist on this phone, one per line. */
     fun detectScript(): String = CHARGE_CONTROLS.joinToString("\n") { "if [ -e ${RootCore.quote(it.path)} ]; then echo ${RootCore.quote(it.path)}; fi" }
 
@@ -242,4 +268,34 @@ object BatteryGuardCore {
         allowed == false -> "holding"
         else -> "charging"
     }
+
+    /** How long the charger may stay off once the guard asked for it, before that is reported. */
+    const val WARN_AFTER_MS = 10 * 60_000L
+    /** Below this, an unplugged phone is reported whatever the guard asked for. */
+    const val CRITICAL_LEVEL = 10
+    private const val BELOW_LOW = 3
+    /** How often a warning that still holds is repeated. */
+    const val REPEAT_MS = 60 * 60_000L
+
+    /** Why the user should look at the charger now. */
+    enum class Warning(val id: String) { NOT_CHARGING("not_charging"), CRITICAL("critical") }
+
+    /**
+     * A phone that should be charging but isn't: the guard has wanted the charger on since
+     * [onSince] (null when it hasn't) and [WARN_AFTER_MS] have passed, or the battery is down to
+     * [CRITICAL_LEVEL] without power. Either way the plug didn't switch, or the charger has no
+     * power, and the phone will run flat and take the server with it unless someone looks.
+     */
+    fun warning(level: Int, charging: Boolean, onSince: Long?, now: Long, low: Int = 100): Warning? = when {
+        charging || level !in 0..100 -> null
+        // With the lower level [low] set this far down, the guard leaves the charger off on purpose
+        // until then, so only well below it is the missing power a fault.
+        level <= (if (low > CRITICAL_LEVEL) CRITICAL_LEVEL else low - BELOW_LOW) -> Warning.CRITICAL
+        onSince != null && now - onSince >= WARN_AFTER_MS -> Warning.NOT_CHARGING
+        else -> null
+    }
+
+    /** Whether to show [now]'s warning: a new or different one at once, the same one again after [REPEAT_MS]. */
+    fun shouldNotify(warning: Warning, last: Warning?, lastAt: Long, now: Long): Boolean =
+        warning != last || now - lastAt >= REPEAT_MS
 }

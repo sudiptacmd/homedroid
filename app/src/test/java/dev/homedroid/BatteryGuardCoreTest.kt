@@ -246,6 +246,35 @@ class BatteryGuardCoreTest {
         val detect = BatteryGuardCore.detectScript().lines()
         assertEquals(BatteryGuardCore.CHARGE_CONTROLS.size, detect.size)
         assertEquals("if [ -e '/sys/class/power_supply/battery/batt_slate_mode' ]; then echo '/sys/class/power_supply/battery/batt_slate_mode'; fi", detect[0])
+        assertEquals("cat '/sys/class/power_supply/battery/batt_slate_mode'", BatteryGuardCore.readScript(slate))
+        assertEquals("cat '/sys/it'\\''s'", BatteryGuardCore.readScript(odd))
+    }
+
+    @Test fun externalResumeIsDetectedWithoutOverridingUnknownOrExternalPauses() {
+        val coral = BatteryGuardCore.CHARGE_CONTROLS.single { it.path == "/sys/class/power_supply/charger/charge_disable" }
+        assertEquals(true, BatteryGuardCore.parseControl(coral, "0\n"))
+        assertEquals(false, BatteryGuardCore.parseControl(coral, " 1 \r\n"))
+        assertNull(BatteryGuardCore.parseControl(coral, ""))
+        assertNull(BatteryGuardCore.parseControl(coral, "cat: Permission denied"))
+
+        val mtk = BatteryGuardCore.CHARGE_CONTROLS.last()
+        assertEquals(false, BatteryGuardCore.parseControl(mtk, "0 1\n"))
+        assertEquals(true, BatteryGuardCore.parseControl(mtk, "0 0\n"))
+        assertNull(BatteryGuardCore.parseControl(mtk, "0 0 0"))
+
+        // Stopped in memory, but the kernel reset the node to charging (e.g. USB replug on coral).
+        assertTrue(BatteryGuardCore.stopWasUndone(55, false, true, 45))
+        assertTrue(BatteryGuardCore.stopWasUndone(50, false, true, 45))
+        assertTrue(BatteryGuardCore.stopWasUndone(100, false, true, 45))
+        // At the lower level charging is resumed, even if the node never reads back the stop.
+        assertFalse(BatteryGuardCore.stopWasUndone(45, false, true, 45))
+        assertEquals(Action.ON, BatteryGuardCore.decideRoot(45, false, 45, 55))
+        // Still stopped, unreadable, unknown, externally paused or no battery level: nothing to do.
+        assertFalse(BatteryGuardCore.stopWasUndone(50, false, false, 45))
+        assertFalse(BatteryGuardCore.stopWasUndone(50, false, null, 45))
+        assertFalse(BatteryGuardCore.stopWasUndone(50, null, true, 45))
+        assertFalse(BatteryGuardCore.stopWasUndone(50, true, false, 45))
+        assertFalse(BatteryGuardCore.stopWasUndone(-1, false, true, 45))
     }
 
     @Test fun rootControlStopsAtTheUpperLevelAndResumesAtTheLowerOne() {
@@ -338,5 +367,34 @@ class BatteryGuardCoreTest {
         assertEquals("root_timeout", BatteryGuardCore.writeOutcome(RootCore.TIMEOUT_CODE).code)
         assertEquals("root_off", BatteryGuardCore.writeOutcome(RootCore.NO_SHELL_CODE).code)
         for (code in listOf(1, 2, 126, 127, 255)) { val o = BatteryGuardCore.writeOutcome(code); assertFalse(o.ok); assertEquals("write_failed", o.code); assertTrue(o.text.isNotEmpty()) }
+    }
+
+    @Test fun warnsWhenChargingDoesNotResume() {
+        val t = 1_700_000_000_000L
+        val after = BatteryGuardCore.WARN_AFTER_MS
+        assertNull("not wanted yet", BatteryGuardCore.warning(35, false, null, t))
+        assertNull("wanted, but just now", BatteryGuardCore.warning(35, false, t, t + after - 1))
+        assertEquals(BatteryGuardCore.Warning.NOT_CHARGING, BatteryGuardCore.warning(35, false, t, t + after))
+        assertNull("charging again: all is well", BatteryGuardCore.warning(35, true, t, t + after))
+        assertEquals("flat soon, whatever the guard asked", BatteryGuardCore.Warning.CRITICAL, BatteryGuardCore.warning(10, false, null, t))
+        assertNull(BatteryGuardCore.warning(10, true, null, t))
+        assertNull("a nonsense reading", BatteryGuardCore.warning(-1, false, t, t + after))
+    }
+
+    @Test fun aLowLevelSetUnderTheCriticalOneIsNotAFault() {
+        val t = 1_700_000_000_000L
+        assertNull("off on purpose until 5%", BatteryGuardCore.warning(8, false, null, t, 5))
+        assertNull("just asked to charge", BatteryGuardCore.warning(5, false, t, t, 5))
+        assertEquals(BatteryGuardCore.Warning.CRITICAL, BatteryGuardCore.warning(2, false, t, t, 5))
+        assertEquals(BatteryGuardCore.Warning.CRITICAL, BatteryGuardCore.warning(10, false, null, t, 40))
+    }
+
+    @Test fun repeatsAWarningHourlyButAChangeAtOnce() {
+        val t = 1_700_000_000_000L
+        val nc = BatteryGuardCore.Warning.NOT_CHARGING
+        assertTrue("first time", BatteryGuardCore.shouldNotify(nc, null, 0, t))
+        assertFalse("same, too soon", BatteryGuardCore.shouldNotify(nc, nc, t, t + BatteryGuardCore.REPEAT_MS - 1))
+        assertTrue("same, an hour later", BatteryGuardCore.shouldNotify(nc, nc, t, t + BatteryGuardCore.REPEAT_MS))
+        assertTrue("now critical", BatteryGuardCore.shouldNotify(BatteryGuardCore.Warning.CRITICAL, nc, t, t + 1))
     }
 }

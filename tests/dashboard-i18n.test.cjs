@@ -77,7 +77,7 @@ test('Arabic switches the page to right to left, others stay left to right', () 
 });
 
 test('page titles, navigation and section blurbs in the static markup all have rows', () => {
-  const body = html.slice(html.indexOf('<body'), html.indexOf('<script>\n'));
+  const body = html.slice(html.indexOf('<body'), html.search(/<script>\r?\n/));
   const texts = new Set();
   for (const m of body.matchAll(/<(?:h1|h2|a|button|b)\b[^>]*>([^<>]{3,80})</g)) texts.add(m[1].replace(/&amp;/g, '&').trim());
   for (const m of body.matchAll(/class="sub"[^>]*>([^<>]{10,300})</g)) texts.add(m[1].replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim());

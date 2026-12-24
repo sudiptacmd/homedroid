@@ -125,7 +125,11 @@ to translate it later.
 
 When changing `apps.json`, `media-stack.sh`, or module endpoints:
 - Keep `app/src/main/assets/resources.json`, `README.md`, `site/index.html`, and `tests/dashboard-mock/` in sync.
-- Run all Node checks (requires no third-party packages):
+- Run every suite this machine can run (Node, JVM, desktop), on any OS; it reports skipped suites with the reason and fetches a pinned, checksum-verified `jq` into `.tools/` if needed (see CONTRIBUTING.md):
+  ```sh
+  node tools/test.mjs
+  ```
+- Or run all Node checks directly (requires no third-party packages):
   ```sh
   node --test tests/*.test.cjs
   ```
