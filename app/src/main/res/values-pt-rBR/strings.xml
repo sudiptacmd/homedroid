@@ -665,4 +665,5 @@
     <string name="battery_guard_critical_body">O celular está com pouca bateria e sem energia. Verifique agora o carregador, e a tomada inteligente se você usar uma, ou o celular vai desligar e levar o servidor junto.</string>
     <string name="battery_guard_not_charging_title">O carregamento não voltou</string>
     <string name="battery_guard_not_charging_body">A Proteção da bateria pediu para a tomada ligar há %1$d minutos e o celular ainda não está carregando (%2$d%%). Verifique se a tomada responde e se o carregador tem energia.</string>
+    <string name="settings_language_ukrainian">Українська</string>
 </resources>

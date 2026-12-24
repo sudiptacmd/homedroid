@@ -674,4 +674,5 @@
     <string name="battery_guard_critical_body">El teléfono se está quedando sin batería y no recibe corriente. Revisa ahora el cargador, y el enchufe inteligente si usas uno, o el teléfono se apagará y con él el servidor.</string>
     <string name="battery_guard_not_charging_title">La carga no se ha reanudado</string>
     <string name="battery_guard_not_charging_body">La Protección de batería pidió al enchufe que se encendiera hace %1$d minutos y el teléfono sigue sin cargar (%2$d%%). Comprueba que el enchufe responde y que el cargador tiene corriente.</string>
+    <string name="settings_language_ukrainian">Українська</string>
 </resources>

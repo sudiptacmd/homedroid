@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_status_label">Стан Homedroid</string>
+    <string name="widget_clock_label">Годинник Dock</string>
+    <string name="widget_clock_description">Годинник зі станом вашого сервера. Торкніться, щоб відкрити режим Dock.</string>
+    <string name="dock_dream_label">Dock Homedroid</string>
+</resources>

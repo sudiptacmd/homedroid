@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Homedroid</string>
     <!-- Kept for older layouts; the live screens use the keys below. -->
-    <string name="start">Запуск сервера</string>
-    <string name="stop">Зупинка сервера</string>
+    <string name="start">Запустити сервер</string>
+    <string name="stop">Зупинити сервер</string>
     <string name="apps">Додатки (Jellyfin, Home Assistant…)</string>
     <string name="ssh">Сервер SSH (порт 8022)</string>
     <string name="web">Веб-сервер — Caddy (порт 8080)</string>
@@ -60,9 +60,9 @@
     <string name="home_doze_title">Інші пристрої можуть втратити з’єднання</string>
     <string name="home_doze_body">Оптимізація акумулятора призупиняє роботу мережі, коли екран вимкнений. Дозвольте роботу у фоновому режимі, щоб Jellyfin та інші ваші служби продовжували відповідати на запити.</string>
     <string name="home_doze_action">Дозволити</string>
-    <string name="home_vitals">Vital</string>
+    <string name="home_vitals">Показники</string>
     <string name="home_battery">Акумулятор</string>
-    <string name="home_temperature">Tемпература</string>
+    <string name="home_temperature">Температура</string>
     <string name="home_cpu">Процесор</string>
     <string name="home_memory">Пам’ять</string>
     <string name="home_storage">Накопичувач</string>
@@ -78,11 +78,11 @@
     <string name="home_files">Файли</string>
     <string name="home_files_body">Перегляд та завантаження</string>
     <string name="home_ai">Штучний інтелект та процедури</string>
-    <string name="home_ai_body">Моделі, чат, інструкції</string>
+    <string name="home_ai_body">Моделі, чат, зведення</string>
     <string name="home_deploys">Розгортання</string>
     <string name="home_deploys_body">Розгортання проєктів із Git</string>
     <string name="home_phones">Ваші телефони</string>
-    <string name="home_phones_body">Синхронізація та управління кластером</string>
+    <string name="home_phones_body">Сполучення телефонів та керування кластером</string>
     <string name="home_camera">Камера</string>
     <string name="home_camera_body">Перегляд у реальному часі та записи</string>
     <string name="home_camera_toggle">Доступ до камери та мікрофона</string>
@@ -116,7 +116,7 @@
     <string name="home_no_output">Вихідних даних ще немає.</string>
     <string name="home_recent_output">Останні вихідні дані</string>
     <string name="home_restarting">Перезапуск %1$s…</string>
-    <string name="home_camera_permission">Дозвольте камері та мікрофону використовувати камеру з панелі керування</string>
+    <string name="home_camera_permission">Дозвольте доступ до камери та мікрофона, щоб користуватися камерою з панелі керування</string>
     <string name="home_camera_error">Камеру не вдалося запустити: %1$s</string>
     <string name="home_standby_description">Екран очікування. Торкніться, щоб повернутися до Homedroid.</string>
     <string name="home_server_online">Сервер у мережі · %1$d працює</string>
@@ -132,12 +132,12 @@
     <string name="home_cpu_temperature">Процесор %1$s °C</string>
     <string name="home_cores">%1$d ядер</string>
     <string name="home_load_spoken">%1$s відсотків</string>
-    <string name="home_free_of">вільний від %1$s</string>
+    <string name="home_free_of">вільно з %1$s</string>
     <string name="home_network_spoken">завантаження %1$s, відправлення %2$s</string>
-    <string name="home_summary_running">%1$d служб %2$d</string>
-    <string name="home_summary_retrying">%1$d повторна спроба</string>
-    <string name="home_summary_none">Послуги не ввімкнено</string>
-    <string name="home_summary_preparing">Підготовка послуг…</string>
+    <string name="home_summary_running">%1$d з %2$d служб</string>
+    <string name="home_summary_retrying">повторні спроби: %1$d</string>
+    <string name="home_summary_none">Жодну службу не ввімкнено</string>
+    <string name="home_summary_preparing">Підготовка служб…</string>
     <string name="home_summary_off">Додатки та з’єднання вимкнені</string>
     <string name="home_service_site">Сайт · %1$s</string>
     <!-- Service states and names shared by Overview and Settings. -->
@@ -156,7 +156,7 @@
     <string name="lock_subtitle">Введіть PIN-код, щоб продовжити.</string>
     <string name="lock_pin">PIN</string>
     <string name="lock_wrong_pin">Неправильний PIN-код</string>
-    <string name="lock_wait">Занадто багато неправильних PIN-кодів. Спробуйте ще раз у %1$d s.</string>
+    <string name="lock_wait">Забагато неправильних PIN-кодів. Спробуйте ще раз через %1$d с.</string>
     <string name="lock_unlock">Розблокувати</string>
     <string name="lock_biometric">Використовувати відбиток пальця або розпізнавання обличчя</string>
     <string name="lock_biometric_title">Розблокувати Homedroid</string>
@@ -166,15 +166,15 @@
     <string name="settings_language_follows">Системні налаштування за замовчуванням відповідають налаштуванням телефону (%1$s).</string>
     <string name="settings_language_note">Це змінює лише мову додатка на телефоні. Веб-панель управління використовує мову вашого браузера, якщо це підтримується.</string>
     <string name="settings_language_system">Системні налаштування за замовчуванням</string>
-    <string name="settings_language_english">Англійська</string>
-    <string name="settings_language_portuguese">Португальська (Бразилія)</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_portuguese">Português (Brasil)</string>
     <string name="settings_language_arabic">العربية</string>
-    <string name="settings_language_chinese">Традиційна китайська (Тайвань)</string>
-    <string name="settings_language_spanish">Іспанська</string>
-    <string name="settings_language_russian">Російська</string>
+    <string name="settings_language_chinese">繁體中文（台灣）</string>
+    <string name="settings_language_spanish">Español</string>
+    <string name="settings_language_russian">Русский</string>
     <string name="settings_display">Дисплей</string>
     <string name="settings_theme">Тема</string>
-    <string name="settings_theme_body">Чорний колір OLED економить енергію та є найшкідливішим для екранів OLED</string>
+    <string name="settings_theme_body">Чорна тема OLED економить енергію та найменше шкодить OLED-екранам</string>
     <string name="settings_theme_auto">Автоматично</string>
     <string name="settings_theme_light">Світлий</string>
     <string name="settings_theme_dark">Темний</string>
@@ -205,7 +205,7 @@
     <string name="dock_storage_move_down">Перемістити плитку %1$s вниз</string>
     <string name="dock_storage_remove">Видалити плитку %1$s</string>
     <string name="dock_storage_row_desc">Плитка зберігання %1$s, %2$s</string>
-    <string name="dock_storage_free_of">вільна від %1$s</string>
+    <string name="dock_storage_free_of">вільно з %1$s</string>
     <string name="dock_storage_unavailable">Недоступно</string>
     <string name="dock_storage_full">Спочатку вимкніть іншу плитку</string>
     <string name="dock_storage_err_empty">Введіть шлях до папки</string>
@@ -226,7 +226,7 @@
     <string name="settings_root_manage">Управління функціями root</string>
     <string name="settings_root_manage_body">Підтримка роботи модулів, стандартних портів, USB-дисків тощо</string>
     <string name="settings_root_unavailable">Root не знайдено. Увімкніть у будь-якому разі, якщо ви використовуєте KernelSU або APatch</string>
-    <string name="settings_root_off">Вимкнено. Увімкнення вимагає доступу від вашого менеджера root</string>
+    <string name="settings_root_off">Вимкнено. Після увімкнення буде запитано доступ у вашого менеджера root</string>
     <string name="settings_root_pending">Очікування доступу root: дайте відповідь на запит на телефоні</string>
     <string name="settings_root_granted">Доступ root надано</string>
     <string name="settings_root_denied">Доступ до root відхилено. Дозвольте Homedroid у вашому менеджері root, а потім спробуйте ще раз</string>
@@ -277,11 +277,11 @@
     <string name="settings_port_forwarding_body">Переадресація порту телефону на пристрій у вашій мережі</string>
     <string name="settings_mcp">Сервер MCP</string>
     <string name="settings_mcp_body">Дозвольте AI-помічникам, таким як Claude, перевіряти та керувати цим телефоном.</string>
-    <string name="settings_mcp_on_snackbar">Увімкніть сервер MCP. Скопіюйте токен у свій помічник.</string>
+    <string name="settings_mcp_on_snackbar">Сервер MCP увімкнено. Скопіюйте токен у свого помічника.</string>
     <string name="settings_mcp_write">Дозволити зміни</string>
     <string name="settings_mcp_token_body">Скопіюйте його у свій клієнт MCP</string>
     <string name="settings_mcp_token">Токен доступу</string>
-    <string name="settings_app_lock">Блокування додатків</string>
+    <string name="settings_app_lock">Блокування застосунку</string>
     <string name="settings_app_lock_body">Запитувати PIN-код, перш ніж хтось зможе відкрити Homedroid на цьому телефоні.</string>
     <string name="settings_pin_lock">Блокування за PIN-кодом</string>
     <string name="settings_pin_lock_body">Від 4 до 8 цифр</string>
@@ -295,7 +295,7 @@
     <string name="settings_lock_seconds_value">%1$d с</string>
     <string name="settings_access">Доступ</string>
     <string name="settings_dashboard_password">Пароль панелі управління</string>
-    <string name="settings_dashboard_password_body">Змінити його та вийти з браузерів</string>
+    <string name="settings_dashboard_password_body">Зміна пароля завершить сеанси в браузерах</string>
     <string name="settings_ssh_keys">Відкриті ключі SSH</string>
     <string name="settings_ssh_keys_body">Вибрати, хто може підключатися до цього телефону</string>
     <string name="settings_terminal">Термінал та історія доступу</string>
@@ -335,7 +335,7 @@
     <string name="settings_burn_in_on_body">Незайманий «Огляд» перетворюється на тьмяний годинник, що рухається щохвилини</string>
     <string name="settings_burn_in_off_body">Вимкнено: «Огляд» залишається без змін, поки екран увімкнено</string>
     <string name="settings_minutes_short">%1$d хв</string>
-    <string name="settings_ssh_support">Безпечний оболонка та передача файлів · порт %1$d</string>
+    <string name="settings_ssh_support">Захищена оболонка та передавання файлів · порт %1$d</string>
     <string name="settings_repeater_on">Увімкнено · %1$s · %2$d підключено</string>
     <string name="settings_repeater_off_body">Поділіться інтернетом цього телефону з іншими пристроями через проксі</string>
     <string name="settings_starting">Запуск…</string>
@@ -352,7 +352,7 @@
     <string name="settings_allowed">Дозволено</string>
     <string name="settings_action_needed">Потрібні дії</string>
     <string name="settings_repeater_creating">Створення мережі Wi-Fi…</string>
-    <string name="settings_repeater_on_snackbar">Увімкнено. Починається з сервера.</string>
+    <string name="settings_repeater_on_snackbar">Увімкнено. Запускається разом із сервером.</string>
     <string name="settings_repeater_permission">Репітер потребує дозволу на створення мережі Wi-Fi</string>
     <string name="settings_repeater_join">Підключіться до цієї мережі з іншого пристрою, а потім налаштуйте там проксі.</string>
     <string name="settings_repeater_details">Мережа: %1$s\nПароль: %2$s\nПроксі: %3$s\nSOCKS5: %4$s\nАвтоналаштування: %5$s\n\nНа веб-панелі управління (Модулі, Повторювач Wi-Fi) є QR-код та покрокова інструкція для кожного пристрою.</string>
@@ -395,8 +395,8 @@
     <string name="settings_current_pin">Поточний PIN-код</string>
     <string name="settings_new_pin">Новий PIN-код</string>
     <string name="settings_confirm_pin">Підтвердьте новий PIN-код</string>
-    <string name="settings_turn_on">Увімкніть</string>
-    <string name="settings_pin_wait">Занадто багато неправильних PIN-кодів. Спробуйте ще раз протягом %1$d с.</string>
+    <string name="settings_turn_on">Увімкнути</string>
+    <string name="settings_pin_wait">Забагато неправильних PIN-кодів. Спробуйте ще раз через %1$d с.</string>
     <string name="settings_wrong_pin">Неправильний PIN-код</string>
     <string name="settings_pin_format">Використовуйте від 4 до 8 цифр</string>
     <string name="settings_pin_mismatch">PIN-коди не збігаються</string>
@@ -406,8 +406,8 @@
     <string name="settings_lock_off_body">Введіть PIN-код для підтвердження. Тоді будь-хто, хто має цей телефон, зможе відкрити Homedroid.</string>
     <string name="settings_pin">PIN</string>
     <string name="settings_turn_off">Вимкнути</string>
-    <string name="settings_app_lock_off">Блокування додатків вимкнено</string>
-    <string name="settings_password_sheet_body">Збереження призведе до виходу з усіх браузерів, у яких ви ввійшли.</string>
+    <string name="settings_app_lock_off">Блокування застосунку вимкнено</string>
+    <string name="settings_password_sheet_body">Збереження завершить сеанси в усіх браузерах, де виконано вхід.</string>
     <string name="settings_new_password">Новий пароль</string>
     <string name="settings_confirm_password">Підтвердіть пароль</string>
     <string name="settings_password_support">Від 12 до 128 символів.</string>
@@ -417,11 +417,11 @@
     <string name="settings_viewer_password">Пароль для перегляду</string>
     <string name="settings_viewer_password_body">Доступ до інформаційної панелі тільки для читання з власним паролем</string>
     <string name="settings_viewer_password_sheet_body">Кожен, хто увійде за цим паролем, зможе переглядати інформаційну панель, але нічого не зможе змінити. Збереження пароля призведе до виходу поточних користувачів.</string>
-    <string name="settings_viewer_password_changed">Пароль для перегляду збережено. Користувачі були виведені з системи. </string>
+    <string name="settings_viewer_password_changed">Пароль для перегляду збережено. Сеанси переглядачів завершено.</string>
     <string name="settings_viewer_password_same">Він повинен відрізнятися від пароля панелі інструментів</string>
     <string name="settings_viewer_password_remove">Видалити пароль для перегляду</string>
-    <string name="settings_viewer_password_remove_body">Припинити доступ лише для перегляду та вийти з системи користувачів</string>
-    <string name="settings_viewer_password_remove_sheet_body">Користувачі вийшли з системи, і пароль для перегляду перестав діяти.</string>
+    <string name="settings_viewer_password_remove_body">Припинити доступ лише для читання та завершити сеанси переглядачів</string>
+    <string name="settings_viewer_password_remove_sheet_body">Сеанси переглядачів буде завершено, а пароль для перегляду перестане діяти.</string>
     <string name="settings_viewer_password_removed">Пароль для перегляду видалено</string>
     <string name="settings_password_viewer_clash">Він повинен відрізнятися від пароля для перегляду</string>
     <string name="settings_ssh_keys_sheet_body">Один запис authorized_keys на рядок. Зміни застосовуються до нових підключень одразу.</string>
@@ -486,8 +486,8 @@
     <string name="minecraft_perf_profile_low_ram">Мало оперативної пам’яті (A12)</string>
     <string name="minecraft_perf_profile_balanced">Збалансований</string>
     <string name="minecraft_perf_profile_custom">Налаштування користувача</string>
-    <string name="minecraft_perf_profile_low_ram_supporting">Менше блоків, відсутність Нетера та полегшені об’єкти; безпечно для телефонів з 3–4 ГБ пам’яті</string>
-    <string name="minecraft_perf_profile_balanced_supporting">Стандартний діапазон дії «Паперу» для більшості телефонів</string>
+    <string name="minecraft_perf_profile_low_ram_supporting">Менше чанків, без Нетера та з полегшеними істотами; підходить для телефонів із 3–4 ГБ пам’яті</string>
+    <string name="minecraft_perf_profile_balanced_supporting">Стандартна дальність Paper для більшості телефонів</string>
     <string name="minecraft_perf_profile_custom_supporting">Дотримується ваших ручних змін</string>
     <string name="minecraft_perf_profile_applied">Набір профілів: %1$s</string>
     <string name="minecraft_perf_load">Орієнтовне навантаження</string>
@@ -497,11 +497,11 @@
     <string name="minecraft_perf_cpu_medium">Середнє</string>
     <string name="minecraft_perf_cpu_high">Високе</string>
     <string name="minecraft_perf_tip_memory">Більше 1280 МБ кучі — це забагато для телефону з малою кількістю оперативної пам’яті</string>
-    <string name="minecraft_perf_tip_nether">«Нітер» зберігає цілий другий світ в оперативній пам’яті; його вимкнення дає найбільшу економію</string>
+    <string name="minecraft_perf_tip_nether">Нетер тримає в оперативній пам’яті цілий другий світ; його вимкнення дає найбільшу економію</string>
     <string name="minecraft_perf_tip_view_distance">Відстань огляду понад 5 — це забагато для телефону з малою кількістю оперативної пам’яті</string>
     <string name="minecraft_perf_view_distance">Відстань огляду</string>
     <string name="minecraft_perf_view_distance_supporting">На яку відстань бачать гравці. Зменшення цього параметра економить оперативну пам’ять та ресурси процесора</string>
-    <string name="minecraft_perf_view_distance_value">%1$d-блоки</string>
+    <string name="minecraft_perf_view_distance_value">Чанків: %1$d</string>
     <string name="minecraft_perf_simulation_distance">Відстань симуляції</string>
     <string name="minecraft_perf_simulation_distance_supporting">На якій відстані об’єкти залишаються активними. Менше значення економить ресурси процесора</string>
     <string name="minecraft_perf_allow_nether">Дозволити Нетер</string>
@@ -599,7 +599,7 @@
     <string name="apps_setup_login_err_password_long">Пароль повинен містити не більше 128 символів</string>
     <string name="apps_setup_login_err_password_chars">Пароль містить недопустимі керуючі символи</string>
     <string name="apps_setup_login_err_mismatch">Паролі не збігаються</string>
-    <string name="apps_setup_login_err_already_configured">Вхід за допомогою %1$s вже налаштований</string>
+    <string name="apps_setup_login_err_already_configured">Вхід у %1$s уже налаштовано</string>
     <string name="apps_setup_login_err_unreachable">Не вдалося встановити зв’язок із %1$s; зачекайте, доки він запрацює, і спробуйте ще раз</string>
     <string name="apps_setup_login_err_unexpected">Отримано несподівану відповідь від %1$s</string>
     <string name="apps_setup_login_err_rejected">%1$s відхилив налаштування входу</string>
@@ -610,7 +610,7 @@
     <string name="apps_alpine_move_jump_adguard">AdGuard Home 0.107 → 1.0.</string>
     <string name="apps_alpine_move_jump_ffmpeg">ffmpeg отримує значне оновлення (8 → 9; ffmpeg у Jellyfin — 7 → 8).</string>
     <string name="apps_alpine_move_backup">Спочатку створіть резервну копію. Скопіюйте дані ваших додатків на інший телефон зі сторінки «Файли» веб-панелі управління або перемістіть модуль за допомогою опції «Перемістити» на панелі управління, залишивши опцію «Видалити зі старого телефону» не відміченою. </string>
-    <string name="apps_alpine_move_confirm">Перемістіть на Alpine %1$s та оновлюйте</string>
+    <string name="apps_alpine_move_confirm">Перейти на Alpine %1$s та оновити</string>
     <string name="apps_setup_login_err_unsupported">%1$s не підтримує налаштування входу тут</string>
     <string name="apps_setup_login_ready">%1$s: дані для входу збережено — тепер доступно у вашій мережі</string>
     <string name="apps_setup_login_restarting">Логін %1$s збережено; завершується запуск мережі</string>
@@ -662,4 +662,24 @@
         <item quantity="other">Через %1$d хвилини</item>
     </plurals>
 
+    <string name="apps_custom_not_isolated">Власний образ: не ізольований, як у Docker. Він працює з тими самими правами доступу, що й Homedroid, зокрема до доступного йому спільного сховища, тому запускайте лише образи, яким довіряєте.</string>
+    <string name="apps_filter_all">Усі</string>
+    <string name="apps_filter_running">Запущені</string>
+    <string name="apps_filter_installed">Встановлені</string>
+    <string name="apps_show_all">Показати всі застосунки</string>
+    <string name="apps_empty_running_title">Нічого не запущено</string>
+    <string name="apps_empty_running_body">Встановіть застосунок або увімкніть його, і він з’явиться тут.</string>
+    <string name="apps_empty_installed_title">Ще немає встановлених застосунків</string>
+    <string name="apps_empty_installed_body">Виберіть щось із бібліотеки, щоб почати. Встановлення виконується у фоновому режимі.</string>
+    <string name="module_navidrome_description">Слухайте свою музику в браузері або в застосунку з підтримкою Subsonic. Створіть перший обліковий запис адміністратора в довіреній мережі.</string>
+    <string name="module_navidrome_library">Музична бібліотека</string>
+    <string name="module_navidrome_resources">Пряме відтворення майже не навантажує процесор. Сканування та перекодування потребують більше ресурсів.</string>
+    <string name="apps_holyarrs_description">Універсальна заміна Radarr, Sonarr, Prowlarr і Seerr: фільми, серіали, музика, запити, субтитри та керування завантаженнями в одному легкому застосунку. Використовує спільну папку Media з Jellyfin і qBittorrent/aria2. Не дозволяйте йому керувати тими самими папками, що й Radarr чи Sonarr: вони можуть перейменовувати, замінювати або повторно завантажувати файли одне одного. Відкрийте сторінку в довіреній мережі, щоб створити обліковий запис власника. HolyArrs шукає назви та обкладинки через api.holyarrs.com, який від першого запуску підраховує встановлення за країнами. Homedroid не може вимкнути цей підрахунок: у HolyArrs вимкніть “Count this install” у розділі Settings &gt; General.</string>
+    <string name="apps_holyarrs_resource_note">Один застосунок на Go із SQLite; навантаження зростає під час пошуку, сканування бібліотеки та розпакування архівів.</string>
+    <string name="battery_guard_channel">Захист акумулятора</string>
+    <string name="battery_guard_critical_title">Заряд %1$d%%, і телефон не заряджається</string>
+    <string name="battery_guard_critical_body">Телефон розряджається без живлення. Негайно перевірте зарядний пристрій і розумну розетку, якщо ви нею користуєтеся, інакше телефон вимкнеться, а разом із ним і сервер.</string>
+    <string name="battery_guard_not_charging_title">Заряджання не відновилося</string>
+    <string name="battery_guard_not_charging_body">Захист акумулятора попросив розетку увімкнутися %1$d хв тому, а телефон досі не заряджається (%2$d%%). Перевірте, чи відповідає розетка і чи є живлення на зарядному пристрої.</string>
+    <string name="settings_language_ukrainian">Українська</string>
 </resources>
