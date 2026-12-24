@@ -59,6 +59,8 @@ pub struct App {
     /// Bumped whenever the pairing changes; event threads restart.
     pub generation: AtomicU64,
     pub camera_on: AtomicBool,
+    /// A confirmation dialog is open ([crate::confirm]).
+    asking: AtomicBool,
     /// Bumped whenever camera options or on/off change; camera threads restart.
     pub camera_generation: AtomicU64,
     pub options: Mutex<Options>,
@@ -88,6 +90,7 @@ impl App {
             config: Mutex::new(config),
             generation: AtomicU64::new(0),
             camera_on: AtomicBool::new(camera_on),
+            asking: AtomicBool::new(false),
             camera_generation: AtomicU64::new(0),
             options: Mutex::new(options),
             stats: Mutex::new(Stats {
@@ -313,7 +316,19 @@ impl App {
                         let c = lock(&worker.config);
                         (c.allow_commands, c.ask_before_commands, c.phone.clone())
                     };
-                    let confirm = |what: &str| !ask || crate::confirm::ask(&phone, what);
+                    let confirm = |what: &str| {
+                        if !ask {
+                            return true;
+                        }
+                        // While the dialog is open the phone's other actions are refused,
+                        // so its keystrokes can't answer it.
+                        worker.asking.store(true, Ordering::SeqCst);
+                        let allowed = crate::confirm::ask(&phone, what);
+                        worker.asking.store(false, Ordering::SeqCst);
+                        // Unpairing or turning commands off meanwhile also cancels it.
+                        let now = lock(&worker.config);
+                        allowed && now.allow_commands && now.token == work.config.token
+                    };
                     let result = if work.received.elapsed() > Duration::from_secs(8) {
                         Err(invalid("action expired in worker queue"))
                     } else {
@@ -388,6 +403,11 @@ impl App {
                                         Self::ack(&c, &id, &Err(invalid("Wrong target computer")));
                                     continue;
                                 }
+                            }
+                            if self.asking.load(Ordering::SeqCst) {
+                                let busy = "Waiting for an answer on this computer";
+                                let _ = Self::ack(&c, &id, &Err(invalid(busy)));
+                                continue;
                             }
                             let work = Work {
                                 id: id.clone(),

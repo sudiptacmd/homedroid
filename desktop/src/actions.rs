@@ -314,10 +314,25 @@ pub fn dry_run() -> bool {
 pub fn starts_process(action: &Action) -> Option<String> {
     match action {
         Action::Open { target } if !is_web_url(target) => Some(format!("Open {target}")),
-        Action::Launch { path, args } if args.is_empty() => Some(format!("Run {path}")),
-        Action::Launch { path, args } => Some(format!("Run {path} {}", args.join(" "))),
+        Action::Launch { path, args } => Some(
+            std::iter::once(path)
+                .chain(args)
+                .fold("Run".to_string(), |line, word| line + " " + &quoted(word)),
+        ),
+        Action::Command {
+            command,
+            shell: true,
+        } => Some(format!("Run in a shell: {command}")),
         Action::Command { command, .. } => Some(format!("Run the command: {command}")),
         _ => None,
+    }
+}
+/// Keeps argument boundaries visible: `a b` as one argument must not read as two.
+fn quoted(word: &str) -> String {
+    if word.is_empty() || word.chars().any(|c| c.is_whitespace() || c == '"') {
+        format!("\"{}\"", word.replace('"', "\\\""))
+    } else {
+        word.to_string()
     }
 }
 /// Runs [action]. [confirm] is asked before anything that starts a process
@@ -551,6 +566,16 @@ mod doc_tests {
                 target: "C:\\x.exe".into()
             }),
             Some("Open C:\\x.exe".into())
+        );
+        assert_eq!(
+            starts_process(&parse(
+                r#"{"kind":"launch","path":"C:\\Program Files\\x.exe","args":["a b","","say \"hi\""]}"#
+            )),
+            Some(r#"Run "C:\Program Files\x.exe" "a b" "" "say \"hi\"""#.into())
+        );
+        assert_eq!(
+            starts_process(&parse(r#"{"kind":"command","command":"ls","shell":true}"#)),
+            Some("Run in a shell: ls".into())
         );
         for j in [
             r#"{"kind":"open","target":"https://example.com"}"#,

@@ -138,8 +138,15 @@ Start the webcam, then add a **Media Source** (untick *Local File*) or **Browser
   refused unless **Allow commands** is enabled locally; the phone cannot change that. With it
   on, each one still asks on this computer first (**Ask on this computer before each one**, on
   by default): a dialog names the phone and what it wants to run, and defaults to Deny. No
-  answer within a minute, or no dialog tool on Linux (`zenity` or `kdialog`), also denies.
-  Turn asking off only if nobody but you can use the paired phone.
+  answer within a minute, a request over 1000 characters (too long to show in full), or no
+  dialog tool on Linux (`zenity` or `kdialog`; with `kdialog`, pick **Allow** in the list) also
+  denies. On Windows the dialog stays open, but an answer after a minute is ignored. While a
+  dialog is open the phone's other actions are refused, and the phone itself stops waiting
+  after 10 seconds, though an action you allow later still runs. Turn asking off only if
+  nobody but you can use the paired phone.
+- Keys, text and mouse actions are always allowed, and they can do anything a person at the
+  keyboard can, including opening a terminal and typing into it. **Allow commands** does not
+  restrict them, so pair only your own phone.
 - Everything from the phone is validated (key names, lengths, sizes, nesting, delays) before use;
   malformed input yields a failed acknowledgement, never a panic.
 
