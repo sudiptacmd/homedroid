@@ -147,6 +147,8 @@ h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); t
 .section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin: 28px 0 10px; }
 .section-head h2 { margin: 0; }
 .section-head .acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.mod-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 8px; }
+.mod-tools .seg { flex-wrap: wrap; max-width: 100%; }
 
 .badge { display: inline-flex; align-items: center; gap: 6px; height: 21px; padding: 0 8px; border-radius: 99px; font-size: calc(12px * var(--fs)); font-weight: 550; background: var(--code); color: var(--muted); white-space: nowrap; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -1501,8 +1503,17 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     <section data-view="modules" class="hidden">
       <div class="page-head"><div><h1>Modules</h1><div class="sub">Your server, built around you. Enable services and install apps as you need them.</div></div></div>
       <div id="jobBox"></div>
-      <input id="modSearch" type="search" data-input="modSearch" style="max-width:18rem">
+      <div class="mod-tools">
+        <input id="modSearch" type="search" data-input="modSearch" style="max-width:18rem">
+        <div class="seg" id="modFilter" role="group" aria-label="Show modules">
+          <button type="button" data-act="modFilter" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-act="modFilter" data-filter="running" aria-pressed="false">Running</button>
+          <button type="button" data-act="modFilter" data-filter="installed" aria-pressed="false">Installed</button>
+        </div>
+      </div>
       <p id="modNoMatches" class="hint hidden" role="status"></p>
+      <p id="modNoneRunning" class="hint hidden" role="status">No modules are running.</p>
+      <button type="button" id="modShowAll" class="btn sm hidden" data-act="modFilter" data-filter="all">Show all</button>
       <h2 id="modCoreHeading">Built-in</h2>
       <div class="grid" id="modCore"></div>
       <div class="section-head" id="modAppsHeading">
@@ -2195,6 +2206,11 @@ const DASH_ROWS = [
   ['All hosts', 'Todos os hosts', 'كل المضيفين', 'Все хосты'],
   ['Status', 'Status', 'الحالة', 'Статус'],
   ['All', 'Todos', 'الكل', 'Все'],
+  ['Running', 'Em execução', 'قيد التشغيل', 'Запущено'],
+  ['Installed', 'Instalados', 'المثبّتة', 'Установлено'],
+  ['Show all', 'Mostrar tudo', 'عرض الكل', 'Показать все'],
+  ['Show modules', 'Mostrar módulos', 'عرض الوحدات', 'Показывать модули'],
+  ['No modules are running.', 'Nenhum módulo em execução.', 'لا توجد وحدات قيد التشغيل.', 'Нет запущенных модулей.'],
   ['How many', 'Quantas', 'العدد', 'Сколько'],
   ['Last 100', 'Últimas 100', 'آخر 100', 'Последние 100'],
   ['Last 250', 'Últimas 250', 'آخر 250', 'Последние 250'],
@@ -2525,6 +2541,9 @@ const DASH_ROWS = [
   ['Home (SSH, web hosting in www)', 'Início (SSH, hospedagem web em www)', 'الرئيسي (SSH واستضافة الويب في www)', 'Домашняя папка (SSH, веб-хостинг в www)'],
   ['AI models', 'Modelos de IA', 'نماذج الذكاء الاصطناعي', 'Модели ИИ'],
   ['Phone storage', 'Armazenamento do celular', 'تخزين الهاتف', 'Память телефона'],
+  ['Music library', 'Biblioteca de músicas', 'مكتبة الموسيقى', 'Музыкальная библиотека'],
+  ['Music library: %1', 'Biblioteca de músicas: %1', 'مكتبة الموسيقى: %1', 'Музыкальная библиотека: %1'],
+  ['Music library (Navidrome)', 'Biblioteca de músicas (Navidrome)', 'مكتبة الموسيقى (Navidrome)', 'Музыкальная библиотека (Navidrome)'],
   ['Media library', 'Biblioteca de mídia', 'مكتبة الوسائط', 'Медиатека'],
   ['Name ↑', 'Nome ↑', 'الاسم ↑', 'Имя ↑'],
   ['Name ↓', 'Nome ↓', 'الاسم ↓', 'Имя ↓'],
@@ -3665,6 +3684,7 @@ function route() {
   if (tab === 'camera' && t !== 'camera') { stopListening(); closeLive(); }
   if (tab === 'cameras' && t !== 'cameras') stopWall();
   tab = t in POLL ? t : 'overview';
+  if (tab === 'modules') modHeld = [];
   if (document.documentElement.dataset.role === 'viewer' && !['overview', 'modules', 'deploys'].includes(tab)) tab = 'overview';
   if (tab === 'settings') { settingsLoaded = false; settingsDirty.clear(); $('#settingsMessage').textContent = ''; }
   $$('[data-tab]').forEach(a => a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -3840,7 +3860,7 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'homeassistant', 'immich', 'jellyfin', 'mosquitto',
+  'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'holyarrs', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'navidrome',
   'node-red', 'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
   'tailscale', 'vaultwarden', 'ytptube',
 ]);
@@ -3908,6 +3928,12 @@ const localizedModules = {
     'pt-BR': {name: 'Proteção da bateria', description: 'Para um telefone que fica sempre na tomada: liga e desliga uma tomada inteligente para a bateria ficar entre dois níveis, em vez de parada em 100%.', note: 'Verifica a bateria uma vez por minuto e envia uma requisição quando a tomada precisa alternar.', open: 'Abrir', setUp: 'Configurar'},
     ar: {name: 'حماية البطارية', description: 'لهاتف يبقى موصولًا بالشاحن دائمًا: تشغّل مقبسًا ذكيًا وتطفئه لتبقى البطارية بين مستويين بدل أن تبقى عند 100%.', note: 'تفحص البطارية مرة كل دقيقة وترسل طلبًا واحدًا عندما يجب أن يبدّل المقبس حالته.', open: 'فتح', setUp: 'إعداد'},
     ru: {name: 'Защита батареи', description: 'Для телефона, который всегда на зарядке: умная розетка включает и выключает зарядное устройство, чтобы батарея держалась между двумя уровнями, а не простаивала на 100%.', note: 'Раз в минуту проверяет батарею и отправляет один запрос, когда розетку нужно переключить.', open: 'Открыть', setUp: 'Настроить'},
+  },
+  navidrome: {
+    en: {description: 'Stream your music in a browser or a Subsonic app. Create the first admin account on a trusted network.', note: 'Direct streaming uses little CPU. Scanning and transcoding use more.'},
+    'pt-BR': {description: 'Ouça suas músicas no navegador ou em um app Subsonic. Crie a primeira conta de administrador em uma rede confiável.', note: 'A transmissão direta usa pouca CPU. A varredura e a transcodificação usam mais.'},
+    ar: {description: 'استمع إلى موسيقاك في المتصفح أو تطبيق Subsonic. أنشئ أول حساب مسؤول على شبكة موثوقة.', note: 'يستهلك البث المباشر القليل من موارد المعالج. يستهلك الفحص وتحويل الترميز موارد أكثر.'},
+    ru: {description: 'Слушайте музыку в браузере или приложении Subsonic. Создайте первую учётную запись администратора в доверенной сети.', note: 'Прямая передача почти не нагружает процессор. Сканирование и перекодирование требуют больше ресурсов.'},
   },
   audiobookshelf: {
     en: {
@@ -3994,6 +4020,12 @@ const localizedModules = {
     'pt-BR': {description: 'Agendamento de redes sociais, aprovações, caixa de entrada e biblioteca de mídia em mais de 10 plataformas no seu celular. Entre com a conta de administrador em Dados de conexão e troque a senha após o primeiro acesso.', note: 'PostgreSQL, Gunicorn e o worker em segundo plano ficam residentes; processar mídias enviadas e publicações agendadas usa mais CPU brevemente.'},
     ar: {description: 'جدولة منشورات الشبكات الاجتماعية والموافقات وصندوق الوارد ومكتبة الوسائط عبر أكثر من 10 منصات على هاتفك. سجّل الدخول بحساب المسؤول الظاهر في بيانات الاتصال وغيّر كلمة المرور بعد أول دخول.', note: 'يبقى PostgreSQL وGunicorn وعامل الخلفية في الذاكرة؛ وتستهلك معالجة الوسائط المرفوعة والمنشورات المجدولة قدرًا أكبر من المعالج لفترة وجيزة.'},
     ru: {description: 'Самостоятельная платформа для планирования публикаций в соцсетях, согласований, единого ящика и медиатеки на более чем 10 платформах. Войдите под учётной записью администратора из «Деталей подключения» и смените пароль после первого входа.', note: 'PostgreSQL, Gunicorn и фоновый воркер остаются в памяти; обработка загруженных медиафайлов и отложенных публикаций ненадолго повышает нагрузку на процессор.'},
+  },
+  holyarrs: {
+    en: {description: 'All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr: movies, shows, music, requests, subtitles and download management in one lightweight app. Shares the Media library folder with Jellyfin and qBittorrent/aria2. Do not let it manage the same folders as Radarr or Sonarr: they can rename, replace or re-download each other’s files. Open the page on a trusted network to create your owner account.', note: 'Single Go app with SQLite; busier during searches, library scans or archive extraction.'},
+    'pt-BR': {description: 'Alternativa tudo-em-um a Radarr, Sonarr, Prowlarr e Seerr: filmes, séries, músicas, pedidos, legendas e downloads em um único app leve. Compartilha a pasta Media com Jellyfin e qBittorrent/aria2. Não deixe que ele gerencie as mesmas pastas que o Radarr ou o Sonarr: um pode renomear, substituir ou baixar de novo os arquivos do outro. Abra a página em uma rede confiável para criar sua conta de administrador.', note: 'App Go único com SQLite; mais ativo durante buscas, varreduras da biblioteca ou extração de arquivos.'},
+    ar: {description: 'بديل متكامل يجمع Radarr وSonarr وProwlarr وSeerr: أفلام ومسلسلات وموسيقى وطلبات وترجمات وإدارة تنزيلات في تطبيق واحد خفيف. يشارك مجلد Media مع Jellyfin وqBittorrent/aria2. لا تدعه يدير المجلدات نفسها التي يديرها Radarr أو Sonarr، فقد يعيد كل منهم تسمية ملفات الآخر أو يستبدلها أو ينزّلها من جديد. افتح الصفحة على شبكة موثوقة لإنشاء حساب المالك.', note: 'تطبيق Go واحد مع SQLite؛ يزداد نشاطه أثناء البحث أو فحص المكتبة أو فك ضغط الأرشيفات.'},
+    ru: {description: 'Универсальная альтернатива Radarr, Sonarr, Prowlarr и Seerr: фильмы, сериалы, музыка, запросы, субтитры и управление загрузками в одном лёгком приложении. Использует общую папку Media с Jellyfin и qBittorrent/aria2. Не позволяйте ему управлять теми же папками, что и Radarr или Sonarr: они могут переименовывать, заменять или заново скачивать файлы друг друга. Откройте страницу в доверенной сети, чтобы создать учётную запись владельца.', note: 'Одно приложение на Go с SQLite; активнее работает во время поиска, сканирования медиатеки и распаковки архивов.'},
   },
 };
 const APP_LOGIN_COPY = {
@@ -5076,23 +5108,49 @@ function modResources(r, note = null) {
     <span>${icon('cpu')}CPU <b class="lvl ${esc(r.cpu)}">${esc(r.cpu)}</b></span>
     ${note ? `<small lang="${note.locale}">${esc(note.text)}</small>` : r.note ? `<small>${esc(r.note)}</small>` : ''}</div>`;
 }
+// Filter and order: running first, then installed, then the rest, by name. [modHeld] is the list as
+// drawn: a poll keeps it and only appends new matches, so cards don't move or vanish while in use.
+// It is rebuilt on opening the page, changing the filter or changing phone.
+const MOD_FILTERS = ['all', 'running', 'installed'];
+const MOD_ACTIVE = ['running', 'starting', 'backoff', 'stopping', 'ready', 'error']; // 'error': the repeater, on but failing
+let modFilter = 'all', modHeld = [];
+const modStage = x => !x.installed ? 2 : x.enabled && MOD_ACTIVE.includes(x.state) ? 0 : 1;
+function modArrange(list) {
+  const limit = modFilter === 'running' ? 0 : modFilter === 'installed' ? 1 : 2;
+  const held = new Set(modHeld);
+  list.filter(x => modStage(x) <= limit && !held.has(x.id))
+    .sort((a, b) => modStage(a) - modStage(b) || a.name.localeCompare(b.name, 'en', {sensitivity: 'base'}))
+    .forEach(x => modHeld.push(x.id));
+  const byId = new Map(list.map(x => [x.id, x]));
+  return modHeld.map(id => byId.get(id)).filter(Boolean);
+}
+function setModFilter(value) {
+  modFilter = MOD_FILTERS.includes(value) ? value : 'all';
+  modHeld = [];
+  $$('#modFilter button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === modFilter)));
+  drawModuleList();
+}
 function drawModuleList() {
   if (!modules) return;
   const query = $('#modSearch').value.trim().toLowerCase();
+  const shown = modArrange([...modules.core, ...modules.apps]);
   let count = 0;
   for (const [selector, group] of [['#modCore', modules.core], ['#modApps', modules.apps]]) {
-    const matches = group.filter(x => [x.name, x.id].some(value => value.toLowerCase().includes(query)))
-      .sort((a, b) => a.name.localeCompare(b.name, 'en', {sensitivity: 'base'}));
+    const members = new Set(group.map(x => x.id));
+    const matches = shown.filter(x => members.has(x.id) && [x.name, x.id].some(value => value.toLowerCase().includes(query)));
     setHTML($(selector), matches.map(modCard).join(''));
-    $(selector + 'Heading').classList.toggle('hidden', !!query && !matches.length);
+    $(selector + 'Heading').classList.toggle('hidden', (!!query || modFilter !== 'all') && !matches.length);
     count += matches.length;
   }
   $('#modNoMatches').classList.toggle('hidden', !query || count > 0);
+  $('#modNoneRunning').classList.toggle('hidden', !!query || count > 0 || modFilter !== 'running');
+  $('#modShowAll').classList.toggle('hidden', count > 0 || modFilter === 'all');
   setHTML($('#modAppsActs'), renderModAppsActsMarkup(modules));
 }
 async function renderModules() {
   const targetNode = node, check = modCheckedNode !== targetNode;
   modules = await api('modules' + (check ? '?check=1' : ''));
+  if (check) modHeld = [];
   modCheckedNode = targetNode;
   renderJob(modules.job, $('#jobBox'));
   drawModuleList();
@@ -6860,6 +6918,10 @@ const ACT = {
     finally { b.disabled = false; }
   },
   toggleMod,
+  modFilter: b => {
+    store('hd.modFilter', b.dataset.filter); setModFilter(b.dataset.filter);
+    if (b.id === 'modShowAll') $('#modFilter [data-filter="all"]').focus(); // it has just hidden itself
+  },
   setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
@@ -8339,6 +8401,7 @@ $('#modSearch').setAttribute('aria-label', moduleSearchText.label);
 $('#modSearch').lang = $('#modNoMatches').lang = moduleSearchLocale;
 $('#modNoMatches').textContent = moduleSearchText.empty;
 INP.modSearch = drawModuleList;
+setModFilter(stored('hd.modFilter'));
 document.addEventListener('change', e => { const t = e.target.closest?.('[data-change]'); if (t) CHG[t.dataset.change]?.(t, e); });
 CHG.updSetting = el => updSettingChange(el); CHG.updWindow = el => updWindowChange(el); // Automatic updates
 document.addEventListener('input', e => { const t = e.target.closest?.('[data-input]'); if (t) INP[t.dataset.input]?.(t, e); });
@@ -12329,7 +12392,7 @@ const viewerCopy = {
 };
 const viewerText = () => viewerCopy[moduleConnectionLocale()] || viewerCopy.en;
 /** Buttons a viewer may still press: look and feel, signing out and closing dialogs. */
-const VIEWER_ACTS = new Set(['theme', 'themeMode', 'logout', 'toggleJob', 'retry', 'closeLogs', 'closeGuide', 'guide', 'guideGo', 'guideStep', 'closePreview', 'liveClose']);
+const VIEWER_ACTS = new Set(['modFilter', 'theme', 'themeMode', 'logout', 'toggleJob', 'retry', 'closeLogs', 'closeGuide', 'guide', 'guideGo', 'guideStep', 'closePreview', 'liveClose']);
 const viewerBlocks = act => document.documentElement.dataset.role === 'viewer' && !VIEWER_ACTS.has(act);
 function setRole(role) {
   const on = role === 'viewer', t = viewerText();

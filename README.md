@@ -225,6 +225,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | SSH & SFTP | Public-key login, file transfer and SSH port forwarding | 8022, configurable |
 | Caddy | Serves `~/www` and hosted sites | 8080 |
 | Jellyfin | Media library with phone hardware encoding through MediaCodec | 8096 |
+| Navidrome | Stream music to a browser or Subsonic client | 4533 |
 | Audiobookshelf | Audiobook and podcast libraries with listening progress across devices | 13378 |
 | Immich | Photo/video backup; machine learning disabled | 2283 |
 | qBittorrent | Downloads into Jellyfin’s shared Media folder | 8081 |
@@ -233,6 +234,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Cloudflare solver | Passes Cloudflare browser checks for Prowlarr indexers with the phone's WebView (FlareSolverr-compatible); this phone only | 8191 |
 | Radarr / Sonarr | Find, download and file movies / TV shows | 7878 / 8989 |
 | Jellyseerr (Seerr) | Search and request page that feeds Radarr and Sonarr | 5055 |
+| HolyArrs | All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr | 6262 |
 | Home Assistant | Network and cloud integrations (64-bit phones) | 8123 |
 | IPCam | Live camera, photos, motion clips, microphone and spoken announcements | 8800 |
 | Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
@@ -281,6 +283,10 @@ guidance. CPU is what to expect while the module is busy; almost everything is c
 the rest of the time. Modules you turn off use nothing. The dashboard shows the same figures on
 each module card, and the phone app on each app.
 
+Modules lists what is running first, then what is installed. The **All / Running / Installed**
+filter, on the dashboard's Modules page and in the phone app's Apps tab, is remembered on that
+device.
+
 | Module | Memory | CPU | When it works hardest |
 |---|---|---|---|
 | SSH & SFTP | about 10 MB | low | A little more while copying files over SFTP. |
@@ -295,6 +301,7 @@ each module card, and the phone app on each app.
 | Wi-Fi repeater | 10–30 MB | medium | Grows with the traffic of the devices on its network. |
 | Network tools | about 5 MB | low | Scans and speed tests run only when you start them. |
 | Jellyfin | 200–450 MB | high | Light when your devices play files as they are. Converting video decodes it in software and can use every core. |
+| Navidrome | 45–60 MB | low | Direct streaming uses little CPU. Scanning and transcoding use more. |
 | Audiobookshelf | 115–125 MB | low | Direct playback uses little CPU. Scans and audio conversion can use more. |
 | qBittorrent | 40–150 MB | medium | Grows with the number of active torrents. Checking a finished download is busy for a moment. |
 | aria2 | 10–30 MB | low | Grows with the number of active torrents; no web page of its own to keep in memory. |
@@ -303,6 +310,7 @@ each module card, and the phone app on each app.
 | Radarr | 180–300 MB | low | Busier while importing downloads or rescanning a large library. |
 | Sonarr | 200–300 MB | low | Busier while importing downloads or rescanning a large library. |
 | Jellyseerr (Seerr) | 190–300 MB | low | Mostly idle; looks up movies and shows when you browse. |
+| HolyArrs | 90–200 MB | low | Single Go app with SQLite; busier during searches, library scans or archive extraction. |
 | Home Assistant | 300–500 MB | medium | Depends on your integrations; low for most homes. |
 | Immich | 0.8–1.5 GB | high | Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off. |
 | AdGuard Home | 40–100 MB | low | Bigger blocklists use more memory. |
@@ -634,6 +642,24 @@ or Shows library in Jellyfin. Homedroid connects the apps to each other and to q
 Jellyfin for you. qBittorrent's Web UI login (user `admin`) is on its module card; the apps use it
 for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
 that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
+
+**HolyArrs** is an all-in-one alternative to Radarr, Sonarr, Prowlarr and Seerr. Open port
+**6262** from its module card on a trusted network and make the owner account at once: the first
+visitor becomes the owner. It shares the Media folder with Jellyfin and qBittorrent/aria2. Do not
+let it and Radarr or Sonarr manage the same folders, or they can rename, replace or re-download each
+other's files; use separate folders, HolyArrs' hands-off mode, or import and then turn the old apps
+off. Homedroid updates the program, so HolyArrs' own updater and update check are off. HolyArrs
+looks up titles and artwork through `api.holyarrs.com`, which also keeps an install count by country;
+turn off **Count this install** under **Settings > General** to opt out. To save settings through a
+domain or host name, first add it under **Settings > Sign-in > Allowed host names**.
+
+For music, install **Navidrome** on a trusted network. Open port **4533** from its module
+card and create the administrator account immediately. The first visitor can claim it.
+In **Files → Music library (Navidrome)**, upload your music. Navidrome scans this folder
+as `/music`. You can move the library to another volume while the database, accounts and
+cache stay in private app storage. Use the same server address in a Subsonic client.
+Alpine installs FFmpeg for transcoding. External metadata services and usage reporting
+are disabled by default. The memory estimate comes from a small x86-64 Alpine test library.
 
 For audiobooks and podcasts, install **Audiobookshelf** from Modules on a 64-bit device. Port
 **13378** stays closed—and custom domains stay gated—until you create the initial administrator

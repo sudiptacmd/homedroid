@@ -459,6 +459,14 @@
     <string name="settings_keys_saved">تم حفظ مفاتيح SSH</string>
     <string name="apps_search">البحث في التطبيقات</string>
     <string name="apps_no_matches">لا توجد تطبيقات مطابقة</string>
+    <string name="apps_filter_all">الكل</string>
+    <string name="apps_filter_running">قيد التشغيل</string>
+    <string name="apps_filter_installed">المثبّتة</string>
+    <string name="apps_show_all">عرض كل التطبيقات</string>
+    <string name="apps_empty_running_title">لا يوجد شيء قيد التشغيل</string>
+    <string name="apps_empty_running_body">ثبّت تطبيقًا أو شغّل أحد التطبيقات ليظهر هنا.</string>
+    <string name="apps_empty_installed_title">لم يُثبَّت أي تطبيق بعد</string>
+    <string name="apps_empty_installed_body">اختر تطبيقًا من المكتبة للبدء. يستمر التثبيت في الخلفية.</string>
     <string name="apps_mosquitto_description">وسيط MQTT لأنظمة Home Assistant وZigbee2MQTT وأجهزة المنزل الذكي الأخرى.</string>
     <string name="apps_mosquitto_resource_note">يزداد استخدام الذاكرة مع عدد الأجهزة المتصلة والرسائل في قائمة الانتظار.</string>
     <string name="apps_connection_details">المنفذ %1$d\nاسم المستخدم %2$s\nكلمة المرور الافتراضية %3$s</string>
@@ -587,6 +595,9 @@
     <string name="minecraft_plugin_no_picker">لا يوجد منتقي ملفات متاح</string>
     <string name="apps_filex_description">شارك الملفات عبر الروابط والطلبات، وأدر الحسابات بصلاحيات لكل مجلد، واستخدم WebDAV.</string>
     <string name="apps_filex_resource_note">تزداد حمولة المعالج أثناء الفهرسة وإنشاء الصور المصغّرة بعد رفع ملفات كبيرة.</string>
+    <string name="module_navidrome_description">استمع إلى موسيقاك في المتصفح أو تطبيق Subsonic. أنشئ أول حساب مسؤول على شبكة موثوقة.</string>
+    <string name="module_navidrome_library">مكتبة الموسيقى</string>
+    <string name="module_navidrome_resources">يستهلك البث المباشر القليل من موارد المعالج. يستهلك الفحص وتحويل الترميز موارد أكثر.</string>
     <string name="module_audiobookshelf_description">استمع إلى الكتب الصوتية والبودكاست وزامن تقدّم الاستماع عبر أجهزتك.</string>
     <string name="module_audiobookshelf_library">مكتبة الكتب الصوتية</string>
     <string name="module_audiobookshelf_resources">يستخدم التشغيل المباشر قدرًا قليلًا من المعالج. قد يستهلك الفحص وتحويل الصوت المزيد.</string>
@@ -641,6 +652,8 @@
     <string name="apps_opencode_resource_note">شبه خامل بين الطلبات؛ وعندما يبني الوكيل مشروعًا أو يفهرسه أو ينفّذ أوامر يرتفع استهلاك المعالج والذاكرة.</string>
     <string name="apps_brightbean_description">جدولة منشورات الشبكات الاجتماعية والموافقات وصندوق الوارد ومكتبة الوسائط عبر أكثر من 10 منصات على هاتفك. سجّل الدخول بحساب المسؤول الظاهر في بيانات الاتصال وغيّر كلمة المرور بعد أول دخول. يستغرق التثبيت الأول بعض الوقت (نحو 450 ميغابايت، بما في ذلك بناء أصول الويب).</string>
     <string name="apps_brightbean_resource_note">يبقى PostgreSQL وGunicorn وعامل الخلفية في الذاكرة؛ وتستهلك معالجة الوسائط المرفوعة والمنشورات المجدولة قدرًا أكبر من المعالج لفترة وجيزة.</string>
+    <string name="apps_holyarrs_description">بديل متكامل يجمع Radarr وSonarr وProwlarr وSeerr: أفلام ومسلسلات وموسيقى وطلبات وترجمات وإدارة تنزيلات في تطبيق واحد خفيف. يشارك مجلد Media مع Jellyfin وqBittorrent/aria2. لا تدعه يدير المجلدات نفسها التي يديرها Radarr أو Sonarr، فقد يعيد كل منهم تسمية ملفات الآخر أو يستبدلها أو ينزّلها من جديد. افتح الصفحة على شبكة موثوقة لإنشاء حساب المالك.</string>
+    <string name="apps_holyarrs_resource_note">تطبيق Go واحد مع SQLite؛ يزداد نشاطه أثناء البحث أو فحص المكتبة أو فك ضغط الأرشيفات.</string>
     <string name="job_progress_download">جارٍ تنزيل %1$s</string>
     <string name="job_progress_download_plain">جارٍ التنزيل</string>
     <string name="job_progress_packages_download">جارٍ تنزيل الحزم</string>
