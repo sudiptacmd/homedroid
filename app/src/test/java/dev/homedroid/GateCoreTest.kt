@@ -23,16 +23,9 @@ class GateCoreTest {
         assertEquals("the gate's own paths never reach the app", GateCore.Action.UNAUTHORIZED, d("GET", "/__homedroid/other", session = true))
     }
 
-    @Test fun anAppsOwnCredentialsAreForTheAppToCheck() {
-        val names = listOf("x-api-key", "authorization")
-        assertTrue(GateCore.hasCredentials(mapOf("x-api-key" to "k"), names))
-        assertTrue(GateCore.hasCredentials(mapOf("authorization" to "Basic YTpi"), names))
-        for (h in listOf(emptyMap(), mapOf("x-api-key" to " "), mapOf("authorization" to "Bearer "), mapOf("authorization" to "Basic"),
-            mapOf("cookie" to "x=1"))) assertFalse(h.toString(), GateCore.hasCredentials(h, names))
-        assertFalse(GateCore.hasCredentials(mapOf("authorization" to "Basic YTpi"), emptyList()))
+    @Test fun aVerifiedCredentialPassesAndNeverToTheGatesOwnPaths() {
         assertEquals(GateCore.Action.PROXY, GateCore.decide("POST", "/rest/db/scan", null, false, credentials = true))
-        assertEquals("never the gate's own paths", GateCore.Action.UNAUTHORIZED,
-            GateCore.decide("GET", "/__homedroid/x", null, false, credentials = true))
+        assertEquals(GateCore.Action.UNAUTHORIZED, GateCore.decide("GET", "/__homedroid/x", null, false, credentials = true))
     }
 
     @Test fun afterLoginOnlyPathsOnThisGate() {
@@ -63,19 +56,16 @@ class GateCoreTest {
         assertTrue(ws.contains("sec-websocket-key: k\r\n"))
     }
 
-    @Test fun theGateAddsWhoConnectedToXForwardedFor() {
-        fun xff(headers: Map<String, String>, remote: String) = GateCore.requestHead("GET", "/", headers, "h", "c", remote)
-            .lines().filter { it.startsWith("x-forwarded-for:") }
-        assertEquals("a visitor on the network", listOf("x-forwarded-for: 192.168.1.50"), xff(emptyMap(), "192.168.1.50"))
-        assertEquals("behind a NAS's reverse proxy: the visitor, then the NAS",
-            listOf("x-forwarded-for: 203.0.113.7, 192.168.1.20"), xff(mapOf("x-forwarded-for" to "203.0.113.7"), "192.168.1.20"))
-        assertEquals("a visitor's own claim is kept to the left of its real address",
-            listOf("x-forwarded-for: 10.0.0.1, 192.168.1.50"), xff(mapOf("x-forwarded-for" to " 10.0.0.1 "), "192.168.1.50"))
-        assertEquals("an IPv6 zone is left out", listOf("x-forwarded-for: fe80::1"), xff(emptyMap(), "fe80::1%wlan0"))
+    @Test fun onlyTheGateSaysWhoConnected() {
+        val spoofed = listOf("x-forwarded-for", "x-real-ip", "forwarded", "cf-connecting-ip", "true-client-ip", "x-client-ip",
+            "x-forwarded-host", "x-forwarded-proto").associateWith { "127.0.0.1" }
+        val head = GateCore.requestHead("GET", "/", spoofed, "h", "c", "192.168.1.50")
+        assertEquals(listOf("x-forwarded-for: 192.168.1.50"),
+            head.lines().filter { line -> spoofed.keys.any { line.startsWith("$it:") } })
+        assertTrue("an IPv6 zone is left out", GateCore.requestHead("GET", "/", emptyMap(), "h", "c", "fe80::1%wlan0").contains("x-forwarded-for: fe80::1\r\n"))
         val kept = GateCore.requestHead("GET", "/", mapOf("cookie" to "${LoopbackTrustCore.PANEL_COOKIE}=s; a=1"), "h", "c", "::1", version = "HTTP/1.0")
         assertTrue("the panel cookie stays with Homedroid", kept.contains("cookie: a=1\r\n") && !kept.contains(LoopbackTrustCore.PANEL_COOKIE))
         assertTrue(kept.startsWith("GET / HTTP/1.0\r\n"))
-        assertEquals("never two headers", listOf("x-forwarded-for: 192.168.1.50"), xff(mapOf("x-forwarded-for" to ""), "192.168.1.50"))
     }
 
     @Test fun loginPageEscapesAndHasNoScripts() {
@@ -95,11 +85,12 @@ class GateCoreTest {
         assertEquals("internal ports are unique and not another app's", internal.size, internal.toSet().size)
         assertTrue(internal.none { p -> apps.any { it.port == p } })
         val st = gated.getValue("syncthing")
-        assertTrue(st.run.joinToString(" ").contains("--gui-address=127.0.0.1:${st.gate!!.internalPort}"))
-        assertTrue(st.install.contains("<address>127.0.0.1:${st.gate!!.internalPort}</address>"))
+        assertTrue(st.run.joinToString(" ").contains("--gui-address=127.0.0.2:${st.gate!!.internalPort}"))
+        assertTrue(st.install.contains("<address>127.0.0.2:${st.gate!!.internalPort}</address>"))
         val ag = gated.getValue("adguard")
-        assertTrue(ag.install.contains("address: 127.0.0.1:${ag.gate!!.internalPort}"))
-        assertTrue("older installs move on start", ag.run.joinToString(" ").contains("address: 127.0.0.1:${ag.gate!!.internalPort}#"))
+        assertTrue(ag.install.contains("address: 127.0.0.2:${ag.gate!!.internalPort}"))
+        assertTrue("older installs move on start", ag.run.joinToString(" ").contains("address: 127.0.0.2:${ag.gate!!.internalPort}#"))
+        assertEquals(mapOf("syncthing" to GateAuthCore.SYNCTHING, "adguard" to GateAuthCore.ADGUARD), gated.mapValues { it.value.gate!!.auth })
         assertEquals("only Syncthing needs the loopback Host", listOf("syncthing"), gated.values.filter { it.gate!!.rewriteHost }.map { it.id })
         // Start commands mention the old address (to move from it, or back to it with AdGuard's encryption on):
         // tests/app-gate.test.cjs runs them.

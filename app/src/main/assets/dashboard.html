@@ -2975,7 +2975,7 @@ const DASH_ROWS = [
   ['Turn off Homedroid login', 'Desativar o login do Homedroid', 'إيقاف تسجيل دخول Homedroid', 'Отключить вход Homedroid'],
   ['Turn on Homedroid login', 'Ativar o login do Homedroid', 'تشغيل تسجيل دخول Homedroid', 'Включить вход Homedroid'],
   ['Turn off the Homedroid login for %1?', 'Desativar o login do Homedroid para %1?', 'إيقاف تسجيل دخول Homedroid لتطبيق %1؟', 'Отключить вход Homedroid для %1?'],
-  ['Anyone who can reach this phone then gets the app\'s own page and login, as before. Use this if a script or app can no longer connect.', 'Qualquer pessoa que alcance este celular passa a ver a página e o login do próprio app, como antes. Use se um script ou app não conseguir mais se conectar.', 'سيصل عندئذٍ كل من يمكنه الوصول إلى هذا الهاتف إلى صفحة التطبيق وتسجيل دخوله الخاص، كما كان من قبل. استخدم هذا إذا تعذّر على برنامج نصي أو تطبيق الاتصال.', 'Тогда любой, кому доступен этот телефон, увидит страницу и вход самого приложения, как раньше. Используйте, если скрипт или приложение больше не подключается.'],
+  ['Anyone on the network can then reach this page without the Homedroid password, and control the app if it has no password of its own. Use this only if a script or app can no longer connect.', 'Qualquer pessoa na rede passa a acessar esta página sem a senha do Homedroid e a controlar o app, caso ele não tenha senha própria. Use somente se um script ou app não conseguir mais se conectar.', 'سيتمكن عندئذٍ أي شخص على الشبكة من الوصول إلى هذه الصفحة دون كلمة مرور Homedroid، والتحكم في التطبيق إن لم تكن له كلمة مرور خاصة. استخدم هذا فقط إذا تعذّر على برنامج نصي أو تطبيق الاتصال.', 'Тогда любой в сети сможет открыть эту страницу без пароля Homedroid и управлять приложением, если у него нет своего пароля. Используйте это, только если скрипт или приложение больше не подключается.'],
   ['%1 is reached directly: its own settings keep it on port %2, so the Homedroid login isn\'t in front of it.', '%1 é acessado diretamente: as próprias configurações o mantêm na porta %2, então o login do Homedroid não fica na frente dele.', 'يتم الوصول إلى %1 مباشرة: إعداداته الخاصة تبقيه على المنفذ %2، لذا لا يسبقه تسجيل دخول Homedroid.', '%1 доступен напрямую: его собственные настройки оставляют его на порту %2, поэтому вход Homedroid перед ним не стоит.'],
   ['Starts after:', 'Inicia depois de:', 'يبدأ بعد:', 'Запускается после:'],
   ['Waits for these modules to accept connections before it starts', 'Espera esses módulos aceitarem conexões antes de iniciar', 'ينتظر حتى تقبل هذه الوحدات الاتصالات قبل أن يبدأ', 'Ждёт, пока эти модули начнут принимать соединения, и только потом запускается'],
@@ -5168,7 +5168,7 @@ async function confirmLibraryDelete(x, confirm) {
 async function modGate(x) {
   const off = x.gate.enabled;
   if (off && !await ask({title: `Turn off the Homedroid login for ${x.name}?`, confirm: 'Turn off', danger: true,
-    text: "Anyone who can reach this phone then gets the app's own page and login, as before. Use this if a script or app can no longer connect."})) return;
+    text: "Anyone on the network can then reach this page without the Homedroid password, and control the app if it has no password of its own. Use this only if a script or app can no longer connect."})) return;
   try { await api(`modules/${encodeURIComponent(x.id)}/${off ? 'gate-off' : 'gate-on'}`, {method: 'POST'}); await renderModules(); }
   catch (e) { toast(e.message, true); }
 }

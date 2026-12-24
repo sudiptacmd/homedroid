@@ -15,20 +15,25 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /** A gate in front of a fake app, over real sockets on loopback. */
 class AppGateTest {
+    @get:org.junit.Rule val tmp = org.junit.rules.TemporaryFolder()
+    private val config by lazy { tmp.newFile("config.xml").apply { writeText(syncthing("realkey")) } }
+    private fun syncthing(key: String) = "<configuration><device/><gui enabled=\"true\"><apikey>$key</apikey></gui></configuration>"
+    private fun keyAuth(port: Int) = GateAuth(GateAuthCore.SYNCTHING, { config }, port)
+
     private lateinit var app: ServerSocket
     private lateinit var gate: AppGate
     private val seen = CopyOnWriteArrayList<String>() // request heads (and bodies) the app got
     private var blocked = false
 
     @Before fun setUp() {
-        app = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+        app = ServerSocket(0, 50, InetAddress.getByName(GateAuthCore.APP_HOST))
         Thread {
             while (!app.isClosed) {
                 val s = try { app.accept() } catch (_: Exception) { break }
                 Thread { serveApp(s) }.apply { isDaemon = true }.start()
             }
         }.apply { isDaemon = true }.start()
-        gate = AppGate("Syncthing", 0, app.localPort, listOf("x-api-key"), cookieName = "homedroid_session",
+        gate = AppGate("Syncthing", 0, app.localPort, keyAuth(app.localPort), cookieName = "homedroid_session",
             session = { it.cookie("homedroid_session") == "good" },
             login = { _, pw -> if (pw == "right") Result.success("homedroid_session=good; Path=/; HttpOnly; SameSite=Strict") else Result.failure(Exception("Incorrect password")) },
             allowed = { !blocked },
@@ -112,12 +117,54 @@ class AppGateTest {
         assertTrue(r.body, r.body.contains("PATCH /rest/config/gui") && r.body.endsWith("body=$body"))
     }
 
-    @Test fun theAppsOwnKeyReachesTheAppAndNothingElseDoes() {
-        assertEquals(200, get("/rest/system", "X-API-Key: k\r\n").status)
-        assertTrue("the app checks the key", seen.last().contains("x-api-key: k", ignoreCase = true))
-        assertEquals(401, get("/rest/system", "X-API-Key: \r\n").status)
-        assertEquals(401, get("/rest/system", "Authorization: Basic YTpi\r\n").status)
-        assertEquals(1, seen.size)
+    @Test fun onlyTheAppsRealKeyPassesWithoutASession() {
+        assertEquals(200, get("/rest/system", "X-API-Key: realkey\r\n").status)
+        assertEquals(200, get("/rest/system", "AUTHORIZATION: bEaReR realkey\r\n").status)
+        assertEquals(200, get("/rest/system", "x-Api-KEY: realkey\r\n").status)
+        assertEquals(3, seen.size)
+    }
+
+    @Test fun madeUpCredentialsNeverReachTheApp() {
+        for (h in listOf("X-API-Key: x\r\n", "X-API-Key: \r\n", "Authorization: Basic YWRtaW46eA==\r\n", "Authorization: Bearer junk\r\n",
+            "Authorization: a b\r\n")) assertTrue(h, get("/rest/system", h).status in listOf(401, 429))
+        assertEquals("the key in the URL is not a credential", 401, get("/rest/system?apikey=realkey&X-API-Key=realkey").status)
+        assertEquals("duplicates are refused", 400, get("/rest/system", "X-API-Key: x\r\nx-api-key: realkey\r\n").status)
+        assertEquals(401, send("GET /ws HTTP/1.1\r\nHost: phone\r\nX-API-Key: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n").status)
+        assertTrue(seen.toString(), seen.isEmpty())
+    }
+
+    @Test fun repeatedWrongKeysAreLockedOutWithoutTouchingSessions() {
+        repeat(AuthSecurity.PEER_LIMIT) { get("/rest/system", "X-API-Key: guess$it\r\n") }
+        assertEquals(429, get("/rest/system", "X-API-Key: realkey\r\n").status)
+        assertEquals(200, get("/rest/system", "Cookie: homedroid_session=good\r\n").status)
+    }
+
+    @Test fun aChangedKeyIsReadAgainAndAnUnreadableFileFailsClosed() {
+        assertEquals(200, get("/", "X-API-Key: realkey\r\n").status)
+        config.writeText(syncthing("anotherkey"))
+        config.setLastModified(config.lastModified() + 5000)
+        assertEquals(401, get("/", "X-API-Key: realkey\r\n").status)
+        assertEquals(200, get("/", "X-API-Key: anotherkey\r\n").status)
+        config.delete()
+        assertEquals(401, get("/", "X-API-Key: anotherkey\r\n").status)
+    }
+
+    @Test fun anAppWithoutAKeyLetsNoCredentialThrough() {
+        config.writeText("<configuration><gui/></configuration>")
+        for (h in listOf("X-API-Key: x\r\n", "Authorization: Bearer x\r\n")) assertEquals(401, get("/", h).status)
+        assertTrue(seen.isEmpty())
+    }
+
+    @Test fun aSessionFromAnotherPortsPageDoesNotCount() {
+        val cookie = "Cookie: homedroid_session=good\r\n"
+        assertEquals(401, send("POST /rest/x HTTP/1.1\r\nHost: phone:8384\r\nOrigin: http://phone:9000\r\n${cookie}Content-Length: 0\r\n\r\n").status)
+        assertEquals(200, send("POST /rest/x HTTP/1.1\r\nHost: phone:8384\r\nOrigin: http://phone:8384\r\n${cookie}Content-Length: 0\r\n\r\n").status)
+    }
+
+    @Test fun spoofedAddressesNeverReachTheApp() {
+        get("/", "Cookie: homedroid_session=good\r\nX-Forwarded-For: 1.2.3.4\r\nX-Real-IP: 1.2.3.4\r\nTrue-Client-IP: 1.2.3.4\r\n" +
+            "CF-Connecting-IP: 1.2.3.4\r\nForwarded: for=1.2.3.4\r\n")
+        assertFalse(seen.single(), seen.single().contains("1.2.3.4"))
     }
 
     @Test fun webSocketsAreConnectedBothWays() {
@@ -137,7 +184,7 @@ class AppGateTest {
 
     /** An app that keeps the connection and answers whatever else arrives on it, as for HTTP/1.1. */
     private fun keepAliveApp(got: CopyOnWriteArrayList<String>): ServerSocket {
-        val server = ServerSocket(0, 10, InetAddress.getLoopbackAddress())
+        val server = ServerSocket(0, 10, InetAddress.getByName(GateAuthCore.APP_HOST))
         Thread {
             while (!server.isClosed) {
                 val s = try { server.accept() } catch (_: Exception) { break }
@@ -159,10 +206,10 @@ class AppGateTest {
         val got = CopyOnWriteArrayList<String>()
         keepAliveApp(got).use { server ->
             gate.stop()
-            gate = AppGate("X", 0, server.localPort, listOf("x-api-key"), cookieName = "c", session = { false },
+            gate = AppGate("X", 0, server.localPort, keyAuth(server.localPort), cookieName = "c", session = { false },
                 login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
             gate.start()
-            val r = send("GET /static/x HTTP/1.1\r\nHost: phone\r\nX-API-Key: k\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n" +
+            val r = send("GET /static/x HTTP/1.1\r\nHost: phone\r\nX-API-Key: realkey\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n" +
                 "POST /admin HTTP/1.1\r\nHost: phone\r\nContent-Length: 0\r\n\r\n")
             assertEquals(200, r.status)
             assertEquals("ok", r.body)
@@ -176,11 +223,11 @@ class AppGateTest {
         val got = CopyOnWriteArrayList<String>()
         keepAliveApp(got).use { server ->
             gate.stop()
-            gate = AppGate("X", 0, server.localPort, listOf("x-api-key"), cookieName = "c", session = { false },
+            gate = AppGate("X", 0, server.localPort, keyAuth(server.localPort), cookieName = "c", session = { false },
                 login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
             gate.start()
             Socket(InetAddress.getLoopbackAddress(), gate.localPort).use { s ->
-                s.getOutputStream().write(("GET /open HTTP/1.1\r\nHost: phone\r\nX-API-Key: k\r\n\r\nGET /admin HTTP/1.1\r\nHost: phone\r\n\r\n").toByteArray())
+                s.getOutputStream().write(("GET /open HTTP/1.1\r\nHost: phone\r\nX-API-Key: realkey\r\n\r\nGET /admin HTTP/1.1\r\nHost: phone\r\n\r\n").toByteArray())
                 Thread.sleep(300)
             }
             assertEquals(got.toString(), 1, got.size)
@@ -222,6 +269,21 @@ class AppGateTest {
         assertTrue("the app's Host is kept", seen.last().contains("Host: phone\r\n"))
         on = true
         assertEquals(401, get("/rest/system", "Accept: application/json\r\n").status)
+    }
+
+    @Test fun turningTheLoginBackOnEndsAnonymousConnections() {
+        var on = false
+        gate.stop()
+        gate = AppGate("X", 0, app.localPort, cookieName = "c", session = { false },
+            login = { _, _ -> Result.failure(Exception("no")) }, enforce = { on }, bindAddress = InetAddress.getLoopbackAddress())
+        gate.start()
+        Socket(InetAddress.getLoopbackAddress(), gate.localPort).use { s ->
+            s.soTimeout = 5000
+            s.getOutputStream().write("GET /ws HTTP/1.1\r\nHost: phone\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n".toByteArray())
+            assertTrue(GateCore.readHead(s.getInputStream())!!.startsWith("HTTP/1.1 101"))
+            on = true
+            assertEquals(-1, try { s.getInputStream().read() } catch (_: java.net.SocketException) { -1 })
+        }
     }
 
     @Test fun manyOpenWebSocketsDoNotBlockNewRequests() {

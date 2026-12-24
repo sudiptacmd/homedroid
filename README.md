@@ -992,14 +992,16 @@ HttpOnly/SameSite sessions. That password also opens the web terminal, so treat 
 SSH key. Authentication attempts are rate-limited; changing the password revokes sessions.
 
 The web pages of Syncthing (8384) and AdGuard Home (3000) sit behind Homedroid's login: the apps listen
-only on the phone itself, a browser logged in to the dashboard goes straight through, and a browser
-without a session is asked for the dashboard password. Requests that carry credentials of their own
-(`X-API-Key` for Syncthing, `Authorization` for both) skip that step and are checked by the app alone, so
-scripts and integrations keep working. The app's own password is therefore still what protects it: keep
-one set. The login page follows the browser's language. Home Assistant and the mail server are not
-behind it and keep their own logins.
+only on the phone itself (on 127.0.0.2, which Tailscale's forwarding does not reach), a browser logged in
+to the dashboard goes straight through, and a browser without a session is asked for the dashboard
+password. Without a session only two things pass, each checked by Homedroid first: Syncthing's real API
+key (`X-API-Key`, or `Authorization: Bearer`; its username and password are not enough on their own), and
+an AdGuard Home username and password that AdGuard accepts, while it refuses the same request without
+them. Repeated wrong keys or passwords are locked out, without affecting logged-in browsers. The login
+page follows the browser's language. Home Assistant and the mail server are not behind it and keep their
+own logins.
 
-**Turn off Homedroid login** on a module's card passes everything on as before. An app whose own settings
+**Turn off Homedroid login** on a module's card passes everything on: anyone on the network can then reach the page. An app whose own settings
 keep it elsewhere is left alone and the card says so: a web address you changed, AdGuard Home with
 encryption on (DNS-over-HTTPS shares the web address; restart the module after turning encryption on) or
 Syncthing with HTTPS (restart it too). The gate speaks plain HTTP and does not accept chunked request

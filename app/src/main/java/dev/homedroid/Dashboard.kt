@@ -78,9 +78,18 @@ class Dashboard(private val ctx: Context) {
     private val ungated = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val gateTimer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "gates").apply { isDaemon = true } }
 
-    private fun listening(port: Int) = try {
-        java.net.Socket().use { it.connect(java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), port), 300); true }
+    private fun listening(port: Int, host: String = "127.0.0.1") = try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(java.net.InetAddress.getByName(host), port), 300); true }
     } catch (_: java.io.IOException) { false }
+
+    /** Kept apart from the gates, so a restarted gate still counts wrong keys. */
+    private val gateAuths = java.util.concurrent.ConcurrentHashMap<String, GateAuth>()
+
+    /** The app's configuration file, only if it really is inside Alpine. */
+    private fun alpineFile(path: String): java.io.File? = runCatching {
+        val root = alpine.root.canonicalFile
+        java.io.File(root, path.trimStart('/')).canonicalFile.takeIf { it.toPath().startsWith(root.toPath()) }
+    }.getOrNull()
 
     /**
      * A gate takes an app's port only while the app answers on its internal one. An app whose own
@@ -91,7 +100,7 @@ class Dashboard(private val ctx: Context) {
         for (app in apps.catalog) {
             val spec = app.gate ?: continue
             val installed = apps.isInstalled(app)
-            val up = installed && listening(spec.internalPort)
+            val up = installed && listening(spec.internalPort, GateAuthCore.APP_HOST)
             val have = gates[app.id]
             if (up) gateMisses.remove(app.id)
             if (have != null && !up) {
@@ -100,7 +109,8 @@ class Dashboard(private val ctx: Context) {
                 // A restarting app keeps its gate for a few seconds.
                 if (!installed || misses >= 3) { have.stop(); gates.remove(app.id) }
             } else if (have == null && up) {
-                val gate = AppGate(app.name, app.port, spec.internalPort, spec.credentials, spec.rewriteHost, COOKIE,
+                val check = gateAuths.getOrPut(app.id) { GateAuth(spec.auth, { alpineFile(spec.authFile) }, spec.internalPort) }
+                val gate = AppGate(app.name, app.port, spec.internalPort, check, spec.rewriteHost, COOKIE,
                     session = { r -> synchronized(auth) { auth.session(r.cookie(COOKIE)) } },
                     login = ::gateLogin, allowed = firewall::allows, enforce = { app.id !in cfg.gateOff })
                 try {

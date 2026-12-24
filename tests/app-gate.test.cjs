@@ -18,10 +18,14 @@ test('AdGuard Home moves its default web address, and nothing else', {skip: !has
   const script = run('adguard').replace(/^exec \/usr\/bin\/adguardhome.*$/m, '').replace('/var/lib/adguardhome/AdGuardHome.yaml', file);
   const after = text => { fs.writeFileSync(file, text); assert.equal(spawnSync('sh', ['-c', script]).status, 0); return fs.readFileSync(file, 'utf8'); };
   const conf = (address, tls) => `http:\n  address: ${address}\ndns:\n  port: 1053\ntls:\n  enabled: ${tls}\nfilters:\n  - enabled: true\n`;
-  assert.equal(after(conf('0.0.0.0:3000', false)), conf('127.0.0.1:13000', false));
+  assert.equal(after(conf('0.0.0.0:3000', false)), conf('127.0.0.2:13000', false));
   // With encryption on, DNS-over-HTTPS shares the web address: it must stay reachable.
   assert.equal(after(conf('0.0.0.0:3000', true)), conf('0.0.0.0:3000', true));
-  assert.equal(after(conf('127.0.0.1:13000', true)), conf('0.0.0.0:3000', true));
+  assert.equal(after(conf('127.0.0.2:13000', true)), conf('0.0.0.0:3000', true));
+  // No configuration: the setup wizard stays behind the login.
+  fs.unlinkSync(file);
+  const flag = spawnSync('sh', ['-c', script + 'printf %s "$flag"'], {encoding: 'utf8'}).stdout;
+  assert.equal(flag, '--web-addr 127.0.0.2:13000');
   for (const own of ['0.0.0.0:3001', '192.168.1.5:3000', '127.0.0.1:3000']) assert.equal(after(conf(own, false)), conf(own, false));
 });
 
@@ -32,10 +36,12 @@ test('Syncthing moves its default web address, not a chosen one or an HTTPS one'
     fs.writeFileSync(file, `<configuration>\n    <gui enabled="true" tls="${tls}">\n        <address>${address}</address>\n    </gui>\n</configuration>\n`);
     return spawnSync('sh', ['-c', script], {env: {...process.env, cfg: file}, encoding: 'utf8'}).stdout;
   };
-  for (const a of ['0.0.0.0:8384', '127.0.0.1:18384']) assert.equal(flag(a, false), '--gui-address=127.0.0.1:18384');
+  for (const a of ['0.0.0.0:8384', '127.0.0.2:18384']) assert.equal(flag(a, false), '--gui-address=127.0.0.2:18384');
   assert.equal(flag('0.0.0.0:8384', true), '');
   // HTTPS turned on after the move: back on every address, not stuck on loopback.
-  assert.equal(flag('127.0.0.1:18384', true), '');
+  assert.equal(flag('127.0.0.2:18384', true), '');
   assert.match(fs.readFileSync(file, 'utf8'), /<address>0\.0\.0\.0:8384<\/address>/);
+  fs.unlinkSync(file);
+  assert.equal(spawnSync('sh', ['-c', script], {env: {...process.env, cfg: file}, encoding: 'utf8'}).stdout, '--gui-address=127.0.0.2:18384');
   for (const own of ['127.0.0.1:8384', '0.0.0.0:9000', '192.168.1.5:8384']) assert.equal(flag(own, false), '');
 });
