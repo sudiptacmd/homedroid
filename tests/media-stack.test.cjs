@@ -500,6 +500,23 @@ test('first login also repairs the untouched account Sonarr 5 creates for itself
   stores.radarr.host = radarr;
 });
 
+test('first login finds the generated Sonarr password in a rotated log', async () => {
+  const logs = path.join(root, 'var/lib/sonarr/logs');
+  const passwordFile = path.join(root, 'var/lib/sonarr/.homedroid-password');
+  stores.sonarr.host = {id: 1, username: 'sonarr', authenticationMethod: 'forms', authenticationRequired: 'enabled'};
+  stores.sonarr.generatedPassword = 'ABCDEFGHJKmnpqrs2345';
+  fs.rmSync(passwordFile, {force: true});
+  fs.rmSync(logs, {recursive: true, force: true});
+  fs.mkdirSync(logs, {recursive: true});
+  fs.writeFileSync(path.join(logs, 'sonarr.txt'), '2026-12-23 10:00:00.0|Info|Bootstrap|Starting Sonarr\n');
+  fs.writeFileSync(path.join(logs, 'sonarr.1.txt'), `2026-12-22 10:00:00.0|Warn|Auth|Authentication is enabled and no user existed, created 'sonarr' with the password: ${stores.sonarr.generatedPassword}\n`);
+  const result = await run(['initial-login', 'sonarr']);
+  assert.equal(result.code, 0, result.out);
+  assert.equal(result.out.includes(stores.sonarr.generatedPassword), false);
+  assert.equal(stores.sonarr.host.username, 'homedroid');
+  fs.rmSync(logs, {recursive: true, force: true});
+});
+
 test('first login leaves an existing Sonarr account named sonarr alone', async () => {
   const config = {id: 1, username: 'sonarr', authenticationMethod: 'forms', authenticationRequired: 'enabled', instanceName: 'My Sonarr'};
   const passwordFile = path.join(root, 'var/lib/sonarr/.homedroid-password');

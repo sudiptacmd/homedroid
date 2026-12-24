@@ -171,9 +171,14 @@ wait_up() { i=0; until up "$1"; do i=$((i + 1)); [ $i -gt 120 ] && return 1; sle
 # rejects marks the account as checked so the helper never repeats failed attempts (5 of them
 # lock out the browser for 5 minutes).
 sonarr_initial_password() {
-  logfile="$R/var/lib/sonarr/logs/sonarr.txt"
-  [ -r "$logfile" ] || return 1
-  sed -n "s/^.*|Warn|Auth|Authentication is enabled and no user existed, created 'sonarr' with the password: \([A-Za-z0-9]\{20\}\).*\$/\1/p" "$logfile" | tail -n 1
+  # Sonarr rotates the log at 1 MB, keeping sonarr.0.txt (newest) to sonarr.4.txt.
+  for n in '' .0 .1 .2 .3 .4; do
+    logfile="$R/var/lib/sonarr/logs/sonarr$n.txt"
+    [ -r "$logfile" ] || continue
+    found=$(sed -n "s/^.*|Warn|Auth|Authentication is enabled and no user existed, created 'sonarr' with the password: \([A-Za-z0-9]\{20\}\).*\$/\1/p" "$logfile" | tail -n 1)
+    if [ -n "$found" ]; then printf '%s' "$found"; return 0; fi
+  done
+  return 1
 }
 sonarr_initial_login() { # password -> 0 signed in, 2 rejected, 1 transient failure
   reply=$(printf 'username=sonarr&password=%s' "$1" | curl -sS -m 10 -o /dev/null -w '%{http_code} %{redirect_url}' \
