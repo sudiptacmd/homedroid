@@ -1,7 +1,9 @@
 package dev.homedroid
 
 import android.content.Context
+import android.system.ErrnoException
 import android.system.Os
+import android.system.OsConstants.ESRCH
 import android.system.OsConstants.SIGKILL
 import android.system.OsConstants.SIGTERM
 import android.util.Log
@@ -33,7 +35,13 @@ object Leftovers {
                 store = records(paths),
                 paths = LeftoversCore.AppPaths(ctx.packageName, paths.libDir.path, filesDirs),
                 commands = { specs().associate { it.name to it.command } },
-                signal = { pid, force -> Os.kill(pid, if (force) SIGKILL else SIGTERM) },
+                signal = { pid, force ->
+                    try {
+                        Os.kill(pid, if (force) SIGKILL else SIGTERM)
+                    } catch (e: ErrnoException) {
+                        if (e.errno != ESRCH) throw e // gone since the scan
+                    }
+                },
                 log = log,
             )
         } catch (e: Exception) {

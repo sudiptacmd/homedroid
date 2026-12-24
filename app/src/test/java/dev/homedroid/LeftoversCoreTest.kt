@@ -82,6 +82,18 @@ class LeftoversCoreTest {
         assertTrue(got.isEmpty())
     }
 
+    @Test fun usersSshCommandsAreNeverTargets() {
+        val records = listOf(Record("sshd", 500, 100, BOOT))
+        val command = proc(501, ppid = 500, session = 500, exe = "$lib/libproot-loader.so")
+        assertEquals(mapOf(500 to "sshd"), found(proc(500), command, records = records))
+        assertEquals(emptyMap<Int, String>(), found(command, records = records))
+        val sshd = listOf("$lib/libsshd.so", "-listen", ":8022")
+        assertEquals(
+            mapOf(500 to "sshd"),
+            found(proc(500, argv = sshd), command, records = emptyList(), commands = mapOf("sshd" to sshd)),
+        )
+    }
+
     private fun prootArgv(dir: String, program: String, vararg options: String) =
         listOf("$dir/libproot.so", "-0", "-r", "$files/alpine", *options, "/usr/bin/env", "-i", "HOME=/root", program)
 

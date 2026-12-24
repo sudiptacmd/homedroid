@@ -16,7 +16,9 @@ import java.nio.file.Files
  * - with no record (older versions, a lost file): it leads its own session and runs the same command as a
  *   daemon that is about to start (see [signature]).
  *
- * Only the recorded session is touched: SSH and web terminal shells on a PTY have their own.
+ * Only that session is touched. sshd is the exception: commands run without a terminal (`ssh phone cmd`)
+ * stay in its session, so only sshd itself is stopped, and nothing once it has gone. Shells on a PTY have
+ * sessions of their own.
  */
 object LeftoversCore {
     /** A daemon's session leader as it was when it started. [bootId] is empty when it couldn't be read. */
@@ -138,7 +140,7 @@ object LeftoversCore {
             if (leader != null && !sameBoot && !runsOurs(leader, paths)) continue
             recorded += r.pgid
             for (p in others) {
-                if (p.stat.session != r.pgid || !p.alive) continue
+                if (p.stat.session != r.pgid || !p.alive || holdsUserSessions(r.name, p, r.pgid)) continue
                 if (leader == null && (p.stat.startTime < r.startTime || !runsOurs(p, paths))) continue
                 out[p] = r.name
             }
@@ -161,10 +163,13 @@ object LeftoversCore {
                 log("Leaving pid ${c.pid} (${c.argv.firstOrNull()?.substringAfterLast('/')}) running: not recognised as a service")
                 continue
             }
-            for (p in others) if (p.stat.session == c.pid && p.alive) out[p] = name
+            for (p in others) if (p.stat.session == c.pid && p.alive && !holdsUserSessions(name, p, c.pid)) out[p] = name
         }
         return out
     }
+
+    /** True for a member of sshd's session other than sshd: a user's command, which is left alone. */
+    private fun holdsUserSessions(service: String, p: Proc, leader: Int) = service == "sshd" && p.pid != leader
 
     private fun runsOurs(p: Proc, paths: AppPaths) =
         p.exe?.let { paths.owns(it.removeSuffix(" (deleted)")) } == true || p.argv.firstOrNull()?.let(paths::owns) == true

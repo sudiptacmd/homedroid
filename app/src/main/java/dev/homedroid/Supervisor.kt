@@ -147,6 +147,7 @@ class Supervisor internal constructor(
 
         @Volatile private var process: Process? = null
         @Volatile private var pgid = 0
+        @Volatile private var record: LeftoversCore.Record? = null
         @Volatile private var stopping = false
         @Volatile private var restartRequested = false
         private var thread: Thread? = null
@@ -191,6 +192,11 @@ class Supervisor internal constructor(
             killGroup(force = true)
             process?.takeIf { it.isAlive }?.destroyForcibly()
             pgid = 0
+            forget()
+        }
+
+        private fun forget() {
+            try { record?.let { records?.clear(it) } } catch (_: Exception) {}
         }
 
         /** Signals the daemon's process group; false if there's no group to signal. */
@@ -259,7 +265,7 @@ class Supervisor internal constructor(
             // setsid either execs in place or (Android 11/12 toybox) forks; see Setsid.
             pgid = groupOf(pidOf(p))
             // Best effort: without a record the daemon still runs, it just can't be found by one later.
-            val record = try { records?.add(spec.name, pgid) } catch (_: Exception) { null }
+            record = try { records?.add(spec.name, pgid) } catch (_: Exception) { null }
             if (stopping) signalStop()
             state = State.RUNNING
             p.outputStream.close()
@@ -278,7 +284,7 @@ class Supervisor internal constructor(
             // Don't leave anything the daemon spawned running into the next attempt.
             killGroup(force = true)
             pgid = 0
-            try { record?.let { records?.clear(it) } } catch (_: Exception) {}
+            forget()
             return rc
         }
 
