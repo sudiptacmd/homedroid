@@ -257,3 +257,15 @@ test("website locale routes expose a scalable language selector", () => {
   assert.doesNotMatch(englishFaq, /Is Homedroid available in Portuguese/i);
   assert.doesNotMatch(portugueseFaq, /O Homedroid está disponível em português/i);
 });
+
+test("HolyArrs says before install that its metadata server counts installs, in every catalogue", () => {
+  const res = path.join(root, "app/src/main/res");
+  const dirs = fs.readdirSync(res).filter((d) => fs.existsSync(path.join(res, d, "strings.xml")));
+  const texts = dirs.map((d) => [d, catalog(read(path.join(res, d, "strings.xml"))).strings.get("apps_holyarrs_description")]);
+  const apps = JSON.parse(read(path.join(root, "app/src/main/assets/apps.json")));
+  texts.push(["apps.json", (apps.apps || apps).find((a) => a.id === "holyarrs").description]);
+  for (const [where, text] of texts) {
+    assert.ok(text?.includes("api.holyarrs.com"), `${where} does not name the server`);
+    assert.ok(text.includes("Count this install"), `${where} does not name the setting`);
+  }
+});

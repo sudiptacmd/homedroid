@@ -417,7 +417,7 @@
   {
     "id": "holyarrs",
     "name": "HolyArrs",
-    "description": "All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr: movies, shows, music, requests, subtitles and download management in one lightweight app. Shares the Media library folder with Jellyfin and qBittorrent/aria2. Do not let it manage the same folders as Radarr or Sonarr: they can rename, replace or re-download each other’s files. Open the page on a trusted network to create your owner account.",
+    "description": "All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr: movies, shows, music, requests, subtitles and download management in one lightweight app. Shares the Media library folder with Jellyfin and qBittorrent/aria2. Do not let it manage the same folders as Radarr or Sonarr: they can rename, replace or re-download each other’s files. Open the page on a trusted network to create your owner account. HolyArrs looks up titles and artwork at api.holyarrs.com, which counts installs by country from the first start. Homedroid cannot turn the count off: in HolyArrs, turn off \"Count this install\" under Settings > General.",
     "port": 6262,
     "setupNotice": true,
     "size": "≈ 60 MB",
