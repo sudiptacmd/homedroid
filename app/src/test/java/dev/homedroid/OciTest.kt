@@ -184,6 +184,7 @@ class OciTest {
         assertTrue(Oci.sameImage(tag + d, tag + d))
         assertFalse("a new tag is a new image", Oci.sameImage("ghcr.io/immich-app/immich-server:v3.2.3", tag + d))
         assertFalse(Oci.sameImage(null, tag))
+        assertFalse("a re-pinned digest under the same tag is a new image", Oci.sameImage(tag + "@sha256:" + "c".repeat(64), tag + d))
         assertFalse("bare digests must match exactly", Oci.sameImage("app@sha256:" + "c".repeat(64), "app$d"))
         assertEquals("v3.2.4", AppUpdatesCore.shortImageVersion(tag + d))
         assertEquals(AppUpdatesCore.STATUS_CURRENT, AppUpdatesCore.checkOci(mapOf("server" to tag + d), mapOf("server" to tag), 1).status)

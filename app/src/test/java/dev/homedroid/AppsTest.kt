@@ -158,7 +158,7 @@ class AppsTest {
         assertEquals(1880, nodeRed.port)
         assertTrue(nodeRed.openable)
         assertEquals(listOf("arm64", "amd64"), nodeRed.arches)
-        assertEquals("nodered/node-red:5.0.10-minimal", nodeRed.images["server"])
+        assertTrue(nodeRed.images.getValue("server").startsWith("nodered/node-red:5.0.10-minimal@sha256:"))
         assertEquals("oci", nodeRed.update.kind)
         assertEquals("admin", nodeRed.connection?.username)
         assertEquals("@data/node-red/.homedroid-password", nodeRed.connection?.passwordPath)

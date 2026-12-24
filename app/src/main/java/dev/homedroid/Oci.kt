@@ -188,10 +188,12 @@ class Oci(
         /**
          * Whether an image pulled as [installed] is the one [expected] names. A digest added to a
          * tag ("name:tag" → "name:tag@sha256:…") doesn't count as a change, so pinning the catalog
-         * doesn't download images that are already there; a new tag does.
+         * doesn't download images that are already there; a new tag does, and so does a new digest
+         * once the installed reference carries one.
          */
         fun sameImage(installed: String?, expected: String): Boolean {
             if (installed == null) return false
+            if ('@' in installed && '@' in expected) return installed == expected
             fun tagged(r: String) = r.substringBefore('@').let { n -> if (n.lastIndexOf(':') > n.lastIndexOf('/')) n else null }
             val a = tagged(installed); val b = tagged(expected)
             return if (a != null && b != null) a == b else installed == expected

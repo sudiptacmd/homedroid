@@ -793,7 +793,7 @@
       "amd64"
     ],
     "images": {
-      "server": "nodered/node-red:5.0.10-minimal"
+      "server": "nodered/node-red:5.0.10-minimal@sha256:a708670129c72ea50d48a6f31bee2f7f8fc61bd0502807e68e861db878e3d111"
     },
     "install": "true",
     "uninstall": "true",
