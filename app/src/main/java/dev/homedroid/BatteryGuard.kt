@@ -162,7 +162,25 @@ class BatteryGuard(context: Context, private val cfg: Config) {
         val file = locate()
         if (file.isEmpty()) return
         val control = BatteryGuardCore.CHARGE_CONTROLS.first { it.path == file }
-        val (known, made) = synchronized(lock) { allowed to generation }
+        var (known, made) = synchronized(lock) { allowed to generation }
+        // Some drivers (e.g. sm8150_bms on Pixel 4 XL) reset charge_disable to 0 on USB replug.
+        // While we believe charging is stopped, verify the file so high-level stopping still fires.
+        if (known == false) {
+            val r = Root.get(ctx).run(BatteryGuardCore.readScript(control))
+            if (r.code == 0) {
+                val reconciled = BatteryGuardCore.reconcileAllowed(known, BatteryGuardCore.parseControl(control, r.output))
+                if (reconciled != known) {
+                    known = reconciled
+                    synchronized(lock) {
+                        if (made == generation && allowed == false) {
+                            allowed = reconciled
+                            last = null
+                        }
+                    }
+                    Jobs.line("Battery guard: charging resumed outside the guard; syncing state")
+                }
+            }
+        }
         val action = BatteryGuardCore.decideRoot(level, known, s.low, s.high) ?: return
         val before = synchronized(lock) { last }
         val sent = Sent(action, System.currentTimeMillis(), BatteryGuardCore.writeOutcome(Root.get(ctx).run(BatteryGuardCore.writeScript(control, action)).code))

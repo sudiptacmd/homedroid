@@ -246,6 +246,33 @@ class BatteryGuardCoreTest {
         val detect = BatteryGuardCore.detectScript().lines()
         assertEquals(BatteryGuardCore.CHARGE_CONTROLS.size, detect.size)
         assertEquals("if [ -e '/sys/class/power_supply/battery/batt_slate_mode' ]; then echo '/sys/class/power_supply/battery/batt_slate_mode'; fi", detect[0])
+        assertEquals("cat '/sys/class/power_supply/battery/batt_slate_mode'", BatteryGuardCore.readScript(slate))
+        assertEquals("cat '/sys/it'\\''s'", BatteryGuardCore.readScript(odd))
+    }
+
+    @Test fun externalResumeIsDetectedWithoutOverridingUnknownOrExternalPauses() {
+        val coral = BatteryGuardCore.CHARGE_CONTROLS.single { it.path == "/sys/class/power_supply/charger/charge_disable" }
+        assertEquals(true, BatteryGuardCore.parseControl(coral, "0\n"))
+        assertEquals(false, BatteryGuardCore.parseControl(coral, " 1 \r\n"))
+        assertNull(BatteryGuardCore.parseControl(coral, ""))
+        assertNull(BatteryGuardCore.parseControl(coral, "cat: Permission denied"))
+
+        val mtk = BatteryGuardCore.CHARGE_CONTROLS.last()
+        assertEquals(false, BatteryGuardCore.parseControl(mtk, "0 1\n"))
+        assertEquals(true, BatteryGuardCore.parseControl(mtk, "0 0\n"))
+        assertNull(BatteryGuardCore.parseControl(mtk, "0 0 0"))
+
+        // Stopped in memory, but kernel reset the node to charging (e.g. USB replug on coral).
+        assertEquals(true, BatteryGuardCore.reconcileAllowed(false, true))
+        assertEquals(Action.OFF, BatteryGuardCore.decideRoot(55, BatteryGuardCore.reconcileAllowed(false, true), 45, 55))
+        assertNull(BatteryGuardCore.decideRoot(54, BatteryGuardCore.reconcileAllowed(false, true), 45, 55))
+        // Still stopped, unreadable, unknown, or externally paused: leave remembered state unchanged.
+        assertEquals(false, BatteryGuardCore.reconcileAllowed(false, false))
+        assertEquals(false, BatteryGuardCore.reconcileAllowed(false, null))
+        assertNull(BatteryGuardCore.reconcileAllowed(null, false))
+        assertNull(BatteryGuardCore.reconcileAllowed(null, true))
+        assertEquals(true, BatteryGuardCore.reconcileAllowed(true, false))
+        assertEquals(true, BatteryGuardCore.reconcileAllowed(true, true))
     }
 
     @Test fun rootControlStopsAtTheUpperLevelAndResumesAtTheLowerOne() {
