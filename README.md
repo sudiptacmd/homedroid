@@ -234,6 +234,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Cloudflare solver | Passes Cloudflare browser checks for Prowlarr indexers with the phone's WebView (FlareSolverr-compatible); this phone only | 8191 |
 | Radarr / Sonarr | Find, download and file movies / TV shows | 7878 / 8989 |
 | Jellyseerr (Seerr) | Search and request page that feeds Radarr and Sonarr | 5055 |
+| HolyArrs | All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr | 6262 |
 | Home Assistant | Network and cloud integrations (64-bit phones) | 8123 |
 | IPCam | Live camera, photos, motion clips, microphone and spoken announcements | 8800 |
 | Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
@@ -305,6 +306,7 @@ each module card, and the phone app on each app.
 | Radarr | 180–300 MB | low | Busier while importing downloads or rescanning a large library. |
 | Sonarr | 200–300 MB | low | Busier while importing downloads or rescanning a large library. |
 | Jellyseerr (Seerr) | 190–300 MB | low | Mostly idle; looks up movies and shows when you browse. |
+| HolyArrs | 90–200 MB | low | Single Go app with SQLite; busier during searches, library scans or archive extraction. |
 | Home Assistant | 300–500 MB | medium | Depends on your integrations; low for most homes. |
 | Immich | 0.8–1.5 GB | high | Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off. |
 | AdGuard Home | 40–100 MB | low | Bigger blocklists use more memory. |

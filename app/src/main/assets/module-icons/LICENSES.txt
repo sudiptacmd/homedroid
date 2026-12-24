@@ -999,7 +999,7 @@ Home Assistant, Node-RED
    See the License for the specific language governing permissions and
    limitations under the License.
 
-Immich, OpenTubeX, Stalwart, Vaultwarden
+HolyArrs, Immich, OpenTubeX, Stalwart, Vaultwarden
 ========================================
 
 GNU AFFERO GENERAL PUBLIC LICENSE

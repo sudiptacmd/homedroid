@@ -585,6 +585,8 @@
     <string name="apps_opencode_resource_note">請求之間幾乎閒置；當助理建置或索引專案、或執行指令時，CPU 與記憶體用量會上升。</string>
     <string name="apps_brightbean_description">自架社群媒體排程、審核流程、收件匣與媒體庫，支援 10 個以上平台。請以「連線資訊」中的管理員帳號登入，並在第一次登入後變更密碼。首次安裝需要一些時間（約 450 MB，包含建置網頁資源）。</string>
     <string name="apps_brightbean_resource_note">PostgreSQL、Gunicorn 與背景 worker 會常駐記憶體；處理上傳媒體與排程貼文時會短暫提高 CPU 使用率。</string>
+    <string name="apps_holyarrs_description">Radarr、Sonarr、Prowlarr 與 Seerr 的多合一輕量替代方案：在單一應用中整合電影、影集、音樂、請求、字幕與下載管理。與 Jellyfin 及 qBittorrent/aria2 共用 Media 媒體庫資料夾。開啟頁面即可建立擁有者帳號。</string>
+    <string name="apps_holyarrs_resource_note">內建 SQLite 的單一 Go 應用；在搜尋、掃描媒體庫或解壓縮檔案時會使用較多資源。</string>
     <string name="settings_repeater_unsupported">這支手機不支援訊號延伸器所需的 Wi-Fi Direct 功能</string>
     <string name="settings_repeater_error">無法建立 Wi-Fi 網路。請查看服務記錄以瞭解詳細資訊。</string>
     <string name="module_navidrome_description">使用瀏覽器或 Subsonic 應用程式串流音樂。請在可信任的網路上建立第一個管理員帳號。</string>
