@@ -37,8 +37,12 @@ gobuild() { # abi srcdir package name [extra-ldflags] [tags]
   esac
   mkdir -p "$out/$abi"
   echo "==> $name ($abi)"
+  # Android 5.0 (API 21) has no GNU hash support: the bundled daemons must carry a
+  # SysV DT_HASH table or Lollipop's linker refuses to load them
+  # ("CANNOT LINK EXECUTABLE: empty/missing DT_HASH").
   (cd "$src" && GOOS=android GOARCH=$goarch GOARM=$goarm CGO_ENABLED=1 CC="$toolchain/$cc" \
-    go build -mod=mod -trimpath -buildvcs=false -tags="$tags" -ldflags="-s -w $extra" -o "$out/$abi/lib$name.so" "$pkg")
+    go build -mod=mod -trimpath -buildvcs=false -tags="$tags" \
+    -ldflags="-s -w -extldflags=-Wl,--hash-style=sysv $extra" -o "$out/$abi/lib$name.so" "$pkg")
 }
 
 "$here/prepare-go-sources.sh"

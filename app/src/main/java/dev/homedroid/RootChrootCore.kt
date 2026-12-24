@@ -43,7 +43,8 @@ object RootChrootCore {
         val dst = RootCore.quote(rootPath)
         val tmp = RootCore.quote("$rootPath.new")
         val home = RootCore.quote(rootPath.substringBeforeLast("/$DIR/"))
-        return "d=\$(dirname $dst)\n" +
+        // dirname is not available on Android 5.0, so compute the parent here.
+        return "d=${RootCore.quote(rootPath.substringBeforeLast('/'))}\n" +
             "mkdir -p \"\$d\" && chown -R 0:0 $home && chmod -R go-rwx $home || exit 1\n" +
             "[ -f $dst ] && [ \"\$(sha256sum $dst | cut -d' ' -f1)\" = $sha256 ] && exit 0\n" +
             "rm -f $tmp; cp ${RootCore.quote(appCopy)} $tmp &&\n" +

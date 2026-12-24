@@ -21,7 +21,7 @@ object CaddyConfigCore {
 
     /** Shell prologue run before `caddy run`: private socket dir, and no stale socket from a crash. */
     const val PREPARE_SOCKET =
-        "d=\"\$(dirname \"\$1\")\"; mkdir -p \"\$d\" && chmod 700 \"\$d\" && rm -f \"\$1\" || exit 1; shift; exec \"\$@\""
+        "case \"\$1\" in */*) d=\"\${1%/*}\";; *) d=.;; esac; mkdir -p \"\$d\" && chmod 700 \"\$d\" && rm -f \"\$1\" || exit 1; shift; exec \"\$@\""
 
     /** [caddy] wrapped so the socket directory exists and no stale socket is left behind. */
     fun launch(socketPath: String, caddy: List<String>) =

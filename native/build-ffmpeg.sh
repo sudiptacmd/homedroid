@@ -57,7 +57,7 @@ for abi in "${abis[@]}"; do
       --disable-ffplay --disable-ffprobe --disable-avdevice --disable-vulkan \
       `# jni is required by configure; with no Java VM at runtime it uses the NDK API` \
       --enable-mediacodec --enable-jni --pkg-config=false \
-      --extra-ldflags="-Wl,-z,max-page-size=16384" >/dev/null
+      --extra-ldflags="-Wl,-z,max-page-size=16384 -Wl,--hash-style=sysv" >/dev/null
     make -j"$(nproc)" ffmpeg >/dev/null 2>&1 || make ffmpeg
     mkdir -p "$out/$abi"
     "$tc/llvm-strip" ffmpeg -o "$out/$abi/libffmpeg.so"
