@@ -189,3 +189,8 @@ test('the Node-RED logo is attributed and its Apache-2.0 license is bundled', ()
   assert.match(fs.readFileSync('app/src/main/assets/module-icons/LICENSES.txt', 'utf8'), /Home Assistant, Node-RED\n=+\n[\s\S]*?Apache License/);
   assert.match(fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8'), /'node-red', 'opencode'/);
 });
+
+test('Home Assistant runs OpenBLAS on one thread (issue 356)', () => {
+  // OpenBLAS worker threads kept spinning after numeric work, and Android killed the process.
+  assert.equal(byId.homeassistant.env.OPENBLAS_NUM_THREADS, '1');
+});
