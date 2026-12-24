@@ -349,6 +349,8 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
         private val EDITABLE = listOf("branch", "build", "start", "runtime", "env", "autoDeploy", "replicated", "balanced", "pipeline")
 
         /** Ports used by Homedroid and the catalog apps. */
-        private val RESERVED_PORTS = setOf(2019, 2283, 5432, 6379, 8022, 8080, 8081, 8090, 8091, 8096, 8123, 8800, 8801)
+        private val RESERVED_PORTS = setOf(2019, 2283, 5432, 6379, 8022, 8080, 8081, 8090, 8091, 8096, 8123, 8800, 8801,
+            // Loopback ports of apps behind their login gate (apps.json "gate").
+            13000, 18123, 18384)
     }
 }

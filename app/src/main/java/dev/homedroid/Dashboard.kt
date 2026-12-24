@@ -45,7 +45,7 @@ class Dashboard(private val ctx: Context) {
     private val domains: Domains = Domains(ctx, paths, deploys, apps) { firewall.rules }
     private val ddns = Ddns(ctx)
     private val backups = Backups(ctx)
-    private val portForwards = PortForwards(ctx, { apps.catalog.map { it.port }.toSet() + cfg.sshPort + cfg.dashboardPort + cfg.webPort }, { firewall.rules })
+    private val portForwards = PortForwards(ctx, { apps.catalog.flatMap { listOfNotNull(it.port, it.gate?.internalPort) }.toSet() + cfg.sshPort + cfg.dashboardPort + cfg.webPort }, { firewall.rules })
     private val uiPrefs = UiPrefs(java.io.File(paths.root, "ui-prefs.json"))
     private val directShare = DirectShare(lanNetworks = ::shareNetworks)
 
@@ -65,41 +65,57 @@ class Dashboard(private val ctx: Context) {
         } catch (e: java.io.IOException) {
             Jobs.line("cluster port could not open: ${e.message}")
         }
-        // Before the gates: an older mail setup still has Stalwart on the gate's port.
-        runCatching { mail.refreshPlan() }.onFailure { Jobs.line("Mail: could not update its settings: ${it.message}") }
-        syncGates()
-        // Apps are installed and removed while the dashboard runs; their gates follow.
-        gateTimer.scheduleWithFixedDelay({ runCatching { syncGates() } }, 5, 5, java.util.concurrent.TimeUnit.SECONDS)
+        // Apps come and go while the dashboard runs; their gates follow.
+        gateTimer.scheduleWithFixedDelay({ runCatching { syncGates() } }, 1, 3, java.util.concurrent.TimeUnit.SECONDS)
     }
 
     // --- login gates in front of apps' admin pages (see AppGate) ----------------------------
 
     private val gates = java.util.concurrent.ConcurrentHashMap<String, AppGate>()
+    private val gateMisses = HashMap<String, Int>()
     private val gateErrors = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Apps that answer on their own port themselves, so no login is in front of them. */
+    private val ungated = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val gateTimer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "gates").apply { isDaemon = true } }
 
-    /** A gate for each installed app that has one; none for the others, so their ports stay free. */
+    private fun listening(port: Int) = try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), port), 300); true }
+    } catch (_: java.io.IOException) { false }
+
+    /**
+     * A gate takes an app's port only while the app answers on its internal one. An app whose own
+     * settings (edited by the user) keep it on its usual port is left there, working as before.
+     */
     @Synchronized private fun syncGates() {
+        if (gateTimer.isShutdown) return
         for (app in apps.catalog) {
             val spec = app.gate ?: continue
-            val want = apps.isInstalled(app)
+            val installed = apps.isInstalled(app)
+            val up = installed && listening(spec.internalPort)
             val have = gates[app.id]
-            if (want && have == null) {
-                val gate = AppGate(app.name, app.port, spec.internalPort, spec.open, spec.appAuth, spec.closed, COOKIE,
+            if (up) gateMisses.remove(app.id)
+            if (have != null && !up) {
+                val misses = (gateMisses[app.id] ?: 0) + 1
+                gateMisses[app.id] = misses
+                // A restarting app keeps its gate for a few seconds.
+                if (!installed || misses >= 3) { have.stop(); gates.remove(app.id) }
+            } else if (have == null && up) {
+                val gate = AppGate(app.name, app.port, spec.internalPort, spec.open, spec.appAuth, spec.closed,
+                    spec.credentials, spec.rewriteHost, COOKIE,
                     session = { r -> synchronized(auth) { auth.session(r.cookie(COOKIE)) } },
-                    login = ::gateLogin, allowed = firewall::allows)
+                    login = ::gateLogin, allowed = firewall::allows, enforce = { app.id !in cfg.gateOff })
                 try {
                     gate.start()
                     gates[app.id] = gate
                     gateErrors.remove(app.id)
                 } catch (e: java.io.IOException) {
-                    // Most likely the app still holds the port from before; tried again in a moment.
-                    if (gateErrors.add(app.id)) Jobs.line("${app.name}: port ${app.port} isn't free for its login gate yet (${e.message})")
+                    gate.stop()
+                    if (gateErrors.add(app.id)) Jobs.line("${app.name}: port ${app.port} isn't free for its login gate (${e.message})")
                 }
-            } else if (!want && have != null) {
-                have.stop()
-                gates.remove(app.id)
             }
+            if (installed && !up && !gates.containsKey(app.id) && listening(app.port)) {
+                if (ungated.add(app.id)) Jobs.line("${app.name}: its own settings keep it on port ${app.port}, without the Homedroid login")
+            } else ungated.remove(app.id)
         }
     }
 
@@ -606,6 +622,7 @@ class Dashboard(private val ctx: Context) {
             // real text comes from GET /api/modules/<id>/notice when the user asks for it.
             if (installed && !cfg.isDisabled(a.id)) apps.fileNotice(a, alpine.root, mask = true)?.let { o.put("notice", it).put("hasLoginNotice", true) }
             o.put("services", jsonArray(a.serviceNames))
+            if (installed && a.gate != null) o.put("gate", JSONObject().put("enabled", a.id !in cfg.gateOff).put("ungated", a.id in ungated))
             appState(o, a)
         })
         core.put(JSONObject().put("id", "camera").put("name", "IPCam")
@@ -938,6 +955,11 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun moduleAction(id: String, action: String, r: Request): Response {
+        if (action == "gate-on" || action == "gate-off") {
+            if (apps.catalog.none { it.id == id && it.gate != null }) return Response.error(404, "This module has no Homedroid login")
+            cfg.gateOff = if (action == "gate-off") cfg.gateOff + id else cfg.gateOff - id
+            return Response.ok()
+        }
         if (id == "network") {
             if (action !in setOf("enable", "disable")) return Response.error(400, "Network tools can only be turned on or off")
             return network.enable(action == "enable")

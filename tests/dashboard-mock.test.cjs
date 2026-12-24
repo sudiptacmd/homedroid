@@ -1000,6 +1000,7 @@ test('Home Assistant is served by the login gate, with its own login for the app
   // The companion app's own login and API pass without a dashboard session; setup (onboarding) does not.
   for (const p of ['/auth/', '/api/websocket', '/api/webhook/']) assert.ok(ha.gate.open.includes(p), p);
   assert.ok(!ha.gate.open.some(p => p === '/' || p === '/api/' || p.startsWith('/api/onboarding') || p.startsWith('/onboarding')));
+  assert.deepEqual(ha.gate.closed, ['/api/onboarding', '/onboarding.html', '/onboarding']);
   const run = ha.run.join('\n');
   // 2026.12+ keeps its HTTP settings in .storage/http and reads the YAML only once, so both are set.
   assert.match(run, /"server_host": \["127\.0\.0\.1"\], "server_port": 18123/);
@@ -1008,4 +1009,18 @@ test('Home Assistant is served by the login gate, with its own login for the app
   assert.match(run, /ours = "\\nhttp:\\n  server_host: 127\.0\.0\.1\\n  server_port: 18123\\n  use_x_forwarded_for: true\\n  trusted_proxies:\\n    - 127\.0\.0\.1\\n"/);
   assert.match(run, /c\["trusted_proxies"\] = proxies \+ \["127\.0\.0\.1"\]/);
   assert.match(run, /exec \/opt\/homeassistant\/bin\/hass --config \/var\/lib\/homeassistant$/);
+});
+
+test('the Homedroid login of a gated module can be turned off and on; others have none', async t => {
+  const f = await fixture(t);
+  const find = async id => (await f.request('modules')).data.apps.find(a => a.id === id);
+  await f.request('modules/syncthing/install', 'POST');
+  while ((await f.request('job')).data.running) await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual((await find('syncthing')).gate, {enabled: true, ungated: false});
+  assert.equal((await f.request('modules/syncthing/gate-off', 'POST')).status, 200);
+  assert.equal((await find('syncthing')).gate.enabled, false);
+  assert.equal((await f.request('modules/syncthing/gate-on', 'POST')).status, 200);
+  assert.equal((await find('syncthing')).gate.enabled, true);
+  assert.equal((await f.request('modules/jellyfin/gate-off', 'POST')).status, 404);
+  assert.equal((await f.request('modules/stalwart/gate-off', 'POST')).status, 404, 'the mail server keeps its own login only');
 });

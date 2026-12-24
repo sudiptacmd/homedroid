@@ -31,6 +31,7 @@ class Request(
     val peer: String? = null,
     /** The request target as sent (path and query, not decoded), for proxies that pass it on. */
     val target: String = path,
+    val version: String = "HTTP/1.1",
 ) {
     /** True when this is the phone's own control panel; see [LoopbackTrustCore]. */
     val panel: Boolean by lazy { LoopbackTrustCore.isPanel(remote, cookie(LoopbackTrustCore.PANEL_COOKIE)) }
@@ -118,7 +119,7 @@ class Response(
      * Writes the whole response itself, status line included, and may keep reading the client
      * (a proxied WebSocket). [status], [body] and [headers] are then unused. See [AppGate].
      */
-    val raw: ((InputStream, OutputStream) -> Unit)? = null,
+    val raw: ((Socket, InputStream, OutputStream) -> Unit)? = null,
 ) {
     companion object {
         fun json(o: Any, status: Int = 200, headers: Map<String, String> = emptyMap()) =
@@ -143,7 +144,8 @@ class Http(
     private val bindAddress: java.net.InetAddress? = null,
     private val handler: (Request) -> Response,
 ) {
-    private val pool = ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(32))
+    private val pool = ThreadPoolExecutor(threads, threads, 30, TimeUnit.SECONDS, ArrayBlockingQueue(32))
+        .apply { allowCoreThreadTimeOut(true) }
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val leases = Executors.newSingleThreadScheduledExecutor()
     private var socket: ServerSocket? = null
@@ -219,8 +221,7 @@ class Http(
         // An uncaught exception on any thread would take down the whole app.
         try {
             if (response.raw != null) {
-                client.soTimeout = 0 // long polls and WebSockets; the other side's timeouts apply
-                response.raw.invoke(input, client.getOutputStream())
+                response.raw.invoke(client, input, client.getOutputStream())
             } else if (response.upgrade != null) {
                 val out = client.getOutputStream()
                 val head = StringBuilder("HTTP/1.1 101 Switching Protocols\r\n")
@@ -272,7 +273,7 @@ class Http(
         val query = target.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate {
             decode(it.substringBefore('=')) to decode(it.substringAfter('=', ""))
         }
-        return Request(parts[0], path, query, headers, input, length, remote, peer, target = target)
+        return Request(parts[0], path, query, headers, input, length, remote, peer, target = target, version = parts[2])
     }
 
     private fun readLine(input: InputStream, deadline: Long): String? {

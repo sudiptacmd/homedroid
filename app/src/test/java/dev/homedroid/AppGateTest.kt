@@ -80,10 +80,8 @@ class AppGateTest {
         val call = get("/api/states", "Accept: application/json\r\nAuthorization: Bearer abc.def\r\n")
         assertEquals(200, call.status)
         assertTrue("the token reaches the app, which checks it", seen.last().contains("authorization: Bearer abc.def", ignoreCase = true))
+        assertEquals("what needs no token in the app needs none here", 200, get("/local/plan.png").status)
         val before = seen.size
-        assertEquals("no token, no page", 401, get("/api/states", "Accept: application/json\r\n").status)
-        assertEquals("an empty token", 401, get("/api/states", "Authorization: Bearer \r\n").status)
-        assertEquals("another scheme", 401, get("/api/states", "Authorization: Basic YTpi\r\n").status)
         val setup = "{}"
         assertEquals("the first-account setup needs the dashboard", 401, send("POST /api/onboarding/users HTTP/1.1\r\nHost: phone\r\n" +
             "Authorization: Bearer x\r\nContent-Length: ${setup.length}\r\n\r\n$setup").status)
@@ -121,7 +119,7 @@ class AppGateTest {
         assertTrue(r.body, r.body.startsWith("app saw: GET /rest/db/file?folder=a%2Fb&file=x%20y HTTP/1.1"))
         assertTrue("the app's own cookies come back", r.headers.contains("Set-Cookie: CSRF-Token-X=1"))
         val head = seen.single()
-        assertTrue(head, head.contains("Host: 127.0.0.1:${app.localPort}\r\n"))
+        assertTrue(head, head.contains("Host: phone\r\n"))
         assertTrue(head.contains("cookie: CSRF-Token-X=1\r\n"))
         assertFalse("the dashboard session stays with Homedroid", head.contains("homedroid_session"))
         assertTrue(head.contains("x-csrf-token-x: t\r\n"))
@@ -158,6 +156,107 @@ class AppGateTest {
         }
     }
 
+    /** An app that keeps the connection and answers whatever else arrives on it, as for HTTP/1.1. */
+    private fun keepAliveApp(got: CopyOnWriteArrayList<String>): ServerSocket {
+        val server = ServerSocket(0, 10, InetAddress.getLoopbackAddress())
+        Thread {
+            while (!server.isClosed) {
+                val s = try { server.accept() } catch (_: Exception) { break }
+                Thread {
+                    s.use {
+                        while (true) {
+                            val head = GateCore.readHead(s.getInputStream()) ?: break
+                            got += head
+                            s.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok".toByteArray())
+                        }
+                    }
+                }.apply { isDaemon = true }.start()
+            }
+        }.apply { isDaemon = true }.start()
+        return server
+    }
+
+    @Test fun aRefusedUpgradeCannotCarryASecondRequestPastTheGate() {
+        val got = CopyOnWriteArrayList<String>()
+        keepAliveApp(got).use { server ->
+            gate.stop()
+            gate = AppGate("Home Assistant", 0, server.localPort, emptyList(), appAuth = true, closed = listOf("/api/onboarding"),
+                cookieName = "homedroid_session", session = { false }, login = { _, _ -> Result.failure(Exception("no")) },
+                bindAddress = InetAddress.getLoopbackAddress())
+            gate.start()
+            val r = send("GET /static/x HTTP/1.1\r\nHost: phone\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n" +
+                "POST /api/onboarding/users HTTP/1.1\r\nHost: phone\r\nContent-Length: 0\r\n\r\n")
+            assertEquals(200, r.status)
+            assertEquals("ok", r.body)
+            assertTrue(r.headers, r.headers.contains("Connection: close"))
+            Thread.sleep(200)
+            assertEquals(got.toString(), 1, got.size)
+        }
+    }
+
+    @Test fun aSecondRequestOnAPlainConnectionNeverReachesTheApp() {
+        val got = CopyOnWriteArrayList<String>()
+        keepAliveApp(got).use { server ->
+            gate.stop()
+            gate = AppGate("X", 0, server.localPort, listOf("/open"), cookieName = "c", session = { false },
+                login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
+            gate.start()
+            Socket(InetAddress.getLoopbackAddress(), gate.localPort).use { s ->
+                s.getOutputStream().write(("GET /open HTTP/1.1\r\nHost: phone\r\n\r\nGET /admin HTTP/1.1\r\nHost: phone\r\n\r\n").toByteArray())
+                Thread.sleep(300)
+            }
+            assertEquals(got.toString(), 1, got.size)
+        }
+    }
+
+    @Test fun anotherPortOfThisPhoneCannotPostTheLoginForm() {
+        val form = "password=right&next=%2F"
+        fun post(origin: String) = send("POST /__homedroid/login HTTP/1.1\r\nHost: phone:8384\r\nOrigin: $origin\r\nContent-Length: ${form.length}\r\n\r\n$form").status
+        assertEquals(403, post("http://phone:9000"))
+        assertEquals(403, post("null"))
+        assertEquals(303, post("http://phone:8384"))
+    }
+
+    @Test fun loggingOutEndsAnOpenWebSocket() {
+        var signedIn = true
+        gate.stop()
+        gate = AppGate("X", 0, app.localPort, emptyList(), cookieName = "c", session = { signedIn },
+            login = { _, _ -> Result.failure(Exception("no")) }, bindAddress = InetAddress.getLoopbackAddress())
+        gate.start()
+        Socket(InetAddress.getLoopbackAddress(), gate.localPort).use { s ->
+            s.soTimeout = 5000
+            s.getOutputStream().write(("GET /ws HTTP/1.1\r\nHost: phone\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n").toByteArray())
+            val input = s.getInputStream()
+            assertTrue(GateCore.readHead(input)!!.startsWith("HTTP/1.1 101"))
+            signedIn = false
+            val end = try { input.read() } catch (_: java.net.SocketException) { -1 }
+            assertEquals(-1, end)
+        }
+    }
+
+    @Test fun turnedOffPassesEverythingOnAsBefore() {
+        var on = false
+        gate.stop()
+        gate = AppGate("X", 0, app.localPort, emptyList(), cookieName = "c", session = { false },
+            login = { _, _ -> Result.failure(Exception("no")) }, enforce = { on }, bindAddress = InetAddress.getLoopbackAddress())
+        gate.start()
+        assertEquals(200, get("/rest/system", "Accept: application/json\r\n").status)
+        assertTrue("the app's Host is kept", seen.last().contains("Host: phone\r\n"))
+        on = true
+        assertEquals(401, get("/rest/system", "Accept: application/json\r\n").status)
+    }
+
+    @Test fun manyOpenWebSocketsDoNotBlockNewRequests() {
+        val open = (1..40).map {
+            Socket(InetAddress.getLoopbackAddress(), gate.localPort).also { s ->
+                s.soTimeout = 5000
+                s.getOutputStream().write(("GET /ws HTTP/1.1\r\nHost: phone\r\nCookie: homedroid_session=good\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n").toByteArray())
+                assertTrue(GateCore.readHead(s.getInputStream())!!.startsWith("HTTP/1.1 101"))
+            }
+        }
+        try { assertEquals(302, get("/", "Accept: text/html\r\n").status) } finally { open.forEach { it.close() } }
+    }
+
     @Test fun aStoppedAppAndTheFirewall() {
         app.close()
         Thread.sleep(100)
@@ -166,5 +265,7 @@ class AppGateTest {
         assertTrue(r.body.contains("Syncthing isn't running"))
         blocked = true
         assertEquals(403, get("/__homedroid/login").status)
+        assertEquals("the firewall guards logging in, not what the app served before", 502,
+            get("/", "Cookie: homedroid_session=good\r\n").status)
     }
 }

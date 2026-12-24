@@ -517,6 +517,7 @@ function modules(p) {
       o.server = minecraftState(p);
       if (a.enabled && !p.minecraft.eula) o.notice = 'The Minecraft EULA has to be accepted before the server can start. Accept it from this card, or set eula=true in the Minecraft folder under Files.';
     }
+    if (a.installed && def.gate) o.gate = {enabled: !a.gateOff, ungated: false};
     o.services = serviceNames(def);
     if (a.installed && a.enabled && def.id === 'minecraft' && !p.minecraft.eula) {
       // The run script exits on the EULA gate, so the supervisor reports a crash loop.

@@ -151,6 +151,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return ok;
     }
     const a = need(p.apps.find(x => x.def.id === id), 'No such module');
+    if (action === 'gate-on' || action === 'gate-off') {
+      if (!a.def.gate) fail(404, 'This module has no Homedroid login');
+      a.gateOff = action === 'gate-off';
+      return ok;
+    }
     if (action === 'disable') {
       if (a.installed && a.enabled) F.serviceNames(a.def).forEach(n => F.halt(p, n, stopMs));
       a.enabled = false;

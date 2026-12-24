@@ -309,12 +309,17 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("mcp_write", false)
         set(v) = prefs.edit().putBoolean("mcp_write", v).apply()
 
-    /** The MCP clients' bearer token, made on first use. */
+    /** Apps whose Homedroid login (see [AppGate]) the user turned off. */
+    var gateOff: Set<String>
+        get() = prefs.getStringSet("gate_off", null)?.toSet().orEmpty()
+        set(v) = prefs.edit().putStringSet("gate_off", v).apply()
+
     /** API tokens for scripts, as stored by [ApiTokensCore] (hashes only, never the tokens). */
     var apiTokens: String
         get() = prefs.getString("api_tokens", "[]")!!
         set(v) = check(prefs.edit().putString("api_tokens", v).commit()) { "could not save API tokens" }
 
+    /** The MCP clients' bearer token, made on first use. */
     var mcpToken: String
         get() = secrets.get("mcp_token")
             ?: if (secrets.unreadable("mcp_token")) "" else McpCore.newToken().also { secrets.put("mcp_token", it) }

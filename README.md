@@ -496,7 +496,7 @@ somewhere unexpected.
 
 Install **Syncthing** from Modules to sync folders directly between the phone and your computers
 or other phones over encrypted peer-to-peer connections, with no cloud account. Open its web UI
-on port 8384 (behind the dashboard login) with the generated login shown on the Syncthing card and pair devices via
+on port 8384 (behind the dashboard login, see Security) with the generated login shown on the Syncthing card and pair devices via
 **Actions → Show ID**. New folders default to **Synced folders** (which can be moved to an SD
 card or USB drive, with permissions ignored for FAT32/exFAT); sync traffic uses port 22000 and
 local discovery uses UDP 21027.
@@ -990,14 +990,20 @@ SSH accepts public keys only. The dashboard has a generated password and expirin
 HttpOnly/SameSite sessions. That password also opens the web terminal, so treat it like an
 SSH key. Authentication attempts are rate-limited; changing the password revokes sessions.
 
-The admin pages of Syncthing (8384), AdGuard Home (3000) and the mail server (8825) listen only
-on the phone itself, behind Homedroid's login: a browser logged in to the dashboard goes straight
-through, anyone else is asked for the dashboard password first. Mail apps' JMAP and auto-setup
-still work without it. Home Assistant (8123) is behind the same gate but keeps its own login:
-its pages and the companion app reach it directly, and only its first-run setup needs the
-dashboard password, so nobody else on the network can create the owner account. The login page
-follows the browser's language. qBittorrent gets its own generated Web UI password, which
-Homedroid's `torrent` command, Radarr, Sonarr and Prowlarr log in with.
+The web pages of Syncthing (8384) and AdGuard Home (3000) sit behind Homedroid's login: the apps listen
+only on the phone itself, a browser logged in to the dashboard goes straight through, and anyone else is
+asked for the dashboard password first. Requests that carry the app's own credentials (`X-API-Key` or
+`Authorization`) are passed on for the app to check, so scripts and integrations keep working; if you
+removed an app's own password, such a request is let in by the app. Home Assistant (8123) keeps its own
+login: everything reaches it directly except its first-run setup, which needs the dashboard password, so
+nobody else on the network can create the owner account. The login page follows the browser's language.
+
+**Turn off Homedroid login** on a module's card passes everything on as before. An app whose own settings
+keep it elsewhere is left alone and the card says so: an AdGuard Home or Syncthing web address you changed,
+AdGuard Home with encryption on (DNS-over-HTTPS shares the web address; restart the module after turning
+encryption on), Syncthing with HTTPS, or Home Assistant with its own HTTPS, port or listen address. The gate
+speaks plain HTTP and does not accept chunked request bodies. qBittorrent gets its own generated Web UI
+password, which Homedroid's `torrent` command, Radarr, Sonarr and Prowlarr log in with.
 
 PIN/biometric app lock protects the phone UI, and Android Keystore encrypts stored secrets.
 MCP has its own token and call audit log. Desktop command execution requires local opt-in.

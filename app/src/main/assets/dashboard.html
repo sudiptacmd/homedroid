@@ -2970,6 +2970,11 @@ const DASH_ROWS = [
   ['Pick where to keep the backups', 'Escolha onde guardar os backups', 'اختر مكان حفظ النسخ الاحتياطية', 'Выберите, где хранить копии'],
 // 05-start-order
   ['Start order', 'Ordem de início', 'ترتيب البدء', 'Порядок запуска'],
+  ['Turn off Homedroid login', 'Desativar o login do Homedroid', 'إيقاف تسجيل دخول Homedroid', 'Отключить вход Homedroid'],
+  ['Turn on Homedroid login', 'Ativar o login do Homedroid', 'تشغيل تسجيل دخول Homedroid', 'Включить вход Homedroid'],
+  ['Turn off the Homedroid login for %1?', 'Desativar o login do Homedroid para %1?', 'إيقاف تسجيل دخول Homedroid لتطبيق %1؟', 'Отключить вход Homedroid для %1?'],
+  ['Anyone who can reach this phone then gets the app\'s own page and login, as before. Use this if a script or app can no longer connect.', 'Qualquer pessoa que alcance este celular passa a ver a página e o login do próprio app, como antes. Use se um script ou app não conseguir mais se conectar.', 'سيصل عندئذٍ كل من يمكنه الوصول إلى هذا الهاتف إلى صفحة التطبيق وتسجيل دخوله الخاص، كما كان من قبل. استخدم هذا إذا تعذّر على برنامج نصي أو تطبيق الاتصال.', 'Тогда любой, кому доступен этот телефон, увидит страницу и вход самого приложения, как раньше. Используйте, если скрипт или приложение больше не подключается.'],
+  ['%1 is reached directly: its own settings keep it on port %2, so the Homedroid login isn\'t in front of it.', '%1 é acessado diretamente: as próprias configurações o mantêm na porta %2, então o login do Homedroid não fica na frente dele.', 'يتم الوصول إلى %1 مباشرة: إعداداته الخاصة تبقيه على المنفذ %2، لذا لا يسبقه تسجيل دخول Homedroid.', '%1 доступен напрямую: его собственные настройки оставляют его на порту %2, поэтому вход Homedroid перед ним не стоит.'],
   ['Starts after:', 'Inicia depois de:', 'يبدأ بعد:', 'Запускается после:'],
   ['Waits for these modules to accept connections before it starts', 'Espera esses módulos aceitarem conexões antes de iniciar', 'ينتظر حتى تقبل هذه الوحدات الاتصالات قبل أن يبدأ', 'Ждёт, пока эти модули начнут принимать соединения, и только потом запускается'],
   ['This module waits until the ticked modules accept connections before it starts. If one does not answer within a minute, it starts anyway. A module that is off or not installed is skipped.', 'Este módulo espera os módulos marcados aceitarem conexões antes de iniciar. Se algum não responder em um minuto, ele inicia mesmo assim. Um módulo desligado ou não instalado é ignorado.', 'تنتظر هذه الوحدة حتى تقبل الوحدات المحددة الاتصالات قبل أن تبدأ. إذا لم تستجب إحداها خلال دقيقة، تبدأ على أي حال. تُتجاهل الوحدة المطفأة أو غير المثبّتة.', 'Этот модуль ждёт, пока отмеченные модули начнут принимать соединения, и только потом запускается. Если один из них не ответит за минуту, модуль всё равно запустится. Выключенные и не установленные модули пропускаются.'],
@@ -5076,6 +5081,7 @@ function modCard(x) {
     ${setupNoticeHtml(x, locale)}
     ${x.id === 'ir' && x.available === false ? `<div class="notice" lang="${locale}">${icon('alert')}<span>${esc(localized.noEmitter)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
+    ${x.installed && x.gate?.enabled && x.gate.ungated ? `<div class="notice">${icon('alert')}<span>${esc(x.name)} is reached directly: its own settings keep it on port ${esc(x.port)}, so the Homedroid login isn't in front of it.</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
       ${!x.installed ? `<button class="btn primary sm" data-act="install" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('download')}Install</button>` : ''}
@@ -5087,6 +5093,7 @@ function modCard(x) {
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
+      ${x.installed && x.gate ? `<button class="btn ghost sm" data-act="modGate" data-id="${esc(x.id)}">${icon('shield')}${x.gate.enabled ? 'Turn off Homedroid login' : 'Turn on Homedroid login'}</button>` : ''}
       ${x.hasLoginNotice ? `<button class="btn sm" lang="${locale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
@@ -5155,6 +5162,13 @@ async function confirmLibraryDelete(x, confirm) {
   if (!r) return null;
   if (r.value.toLowerCase() !== LIBRARY_PHRASE) { toast(`Nothing was deleted: type "${LIBRARY_PHRASE}" to confirm`, true); return null; }
   return r.value;
+}
+async function modGate(x) {
+  const off = x.gate.enabled;
+  if (off && !await ask({title: `Turn off the Homedroid login for ${x.name}?`, confirm: 'Turn off', danger: true,
+    text: "Anyone who can reach this phone then gets the app's own page and login, as before. Use this if a script or app can no longer connect."})) return;
+  try { await api(`modules/${encodeURIComponent(x.id)}/${off ? 'gate-off' : 'gate-on'}`, {method: 'POST'}); await renderModules(); }
+  catch (e) { toast(e.message, true); }
 }
 async function removeMod(x) {
   const r = await ask({
@@ -6897,6 +6911,7 @@ const ACT = {
   setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
+  modGate: b => modGate(findMod(b.dataset.id)),
   startOrder: b => startOrderEdit(b.dataset.id),
   mcEula: () => minecraftEula(),
   mcSettings: () => minecraftSettings(),

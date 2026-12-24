@@ -30,12 +30,20 @@ class AuthSetupSpec(
 /**
  * A login gate in front of the app (see [AppGate]): the app listens on 127.0.0.1:[internalPort]
  * and Homedroid on the app's own port, letting through requests with a dashboard session and
- * those under [open] (paths the app must serve to anyone, like mail apps' auto-setup).
- * [appAuth]: the app checks every request with its own login (Home Assistant), so its pages and
- * requests carrying its tokens pass too, and a device can use the app with an app account
- * alone, never holding the dashboard password (see [GateCore.decide]); except under [closed].
+ * those under [open] (paths the app must serve to anyone).
+ * [appAuth]: the app checks every request with its own login (Home Assistant), so everything but
+ * [closed] passes, and a device can use the app with an app account alone, never holding the
+ * dashboard password (see [GateCore.decide]). [credentials]: request headers carrying the app's
+ * own API key or login, which pass for the app to check. [rewriteHost]: see [AppGate].
  */
-class GateSpec(val internalPort: Int, val open: List<String> = emptyList(), val appAuth: Boolean = false, val closed: List<String> = emptyList())
+class GateSpec(
+    val internalPort: Int,
+    val open: List<String> = emptyList(),
+    val appAuth: Boolean = false,
+    val closed: List<String> = emptyList(),
+    val credentials: List<String> = emptyList(),
+    val rewriteHost: Boolean = false,
+)
 
 /** How an app's updates are detected: "apk", "oci", "stamp", "pypi", or "manual". */
 class UpdateSpec(
@@ -205,7 +213,8 @@ class Apps(ctx: Context, private val paths: Paths) {
                         require(open.all { it.startsWith("/") && !it.startsWith(GateCore.PREFIX) }) { "${o.getString("id")}: gate.open paths start with /" }
                         val closed = g.optJSONArray("closed")?.strings().orEmpty()
                         require(closed.all { it.startsWith("/") }) { "${o.getString("id")}: gate.closed paths start with /" }
-                        GateSpec(internal, open, g.optBoolean("appAuth", false), closed)
+                        GateSpec(internal, open, g.optBoolean("appAuth", false), closed,
+                            g.optJSONArray("credentials")?.strings().orEmpty().map { it.lowercase() }, g.optBoolean("rewriteHost", false))
                     },
                 )
             }
