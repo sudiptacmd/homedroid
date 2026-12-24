@@ -310,6 +310,11 @@ class Config(ctx: Context) {
         set(v) = prefs.edit().putBoolean("mcp_write", v).apply()
 
     /** The MCP clients' bearer token, made on first use. */
+    /** API tokens for scripts, as stored by [ApiTokensCore] (hashes only, never the tokens). */
+    var apiTokens: String
+        get() = prefs.getString("api_tokens", "[]")!!
+        set(v) = check(prefs.edit().putString("api_tokens", v).commit()) { "could not save API tokens" }
+
     var mcpToken: String
         get() = secrets.get("mcp_token")
             ?: if (secrets.unreadable("mcp_token")) "" else McpCore.newToken().also { secrets.put("mcp_token", it) }
