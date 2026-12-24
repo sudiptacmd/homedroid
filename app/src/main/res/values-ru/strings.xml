@@ -596,6 +596,9 @@
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn и фоновый воркер остаются в памяти; обработка загруженных медиафайлов и отложенных публикаций ненадолго повышает нагрузку на процессор.</string>
     <string name="settings_repeater_unsupported">Этот телефон не поддерживает Wi-Fi Direct, который нужен ретранслятору</string>
     <string name="settings_repeater_error">Не удалось создать сеть Wi-Fi. Подробности в журнале службы.</string>
+    <string name="module_navidrome_description">Слушайте музыку в браузере или приложении Subsonic. Создайте первую учётную запись администратора в доверенной сети.</string>
+    <string name="module_navidrome_library">Музыкальная библиотека</string>
+    <string name="module_navidrome_resources">Прямая передача почти не нагружает процессор. Сканирование и перекодирование требуют больше ресурсов.</string>
     <string name="module_audiobookshelf_description">Слушайте аудиокниги и подкасты стримингом и синхронизируйте прогресс между устройствами.</string>
     <string name="module_audiobookshelf_library">Библиотека аудиокниг</string>
     <string name="module_audiobookshelf_resources">Прямое воспроизведение почти не грузит ЦП. Сканирование и конвертация аудио могут грузить сильнее.</string>

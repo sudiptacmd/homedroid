@@ -49,6 +49,54 @@
     }
   },
   {
+    "id": "navidrome",
+    "name": "Navidrome",
+    "description": "Stream your music in a browser or a Subsonic app. Create the first admin account on a trusted network.",
+    "port": 4533,
+    "setupNotice": true,
+    "size": "≈ 215 MB",
+    "install": "apk add --no-cache navidrome",
+    "uninstall": "apk del navidrome",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "run": [
+          "/usr/bin/navidrome"
+        ],
+        "env": {
+          "ND_ADDRESS": "0.0.0.0",
+          "ND_PORT": "4533",
+          "ND_DATAFOLDER": "/var/lib/navidrome",
+          "ND_MUSICFOLDER": "/music",
+          "ND_ENABLEINSIGHTSCOLLECTOR": "false",
+          "ND_ENABLEEXTERNALSERVICES": "false"
+        },
+        "binds": [
+          [
+            "@data/navidrome",
+            "/var/lib/navidrome"
+          ],
+          [
+            "@storage",
+            "/music"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/music",
+      "label": "Music library"
+    },
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "navidrome"
+      ]
+    }
+  },
+  {
     "id": "audiobookshelf",
     "name": "Audiobookshelf",
     "description": "Stream audiobooks and podcasts and sync your listening progress across devices.",

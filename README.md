@@ -225,6 +225,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | SSH & SFTP | Public-key login, file transfer and SSH port forwarding | 8022, configurable |
 | Caddy | Serves `~/www` and hosted sites | 8080 |
 | Jellyfin | Media library with phone hardware encoding through MediaCodec | 8096 |
+| Navidrome | Stream music to a browser or Subsonic client | 4533 |
 | Audiobookshelf | Audiobook and podcast libraries with listening progress across devices | 13378 |
 | Immich | Photo/video backup; machine learning disabled | 2283 |
 | qBittorrent | Downloads into Jellyfin’s shared Media folder | 8081 |
@@ -295,6 +296,7 @@ each module card, and the phone app on each app.
 | Wi-Fi repeater | 10–30 MB | medium | Grows with the traffic of the devices on its network. |
 | Network tools | about 5 MB | low | Scans and speed tests run only when you start them. |
 | Jellyfin | 200–450 MB | high | Light when your devices play files as they are. Converting video decodes it in software and can use every core. |
+| Navidrome | 45–60 MB | low | Direct streaming uses little CPU. Scanning and transcoding use more. |
 | Audiobookshelf | 115–125 MB | low | Direct playback uses little CPU. Scans and audio conversion can use more. |
 | qBittorrent | 40–150 MB | medium | Grows with the number of active torrents. Checking a finished download is busy for a moment. |
 | aria2 | 10–30 MB | low | Grows with the number of active torrents; no web page of its own to keep in memory. |
@@ -634,6 +636,14 @@ or Shows library in Jellyfin. Homedroid connects the apps to each other and to q
 Jellyfin for you. qBittorrent's Web UI login (user `admin`) is on its module card; the apps use it
 for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
 that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
+
+For music, install **Navidrome** on a trusted network. Open port **4533** from its module
+card and create the administrator account immediately. The first visitor can claim it.
+In **Files → Music library (Navidrome)**, upload your music. Navidrome scans this folder
+as `/music`. You can move the library to another volume while the database, accounts and
+cache stay in private app storage. Use the same server address in a Subsonic client.
+Alpine installs FFmpeg for transcoding. External metadata services and usage reporting
+are disabled by default. The memory estimate comes from a small x86-64 Alpine test library.
 
 For audiobooks and podcasts, install **Audiobookshelf** from Modules on a 64-bit device. Port
 **13378** stays closed—and custom domains stay gated—until you create the initial administrator

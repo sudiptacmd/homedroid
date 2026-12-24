@@ -587,6 +587,9 @@
     <string name="apps_brightbean_resource_note">PostgreSQL、Gunicorn 與背景 worker 會常駐記憶體；處理上傳媒體與排程貼文時會短暫提高 CPU 使用率。</string>
     <string name="settings_repeater_unsupported">這支手機不支援訊號延伸器所需的 Wi-Fi Direct 功能</string>
     <string name="settings_repeater_error">無法建立 Wi-Fi 網路。請查看服務記錄以瞭解詳細資訊。</string>
+    <string name="module_navidrome_description">使用瀏覽器或 Subsonic 應用程式串流音樂。請在可信任的網路上建立第一個管理員帳號。</string>
+    <string name="module_navidrome_library">音樂庫</string>
+    <string name="module_navidrome_resources">直接串流只需少量 CPU。掃描與轉碼會使用較多 CPU。</string>
     <string name="module_audiobookshelf_description">串流播放有聲書與 Podcast，並在各裝置間同步收聽進度。</string>
     <string name="module_audiobookshelf_library">有聲書媒體庫</string>
     <string name="module_audiobookshelf_resources">直接播放只會用到少量 CPU。掃描媒體庫與轉換音訊時可能會用得更多。</string>

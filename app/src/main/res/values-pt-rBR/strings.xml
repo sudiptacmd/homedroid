@@ -581,6 +581,9 @@
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn e o worker em segundo plano ficam residentes; processar mídias enviadas e publicações agendadas usa mais CPU brevemente.</string>
     <string name="settings_repeater_unsupported">Este celular não oferece o Wi-Fi Direct necessário para o repetidor</string>
     <string name="settings_repeater_error">Não foi possível criar a rede Wi-Fi. Consulte o log do serviço para ver os detalhes.</string>
+    <string name="module_navidrome_description">Ouça suas músicas no navegador ou em um app Subsonic. Crie a primeira conta de administrador em uma rede confiável.</string>
+    <string name="module_navidrome_library">Biblioteca de músicas</string>
+    <string name="module_navidrome_resources">A transmissão direta usa pouca CPU. A varredura e a transcodificação usam mais.</string>
     <string name="module_audiobookshelf_description">Ouça audiolivros e podcasts e sincronize o progresso da reprodução entre dispositivos.</string>
     <string name="module_audiobookshelf_library">Biblioteca de audiolivros</string>
     <string name="module_audiobookshelf_resources">A reprodução direta usa pouca CPU. A análise da biblioteca e a conversão de áudio podem usar mais.</string>

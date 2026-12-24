@@ -500,10 +500,18 @@ class AppsActivity : MobileActivity() {
     }
 
     private fun appDescription(app: AppDef): String =
-        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_description) else app.description
+        when (app.id) {
+            "navidrome" -> getString(R.string.module_navidrome_description)
+            "audiobookshelf" -> getString(R.string.module_audiobookshelf_description)
+            else -> app.description
+        }
 
     private fun storageLabel(app: AppDef): String? =
-        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_library) else app.storageLabel
+        when (app.id) {
+            "navidrome" -> getString(R.string.module_navidrome_library)
+            "audiobookshelf" -> getString(R.string.module_audiobookshelf_library)
+            else -> app.storageLabel
+        }
 
     private fun setupLoginSheet(app: AppDef) {
         val s = design.sheet(
@@ -635,6 +643,7 @@ class AppsActivity : MobileActivity() {
         ModuleResources.of(this, app.id)?.let { resources ->
             s.body.addView(design.text(resources.summary, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
             val note = when (app.id) {
+                "navidrome" -> getString(R.string.module_navidrome_resources)
                 "audiobookshelf" -> getString(R.string.module_audiobookshelf_resources)
                 "mosquitto" -> getString(R.string.apps_mosquitto_resource_note)
                 "filex" -> getString(R.string.apps_filex_resource_note)
