@@ -188,8 +188,20 @@ impl Action {
                 if target.starts_with('-') {
                     return Err(invalid("target must not be an option"));
                 }
+                // Opening a web page is harmless; anything else (a file, an .exe, a UNC path,
+                // another URL scheme) is handed to the OS shell and can run a program.
+                if !allow && !is_web_url(target) {
+                    return Err(invalid(
+                        "Only web links can be opened. Enable Allow commands locally to open files or programs.",
+                    ));
+                }
             }
             Self::Launch { path, args } => {
+                if !allow {
+                    return Err(invalid(
+                        "Launching programs is disabled. Enable Allow commands locally.",
+                    ));
+                }
                 safe(path, 4096)?;
                 if args.len() > 128 {
                     return Err(invalid("too many arguments"));
@@ -232,6 +244,20 @@ impl Action {
         };
         Ok(())
     }
+}
+/// An http(s) URL with a host and no whitespace or control characters.
+fn is_web_url(target: &str) -> bool {
+    let lower = target.to_ascii_lowercase();
+    let rest = match lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))
+    {
+        Some(r) => r,
+        None => return false,
+    };
+    !rest.is_empty()
+        && !rest.starts_with('/')
+        && !target.chars().any(|c| c.is_whitespace() || c.is_control())
 }
 pub trait Input {
     fn chord(&mut self, keys: &[Key]) -> io::Result<()>;
@@ -283,11 +309,49 @@ pub fn set_dry_run(on: bool) {
 pub fn dry_run() -> bool {
     DRY_RUN.load(std::sync::atomic::Ordering::SeqCst)
 }
-pub fn execute(action: &Action, input: &mut Option<Box<dyn Input>>, allow: bool) -> io::Result<()> {
+/// What [action] would start on this computer, in words for the confirmation prompt; None
+/// for actions that start no process (keys, text, the mouse, web links).
+pub fn starts_process(action: &Action) -> Option<String> {
+    match action {
+        Action::Open { target } if !is_web_url(target) => Some(format!("Open {target}")),
+        Action::Launch { path, args } => Some(
+            std::iter::once(path)
+                .chain(args)
+                .fold("Run".to_string(), |line, word| line + " " + &quoted(word)),
+        ),
+        Action::Command {
+            command,
+            shell: true,
+        } => Some(format!("Run in a shell: {command}")),
+        Action::Command { command, .. } => Some(format!("Run the command: {command}")),
+        _ => None,
+    }
+}
+/// Keeps argument boundaries visible: `a b` as one argument must not read as two.
+fn quoted(word: &str) -> String {
+    if word.is_empty() || word.chars().any(|c| c.is_whitespace() || c == '"') {
+        format!("\"{}\"", word.replace('"', "\\\""))
+    } else {
+        word.to_string()
+    }
+}
+/// Runs [action]. [confirm] is asked before anything that starts a process
+/// ([starts_process]); false refuses it.
+pub fn execute(
+    action: &Action,
+    input: &mut Option<Box<dyn Input>>,
+    allow: bool,
+    confirm: &dyn Fn(&str) -> bool,
+) -> io::Result<()> {
     action.validate(allow)?;
     if dry_run() && !matches!(action, Action::Sequence { .. }) {
         eprintln!("[dry-run] {action:?}");
         return Ok(());
+    }
+    if let Some(what) = starts_process(action) {
+        if !confirm(&what) {
+            return Err(invalid("Refused on this computer"));
+        }
     }
     match action {
         Action::Open { target } => open(target),
@@ -319,7 +383,7 @@ pub fn execute(action: &Action, input: &mut Option<Box<dyn Input>>, allow: bool)
         Action::Sequence { steps } => {
             for s in steps {
                 std::thread::sleep(Duration::from_millis(s.delay_ms));
-                execute(&s.action, input, allow)?;
+                execute(&s.action, input, allow, confirm)?;
             }
             Ok(())
         }
@@ -436,7 +500,108 @@ mod doc_tests {
         let a: Action = serde_json::from_str(r#"{"kind":"command","command":"ls"}"#).unwrap();
         assert!(a.validate(false).is_err());
         let mut input = None;
-        assert!(execute(&a, &mut input, false).is_err());
+        assert!(execute(&a, &mut input, false, &|_| true).is_err());
+    }
+
+    #[test]
+    fn launch_needs_permission() {
+        let a: Action =
+            serde_json::from_str(r#"{"kind":"launch","path":"/usr/bin/true"}"#).unwrap();
+        assert!(a.validate(false).is_err());
+        assert!(a.validate(true).is_ok());
+        let mut input = None;
+        assert!(execute(&a, &mut input, false, &|_| true).is_err());
+        let nested: Action = serde_json::from_str(
+            r#"{"kind":"sequence","steps":[{"kind":"launch","path":"calc.exe"}]}"#,
+        )
+        .unwrap();
+        assert!(nested.validate(false).is_err());
+    }
+
+    #[test]
+    fn open_without_permission_is_web_links_only() {
+        for ok in [
+            "https://example.com",
+            "HTTP://example.com/a?b=c",
+            "https://[::1]:8800/",
+        ] {
+            let a = Action::Open { target: ok.into() };
+            assert!(a.validate(false).is_ok(), "{ok}");
+        }
+        for bad in [
+            "C:\\Windows\\System32\\calc.exe",
+            "\\\\attacker\\share\\x.exe",
+            "/usr/bin/xterm",
+            "file:///etc/passwd",
+            "ms-settings:",
+            "https://",
+            "https:///path",
+            "https://example.com/a b",
+            "javascript:alert(1)",
+        ] {
+            let a = Action::Open { target: bad.into() };
+            assert!(a.validate(false).is_err(), "{bad}");
+        }
+        let local = Action::Open {
+            target: "C:\\notes.txt".into(),
+        };
+        assert!(local.validate(true).is_ok());
+    }
+
+    #[test]
+    fn only_actions_that_start_a_process_ask_first() {
+        let parse = |j: &str| serde_json::from_str::<Action>(j).unwrap();
+        assert_eq!(
+            starts_process(&parse(
+                r#"{"kind":"launch","path":"calc.exe","args":["/x"]}"#
+            )),
+            Some("Run calc.exe /x".into())
+        );
+        assert_eq!(
+            starts_process(&parse(r#"{"kind":"command","command":"ls -l"}"#)),
+            Some("Run the command: ls -l".into())
+        );
+        assert_eq!(
+            starts_process(&Action::Open {
+                target: "C:\\x.exe".into()
+            }),
+            Some("Open C:\\x.exe".into())
+        );
+        assert_eq!(
+            starts_process(&parse(
+                r#"{"kind":"launch","path":"C:\\Program Files\\x.exe","args":["a b","","say \"hi\""]}"#
+            )),
+            Some(r#"Run "C:\Program Files\x.exe" "a b" "" "say \"hi\"""#.into())
+        );
+        assert_eq!(
+            starts_process(&parse(r#"{"kind":"command","command":"ls","shell":true}"#)),
+            Some("Run in a shell: ls".into())
+        );
+        for j in [
+            r#"{"kind":"open","target":"https://example.com"}"#,
+            r#"{"kind":"text","text":"hi"}"#,
+            r#"{"kind":"hotkey","keys":["ctrl","c"]}"#,
+        ] {
+            assert_eq!(starts_process(&parse(j)), None, "{j}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_on_this_computer_stops_the_action_before_it_runs() {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let deny = |what: &str| {
+            asked.borrow_mut().push(what.to_string());
+            false
+        };
+        let mut input = None;
+        let a: Action = serde_json::from_str(
+            r#"{"kind":"sequence","steps":[{"kind":"launch","path":"/nonexistent/homedroid-test"},{"kind":"command","command":"/nonexistent/x"}]}"#,
+        )
+        .unwrap();
+        // Had the refusal not stopped it, spawning the missing program would fail differently.
+        let e = execute(&a, &mut input, true, &deny).unwrap_err();
+        assert_eq!(e.to_string(), "Refused on this computer");
+        assert_eq!(*asked.borrow(), vec!["Run /nonexistent/homedroid-test"]);
     }
 }
 #[cfg(test)]

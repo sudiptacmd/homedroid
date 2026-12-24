@@ -7,9 +7,25 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
-const {spawn} = require('node:child_process');
+const {spawn, spawnSync} = require('node:child_process');
 
 const SCRIPT = path.resolve('app/src/main/assets/media-stack.sh');
+const WINDOWS = process.platform === 'win32';
+
+// The tests that run the helper need sh and these commands (flock and sleep as on Alpine; a full
+// Git for Windows has them, trimmed portable copies may not). Without them they are skipped, not
+// failed: a missing flock would otherwise make every pass quietly do nothing.
+const TOOLS = ['curl', 'jq', 'flock', 'sleep', 'sed'];
+function missingTools() {
+  const r = spawnSync('sh', ['-c', `for t in ${TOOLS.join(' ')}; do command -v "$t" >/dev/null || echo "$t"; done`], {encoding: 'utf8'});
+  if (r.error || r.status !== 0) return 'sh';
+  return r.stdout.split(/\s+/).filter(Boolean).join(', ');
+}
+const MISSING = missingTools();
+// CI must run them: there a missing tool fails instead of skipping.
+const SKIP = MISSING && !process.env.CI ? `needs ${MISSING} on PATH` : false;
+/** A test that runs the real helper script. */
+const integration = (name, fn) => test(name, {skip: SKIP}, fn);
 const catalog = JSON.parse(fs.readFileSync('app/src/main/assets/apps.json', 'utf8'));
 const script = fs.readFileSync(SCRIPT, 'utf8');
 
@@ -115,15 +131,55 @@ function serve(port, handler) {
   });
 }
 
-function run(args, ms = 20000) {
+// Every step of the helper starts a process; on Windows (MSYS) that costs 100-300 ms each, so
+// time limits for a run that must finish its work are stretched there.
+const SLOW = WINDOWS ? 4 : 1;
+
+// Runs still going (seerr-link keeps running on purpose), stopped when the file ends.
+const live = new Set();
+
+function run(args, ms = 20000 * SLOW) {
   return new Promise(resolve => {
-    // Its own process group, so a timeout also stops the helper's background sleeps.
-    const child = spawn('sh', [SCRIPT, ...args], {env: {...process.env, MEDIA_STACK_ROOT: root}, detached: true});
-    let out = '';
+    // MSYS (Git for Windows) rewrites arguments like /media/Movies into C:/Program Files/Git/… when
+    // the script hands them to native programs such as jq.exe. Only /media is excluded: /dev/null
+    // must still become NUL for the native curl.exe. Ignored everywhere but MSYS.
+    const env = {...process.env, MEDIA_STACK_ROOT: root, MSYS2_ARG_CONV_EXCL: '/media'};
+    // Its own process group, so a kill also stops the helper's background loops and sleeps.
+    // On Linux and macOS that is `detached` and a negative PID. On Windows MSYS already puts the
+    // script in its own group, but under an MSYS PID, which the script prints first; Windows' own
+    // taskkill /T misses MSYS children, and a leftover `sleep 3600` held the output open for an hour.
+    const child = WINDOWS
+      ? spawn('sh', ['-c', 'echo "@@pid $$" >&2; exec sh "$0" "$@"', SCRIPT, ...args], {env})
+      : spawn('sh', [SCRIPT, ...args], {env, detached: true});
+    let out = '', msysPid = null, done = false;
     child.stdout.on('data', d => out += d);
-    child.stderr.on('data', d => out += d);
-    const timer = setTimeout(() => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, ms);
-    child.on('close', code => { clearTimeout(timer); resolve({code, out}); });
+    child.stderr.on('data', d => {
+      out += d;
+      if (!msysPid) out = out.replace(/^@@pid (\d+)\r?\n/m, (_, pid) => { msysPid = pid; return ''; });
+    });
+    const kill = () => {
+      if (!WINDOWS) { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } return; }
+      if (msysPid) spawnSync('sh', ['-c', `kill -9 -- -${msysPid} 2>/dev/null`]);
+      spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']);
+    };
+    const finish = code => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      live.delete(kill);
+      resolve({code, out});
+    };
+    live.add(kill);
+    const timer = setTimeout(kill, ms);
+    child.on('close', finish);
+    // Something the script left behind may still hold its output open; don't wait on that.
+    child.on('exit', code => setTimeout(() => {
+      if (done) return;
+      kill();
+      child.stdout.destroy();
+      child.stderr.destroy();
+      finish(code);
+    }, 1000).unref());
   });
 }
 
@@ -176,13 +232,14 @@ before(async () => {
 });
 
 after(() => {
+  for (const kill of live) kill();
   for (const s of servers) s.close();
   fs.rmSync(root, {recursive: true, force: true});
 });
 
 const fieldOf = (item, name) => item.fields.find(f => f.name === name)?.value;
 
-test('link connects Radarr and Sonarr to qBittorrent and their library folders', async () => {
+integration('link connects Radarr and Sonarr to qBittorrent and their library folders', async () => {
   const {code, out} = await run(['link']);
   assert.equal(code, 0, out);
   for (const [app, cat, value, folder] of [['radarr', 'movieCategory', 'radarr', '/media/Movies'], ['sonarr', 'tvCategory', 'tv-sonarr', '/media/Shows']]) {
@@ -202,7 +259,7 @@ test('link connects Radarr and Sonarr to qBittorrent and their library folders',
   }
 });
 
-test('link gives Prowlarr both apps with their API keys and full sync', async () => {
+integration('link gives Prowlarr both apps with their API keys and full sync', async () => {
   const apps = stores.prowlarr['/applications'];
   assert.deepEqual(apps.map(a => a.name), ['Radarr', 'Sonarr']);
   for (const [a, port, app] of [[apps[0], 7878, 'radarr'], [apps[1], 8989, 'sonarr']]) {
@@ -214,7 +271,7 @@ test('link gives Prowlarr both apps with their API keys and full sync', async ()
   assert.equal(fieldOf(stores.prowlarr['/downloadclient'][0], 'category'), 'prowlarr');
 });
 
-test('link adds Movies and Shows libraries to Jellyfin', () => {
+integration('link adds Movies and Shows libraries to Jellyfin', () => {
   for (const [name, type] of [['Movies', 'movies'], ['Shows', 'tvshows']]) {
     const dir = path.join(root, 'var/lib/jellyfin/root/default', name);
     assert.equal(fs.readFileSync(path.join(dir, `${name}.mblink`), 'utf8'), `/media/${name}`);
@@ -223,7 +280,7 @@ test('link adds Movies and Shows libraries to Jellyfin', () => {
   }
 });
 
-test('running link again changes nothing, and removed connections stay removed', async () => {
+integration('running link again changes nothing, and removed connections stay removed', async () => {
   stores.radarr['/rootfolder'].length = 0; // the user deleted Radarr's root folder
   stores.prowlarr['/applications'].pop(); // and Sonarr in Prowlarr
   const before = JSON.stringify([stores.radarr, stores.sonarr, stores.prowlarr]);
@@ -234,7 +291,7 @@ test('running link again changes nothing, and removed connections stay removed',
   assert.ok(!fs.existsSync(path.join(root, 'var/lib/jellyfin/root/default/Shows')), 'a library removed in Jellyfin is not recreated');
 });
 
-test('passes started at the same moment add each connection once', async () => {
+integration('passes started at the same moment add each connection once', async () => {
   for (const app of ['radarr', 'sonarr', 'prowlarr']) {
     for (const k of Object.keys(stores[app])) stores[app][k].length = 0;
     for (const f of fs.readdirSync(path.join(root, 'var/lib', app))) if (f.startsWith('.homedroid-linked-')) fs.rmSync(path.join(root, 'var/lib', app, f));
@@ -246,7 +303,7 @@ test('passes started at the same moment add each connection once', async () => {
   assert.equal(stores.prowlarr['/applications'].length, 2);
 });
 
-test('aria2 is left alone until it is installed, then added beside qBittorrent', async () => {
+integration('aria2 is left alone until it is installed, then added beside qBittorrent', async () => {
   aria2Calls = 0;
   await run(['link']);
   assert.equal(aria2Calls, 0, 'no aria2c binary, no RPC call');
@@ -297,7 +354,7 @@ test('the aria2 module is set up like the other torrent client', () => {
   }
 });
 
-test('the Cloudflare solver is added to Prowlarr only once it answers', async () => {
+integration('the Cloudflare solver is added to Prowlarr only once it answers', async () => {
   const none = await run(['link']);
   assert.equal(none.code, 0, none.out);
   assert.equal(stores.prowlarr['/indexerproxy']?.length ?? 0, 0, 'not answering: nothing to connect');
@@ -317,7 +374,7 @@ test('the Cloudflare solver is added to Prowlarr only once it answers', async ()
   assert.deepEqual(proxy.tags, [tag.id], 'only indexers with the same tag go through it');
 });
 
-test('a removed FlareSolverr proxy stays removed, and an existing flaresolverr tag is reused', async () => {
+integration('a removed FlareSolverr proxy stays removed, and an existing flaresolverr tag is reused', async () => {
   stores.prowlarr['/indexerproxy'].length = 0;
   await run(['link']);
   assert.equal(stores.prowlarr['/indexerproxy'].length, 0);
@@ -329,7 +386,7 @@ test('a removed FlareSolverr proxy stays removed, and an existing flaresolverr t
   assert.deepEqual(stores.prowlarr['/indexerproxy'][0].tags, [stores.prowlarr['/tag'][0].id]);
 });
 
-test('every indexer gets the flaresolverr tag once, keeping its other tags, and a removed tag stays removed', async () => {
+integration('every indexer gets the flaresolverr tag once, keeping its other tags, and a removed tag stays removed', async () => {
   const p = stores.prowlarr, tag = p['/tag'][0].id;
   p.indexers = [{id: 1, name: 'A', tags: []}, {id: 2, name: 'B', tags: [5]}, {id: 3, name: 'C'}];
   p.bulkCalls = 0;
@@ -351,7 +408,7 @@ test('every indexer gets the flaresolverr tag once, keeping its other tags, and 
   assert.match(fs.readFileSync(path.join(root, 'var/lib/prowlarr/.homedroid-tagged-indexers'), 'utf8'), /^1\n2\n3\n4\n$/);
 });
 
-test('the quick tag pass tags a new indexer on its own, and Prowlarr runs it every few seconds', async () => {
+integration('the quick tag pass tags a new indexer on its own, and Prowlarr runs it every few seconds', async () => {
   const p = stores.prowlarr;
   const calls = p.bulkCalls;
   p.indexers.push({id: 9, name: 'New', tags: []});
@@ -365,7 +422,7 @@ test('the quick tag pass tags a new indexer on its own, and Prowlarr runs it eve
   p.indexers.length = 0;
 });
 
-test('indexers are not tagged when the proxy is gone', async () => {
+integration('indexers are not tagged when the proxy is gone', async () => {
   const p = stores.prowlarr;
   const calls = p.bulkCalls;
   p['/indexerproxy'].length = 0; // the user deleted the proxy
@@ -377,7 +434,7 @@ test('indexers are not tagged when the proxy is gone', async () => {
   p.indexers.length = 0;
 });
 
-test('a Seerr error is not taken for "already connected"', async () => {
+integration('a Seerr error is not taken for "already connected"', async () => {
   fs.mkdirSync(path.join(root, 'var/lib/seerr'), {recursive: true});
   fs.writeFileSync(path.join(root, 'var/lib/seerr/settings.json'), JSON.stringify({main: {apiKey: KEYS.seerr}}));
   seerrDown = true;
@@ -387,12 +444,12 @@ test('a Seerr error is not taken for "already connected"', async () => {
   assert.equal(stores.seerr.radarr.length, 0);
 });
 
-test('Seerr gets Radarr and Sonarr with the HD-1080p profile once set up', async () => {
+integration('Seerr gets Radarr and Sonarr with the HD-1080p profile once set up', async () => {
   fs.mkdirSync(path.join(root, 'var/lib/seerr'), {recursive: true});
   fs.writeFileSync(path.join(root, 'var/lib/seerr/settings.json'), JSON.stringify({main: {apiKey: KEYS.seerr}}));
   // seerr-link keeps running after it is done; stop it once both are added.
-  const done = run(['seerr-link'], 5000);
-  for (let i = 0; i < 100 && stores.seerr.sonarr.length === 0; i++) await new Promise(r => setTimeout(r, 100));
+  const done = run(['seerr-link'], 5000 * SLOW);
+  for (let i = 0; i < 100 * SLOW && stores.seerr.sonarr.length === 0; i++) await new Promise(r => setTimeout(r, 100));
   const [radarr] = stores.seerr.radarr, [sonarr] = stores.seerr.sonarr;
   assert.equal(radarr.hostname, '127.0.0.1');
   assert.equal(radarr.port, 7878);
@@ -407,7 +464,7 @@ test('Seerr gets Radarr and Sonarr with the HD-1080p profile once set up', async
   await done;
 });
 
-test('keys lists every API key', async () => {
+integration('keys lists every API key', async () => {
   const {out} = await run(['keys']);
   for (const k of Object.values(KEYS)) assert.match(out, new RegExp(k));
 });
