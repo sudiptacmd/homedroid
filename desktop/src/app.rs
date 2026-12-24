@@ -235,6 +235,7 @@ impl App {
             "phone": c.phone,
             "computerId": c.computer_id,
             "allowCommands": c.allow_commands,
+            "askBeforeCommands": c.ask_before_commands,
             "dryRun": actions::dry_run(),
             "connection": s.connection,
             "webcam": self.camera_on.load(Ordering::SeqCst),
@@ -308,13 +309,17 @@ impl App {
                         Err(invalid(d.3.clone()))
                     }
                 } else {
-                    let allow = lock(&worker.config).allow_commands;
+                    let (allow, ask, phone) = {
+                        let c = lock(&worker.config);
+                        (c.allow_commands, c.ask_before_commands, c.phone.clone())
+                    };
+                    let confirm = |what: &str| !ask || crate::confirm::ask(&phone, what);
                     let result = if work.received.elapsed() > Duration::from_secs(8) {
                         Err(invalid("action expired in worker queue"))
                     } else {
                         serde_json::from_value::<Action>(work.value.clone())
                             .map_err(|e| invalid(format!("unsupported action: {e}")))
-                            .and_then(|a| actions::execute(&a, &mut input, allow))
+                            .and_then(|a| actions::execute(&a, &mut input, allow, &confirm))
                     };
                     done.push_back((
                         key.0,
@@ -598,8 +603,7 @@ pub fn pair(address: &str, code: &str) -> io::Result<Config> {
         computer_id: field("computerId")?,
         phone: field("phone")?,
         phone_id: field("phoneId")?,
-        allow_commands: false,
-        camera_presets: Default::default(),
+        ..Config::default()
     };
     c.validate()?;
     Ok(c)
