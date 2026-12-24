@@ -598,13 +598,14 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       const normalize = (body, existingId = null) => {
         const name = String(body.name || '').trim();
         if (!name || name.length > 60) fail(400, 'Enter a name (1–60 characters without control characters)');
-        const id = existingId || String(body.id || '').trim().toLowerCase() || slugify(name);
+        const slug = slugify(String(body.id || '').trim() || name).replace(/^custom-/, '').slice(0, 33).replace(/-+$/, '');
+        const id = existingId || (slug ? `custom-${slug}` : '');
         if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) fail(400, 'Module ID must be 2–40 lowercase letters, numbers or hyphens');
         if (reserved.has(id)) fail(400, `The ID "${id}" is reserved by a built-in module; choose another name or ID`);
         const image = String(body.image || '').trim();
         if (!image || /\s/.test(image) || image.includes('..')) fail(400, 'Enter a valid container image, like traefik/whoami:v1.10.3 or ghcr.io/org/app:tag');
         const port = Number(body.port || 0);
-        if (!Number.isInteger(port) || (port !== 0 && (port < 1024 || port > 65535 || port === 8800 || port === 8801))) fail(400, 'Choose port 0 (none) or a port between 1024 and 65535 not reserved by Homedroid');
+        if (!Number.isInteger(port) || (port !== 0 && (port < 1024 || port > 65535 || port === 8080 || port === 8800 || port === 8801))) fail(400, 'Choose port 0 (none) or a port between 1024 and 65535 not reserved by Homedroid');
         return {
           id, name, image, description: String(body.description || '').trim(), port, openable: port > 0 && body.openable !== false,
           env: body.env && typeof body.env === 'object' ? body.env : {},
@@ -618,7 +619,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         };
       };
       const toAppDef = cfg => ({
-        id: cfg.id, name: cfg.name, description: cfg.description || `Custom OCI container (${cfg.image}).`,
+        id: cfg.id, name: cfg.name, description: cfg.description,
         port: cfg.port, openable: cfg.openable, size: '', custom: true, images: {server: cfg.image},
         services: [{name: 'server', image: 'server'}], update: {kind: 'oci-remote'},
         storage: cfg.storageGuestPath ? {path: cfg.storageGuestPath, label: cfg.storageLabel} : null,
@@ -638,7 +639,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
             const t = toks[i++];
             if (image) { args.push(t); continue; }
             if (t === '--name') name = toks[i++] || '';
-            else if (t === '-p' || t === '--publish') { const pNum = Number(String(toks[i++] || '').split(':')[0]); if (pNum >= 1024 && pNum <= 65535) port = pNum; else if (pNum > 0) warnings.push(`Port ${pNum} is below 1024`); }
+            else if (t === '-p' || t === '--publish') { const pNum = Number(String(toks[i++] || '').split(':')[0]); if (pNum >= 1024 && pNum <= 65535) port = pNum; else if (pNum > 0) warnings.push({text: 'Port %1 cannot be used: choose 1024 to 65535 and set the app to listen there', args: [String(pNum)]}); }
+            else if (t === '--privileged') warnings.push({text: '%1 is not supported and was skipped. The image runs with Homedroid’s own access', args: [t]});
             else if (t === '-e' || t === '--env') { const kv = toks[i++] || ''; const eq = kv.indexOf('='); if (eq > 0) env[kv.slice(0, eq)] = kv.slice(eq + 1); }
             else if (t === '-v' || t === '--volume') { const parts = String(toks[i++] || '').split(':'); if (parts.length >= 2) volumes.push({name: slugify(parts[0]) || 'data', guestPath: parts[1]}); }
             else if (!t.startsWith('-')) image = t;
@@ -652,7 +654,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         }
         if (!image) fail(400, 'No container image found');
         if (!name) name = image.split('/').pop().split(':')[0].replace(/^./, c => c.toUpperCase());
-        return send(res, {config: {id: slugify(name), name, image, port, openable: port > 0, env, volumes, entrypoint: [], args, workdir: null, sysvipc: false, registryUser: '', hasRegistryPassword: false}, warnings});
+        return send(res, {config: {id: `custom-${slugify(name)}`, name, image, port, openable: port > 0, env, volumes, entrypoint: [], args, workdir: null, sysvipc: false, registryUser: '', hasRegistryPassword: false}, warnings});
       }
       if (s.length === 2 && method === 'POST') {
         const cfg = normalize(b);
@@ -674,7 +676,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         const entry = need(p.apps.find(a => a.def.custom && a.def.id === s[2]), `No custom container ${s[2]}`);
         const prev = entry.customConfig;
         const next = normalize(b, s[2]);
-        next.hasRegistryPassword = b.clearRegistryPassword ? false : (b.registryPassword ? true : prev.hasRegistryPassword);
+        const registry = image => { const first = image.split('@')[0].split('/')[0]; return image.includes('/') && /[.:]|^localhost$/.test(first) ? first.toLowerCase() : 'docker.io'; };
+        next.hasRegistryPassword = b.registryPassword ? true : !b.clearRegistryPassword && prev.hasRegistryPassword && registry(prev.image) === registry(next.image);
         entry.customConfig = next;
         entry.def = toAppDef(next);
         const imageChanged = prev.image !== next.image;

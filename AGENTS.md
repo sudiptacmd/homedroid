@@ -55,6 +55,14 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
    ```
    - Always reports `unknown`. Keeps the manual **Update** button enabled while excluding the app from `Update all`.
 
+6. **`oci-remote` (user containers only, never in `apps.json`)**
+   - Set by `CustomAppsCore.toAppDef` for images the user adds. Their tags may move, so `"current"`
+     is reported only after the registry's digest for the tag matched the one recorded at install;
+     before a check it is `unknown`, a failed check is `error`, and an edited image reference is
+     `outdated` without any network call. A `@sha256:` reference never moves.
+   - Ids of user containers start with `custom-`; no catalog id may. They run with Homedroid's own
+     access (proot is not a security boundary), and the UI must keep saying so.
+
 ### When an app cannot be standardized under existing drivers
 
 1. **Never** add per-app `if (app.id == ...)` branches in `AppUpdates.kt`, `Dashboard.kt`, or `ServerService.kt`.

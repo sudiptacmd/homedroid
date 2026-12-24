@@ -56,7 +56,7 @@ test('custom container helper parsers handle env, volumes, and args cleanly', ()
   const start = script.indexOf('// ---- Custom containers');
   const end = script.indexOf('// ---- End custom containers', start);
   assert.ok(start > 0 && end > start);
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({t: (s, a) => s.replace('%1', a)});
   vm.runInContext(script.slice(start, end) + '\nthis.exports = {customFormatEnv, customParseEnv, customFormatVolumes, customParseVolumes, customFormatArgs};', ctx);
   const {customFormatEnv, customParseEnv, customFormatVolumes, customParseVolumes, customFormatArgs} = ctx.exports;
 
@@ -104,18 +104,18 @@ test('mock server supports custom container import, create, edit, install, remov
       name: 'Whoami', image: 'traefik/whoami:v1.10.3', port: 8088, env: {WHOAMI_PORT_NUMBER: '8088'},
     });
     assert.equal(created.status, 200);
-    assert.equal(created.data.app.id, 'whoami');
+    assert.equal(created.data.app.id, 'custom-whoami');
 
     // Appears in GET /api/modules with custom: true and image
     const mods = await req('GET', '/api/modules');
-    const card = mods.data.apps.find(a => a.id === 'whoami');
+    const card = mods.data.apps.find(a => a.id === 'custom-whoami');
     assert.ok(card);
     assert.equal(card.custom, true);
     assert.equal(card.image, 'traefik/whoami:v1.10.3');
     assert.equal(card.installed, false);
 
     // Edit
-    const edited = await req('PUT', '/api/modules/custom/whoami', {
+    const edited = await req('PUT', '/api/modules/custom/custom-whoami', {
       name: 'Whoami Updated', image: 'traefik/whoami:v1.11.0', port: 8089, env: {WHOAMI_PORT_NUMBER: '8089'},
     });
     assert.equal(edited.status, 200);
@@ -123,10 +123,43 @@ test('mock server supports custom container import, create, edit, install, remov
     assert.equal(edited.data.app.port, 8089);
 
     // Delete definition
-    const del = await req('DELETE', '/api/modules/custom/whoami');
+    const del = await req('DELETE', '/api/modules/custom/custom-whoami');
     assert.equal(del.status, 200);
     const afterDel = await req('GET', '/api/modules');
-    assert.equal(afterDel.data.apps.find(a => a.id === 'whoami'), undefined);
+    assert.equal(afterDel.data.apps.find(a => a.id === 'custom-whoami'), undefined);
+  } finally {
+    srv.closeAllConnections();
+    srv.close();
+  }
+});
+
+test('every import warning and the isolation wording have a dashboard translation row', () => {
+  const core = fs.readFileSync('app/src/main/java/dev/homedroid/CustomAppsCore.kt', 'utf8');
+  const templates = [
+    ...[...core.matchAll(/warning\("((?:[^"\\]|\\.)*)"/g)].map(m => m[1]),
+    ...[...core.matchAll(/const val (?:NOT_APPLIED|IGNORED|NETWORK|DOCKER_SOCKET) = "([^"]*)"/g)].map(m => m[1]),
+  ].map(s => s.replace(/\\\$/g, '$'));
+  assert.ok(templates.length > 15, `found ${templates.length}`);
+  const rows = html.slice(html.indexOf('const DASH_ROWS = ['), html.indexOf('// ---- rows end'));
+  for (const text of templates) assert.ok(rows.includes(`['${text}',`), `no DASH_ROWS row for: ${text}`);
+  for (const text of ['Not isolated like Docker: runs with Homedroid’s own access.', 'A custom image runs with Homedroid’s own access.']) {
+    assert.ok(script.includes(text) && rows.includes(`['${text}`), text);
+  }
+});
+
+test('mock server forgets a registry password when the image changes registry', async () => {
+  const srv = createMockServer({jobStepMs: 5, delayMs: 5, stopMs: 5});
+  await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+  try {
+    const req = async (method, p, body) => (await fetch(`http://127.0.0.1:${srv.address().port}${p}`, {
+      method, headers: {Authorization: 'Bearer demo', 'Content-Type': 'application/json', 'X-Homedroid-Request': '1'},
+      body: JSON.stringify(body),
+    })).json();
+    await req('POST', '/api/modules/custom', {name: 'Private', image: 'ghcr.io/a/b:1', registryPassword: 'pw'});
+    const same = await req('PUT', '/api/modules/custom/custom-private', {name: 'Private', image: 'ghcr.io/a/b:2'});
+    assert.equal(same.app.hasRegistryPassword, true);
+    const moved = await req('PUT', '/api/modules/custom/custom-private', {name: 'Private', image: 'evil.example/a/b:2'});
+    assert.equal(moved.app.hasRegistryPassword, false);
   } finally {
     srv.closeAllConnections();
     srv.close();

@@ -145,3 +145,10 @@ test('"after" lists name other catalog apps and never form a cycle', () => {
   [...graph.keys()].forEach(visit);
   assert.deepEqual(catalog.find(a => a.id === 'homeassistant').after, ['mosquitto']);
 });
+
+test('the catalog never uses what is reserved for user containers', () => {
+  for (const app of catalog) {
+    assert.ok(!app.id.startsWith('custom-'), `${app.id}: ids starting with custom- belong to user containers`);
+    assert.notEqual(app.update.kind, 'oci-remote', `${app.id}: oci-remote is only for user containers`);
+  }
+});

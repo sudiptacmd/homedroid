@@ -3017,6 +3017,34 @@ const DASH_ROWS = [
   ['One name:/container/path per line. Kept inside app-private storage.', 'Um nome:/caminho/no/contêiner por linha. Guardado no armazenamento privado do app.', 'سطر واحد لكل name:/container/path. يُحفظ داخل التخزين الخاص بالتطبيق.', 'По одному name:/container/path в строке. Хранится в приватной папке приложения.'],
   ['Container path (like /media) movable to an SD card or USB drive.', 'Caminho no contêiner (como /media) movível para cartão SD ou USB.', 'مسار داخل الحاوية (مثل /media) قابل للنقل إلى بطاقة SD أو USB.', 'Путь в контейнере (например /media), который можно перенести на SD или USB.'],
   ['Parsed! Review the fields below before saving.', 'Analisado! Revise os campos abaixo antes de salvar.', 'تم التحليل! راجع الحقول أدناه قبل الحفظ.', 'Разобрано! Проверьте поля ниже перед сохранением.'],
+  ['A custom image runs with Homedroid’s own access. It is not isolated like a Docker container: it can read and change Homedroid’s files, including other modules’ data and saved passwords, and use root if you granted root to Homedroid. Only run images you trust.', 'Uma imagem personalizada é executada com o mesmo acesso do Homedroid. Ela não é isolada como um contêiner Docker: pode ler e alterar os arquivos do Homedroid, inclusive dados de outros módulos e senhas salvas, e usar root se você tiver concedido root ao Homedroid. Execute apenas imagens em que você confia.', 'تعمل الصورة المخصّصة بصلاحيات Homedroid نفسها. وهي ليست معزولة مثل حاوية Docker: يمكنها قراءة ملفات Homedroid وتغييرها، بما في ذلك بيانات الوحدات الأخرى وكلمات المرور المحفوظة، واستخدام root إذا منحته لـ Homedroid. شغّل فقط الصور التي تثق بها.', 'Свой образ работает с тем же доступом, что и Homedroid. Он не изолирован, как контейнер Docker: он может читать и изменять файлы Homedroid, включая данные других модулей и сохранённые пароли, и использовать root, если вы выдали его Homedroid. Запускайте только образы, которым доверяете.'],
+  ['Not isolated like Docker: runs with Homedroid’s own access.', 'Sem o isolamento do Docker: usa o mesmo acesso do Homedroid.', 'غير معزولة مثل Docker: تعمل بصلاحيات Homedroid نفسها.', 'Без изоляции Docker: работает с доступом самого Homedroid.'],
+  ['A saved password is cleared when the image moves to another registry.', 'A senha salva é removida quando a imagem passa para outro registro.', 'تُمسح كلمة المرور المحفوظة عند نقل الصورة إلى سجل آخر.', 'Сохранённый пароль удаляется, если образ переносится в другой реестр.'],
+  ['Removes this custom container, its app data and any saved registry password. A library folder you moved to other storage is kept.', 'Remove este contêiner personalizado, seus dados de app e a senha de registro salva. Uma pasta de biblioteca movida para outro armazenamento é mantida.', 'يزيل هذه الحاوية المخصّصة وبيانات تطبيقها وكلمة مرور السجل المحفوظة. يبقى مجلد المكتبة الذي نقلته إلى تخزين آخر.', 'Удаляет этот контейнер, его данные и сохранённый пароль реестра. Папка библиотеки, перенесённая в другое хранилище, остаётся.'],
+  ['Could not parse input', 'Não foi possível analisar a entrada', 'تعذّر تحليل المدخلات', 'Не удалось разобрать ввод'],
+  ['Invalid environment line: %1', 'Linha de variável inválida: %1', 'سطر متغير غير صالح: %1', 'Неверная строка переменной: %1'],
+  ['Invalid folder mapping: %1 (use name:/container/path)', 'Mapeamento de pasta inválido: %1 (use nome:/caminho/no/contêiner)', 'ربط مجلد غير صالح: %1 (استخدم name:/container/path)', 'Неверное сопоставление папки: %1 (используйте name:/container/path)'],
+  ['Optional short note', 'Nota curta opcional', 'ملاحظة قصيرة اختيارية', 'Короткая заметка (необязательно)'],
+  ['Image default', 'Padrão da imagem', 'افتراضي الصورة', 'По умолчанию из образа'],
+  ['%1 is not supported and was skipped. The image runs with Homedroid’s own access', '%1 não é compatível e foi ignorado. A imagem é executada com o acesso do próprio Homedroid', '%1 غير مدعوم وتم تخطيه. تعمل الصورة بصلاحيات Homedroid نفسها', '%1 не поддерживается и пропущено. Образ работает с доступом самого Homedroid'],
+  ['Ignored %1: it is not supported', '%1 ignorado: não é compatível', 'تم تجاهل %1: غير مدعوم', '%1 пропущено: не поддерживается'],
+  ['Network setting %1 is ignored: the container shares the phone’s network', 'A configuração de rede %1 é ignorada: o contêiner usa a rede do celular', 'تم تجاهل إعداد الشبكة %1: تشترك الحاوية في شبكة الهاتف', 'Настройка сети %1 игнорируется: контейнер использует сеть телефона'],
+  ['A long-form %1 entry was skipped; add it by hand', 'Uma entrada longa de %1 foi ignorada; adicione-a manualmente', 'تم تخطي إدخال مطوّل في %1؛ أضفه يدويًا', 'Развёрнутая запись %1 пропущена; добавьте её вручную'],
+  ['Compose file defines multiple services; imported the first one, %1', 'O arquivo Compose define vários serviços; o primeiro foi importado, %1', 'يعرّف ملف Compose عدة خدمات؛ تم استيراد الأولى، %1', 'В Compose-файле несколько служб; импортирована первая, %1'],
+  ['Variables such as ${NAME} are not filled in; replace them by hand', 'Variáveis como ${NAME} não são preenchidas; substitua-as manualmente', 'لا تُملأ المتغيرات مثل ${NAME}؛ استبدلها يدويًا', 'Переменные вида ${NAME} не подставляются; замените их вручную'],
+  ['There is no Docker on the phone: %1 will not work', 'Não há Docker no celular: %1 não vai funcionar', 'لا يوجد Docker على الهاتف: لن يعمل %1', 'На телефоне нет Docker: %1 работать не будет'],
+  ['Environment variable %1 has no value; set it by hand', 'A variável %1 não tem valor; defina-a manualmente', 'المتغير %1 بلا قيمة؛ عيّنه يدويًا', 'У переменной %1 нет значения; задайте его вручную'],
+  ['Skipped invalid environment variable name %1', 'Nome de variável inválido ignorado: %1', 'تم تخطي اسم متغير غير صالح: %1', 'Пропущено неверное имя переменной %1'],
+  ['Port %1 is not TCP; only web ports can be opened from the card', 'A porta %1 não é TCP; o cartão só abre portas web', 'المنفذ %1 ليس TCP؛ لا تُفتح من البطاقة إلا منافذ الويب', 'Порт %1 не TCP; из карточки открываются только веб-порты'],
+  ['The address in %1 is not applied: the app may listen on every interface', 'O endereço em %1 não é aplicado: o app pode escutar em todas as interfaces', 'لا يُطبَّق العنوان في %1: قد يستمع التطبيق على كل الواجهات', 'Адрес в %1 не применяется: приложение может слушать все интерфейсы'],
+  ['Skipped port %1: port ranges and variables are not supported', 'Porta %1 ignorada: intervalos e variáveis não são compatíveis', 'تم تخطي المنفذ %1: النطاقات والمتغيرات غير مدعومة', 'Порт %1 пропущен: диапазоны и переменные не поддерживаются'],
+  ['Without Docker networking, set the app to listen on port %1 (it listens on %2 by default)', 'Sem a rede do Docker, configure o app para escutar na porta %1 (o padrão é %2)', 'بدون شبكة Docker، اضبط التطبيق ليستمع على المنفذ %1 (الافتراضي %2)', 'Без сети Docker настройте приложение на порт %1 (по умолчанию %2)'],
+  ['Port %1 cannot be used: choose 1024 to 65535 and set the app to listen there', 'A porta %1 não pode ser usada: escolha de 1024 a 65535 e configure o app para ela', 'لا يمكن استخدام المنفذ %1: اختر من 1024 إلى 65535 واضبط التطبيق عليه', 'Порт %1 использовать нельзя: выберите 1024–65535 и настройте приложение на него'],
+  ['Port %1 is reserved by Homedroid; choose another port', 'A porta %1 é reservada pelo Homedroid; escolha outra', 'المنفذ %1 محجوز لـ Homedroid؛ اختر منفذًا آخر', 'Порт %1 занят Homedroid; выберите другой'],
+  ['Only one port is shown on the card (%1); %2 is not listed', 'O cartão mostra só uma porta (%1); %2 não é listada', 'تعرض البطاقة منفذًا واحدًا (%1)؛ لا يظهر %2', 'В карточке показан один порт (%1); %2 не указан'],
+  ['Skipped volume %1: that container path cannot be used', 'Volume %1 ignorado: esse caminho no contêiner não pode ser usado', 'تم تخطي وحدة التخزين %1: لا يمكن استخدام ذلك المسار', 'Том %1 пропущен: этот путь в контейнере использовать нельзя'],
+  ['Read-only is not enforced: %1 is writable', 'Somente leitura não é aplicado: %1 permite gravação', 'لا يُفرض وضع القراءة فقط: يمكن الكتابة في %1', 'Режим только для чтения не применяется: %1 доступен для записи'],
+  ['Phone folder %1 is not shared; a private app folder is used instead', 'A pasta %1 do celular não é compartilhada; é usada uma pasta privada do app', 'لا تتم مشاركة مجلد الهاتف %1؛ يُستخدم مجلد خاص بالتطبيق بدلًا منه', 'Папка телефона %1 не передаётся; вместо неё используется приватная папка приложения'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -5070,7 +5098,8 @@ function modCard(x) {
       <div class="grow"><div class="title ellipsis"${localized?.name ? ` lang="${locale}"` : ''} translate="no">${esc(localized?.name || x.name)}</div>${state}</div>
       ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"${x.available === false ? ' disabled' : ''}></button>` : ''}
     </div>
-    <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${locale}"` : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
+    <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${locale}"` : ''}${x.custom ? ' translate="no"' : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
+    ${x.custom ? `<div class="hint">Not isolated like Docker: runs with Homedroid’s own access.</div>` : ''}
     ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
     ${modResources(x.resources, x.id === 'mosquitto' ? {text: copy.mosquittoNote, locale} : localized ? {text: localized.note, locale} : null)}
     ${notice ? `<div class="notice"${notice.locale ? ` lang="${notice.locale}"` : ''}>${icon('alert')}<span>${esc(notice.text)}</span></div>` : ''}
@@ -5320,7 +5349,7 @@ function customParseEnv(text) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
     const eq = line.indexOf('=');
-    if (eq <= 0) throw new Error(`Invalid environment line: ${line}`);
+    if (eq <= 0) throw new Error(t('Invalid environment line: %1', line));
     out[line.slice(0, eq).trim()] = line.slice(eq + 1);
   }
   return out;
@@ -5334,7 +5363,7 @@ function customParseVolumes(text) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
     const colon = line.indexOf(':');
-    if (colon <= 0) throw new Error(`Invalid folder mapping: ${line} (use name:/container/path)`);
+    if (colon <= 0) throw new Error(t('Invalid folder mapping: %1 (use name:/container/path)', line));
     out.push({name: line.slice(0, colon).trim(), guestPath: line.slice(colon + 1).trim()});
   }
   return out;
@@ -5355,13 +5384,14 @@ async function customContainerForm(existing = null, installed = false) {
   form.innerHTML = `<div class="dlg-head"><h3 id="modalTitle">${esc(editing ? 'Edit custom container' : 'Add custom container')}</h3></div>
     <div class="dlg-body">
       <div class="hint">Pull and run any Linux OCI image from Docker Hub, ghcr.io or a private registry.</div>
+      <div class="notice">${icon('alert')}<span>A custom image runs with Homedroid’s own access. It is not isolated like a Docker container: it can read and change Homedroid’s files, including other modules’ data and saved passwords, and use root if you granted root to Homedroid. Only run images you trust.</span></div>
       ${editing ? '' : `<details class="card pad" style="margin:4px 0">
         <summary style="cursor:pointer;font-weight:500">Import from docker run or docker-compose.yml</summary>
         <div class="ipcam-stack" style="margin-top:10px">
           <textarea name="importText" rows="4" class="mono" spellcheck="false" placeholder="docker run -p 8088:8088 -e WHOAMI_PORT_NUMBER=8088 traefik/whoami:v1.10.3"></textarea>
           <div class="row" style="gap:8px;align-items:center">
             <button type="button" class="btn sm" data-custom-parse>Parse</button>
-            <span class="hint" data-custom-import-msg></span>
+            <span class="hint" data-custom-import-msg translate="no"></span>
           </div>
         </div>
       </details>`}
@@ -5389,8 +5419,9 @@ async function customContainerForm(existing = null, installed = false) {
           <div class="hint" style="margin-top:4px;font-weight:500">Private registry login</div>
           <div class="ai-row">
             <label class="field">Registry username<input name="registryUser" maxlength="128" value="${esc(c.registryUser || '')}" autocomplete="off" spellcheck="false"></label>
-            <label class="field">Registry password<input name="registryPassword" type="password" maxlength="512" autocomplete="new-password" placeholder="${c.hasRegistryPassword ? 'Saved (leave blank to keep)' : ''}"></label>
+            <label class="field">Registry password<input name="registryPassword" type="password" maxlength="512" autocomplete="new-password" placeholder="${c.hasRegistryPassword ? t('Saved; leave empty to keep it') : ''}"></label>
           </div>
+          <div class="hint">A saved password is cleared when the image moves to another registry.</div>
           ${c.hasRegistryPassword ? '<label class="check"><input name="clearRegistryPassword" type="checkbox" style="width:auto"> Clear saved password</label>' : ''}
         </div>
       </details>
@@ -5427,11 +5458,11 @@ async function customContainerForm(existing = null, installed = false) {
         if (p.args?.length) f.args.value = customFormatArgs(p.args);
         if (p.workdir) f.workdir.value = p.workdir;
         if (importMsg) {
-          const warn = (res.warnings || []).join(' ');
-          importMsg.textContent = warn ? `Parsed! ${warn}` : 'Parsed! Review the fields below before saving.';
+          const warnings = (res.warnings || []).map(w => `${t(w.text, ...(w.args || []))}.`);
+          importMsg.textContent = [t('Parsed! Review the fields below before saving.'), ...warnings].join(' ');
         }
       } catch (e) {
-        if (importMsg) importMsg.textContent = e.message || 'Could not parse input';
+        if (importMsg) importMsg.textContent = e.message || t('Could not parse input');
       } finally {
         parseBtn.disabled = false;
       }
@@ -5502,7 +5533,7 @@ async function deleteCustomMod(id) {
   if (x.installed) { toast(t('Remove %1 before deleting its definition', x.name), true); return; }
   const ok = await ask({
     title: t('Delete %1?', x.name),
-    text: 'Removes this custom container definition and any saved registry credentials.',
+    text: 'Removes this custom container, its app data and any saved registry password. A library folder you moved to other storage is kept.',
     confirm: 'Delete',
     danger: true,
   });
