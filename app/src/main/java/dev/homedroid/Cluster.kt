@@ -253,13 +253,16 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
         cached?.let { (t, v) -> if (System.currentTimeMillis() - t < 2000) return v }
         val futures = state.peers().map { p ->
             p to pool.submit<JSONObject> {
+                var answered = false
                 try {
                     val (status, s) = PeerHttp.json(identity, p.address, p.port, p.fingerprint, "GET", "/api/status", timeoutMs = 3000, readTimeoutMs = 6000)
+                    answered = true
                     if (status != 200) throw IOException(s.optString("error", "status $status"))
                     state.seen(p, p.address, s.optJSONObject("node")?.put("model", s.optString("model")))
                     JSONObject().put("online", true).put("status", s)
                 } catch (e: Exception) {
-                    lookUpAgain(p)
+                    // An error reply still proves the address works, so it is kept.
+                    if (answered) discovery.discover() else lookUpAgain(p)
                     JSONObject().put("online", false).put("error", e.message ?: e.javaClass.simpleName)
                 }
             }
