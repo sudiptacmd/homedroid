@@ -2204,8 +2204,8 @@ const DASH_ROWS = [
   ['All hosts', 'Todos os hosts', 'كل المضيفين', 'Все хосты'],
   ['Status', 'Status', 'الحالة', 'Статус'],
   ['All', 'Todos', 'الكل', 'Все'],
-  ['Running', 'Em execução', 'قيد التشغيل', 'Запущенные'],
-  ['Installed', 'Instalados', 'المثبّتة', 'Установленные'],
+  ['Running', 'Em execução', 'قيد التشغيل', 'Запущено'],
+  ['Installed', 'Instalados', 'المثبّتة', 'Установлено'],
   ['Show all', 'Mostrar tudo', 'عرض الكل', 'Показать все'],
   ['Show modules', 'Mostrar módulos', 'عرض الوحدات', 'Показывать модули'],
   ['No modules are running.', 'Nenhum módulo em execução.', 'لا توجد وحدات قيد التشغيل.', 'Нет запущенных модулей.'],
@@ -5110,7 +5110,7 @@ function modResources(r, note = null) {
 // drawn: a poll keeps it and only appends new matches, so cards don't move or vanish while in use.
 // It is rebuilt on opening the page, changing the filter or changing phone.
 const MOD_FILTERS = ['all', 'running', 'installed'];
-const MOD_ACTIVE = ['running', 'starting', 'backoff', 'stopping', 'ready'];
+const MOD_ACTIVE = ['running', 'starting', 'backoff', 'stopping', 'ready', 'error']; // 'error': the repeater, on but failing
 let modFilter = 'all', modHeld = [];
 const modStage = x => !x.installed ? 2 : x.enabled && MOD_ACTIVE.includes(x.state) ? 0 : 1;
 function modArrange(list) {
@@ -6916,7 +6916,10 @@ const ACT = {
     finally { b.disabled = false; }
   },
   toggleMod,
-  modFilter: b => { store('hd.modFilter', b.dataset.filter); setModFilter(b.dataset.filter); },
+  modFilter: b => {
+    store('hd.modFilter', b.dataset.filter); setModFilter(b.dataset.filter);
+    if (b.id === 'modShowAll') $('#modFilter [data-filter="all"]').focus(); // it has just hidden itself
+  },
   setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
