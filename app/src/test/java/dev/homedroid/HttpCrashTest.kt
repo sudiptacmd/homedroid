@@ -45,4 +45,28 @@ class HttpCrashTest {
             assertEquals("HTTP/1.1 200 OK", get(port, "/"))
         } finally { http.stop() }
     }
+
+    @Test fun aStackOverflowWhileServingDropsOnlyThatConnection() {
+        val port = freePort()
+        val http = Http(port, bindAddress = InetAddress.getLoopbackAddress()) { r ->
+            if (r.path == "/deep") throw StackOverflowError()
+            Response.json(org.json.JSONObject())
+        }
+        http.start()
+        try {
+            runCatching { get(port, "/deep") }
+            Thread.sleep(200)
+            assertNull("reached the uncaught handler", uncaught.get())
+            assertEquals("HTTP/1.1 200 OK", get(port, "/"))
+        } finally { http.stop() }
+    }
+
+    @Test fun jsonNestedTooDeeplyIsMalformedInput() {
+        fun recurse(n: Int): Int = if (n < 0) 0 else 1 + recurse(n + 1)
+        try {
+            SafeJson.parse("[") { recurse(0); org.json.JSONObject() }
+            org.junit.Assert.fail("accepted")
+        } catch (e: org.json.JSONException) { assertEquals("Nested too deeply", e.message) }
+        assertEquals(1, SafeJson.parse("{\"a\":1}").getInt("a"))
+    }
 }

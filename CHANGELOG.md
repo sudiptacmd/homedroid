@@ -15,6 +15,7 @@ What changed in each Homedroid release, newest first. Each release also has full
 - Fix the Apps screen freezing on slow phones.
 - Fix Battery guard losing control when the kernel turns charging back on (#378 by @Healyface), and warn when the phone isn't getting power (#264).
 - Fix the Sonarr 5 login (#308 by @anganevagg) and cluster phones losing a working Tailscale address (#375 by @huytdps13400).
+- Security: fix a request without a password that could crash the app over the network; affects 2.0.2 too.
 - Security: encrypted routine passwords and tokens (#265), pinned and verified images (#271), and a confirmation on the computer before desktop commands (#267).
 
 See the [2.1.0 release notes](docs/releases/v2.1.0.md).

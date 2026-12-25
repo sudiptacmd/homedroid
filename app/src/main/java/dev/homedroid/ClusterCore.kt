@@ -209,7 +209,7 @@ class PeerResponse(
     val fingerprint: String,
 ) : java.io.Closeable {
     fun text(): String = body.use { it.readBytes().toString(Charsets.UTF_8) }
-    fun json(): JSONObject = JSONObject(text().ifEmpty { "{}" })
+    fun json(): JSONObject = SafeJson.parse(text().ifEmpty { "{}" })
     override fun close() = try { socket.close() } catch (_: IOException) {}
 }
 

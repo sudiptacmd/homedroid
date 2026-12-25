@@ -464,7 +464,8 @@ Hintergrundfarbe, Verlauf oder Foto, eigener Schrift, Tastenecken, Leuchteffekt,
 
 Tippe auf das Computersymbol, um Homedroid Desktop mit einem sechsstelligen Code zu koppeln. Codes gelten fünf Minuten,
 und du kannst bis zu acht Computer koppeln. Der Begleiter bleibt verbunden und bestätigt jede Aktion.
-**Befehle werden abgelehnt, bis „Allow commands“ auf dem Computer aktiviert ist.** HTTP-Tasten auf dem Handy
+**Befehle werden abgelehnt, bis „Allow commands“ auf dem Computer aktiviert ist.** Tasten, Text und Maus
+funktionieren immer und können alles, was eine Person an der Tastatur kann: Kopple nur dein eigenes Handy. HTTP-Tasten auf dem Handy
 können Home-Assistant-Webhooks aufrufen; das Beispiel ist deaktiviert, bis es konfiguriert wird.
 
 Die Farbe einer Umschalttaste ist lokales Feedback, nicht der gemessene Stumm-/Wiedergabestatus des Computers.

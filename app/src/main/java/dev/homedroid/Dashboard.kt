@@ -79,6 +79,12 @@ class Dashboard(private val ctx: Context) {
     private val ungated = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val gateTimer = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { Thread(it, "gates").apply { isDaemon = true } }
 
+    /** Also when the app's own settings bind it to one of the phone's network addresses, not to all of them. */
+    private fun reachable(port: Int) = listening(port) || runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
+            .filter { it is java.net.Inet4Address && !it.isLoopbackAddress }.mapNotNull { it.hostAddress }
+    }.getOrDefault(emptyList()).any { listening(port, it) }
+
     private fun listening(port: Int, host: String = "127.0.0.1") = try {
         java.net.Socket().use { it.connect(java.net.InetSocketAddress(java.net.InetAddress.getByName(host), port), 300); true }
     } catch (_: java.io.IOException) { false }
@@ -123,7 +129,7 @@ class Dashboard(private val ctx: Context) {
                     if (gateErrors.add(app.id)) Jobs.line("${app.name}: port ${app.port} isn't free for its login gate (${e.message})")
                 }
             }
-            if (installed && !up && !gates.containsKey(app.id) && listening(app.port)) {
+            if (installed && !up && !gates.containsKey(app.id) && reachable(app.port)) {
                 if (ungated.add(app.id)) Jobs.line("${app.name}: its own settings keep it on port ${app.port}, without the Homedroid login")
             } else ungated.remove(app.id)
         }

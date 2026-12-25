@@ -91,7 +91,7 @@ class Request(
         consumed = true
     }
 
-    fun json(max: Int = MAX_BODY) = bodyUpTo(max).let { JSONObject(if (it.isEmpty()) "{}" else String(it)) }
+    fun json(max: Int = MAX_BODY) = bodyUpTo(max).let { SafeJson.parse(if (it.isEmpty()) "{}" else String(it)) }
 
     fun cookie(name: String): String? = headers["cookie"]?.split(';')
         ?.map { it.trim().split('=', limit = 2) }
@@ -175,8 +175,9 @@ class Http(
                 try {
                     pool.execute {
                         // An uncaught throwable on a pool thread takes down the whole app, so no
-                        // connection may end with one (but running out of memory still does).
-                        try { serve(client) } catch (e: VirtualMachineError) { throw e } catch (_: Throwable) {
+                        // connection may end with one (but running out of memory still does). A stack
+                        // overflow is only this connection's: its stack is gone once it is caught.
+                        try { serve(client) } catch (e: OutOfMemoryError) { throw e } catch (_: Throwable) {
                         } finally { clients.remove(client) }
                     }
                 } catch (_: RejectedExecutionException) {

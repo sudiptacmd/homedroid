@@ -457,7 +457,8 @@ background colour, gradient or photo, your own font, key corners and glow, and 8
 
 Tap the computer icon to pair Homedroid Desktop with a six-digit code. Codes last five minutes;
 you can pair up to eight computers. The companion stays connected and acknowledges each action.
-**Commands are refused until Allow commands is enabled on the computer.** Phone-side HTTP
+**Commands are refused until Allow commands is enabled on the computer.** Keys, text and mouse
+always work and can do anything a person at the keyboard can, so pair only your own phone. Phone-side HTTP
 buttons can call Home Assistant webhooks; the example is disabled until configured.
 
 A toggle button’s colour is local feedback, not the computer’s measured mute/playback state.

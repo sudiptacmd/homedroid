@@ -111,7 +111,7 @@ class Oci(
 
     /** The blob at [path] as JSON; its bytes must hash to [digest]. */
     private fun fetchJson(image: ImageRef, path: String, digest: String): JSONObject =
-        open(image, path, "*/*").first.use { JSONObject(verified(RootfsCore.readCapped(it, MAX_JSON), digest).toString(Charsets.UTF_8)) }
+        open(image, path, "*/*").first.use { SafeJson.parse(verified(RootfsCore.readCapped(it, MAX_JSON), digest).toString(Charsets.UTF_8)) }
 
     /**
      * GET from the registry, handling anonymous or credentialed Bearer/Basic auth and blob redirects.
@@ -177,7 +177,7 @@ class Oci(
             auth?.let { setRequestProperty("Authorization", it.basicHeader()) }
         }
         if (c.responseCode != 200) throw IOException("token request failed: HTTP ${c.responseCode}")
-        val o = JSONObject(c.inputStream.use { RootfsCore.readCapped(it, MAX_JSON).toString(Charsets.UTF_8) })
+        val o = SafeJson.parse(c.inputStream.use { RootfsCore.readCapped(it, MAX_JSON).toString(Charsets.UTF_8) })
         return o.optString("token").ifEmpty { o.getString("access_token") }
     }
 
@@ -233,7 +233,7 @@ class Oci(
                 if (header != null && header.startsWith("sha256:") && header != digest) {
                     throw IOException("$name: the registry's digest $header doesn't match what it sent ($digest)")
                 }
-                return JSONObject(bytes.toString(Charsets.UTF_8)) to digest
+                return SafeJson.parse(bytes.toString(Charsets.UTF_8)) to digest
             }
             val (manifest, digest) = read(reference)
             if (!manifest.has("manifests")) return manifest to digest
