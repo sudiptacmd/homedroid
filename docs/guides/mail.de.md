@@ -246,7 +246,7 @@ Diese vermeiden die Ports, die Homedroid und seine anderen Apps nutzen (8080, 88
 
 ## Für Skripte
 
-Die API des Dashboards (gleicher Login wie der Rest, `Authorization: Bearer <dashboard password>`):
+Die API des Dashboards (gleicher Login wie der Rest, `Authorization: Bearer <API token>`, ein Admin-Token aus Settings → API tokens):
 
 - `GET /api/mail` Status, Ports, Admin-Login, gespeicherte Antworten, Modi und Einschränkungen
 - `POST /api/mail/setup` die Antworten des Assistenten

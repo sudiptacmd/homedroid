@@ -371,6 +371,35 @@ Zeichen, muss sich vom Dashboard-Passwort unterscheiden, wird nur als gesalzener
 Versuchslimits mit dem Dashboard-Passwort, und beim Setzen oder Entfernen werden Betrachter abgemeldet. Skripte können es nicht
 als Bearer-Token verwenden.
 
+### API-Tokens
+
+Skripte und andere Programme sollten **API-Tokens** verwenden, die du unter **Settings → API tokens** erstellst: Sende eines als
+`Authorization: Bearer hdt_…`. Jedes hat einen Namen, ein Ablaufdatum (30, 90 oder 365 Tage oder nie) und einen Umfang:
+**read** bekommt genau das, was eine Nur-Ansicht-Anmeldung bekommt, mit denselben Schwärzungen; **admin** kann alles, was das
+Dashboard kann, außer Tokens verwalten. Das Token wird nur einmal angezeigt und nur sein SHA-256-Hash gespeichert; jedes kann
+einzeln widerrufen werden, und die letzte Verwendung wird angezeigt. Nur ein auf diesem Handy angemeldeter Browser verwaltet Tokens.
+Das Dashboard-Passwort als Bearer-Token funktioniert weiterhin, damit bestehende Skripte weiterlaufen, ist aber
+**veraltet** und wird in einer späteren Version entfernt; Antworten darauf tragen einen `Deprecation`-Header, und
+die Einstellungen zeigen, wann es zuletzt verwendet wurde.
+
+### Anmeldung vor Syncthing und AdGuard Home
+
+Die Weboberflächen von Syncthing (8384) und AdGuard Home (3000) liegen hinter der Homedroid-Anmeldung: Die Apps lauschen
+nur auf dem Handy selbst (auf 127.0.0.2, das die Weiterleitung von Tailscale nicht erreicht), ein am Dashboard angemeldeter
+Browser kommt direkt durch, und ein Browser ohne Sitzung wird nach dem Dashboard-Passwort gefragt. Ohne Sitzung kommen nur
+zwei Dinge durch, die Homedroid jeweils vorher prüft: der echte API-Schlüssel von Syncthing (`X-API-Key` oder
+`Authorization: Bearer`; Benutzername und Passwort allein genügen nicht) und ein AdGuard-Home-Benutzername mit Passwort,
+die AdGuard akzeptiert, während es dieselbe Anfrage ohne sie ablehnt. Wiederholte falsche Schlüssel oder Passwörter
+werden gesperrt, ohne angemeldete Browser zu beeinträchtigen. Die Anmeldeseite folgt der Sprache des Browsers. Home
+Assistant und der Mailserver liegen nicht dahinter und behalten ihre eigenen Anmeldungen.
+
+**Turn off Homedroid login** auf der Karte eines Moduls lässt alles durch: Dann kann jeder im Netzwerk die Seite erreichen.
+Eine App, deren eigene Einstellungen sie woanders belassen, bleibt unangetastet, und die Karte sagt das: eine von dir
+geänderte Webadresse, AdGuard Home mit aktivierter Verschlüsselung (DNS-over-HTTPS teilt sich die Webadresse; starte das
+Modul nach dem Einschalten der Verschlüsselung neu) oder Syncthing mit HTTPS (ebenfalls neu starten). Die Anmeldesperre
+spricht einfaches HTTP und akzeptiert keine Anfragen mit Chunked-Body. qBittorrent bekommt ein eigenes erzeugtes
+Web-UI-Passwort, mit dem sich Homedroids Befehl `torrent`, Radarr, Sonarr und Prowlarr anmelden.
+
 ### Direct Share
 
 Öffne **Files & Data → Direct Share** oder gehe auf jedem Gerät direkt zu `http://<phone-ip>:8800/share/`.
@@ -484,7 +513,7 @@ unerwartet woanders zu schreiben.
 
 Installiere **Syncthing** aus den Modulen, um Ordner zwischen dem Handy und deinen Computern
 oder anderen Handys direkt über verschlüsselte Peer-to-Peer-Verbindungen zu synchronisieren, ohne Cloud-Konto. Öffne die Weboberfläche
-auf Port 8384 mit dem generierten Login von der Syncthing-Karte und koppel Geräte über
+auf Port 8384 (hinter der Dashboard-Anmeldung) mit dem generierten Login von der Syncthing-Karte und koppel Geräte über
 **Actions → Show ID**. Neue Ordner liegen standardmäßig unter **Synced folders** (diese lassen sich auf eine SD-Karte
 oder ein USB-Laufwerk verschieben, wobei Berechtigungen bei FAT32/exFAT ignoriert werden); der Sync-Traffic nutzt Port 22000 und
 die lokale Erkennung UDP 21027.
@@ -872,7 +901,7 @@ aktiven Verbindungen.
 **AdGuard Home** antwortet auf **1053**, weil Android-Apps ohne Root Port 53 nicht binden können.
 Das Tailscale von Homedroid leitet Tailnet-DNS-Port 53 dorthin weiter. Lege das Handy als benutzerdefinierten Nameserver fest
 und aktiviere in Tailscale „Override DNS servers“, oder nutze einen Router, der einen Upstream-DNS-
-Port unterstützt. Die Oberfläche von AdGuard liegt auf 3000.
+Port unterstützt. Die Oberfläche von AdGuard liegt auf 3000, hinter der Dashboard-Anmeldung.
 
 **Battery guard** ist für ein Handy, das nie sein Ladegerät verlässt, was Akkus abnutzt und
 aufbläht. Android kann das Laden ohne Root nicht stoppen, stecke das Ladegerät also in einen Smart-
@@ -899,7 +928,7 @@ aus und erscheint nur als verfügbar, wenn das Handy einen Sender meldet; andern
 keinen IR-Sender. Er nutzt nur Androids `ConsumerIrManager` (die normale `TRANSMIT_IR`-Berechtigung): kein Root und keine eigenen Netzwerk-
 aufrufe. Die Seite **IR blaster** des Dashboards zeigt die Trägerfrequenzen des Senders, sendet einen Testcode und
 zeigt ein Home-Assistant-Snippet. Von Skripten und Home Assistant aus sendest du `POST /api/ir/transmit` mit
-`Authorization: Bearer <dashboard password>` und entweder `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}`
+`Authorization: Bearer <API token>` (ein Admin-Token aus Settings → API tokens) und entweder `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}`
 (Mikrosekunden, abwechselnd an und aus, beginnend mit an) oder `{"pronto": "0000 006D …"}` (ein gelernter Pronto-Hex-Code).
 `GET /api/ir` meldet die Verfügbarkeit und die Frequenzbereiche. Anfragen werden streng geprüft (Frequenz innerhalb der
 Bereiche des Senders oder 30–60 kHz, falls er keine meldet; 1 bis 1024 Werte von 1 bis 1.000.000 Mikrosekunden; höchstens 2 Sekunden
