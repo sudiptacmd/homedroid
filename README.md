@@ -356,7 +356,7 @@ Simplified Chinese, Spanish, Russian, Ukrainian and Korean. Choose **Settings â†
 languages or follow the phone. Arabic uses a right-to-left layout. English is the source catalogue
 and fallback.
 The web dashboard follows the browser language for its main pages in German, Brazilian Portuguese,
-Arabic and Russian, as does Direct Share. The install progress bar also has Spanish and Traditional
+Arabic, Russian and Spanish, as does Direct Share. The install progress bar also has Traditional
 Chinese. Simplified Chinese, Ukrainian and Korean are phone-app only, so the dashboard stays in
 English for them. Parts of the dashboard, much of the app library, widget contents and in-app help
 remain in English everywhere. The website has English, Brazilian Portuguese and Russian routes
