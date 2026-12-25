@@ -36,7 +36,8 @@ object DdnsCore {
      * An entry from the dashboard form, or an error. A blank or masked token keeps [old]'s.
      * DuckDNS: {provider, domain ("myhome" or "myhome.duckdns.org", comma-separated for several), token};
      * Cloudflare: {provider, token (API token with DNS edit), zone (zone ID or name), record, proxied}.
-     * Both take ipv6 (also keep an AAAA record) and enabled.
+     * Both take ipv6 (also keep an AAAA record) and enabled; Cloudflare also takes ipv6Only
+     * (keep just the AAAA record and never touch the A record).
      */
     fun entry(o: JSONObject, id: String, old: JSONObject?): Result<JSONObject> {
         fun fail(m: String) = Result.failure<JSONObject>(IllegalArgumentException(m))
@@ -60,24 +61,38 @@ object DdnsCore {
                 if (!Regex("[0-9a-f]{32}").matches(zone) && DomainsCore.host(zone) == null) return fail("Enter the zone ID or the zone's domain, like example.com")
                 val record = DomainsCore.host(o.optString("record")) ?: return fail("Enter the record's full name, like home.example.com")
                 e.put("zone", zone).put("record", record).put("proxied", o.optBoolean("proxied"))
+                if (o.optBoolean("ipv6Only")) e.put("ipv6Only", true).put("ipv6", true)
             }
             else -> return fail("Choose DuckDNS or Cloudflare")
         }
         // Results of earlier updates stay, unless what is updated changed.
         val same = old != null && listOf("provider", "domain", "zone", "record").all { old.optString(it) == e.optString(it) }
         for (k in listOf("ip", "ipv6Address", "lastUpdate", "lastCheck", "result", "error")) if (same && old!!.has(k)) e.put(k, old.get(k))
+        if (e.optBoolean("ipv6Only")) e.remove("ip") // no longer kept current, so no longer shown
         return Result.success(e)
     }
 
     /** What the API shows: everything but the token. */
     fun public(e: JSONObject): JSONObject = JSONObject(e.toString()).put("token", MASK)
 
+    /** The addresses [e] keeps current, out of the ones found: IPv4 unless it is IPv6 only, and IPv6 if asked. */
+    fun addresses(e: JSONObject, ip4: String?, ip6: String?): Pair<String?, String?> =
+        ip4.takeUnless { e.optBoolean("ipv6Only") } to ip6.takeIf { e.optBoolean("ipv6") }
+
+    /** Why there is nothing to send for [e], or null if there is. */
+    fun missing(e: JSONObject, ip4: String?, ip6: String?): String? = when {
+        addresses(e, ip4, ip6).toList().any { it != null } -> null
+        e.optBoolean("ipv6Only") -> "Couldn't find a public IPv6 address; does this phone's network have IPv6?"
+        else -> "Couldn't find the phone's public address; is it online?"
+    }
+
     /** Whether [e] needs an update for these addresses: they changed, the last try failed, or it's been a day. */
-    fun due(e: JSONObject, ip4: String?, ip6: String?, now: Long): Boolean {
+    fun due(e: JSONObject, found4: String?, found6: String?, now: Long): Boolean {
+        val (ip4, ip6) = addresses(e, found4, found6)
         if (!e.optBoolean("enabled", true) || ip4 == null && ip6 == null) return false
         if (e.optString("result") != "ok") return true
         if (ip4 != null && ip4 != e.optString("ip")) return true
-        if (e.optBoolean("ipv6") && ip6 != null && ip6 != e.optString("ipv6Address")) return true
+        if (ip6 != null && ip6 != e.optString("ipv6Address")) return true
         return now - e.optLong("lastUpdate") > REFRESH_MS
     }
 
@@ -159,13 +174,13 @@ class Ddns(ctx: Context) {
     private fun tick(force: Boolean, only: String? = null) = synchronized(tickLock) {
         val entries = load().filter { only == null || it.optString("id") == only }
         if (entries.isEmpty()) return@synchronized
-        val ip4 = lookup(DdnsCore.IPV4_SOURCES, false)
+        val ip4 = if (entries.any { !it.optBoolean("ipv6Only") }) lookup(DdnsCore.IPV4_SOURCES, false) else null
         val ip6 = if (entries.any { it.optBoolean("ipv6") }) lookup(DdnsCore.IPV6_SOURCES, true) else null
         val now = System.currentTimeMillis()
         val results = entries.filter { force || DdnsCore.due(it, ip4, ip6, now) }.associate { e ->
-            val error = if (ip4 == null && ip6 == null) "Couldn't find the phone's public address; is it online?"
-            else try {
-                if (e.getString("provider") == "duckdns") duck(e, ip4, ip6) else cloudflare(e, ip4, ip6)
+            val (own4, own6) = DdnsCore.addresses(e, ip4, ip6)
+            val error = DdnsCore.missing(e, ip4, ip6) ?: try {
+                if (e.getString("provider") == "duckdns") duck(e, own4, own6) else cloudflare(e, own4, own6)
             } catch (x: Exception) { x.message ?: x.javaClass.simpleName }
             e.getString("id") to error
         }
@@ -179,9 +194,10 @@ class Ddns(ctx: Context) {
             e.put("lastCheck", now).put("result", if (error == null) "ok" else "error").put("error", error ?: JSONObject.NULL)
             if (error == null) {
                 e.put("lastUpdate", now)
-                ip4?.let { e.put("ip", it) }
-                if (e.optBoolean("ipv6")) ip6?.let { e.put("ipv6Address", it) }
-                Jobs.line("DDNS: ${e.optString("domain").ifEmpty { e.optString("record") }} → ${listOfNotNull(ip4, ip6.takeIf { e.optBoolean("ipv6") }).joinToString(", ")}")
+                val (own4, own6) = DdnsCore.addresses(e, ip4, ip6)
+                own4?.let { e.put("ip", it) }
+                own6?.let { e.put("ipv6Address", it) }
+                Jobs.line("DDNS: ${e.optString("domain").ifEmpty { e.optString("record") }} → ${listOfNotNull(own4, own6).joinToString(", ")}")
             }
         }
         save(list)
@@ -198,7 +214,7 @@ class Ddns(ctx: Context) {
         return if (code == 200 && body.trim().startsWith("OK")) null else "DuckDNS refused the update (check the name and token)"
     }
 
-    /** Finds the zone (if given by name), then creates or replaces the A (and AAAA) record. */
+    /** Finds the zone (if given by name), then creates or replaces the record of each address given: A for [ip4], AAAA for [ip6]. */
     private fun cloudflare(e: JSONObject, ip4: String?, ip6: String?): String? {
         val auth = "Bearer " + e.getString("token")
         val api = "https://api.cloudflare.com/client/v4"
@@ -212,7 +228,7 @@ class Ddns(ctx: Context) {
             zone = cf("GET", "$api/zones?name=${URLEncoder.encode(zone, "UTF-8")}").getJSONArray("result").optJSONObject(0)?.getString("id")
                 ?: return "Cloudflare has no zone called $zone for this token"
         }
-        val wanted = listOfNotNull(ip4?.let { "A" to it }, ip6?.takeIf { e.optBoolean("ipv6") }?.let { "AAAA" to it })
+        val wanted = listOfNotNull(ip4?.let { "A" to it }, ip6?.let { "AAAA" to it })
         for ((type, ip) in wanted) {
             val name = URLEncoder.encode(e.getString("record"), "UTF-8")
             val existing = cf("GET", "$api/zones/$zone/dns_records?type=$type&name=$name").getJSONArray("result").optJSONObject(0)

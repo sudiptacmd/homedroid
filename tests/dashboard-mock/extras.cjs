@@ -205,6 +205,10 @@ function ddnsState() {
     {id: 'c0ffee000002', provider: 'cloudflare', zone: 'example.com', record: 'home.example.com', proxied: false, token: '***', ipv6: true, enabled: true, ip: '203.0.113.42', ipv6Address: '2001:db8::42', lastUpdate: t - 86400000, lastCheck: t - 120000, result: 'error', error: 'Authentication error (10000): the token can’t edit this zone'},
   ];
 }
+/** A successful update: only the addresses the entry keeps current are stored, as in DdnsCore.addresses. */
+function ddnsUpdated(e) {
+  return Object.assign(e, {ip: e.ipv6Only ? undefined : '203.0.113.42', ipv6Address: e.ipv6 ? '2001:db8::42' : e.ipv6Address, lastUpdate: Date.now(), lastCheck: Date.now(), result: 'ok', error: null});
+}
 function ddnsUpsert(x, b) {
   const old = x.ddns.find(e => e.id === b.id), provider = b.provider || old?.provider;
   const token = !b.token || b.token === '***' ? (old?.provider === provider ? old.token : '') : String(b.token).trim();
@@ -219,12 +223,12 @@ function ddnsUpsert(x, b) {
     const zone = String(b.zone || '').trim().toLowerCase();
     if (!/^[0-9a-f]{32}$/.test(zone) && !hostOk(zone)) fail(400, "Enter the zone ID or the zone's domain, like example.com");
     const record = hostOk(b.record); if (!record) fail(400, "Enter the record's full name, like home.example.com");
-    Object.assign(e, {zone, record, proxied: !!b.proxied});
+    Object.assign(e, {zone, record, proxied: !!b.proxied, ...(b.ipv6Only ? {ipv6: true, ipv6Only: true} : {})});
   } else fail(400, 'Choose DuckDNS or Cloudflare');
   if (!old && x.ddns.length >= 32) fail(409, "That's the most entries this list holds");
   const i = x.ddns.findIndex(v => v.id === e.id);
   if (i >= 0) x.ddns[i] = {...e, token}; else x.ddns.push({...e, token});
-  const stored = x.ddns.find(v => v.id === e.id); Object.assign(stored, {ip: '203.0.113.42', lastUpdate: Date.now(), lastCheck: Date.now(), result: 'ok', error: null});
+  const stored = x.ddns.find(v => v.id === e.id); ddnsUpdated(stored);
   return pub(stored);
 }
 const pub = e => ({...e, token: '***'});
@@ -781,7 +785,7 @@ function route(x, p, s, method, b, raw, url, res, send, ctx) {
   if (area === 'ddns') {
     if (method === 'GET' && !rest.length) return send(res, {entries: x.ddns.map(pub)});
     if (method === 'POST' && !rest.length) return send(res, ddnsUpsert(x, b));
-    if (method === 'POST' && rest[1] === 'update') { const e = need(x.ddns.find(v => v.id === rest[0]), 'No such entry'); Object.assign(e, {ip: '203.0.113.42', lastUpdate: Date.now(), lastCheck: Date.now(), result: 'ok', error: null}); return send(res, pub(e)); }
+    if (method === 'POST' && rest[1] === 'update') { const e = need(x.ddns.find(v => v.id === rest[0]), 'No such entry'); ddnsUpdated(e); return send(res, pub(e)); }
     if (method === 'DELETE' && rest.length === 1) { need(x.ddns.find(v => v.id === rest[0]), 'No such entry'); x.ddns = x.ddns.filter(v => v.id !== rest[0]); return send(res, ok); }
     return false;
   }

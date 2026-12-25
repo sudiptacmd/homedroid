@@ -50,7 +50,26 @@ test('domains: targets, labels and the request body', () => {
 });
 test('ddns bodies keep a blank token and name entries', () => {
   assert.equal(H.ddnsBody({provider: 'duckdns', domain: ' me ', token: ''}).token, ''); assert.equal(H.ddnsBody({provider: 'cloudflare', zone: 'a.com', record: 'h.a.com', proxied: 1}).proxied, true);
+  const cf = {provider: 'cloudflare', zone: 'a.com', record: 'h.a.com'};
+  assert.equal(H.ddnsBody({...cf, ipv6Only: true}).ipv6Only, true); assert.equal(H.ddnsBody({...cf, ipv6Only: true}).ipv6, true, 'IPv6 only includes the AAAA record');
+  assert.equal('ipv6Only' in H.ddnsBody(cf), false); assert.equal('ipv6Only' in H.ddnsBody({provider: 'duckdns', domain: 'me', ipv6Only: true}), false, 'Cloudflare only');
   assert.equal(H.ddnsName({provider: 'duckdns', domain: 'a,b'}), 'a.duckdns.org, b.duckdns.org');
+});
+test('ddns form: IPv6 only locks the AAAA box and gives its choice back', () => {
+  const from = html.indexOf('function ddnsSyncIpv6('), sync = vm.runInNewContext(`(${html.slice(from, html.indexOf('\n}\n', from) + 2)})`);
+  const box = checked => ({checked, disabled: false, dataset: {}});
+  const f = {provider: {value: 'cloudflare'}, ipv6: box(false), ipv6Only: box(true)};
+  sync({elements: f}); assert.equal(f.ipv6.checked, true); assert.equal(f.ipv6.disabled, true);
+  sync({elements: f}); f.ipv6Only.checked = false;
+  sync({elements: f}); assert.equal(f.ipv6.checked, false); assert.equal(f.ipv6.disabled, false);
+  f.ipv6Only.checked = true; f.provider.value = 'duckdns';
+  sync({elements: f}); assert.equal(f.ipv6.disabled, false, 'the hidden box has no say for DuckDNS');
+});
+test('ddns card: an IPv6-only entry says so', () => {
+  const from = html.indexOf('function ddnsCard('), src = html.slice(from, html.indexOf('\n}\n', from) + 2);
+  const card = vm.runInNewContext(`(${src})`, {DDNS_PROVIDERS: H.DDNS_PROVIDERS, ddnsName: H.ddnsName, esc: String, icon: () => '', timeAgo: () => 'now', switchBtn: () => ''});
+  const e = {id: '1', provider: 'cloudflare', record: 'h.a.com', ipv6: true, ipv6Address: '2001:db8::42', enabled: true, lastCheck: 1, result: 'ok'};
+  assert.match(card({...e, ipv6Only: true}), /class="chip">IPv6 only</); assert.match(card(e), /class="chip">IPv6</);
 });
 test('deployments: env, steps, balancing, hooks and workflow', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(H.envToMap('A=1\nB=***\n=x\nC = two=2'))), {A: '1', C: 'two=2'});
@@ -141,6 +160,9 @@ test('mock: domains, logs, ddns and firewall', async t => {
   assert.ok((await r('domains/logs?host=photos.example.org')).data.entries.every(e => e.host === 'photos.example.org'));
   const dd = (await r('ddns')).data.entries; assert.equal(dd[0].token, '***');
   assert.equal((await r('ddns', 'POST', {provider: 'duckdns', domain: 'x'})).status, 400);
+  const six = (await r('ddns', 'POST', {provider: 'cloudflare', token: 'tok', zone: 'example.com', record: 'six.example.com', ipv6Only: true})).data;
+  assert.equal(six.ipv6Only, true); assert.equal(six.ipv6, true); assert.equal(six.ip, undefined); assert.equal(six.ipv6Address, '2001:db8::42');
+  assert.equal((await r(`ddns/${six.id}/update`, 'POST')).data.ip, undefined);
   assert.equal((await r('ddns', 'POST', {id: dd[0].id, provider: 'duckdns', domain: 'myhome2', token: '***'})).data.domain, 'myhome2'); assert.equal((await r(`ddns/${dd[0].id}/update`, 'POST')).data.result, 'ok');
   const fw = (await r('firewall')).data; assert.ok(fw.you);
   assert.equal((await r('firewall', 'POST', {rules: [{action: 'deny', cidr: '192.168.0.0/16', scope: 'dashboard'}]})).status, 409);
