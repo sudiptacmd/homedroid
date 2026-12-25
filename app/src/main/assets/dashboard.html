@@ -3121,6 +3121,12 @@ const DASH_ROWS = [
   ['Enter a valid container image, like traefik/whoami:v1.10.3 or ghcr.io/org/app:tag', 'Digite uma imagem válida, como traefik/whoami:v1.10.3 ou ghcr.io/org/app:tag', 'أدخل صورة حاوية صالحة، مثل traefik/whoami:v1.10.3 أو ghcr.io/org/app:tag', 'Введите образ, например traefik/whoami:v1.10.3 или ghcr.io/org/app:tag', "Gib ein gültiges Container-Image ein, etwa traefik/whoami:v1.10.3 oder ghcr.io/org/app:tag"],
   ['Choose port 0 (none) or a port between 1024 and 65535 not reserved by Homedroid', 'Escolha a porta 0 (nenhuma) ou uma de 1024 a 65535 não reservada pelo Homedroid', 'اختر المنفذ 0 (بلا منفذ) أو منفذًا بين 1024 و65535 غير محجوز لـ Homedroid', 'Выберите порт 0 (без порта) или 1024–65535, не занятый Homedroid', "Wähle Port 0 (keiner) oder einen nicht von Homedroid reservierten Port zwischen 1024 und 65535"],
   ['Port %1 is already used by %2', 'A porta %1 já é usada por %2', 'المنفذ %1 مستخدم من %2', 'Порт %1 уже занят: %2', "Port %1 wird bereits von %2 verwendet"],
+  ['Made %1', 'Criado em %1', 'أُنشئ في %1', 'Создан %1', 'Erstellt am %1'],
+  ['Expires %1', 'Expira em %1', 'ينتهي في %1', 'Истекает %1', 'Läuft ab am %1'],
+  ['Expired %1', 'Expirou em %1', 'انتهت صلاحيته في %1', 'Истёк %1', 'Abgelaufen am %1'],
+  ['last used %1', 'usado pela última vez em %1', 'آخر استخدام في %1', 'последнее использование %1', 'zuletzt verwendet am %1'],
+  ['never used', 'nunca usado', 'لم يُستخدم قط', 'ещё не использовался', 'nie verwendet'],
+  ['Revoke %1', 'Revogar %1', 'إلغاء %1', 'Отозвать %1', 'Widerrufen: %1'],
   ['Revoke %1?', 'Revogar %1?', 'إلغاء %1؟', 'Отозвать %1?', '%1 widerrufen?'],
 // ---- rows end
 ];
@@ -12457,14 +12463,14 @@ $('#settingsForm').onsubmit = async e => {
 const API_TOKEN_SCOPES = {read: 'Read only', admin: 'Admin'};
 function drawApiTokens(tokens) {
   const when = t => t ? dateFmt.format(t) : '';
-  setHTML($('#apiTokenList'), tokens.map(t => {
-    const state = t.expired ? `<span style="color:var(--bad)">Expired ${esc(when(t.expires))}</span>`
-      : t.expires ? `Expires ${esc(when(t.expires))}` : 'Never expires';
+  setHTML($('#apiTokenList'), tokens.map(tok => {
+    const state = tok.expired ? `<span style="color:var(--bad)">${esc(t('Expired %1', when(tok.expires)))}</span>`
+      : esc(tok.expires ? t('Expires %1', when(tok.expires)) : t('Never expires'));
     return `<div class="item">
       <span class="ficon">${icon('key')}</span>
-      <div class="grow"><div class="name ellipsis">${esc(t.name)} <span class="hint">· ${esc(API_TOKEN_SCOPES[t.scope] || t.scope)}</span></div>
-        <div class="hint">Made ${esc(when(t.created))} · ${state} · ${t.lastUsed ? 'last used ' + esc(when(t.lastUsed)) : 'never used'}</div></div>
-      <div class="acts"><button class="btn ghost sm icon danger" data-act="revokeApiToken" data-id="${esc(t.id)}" data-name="${esc(t.name)}" title="Revoke" aria-label="Revoke ${esc(t.name)}">${icon('trash')}</button></div>
+      <div class="grow"><div class="name ellipsis"><span translate="no">${esc(tok.name)}</span> <span class="hint">· ${esc(t(API_TOKEN_SCOPES[tok.scope] || tok.scope))}</span></div>
+        <div class="hint">${esc(t('Made %1', when(tok.created)))} · ${state} · ${esc(tok.lastUsed ? t('last used %1', when(tok.lastUsed)) : t('never used'))}</div></div>
+      <div class="acts"><button class="btn ghost sm icon danger" data-act="revokeApiToken" data-id="${esc(tok.id)}" data-name="${esc(tok.name)}" title="Revoke" aria-label="${esc(t('Revoke %1', tok.name))}">${icon('trash')}</button></div>
     </div>`;
   }).join('') || `<div class="empty">${icon('key')}<div>No API tokens yet.</div></div>`);
 }
