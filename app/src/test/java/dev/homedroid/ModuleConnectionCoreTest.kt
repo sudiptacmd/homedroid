@@ -32,7 +32,7 @@ class ModuleConnectionCoreTest {
         path.mkdir()
         assertNull(ModuleConnection("homedroid", "/password").password(root))
         path.delete()
-        Files.createSymbolicLink(path.toPath(), outside.toPath())
+        linkOrSkip(path.toPath(), outside.toPath())
         assertNull(ModuleConnection("homedroid", "/password").password(root))
     }
 
@@ -52,7 +52,7 @@ class ModuleConnectionCoreTest {
 
         assertNull(ModuleConnection("admin@homedroid.local", "@data/../outside-data").password(alpine, appData))
         val link = n8nDir.resolve("link")
-        Files.createSymbolicLink(link.toPath(), outside.toPath())
+        linkOrSkip(link.toPath(), outside.toPath())
         assertNull(ModuleConnection("admin@homedroid.local", "@data/n8n/link").password(alpine, appData))
     }
 }

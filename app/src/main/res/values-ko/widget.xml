@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_status_label">Homedroid 상태</string>
+    <string name="widget_clock_label">Dock 시계</string>
+    <string name="widget_clock_description">서버 상태가 함께 보이는 시계입니다. 탭하면 Dock 모드가 열립니다.</string>
+    <string name="dock_dream_label">Homedroid Dock</string>
+</resources>

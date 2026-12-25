@@ -162,12 +162,56 @@ call() { # app method path [json]
 up() { installed "$1" && call "$1" GET /system/status >/dev/null 2>&1; }
 wait_up() { i=0; until up "$1"; do i=$((i + 1)); [ $i -gt 120 ] && return 1; sleep 5; done; }
 
-# Fresh installs and affected existing installs have Forms enabled but no user. Use the
-# authenticated host settings API while Forms remains enabled, preserving all other settings.
+# Fresh installs and affected existing installs have Forms enabled but no Homedroid account.
+# Use the authenticated host settings API while Forms remains enabled, preserving all other
+# settings. Sonarr 5 creates its own "sonarr" account with a random password when it starts
+# (InitialUserService) and logs that password under "Auth". Only an untouched generated account
+# is taken over: the log must show InitialUserService created it and that password must still
+# sign in, so an account the user named "sonarr" themselves keeps its password. A login Sonarr
+# rejects marks the account as checked so the helper never repeats failed attempts (5 of them
+# lock out the browser for 5 minutes).
+sonarr_initial_password() {
+  # Sonarr rotates the log at 1 MB, keeping sonarr.0.txt (newest) to sonarr.4.txt.
+  for n in '' .0 .1 .2 .3 .4; do
+    logfile="$R/var/lib/sonarr/logs/sonarr$n.txt"
+    [ -r "$logfile" ] || continue
+    found=$(sed -n "s/^.*|Warn|Auth|Authentication is enabled and no user existed, created 'sonarr' with the password: \([A-Za-z0-9]\{20\}\).*\$/\1/p" "$logfile" | tail -n 1)
+    if [ -n "$found" ]; then printf '%s' "$found"; return 0; fi
+  done
+  return 1
+}
+sonarr_initial_login() { # password -> 0 signed in, 2 rejected, 1 transient failure
+  reply=$(printf 'username=sonarr&password=%s' "$1" | curl -sS -m 10 -o /dev/null -w '%{http_code} %{redirect_url}' \
+    -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @- \
+    "http://127.0.0.1:$(port sonarr)/login" 2>/dev/null) || return 1
+  case $reply in
+    '302 '*loginFailed=true*) return 2 ;;
+    '302 '*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 initial_login() (
   login="$R/var/lib/$1/.homedroid-password"
   host=$(call "$1" GET /config/host/1 2>/dev/null) || return 1
-  printf '%s' "$host" | jq -e '.id == 1 and .username == "" and .authenticationMethod == "forms" and .authenticationRequired == "enabled"' >/dev/null || return 0
+  printf '%s' "$host" | jq -e '.id == 1 and .authenticationMethod == "forms" and .authenticationRequired == "enabled"' >/dev/null || return 0
+  user=$(printf '%s' "$host" | jq -r '.username // ""')
+  case $user in
+    '') ;;
+    sonarr)
+      [ "$1" = sonarr ] || return 0
+      marker="$R/var/lib/sonarr/.homedroid-generated-login-rejected"
+      [ -e "$marker" ] && return 0
+      generated=$(sonarr_initial_password)
+      [ -n "$generated" ] || return 0
+      sonarr_initial_login "$generated"
+      case $? in
+        0) ;;
+        2) : > "$marker"; return 0 ;;
+        *) return 1 ;;
+      esac
+      ;;
+    *) return 0 ;;
+  esac
   umask 077
   if [ ! -s "$login" ]; then
     password=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')

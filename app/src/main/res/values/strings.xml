@@ -173,15 +173,18 @@
     <string name="lock_use_pin">Use PIN</string>
 
     <string name="settings_language">Language</string>
-    <string name="settings_language_body">Language for the main phone app screens. English is selected by default; Português (Brasil), العربية, 繁體中文（台灣）, Español and Русский are also available. The dashboard and help pages are still in English, and some phone screens are not translated yet.</string>
     <string name="settings_language_follows">System default follows the phone (%1$s).</string>
+    <string name="settings_language_note">This changes only the phone app language. The web dashboard follows your browser language when supported.</string>
     <string name="settings_language_system">System default</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
     <string name="settings_language_arabic">العربية</string>
     <string name="settings_language_chinese">繁體中文（台灣）</string>
+    <string name="settings_language_chinese_simplified">简体中文</string>
     <string name="settings_language_spanish">Español</string>
     <string name="settings_language_russian">Русский</string>
+    <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_german">Deutsch</string>
     <string name="settings_display">Display</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_body">OLED black saves power and is gentlest on OLED screens</string>
@@ -446,6 +449,15 @@
     <string name="settings_keys_saved">SSH keys saved</string>
     <string name="apps_search">Search apps</string>
     <string name="apps_no_matches">No matching apps</string>
+    <string name="apps_custom_not_isolated">Custom image: not isolated like Docker. It runs with Homedroid\'s own access, including shared storage it can reach, so only run images you trust.</string>
+    <string name="apps_filter_all">All</string>
+    <string name="apps_filter_running">Running</string>
+    <string name="apps_filter_installed">Installed</string>
+    <string name="apps_show_all">Show all apps</string>
+    <string name="apps_empty_running_title">Nothing is running</string>
+    <string name="apps_empty_running_body">Install an app or turn one on, and it appears here.</string>
+    <string name="apps_empty_installed_title">No apps installed yet</string>
+    <string name="apps_empty_installed_body">Pick one from the library to get started. Installs run in the background.</string>
     <string name="apps_mosquitto_description">MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.</string>
     <string name="apps_mosquitto_resource_note">Memory use grows with connected devices and queued messages.</string>
     <string name="apps_minecraft_description">Host a Minecraft Java Edition server with Paper. Pick a Paper version, accept the Minecraft EULA from the manage sheet, and join this phone on port 25565 with a matching Java Edition client.</string>
@@ -588,8 +600,13 @@
     <string name="apps_opencode_resource_note">Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.</string>
     <string name="apps_brightbean_description">Self-hosted social media scheduling, approvals, inbox and media library across 10+ platforms. Sign in with the admin account under Connection details and change the password after first sign-in. The first install takes a while (about 450 MB, including building the web assets).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.</string>
+    <string name="apps_holyarrs_description">All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr: movies, shows, music, requests, subtitles and download management in one lightweight app. Shares the Media library folder with Jellyfin and qBittorrent/aria2. Do not let it manage the same folders as Radarr or Sonarr: they can rename, replace or re-download each other’s files. Open the page on a trusted network to create your owner account. HolyArrs contacts api.holyarrs.com as soon as it starts and registers this install there; that server counts installs by country. You can turn off “Count this install” in HolyArrs under Settings &gt; General, but only after that first contact.</string>
+    <string name="apps_holyarrs_resource_note">Single Go app with SQLite; busier during searches, library scans or archive extraction.</string>
     <string name="settings_repeater_unsupported">This phone does not support the Wi-Fi Direct feature the repeater needs</string>
     <string name="settings_repeater_error">Could not create the Wi-Fi network. See the service log for details.</string>
+    <string name="module_navidrome_description">Stream your music in a browser or a Subsonic app. Create the first admin account on a trusted network.</string>
+    <string name="module_navidrome_library">Music library</string>
+    <string name="module_navidrome_resources">Direct streaming uses little CPU. Scanning and transcoding use more.</string>
     <string name="module_audiobookshelf_description">Stream audiobooks and podcasts and sync your listening progress across devices.</string>
     <string name="module_audiobookshelf_library">Audiobook library</string>
     <string name="module_audiobookshelf_resources">Direct playback uses little CPU. Scans and audio conversion can use more.</string>
@@ -657,4 +674,10 @@
     <string name="disclosure_install_updates_body">To update Homedroid from its dashboard, Android needs “Install unknown apps” turned on for Homedroid. Homedroid uses it only to install its own updates, which are checked against the release\'s SHA256SUMS and must be signed with the same key as this app. It installs nothing else, and Android still asks you to confirm each update. Android will open its settings next. You can turn it off at any time there.</string>
     <string name="update_allow_notification_title">Allow Homedroid updates</string>
     <string name="update_allow_notification_text">Tap to read why and open the Android setting</string>
+    <string name="battery_guard_channel">Battery guard</string>
+    <string name="battery_guard_critical_title">Battery at %1$d%% and not charging</string>
+    <string name="battery_guard_critical_body">The phone is running low without power. Check the charger now, and the smart plug if you use one, or the phone will switch off and take the server with it.</string>
+    <string name="battery_guard_not_charging_title">Charging hasn\'t resumed</string>
+    <string name="battery_guard_not_charging_body">Battery guard asked the plug to switch on %1$d minutes ago and the phone still isn\'t charging (%2$d%%). Check that the plug answers and the charger has power.</string>
+    <string name="settings_language_ukrainian">Українська</string>
 </resources>

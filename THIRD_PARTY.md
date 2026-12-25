@@ -29,9 +29,11 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 | Local asset | Upstream artwork | Upstream license |
 |-------------|------------------|------------------|
 | adguard.png | [AdguardTeam/AdGuardHome/client_v2/public/assets/favicon.svg](https://github.com/AdguardTeam/AdGuardHome/blob/9b0e2cc755c3bcb9aa88a4ee2ee228bdb2407d49/client_v2/public/assets/favicon.svg) | GPL-3.0 |
+| navidrome.png | [navidrome/navidrome/resources/logo-192x192.png](https://github.com/navidrome/navidrome/blob/v0.65.0/resources/logo-192x192.png) | GPL-3.0-or-later |
 | audiobookshelf.png | [advplyr/audiobookshelf/client/static/icon.svg](https://github.com/advplyr/audiobookshelf/blob/1430c9fc642d586ff91c8d4cbed20aab2c47e473/client/static/icon.svg) | GPL-3.0 |
 | filex.png | [BRF-Tech/filex/web/public/favicon.svg](https://github.com/BRF-Tech/filex/blob/5c2050b950a1ff159228fcfcf77c08141843f048/web/public/favicon.svg) | MIT |
 | hermes-agent.png | [NousResearch/hermes-agent/assets/icon-master.svg](https://github.com/NousResearch/hermes-agent/blob/3158e0779add50282a6fa69e16e4eb2a26a9a623/assets/icon-master.svg) | MIT |
+| holyarrs.png | [HolyArrs/HolyArrs/app/frontend/static/brand/icon-192.png](https://github.com/HolyArrs/HolyArrs/blob/50f4248cdd8ed7c32efb3410d2651daaba9bbc11/app/frontend/static/brand/icon-192.png) | AGPL-3.0 |
 | homeassistant.png | [home-assistant/frontend/public/static/icons/favicon-192x192.png](https://github.com/home-assistant/frontend/blob/fb36af8945d972744bc14c6b3c16bcd2e4e81995/public/static/icons/favicon-192x192.png) | Apache-2.0 |
 | immich.png | [immich-app/immich/design/immich-logo.svg](https://github.com/immich-app/immich/blob/97d81caa805c5ef512d7a4b838cf9abee49b3f05/design/immich-logo.svg) | AGPL-3.0 |
 | jellyfin.png | [jellyfin/jellyfin-ux/branding/SVG/icon-transparent.svg](https://github.com/jellyfin/jellyfin-ux/blob/69a2b7b1237732a134dd501ff55b9404cf2d1601/branding/SVG/icon-transparent.svg) | CC BY-SA 4.0 |
@@ -77,3 +79,4 @@ user installs the corresponding app, and remain under their own licenses:
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - Hermes Agent image (MIT; bundled components have their own licenses): https://github.com/NousResearch/hermes-agent.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
+- HolyArrs release binary (AGPL-3.0): https://github.com/HolyArrs/HolyArrs

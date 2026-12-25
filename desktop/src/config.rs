@@ -5,7 +5,7 @@ use std::{
     io::{self, Write},
     path::PathBuf,
 };
-#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct Config {
     pub address: String,
@@ -14,7 +14,23 @@ pub struct Config {
     pub phone: String,
     pub phone_id: String,
     pub allow_commands: bool,
+    /// With commands allowed: ask here before each one starts a process (default on).
+    pub ask_before_commands: bool,
     pub camera_presets: std::collections::BTreeMap<String, serde_json::Value>,
+}
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            address: String::new(),
+            token: String::new(),
+            computer_id: String::new(),
+            phone: String::new(),
+            phone_id: String::new(),
+            allow_commands: false,
+            ask_before_commands: true,
+            camera_presets: Default::default(),
+        }
+    }
 }
 impl Config {
     pub fn path() -> io::Result<PathBuf> {
@@ -117,6 +133,12 @@ mod tests {
             Config::parse(r#"{"allowCommands":true}"#)
                 .unwrap()
                 .allow_commands
+        );
+        assert!(Config::parse("{}").unwrap().ask_before_commands);
+        assert!(
+            !Config::parse(r#"{"askBeforeCommands":false}"#)
+                .unwrap()
+                .ask_before_commands
         );
         assert!(Config::parse(r#"{"token":"oops"}"#).is_err());
         assert!(Config::parse(r#"{"allowCommand":true}"#).is_err());

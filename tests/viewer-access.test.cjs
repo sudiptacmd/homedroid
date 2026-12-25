@@ -200,7 +200,7 @@ test('buttons are dimmed and blocked for a viewer except looking, signing out an
 test('the copy covers every dashboard language with the same keys, and the page keys exist', () => {
   const p = page();
   const copy = p.run('viewerCopy'), keys = Object.keys(copy.en).sort();
-  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'en', 'pt-BR', 'ru']);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru']);
   for (const [lang, table] of Object.entries(copy)) {
     assert.deepEqual(Object.keys(table).sort(), keys, lang);
     for (const [k, v] of Object.entries(table)) assert.ok(v.trim(), `${lang}.${k}`);

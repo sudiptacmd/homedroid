@@ -20,7 +20,7 @@
 <meta property="og:image" content="https://homedroid.seltiv.com/img/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Homedroid 1.3.0: an old Android phone running a home server and web dashboard">
+<meta property="og:image:alt" content="Homedroid 2.1.0: an old Android phone running a home server and web dashboard">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Homedroid: превратите старый телефон на Android в домашний сервер">
 <meta name="twitter:description" content="Превратите старый телефон на Android в домашний сервер с Homedroid. Храните файлы, соберите домашний NAS или разместите лёгкие веб-приложения без root.">
@@ -46,7 +46,7 @@
   "@id": "https://homedroid.seltiv.com/#app",
   "name": "Homedroid",
   "url": "https://homedroid.seltiv.com/ru/",
-  "softwareVersion": "1.3.0",
+  "softwareVersion": "2.1.0",
   "operatingSystem": "Android 8 or newer",
   "applicationCategory": "UtilitiesApplication",
   "license": "https://github.com/sudiptacmd/homedroid/blob/main/LICENSE",
@@ -55,7 +55,7 @@
     "price": "0",
     "priceCurrency": "USD"
   },
-  "downloadUrl": "https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0",
+  "downloadUrl": "https://github.com/sudiptacmd/homedroid/releases/tag/v2.1.0",
   "screenshot": "https://homedroid.seltiv.com/media/dashboard-overview.webp",
   "author": {
     "@id": "https://homedroid.seltiv.com/#author"
@@ -86,7 +86,7 @@
   "@id": "https://homedroid.seltiv.com/desktop/#app",
   "name": "Homedroid Desktop",
   "url": "https://homedroid.seltiv.com/desktop/",
-  "softwareVersion": "1.3.0",
+  "softwareVersion": "2.1.0",
   "operatingSystem": [
     "Linux",
     "Windows",
@@ -99,7 +99,7 @@
     "price": "0",
     "priceCurrency": "USD"
   },
-  "downloadUrl": "https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0",
+  "downloadUrl": "https://github.com/sudiptacmd/homedroid/releases/tag/v2.1.0",
   "screenshot": "https://homedroid.seltiv.com/media/phone-macropads-oled.webp",
   "author": {
     "@id": "https://homedroid.seltiv.com/#author"
@@ -139,7 +139,7 @@
       "@type": "HowToStep",
       "position": 1,
       "name": "Install the APK",
-      "text": "Download the 1.3.0 APK for your phone. Allow installation from your browser or file manager, then open Homedroid.",
+      "text": "Download the 2.1.0 APK for your phone. Allow installation from your browser or file manager, then open Homedroid.",
       "url": "https://homedroid.seltiv.com/#start"
     },
     {
@@ -210,7 +210,7 @@
 <main id="main">
 <section class="hero wrap">
 <div class="hero-copy">
-<a class="release-pill" href="#skachat"><span class="status-dot"></span> Версия 1.3.0</a>
+<a class="release-pill" href="#skachat"><span class="status-dot"></span> Версия 2.1.0</a>
 <h1>Ваш старый телефон на Android может стать домашним сервером.</h1>
 <p class="lead">Делитесь файлами в домашней сети, не оставляя ПК включённым круглосуточно, создавайте резервные копии фотографий или размещайте лёгкие веб-приложения для своей команды. Один APK, веб-панель и без root.</p>
 <div class="actions">
@@ -256,9 +256,9 @@
 <p>Homedroid объединяет серверные инструменты с экраном, батареей, Wi-Fi и хранилищем телефона. Вы сами решаете, какие сервисы включить.</p>
 </div>
 <div class="feature-grid">
-<article class="feature"><span class="eyebrow">01 / МЕДИА</span><h3>Смотрите свои видео дома.</h3><p>Установите Jellyfin и соберите медиатеку на том же устройстве.</p><p>Слушайте аудиокниги и подкасты с Audiobookshelf и продолжайте с того же места на другом устройстве.</p></article>
+<article class="feature"><span class="eyebrow">01 / МЕДИА</span><h3>Смотрите свои видео дома.</h3><p>Установите Jellyfin и соберите медиатеку на том же устройстве.</p><p>Слушайте музыку через Navidrome в браузере или приложении Subsonic.</p><p>Слушайте аудиокниги и подкасты с Audiobookshelf и продолжайте с того же места на другом устройстве.</p></article>
 <article class="feature"><span class="eyebrow">02 / ФАЙЛЫ</span><h3>NAS в вашей сети.</h3><p>Работайте с файлами в браузере и передавайте данные по SFTP.</p><p>filex даёт ссылки для обмена, запросы файлов и доступ по WebDAV на порту 5212.</p><p>В прямом обмене выберите устройство, отметьте свои файлы и дождитесь одного подтверждения. Файлы идут напрямую между браузерами по шифрованному соединению. Для приёма больших файлов в Safari используйте доверенный HTTPS-адрес.</p></article>
-<article class="feature"><span class="eyebrow">03 / СЕРВИСЫ</span><h3>Размещайте свои приложения.</h3><p>Запускайте Hermes Agent на 64-битном телефоне с веб-интерфейсом, защищённым паролем; он доступен через частный HTTPS и слушает только 127.0.0.1:9120.</p><p>Установите сервисы из каталога и управляйте всем через локальную веб-панель. Используйте Eclipse Mosquitto как MQTT-брокер с паролем на порту 18830 или автоматизируйте процессы с n8n на порту 5678.</p><p>Организуйте ретро-игры с Romm на порту 8095 и делитесь игровыми клипами через Fireshare на порту 8010.</p><p>Разверните сервер Minecraft Java Edition с Paper на 64-битном телефоне. Выберите версию Paper, примите EULA Minecraft на карточке модуля — и сервер запустится сам. Подключайтесь из Minecraft по порту 25565.</p><p>На телефонах с ИК-излучателем модуль «ИК-передатчик» (по умолчанию выключен) отправляет ИК-коды телевизорам и кондиционерам, например из автоматизаций Home Assistant.</p></article>
+<article class="feature"><span class="eyebrow">03 / СЕРВИСЫ</span><h3>Размещайте свои приложения.</h3><p>Запускайте Hermes Agent на 64-битном телефоне с веб-интерфейсом, защищённым паролем; он доступен через частный HTTPS и слушает только 127.0.0.1:9120.</p><p>Установите сервисы из каталога и управляйте всем через локальную веб-панель. Используйте Eclipse Mosquitto как MQTT-брокер с паролем на порту 18830 или автоматизируйте процессы с n8n на порту 5678.</p><p>Организуйте ретро-игры с Romm на порту 8095 и делитесь игровыми клипами через Fireshare на порту 8010. Управляйте фильмами, сериалами, музыкой, запросами и субтитрами в одном приложении HolyArrs на порту 6262. HolyArrs связывается с api.holyarrs.com сразу после запуска и регистрирует там эту установку; этот сервер подсчитывает установки по странам. «Count this install» можно выключить в HolyArrs в разделе Settings &gt; General, но только после этого первого обращения.</p><p>Разверните сервер Minecraft Java Edition с Paper на 64-битном телефоне. Выберите версию Paper, примите EULA Minecraft на карточке модуля — и сервер запустится сам. Подключайтесь из Minecraft по порту 25565.</p><p>На телефонах с ИК-излучателем модуль «ИК-передатчик» (по умолчанию выключен) отправляет ИК-коды телевизорам и кондиционерам, например из автоматизаций Home Assistant.</p></article>
 <article class="feature"><span class="eyebrow">04 / ДОСТУП</span><h3>Подключайтесь откуда угодно.</h3><p>Используйте варианты удалённого доступа, которые вы настроили и контролируете.</p></article>
 <article class="feature"><span class="eyebrow">05 / КОНТРОЛЬ</span><h3>Следите за тем, что происходит.</h3><p>Сервисы, хранилище и состояние устройства на одном экране.</p></article>
 <article class="feature"><span class="eyebrow">06 / ПРИВАТНОСТЬ</span><h3>Вы решаете, что подключать.</h3><p>Ни аккаунтов, ни телеметрии. Внешние сервисы используются только когда вы их настроили.</p><p>Журналы сервисов и установки хранятся на телефоне и пишутся пакетами, а не построчно. Включите <em>Хранить журналы только в памяти</em> в настройках, чтобы не записывать их в хранилище; при перезапуске сервера они теряются.</p></article>
@@ -271,14 +271,14 @@
 <h2>Установите. Запустите сервер. Откройте панель.</h2>
 <p>Приложение работает на Android 8 или новее и не требует root или изменённой прошивки. Immich, Home Assistant, Jellyfin и локальные модели llama.cpp нуждаются в 64-битном телефоне; локальным моделям также нужен Android 10 или новее.</p>
 <div class="actions">
-<a class="button primary" href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-1.3.0-arm64-v8a.apk">Скачать APK · ARM64 <span aria-hidden="true">↓</span></a>
+<a class="button primary" href="https://github.com/sudiptacmd/homedroid/releases/download/v2.1.0/homedroid-2.1.0-arm64-v8a.apk">Скачать APK · ARM64 <span aria-hidden="true">↓</span></a>
 <a class="button" href="/ru/faq/">Читать вопросы и ответы</a>
 </div>
 <p class="fine" data-release-downloads hidden><strong></strong> загрузок приложения на GitHub</p>
 <p class="fine">Другие сборки APK:
-<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-1.3.0-armeabi-v7a.apk">ARM 32-бит</a> ·
-<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-1.3.0-x86_64.apk">x86_64 и эмуляторы</a> ·
-<a href="https://github.com/sudiptacmd/homedroid/releases/download/v1.3.0/homedroid-1.3.0-universal.apk">универсальный APK</a></p>
+<a href="https://github.com/sudiptacmd/homedroid/releases/download/v2.1.0/homedroid-2.1.0-armeabi-v7a.apk">ARM 32-бит</a> ·
+<a href="https://github.com/sudiptacmd/homedroid/releases/download/v2.1.0/homedroid-2.1.0-x86_64.apk">x86_64 и эмуляторы</a> ·
+<a href="https://github.com/sudiptacmd/homedroid/releases/download/v2.1.0/homedroid-2.1.0-universal.apk">универсальный APK</a></p>
 </div>
 </section>
 </main>

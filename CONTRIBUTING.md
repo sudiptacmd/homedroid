@@ -61,6 +61,27 @@ WSL or Linux. For Kotlin/dashboard-only changes, unchanged native libraries can
 be extracted from a checksum-verified matching project release into `app/src/main/jniLibs`.
 Do not use cached release binaries to validate changes to native sources.
 
+### Running the tests
+
+One command runs every suite this computer can run, on Linux, macOS or Windows:
+
+```sh
+node tools/test.mjs                 # Node, Kotlin (JVM) and desktop (Rust) tests
+node tools/test.mjs --suite node    # just one suite: node, jvm or desktop
+node tools/test.mjs --list          # what it found and what would run
+```
+
+It works out the platform for you. It finds `sh` (Git for Windows' on Windows), uses `gradlew`
+or `gradlew.bat`, and finds the Android SDK from `ANDROID_HOME`, `ANDROID_SDK_ROOT` or
+`local.properties`. A suite whose tools are missing is skipped with the reason, not failed.
+
+The media-stack helper tests need `curl`, `jq`, `flock`, `sleep` and `sed` from the shell. If
+`jq` is missing, the runner downloads a pinned release into `.tools/` (ignored by git), checks
+its SHA-256, and uses it only for the tests; pass `--no-install` (or set `HOMEDROID_NO_INSTALL=1`)
+to never download. On Windows it runs `jq.exe` with `-b`, because otherwise jq writes CRLF line
+endings. `flock` and `sleep` come with a standard Git for Windows; a trimmed portable Git
+lacks them, so those tests are skipped there (use WSL or install Git for Windows to run them).
+
 Local debug APKs use a local debug signing key. Updating an installed release while preserving
 its data requires its original signing key; restore `keystore.properties` and that keystore
 from the signing computer before building a release update. Do not uninstall the existing app

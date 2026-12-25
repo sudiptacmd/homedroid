@@ -43,6 +43,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         addAll(listOf("-0", "--link2symlink", "--kill-on-exit", "-r", rootfs.path, "-w", workdir))
         if (sysvipc) add("--sysvipc")
         for (bind in BINDS) addAll(listOf("-b", bind))
+        // Android's /dev has no shm: give the rootfs a writable /dev/shm (POSIX semaphores, Python multiprocessing).
+        addAll(ShmCore.bindArgs(shmDir(rootfs).path))
         // Android hides these from apps; programs that read them get plausible stand-ins.
         for (name in FAKE_PROC.keys + "meminfo") addAll(listOf("-b", "${File(meta, "proc/$name").path}:/proc/$name"))
         addAll(homeBind(paths.home.path, bindHome))
@@ -60,10 +62,22 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         // Root feature "disks": USB disks are mounted under this folder after modules start, so bind the folder itself.
         if (Config(ctx).rootFeatureEnabled("disks")) File(ctx.filesDir, RootDisksCore.DIR_NAME).also { it.mkdirs() }.let { addAll(listOf("-b", it.path)) }
         for ((host, guest) in binds) addAll(listOf("-b", "$host:$guest"))
-        add("/usr/bin/env")
-        add("-i")
-        for ((k, v) in baseEnv + env) add("$k=$v")
+        val envBin = RootfsCore.envBinary(rootfs)
+        if (envBin != null) {
+            add(envBin)
+            add("-i")
+            for ((k, v) in baseEnv + env) add("$k=$v")
+        }
         addAll(argv)
+    }
+
+    /** App-private folder bound at /dev/shm for [rootfs]; created here so it exists before any process starts. */
+    private fun shmDir(rootfs: File): File {
+        val name = if (rootfs == root) "alpine" else rootfs.name
+        return File(ShmCore.hostDir(ctx.filesDir.path, name)).also {
+            if (!it.isDirectory) it.mkdirs()
+            it.setReadable(true, false); it.setWritable(true, false); it.setExecutable(true, false)
+        }
     }
 
     /**
@@ -364,12 +378,17 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
 
     /** Network config for a rootfs (Alpine or an image); DNS servers change with the network. */
     fun prepareRootfs(dir: File) {
-        val etc = File(dir, "etc").also { it.mkdirs() }
+        // Images are untrusted: resolve their links inside the rootfs, and never write through one.
+        val etc = RootfsCore.resolve(dir, "etc").also { it.mkdirs() }
         File(etc, "resolv.conf").let {
+            val conf = DnsConfig.resolvConf(dnsServers())
+            // Unchanged: leave it, so running programs never see it missing (auto-deploy checks call this every few minutes).
+            if (!java.nio.file.Files.isSymbolicLink(it.toPath()) && it.isFile && runCatching { it.readText() }.getOrNull() == conf) return@let
             it.delete() // images often ship it as a symlink into /run
-            it.writeText(DnsConfig.resolvConf(dnsServers()))
+            it.writeText(conf)
         }
         File(etc, "hosts").let {
+            if (java.nio.file.Files.isSymbolicLink(it.toPath())) it.delete()
             if (!it.exists() || it.length() == 0L) it.writeText("127.0.0.1 localhost\n::1 localhost\n")
         }
     }

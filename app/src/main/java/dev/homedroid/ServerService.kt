@@ -341,9 +341,11 @@ class ServerService : Service() {
     private fun startSupervisor() {
         val paths = Paths(this).also { it.ensure() }
         val alpine = Alpine(this, paths)
+        val cfg = Config(this)
+        // Before anything talks to or starts a daemon: an orphaned one still holds its ports, locks and sockets.
+        Leftovers.sweepOnce(this, paths) { Services.enabled(this, paths, cfg) }
         refreshAlpine(paths, alpine)
         alpine.refreshShellRc()
-        val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
         val next = Supervisor(
             paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
@@ -544,24 +546,40 @@ class ServerService : Service() {
         }
     }
 
-    /** Redeploys auto-deploy apps whose branch has new commits. */
+    /** Last reason an auto-deploy check failed per deployment, so a persistent failure is logged once. */
+    private val autoDeployFailures = HashMap<String, String>()
+
+    /** Redeploys auto-deploy apps whose branch has new commits. Never throws, so the schedule keeps running. */
     private fun checkAutoDeploys() {
-        if (Jobs.running) return
-        val paths = Paths(this)
-        val alpine = Alpine(this, paths)
-        if (!alpine.installed) return
-        val deploys = Deploys(this, paths)
-        for (d in deploys.all().filter { it.autoDeploy }) {
-            val head = StringBuilder()
-            val rc = try {
-                alpine.run(deploys.remoteHeadScript(), { head.append(it.trim()) }, deploys.buildEnv(d))
-            } catch (_: Exception) {
-                continue
+        try {
+            if (Jobs.running) return
+            val paths = Paths(this)
+            val alpine = Alpine(this, paths)
+            if (!alpine.installed) return
+            val deploys = Deploys(this, paths)
+            val auto = deploys.all().filter { it.autoDeploy }
+            autoDeployFailures.keys.retainAll(auto.map { it.id }.toSet())
+            // The phone's DNS servers change with the network (Wi-Fi switch); a stale resolv.conf made every check fail.
+            if (auto.isNotEmpty()) runCatching { alpine.prepareRootfs(alpine.root) }
+            for (d in auto) {
+                val result = try {
+                    val lines = ArrayList<String>()
+                    val rc = alpine.run(deploys.remoteHeadScript(), { lines.add(it) }, deploys.buildEnv(d))
+                    GitDeploy.poll(rc, lines, d.branch, deploys.state(d, alpine).commit)
+                } catch (e: Exception) {
+                    GitDeploy.Poll.Failed(e.message ?: e.toString())
+                }
+                if (result is GitDeploy.Poll.Failed) {
+                    if (autoDeployFailures.put(d.id, result.reason) != result.reason) {
+                        Jobs.line("Auto-deploy check for ${d.name} failed: ${result.reason}")
+                    }
+                } else {
+                    autoDeployFailures.remove(d.id)
+                    if (result is GitDeploy.Poll.Redeploy) installer.execute { runDeployJob(d.id, true) }
+                }
             }
-            val current = deploys.state(d, alpine).commit
-            if (rc == 0 && head.length == 40 && head.toString() != current) {
-                installer.execute { runDeployJob(d.id, true) }
-            }
+        } catch (e: Exception) {
+            Jobs.line("Auto-deploy check failed: ${e.message ?: e}")
         }
     }
 
@@ -790,26 +808,53 @@ class ServerService : Service() {
 
     /** Pulls [app]'s images and runs its install script; returns an error, or null. */
     private fun installApp(app: AppDef, apps: Apps, alpine: Alpine, paths: Paths): String? {
+        // A user's tag can move, and an image left by a failed install may predate a digest pin.
+        val checkRemoteDigest = app.update.kind == "oci-remote"
         val arch = Oci.archFor(paths.libDir)
         if (app.arches.isNotEmpty() && arch !in app.arches) {
             throw java.io.IOException("${app.name} isn't available for this phone's CPU ($arch)")
         }
         alpine.ensure(Jobs::line)
+        val auth = if (app.custom) CustomApps(this).registryAuth(app.id) else null
         for ((key, ref) in app.images) {
             val dir = apps.imageDir(app, key)
-            if (Oci.isUpToDate(dir, ref)) {
+            val oci = Oci(arch, zstd = { input -> alpineZstdStream(alpine, input) }, auth = auth)
+            val upToDate = Oci.isUpToDate(dir, ref) && (!checkRemoteDigest || run {
+                val installedDigest = Oci.installedDigest(dir)
+                installedDigest != null && oci.resolveDigest(ref) == installedDigest
+            })
+            if (upToDate) {
                 Jobs.line("$ref already up to date")
             } else {
                 Jobs.clearProgress()
-                Oci(arch, zstd = { input -> alpineZstdStream(alpine, input) })
-                    .pull(ref, dir, Jobs::line) { done, total -> Jobs.reportBytes(done, total) }
+                try {
+                    oci.pull(ref, dir, Jobs::line) { done, total -> Jobs.reportBytes(done, total) }
+                } finally {
+                    // Gone already on success; after a failure don't leave half an image filling the phone.
+                    alpine.removeGuestHost(File(dir.path + ".partial"))
+                }
                 Jobs.clearProgress()
             }
             alpine.prepareRootfs(dir)
+            if (app.custom) checkCustomImage(app, dir)?.let { return it }
         }
         val rc = alpine.run(app.install, Jobs::line, progress = true)
         if (rc == 0) apps.markInstalled(app, true)
         return if (rc == 0) null else "install script exited with $rc"
+    }
+
+    /** Why a custom container's image cannot be started, or null; also notes variables that had to be dropped. */
+    private fun checkCustomImage(app: AppDef, rootfs: File): String? {
+        val svc = app.services.single()
+        val image = ImageConfig.read(rootfs)
+        val argv = CustomAppsCore.resolveArgv(image?.entrypoint.orEmpty(), image?.cmd.orEmpty(), svc.run, svc.args)
+        if (CustomAppsCore.safeArgv(argv) != argv) return "The image has no usable start command; set one under Advanced"
+        if (RootfsCore.envBinary(rootfs) == null) {
+            val env = image?.env.orEmpty() + svc.env
+            val dropped = env.keys - RootfsCore.hostSafeEnv(env).keys
+            if (dropped.isNotEmpty()) Jobs.line("Not passed to this image (it has no env program): ${dropped.joinToString()}")
+        }
+        return null
     }
 
     /** Streams a zstd-compressed layer through Alpine's `zstd -dc` without closing [input]. */

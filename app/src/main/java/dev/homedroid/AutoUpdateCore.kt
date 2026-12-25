@@ -98,8 +98,9 @@ object AutoUpdateCore {
 
     /**
      * Modules to update: the eligible ones as (id, update kind), minus those that need a
-     * confirmation nobody is there to give (the Alpine branch migration).
+     * confirmation nobody is there to give (the Alpine branch migration) and user containers
+     * (`oci-remote`): a moved tag is new code from a third party, so the user starts that update.
      */
     fun idsToUpdate(eligible: List<Pair<String, String>>, alpineMigrationPending: Boolean): List<String> =
-        eligible.filter { (_, kind) -> !AlpineBranchCore.confirmationRequired(alpineMigrationPending, listOf(kind), false) }.map { it.first }
+        eligible.filter { (_, kind) -> kind != "oci-remote" && !AlpineBranchCore.confirmationRequired(alpineMigrationPending, listOf(kind), false) }.map { it.first }
 }

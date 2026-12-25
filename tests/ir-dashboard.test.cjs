@@ -13,7 +13,7 @@ const names = src => [...src.matchAll(/^(?:async )?(?:function|const) (\w+)/gm)]
 const ctx = vm.createContext({});
 vm.runInContext(html.slice(a, b) + `\nthis.api = {${names(html.slice(a, b))}};`, ctx);
 const H = ctx.api, plain = x => JSON.parse(JSON.stringify(x));
-const COPY = H.irCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru'];
+const COPY = H.irCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de'];
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
 const PRONTO = '0000 006D 0002 0000 0010 0008 0010 0020';
 
@@ -39,8 +39,8 @@ test('every locale has the same keys and placeholders, and the module card copy 
     }
   }
   const m = html.slice(html.indexOf('  ir: {\n    en:'), html.indexOf('  battery: {\n    en:'));
-  for (const locale of ['en', 'pt-BR', 'ar', 'ru']) assert.ok(m.includes(locale === 'en' ? '    en: {name: ' : `    ${/-/.test(locale) ? `'${locale}'` : locale}: {name: `), locale);
-  for (const key of ['name', 'description', 'note', 'open', 'noEmitter']) assert.equal((m.match(new RegExp(`${key}: `, 'g')) || []).length, 4, key);
+  for (const locale of ['en', 'pt-BR', 'ar', 'ru', 'de']) assert.ok(m.includes(locale === 'en' ? '    en: {name: ' : `    ${/-/.test(locale) ? `'${locale}'` : locale}: {name: `), locale);
+  for (const key of ['name', 'description', 'note', 'open', 'noEmitter']) assert.equal((m.match(new RegExp(`${key}: `, 'g')) || []).length, 5, key);
 });
 
 test('the pattern and the request body are parsed strictly', () => {
@@ -57,7 +57,7 @@ test('the pattern and the request body are parsed strictly', () => {
 test('the Home Assistant snippet never holds a real password', () => {
   const yaml = H.irHaYaml('http://phone.local:8800');
   assert.ok(yaml.includes('url: "http://phone.local:8800/api/ir/transmit"'));
-  assert.ok(yaml.includes('Authorization: "Bearer YOUR_DASHBOARD_PASSWORD"'));
+  assert.ok(yaml.includes('Authorization: "Bearer YOUR_API_TOKEN"'));
   assert.equal((yaml.match(/rest_command|homedroid_ir_/g) || []).length, 3);
   assert.ok(!/demo/.test(yaml));
 });
@@ -85,12 +85,12 @@ function page(language, status = {}) {
     copyText: (text, what) => copied.push([text, what]), registerPage() {}, ACT: {},
     api: async (path, o = {}) => { calls.push([path, o.method || 'GET', o.body]); return path === 'ir' ? s : path === 'ir/transmit' ? {ok: true, values: o.body.pattern ? o.body.pattern.length : 4} : {ok: true}; },
   });
-  vm.runInContext(`${html.slice(a, b)}\nconst moduleConnectionLocale = () => /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : 'en';\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderIr};`, box);
+  vm.runInContext(`${html.slice(a, b)}\nconst moduleConnectionLocale = () => /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : /^de(?:-|$)/i.test(navigator.language) ? 'de' : 'en';\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderIr};`, box);
   return {box, nodes, calls, toasts, copied, P: box.P, ACT: box.ACT};
 }
 
 test('the page is drawn in the browser language, right to left in Arabic', async () => {
-  for (const [language, locale] of [['en-US', 'en'], ['pt-BR', 'pt-BR'], ['ar-EG', 'ar'], ['ru-RU', 'ru'], ['de', 'en']]) {
+  for (const [language, locale] of [['en-US', 'en'], ['pt-BR', 'pt-BR'], ['ar-EG', 'ar'], ['ru-RU', 'ru'], ['de', 'de'], ['fr', 'en']]) {
     const p = page(language), c = COPY[locale];
     assert.equal(p.nodes['section[data-view="ir"]'].lang, locale);
     assert.equal(p.nodes['section[data-view="ir"]'].dir, locale === 'ar' ? 'rtl' : 'ltr');
@@ -98,7 +98,7 @@ test('the page is drawn in the browser language, right to left in Arabic', async
     await p.P.renderIr();
     assert.ok(p.nodes['#irHead'].innerHTML.includes(c.stReady), locale);
     assert.ok(p.nodes['#irSend'].innerHTML.includes(c.sendTitle), locale);
-    assert.ok(p.nodes['#irHa'].innerHTML.includes('YOUR_DASHBOARD_PASSWORD'), locale);
+    assert.ok(p.nodes['#irHa'].innerHTML.includes('YOUR_API_TOKEN'), locale);
   }
 });
 

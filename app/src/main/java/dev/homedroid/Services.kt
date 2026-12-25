@@ -22,7 +22,11 @@ object Services {
     ): Spec {
         val rootfs = svc.image?.let { apps.imageDir(app, it) } ?: alpine.root
         val image = svc.image?.let { ImageConfig.read(rootfs) }
-        val argv = (svc.run ?: image?.let { it.entrypoint + it.cmd }.orEmpty()) + svc.args
+        val argv = if (svc.replaceCmdWithArgs) {
+            CustomAppsCore.resolveArgv(image?.entrypoint.orEmpty(), image?.cmd.orEmpty(), svc.run, svc.args)
+        } else {
+            (svc.run ?: image?.let { it.entrypoint + it.cmd }.orEmpty()) + svc.args
+        }.let { if (svc.replaceCmdWithArgs) CustomAppsCore.safeArgv(it) else it }
         val secret = if (svc.env.values.any { "{{secret}}" in it }) apps.secret(app) else ""
         val env = svc.env.mapValues { it.value.replace("{{secret}}", secret) }
         val binds = svc.binds.map { (host, guest) ->
@@ -36,14 +40,20 @@ object Services {
             path to guest
         }
         val usesStorage = svc.binds.any { it.first == "@storage" }
+        val baseEnv = image?.env ?: Alpine.BASE_ENV
         val command = alpine.daemonCommand(
             "${app.id}-${svc.name}", argv, env, binds,
             rootfs = rootfs,
-            workdir = image?.workdir ?: "/root",
-            baseEnv = image?.env ?: Alpine.BASE_ENV,
+            workdir = svc.workdir?.takeIf { it.isNotEmpty() } ?: image?.workdir ?: "/root",
+            baseEnv = baseEnv,
             sysvipc = svc.sysvipc,
         )
-        return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), procEnv)
+        // Scratch/distroless images have no env: their variables travel through proot's own environment,
+        // without the ones that would act on proot itself.
+        val effectiveProcEnv =
+            if (svc.image != null && RootfsCore.envBinary(rootfs) == null) RootfsCore.hostSafeEnv(baseEnv + env) + procEnv
+            else procEnv
+        return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), effectiveProcEnv)
     }
 
     /**

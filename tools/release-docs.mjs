@@ -172,7 +172,8 @@ export function release(root, to, {date, app = false, any = false} = {}) {
   const write = (file, next) => {
     if (next === fs.readFileSync(file, 'utf8')) return;
     fs.writeFileSync(file, next);
-    changed.push(path.relative(root, file));
+    // Repository paths with forward slashes, the same on Windows as in CI.
+    changed.push(path.relative(root, file).split(path.sep).join('/'));
   };
   if (!app && from.number !== v.number) {
     for (const file of targets(root)) write(file, rewrite(file, fs.readFileSync(file, 'utf8'), from.number, v.number, date));

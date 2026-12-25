@@ -17,7 +17,22 @@ format is in [`docs/desktop-protocol.md`](../docs/desktop-protocol.md).
 
 Download `homedroid-desktop-<version>-<platform>` from the
 [GitHub releases](https://github.com/sudiptacmd/homedroid/releases) page (Linux x86_64/aarch64
-static, Windows x86_64, macOS universal) and unpack it. On Linux/macOS:
+static, Windows x86_64, macOS universal) and unpack it.
+
+Check what you downloaded before running it. `SHA256SUMS-desktop.txt` in the same release lists
+each archive's checksum, and every archive has a signed build provenance from GitHub, which
+shows it was built by this repository's Desktop workflow (needs the [GitHub CLI](https://cli.github.com)):
+
+```sh
+sha256sum -c --ignore-missing SHA256SUMS-desktop.txt
+gh attestation verify homedroid-desktop-*-linux-x86_64.tar.gz --repo sudiptacmd/homedroid
+```
+
+On Windows, `Get-FileHash homedroid-desktop-*.zip` gives the checksum to compare. The binaries
+themselves are not code-signed (that needs a paid certificate), so Windows SmartScreen and macOS
+Gatekeeper still warn on first run; the provenance above is what ties them to this source.
+
+On Linux/macOS:
 
 ```sh
 tar xf homedroid-desktop-*-linux-x86_64.tar.gz
@@ -47,7 +62,8 @@ Remove the computer on the phone to revoke its token.
 
 Config (token, address, "Allow commands") is a JSON file, mode 0600:
 `~/.config/homedroid-desktop/config.json` (`$XDG_CONFIG_HOME` respected), or
-`%APPDATA%\Homedroid\desktop.json` on Windows. `"allowCommands": false` by default.
+`%APPDATA%\Homedroid\desktop.json` on Windows. `"allowCommands": false` and
+`"askBeforeCommands": true` by default.
 
 ## Linux webcam (v4l2loopback)
 
@@ -133,8 +149,19 @@ Start the webcam, then add a **Media Source** (untick *Local File*) or **Browser
 - The phone token is stored 0600, and only a SHA-256 hash is kept on the phone.
 - Traffic to the phone is plain HTTP, like the dashboard. Pair and run on a trusted network or
   over Tailscale.
-- `command` actions are refused unless **Allow commands** is enabled locally; the phone cannot
-  change that. `launch` and `open` run only what the paired phone asks, so pair only your phone.
+- `command` and `launch` actions, and `open` of anything other than an `http(s)` web link, are
+  refused unless **Allow commands** is enabled locally; the phone cannot change that. With it
+  on, each one still asks on this computer first (**Ask on this computer before each one**, on
+  by default): a dialog names the phone and what it wants to run, and defaults to Deny. No
+  answer within a minute, a request over 1000 characters (too long to show in full), or no
+  dialog tool on Linux (`zenity` or `kdialog`; with `kdialog`, pick **Allow** in the list) also
+  denies. On Windows the dialog stays open, but an answer after a minute is ignored. While a
+  dialog is open the phone's other actions are refused, and the phone itself stops waiting
+  after 10 seconds, though an action you allow later still runs. Turn asking off only if
+  nobody but you can use the paired phone.
+- Keys, text and mouse actions are always allowed, and they can do anything a person at the
+  keyboard can, including opening a terminal and typing into it. **Allow commands** does not
+  restrict them, so pair only your own phone.
 - Everything from the phone is validated (key names, lengths, sizes, nesting, delays) before use;
   malformed input yields a failed acknowledgement, never a panic.
 

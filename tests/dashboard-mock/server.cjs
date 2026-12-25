@@ -67,7 +67,14 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
   const phones = () => [cluster.self, ...cluster.members];
   const phoneById = id => need(phones().find(p => p.id === id), 'No such phone');
   const session = req => /(?:^|;\s*)homedroid_session=([^;]+)/.exec(req.headers.cookie || '')?.[1];
-  const authorized = req => cluster.self.sessions.has(session(req)) || req.headers.authorization === 'Bearer ' + cluster.self.password;
+  // API tokens, kept like the phone does (Settings → API tokens); the mock keeps the secret to compare.
+  const apiTokens = () => (cluster.self.apiTokens ??= []);
+  const tokenOf = req => {
+    const v = req.headers.authorization || '';
+    return v.startsWith('Bearer hdt_') ? apiTokens().find(t => v === 'Bearer ' + t.secret && !(t.expires && t.expires <= Date.now())) : null;
+  };
+  // "Bearer <password>" still works, deprecated, as on the phone.
+  const authorized = req => cluster.self.sessions.has(session(req)) || req.headers.authorization === 'Bearer ' + cluster.self.password || !!tokenOf(req);
   const cookie = token => `homedroid_session=${token}; Path=/; HttpOnly; SameSite=Strict${token ? '' : '; Max-Age=0'}`;
   const newSession = (res, role = 'admin') => { const token = F.hex(40); (role === 'viewer' ? cluster.self.viewerSessions : cluster.self.sessions).add(token); send(res, {ok: true, role}, 200, {'Set-Cookie': cookie(token)}); };
   const isViewer = req => cluster.self.viewerSessions.has(session(req)) && !cluster.self.sessions.has(session(req));
@@ -144,6 +151,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return ok;
     }
     const a = need(p.apps.find(x => x.def.id === id), 'No such module');
+    if (action === 'gate-on' || action === 'gate-off') {
+      if (!a.def.gate) fail(404, 'This module has no Homedroid login');
+      a.gateOff = action === 'gate-off';
+      return ok;
+    }
     if (action === 'disable') {
       if (a.installed && a.enabled) F.serviceNames(a.def).forEach(n => F.halt(p, n, stopMs));
       a.enabled = false;
@@ -485,8 +497,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (b.password !== cluster.self.password && !viewer) fail(401, 'Wrong password');
       return newSession(res, b.password === cluster.self.password ? 'admin' : 'viewer');
     }
-    if (isViewer(req)) {
+    // A read API token answers like a viewer login (mirrors Dashboard: same endpoints, same redactions).
+    const readToken = !cluster.self.sessions.has(session(req)) && tokenOf(req);
+    if (isViewer(req) || readToken?.scope === 'read') {
       // A viewer session: read-only GETs with secrets removed, everything else 403 (mirrors Dashboard.viewerRoute).
+      if (readToken && (/^\/api\/tokens(\/|$)/.test(url.pathname) || method !== 'GET' || !V.allowed(method, url.pathname, url.searchParams))) fail(403, 'This API token can only read the overview, status and settings, like a viewer login');
+      if (readToken) readToken.lastUsed = Date.now();
       if (!V.allowed(method, url.pathname, url.searchParams)) fail(403, 'This login is view-only');
       if (method === 'POST') { cluster.self.viewerSessions.delete(session(req)); return send(res, ok, 200, {'Set-Cookie': cookie('')}); }
       const view = url.pathname.slice(5);
@@ -495,10 +511,46 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return send(res, V.redact(view, views[view](p)));
     }
     if (!authorized(req)) fail(401, 'Log in first');
+    if (!cluster.self.sessions.has(session(req)) && req.headers.authorization === 'Bearer ' + cluster.self.password) {
+      cluster.self.passwordBearerUsed = Date.now();
+      res.setHeader('Deprecation', 'true');
+    }
+    const token = !cluster.self.sessions.has(session(req)) && tokenOf(req);
+    if (token) {
+      // As on the phone: tokens never manage tokens, and read tokens only read (never a terminal).
+      if (/^\/api\/tokens(\/|$)/.test(url.pathname)) fail(403, "API tokens can't manage API tokens; use the dashboard");
+      token.lastUsed = Date.now();
+    }
     let s = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent), p = cluster.self;
     if (s[0] === 'nodes') { p = phoneById(s[1]); if (!p.online) fail(502, `${p.name} is offline or unreachable`); s = s.slice(2); }
     const action = s.join('/');
     if (method === 'POST' && action === 'logout') { cluster.self.sessions.delete(session(req)); return send(res, ok, 200, {'Set-Cookie': cookie('')}); }
+    if (s[0] === 'tokens') {
+      // Like Dashboard.tokensRoute: only a logged-in browser on this phone, never another phone.
+      if (p !== cluster.self || !cluster.self.sessions.has(session(req))) fail(403, 'Manage API tokens from the dashboard on this phone');
+      const now = Date.now();
+      const list = () => ({tokens: [...apiTokens()].sort((a, c) => c.created - a.created)
+        .map(({secret, ...t}) => ({...t, expired: t.expires > 0 && t.expires <= now})), passwordUsed: cluster.self.passwordBearerUsed || 0});
+      if (method === 'GET' && s.length === 1) return send(res, list());
+      if (method === 'POST' && s.length === 1) {
+        const name = String(b.name || '').trim(), days = typeof b.days === 'number' ? b.days : -1;
+        if (!name || name.length > 40) fail(400, 'Name the token, in up to 40 characters, like "backup script"');
+        if (!['read', 'admin'].includes(b.scope)) fail(400, 'Choose what the token may do: read or admin');
+        if (!Number.isInteger(days) || days < 0 || days > 3650) fail(400, 'Choose when the token expires: in 1 to 3650 days, or never');
+        if (apiTokens().filter(t => !(t.expires && t.expires <= now)).length >= 20) fail(400, 'You have 20 tokens; revoke one you no longer use first');
+        const t = {id: F.hex(12), name, scope: b.scope, created: now, expires: days ? now + days * 86400000 : 0, lastUsed: 0,
+          secret: 'hdt_' + crypto.randomBytes(32).toString('base64url')};
+        apiTokens().push(t);
+        return send(res, {...list(), token: t.secret, id: t.id}); // the only time the token is sent
+      }
+      if (method === 'DELETE' && s.length === 2) {
+        const i = apiTokens().findIndex(t => t.id === s[1]);
+        if (i < 0) fail(404, 'No such API token');
+        apiTokens().splice(i, 1);
+        return send(res, list());
+      }
+      fail(404, 'No such API tokens endpoint');
+    }
     if (action === 'ui/prefs') {
       // Dashboard customization, as the phone stores it. MOCK_NO_PREFS=1 behaves like an older phone without the endpoint.
       if (process.env.MOCK_NO_PREFS) fail(404, 'Not found');
@@ -588,6 +640,115 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         }
       }, lines);
       return send(res, {ok: true, ids: targets.map(a => a.def.id)});
+    }
+    // Custom OCI containers: CRUD + docker run / compose import (mirrors CustomAppsCore + Dashboard.customModulesRoute).
+    if (s[0] === 'modules' && s[1] === 'custom') {
+      const customList = () => p.apps.filter(a => a.def.custom);
+      const slugify = v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+      const reserved = new Set(['ssh', 'web', 'tunnel', 'tailscale', 'camera', 'ai', 'wol', 'ir', 'battery', 'solver', 'repeater', 'network', 'custom', 'check-updates', 'update-all', 'minecraft', ...p.apps.filter(a => !a.def.custom).map(a => a.def.id)]);
+      const splitArgs = raw => Array.isArray(raw) ? raw.map(String).filter(Boolean) : String(raw || '').trim().split(/\s+/).filter(Boolean);
+      const normalize = (body, existingId = null) => {
+        const name = String(body.name || '').trim();
+        if (!name || name.length > 60) fail(400, 'Enter a name (1–60 characters without control characters)');
+        const slug = slugify(String(body.id || '').trim() || name).replace(/^custom-/, '').slice(0, 33).replace(/-+$/, '')
+          || slugify(String(body.image || '').split('@')[0].split('/').pop().split(':')[0]);
+        const id = existingId || (slug ? `custom-${slug}` : '');
+        if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) fail(400, 'Module ID must be 2–40 lowercase letters, numbers or hyphens');
+        if (reserved.has(id)) fail(400, `The ID "${id}" is reserved by a built-in module; choose another name or ID`);
+        const image = String(body.image || '').trim();
+        if (!image || /\s/.test(image) || image.includes('..')) fail(400, 'Enter a valid container image, like traefik/whoami:v1.10.3 or ghcr.io/org/app:tag');
+        const port = Number(body.port || 0);
+        if (!Number.isInteger(port) || (port !== 0 && (port < 1024 || port > 65535 || port === 8080 || port === 8800 || port === 8801))) fail(400, 'Choose port 0 (none) or a port between 1024 and 65535 not reserved by Homedroid');
+        return {
+          id, name, image, description: String(body.description || '').trim(), port, openable: port > 0 && body.openable !== false,
+          env: body.env && typeof body.env === 'object' ? body.env : {},
+          volumes: Array.isArray(body.volumes) ? body.volumes : [],
+          storageGuestPath: body.storageGuestPath ? String(body.storageGuestPath).trim() : null,
+          storageLabel: body.storageGuestPath ? (body.storageLabel || `${name} data`) : null,
+          entrypoint: splitArgs(body.entrypoint), args: splitArgs(body.args),
+          workdir: body.workdir ? String(body.workdir).trim() : null,
+          sysvipc: !!body.sysvipc, registryUser: String(body.registryUser || '').trim(),
+          hasRegistryPassword: !!body.hasRegistryPassword,
+        };
+      };
+      const toAppDef = cfg => ({
+        id: cfg.id, name: cfg.name, description: cfg.description,
+        port: cfg.port, openable: cfg.openable, size: '', custom: true, images: {server: cfg.image},
+        services: [{name: 'server', image: 'server'}], update: {kind: 'oci-remote'},
+        storage: cfg.storageGuestPath ? {path: cfg.storageGuestPath, label: cfg.storageLabel} : null,
+      });
+      if (s.length === 2 && method === 'GET') {
+        return send(res, {apps: customList().map(a => ({...a.customConfig}))});
+      }
+      if (s.length === 3 && s[2] === 'import' && method === 'POST') {
+        const text = String(b.text || '').trim();
+        if (!text) fail(400, 'Paste a docker run command or docker-compose.yml snippet');
+        const warnings = [];
+        let name = '', image = '', port = 0, env = {}, volumes = [], args = [];
+        if (/^(?:docker|podman)\s+/.test(text)) {
+          const toks = text.replace(/\\\r?\n/g, ' ').split(/\s+/).filter(Boolean);
+          let i = toks[1] === 'container' ? 3 : 2;
+          while (i < toks.length) {
+            const t = toks[i++];
+            if (image) { args.push(t); continue; }
+            if (t === '--name') name = toks[i++] || '';
+            else if (t === '-p' || t === '--publish') { const pNum = Number(String(toks[i++] || '').split(':')[0]); if (pNum >= 1024 && pNum <= 65535) port = pNum; else if (pNum > 0) warnings.push({text: 'Port %1 cannot be used: choose 1024 to 65535 and set the app to listen there', args: [String(pNum)]}); }
+            else if (t === '--privileged') warnings.push({text: '%1 is not supported and was skipped. The image runs with Homedroid’s own access', args: [t]});
+            else if (t === '-e' || t === '--env') { const kv = toks[i++] || ''; const eq = kv.indexOf('='); if (eq > 0) env[kv.slice(0, eq)] = kv.slice(eq + 1); }
+            else if (t === '-v' || t === '--volume') { const parts = String(toks[i++] || '').split(':'); if (parts.length >= 2) volumes.push({name: slugify(parts[0]) || 'data', guestPath: parts[1]}); }
+            else if (!t.startsWith('-')) image = t;
+          }
+        } else {
+          const img = /^\s*image:\s*['"]?([^\s'"#]+)/m.exec(text)?.[1] || '';
+          image = img;
+          name = /^\s*container_name:\s*['"]?([^\s'"#]+)/m.exec(text)?.[1] || '';
+          const pm = /^\s*-\s*['"]?(\d+):/m.exec(text)?.[1];
+          if (pm && Number(pm) >= 1024) port = Number(pm);
+        }
+        if (!image) fail(400, 'No container image found');
+        if (!name) name = image.split('/').pop().split(':')[0].replace(/^./, c => c.toUpperCase());
+        return send(res, {config: {id: `custom-${slugify(name)}`, name, image, port, openable: port > 0, env, volumes, entrypoint: [], args, workdir: null, sysvipc: false, registryUser: '', hasRegistryPassword: false}, warnings});
+      }
+      if (s.length === 2 && method === 'POST') {
+        const cfg = normalize(b);
+        if (p.apps.some(a => a.def.id === cfg.id)) fail(400, `A custom container with ID "${cfg.id}" already exists`);
+        cfg.hasRegistryPassword = !!b.registryPassword;
+        const entry = {def: toAppDef(cfg), customConfig: cfg, installed: false, enabled: true, storageDir: null, update: {status: 'current', installedVersion: cfg.image.split(':').pop(), availableVersion: cfg.image.split(':').pop(), error: null, checkedAt: Math.floor(Date.now() / 1000)}};
+        p.apps.push(entry);
+        const installNow = !!b.install;
+        if (installNow) {
+          job(p, `Installing ${cfg.name}`, () => { entry.installed = entry.enabled = true; F.serviceNames(entry.def).forEach(n => F.bump(p, n)); });
+        }
+        return send(res, {ok: true, app: cfg, installing: installNow});
+      }
+      if (s.length === 3 && method === 'GET') {
+        const entry = need(p.apps.find(a => a.def.custom && a.def.id === s[2]), `No custom container ${s[2]}`);
+        return send(res, {...entry.customConfig});
+      }
+      if (s.length === 3 && method === 'PUT') {
+        const entry = need(p.apps.find(a => a.def.custom && a.def.id === s[2]), `No custom container ${s[2]}`);
+        const prev = entry.customConfig;
+        const next = normalize(b, s[2]);
+        const registry = image => { const first = image.split('@')[0].split('/')[0]; return image.includes('/') && /[.:]|^localhost$/.test(first) ? first.toLowerCase() : 'docker.io'; };
+        next.hasRegistryPassword = b.registryPassword ? true : !b.clearRegistryPassword && prev.hasRegistryPassword && registry(prev.image) === registry(next.image);
+        entry.customConfig = next;
+        entry.def = toAppDef(next);
+        const imageChanged = prev.image !== next.image;
+        let updating = false;
+        if (entry.installed && imageChanged && b.updateNow && !p.job.running) {
+          updating = true;
+          job(p, `Updating ${next.name}`, () => { F.serviceNames(entry.def).forEach(n => F.bump(p, n)); });
+        }
+        return send(res, {ok: true, app: next, imageChanged, updating});
+      }
+      if (s.length === 3 && method === 'DELETE') {
+        const idx = p.apps.findIndex(a => a.def.custom && a.def.id === s[2]);
+        if (idx < 0) fail(404, `No custom container ${s[2]}`);
+        if (p.apps[idx].installed) fail(409, `Remove ${p.apps[idx].def.name} first before deleting its definition`);
+        p.apps.splice(idx, 1);
+        return send(res, ok);
+      }
+      fail(404, 'No such custom container endpoint');
     }
     // The Paper server's settings and version picker, matching Dashboard.kt.
     if (s[0] === 'modules' && s[1] === 'minecraft' && s[2] === 'server' && (method === 'GET' || method === 'POST')) {
