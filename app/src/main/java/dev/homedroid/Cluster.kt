@@ -230,11 +230,17 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
     fun peerStream(p: Peer, path: String): PeerResponse =
         PeerHttp.request(identity, p.address, p.port, p.fingerprint, "GET", path, readTimeoutMs = 120_000)
 
+    /** After [p]'s address failed: accepts another one, and searches the network for it. */
+    private fun lookUpAgain(p: Peer) {
+        p.failing = true
+        discovery.discover()
+    }
+
     /** Runs [block] against [p]; on a connection error, looks the phone up again on the network. */
     private fun <T> call(p: Peer, block: () -> T): T? = try {
         block()
     } catch (e: IOException) {
-        discovery.discover()
+        lookUpAgain(p)
         null
     }
 
@@ -247,13 +253,16 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
         cached?.let { (t, v) -> if (System.currentTimeMillis() - t < 2000) return v }
         val futures = state.peers().map { p ->
             p to pool.submit<JSONObject> {
+                var answered = false
                 try {
                     val (status, s) = PeerHttp.json(identity, p.address, p.port, p.fingerprint, "GET", "/api/status", timeoutMs = 3000, readTimeoutMs = 6000)
+                    answered = true
                     if (status != 200) throw IOException(s.optString("error", "status $status"))
                     state.seen(p, p.address, s.optJSONObject("node")?.put("model", s.optString("model")))
                     JSONObject().put("online", true).put("status", s)
                 } catch (e: Exception) {
-                    discovery.discover()
+                    // An error reply still proves the address works, so it is kept.
+                    if (answered) discovery.discover() else lookUpAgain(p)
                     JSONObject().put("online", false).put("error", e.message ?: e.javaClass.simpleName)
                 }
             }
@@ -312,7 +321,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
                 if (ws) 0 else r.length, if (!ws && r.length > 0) { out -> if (!r.bodyTo(out)) throw IOException("upload cut off") } else null,
                 timeoutMs = 4000, readTimeoutMs = if (ws) 0 else 120_000)
         } catch (e: Exception) {
-            discovery.discover()
+            lookUpAgain(p)
             return Response.error(502, "${p.name} isn't reachable right now (${e.message ?: e.javaClass.simpleName})")
         }
         state.seen(p, p.address)

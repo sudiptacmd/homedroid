@@ -354,8 +354,9 @@
 <span class="eyebrow">01 / MEDIA & STORAGE</span>
 <h3>Jellyfin on your Android phone</h3>
 <p>Stream your library with MediaCodec hardware encoding. Add qBittorrent, Radarr and Sonarr and new films and episodes land in it on their own; Jellyseerr is the request page. Immich backs up photos, with machine learning disabled.</p>
+<p>Stream your music with Navidrome in a browser or a Subsonic app.</p>
 <p>Listen to audiobooks and podcasts with Audiobookshelf and pick up where you left off on another device.</p>
-<span class="feature-meta">Jellyfin · Radarr · Sonarr · Immich · Audiobookshelf</span>
+<span class="feature-meta">Jellyfin · Radarr · Sonarr · Immich · Navidrome · Audiobookshelf</span>
 </article>
 <article class="feature">
 <span class="eyebrow">02 / YOUR FILES</span>
@@ -529,6 +530,12 @@
 <td>Light when your devices play files as they are. Converting video decodes it in software and can use every core.</td>
 </tr>
 <tr>
+<th scope="row">Navidrome</th>
+<td>45–60 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>Direct streaming uses little CPU. Scanning and transcoding use more.</td>
+</tr>
+<tr>
 <th scope="row">Audiobookshelf</th>
 <td>115–125 MB</td>
 <td><span class="cpu low">low</span></td>
@@ -575,6 +582,12 @@
 <td>190–300 MB</td>
 <td><span class="cpu low">low</span></td>
 <td>Mostly idle; looks up movies and shows when you browse.</td>
+</tr>
+<tr>
+<th scope="row">HolyArrs</th>
+<td>90–200 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>Single Go app with SQLite; busier during searches, library scans or archive extraction.</td>
 </tr>
 <tr>
 <th scope="row">Home Assistant</th>
@@ -680,6 +693,7 @@
 </table>
 </div>
 <p class="fine">The dashboard shows the same figures on each module card, and the phone app on each app.</p>
+<p class="fine">HolyArrs contacts api.holyarrs.com as soon as it starts and registers this install there; that server counts installs by country. You can turn off “Count this install” in HolyArrs under Settings &gt; General, but only after that first contact.</p>
 </details>
 </section>
 <section class="tour-section" id="tour">

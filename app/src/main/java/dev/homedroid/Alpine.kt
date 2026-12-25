@@ -62,9 +62,12 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         // Root feature "disks": USB disks are mounted under this folder after modules start, so bind the folder itself.
         if (Config(ctx).rootFeatureEnabled("disks")) File(ctx.filesDir, RootDisksCore.DIR_NAME).also { it.mkdirs() }.let { addAll(listOf("-b", it.path)) }
         for ((host, guest) in binds) addAll(listOf("-b", "$host:$guest"))
-        add("/usr/bin/env")
-        add("-i")
-        for ((k, v) in baseEnv + env) add("$k=$v")
+        val envBin = RootfsCore.envBinary(rootfs)
+        if (envBin != null) {
+            add(envBin)
+            add("-i")
+            for ((k, v) in baseEnv + env) add("$k=$v")
+        }
         addAll(argv)
     }
 
@@ -375,7 +378,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
 
     /** Network config for a rootfs (Alpine or an image); DNS servers change with the network. */
     fun prepareRootfs(dir: File) {
-        val etc = File(dir, "etc").also { it.mkdirs() }
+        // Images are untrusted: resolve their links inside the rootfs, and never write through one.
+        val etc = RootfsCore.resolve(dir, "etc").also { it.mkdirs() }
         File(etc, "resolv.conf").let {
             val conf = DnsConfig.resolvConf(dnsServers())
             // Unchanged: leave it, so running programs never see it missing (auto-deploy checks call this every few minutes).
@@ -384,6 +388,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             it.writeText(conf)
         }
         File(etc, "hosts").let {
+            if (java.nio.file.Files.isSymbolicLink(it.toPath())) it.delete()
             if (!it.exists() || it.length() == 0L) it.writeText("127.0.0.1 localhost\n::1 localhost\n")
         }
     }

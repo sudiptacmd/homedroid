@@ -732,6 +732,20 @@ test('mock includes Vaultwarden and supports installing, running, notice and log
   assert.ok(logs.data.lines.some(l => l.includes('vaultwarden')));
 });
 
+test('Navidrome exposes its own music library and first-admin warning after install', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.request('files/navidrome')).status, 404);
+  assert.equal((await f.request('modules/navidrome/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const app = (await f.request('modules')).data.apps.find(a => a.id === 'navidrome');
+  assert.equal(app.port, 4533);
+  assert.equal(app.setupNotice, true);
+  assert.equal(app.storageLabel, 'Music library');
+  assert.deepEqual(app.sharedWith, []);
+  assert.deepEqual(app.services, ['navidrome-server']);
+  assert.equal((await f.request('files/navidrome')).status, 200);
+});
+
 test('Audiobookshelf protects first-run setup until login is created via setup-login and resets on clear', async t => {
   const f = await fixture(t);
   const find = async () => (await f.request('modules')).data.apps.find(a => a.id === 'audiobookshelf');
@@ -813,6 +827,57 @@ test('mock marks aria2 as not openable before and after install', async t => {
   assert.equal(after.installed, true);
   assert.equal(after.openable, false);
   assert.ok(['starting', 'running'].includes(after.state));
+});
+
+test('API tokens: made and revoked from a browser session, shown once, scoped, and never able to make more', async t => {
+  const f = await fixture(t);
+  const login = await f.request('login', 'POST', {password: 'demo'}, false);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const call = async (route, {method = 'GET', body, auth = {Cookie: cookie}} = {}) => {
+    const res = await fetch(f.base + '/api/' + route, {method, headers: {...auth, 'X-Homedroid-Request': '1', ...(body ? {'Content-Type': 'application/json'} : {})}, body: body && JSON.stringify(body)});
+    return {status: res.status, data: await res.json()};
+  };
+  assert.deepEqual((await call('tokens')).data.tokens, []);
+  assert.equal((await call('tokens', {method: 'POST', body: {name: '', scope: 'read'}})).status, 400);
+  assert.equal((await call('tokens', {method: 'POST', body: {name: 'x', scope: 'root'}})).status, 400);
+  assert.equal((await call('tokens', {method: 'POST', body: {name: 'x', scope: 'read'}})).status, 400, 'no lifetime is not "never"');
+  assert.equal((await call('tokens')).data.passwordUsed, 0);
+  const old = await fetch(f.base + '/api/status', {headers: {Authorization: 'Bearer demo'}});
+  assert.equal(old.status, 200, 'the password as a Bearer token still works');
+  assert.equal(old.headers.get('deprecation'), 'true');
+  assert.ok((await call('tokens')).data.passwordUsed > 0, 'and the dashboard says so');
+
+  const made = await call('tokens', {method: 'POST', body: {name: 'grafana', scope: 'read', days: 30}});
+  assert.equal(made.status, 200);
+  assert.match(made.data.token, /^hdt_[A-Za-z0-9_-]{43}$/);
+  const [listed] = made.data.tokens;
+  assert.equal(listed.name, 'grafana'); assert.equal(listed.scope, 'read'); assert.ok(listed.expires > listed.created);
+  assert.ok(!JSON.stringify((await call('tokens')).data).includes(made.data.token), 'never listed again');
+
+  const read = {Authorization: 'Bearer ' + made.data.token};
+  assert.equal((await call('status', {auth: read})).status, 200, 'a read token reads');
+  assert.equal((await call('services/jellyfin/restart', {method: 'POST', auth: read})).status, 403, 'but changes nothing');
+  assert.equal((await call('tokens', {auth: read})).status, 403);
+  const admin = await call('tokens', {method: 'POST', body: {name: 'deploy bot', scope: 'admin', days: 0}});
+  assert.equal(admin.data.tokens.find(x => x.name === 'deploy bot').expires, 0, 'never expires');
+  const adminAuth = {Authorization: 'Bearer ' + admin.data.token};
+  assert.equal((await call('tokens', {method: 'POST', body: {name: 'more', scope: 'admin'}, auth: adminAuth})).status, 403, "a token can't make tokens");
+  assert.ok((await call('tokens')).data.tokens.find(x => x.name === 'grafana').lastUsed > 0, 'last use is shown');
+
+  const left = await call(`tokens/${listed.id}`, {method: 'DELETE'});
+  assert.deepEqual(left.data.tokens.map(x => x.name), ['deploy bot']);
+  assert.equal((await call('status', {auth: read})).status, 401, 'a revoked token stops working');
+  assert.equal((await call('tokens/nope', {method: 'DELETE'})).status, 404);
+});
+
+test('the dashboard shows API tokens in Settings: made once, copied, revoked', () => {
+  const html = require('node:fs').readFileSync('app/src/main/assets/dashboard.html', 'utf8');
+  assert.match(html, /<h2>API tokens<\/h2>[\s\S]*id="apiTokenForm"/);
+  assert.match(html, /<option value="read">Read only<\/option><option value="admin">/);
+  assert.match(html, /api\('tokens', \{local: true\}\)/, 'always this phone: tokens are managed where you are logged in');
+  assert.match(html, /copyLine\(r\.token, 'Token copied'\)/, 'the new token is offered once to copy');
+  assert.match(html, /async revokeApiToken\(b\) \{[\s\S]*?danger: true[\s\S]*?method: 'DELETE'/, 'revoking asks first');
+  assert.match(html, /function renderSettings\(\) \{\r?\n  renderUpdate\(\);\r?\n  renderApiTokens\(\);/);
 });
 
 test('the Cloudflare solver module can be turned on and off like the other built-in modules', async t => {
@@ -945,4 +1010,18 @@ test('start order: modules list shows catalog and user "start after"; saving val
   assert.match(JSON.stringify(cycle.data), /already starts after/);
   assert.equal((await bad('homeassistant', {after: []})).status, 200);
   assert.deepEqual((await app('homeassistant')).startAfterUser, []);
+});
+
+test('the Homedroid login of a gated module can be turned off and on; others have none', async t => {
+  const f = await fixture(t);
+  const find = async id => (await f.request('modules')).data.apps.find(a => a.id === id);
+  await f.request('modules/syncthing/install', 'POST');
+  while ((await f.request('job')).data.running) await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual((await find('syncthing')).gate, {enabled: true, ungated: false});
+  assert.equal((await f.request('modules/syncthing/gate-off', 'POST')).status, 200);
+  assert.equal((await find('syncthing')).gate.enabled, false);
+  assert.equal((await f.request('modules/syncthing/gate-on', 'POST')).status, 200);
+  assert.equal((await find('syncthing')).gate.enabled, true);
+  assert.equal((await f.request('modules/jellyfin/gate-off', 'POST')).status, 404);
+  assert.equal((await f.request('modules/stalwart/gate-off', 'POST')).status, 404, 'the mail server keeps its own login only');
 });

@@ -59,6 +59,8 @@ pub struct App {
     /// Bumped whenever the pairing changes; event threads restart.
     pub generation: AtomicU64,
     pub camera_on: AtomicBool,
+    /// A confirmation dialog is open ([crate::confirm]).
+    asking: AtomicBool,
     /// Bumped whenever camera options or on/off change; camera threads restart.
     pub camera_generation: AtomicU64,
     pub options: Mutex<Options>,
@@ -88,6 +90,7 @@ impl App {
             config: Mutex::new(config),
             generation: AtomicU64::new(0),
             camera_on: AtomicBool::new(camera_on),
+            asking: AtomicBool::new(false),
             camera_generation: AtomicU64::new(0),
             options: Mutex::new(options),
             stats: Mutex::new(Stats {
@@ -235,6 +238,7 @@ impl App {
             "phone": c.phone,
             "computerId": c.computer_id,
             "allowCommands": c.allow_commands,
+            "askBeforeCommands": c.ask_before_commands,
             "dryRun": actions::dry_run(),
             "connection": s.connection,
             "webcam": self.camera_on.load(Ordering::SeqCst),
@@ -308,13 +312,29 @@ impl App {
                         Err(invalid(d.3.clone()))
                     }
                 } else {
-                    let allow = lock(&worker.config).allow_commands;
+                    let (allow, ask, phone) = {
+                        let c = lock(&worker.config);
+                        (c.allow_commands, c.ask_before_commands, c.phone.clone())
+                    };
+                    let confirm = |what: &str| {
+                        if !ask {
+                            return true;
+                        }
+                        // While the dialog is open the phone's other actions are refused,
+                        // so its keystrokes can't answer it.
+                        worker.asking.store(true, Ordering::SeqCst);
+                        let allowed = crate::confirm::ask(&phone, what);
+                        worker.asking.store(false, Ordering::SeqCst);
+                        // Unpairing or turning commands off meanwhile also cancels it.
+                        let now = lock(&worker.config);
+                        allowed && now.allow_commands && now.token == work.config.token
+                    };
                     let result = if work.received.elapsed() > Duration::from_secs(8) {
                         Err(invalid("action expired in worker queue"))
                     } else {
                         serde_json::from_value::<Action>(work.value.clone())
                             .map_err(|e| invalid(format!("unsupported action: {e}")))
-                            .and_then(|a| actions::execute(&a, &mut input, allow))
+                            .and_then(|a| actions::execute(&a, &mut input, allow, &confirm))
                     };
                     done.push_back((
                         key.0,
@@ -383,6 +403,11 @@ impl App {
                                         Self::ack(&c, &id, &Err(invalid("Wrong target computer")));
                                     continue;
                                 }
+                            }
+                            if self.asking.load(Ordering::SeqCst) {
+                                let busy = "Waiting for an answer on this computer";
+                                let _ = Self::ack(&c, &id, &Err(invalid(busy)));
+                                continue;
                             }
                             let work = Work {
                                 id: id.clone(),
@@ -598,8 +623,7 @@ pub fn pair(address: &str, code: &str) -> io::Result<Config> {
         computer_id: field("computerId")?,
         phone: field("phone")?,
         phone_id: field("phoneId")?,
-        allow_commands: false,
-        camera_presets: Default::default(),
+        ..Config::default()
     };
     c.validate()?;
     Ok(c)

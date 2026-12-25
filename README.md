@@ -13,7 +13,7 @@
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
-**[English](README.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md)**
+**[English](README.md) | [Deutsch](README.de.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md)**
 
 **[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 1.3.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
@@ -37,6 +37,10 @@ deck and a wireless webcam through Homedroid Desktop. Free software, built by Su
 mock API data, not hardware benchmarks. Last updated: 14 December 2026.*
 
 ## What’s new
+
+**2.1.0** stops services from getting stuck restarting after Android closes the app, puts the Syncthing and AdGuard Home pages
+behind the dashboard password, and adds API tokens, your own containers, Navidrome, HolyArrs, a module filter, and Ukrainian,
+Korean, German and Simplified Chinese. See the [2.1.0 release notes](docs/releases/v2.1.0.md).
 
 **2.0.2** fixes Romm and Immich installation on older Alpine systems, improves mobile navigation,
 shortens the language row in Settings and isolates connection failures. See the [2.0.2 release notes](docs/releases/v2.0.2.md).
@@ -225,6 +229,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | SSH & SFTP | Public-key login, file transfer and SSH port forwarding | 8022, configurable |
 | Caddy | Serves `~/www` and hosted sites | 8080 |
 | Jellyfin | Media library with phone hardware encoding through MediaCodec | 8096 |
+| Navidrome | Stream music to a browser or Subsonic client | 4533 |
 | Audiobookshelf | Audiobook and podcast libraries with listening progress across devices | 13378 |
 | Immich | Photo/video backup; machine learning disabled | 2283 |
 | qBittorrent | Downloads into Jellyfin’s shared Media folder | 8081 |
@@ -233,6 +238,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Cloudflare solver | Passes Cloudflare browser checks for Prowlarr indexers with the phone's WebView (FlareSolverr-compatible); this phone only | 8191 |
 | Radarr / Sonarr | Find, download and file movies / TV shows | 7878 / 8989 |
 | Jellyseerr (Seerr) | Search and request page that feeds Radarr and Sonarr | 5055 |
+| HolyArrs | All-in-one media stack alternative to Radarr, Sonarr, Prowlarr and Seerr. It contacts `api.holyarrs.com` as soon as it starts and registers the install there; that server counts installs by country. **Count this install** (HolyArrs **Settings > General**) can only be turned off after that first contact | 6262 |
 | Home Assistant | Network and cloud integrations (64-bit phones) | 8123 |
 | IPCam | Live camera, photos, motion clips, microphone and spoken announcements | 8800 |
 | Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
@@ -281,6 +287,10 @@ guidance. CPU is what to expect while the module is busy; almost everything is c
 the rest of the time. Modules you turn off use nothing. The dashboard shows the same figures on
 each module card, and the phone app on each app.
 
+Modules lists what is running first, then what is installed. The **All / Running / Installed**
+filter, on the dashboard's Modules page and in the phone app's Apps tab, is remembered on that
+device.
+
 | Module | Memory | CPU | When it works hardest |
 |---|---|---|---|
 | SSH & SFTP | about 10 MB | low | A little more while copying files over SFTP. |
@@ -295,6 +305,7 @@ each module card, and the phone app on each app.
 | Wi-Fi repeater | 10–30 MB | medium | Grows with the traffic of the devices on its network. |
 | Network tools | about 5 MB | low | Scans and speed tests run only when you start them. |
 | Jellyfin | 200–450 MB | high | Light when your devices play files as they are. Converting video decodes it in software and can use every core. |
+| Navidrome | 45–60 MB | low | Direct streaming uses little CPU. Scanning and transcoding use more. |
 | Audiobookshelf | 115–125 MB | low | Direct playback uses little CPU. Scans and audio conversion can use more. |
 | qBittorrent | 40–150 MB | medium | Grows with the number of active torrents. Checking a finished download is busy for a moment. |
 | aria2 | 10–30 MB | low | Grows with the number of active torrents; no web page of its own to keep in memory. |
@@ -303,6 +314,7 @@ each module card, and the phone app on each app.
 | Radarr | 180–300 MB | low | Busier while importing downloads or rescanning a large library. |
 | Sonarr | 200–300 MB | low | Busier while importing downloads or rescanning a large library. |
 | Jellyseerr (Seerr) | 190–300 MB | low | Mostly idle; looks up movies and shows when you browse. |
+| HolyArrs | 90–200 MB | low | Single Go app with SQLite; busier during searches, library scans or archive extraction. |
 | Home Assistant | 300–500 MB | medium | Depends on your integrations; low for most homes. |
 | Immich | 0.8–1.5 GB | high | Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off. |
 | AdGuard Home | 40–100 MB | low | Bigger blocklists use more memory. |
@@ -339,16 +351,17 @@ black themes. An idle Overview can become a dim, drifting clock. App lock protec
 interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
-screens are also available in Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan), Spanish
-and Russian.
-Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
-the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
-Battery guard and IR blaster pages, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese, Arabic and Russian. Most of
-the dashboard, app library, widget content and in-app help remain in English. The website has
-English, Brazilian Portuguese and Russian routes; the [Traditional Chinese README](README.zh-TW.md) covers
-the shipped phone-app translation and its current limits.
-The website homepage, FAQ, and community gallery are available in English and
-Brazilian Portuguese and Russian through the language selector.
+screens are also available in German, Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan),
+Simplified Chinese, Spanish, Russian, Ukrainian and Korean. Choose **Settings → Language** to switch
+languages or follow the phone. Arabic uses a right-to-left layout. English is the source catalogue
+and fallback.
+The web dashboard follows the browser language for its main pages in German, Brazilian Portuguese,
+Arabic and Russian, as does Direct Share. The install progress bar also has Spanish and Traditional
+Chinese. Simplified Chinese, Ukrainian and Korean are phone-app only, so the dashboard stays in
+English for them. Parts of the dashboard, much of the app library, widget contents and in-app help
+remain in English everywhere. The website has English, Brazilian Portuguese and Russian routes
+(homepage, FAQ and community gallery); the [Traditional Chinese README](README.zh-TW.md) and
+[German README](README.de.md) cover their translations.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick
@@ -371,6 +384,17 @@ change), and leaves out generated logins, connection details, keys and tokens. I
 characters, must differ from the dashboard password, is stored only as a salted hash, shares the
 dashboard password's attempt limits, and setting or removing it signs viewers out. Scripts cannot
 use it as a bearer token.
+
+### API tokens
+
+Scripts and other programs should use **API tokens**, made under **Settings → API tokens**: send one as
+`Authorization: Bearer hdt_…`. Each has a name, an expiry (30, 90 or 365 days, or never) and a scope:
+**read** gets exactly what a viewer login gets, with the same redactions; **admin** can do what the
+dashboard can, except manage tokens. The token is shown once and only its SHA-256 hash is kept; each can
+be revoked on its own, and its last use is shown. Only a browser logged in on this phone manages tokens.
+The dashboard password as a Bearer token still works, so existing scripts keep running, but it is
+**deprecated** and will be removed in a later version; answers to it carry a `Deprecation` header and
+Settings says when it was last used.
 
 ### Direct Share
 
@@ -433,7 +457,8 @@ background colour, gradient or photo, your own font, key corners and glow, and 8
 
 Tap the computer icon to pair Homedroid Desktop with a six-digit code. Codes last five minutes;
 you can pair up to eight computers. The companion stays connected and acknowledges each action.
-**Commands are refused until Allow commands is enabled on the computer.** Phone-side HTTP
+**Commands are refused until Allow commands is enabled on the computer.** Keys, text and mouse
+always work and can do anything a person at the keyboard can, so pair only your own phone. Phone-side HTTP
 buttons can call Home Assistant webhooks; the example is disabled until configured.
 
 A toggle button’s colour is local feedback, not the computer’s measured mute/playback state.
@@ -486,7 +511,7 @@ somewhere unexpected.
 
 Install **Syncthing** from Modules to sync folders directly between the phone and your computers
 or other phones over encrypted peer-to-peer connections, with no cloud account. Open its web UI
-on port 8384 with the generated login shown on the Syncthing card and pair devices via
+on port 8384 (behind the dashboard login, see Security) with the generated login shown on the Syncthing card and pair devices via
 **Actions → Show ID**. New folders default to **Synced folders** (which can be moved to an SD
 card or USB drive, with permissions ignored for FAT32/exFAT); sync traffic uses port 22000 and
 local discovery uses UDP 21027.
@@ -542,8 +567,8 @@ MariaDB and a cache next to the app, so leave about 2 GB free and expect the mem
 Put your games in the card's **Game library** folder (the module's `/romm/library`), one folder
 per platform, then start a scan from Romm. The first visit creates the administrator account:
 there is no default password, and port 8095 only answers on your network. Artwork and metadata
-providers (ScreenScraper, RetroAchievements, SteamGridDB, IGDB) are optional and are configured
-inside Romm.
+providers (ScreenScraper, RetroAchievements, SteamGridDB, IGDB) are optional. Romm reads their
+keys from its start-up settings, and Homedroid has no place to enter them yet, so they stay off for now.
 
 Install **Fireshare** on a 64-bit phone to share game clips and videos as a gallery with public
 links. Put the files in the card's **Video library** folder (the module's `/videos`); Homedroid
@@ -634,6 +659,25 @@ or Shows library in Jellyfin. Homedroid connects the apps to each other and to q
 Jellyfin for you. qBittorrent's Web UI login (user `admin`) is on its module card; the apps use it
 for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
 that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
+
+**HolyArrs** is an all-in-one alternative to Radarr, Sonarr, Prowlarr and Seerr. Open port
+**6262** from its module card on a trusted network and make the owner account at once: the first
+visitor becomes the owner. It shares the Media folder with Jellyfin and qBittorrent/aria2. Do not
+let it and Radarr or Sonarr manage the same folders, or they can rename, replace or re-download each
+other's files; use separate folders, HolyArrs' hands-off mode, or import and then turn the old apps
+off. Homedroid updates the program, so HolyArrs' own updater and update check are off. HolyArrs
+contacts `api.holyarrs.com` as soon as it starts and registers the install there, to look up titles
+and artwork; that server counts installs by country. You can turn off **Count this install** in
+HolyArrs under **Settings > General**, but only after that first contact. To save settings through a
+domain or host name, first add it under **Settings > Sign-in > Allowed host names**.
+
+For music, install **Navidrome** on a trusted network. Open port **4533** from its module
+card and create the administrator account immediately. The first visitor can claim it.
+In **Files → Music library (Navidrome)**, upload your music. Navidrome scans this folder
+as `/music`. You can move the library to another volume while the database, accounts and
+cache stay in private app storage. Use the same server address in a Subsonic client.
+Alpine installs FFmpeg for transcoding. External metadata services and usage reporting
+are disabled by default. The memory estimate comes from a small x86-64 Alpine test library.
 
 For audiobooks and podcasts, install **Audiobookshelf** from Modules on a 64-bit device. Port
 **13378** stays closed—and custom domains stay gated—until you create the initial administrator
@@ -774,6 +818,21 @@ fraction of your line speed because one radio serves both connections. Turn it o
 **Settings → Services & connections → Wi-Fi repeater** or from **Modules** in the dashboard.
 [Wi-Fi repeater guide](docs/guides/wifi-repeater.md).
 
+## Your own container images
+
+**Modules → Add container** runs a Linux image from Docker Hub, ghcr.io or a private registry. You can paste a `docker run` command or a Compose service; settings Homedroid cannot apply are listed as warnings.
+
+> [!WARNING]
+> Homedroid has no Docker. An image runs with `proot` inside Homedroid's own Android account and is **not isolated**: it can read and change Homedroid's files, including other modules' data and saved passwords, read shared storage and the SD card if Homedroid can, and use root if you granted root to Homedroid. Only run images you trust.
+>
+> A page that lists the phone's network interfaces can hang now and then, because Android restricts that call. The front page
+> of the `traefik/whoami` test image does this; ordinary web servers are not affected.
+
+- Ports must be 1024 or higher and free. Images that need root privileges, Linux capabilities or their own network may not work.
+- A tag such as `:latest` can change. Homedroid compares the registry's digest and offers **Update** (and **Update all**) when it does. Automatic module updates skip your own images, so new code only arrives when you ask for it. Pin `@sha256:…` to never change.
+- Registries must use HTTPS. A saved registry password is encrypted on the phone and cleared when the image moves to another registry.
+- Your container definitions are not part of module backups, and these containers cannot be moved between clustered phones.
+
 ## Module backups and restore
 
 Homedroid can back up chosen modules on a schedule, without root. Open **Backups** in the dashboard (or **Settings → Module
@@ -841,7 +900,7 @@ active connections.
 **AdGuard Home** answers on **1053** because unrooted Android apps cannot bind port 53.
 Homedroid’s Tailscale forwards tailnet DNS port 53 to it. Set the phone as a custom nameserver
 and enable Override DNS servers in Tailscale, or use a router that supports an upstream DNS
-port. AdGuard’s UI is on 3000.
+port. AdGuard’s UI is on 3000, behind the dashboard login.
 
 **Battery guard** is for a phone that never leaves its charger, which is what wears out and
 swells batteries. Android can't stop charging without root, so plug the charger into a smart
@@ -868,7 +927,7 @@ default and appears as available only when the phone reports an emitter; otherwi
 no IR emitter. It uses only Android's `ConsumerIrManager` (the normal `TRANSMIT_IR` permission): no root, and no network
 calls of its own. The dashboard's **IR blaster** page shows the emitter's carrier frequencies, sends a test code and
 shows a Home Assistant snippet. From scripts and Home Assistant, `POST /api/ir/transmit` with
-`Authorization: Bearer <dashboard password>` and either `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}`
+`Authorization: Bearer <API token>` (an admin token from Settings → API tokens) and either `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}`
 (microseconds, alternating on and off, starting with on) or `{"pronto": "0000 006D …"}` (a learned Pronto hex code).
 `GET /api/ir` reports availability and the frequency ranges. Requests are checked strictly (frequency inside the
 emitter's ranges, or 30–60 kHz if it does not report any; 1 to 1024 values of 1 to 1,000,000 microseconds; at most 2 seconds in
@@ -980,6 +1039,23 @@ SSH accepts public keys only. The dashboard has a generated password and expirin
 HttpOnly/SameSite sessions. That password also opens the web terminal, so treat it like an
 SSH key. Authentication attempts are rate-limited; changing the password revokes sessions.
 
+The web pages of Syncthing (8384) and AdGuard Home (3000) sit behind Homedroid's login: the apps listen
+only on the phone itself (on 127.0.0.2, which Tailscale's forwarding does not reach), a browser logged in
+to the dashboard goes straight through, and a browser without a session is asked for the dashboard
+password. Without a session only two things pass, each checked by Homedroid first: Syncthing's real API
+key (`X-API-Key`, or `Authorization: Bearer`; its username and password are not enough on their own), and
+an AdGuard Home username and password that AdGuard accepts, while it refuses the same request without
+them. Repeated wrong keys or passwords are locked out, without affecting logged-in browsers. The login
+page follows the browser's language. Home Assistant and the mail server are not behind it and keep their
+own logins.
+
+**Turn off Homedroid login** on a module's card passes everything on: anyone on the network can then reach the page. An app whose own settings
+keep it elsewhere is left alone and the card says so: a web address you changed, AdGuard Home with
+encryption on (DNS-over-HTTPS shares the web address; restart the module after turning encryption on) or
+Syncthing with HTTPS (restart it too). The gate speaks plain HTTP and does not accept chunked request
+bodies. qBittorrent gets its own generated Web UI password, which Homedroid's `torrent` command, Radarr,
+Sonarr and Prowlarr log in with.
+
 PIN/biometric app lock protects the phone UI, and Android Keystore encrypts stored secrets.
 MCP has its own token and call audit log. Desktop command execution requires local opt-in.
 Pair only computers and cluster phones you trust. Other Android apps can reach localhost, and
@@ -987,8 +1063,10 @@ Tailscale, Caddy and Cloudflare traffic arrives from localhost too, so qBittorre
 on every connection, this phone included. Its random password is on the module card (and in
 `/var/lib/qbittorrent/.homedroid-webui`); the `torrent` helper, Radarr, Sonarr and Prowlarr use
 it. Older installs get a login when qBittorrent is next updated. Radarr, Sonarr and Prowlarr create
-an initial login only if Forms authentication is
-enabled and the app has no account. Open **Connection details** on the dashboard module card,
+an initial login only if Forms authentication is enabled and the app has no account (Sonarr 5
+creates its own default Forms account first; Homedroid takes it over only when Sonarr's log
+proves InitialUserService created it and its generated password still signs in, leaving any
+account named `sonarr` that the user made themselves untouched). Open **Connection details** on the dashboard module card,
 then change the initial password in the app's settings after signing in. Existing logins stay
 in place.
 

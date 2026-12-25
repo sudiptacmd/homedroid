@@ -24,6 +24,9 @@ object TailscaleConflictCore {
         else -> false
     }
 
+    /** Same for an IP literal; false for a host name. */
+    fun isTailnetAddress(text: String): Boolean = literal(text)?.let(::isTailnetAddress) ?: false
+
     /** Parses an IP literal (never a host name, so no DNS lookup); null if it isn't one. */
     private fun literal(text: String): ByteArray? {
         val t = text.trim().substringBefore('%').removePrefix("[").removeSuffix("]")

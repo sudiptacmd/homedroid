@@ -8,6 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.zip.GZIPInputStream
 
 /** What an image needs to run: its default command, environment and working directory. */
@@ -30,33 +31,30 @@ class ImageConfig(
 }
 
 /**
- * Pulls container images (Docker Hub, ghcr.io, any registry with anonymous pulls) into a
- * directory, without a container runtime: layers are streamed through gunzip (or [zstd]) into
- * [Tar], which applies whiteouts and stays inside the rootfs. Each layer's digest is verified.
+ * Pulls container images (Docker Hub, ghcr.io, any registry with anonymous or basic/bearer pulls)
+ * into a directory, without a container runtime: layers are streamed through gunzip (or [zstd]) into
+ * [Tar], which applies whiteouts and stays inside the rootfs. Every manifest fetched by digest, the
+ * config and each layer are checked against their sha256 digests, so a reference pinned as
+ * "name:tag@sha256:…" gets exactly that image whatever the registry or the tag now holds.
  */
 class Oci(
     private val arch: String,
     private val zstd: ((InputStream) -> InputStream)? = null,
+    private val auth: Auth? = null,
 ) {
+    /** Optional registry credentials for private repositories. Never forwarded to blob redirect URLs. */
+    data class Auth(val username: String, val password: String) {
+        internal fun basicHeader(): String =
+            "Basic " + Base64.getEncoder().encodeToString("$username:$password".toByteArray(Charsets.UTF_8))
+    }
+
     /** Pulls [ref] (like ghcr.io/org/app:tag) into [dest], replacing what is there. */
     fun pull(ref: String, dest: File, log: (String) -> Unit, onProgress: ((done: Long, total: Long?) -> Unit)? = null) {
         val image = parse(ref)
         log("Pulling $ref")
-        var manifest = fetchJson(image, "manifests/${image.reference}", MANIFEST_TYPES)
-        var resolvedDigest: String? = null
-        if (manifest.has("manifests")) {
-            val list = manifest.getJSONArray("manifests")
-            val match = (0 until list.length()).map(list::getJSONObject).firstOrNull { m ->
-                val p = m.optJSONObject("platform") ?: return@firstOrNull false
-                p.optString("os") == "linux" && p.optString("architecture") == arch &&
-                    (arch != "arm" || p.optString("variant", "v7") == "v7")
-            } ?: throw IOException("$ref has no linux/$arch image")
-            resolvedDigest = match.getString("digest")
-            manifest = fetchJson(image, "manifests/$resolvedDigest", MANIFEST_TYPES)
-        }
+        val (manifest, resolvedDigest) = resolvePlatformManifest(image)
         val configDigest = manifest.getJSONObject("config").getString("digest")
-        if (resolvedDigest == null) resolvedDigest = configDigest
-        val config = fetchJson(image, "blobs/$configDigest", "*/*")
+        val config = fetchJson(image, "blobs/$configDigest", configDigest)
 
         val partial = File(dest.path + ".partial")
         partial.deleteRecursivelyNoFollow()
@@ -70,56 +68,56 @@ class Oci(
             val digest = layer.getString("digest")
             val type = layer.optString("mediaType")
             if (!supportsLayer(type)) throw IOException("unsupported layer type $type")
+            RootfsCore.requireRoom(dest, layer.optLong("size"))
             log("  layer ${i + 1}/${layers.length()}: ${layer.optLong("size") shr 20} MB")
-            open(image, "blobs/$digest", "*/*").use { raw ->
+            open(image, "blobs/$digest", "*/*").first.use { raw ->
                 // Counts the compressed bytes read from the registry, which is what the manifest's sizes are.
                 val counted = if (onProgress == null) raw
                 else JobProgressCore.CountingInputStream(raw) { n -> onProgress(doneBefore + n, total) }
-                extractLayer(counted, type, digest, tar::extract, zstd)
+                // Sizes in the manifest are untrusted, so watch the free space while unpacking too.
+                extractLayer(counted, type, digest, { unpacked ->
+                    var checked = 0L
+                    tar.extract(JobProgressCore.CountingInputStream(unpacked) { n ->
+                        if (n - checked >= (32L shl 20)) { checked = n; RootfsCore.requireRoom(dest, 0) }
+                    })
+                }, zstd)
             }
             doneBefore += layer.optLong("size")
         }
-        File(partial, CONFIG_FILE).writeText(config.getJSONObject("config").toString())
-        writeMeta(partial, ref, resolvedDigest ?: configDigest)
+        // A layer may ship links under our file names: unlink them so nothing is written through them.
+        File(partial, CONFIG_FILE).apply { delete() }.writeText(config.getJSONObject("config").toString())
+        File(partial, META_FILE).delete()
+        writeMeta(partial, ref, resolvedDigest)
         dest.deleteRecursivelyNoFollow()
         if (!partial.renameTo(dest)) throw IOException("could not move image into place")
         log("  done")
     }
 
-    private class ImageRef(val registry: String, val repo: String, val reference: String) {
-        var token: String? = null
+    /**
+     * The digest of the manifest [ref] currently names for [arch], without downloading layers: the same
+     * one [pull] records, so the two can be compared.
+     */
+    fun resolveDigest(ref: String): String = resolvePlatformManifest(parse(ref)).second
+
+    private fun resolvePlatformManifest(image: ImageRef): Pair<JSONObject, String> =
+        platformManifest(image.reference, arch, "${image.repo}:${image.reference}") { reference ->
+            val (stream, header) = open(image, "manifests/$reference", MANIFEST_TYPES)
+            stream.use { RootfsCore.readCapped(it, MAX_JSON) } to header
+        }
+
+    internal class ImageRef(val registry: String, val repo: String, val reference: String) {
+        var authHeader: String? = null
     }
 
-    private fun parse(ref: String): ImageRef {
-        var name = ref
-        var reference = "latest"
-        val at = name.indexOf('@')
-        if (at >= 0) {
-            reference = name.substring(at + 1)
-            name = name.substring(0, at)
-        } else {
-            val colon = name.lastIndexOf(':')
-            if (colon > name.lastIndexOf('/')) {
-                reference = name.substring(colon + 1)
-                name = name.substring(0, colon)
-            }
-        }
-        val first = name.substringBefore('/')
-        val hasRegistry = name.contains('/') && (first.contains('.') || first.contains(':') || first == "localhost")
-        var registry = if (hasRegistry) first else "docker.io"
-        var repo = if (hasRegistry) name.substringAfter('/') else name
-        if (registry == "docker.io") {
-            registry = "registry-1.docker.io"
-            if (!repo.contains('/')) repo = "library/$repo"
-        }
-        return ImageRef(registry, repo, reference)
-    }
+    /** The blob at [path] as JSON; its bytes must hash to [digest]. */
+    private fun fetchJson(image: ImageRef, path: String, digest: String): JSONObject =
+        open(image, path, "*/*").first.use { SafeJson.parse(verified(RootfsCore.readCapped(it, MAX_JSON), digest).toString(Charsets.UTF_8)) }
 
-    private fun fetchJson(image: ImageRef, path: String, accept: String) =
-        open(image, path, accept).use { JSONObject(it.readBytes().toString(Charsets.UTF_8)) }
-
-    /** GET from the registry, handling anonymous token auth and blob redirects. */
-    private fun open(image: ImageRef, path: String, accept: String): InputStream {
+    /**
+     * GET from the registry, handling anonymous or credentialed Bearer/Basic auth and blob redirects.
+     * Returns the body and the registry's Docker-Content-Digest header, if any.
+     */
+    private fun open(image: ImageRef, path: String, accept: String): Pair<InputStream, String?> {
         var url = URL("https://${image.registry}/v2/${image.repo}/$path")
         var withAuth = true
         var retries = 0
@@ -129,19 +127,20 @@ class Oci(
                 connectTimeout = 20_000
                 readTimeout = 120_000
                 setRequestProperty("Accept", accept)
-                if (withAuth) image.token?.let { setRequestProperty("Authorization", "Bearer $it") }
+                if (withAuth) image.authHeader?.let { setRequestProperty("Authorization", it) }
             }
             when (val code = c.responseCode) {
-                200 -> return c.inputStream
+                200 -> return c.inputStream to c.getHeaderField("Docker-Content-Digest")?.trim()?.ifEmpty { null }
                 301, 302, 303, 307, 308 -> {
                     // Blob storage URLs are pre-signed; the registry token must not follow.
-                    url = URL(url, c.getHeaderField("Location"))
+                    url = RootfsCore.requireHttps(URL(url, c.getHeaderField("Location")))
                     withAuth = false
                     c.disconnect()
                 }
                 401 -> {
-                    if (image.token != null || !withAuth) throw IOException("${image.repo}: not authorized")
-                    image.token = token(c.getHeaderField("WWW-Authenticate") ?: throw IOException("no auth challenge"), image)
+                    if (image.authHeader != null || !withAuth) throw IOException("${image.repo}: not authorized (check registry credentials)")
+                    val challenge = c.getHeaderField("WWW-Authenticate") ?: throw IOException("no auth challenge")
+                    image.authHeader = authenticate(challenge, image)
                     c.disconnect()
                 }
                 429, 500, 502, 503, 504 -> {
@@ -157,22 +156,126 @@ class Oci(
         throw IOException("too many redirects or retries for ${image.repo}")
     }
 
+    private fun authenticate(challenge: String, image: ImageRef): String {
+        val trimmed = challenge.trim()
+        if (trimmed.startsWith("Basic", ignoreCase = true)) {
+            return auth?.basicHeader() ?: throw IOException("${image.repo}: registry requires login credentials")
+        }
+        return "Bearer " + token(trimmed, image)
+    }
+
     private fun token(challenge: String, image: ImageRef): String {
         val params = Regex("""(\w+)="([^"]*)"""").findAll(challenge).associate { it.groupValues[1] to it.groupValues[2] }
         val realm = params["realm"] ?: throw IOException("bad auth challenge")
         val service = params["service"]?.let { "&service=$it" }.orEmpty()
         val scope = params["scope"] ?: "repository:${image.repo}:pull"
-        val c = URL("$realm?scope=$scope$service").openConnection() as HttpURLConnection
+        val tokenUrl = RootfsCore.requireHttps(URL("$realm?scope=$scope$service"))
+        val c = (tokenUrl.openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            connectTimeout = 20_000
+            readTimeout = 30_000
+            auth?.let { setRequestProperty("Authorization", it.basicHeader()) }
+        }
         if (c.responseCode != 200) throw IOException("token request failed: HTTP ${c.responseCode}")
-        val o = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+        val o = SafeJson.parse(c.inputStream.use { RootfsCore.readCapped(it, MAX_JSON).toString(Charsets.UTF_8) })
         return o.optString("token").ifEmpty { o.getString("access_token") }
     }
 
     companion object {
+        /**
+         * Registry, repository and reference of [ref]: "name", "name:tag", "name@sha256:…" or
+         * "name:tag@sha256:…" (the digest wins; the tag is only for people).
+         */
+        internal fun parse(ref: String): ImageRef {
+            var name = ref
+            var reference = "latest"
+            val at = name.indexOf('@')
+            if (at >= 0) {
+                reference = name.substring(at + 1)
+                name = name.substring(0, at)
+            }
+            val colon = name.lastIndexOf(':')
+            if (colon > name.lastIndexOf('/')) {
+                if (at < 0) reference = name.substring(colon + 1)
+                name = name.substring(0, colon)
+            }
+            val first = name.substringBefore('/')
+            val hasRegistry = name.contains('/') && (first.contains('.') || first.contains(':') || first == "localhost")
+            var registry = if (hasRegistry) first else "docker.io"
+            var repo = if (hasRegistry) name.substringAfter('/') else name
+            if (registry == "docker.io") {
+                registry = "registry-1.docker.io"
+                if (!repo.contains('/')) repo = "library/$repo"
+            }
+            return ImageRef(registry, repo, reference)
+        }
+
+        private const val MAX_JSON = 4 shl 20
+
+        internal fun sha256(bytes: ByteArray): String =
+            "sha256:" + MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+        /**
+         * The image manifest [reference] leads to on [arch] and its digest. [fetch] returns a manifest's bytes
+         * and the registry's Docker-Content-Digest header. A digest is always computed from the bytes: one
+         * asked for must match them, and so must the header when the registry sends a sha256 one.
+         */
+        internal fun platformManifest(
+            reference: String,
+            arch: String,
+            name: String,
+            fetch: (String) -> Pair<ByteArray, String?>,
+        ): Pair<JSONObject, String> {
+            fun read(ref: String): Pair<JSONObject, String> {
+                val (bytes, header) = fetch(ref)
+                verified(bytes, ref.takeIf { it.startsWith("sha256:") })
+                val digest = sha256(bytes)
+                if (header != null && header.startsWith("sha256:") && header != digest) {
+                    throw IOException("$name: the registry's digest $header doesn't match what it sent ($digest)")
+                }
+                return SafeJson.parse(bytes.toString(Charsets.UTF_8)) to digest
+            }
+            val (manifest, digest) = read(reference)
+            if (!manifest.has("manifests")) return manifest to digest
+            val list = manifest.getJSONArray("manifests")
+            val match = (0 until list.length()).map(list::getJSONObject).firstOrNull { m ->
+                val p = m.optJSONObject("platform") ?: return@firstOrNull false
+                p.optString("os") == "linux" && p.optString("architecture") == arch &&
+                    (arch != "arm" || p.optString("variant", "v7") == "v7")
+            } ?: throw IOException("$name has no linux/$arch image")
+            val child = match.getString("digest")
+            // Verified against the index; an index entry is never trusted to be anything but sha256.
+            if (!child.startsWith("sha256:")) throw IOException("unsupported digest $child")
+            return read(child)
+        }
+
+        /** [bytes], if they hash to [digest] (or no digest is expected). */
+        internal fun verified(bytes: ByteArray, digest: String?): ByteArray {
+            if (digest == null) return bytes
+            if (!digest.startsWith("sha256:")) throw IOException("unsupported digest $digest")
+            val actual = sha256(bytes)
+            if (actual != digest) throw IOException("$digest doesn't match what the registry sent ($actual)")
+            return bytes
+        }
+
+        /**
+         * Whether an image pulled as [installed] is the one [expected] names. A digest added to a
+         * tag ("name:tag" → "name:tag@sha256:…") doesn't count as a change, so pinning the catalog
+         * doesn't download images that are already there; a new tag does, and so does a new digest
+         * once the installed reference carries one.
+         */
+        fun sameImage(installed: String?, expected: String): Boolean {
+            if (installed == null) return false
+            if ('@' in installed && '@' in expected) return installed == expected
+            fun tagged(r: String) = r.substringBefore('@').let { n -> if (n.lastIndexOf(':') > n.lastIndexOf('/')) n else null }
+            val a = tagged(installed); val b = tagged(expected)
+            return if (a != null && b != null) a == b else installed == expected
+        }
+
         const val CONFIG_FILE = ".homedroid-image.json"
         const val META_FILE = ".homedroid-image-meta.json"
 
-        /** Persists pulled image ref and resolved manifest/config digest alongside [CONFIG_FILE]. */
+        /** Persists pulled image ref and platform manifest digest alongside [CONFIG_FILE]. */
         fun writeMeta(dir: File, ref: String, digest: String) {
             File(dir, META_FILE).writeText(JSONObject().put("ref", ref).put("digest", digest).toString())
         }
@@ -188,9 +291,20 @@ class Oci(
             }
         }
 
+        /** The platform manifest's digest recorded when [rootfs] was pulled (older versions: maybe the config's), or null. */
+        fun installedDigest(rootfs: File): String? {
+            val f = File(rootfs, META_FILE)
+            if (!f.isFile) return null
+            return try {
+                JSONObject(f.readText()).optString("digest").ifEmpty { null }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
         /** True when [dir] already holds [expectedRef] with an intact image config. */
         fun isUpToDate(dir: File, expectedRef: String): Boolean =
-            File(dir, CONFIG_FILE).exists() && installedRef(dir) == expectedRef
+            File(dir, CONFIG_FILE).exists() && sameImage(installedRef(dir), expectedRef)
 
         /** Sum of the layers' compressed sizes, or null when the manifest leaves one out. */
         internal fun totalLayerBytes(layers: org.json.JSONArray): Long? {

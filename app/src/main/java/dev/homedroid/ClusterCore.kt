@@ -209,7 +209,7 @@ class PeerResponse(
     val fingerprint: String,
 ) : java.io.Closeable {
     fun text(): String = body.use { it.readBytes().toString(Charsets.UTF_8) }
-    fun json(): JSONObject = JSONObject(text().ifEmpty { "{}" })
+    fun json(): JSONObject = SafeJson.parse(text().ifEmpty { "{}" })
     override fun close() = try { socket.close() } catch (_: IOException) {}
 }
 
@@ -302,6 +302,9 @@ class Peer(
     @Volatile var address: String,
     @Volatile var port: Int,
 ) {
+    /** The last request to [address] failed, so any other address is worth trying. Not saved. */
+    @Volatile var failing = false
+
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("model", model)
         .put("fingerprint", fingerprint).put("address", address).put("port", port)
 
@@ -454,11 +457,18 @@ class ClusterState(
     /**
      * Records where a member was last heard from; only saved when it changed. A loopback source
      * means the request came through a forward on this device, so it says nothing about where
-     * the member is.
+     * the member is. A Tailscale address works from any network, so an address that only works
+     * at home doesn't replace it unless it stopped answering.
      */
     @Synchronized fun seen(p: Peer, address: String, info: JSONObject? = null) {
         var changed = false
-        if (Peer.validHost(address) && !Peer.isLocal(address) && address != p.address) { p.address = address; changed = true }
+        if (address == p.address) p.failing = false
+        else if (Peer.validHost(address) && !Peer.isLocal(address) &&
+            (p.failing || !TailscaleConflictCore.isTailnetAddress(p.address) || TailscaleConflictCore.isTailnetAddress(address))) {
+            p.address = address
+            p.failing = false
+            changed = true
+        }
         info?.optString("name")?.let(Peer::cleanName)?.takeIf { it.isNotEmpty() && it != p.name }?.let { p.name = it; changed = true }
         info?.optString("model")?.let(Peer::cleanName)?.takeIf { it.isNotEmpty() && it != p.model }?.let { p.model = it; changed = true }
         if (changed) save()

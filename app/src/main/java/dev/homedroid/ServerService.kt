@@ -341,9 +341,11 @@ class ServerService : Service() {
     private fun startSupervisor() {
         val paths = Paths(this).also { it.ensure() }
         val alpine = Alpine(this, paths)
+        val cfg = Config(this)
+        // Before anything talks to or starts a daemon: an orphaned one still holds its ports, locks and sockets.
+        Leftovers.sweepOnce(this, paths) { Services.enabled(this, paths, cfg) }
         refreshAlpine(paths, alpine)
         alpine.refreshShellRc()
-        val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
         val next = Supervisor(
             paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
@@ -806,26 +808,53 @@ class ServerService : Service() {
 
     /** Pulls [app]'s images and runs its install script; returns an error, or null. */
     private fun installApp(app: AppDef, apps: Apps, alpine: Alpine, paths: Paths): String? {
+        // A user's tag can move, and an image left by a failed install may predate a digest pin.
+        val checkRemoteDigest = app.update.kind == "oci-remote"
         val arch = Oci.archFor(paths.libDir)
         if (app.arches.isNotEmpty() && arch !in app.arches) {
             throw java.io.IOException("${app.name} isn't available for this phone's CPU ($arch)")
         }
         alpine.ensure(Jobs::line)
+        val auth = if (app.custom) CustomApps(this).registryAuth(app.id) else null
         for ((key, ref) in app.images) {
             val dir = apps.imageDir(app, key)
-            if (Oci.isUpToDate(dir, ref)) {
+            val oci = Oci(arch, zstd = { input -> alpineZstdStream(alpine, input) }, auth = auth)
+            val upToDate = Oci.isUpToDate(dir, ref) && (!checkRemoteDigest || run {
+                val installedDigest = Oci.installedDigest(dir)
+                installedDigest != null && oci.resolveDigest(ref) == installedDigest
+            })
+            if (upToDate) {
                 Jobs.line("$ref already up to date")
             } else {
                 Jobs.clearProgress()
-                Oci(arch, zstd = { input -> alpineZstdStream(alpine, input) })
-                    .pull(ref, dir, Jobs::line) { done, total -> Jobs.reportBytes(done, total) }
+                try {
+                    oci.pull(ref, dir, Jobs::line) { done, total -> Jobs.reportBytes(done, total) }
+                } finally {
+                    // Gone already on success; after a failure don't leave half an image filling the phone.
+                    alpine.removeGuestHost(File(dir.path + ".partial"))
+                }
                 Jobs.clearProgress()
             }
             alpine.prepareRootfs(dir)
+            if (app.custom) checkCustomImage(app, dir)?.let { return it }
         }
         val rc = alpine.run(app.install, Jobs::line, progress = true)
         if (rc == 0) apps.markInstalled(app, true)
         return if (rc == 0) null else "install script exited with $rc"
+    }
+
+    /** Why a custom container's image cannot be started, or null; also notes variables that had to be dropped. */
+    private fun checkCustomImage(app: AppDef, rootfs: File): String? {
+        val svc = app.services.single()
+        val image = ImageConfig.read(rootfs)
+        val argv = CustomAppsCore.resolveArgv(image?.entrypoint.orEmpty(), image?.cmd.orEmpty(), svc.run, svc.args)
+        if (CustomAppsCore.safeArgv(argv) != argv) return "The image has no usable start command; set one under Advanced"
+        if (RootfsCore.envBinary(rootfs) == null) {
+            val env = image?.env.orEmpty() + svc.env
+            val dropped = env.keys - RootfsCore.hostSafeEnv(env).keys
+            if (dropped.isNotEmpty()) Jobs.line("Not passed to this image (it has no env program): ${dropped.joinToString()}")
+        }
+        return null
     }
 
     /** Streams a zstd-compressed layer through Alpine's `zstd -dc` without closing [input]. */

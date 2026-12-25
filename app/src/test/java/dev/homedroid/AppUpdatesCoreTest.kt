@@ -75,6 +75,32 @@ class AppUpdatesCoreTest {
         assertEquals("v3.2.4", outdated.availableVersion)
     }
 
+    @Test fun ociRemoteChecksTagEditsAndMovingDigestChanges() {
+        val expected = mapOf("server" to "traefik/whoami:latest")
+        val d1 = "sha256:111111111111aaaa"
+        val d2 = "sha256:222222222222bbbb"
+
+        val current = AppUpdatesCore.checkOciRemote(expected, expected, mapOf("server" to d1), mapOf("server" to d1), 90)
+        assertEquals(AppUpdatesCore.STATUS_CURRENT, current.status)
+        assertEquals("latest", current.installedVersion)
+
+        val digestChanged = AppUpdatesCore.checkOciRemote(expected, expected, mapOf("server" to d1), mapOf("server" to d2), 90)
+        assertEquals(AppUpdatesCore.STATUS_OUTDATED, digestChanged.status)
+        assertEquals("latest (111111111111)", digestChanged.installedVersion)
+        assertEquals("latest (222222222222)", digestChanged.availableVersion)
+
+        val refEdited = AppUpdatesCore.checkOciRemote(
+            mapOf("server" to "traefik/whoami:v1.10.3"),
+            mapOf("server" to "traefik/whoami:v1.10.1"),
+            mapOf("server" to d1),
+            mapOf("server" to d1),
+            90,
+        )
+        assertEquals(AppUpdatesCore.STATUS_OUTDATED, refEdited.status)
+        assertEquals("v1.10.1", refEdited.installedVersion)
+        assertEquals("v1.10.3", refEdited.availableVersion)
+    }
+
     @Test fun apkParsingHandlesHyphenatedPackagesAndVersions() {
         val db = """
             C:Q1abc=

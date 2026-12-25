@@ -28,9 +28,9 @@ test('the Settings form has the memory-only logs checkbox, off unless the phone 
 
 test('the copy exists in English, Portuguese, Arabic and Russian with the same keys', () => {
   const copy = vm.runInContext('logStorageCopy', load('en').ctx);
-  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'en', 'pt-BR', 'ru']);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru']);
   const keys = Object.keys(copy.en).sort();
-  for (const locale of ['pt-BR', 'ar', 'ru']) {
+  for (const locale of ['pt-BR', 'ar', 'ru', 'de']) {
     assert.deepEqual(Object.keys(copy[locale]).sort(), keys, locale);
     for (const k of keys) assert.ok(copy[locale][k] && copy[locale][k] !== copy.en[k], `${locale}.${k}`);
   }

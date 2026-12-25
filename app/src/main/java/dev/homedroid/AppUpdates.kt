@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object AppUpdates {
     private const val CHECK_EVERY_MS = 6 * 3600_000L
-    private val ONLINE_KINDS = setOf("apk", "pypi")
+    private val ONLINE_KINDS = setOf("apk", "pypi", "oci-remote")
 
     private val onlineCache = ConcurrentHashMap<String, AppUpdatesCore.UpdateInfo>()
     @Volatile var checking = false; private set
@@ -31,6 +31,16 @@ object AppUpdates {
             "oci" -> {
                 val refs = app.images.keys.associateWith { key -> Oci.installedRef(apps.imageDir(app, key)) }
                 AppUpdatesCore.checkOci(app.images, refs, nowSec)
+            }
+            "oci-remote" -> {
+                val refs = app.images.keys.associateWith { key -> Oci.installedRef(apps.imageDir(app, key)) }
+                // If the user edited the image ref locally, surface outdated immediately without network I/O.
+                val localCheck = AppUpdatesCore.checkOci(app.images, refs, nowSec)
+                if (localCheck.status == AppUpdatesCore.STATUS_OUTDATED) localCheck
+                else onlineCache[app.id] ?: AppUpdatesCore.UpdateInfo(
+                    status = if (checking) AppUpdatesCore.STATUS_CHECKING else AppUpdatesCore.STATUS_UNKNOWN,
+                    installedVersion = localCheck.installedVersion,
+                )
             }
             "stamp" -> stampStatus(ctx, alpine, app, spec, nowSec)
             "apk" -> onlineCache[app.id] ?: AppUpdatesCore.UpdateInfo(
@@ -79,6 +89,7 @@ object AppUpdates {
                 val instVer = prev?.installedVersion ?: when (app.update.kind) {
                     "apk" -> app.update.packages.firstOrNull()?.let { apkInstalled[it] }
                     "pypi" -> readPypiInstalled(alpine, app.update).first
+                    "oci-remote" -> app.images.keys.firstOrNull()?.let { Oci.installedRef(apps.imageDir(app, it)) }?.let(AppUpdatesCore::shortImageVersion)
                     else -> null
                 }
                 onlineCache[app.id] = AppUpdatesCore.UpdateInfo(
@@ -225,6 +236,34 @@ object AppUpdates {
                 }
             }
         }
+
+        val ociRemoteApps = installed.filter { it.update.kind == "oci-remote" }
+        if (ociRemoteApps.isNotEmpty()) {
+            val arch = runCatching { Oci.archFor(paths.libDir) }.getOrNull()
+            val customApps = CustomApps(ctx)
+            for (app in ociRemoteApps) {
+                val refs = app.images.keys.associateWith { key -> Oci.installedRef(apps.imageDir(app, key)) }
+                val digests = app.images.keys.associateWith { key -> Oci.installedDigest(apps.imageDir(app, key)) }
+                val primaryVer = refs["server"]?.let(AppUpdatesCore::shortImageVersion)
+                if (arch == null) {
+                    onlineCache[app.id] = AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, primaryVer, checkedAt = nowSec)
+                    continue
+                }
+                try {
+                    val oci = Oci(arch, auth = customApps.registryAuth(app.id))
+                    val remote = app.images.mapValues { (_, ref) -> oci.resolveDigest(ref) }
+                    onlineCache[app.id] = AppUpdatesCore.checkOciRemote(app.images, refs, digests, remote, nowSec)
+                } catch (e: Exception) {
+                    val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+                    onlineCache[app.id] = AppUpdatesCore.UpdateInfo(
+                        status = AppUpdatesCore.STATUS_ERROR,
+                        installedVersion = primaryVer,
+                        error = reason,
+                        checkedAt = nowSec,
+                    )
+                }
+            }
+        }
         return completed
     }
 
@@ -260,11 +299,17 @@ object AppUpdates {
         return AppUpdatesCore.parseMediaStackTargets(text).also { mediaStackTargets = it }
     }
 
+    /** The package database's versions with the file stamp they were read at: status polls ask every few seconds. */
+    @Volatile private var apkInstalledCache: Pair<String, Map<String, String>>? = null
+
     private fun readApkInstalled(alpine: Alpine): Map<String, String> {
         if (!alpine.installed) return emptyMap()
         val db = File(alpine.root, "lib/apk/db/installed")
         if (!db.isFile) return emptyMap()
-        return runCatching { AppUpdatesCore.parseApkInstalled(db.readText()) }.getOrDefault(emptyMap())
+        val stamp = "${db.path}:${db.lastModified()}:${db.length()}"
+        apkInstalledCache?.let { (at, versions) -> if (at == stamp) return versions }
+        return runCatching { AppUpdatesCore.parseApkInstalled(db.readText()) }
+            .onSuccess { apkInstalledCache = stamp to it }.getOrDefault(emptyMap())
     }
 
     private fun readPypiInstalled(alpine: Alpine, spec: UpdateSpec): Pair<String?, String?> =

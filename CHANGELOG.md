@@ -3,6 +3,23 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 2.1.0
+
+- New: run your own containers from an image, a `docker run` command or a Compose file (#354 by @ParthibGupta).
+- New: the Syncthing and AdGuard Home pages ask for the dashboard password (#286), and scripts can use API tokens (#273), both by @kireetrastogi.
+- New modules: Navidrome (#377 by @noobs1100) and HolyArrs (#327 by @juniormichieletto).
+- New: running and installed modules first, with a filter (#322).
+- New languages: Ukrainian (#363 by @VoronUA1), Korean (#364 by @kimjhjjang), German (#371 by @Bender2403) and Simplified Chinese (#306 by @hacker20181208).
+- New: themed launcher icon (#355 by @Idogun-Success-Omokhagbor).
+- Fix services stuck restarting after Android closed the app, because old copies still held their ports.
+- Fix the Apps screen freezing on slow phones.
+- Fix Battery guard losing control when the kernel turns charging back on (#378 by @Healyface), and warn when the phone isn't getting power (#264).
+- Fix the Sonarr 5 login (#308 by @anganevagg) and cluster phones losing a working Tailscale address (#375 by @huytdps13400).
+- Security: fix a request without a password that could crash the app over the network; affects 2.0.2 too.
+- Security: encrypted routine passwords and tokens (#265), pinned and verified images (#271), and a confirmation on the computer before desktop commands (#267).
+
+See the [2.1.0 release notes](docs/releases/v2.1.0.md).
+
 ## 2.0.2
 
 - Fix Romm and Immich installation on older Alpine systems with Lua built into Valkey (#314, #318).
