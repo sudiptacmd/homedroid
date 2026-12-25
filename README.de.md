@@ -575,8 +575,8 @@ MariaDB und einen Cache neben der App, lass also etwa 2 GB frei und rechne mit d
 Lege deine Spiele im Ordner **Game library** der Karte ab (im Modul `/romm/library`), ein Ordner
 pro Plattform, und starte dann einen Scan in Romm. Beim ersten Besuch wird das Administratorkonto angelegt:
 Es gibt kein Standardpasswort, und Port 8095 antwortet nur in deinem Netzwerk. Anbieter für Artwork und Metadaten
-(ScreenScraper, RetroAchievements, SteamGridDB, IGDB) sind optional und werden
-in Romm konfiguriert.
+(ScreenScraper, RetroAchievements, SteamGridDB, IGDB) sind optional. Romm liest
+deren Schlüssel aus seinen Startwerten; Homedroid bietet dafür noch kein Eingabefeld, daher bleiben sie vorerst aus.
 
 Installiere **Fireshare** auf einem 64-Bit-Handy, um Spielclips und Videos als Galerie mit öffentlichen
 Links zu teilen. Lege die Dateien im Ordner **Video library** der Karte ab (im Modul `/videos`); Homedroid

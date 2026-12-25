@@ -567,8 +567,8 @@ MariaDB and a cache next to the app, so leave about 2 GB free and expect the mem
 Put your games in the card's **Game library** folder (the module's `/romm/library`), one folder
 per platform, then start a scan from Romm. The first visit creates the administrator account:
 there is no default password, and port 8095 only answers on your network. Artwork and metadata
-providers (ScreenScraper, RetroAchievements, SteamGridDB, IGDB) are optional and are configured
-inside Romm.
+providers (ScreenScraper, RetroAchievements, SteamGridDB, IGDB) are optional. Romm reads their
+keys from its start-up settings, and Homedroid has no place to enter them yet, so they stay off for now.
 
 Install **Fireshare** on a 64-bit phone to share game clips and videos as a gallery with public
 links. Put the files in the card's **Video library** folder (the module's `/videos`); Homedroid
@@ -824,6 +824,9 @@ fraction of your line speed because one radio serves both connections. Turn it o
 
 > [!WARNING]
 > Homedroid has no Docker. An image runs with `proot` inside Homedroid's own Android account and is **not isolated**: it can read and change Homedroid's files, including other modules' data and saved passwords, read shared storage and the SD card if Homedroid can, and use root if you granted root to Homedroid. Only run images you trust.
+>
+> A page that lists the phone's network interfaces can hang now and then, because Android restricts that call. The front page
+> of the `traefik/whoami` test image does this; ordinary web servers are not affected.
 
 - Ports must be 1024 or higher and free. Images that need root privileges, Linux capabilities or their own network may not work.
 - A tag such as `:latest` can change. Homedroid compares the registry's digest and offers **Update** (and **Update all**) when it does. Automatic module updates skip your own images, so new code only arrives when you ask for it. Pin `@sha256:…` to never change.
