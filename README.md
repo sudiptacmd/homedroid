@@ -13,7 +13,7 @@
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
-**[English](README.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md)**
+**[English](README.md) | [Deutsch](README.de.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md)**
 
 **[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 1.3.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 

@@ -187,6 +187,7 @@
     <string name="settings_language_spanish">Español</string>
     <string name="settings_language_russian">Русский</string>
     <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_german">Deutsch</string>
     <string name="settings_display">Экран</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_theme_body">Чёрный OLED экономит заряд и щадит OLED-экраны</string>

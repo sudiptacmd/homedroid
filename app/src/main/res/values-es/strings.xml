@@ -183,6 +183,7 @@
     <string name="settings_language_spanish">Español</string>
     <string name="settings_language_russian">Русский</string>
     <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_german">Deutsch</string>
     <string name="settings_display">Pantalla</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_body">El negro OLED ahorra batería y es más suave con las pantallas OLED</string>
