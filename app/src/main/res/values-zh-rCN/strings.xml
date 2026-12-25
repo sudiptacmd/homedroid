@@ -674,5 +674,6 @@
     <string name="battery_guard_not_charging_body">电池保护在 %1$d 分钟前要求插座通电，但手机仍未充电（%2$d%%）。请检查插座是否响应、充电器是否有电。</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_persian">فارسی</string>
     <string name="settings_language_ukrainian">Українська</string>
 </resources>

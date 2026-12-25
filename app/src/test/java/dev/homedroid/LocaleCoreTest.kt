@@ -41,6 +41,7 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.UKRAINIAN, LocaleCore.normalize("uk-UA"))
         assertEquals(LocaleCore.UKRAINIAN, LocaleCore.normalize(" Українська "))
         for (value in listOf("ko", "ko-KR", "ko_KR", " 한국어 ")) assertEquals(LocaleCore.KOREAN, LocaleCore.normalize(value))
+        for (value in listOf("fa", "fa-IR", "fa_IR", "persian", "farsi", " فارسی ")) assertEquals(LocaleCore.PERSIAN, LocaleCore.normalize(value))
         assertEquals(LocaleCore.SYSTEM, LocaleCore.normalize("kok"))
         assertEquals(LocaleCore.SYSTEM, LocaleCore.normalize("arm"))
     }
@@ -61,6 +62,7 @@ class LocaleCoreTest {
         assertEquals(LocaleCore.RUSSIAN, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("ru-RU")))
         assertEquals(LocaleCore.UKRAINIAN, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("uk-UA")))
         assertEquals(LocaleCore.KOREAN, LocaleCore.effective(LocaleCore.SYSTEM, Locale.KOREA))
+        assertEquals(LocaleCore.PERSIAN, LocaleCore.effective(LocaleCore.SYSTEM, Locale.forLanguageTag("fa-IR")))
     }
 
     @Test fun pinnedLanguagesWin() {
@@ -97,6 +99,10 @@ class LocaleCoreTest {
         assertEquals("ko", LocaleCore.tag(LocaleCore.KOREAN))
         assertTrue(LocaleCore.pinned(LocaleCore.KOREAN))
         assertEquals(LocaleCore.KOREAN, LocaleCore.effective(LocaleCore.KOREAN, Locale.ENGLISH))
+        assertEquals("fa-u-nu-latn", LocaleCore.tag(LocaleCore.PERSIAN))
+        assertTrue(LocaleCore.pinned(LocaleCore.PERSIAN))
+        assertEquals(LocaleCore.PERSIAN, LocaleCore.effective(LocaleCore.PERSIAN, Locale.ENGLISH))
+        assertEquals("fa", LocaleCore.locale(LocaleCore.tag(LocaleCore.PERSIAN))!!.language)
         assertNull(LocaleCore.locale(null))
     }
 
@@ -120,6 +126,8 @@ class LocaleCoreTest {
         assertTrue(LocaleCore.supported("uk"))
         assertTrue(LocaleCore.supported("uk-UA"))
         assertTrue(LocaleCore.supported("ko-KR"))
+        assertTrue(LocaleCore.supported("fa"))
+        assertTrue(LocaleCore.supported("fa-IR"))
         assertFalse(LocaleCore.supported("fr"))
         assertFalse(LocaleCore.supported(null))
     }
@@ -137,10 +145,14 @@ class LocaleCoreTest {
         assertEquals("ar", followed.language)
         assertEquals("SA", followed.country)
         assertEquals("8022", String.format(followed, "%1\$d", 8022))
+        val faFollowed = Locale.forLanguageTag(LocaleCore.followed(Locale.forLanguageTag("fa-IR"))!!)
+        assertEquals("fa", faFollowed.language)
+        assertEquals("IR", faFollowed.country)
+        assertEquals("8022", String.format(faFollowed, "%1\$d", 8022))
     }
 
     @Test fun offeredKeepsAStableOrder() {
-        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.GERMAN, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC, LocaleCore.TRADITIONAL_CHINESE, LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.SPANISH, LocaleCore.RUSSIAN, LocaleCore.UKRAINIAN, LocaleCore.KOREAN), LocaleCore.offered)
+        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.GERMAN, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC, LocaleCore.TRADITIONAL_CHINESE, LocaleCore.SIMPLIFIED_CHINESE, LocaleCore.SPANISH, LocaleCore.RUSSIAN, LocaleCore.UKRAINIAN, LocaleCore.KOREAN, LocaleCore.PERSIAN), LocaleCore.offered)
     }
 
     @Test fun englishIsTheDefaultAndAllShippedLanguagesRemainSelectable() {
@@ -154,6 +166,8 @@ class LocaleCoreTest {
         assertTrue(LocaleCore.offered.contains(LocaleCore.SPANISH))
         assertTrue(LocaleCore.offered.contains(LocaleCore.RUSSIAN))
         assertTrue(LocaleCore.offered.contains(LocaleCore.UKRAINIAN))
+        assertTrue(LocaleCore.offered.contains(LocaleCore.KOREAN))
+        assertTrue(LocaleCore.offered.contains(LocaleCore.PERSIAN))
         assertTrue(LocaleCore.offered.contains(LocaleCore.SYSTEM))
     }
 }
