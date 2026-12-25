@@ -85,6 +85,15 @@
 
         <activity android:name=".SettingsActivity" android:exported="false"
             android:label="@string/label_settings" android:parentActivityName=".MainActivity" />
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:label="@string/widget_config_title"
+            android:parentActivityName=".SettingsActivity">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <activity android:name=".DashboardActivity" android:exported="false"
             android:label="@string/label_dashboard" android:windowSoftInputMode="adjustResize"
             android:enableOnBackInvokedCallback="true"

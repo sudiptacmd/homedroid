@@ -12,6 +12,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
@@ -66,6 +67,10 @@ class ServerService : Service() {
             private set
 
         val running get() = supervisor != null
+
+        /** Elapsed-realtime timestamp when the current supervisor started, or 0 when stopped. */
+        @Volatile var startedAtMs: Long = 0L
+            private set
 
         /** Includes startup/restarts, while the supervisor may be temporarily absent. */
         @Volatile var active = false
@@ -355,6 +360,7 @@ class ServerService : Service() {
         if (stopping) return
         ownedSupervisor = next
         supervisor = next
+        startedAtMs = SystemClock.elapsedRealtime()
         next.start()
         // Root features (opt-in) re-apply themselves in the background; nothing runs su while they're off.
         Root.get(this).refresh()
@@ -1085,7 +1091,10 @@ class ServerService : Service() {
             owned.stop()
         } finally {
             ownedSupervisor = null
-            if (supervisor === owned) supervisor = null
+            if (supervisor === owned) {
+                supervisor = null
+                startedAtMs = 0L
+            }
             // Daemons flush their own logs as they exit; this writes the job log's last lines.
             LogStore.flushAll()
         }

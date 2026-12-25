@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
@@ -121,6 +122,37 @@ object WidgetModel {
         "tailscaled" to "Tailscale", Ai.SERVICE to "AI model")
 }
 
+/** SharedPreferences backing default and per-instance widget customization. */
+object WidgetPrefs {
+    private const val NAME = "widget_prefs"
+    private const val DEFAULT_KEY = "default"
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+    private fun key(id: Int) = "widget_$id"
+
+    fun loadDefault(ctx: Context): WidgetCore.Config =
+        WidgetCore.Config.parse(prefs(ctx).getString(DEFAULT_KEY, null))
+
+    fun load(ctx: Context, appWidgetId: Int): WidgetCore.Config {
+        val p = prefs(ctx)
+        val raw = p.getString(key(appWidgetId), null) ?: p.getString(DEFAULT_KEY, null)
+        return WidgetCore.Config.parse(raw)
+    }
+
+    fun saveDefault(ctx: Context, config: WidgetCore.Config) =
+        prefs(ctx).edit().putString(DEFAULT_KEY, config.toJson()).apply()
+
+    fun save(ctx: Context, appWidgetId: Int, config: WidgetCore.Config) =
+        prefs(ctx).edit().putString(key(appWidgetId), config.toJson()).apply()
+
+    fun delete(ctx: Context, appWidgetIds: IntArray) {
+        if (appWidgetIds.isEmpty()) return
+        val editor = prefs(ctx).edit()
+        for (id in appWidgetIds) editor.remove(key(id))
+        editor.apply()
+    }
+}
+
 /**
  * The home-screen widget: this phone's status pill, key metrics, services (and other cluster
  * phones), and an action. Three layouts: 2×1, 4×2 and 4×3+; Android 12+ picks between them
@@ -131,14 +163,17 @@ class StatusWidget : AppWidgetProvider() {
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = refreshAsync(this, context)
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) = WidgetPrefs.delete(context, appWidgetIds)
+
     /** Everything both widgets show, gathered once per refresh. */
-    private class Data(ctx: Context) {
+    internal class Data(ctx: Context) {
         val running = ServerService.running
         val dev = Device(ctx)
         val metrics = runCatching { Metrics.sample(ctx) }.getOrNull()
         val phones = mutableListOf<WidgetModel.Row>()
         val services: List<WidgetModel.Row>
         val status: WidgetModel.Status
+        val snapshot: WidgetCore.Snapshot
         val url: String?
         val name: String
 
@@ -155,16 +190,46 @@ class StatusWidget : AppWidgetProvider() {
             val paths = Paths(ctx)
             val apps = Apps(ctx, paths).catalog
             val deploys = try { Deploys(ctx, paths).all() } catch (_: Exception) { emptyList() }
-            services = WidgetModel.services(ServerService.supervisor?.daemons.orEmpty()
+            val daemons = ServerService.supervisor?.daemons.orEmpty()
+            services = WidgetModel.services(daemons
                 .map { Triple(WidgetModel.label(it.spec.name, apps, deploys), it.state.name.lowercase(), it.restarts) })
             status = WidgetModel.status(running, ServerService.active, services)
+            val cpuTemp = metrics?.optDouble("cpuTemp")?.takeIf { !it.isNaN() }
+            val cpu = metrics?.optDouble("cpu")?.takeIf { !it.isNaN() }
+            snapshot = WidgetCore.Snapshot(
+                running = running,
+                batteryPercent = dev.batteryPercent,
+                charging = dev.charging,
+                tempC = cpuTemp ?: dev.batteryTempC.toDouble(),
+                cpuPercent = cpu,
+                ramFreeMb = dev.ramFreeMb,
+                ramTotalMb = dev.ramTotalMb,
+                storageFreeMb = dev.storageFreeMb,
+                storageTotalMb = dev.storageTotalMb,
+                serverUptimeS = WidgetCore.serverUptimeSeconds(running, ServerService.startedAtMs, SystemClock.elapsedRealtime()),
+                phoneUptimeS = dev.uptimeS,
+                attentionCount = services.count { it.color == WidgetModel.BAD || it.color == WidgetModel.WARN },
+                totalRestarts = daemons.sumOf { it.restarts },
+            )
             url = dev.ips.firstOrNull()?.let { "http://$it:${Config(ctx).dashboardPort}" }
         }
     }
 
     companion object {
+        private val MEDIUM_SLOTS = listOf(
+            Triple(R.id.m_slot_1, R.id.m_battery, R.id.m_battery_label),
+            Triple(R.id.m_slot_2, R.id.m_temp, R.id.m_temp_label),
+            Triple(R.id.m_slot_3, R.id.m_cpu, R.id.m_cpu_label),
+        )
+        private val LARGE_SLOTS = MEDIUM_SLOTS + Triple(R.id.m_slot_4, R.id.m_ram, R.id.m_ram_label)
+
         fun ids(ctx: Context): IntArray =
             AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, StatusWidget::class.java))
+
+        internal fun sample(ctx: Context): Data = Data(ctx.applicationContext)
+
+        internal fun preview(ctx: Context, d: Data, config: WidgetCore.Config, size: WidgetModel.Size): RemoteViews =
+            layout(ctx, d, config, size, rows = 4)
 
         internal fun refreshAsync(receiver: AppWidgetProvider, context: Context) {
             val pending = receiver.goAsync()
@@ -172,26 +237,34 @@ class StatusWidget : AppWidgetProvider() {
         }
 
         /**
-         * Redraws every placed status and Dock clock widget; does nothing (and asks no phones)
-         * when none is placed. Slow: not on the main thread.
+         * Redraws every placed status and Dock clock widget (plus optional [extraId] when a newly
+         * placed launcher widget is saved before [AppWidgetManager.getAppWidgetIds] lists it);
+         * does nothing (and asks no phones) when none is placed. Slow: not on the main thread.
          */
-        fun refresh(context: Context) {
+        fun refresh(context: Context, extraId: Int = AppWidgetManager.INVALID_APPWIDGET_ID) {
             val ctx = context.applicationContext
-            val ids = ids(ctx)
+            val ids = buildSet {
+                addAll(ids(ctx).toList())
+                if (extraId != AppWidgetManager.INVALID_APPWIDGET_ID) add(extraId)
+            }
             val clockIds = DockClockWidget.ids(ctx)
             if (ids.isEmpty() && clockIds.isEmpty()) return
             val manager = AppWidgetManager.getInstance(ctx)
             val d = Data(ctx)
             for (id in ids) {
+                val config = WidgetPrefs.load(ctx, id)
+                val showMetrics = config.metrics.isNotEmpty()
                 val options = manager.getAppWidgetOptions(id)
                 val views = if (Build.VERSION.SDK_INT >= 31) {
-                    val rows = WidgetModel.largeRows(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300))
-                    RemoteViews(WidgetModel.Size.entries.associate { SizeF(it.minWidth.toFloat(), it.minHeight.toFloat()) to layout(ctx, d, it, rows) })
+                    val rows = WidgetCore.largeRows(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300), showMetrics, config.showActions)
+                    RemoteViews(WidgetModel.Size.entries.associate { SizeF(it.minWidth.toFloat(), it.minHeight.toFloat()) to layout(ctx, d, config, it, rows) })
                 } else {
                     // Before Android 12: portrait uses min width × max height, landscape max width × min height.
                     val (land, port) = orientations(options)
-                    RemoteViews(layout(ctx, d, WidgetModel.size(land.first, land.second), WidgetModel.largeRows(land.second)),
-                        layout(ctx, d, WidgetModel.size(port.first, port.second), WidgetModel.largeRows(port.second)))
+                    RemoteViews(
+                        layout(ctx, d, config, WidgetModel.size(land.first, land.second), WidgetCore.largeRows(land.second, showMetrics, config.showActions)),
+                        layout(ctx, d, config, WidgetModel.size(port.first, port.second), WidgetCore.largeRows(port.second, showMetrics, config.showActions)),
+                    )
                 }
                 manager.updateAppWidget(id, views)
             }
@@ -207,11 +280,11 @@ class StatusWidget : AppWidgetProvider() {
             return (maxW to minH) to (minW to maxH)
         }
 
-        private fun layout(ctx: Context, d: Data, size: WidgetModel.Size, rows: Int) = when (size) {
-            WidgetModel.Size.SMALL -> small(ctx, d)
-            WidgetModel.Size.COMPACT -> medium(ctx, d, R.layout.widget_status_compact)
-            WidgetModel.Size.MEDIUM -> medium(ctx, d, R.layout.widget_status)
-            WidgetModel.Size.LARGE -> large(ctx, d, rows)
+        private fun layout(ctx: Context, d: Data, config: WidgetCore.Config, size: WidgetModel.Size, rows: Int) = when (size) {
+            WidgetModel.Size.SMALL -> small(ctx, d, config)
+            WidgetModel.Size.COMPACT -> medium(ctx, d, config, R.layout.widget_status_compact)
+            WidgetModel.Size.MEDIUM -> medium(ctx, d, config, R.layout.widget_status)
+            WidgetModel.Size.LARGE -> large(ctx, d, config, rows)
         }
 
         private fun pill(v: RemoteViews, s: WidgetModel.Status) {
@@ -234,51 +307,82 @@ class StatusWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.widget_action, intent)
         }
 
-        private fun metrics(v: RemoteViews, d: Data, ram: Boolean) {
-            v.setTextViewText(R.id.m_battery, WidgetModel.percent(d.dev.batteryPercent))
-            v.setTextViewText(R.id.m_battery_label, WidgetModel.batteryLabel(d.dev.batteryPercent, d.dev.charging))
-            val cpuTemp = d.metrics?.optDouble("cpuTemp")?.takeIf { !it.isNaN() }
-            v.setTextViewText(R.id.m_temp, WidgetModel.degrees(cpuTemp ?: d.dev.batteryTempC.toDouble()))
-            v.setTextViewText(R.id.m_cpu, if (d.running) WidgetModel.percent(d.metrics?.optDouble("cpu")) else "—")
-            if (ram) v.setTextViewText(R.id.m_ram, WidgetModel.percent(WidgetModel.ramUsed(d.dev.ramFreeMb, d.dev.ramTotalMb)))
+        private fun applyMetrics(
+            v: RemoteViews,
+            d: Data,
+            config: WidgetCore.Config,
+            slots: List<Triple<Int, Int, Int>>,
+            hideStripWhenEmpty: Boolean,
+        ) {
+            val tiles = WidgetCore.tiles(d.snapshot, config.metrics, slots.size)
+            v.setViewVisibility(R.id.widget_metrics, if (hideStripWhenEmpty && tiles.isEmpty()) View.GONE else View.VISIBLE)
+            slots.forEachIndexed { i, (slotId, valueId, labelId) ->
+                val tile = tiles.getOrNull(i)
+                v.setViewVisibility(slotId, if (tile == null) View.GONE else View.VISIBLE)
+                if (tile != null) {
+                    v.setTextViewText(valueId, tile.value)
+                    v.setTextViewText(labelId, tile.label)
+                    // Leave XML color untouched when tile.color is null so dynamic day/night colors adapt.
+                    if (tile.color != null) v.setTextColor(valueId, tile.color)
+                }
+            }
         }
 
-        private fun small(ctx: Context, d: Data) = RemoteViews(ctx.packageName, R.layout.widget_status_small).apply {
+        private fun small(ctx: Context, d: Data, config: WidgetCore.Config) = RemoteViews(ctx.packageName, R.layout.widget_status_small).apply {
             pill(this, d.status)
             setTextViewText(R.id.widget_name, d.name)
-            setTextViewText(R.id.m_battery, WidgetModel.percent(d.dev.batteryPercent))
-            setTextViewText(R.id.m_battery_label, if (d.dev.charging) "⚡ ${WidgetModel.degrees(d.dev.batteryTempC.toDouble())}" else WidgetModel.degrees(d.dev.batteryTempC.toDouble()))
-            setOnClickPendingIntent(android.R.id.background, appIntent(ctx))
-        }
-
-        private fun medium(ctx: Context, d: Data, layout: Int) = RemoteViews(ctx.packageName, layout).apply {
-            pill(this, d.status)
-            setTextViewText(R.id.widget_name, d.name)
-            metrics(this, d, false)
-            if (layout == R.layout.widget_status) {
-                setTextViewText(R.id.widget_summary, WidgetModel.summary(d.running, d.services))
-                action(ctx, this, d)
+            val tile = WidgetCore.smallTile(d.snapshot, config.metrics)
+            setViewVisibility(R.id.m_slot_1, if (tile == null) View.GONE else View.VISIBLE)
+            if (tile != null) {
+                setTextViewText(R.id.m_battery, tile.value)
+                setTextViewText(R.id.m_battery_label, tile.label)
+                if (tile.color != null) setTextColor(R.id.m_battery, tile.color)
             }
             setOnClickPendingIntent(android.R.id.background, appIntent(ctx))
         }
 
-        private fun large(ctx: Context, d: Data, rows: Int) = RemoteViews(ctx.packageName, R.layout.widget_status_large).apply {
+        private fun medium(ctx: Context, d: Data, config: WidgetCore.Config, layout: Int) = RemoteViews(ctx.packageName, layout).apply {
             pill(this, d.status)
             setTextViewText(R.id.widget_name, d.name)
-            metrics(this, d, true)
+            // Keep the weighted metrics strip present when empty so the footer stays pinned to the bottom.
+            applyMetrics(this, d, config, MEDIUM_SLOTS, hideStripWhenEmpty = false)
+            if (layout == R.layout.widget_status) {
+                val summary = WidgetCore.mediumSummary(d.running, d.services, config.services)
+                if (summary == null && !config.showActions) {
+                    setViewVisibility(R.id.widget_footer, View.GONE)
+                } else {
+                    setViewVisibility(R.id.widget_footer, View.VISIBLE)
+                    setViewVisibility(R.id.widget_summary, if (summary == null) View.INVISIBLE else View.VISIBLE)
+                    if (summary != null) setTextViewText(R.id.widget_summary, summary)
+                    setViewVisibility(R.id.widget_action, if (config.showActions) View.VISIBLE else View.GONE)
+                    if (config.showActions) action(ctx, this, d)
+                }
+            }
+            setOnClickPendingIntent(android.R.id.background, appIntent(ctx))
+        }
+
+        private fun large(ctx: Context, d: Data, config: WidgetCore.Config, rows: Int) = RemoteViews(ctx.packageName, R.layout.widget_status_large).apply {
+            pill(this, d.status)
+            setTextViewText(R.id.widget_name, d.name)
+            applyMetrics(this, d, config, LARGE_SLOTS, hideStripWhenEmpty = true)
             // Other cluster phones get rows too; this phone is already the header.
             val others = d.phones.filter { it.name != d.name }
-            val (p, s) = WidgetModel.fit(others, d.services, rows)
+            val showServices = config.services != WidgetCore.ServicesMode.NONE
+            val filteredPhones = if (showServices) WidgetCore.filterServices(others, config.services) else emptyList()
+            val filtered = if (showServices) WidgetCore.filterServices(d.services, config.services) else emptyList()
+            val (p, s) = if (showServices) WidgetModel.fit(filteredPhones, filtered, rows) else emptyList<WidgetModel.Row>() to emptyList()
             removeAllViews(R.id.widget_services)
             (p + s).forEach { addView(R.id.widget_services, row(ctx, it)) }
-            val empty = !d.running || d.services.isEmpty()
-            setTextViewText(R.id.widget_services_label, if (p.isNotEmpty()) "Cluster & services" else "Services")
-            setViewVisibility(R.id.widget_services_label, if (p.isEmpty() && empty) View.GONE else View.VISIBLE)
-            setViewVisibility(R.id.widget_message, if (empty) View.VISIBLE else View.GONE)
-            setTextViewText(R.id.widget_message, if (!d.running) "The server is stopped. Start it to bring your apps online."
-                else "Nothing is running yet. Turn on a module in the dashboard.")
-            action(ctx, this, d)
-            setOnClickPendingIntent(R.id.widget_dock, DockClockWidget.dockIntent(ctx))
+            val emptyMsg = if (p.isEmpty() && filtered.isEmpty()) WidgetCore.largeEmptyMessage(d.running, config.services, d.services.size) else null
+            setTextViewText(R.id.widget_services_label, WidgetCore.largeSectionTitle(config.services, p.isNotEmpty()))
+            setViewVisibility(R.id.widget_services_label, if (!showServices || (p.isEmpty() && emptyMsg != null)) View.GONE else View.VISIBLE)
+            setViewVisibility(R.id.widget_message, if (emptyMsg != null) View.VISIBLE else View.GONE)
+            if (emptyMsg != null) setTextViewText(R.id.widget_message, emptyMsg)
+            setViewVisibility(R.id.widget_actions, if (config.showActions) View.VISIBLE else View.GONE)
+            if (config.showActions) {
+                action(ctx, this, d)
+                setOnClickPendingIntent(R.id.widget_dock, DockClockWidget.dockIntent(ctx))
+            }
             setOnClickPendingIntent(android.R.id.background, appIntent(ctx))
         }
 

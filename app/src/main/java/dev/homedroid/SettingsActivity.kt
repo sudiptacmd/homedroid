@@ -102,6 +102,9 @@ class SettingsActivity : MobileActivity() {
                 BurnIn.MINUTES.indexOf(cfg.standbyMinutes)) { i -> cfg.standbyMinutes = BurnIn.MINUTES[i]; bind() }
         }
         look.item(standbyAfter.view)
+        look.item(design.listRow(Icon.Layers, getString(R.string.settings_widget), getString(R.string.settings_widget_body)) {
+            startActivity(Intent(this, WidgetConfigActivity::class.java))
+        }.view)
         page.addView(design.text(getString(R.string.settings_dock_note),
             TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.SM, start = Space.LG, end = Space.LG))
 

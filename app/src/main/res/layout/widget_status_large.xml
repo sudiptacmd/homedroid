@@ -70,6 +70,7 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/widget_metrics"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
@@ -82,15 +83,22 @@
         android:paddingBottom="12dp">
 
         <LinearLayout
+            android:id="@+id/m_slot_1"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_marginEnd="6dp"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/m_battery"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:gravity="start|bottom"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="13sp"
+                android:autoSizeMaxTextSize="24sp"
+                android:autoSizeStepGranularity="2sp"
                 android:text="—"
                 android:textSize="24sp"
                 android:textColor="@color/widget_on_surface"
@@ -106,20 +114,28 @@
                 android:textSize="11sp"
                 android:textColor="@color/widget_on_surface_variant"
                 android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_marginTop="2dp"
                 android:letterSpacing="0.06" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/m_slot_2"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_marginEnd="6dp"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/m_temp"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:gravity="start|bottom"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="13sp"
+                android:autoSizeMaxTextSize="24sp"
+                android:autoSizeStepGranularity="2sp"
                 android:text="—"
                 android:textSize="24sp"
                 android:textColor="@color/widget_on_surface"
@@ -135,20 +151,28 @@
                 android:textSize="11sp"
                 android:textColor="@color/widget_on_surface_variant"
                 android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_marginTop="2dp"
                 android:letterSpacing="0.06" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/m_slot_3"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_marginEnd="6dp"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/m_cpu"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:gravity="start|bottom"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="13sp"
+                android:autoSizeMaxTextSize="24sp"
+                android:autoSizeStepGranularity="2sp"
                 android:text="—"
                 android:textSize="24sp"
                 android:textColor="@color/widget_on_surface"
@@ -164,11 +188,13 @@
                 android:textSize="11sp"
                 android:textColor="@color/widget_on_surface_variant"
                 android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_marginTop="2dp"
                 android:letterSpacing="0.06" />
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/m_slot_4"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -176,8 +202,13 @@
 
             <TextView
                 android:id="@+id/m_ram"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:gravity="start|bottom"
+                android:autoSizeTextType="uniform"
+                android:autoSizeMinTextSize="13sp"
+                android:autoSizeMaxTextSize="24sp"
+                android:autoSizeStepGranularity="2sp"
                 android:text="—"
                 android:textSize="24sp"
                 android:textColor="@color/widget_on_surface"
@@ -193,6 +224,7 @@
                 android:textSize="11sp"
                 android:textColor="@color/widget_on_surface_variant"
                 android:maxLines="1"
+                android:ellipsize="end"
                 android:layout_marginTop="2dp"
                 android:letterSpacing="0.06" />
         </LinearLayout>
@@ -231,6 +263,7 @@
         android:visibility="gone" />
 
     <LinearLayout
+        android:id="@+id/widget_actions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
