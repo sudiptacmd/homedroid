@@ -82,7 +82,7 @@ object GateCore {
         for ((k, v) in headers) if (k !in HOP_BY_HOP && !forwardingHeader(k)) sb.append(k).append(": ").append(v).append("\r\n")
         // An IPv6 zone id means nothing to the app.
         sb.append("x-forwarded-for: ").append(remote.substringBefore('%')).append("\r\n")
-        stripCookie(stripCookie(headers["cookie"], cookieNames), LoopbackTrustCore.PANEL_COOKIE)
+        stripCookie(headers["cookie"], cookieNames + LoopbackTrustCore.PANEL_COOKIE)
             ?.let { sb.append("cookie: ").append(it).append("\r\n") }
         if (upgrade) sb.append("connection: Upgrade\r\nupgrade: ").append(headers["upgrade"]).append("\r\n")
         else sb.append("connection: close\r\n")

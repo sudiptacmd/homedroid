@@ -230,8 +230,6 @@ class Http(
             try { it.startHandshake() } catch (_: Exception) { return }
             ClusterTls.clientFingerprint(it)
         }
-            ClusterTls.clientFingerprint(it)
-        }
         val input = BufferedInputStream(rawInput)
         val response = try {
             val request = read(input, client.inetAddress.hostAddress.orEmpty(), peer, secure = secure)
