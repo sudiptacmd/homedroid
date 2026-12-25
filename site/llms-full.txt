@@ -1,12 +1,12 @@
 # Homedroid: an old Android phone as a home server
 
-Version: 1.3.0
-Last updated: 2026-12-14
+Version: 2.1.0
+Last updated: 2026-12-25
 Author: Sudipta Goswami
 Website: https://homedroid.seltiv.com/
 Source: https://github.com/sudiptacmd/homedroid
 License: https://github.com/sudiptacmd/homedroid/blob/main/LICENSE (GPL-3.0)
-Downloads: https://github.com/sudiptacmd/homedroid/releases/tag/v1.3.0
+Downloads: https://github.com/sudiptacmd/homedroid/releases/tag/v2.1.0
 
 Homedroid is an Android home server app that runs without root or Termux. Install one APK, start the server, and open the web dashboard from a browser. The phone runs the services; the browser manages them.
 
@@ -19,7 +19,7 @@ The phone app defaults to English. Settings → Language offers Português (Bras
 ## What changed in 2.0
 Optional root features, all off by default and only for a phone you rooted yourself with Magisk, KernelSU or APatch (Homedroid never roots a phone or ships su): keep-alive, ports 80 and 53, Wi-Fi repeater routing without a proxy, USB disks (ext4, f2fs, exFAT, NTFS, vfat), CPU power profile, scheduled reboot, an experimental chroot mode that runs modules as real root, and a root charge control for Battery guard. Turn them on under Settings → Root. Scheduled module backups to a folder or USB drive (daily or weekly, keep 1 to 50 per module) with restore from a backup file. Port forwarding: relay a TCP or UDP port on the phone to a private address, up to 32 rules. Optional silent install of Homedroid updates on Android 12+, with an optional daily automatic update, and an optional daily window for automatic module updates (both off by default). Module start order: a module can wait for others to accept connections before its first start. Morning Briefing options (articles per feed, characters per article, skip intermediate summaries, editable prompts, timeout). Dock storage tiles for any drive or folder. A login server for self-hosted Headscale in the Tailscale settings. YTPTube file actions can be turned on through its .env. The Wi-Fi repeater now always removes its Wi-Fi Direct group when it stops or fails to start. A fix for the clock system calls on 32-bit ARM phones (#258) is included but has not been confirmed on a 32-bit phone. Homedroid explains sensitive permissions before Android asks; see the permissions and Play Protect documents on GitHub.
 
-## What changed in 1.3.0
+## What changed in 2.1.0
 Android 9 is supported. Direct Share accepts up to 32 files at once and uses temporary browser disk storage for large transfers over trusted HTTPS in Safari. filex adds file requests, share links and WebDAV on port 5212. Minecraft (Paper) hosts Java Edition 1.21.4 on TCP 25565. The Windows 10 companion starts without the Windows 11 virtual-camera API.
 
 ## What changed in 0.9.6.1 to 0.9.8.1
@@ -111,7 +111,7 @@ Network tools: discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, iperf
 Remote access: Tailscale private access or Cloudflare Tunnel public HTTPS. Both work behind CGNAT without router port forwarding.
 
 ## Setup
-1. Install the APK: Download the 1.3.0 APK for your phone. Allow installation from your browser or file manager, then open Homedroid.
+1. Install the APK: Download the 2.1.0 APK for your phone. Allow installation from your browser or file manager, then open Homedroid.
 2. Start the server: Tap Start server. Copy the dashboard address and find the password under Dashboard login.
 3. Open the dashboard: On the same trusted network, open http://<phone-ip>:8800 in a browser and sign in. Install only the modules you need.
 4. Let Android keep it running: Allow background battery use. Follow the in-app guidance for vendor battery savers and Android 12+ process limits. Keep the phone cool.
@@ -193,7 +193,7 @@ https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/mail.md
 https://github.com/sudiptacmd/homedroid/blob/main/docs/guides/wifi-repeater.md
 https://github.com/sudiptacmd/homedroid/blob/main/desktop/README.md
 https://github.com/sudiptacmd/homedroid/blob/main/docs/desktop-protocol.md
-https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v1.3.0.md
+https://github.com/sudiptacmd/homedroid/blob/main/docs/releases/v2.1.0.md
 
 Screenshots: phone captures from an emulator and actual dashboard UI with mock API data. They are demonstrations, not hardware benchmarks.
 
