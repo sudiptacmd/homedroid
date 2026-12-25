@@ -347,16 +347,17 @@ black themes. An idle Overview can become a dim, drifting clock. App lock protec
 interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
-screens are also available in Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan), Spanish
-Russian and Ukrainian.
-Ukrainian is available in the Android app; the web dashboard and public website do not yet have a Ukrainian translation. Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
-the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
-Battery guard and IR blaster pages, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese, Arabic and Russian. Most of
-the dashboard, app library, widget content and in-app help remain in English. The website has
-English, Brazilian Portuguese and Russian routes; the [Traditional Chinese README](README.zh-TW.md) covers
-the shipped phone-app translation and its current limits.
-The website homepage, FAQ, and community gallery are available in English and
-Brazilian Portuguese and Russian through the language selector.
+screens are also available in German, Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan),
+Simplified Chinese, Spanish, Russian, Ukrainian and Korean. Choose **Settings → Language** to switch
+languages or follow the phone. Arabic uses a right-to-left layout. English is the source catalogue
+and fallback.
+The web dashboard follows the browser language for its main pages in German, Brazilian Portuguese,
+Arabic and Russian, as does Direct Share. The install progress bar also has Spanish and Traditional
+Chinese. Simplified Chinese, Ukrainian and Korean are phone-app only, so the dashboard stays in
+English for them. Parts of the dashboard, much of the app library, widget contents and in-app help
+remain in English everywhere. The website has English, Brazilian Portuguese and Russian routes
+(homepage, FAQ and community gallery); the [Traditional Chinese README](README.zh-TW.md) and
+[German README](README.de.md) cover their translations.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick

@@ -432,7 +432,7 @@
     <string name="settings_viewer_password_changed">查看密码已保存。查看者已退出登录。</string>
     <string name="settings_viewer_password_same">必须与控制台密码不同</string>
     <string name="settings_viewer_password_remove">移除查看密码</string>
-    <string name="settings_viewer_password_remove_body">停止只读访问并退出登录查看者</string>
+    <string name="settings_viewer_password_remove_body">停止只读访问，并让查看者退出登录</string>
     <string name="settings_viewer_password_remove_sheet_body">查看者会退出登录，且查看密码将失效。</string>
     <string name="settings_viewer_password_removed">查看密码已移除</string>
     <string name="settings_password_viewer_clash">必须与查看密码不同</string>
