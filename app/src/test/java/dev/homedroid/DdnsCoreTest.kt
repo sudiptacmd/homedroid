@@ -62,6 +62,39 @@ class DdnsCoreTest {
         assertFalse("disabled", DdnsCore.due(JSONObject(e.toString()).put("enabled", false).put("result", "error"), "9.9.9.9", null, now))
     }
 
+    @Test fun ipv6OnlyNeverUsesTheIpv4Address() {
+        val only = JSONObject(cf.toString()).put("ipv6", false).put("ipv6Only", true)
+        val e = DdnsCore.entry(only, "id", null).getOrThrow()
+        assertTrue(e.getBoolean("ipv6Only"))
+        assertTrue("implies the AAAA record", e.getBoolean("ipv6"))
+        assertEquals(null to "2001:db8::1", DdnsCore.addresses(e, "1.2.3.4", "2001:db8::1"))
+        assertNull(DdnsCore.missing(e, null, "2001:db8::1"))
+        assertTrue(DdnsCore.missing(e, "1.2.3.4", null)!!.contains("IPv6"))
+        val now = 10 * DdnsCore.REFRESH_MS
+        e.put("result", "ok").put("ipv6Address", "2001:db8::1").put("lastUpdate", now - 1000)
+        assertFalse("IPv4 changes don't matter", DdnsCore.due(e, "9.9.9.9", "2001:db8::1", now))
+        assertTrue(DdnsCore.due(e, null, "2001:db8::2", now))
+        assertFalse(DdnsCore.due(e, "9.9.9.9", null, now))
+        // Turning it on for an existing entry drops the IPv4 address; turning it off updates A again.
+        val both = DdnsCore.entry(cf, "id", null).getOrThrow().put("result", "ok").put("ip", "1.2.3.4").put("ipv6Address", "2001:db8::1").put("lastUpdate", now)
+        val on = DdnsCore.entry(only, "id", both).getOrThrow()
+        assertFalse(on.has("ip"))
+        assertEquals("2001:db8::1", on.getString("ipv6Address"))
+        val off = DdnsCore.entry(cf, "id", on).getOrThrow()
+        assertFalse(off.has("ipv6Only"))
+        assertTrue(DdnsCore.due(off, "1.2.3.4", "2001:db8::1", now))
+        assertFalse("Cloudflare only", DdnsCore.entry(JSONObject(duck.toString()).put("ipv6Only", true), "id", null).getOrThrow().has("ipv6Only"))
+    }
+
+    @Test fun entriesWithoutIpv6OnlyKeepUpdatingIpv4() {
+        // Saved by an earlier version: no ipv6Only key.
+        val old = JSONObject().put("provider", "cloudflare").put("ipv6", false)
+        assertEquals("1.2.3.4" to null, DdnsCore.addresses(old, "1.2.3.4", "2001:db8::1"))
+        assertEquals("1.2.3.4" to "2001:db8::1", DdnsCore.addresses(old.put("ipv6", true), "1.2.3.4", "2001:db8::1"))
+        assertNull(DdnsCore.missing(old, null, "2001:db8::1"))
+        assertNotNull(DdnsCore.missing(old, null, null))
+    }
+
     @Test fun buildsProviderRequests() {
         val d = DdnsCore.entry(duck.put("ipv6", true), "id", null).getOrThrow()
         assertEquals("https://www.duckdns.org/update?domains=myhome%2Cother&token=tok-123&ip=1.2.3.4&ipv6=2001%3Adb8%3A%3A1",
