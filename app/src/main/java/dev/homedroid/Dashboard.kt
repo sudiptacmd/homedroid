@@ -95,7 +95,7 @@ class Dashboard(private val ctx: Context) {
     /** The app's configuration file, only if it really is inside Alpine. */
     private fun alpineFile(path: String): java.io.File? = runCatching {
         val root = alpine.root.canonicalFile
-        java.io.File(root, path.trimStart('/')).canonicalFile.takeIf { it.toPath().startsWith(root.toPath()) }
+        java.io.File(root, path.trimStart('/')).canonicalFile.takeIf { it.startsWith(root) }
     }.getOrNull()
 
     /**

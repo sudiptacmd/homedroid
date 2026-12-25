@@ -4,8 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
 
 /**
  * The optional read-only "viewer" dashboard role. Pure rules with no Android imports:
@@ -132,8 +130,7 @@ object ViewerAccessCore {
         storedViewerHash.isNotEmpty() && verifyPassword(adminCandidate, storedViewerHash)
 
     private fun derive(password: String, salt: ByteArray, iterations: Int): ByteArray =
-        SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            .generateSecret(PBEKeySpec(password.toCharArray(), salt, iterations, 256)).encoded
+        Pbkdf2Core.derive(password, salt, iterations)
 
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     private fun unhex(s: String): ByteArray? =

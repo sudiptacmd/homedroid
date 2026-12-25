@@ -211,7 +211,8 @@ class MacroPadActivity : MobileActivity() {
                 this.gravity = if (inside) Gravity.CENTER_VERTICAL or (if (align == "end") Gravity.END else Gravity.START) else when (align) { "start" -> Gravity.START; "end" -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
                 maxLines = 2; typeface = face; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 if (fixed > 0) setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, fixed.toFloat() * look.scale)
-                else setAutoSizeTextTypeUniformWithConfiguration(maxOf(4, (8 * look.scale).toInt()), maxOf(6, (13 * look.scale).toInt()), 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                else if (Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(maxOf(4, (8 * look.scale).toInt()), maxOf(6, (13 * look.scale).toInt()), 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                else setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13f * look.scale)
                 visibility = if (look.position == "none" || label.isEmpty()) View.GONE else View.VISIBLE
             }, if (inside) ui.lp(0, -2, 1f, start = 6) else ui.lp(-1, ui.dp(34), top = 5))
             key.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->

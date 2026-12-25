@@ -9,10 +9,13 @@ import org.junit.Assert.fail
 import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.TimeZone
 
 class RootRebootCoreTest {
-    private val utc = ZoneId.of("UTC")
-    private fun ms(y: Int, mo: Int, d: Int, h: Int, mi: Int, zone: ZoneId = utc) = ZonedDateTime.of(y, mo, d, h, mi, 0, 0, zone).toInstant().toEpochMilli()
+    private val utc = TimeZone.getTimeZone("UTC")
+    private val utcZone = ZoneId.of("UTC")
+    private fun ms(y: Int, mo: Int, d: Int, h: Int, mi: Int, zone: ZoneId = utcZone) =
+        ZonedDateTime.of(y, mo, d, h, mi, 0, 0, zone).toInstant().toEpochMilli()
     private fun s(time: String = "04:00", days: Set<Int> = (0..6).toSet(), up: Int = 12): RootRebootCore.Settings =
         RootRebootCore.lenient(RootRebootCore.Settings(time.take(2).toInt(), time.takeLast(2).toInt(), days, up).json())
     private fun invalid(posted: String, code: String, current: String = "{}") = try {
@@ -71,13 +74,13 @@ class RootRebootCoreTest {
 
     @Test fun nextRunUsesTheLocalZone() {
         val tokyo = ZoneId.of("Asia/Tokyo")
-        assertEquals(ms(2025, 1, 6, 4, 0, tokyo), RootRebootCore.nextRun(ms(2025, 1, 5, 18, 0, utc), tokyo, s("04:00")))
+        assertEquals(ms(2025, 1, 6, 4, 0, tokyo), RootRebootCore.nextRun(ms(2025, 1, 5, 18, 0, utcZone), TimeZone.getTimeZone(tokyo), s("04:00")))
     }
 
     @Test fun nextRunSurvivesDaylightSavingGap() {
         val ny = ZoneId.of("America/New_York")
         // 02:30 does not exist on 2025-03-09; the clock jumps to 03:30.
-        val next = RootRebootCore.nextRun(ms(2025, 3, 9, 0, 0, ny), ny, s("02:30", setOf(0)))
+        val next = RootRebootCore.nextRun(ms(2025, 3, 9, 0, 0, ny), TimeZone.getTimeZone(ny), s("02:30", setOf(0)))
         assertEquals(ms(2025, 3, 9, 3, 30, ny), next)
     }
 

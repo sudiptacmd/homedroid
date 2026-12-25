@@ -12,8 +12,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -72,15 +72,15 @@ class Routines(context: Context, private val ai: Ai) {
 
     private fun tick() {
         if (!ai.cfg.enabled) return
-        val now = ZonedDateTime.now()
+        val now = System.currentTimeMillis()
         for (r in all()) {
             if (!r.optBoolean("enabled", true)) continue
             val due = r.optLong("nextRun")
-            if (due == 0L || due > now.toInstant().toEpochMilli()) continue
+            if (due == 0L || due > now) continue
             val schedule = try { Schedule.from(r.getJSONObject("schedule")) } catch (_: Exception) { continue }
-            update(r.getString("id")) { it.put("nextRun", schedule.next(now).toInstant().toEpochMilli()) }
+            update(r.getString("id")) { it.put("nextRun", schedule.next(now)) }
             // A morning brief at noon is no use: runs missed by hours (phone off) are skipped.
-            if (now.toInstant().toEpochMilli() - due > 3 * 3600_000L) continue
+            if (now - due > 3 * 3600_000L) continue
             enqueue(r.getString("id"))
         }
     }
@@ -138,9 +138,9 @@ class Routines(context: Context, private val ai: Ai) {
             ), 400).first
         }
         val material = BriefingText.material(parts, plan)
-        val now = ZonedDateTime.now()
+        val now = SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date())
         val (text, used) = chat(messages(
-            options.finalSystem(now.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH))),
+            options.finalSystem(now),
             // Material first, the request last: small on-phone models follow what they read last, and
             // with the request first a 0.5B model wrote only about the final section.
             "$material\n\n---\nUsing every section above (${parts.joinToString { it.first }}): " +
@@ -224,10 +224,10 @@ class Routines(context: Context, private val ai: Ai) {
         val user = prefs.getString("email_user", "").orEmpty()
         val pass = secret("email_password")
         if (host.isEmpty() || user.isEmpty()) throw IOException("set up email in AI → Routines first")
-        val since = ZonedDateTime.now().minusHours(prefs.getInt("email_hours", 12).toLong())
+        val since = Date(System.currentTimeMillis() - prefs.getInt("email_hours", 12) * 3_600_000L)
         return imap(host, prefs.getInt("email_port", 993), user, pass) { cmd ->
             cmd("EXAMINE INBOX")
-            val search = cmd("SEARCH UNSEEN SINCE ${since.format(DateTimeFormatter.ofPattern("d-MMM-yyyy", Locale.ENGLISH))}")
+            val search = cmd("SEARCH UNSEEN SINCE ${SimpleDateFormat("d-MMM-yyyy", Locale.ENGLISH).format(since)}")
             val ids = search.firstOrNull { it.text.startsWith("* SEARCH") }?.text?.removePrefix("* SEARCH")?.trim()
                 ?.split(' ')?.filter { it.isNotEmpty() && it.all(Char::isDigit) }.orEmpty().takeLast(15).reversed()
             ids.mapNotNull { id ->
@@ -398,7 +398,7 @@ class Routines(context: Context, private val ai: Ai) {
             .put("schedule", schedule.toJson()).put("sources", sources).put("instruction", b.optString("instruction").take(2000))
             .put("model", model).put("cloudEmail", b.optBoolean("cloudEmail")).put("speak", speak)
             .put("ntfy", b.optBoolean("ntfy")).put("telegram", b.optBoolean("telegram"))
-            .put("nextRun", schedule.next(ZonedDateTime.now()).toInstant().toEpochMilli())
+            .put("nextRun", schedule.next(System.currentTimeMillis()))
             .put("options", options.toJson())
             .put("lastRun", old?.optLong("lastRun") ?: 0).put("lastError", old?.opt("lastError") ?: JSONObject.NULL)
         save(list.filter { it.optString("id") != id } + r)

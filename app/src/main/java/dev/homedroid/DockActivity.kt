@@ -161,9 +161,17 @@ class DockActivity : Activity(), DockScreen.Host {
     override fun requestUnlock(then: () -> Unit) {
         val km = getSystemService(KeyguardManager::class.java)
         if (km?.isKeyguardLocked != true) return then()
-        km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-            override fun onDismissSucceeded() = then()
-        })
+        if (Build.VERSION.SDK_INT >= 26) {
+            km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() = then()
+            })
+        } else {
+            // requestDismissKeyguard is API 26; before that a non-secure keyguard can still be
+            // dismissed by the window itself, and a secure one shows the dock after unlocking.
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD)
+            then()
+        }
     }
 
     override fun requestNotificationPermission() {

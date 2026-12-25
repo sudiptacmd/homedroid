@@ -33,7 +33,7 @@ object SecretFileCore {
         val root = base.canonicalFile
         val file = File(root, rel).canonicalFile
         val limit = if (pattern == null) MAX_PLAIN_BYTES else MAX_SCANNED_BYTES
-        if (!file.toPath().startsWith(root.toPath()) || !file.isFile || file.length() !in 1L..limit) null
+        if (!(file == root || file.path.startsWith(root.path + "/")) || !file.isFile || file.length() !in 1L..limit) null
         else extract(file.readText(), pattern)
     } catch (_: IOException) {
         null

@@ -229,7 +229,7 @@ class StatusWidget : AppWidgetProvider() {
             val intent = when {
                 running -> PendingIntent.getActivity(ctx, 1, Intent(Intent.ACTION_VIEW, Uri.parse(d.url)), PendingIntent.FLAG_IMMUTABLE)
                 d.running -> appIntent(ctx)
-                else -> PendingIntent.getForegroundService(ctx, 2, Intent(ctx, ServerService::class.java), PendingIntent.FLAG_IMMUTABLE)
+                else -> Notif.foregroundPending(ctx, 2, Intent(ctx, ServerService::class.java), PendingIntent.FLAG_IMMUTABLE)
             }
             v.setOnClickPendingIntent(R.id.widget_action, intent)
         }

@@ -3,6 +3,18 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## Unreleased
+
+- Support Android 7.0 and 7.1 (API 24 and 25): the phone app now installs and runs there. Each
+  Android 8 only API keeps a compatibility shim with no new dependencies: notification channels and
+  `startForegroundService`, `java.nio.file`, `java.util.Base64`, `java.time`, `Process.isAlive`,
+  PBKDF2-SHA256 (app lock PIN and viewer password) and the handful of API 26 view and manifest calls.
+- On Android 7 the managed Cloudflare Tunnel runs inside Alpine when it is installed, because
+  cloudflared cannot use Android's resolver settings there, and reads its token from a 0600 file.
+  Newer Android versions start it as before.
+- On-phone AI (llama.cpp) still needs Android 10 or newer: on older Android versions the dashboard
+  says so and offers cloud providers instead of a model that cannot start.
+
 ## 2.1.0
 
 - New: run your own containers from an image, a `docker run` command or a Compose file (#354 by @ParthibGupta).

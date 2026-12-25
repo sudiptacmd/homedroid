@@ -1,7 +1,6 @@
 package dev.homedroid
 
 import java.io.File
-import java.nio.file.Files
 
 /**
  * Finds and stops daemons that outlived an earlier Homedroid process (Android restarted the app without
@@ -269,7 +268,7 @@ object LeftoversCore {
                 try { File(dir, "cmdline").readText().split('\u0000').dropLastWhile { it.isEmpty() } }
                 catch (_: Exception) { emptyList() }
             },
-            exe = { try { Files.readSymbolicLink(File(dir, "exe").toPath()).toString() } catch (_: Exception) { null } },
+            exe = { try { FsCore.readlink(File(dir, "exe")) } catch (_: Exception) { null } },
         )
     }
 

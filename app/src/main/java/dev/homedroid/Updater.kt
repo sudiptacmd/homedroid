@@ -1,7 +1,6 @@
 package dev.homedroid
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -63,7 +62,7 @@ object Updater {
             .put("done", done)
             .put("total", total)
             // Without "Install unknown apps", Android shows a settings shortcut in the prompt instead.
-            .put("allowed", ctx.packageManager.canRequestPackageInstalls())
+            .put("allowed", !needsInstallAccess(ctx))
             .put("silent", Build.VERSION.SDK_INT >= 31 &&
                 ctx.packageManager.getInstallSourceInfo(ctx.packageName).installingPackageName == ctx.packageName)
             .put("silentSupported", UpdaterCore.silentSupported(Build.VERSION.SDK_INT))
@@ -78,7 +77,7 @@ object Updater {
     const val ALLOW_NOTIFICATION_ID = 3
 
     /** True while Android would still ask for "Install unknown apps" (cheap, local, no network). */
-    fun needsInstallAccess(ctx: Context) = !ctx.packageManager.canRequestPackageInstalls()
+    fun needsInstallAccess(ctx: Context) = Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()
 
     /** Android's "Install unknown apps" page for Homedroid. */
     fun installAccessIntent(ctx: Context) = Intent(
@@ -101,11 +100,11 @@ object Updater {
         } catch (_: Exception) {
         }
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH))
+        Notif.channel(ctx, CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH)
         val tap = PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         nm.notify(
             ALLOW_NOTIFICATION_ID,
-            Notification.Builder(ctx, CHANNEL)
+            Notif.builder(ctx, CHANNEL, NotificationManager.IMPORTANCE_HIGH)
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(ctx.getString(R.string.update_allow_notification_title))
                 .setContentText(ctx.getString(R.string.update_allow_notification_text))
@@ -345,11 +344,11 @@ object Updater {
             } catch (_: Exception) {
             }
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH))
+            Notif.channel(ctx, CHANNEL, "Updates", NotificationManager.IMPORTANCE_HIGH)
             val tap = PendingIntent.getActivity(ctx, 0, confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             nm.notify(
                 NOTIFICATION_ID,
-                Notification.Builder(ctx, CHANNEL)
+                Notif.builder(ctx, CHANNEL, NotificationManager.IMPORTANCE_HIGH)
                     .setSmallIcon(R.drawable.ic_stat)
                     .setContentTitle("Homedroid update ready")
                     .setContentText("Tap to install it")

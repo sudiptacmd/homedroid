@@ -1,7 +1,6 @@
 package dev.homedroid
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -69,10 +68,10 @@ class BatteryGuard(context: Context, private val cfg: Config) {
                 ctx.getString(R.string.battery_guard_not_charging_body, (BatteryGuardCore.WARN_AFTER_MS / 60_000).toInt(), level)
         }
         Jobs.line("Battery guard: " + if (w == BatteryGuardCore.Warning.CRITICAL) "battery at $level% and not charging" else "charging hasn't resumed ($level%)")
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.battery_guard_channel), NotificationManager.IMPORTANCE_HIGH))
+        Notif.channel(ctx, CHANNEL, ctx.getString(R.string.battery_guard_channel), NotificationManager.IMPORTANCE_HIGH)
         val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val tap = open?.let { PendingIntent.getActivity(ctx, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
-        nm.notify(NOTIFICATION_ID, Notification.Builder(ctx, CHANNEL)
+        nm.notify(NOTIFICATION_ID, Notif.builder(ctx, CHANNEL, NotificationManager.IMPORTANCE_HIGH)
             .setSmallIcon(R.drawable.ic_stat)
             .setContentTitle(title)
             .setContentText(body)

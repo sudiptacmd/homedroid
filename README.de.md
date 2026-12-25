@@ -10,7 +10,7 @@
 [![Release](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
-![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
+![Android 7+](https://img.shields.io/badge/Android-7%2B-3ddc84)
 ![Kein Root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
 **[English](README.md) | [Deutsch](README.de.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md)**
@@ -143,8 +143,7 @@ Release.
 
 ## Download
 
-Homedroid ist **1.3.0**. Android 8.0+ ist erforderlich. Unter Android 7 oder älter schlägt die Installation der APK mit
-„Beim Parsen des Pakets ist ein Problem aufgetreten“ fehl, weil das Handy zu alt ist; der Download ist nicht beschädigt. Nimm ARM64 für die meisten modernen Handys;
+Homedroid ist **1.3.0**. Android 7.0+ ist erforderlich. Nimm ARM64 für die meisten modernen Handys;
 Immich, Home Assistant, Jellyfin und lokales llama.cpp brauchen 64-Bit, lokales llama.cpp zusätzlich Android 10+. APKs pro ABI sind etwa 50 bis 60 MB groß, die Universal-APK
 ist größer. Apps und KI-Modelle werden separat heruntergeladen.
 
@@ -978,8 +977,7 @@ oben beschriebene optionale stille Update deklariert und bewirkt nichts, solange
 
 ## Anforderungen und Einschränkungen
 
-- Android 8.0+; ein 64-Bit-Handy wird empfohlen. Android 7.1 und älter können die APK nicht installieren und zeigen
-  „Beim Parsen des Pakets ist ein Problem aufgetreten“. Plane Platz für Apps ebenso wie für Medien ein:
+- Android 7.0+; ein 64-Bit-Handy wird empfohlen. Plane Platz für Apps ebenso wie für Medien ein:
   Jellyfin etwa 420 MB (2 GB frei empfohlen), Immich etwa 1,6 GB und Home Assistant
   etwa 900 MB. Die Größen schwanken, wenn sich Upstream-Pakete ändern.
 - Linux-Apps nutzen proot. Systemaufruf-lastige Arbeit, etwa Paketinstallation und Datenbanken,
