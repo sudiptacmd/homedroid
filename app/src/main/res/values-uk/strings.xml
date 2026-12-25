@@ -683,4 +683,5 @@
     <string name="battery_guard_not_charging_body">Захист акумулятора попросив розетку увімкнутися %1$d хв тому, а телефон досі не заряджається (%2$d%%). Перевірте, чи відповідає розетка і чи є живлення на зарядному пристрої.</string>
     <string name="settings_language_ukrainian">Українська</string>
     <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_german">Deutsch</string>
 </resources>

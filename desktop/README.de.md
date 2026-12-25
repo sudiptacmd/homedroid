@@ -17,7 +17,24 @@ format steht in [`docs/desktop-protocol.md`](../docs/desktop-protocol.md).
 
 Lade `homedroid-desktop-<version>-<platform>` von der
 [GitHub-Releases](https://github.com/sudiptacmd/homedroid/releases)-Seite herunter (Linux x86_64/aarch64
-statisch, Windows x86_64, macOS universal) und entpacke es. Unter Linux/macOS:
+statisch, Windows x86_64, macOS universal) und entpacke es.
+
+Prüfe den Download, bevor du ihn ausführst. `SHA256SUMS-desktop.txt` im selben Release listet die
+Prüfsumme jedes Archivs, und jedes Archiv hat eine signierte Build-Herkunft (Provenance) von GitHub,
+die zeigt, dass es vom Desktop-Workflow dieses Repositorys gebaut wurde (benötigt die
+[GitHub CLI](https://cli.github.com)):
+
+```sh
+sha256sum -c --ignore-missing SHA256SUMS-desktop.txt
+gh attestation verify homedroid-desktop-*-linux-x86_64.tar.gz --repo sudiptacmd/homedroid
+```
+
+Unter Windows liefert `Get-FileHash homedroid-desktop-*.zip` die Prüfsumme zum Vergleichen. Die
+Programmdateien selbst sind nicht code-signiert (dafür wäre ein kostenpflichtiges Zertifikat nötig),
+deshalb warnen Windows SmartScreen und macOS Gatekeeper beim ersten Start trotzdem; die oben genannte
+Provenance ist das, was sie mit diesem Quellcode verbindet.
+
+Unter Linux/macOS:
 
 ```sh
 tar xf homedroid-desktop-*-linux-x86_64.tar.gz
@@ -47,7 +64,8 @@ Entferne den Computer am Handy, um sein Token zu widerrufen.
 
 Die Konfiguration (Token, Adresse, „Befehle erlauben“) ist eine JSON-Datei mit Modus 0600:
 `~/.config/homedroid-desktop/config.json` (`$XDG_CONFIG_HOME` wird beachtet) oder
-`%APPDATA%\Homedroid\desktop.json` unter Windows. `"allowCommands": false` ist der Standard.
+`%APPDATA%\Homedroid\desktop.json` unter Windows. `"allowCommands": false` und
+`"askBeforeCommands": true` sind der Standard.
 
 ## Linux-Webcam (v4l2loopback)
 
@@ -132,8 +150,20 @@ Starte die Webcam und füge dann eine **Medienquelle** (*Lokale Datei* abwählen
 - Das Handy-Token wird mit Dateiberechtigung 0600 gespeichert; auf dem Handy selbst liegt nur der SHA-256-Hash.
 - Die Verbindung zum Handy verwendet unverschlüsseltes HTTP, genau wie das Dashboard. Kopple und nutze den Desktop-Begleiter
   daher nur in einem vertrauenswürdigen Netzwerk oder über Tailscale.
-- Aktionen vom Typ `command` werden abgelehnt, solange **Befehle erlauben** lokal nicht aktiviert ist; das Handy kann diese Einstellung nicht
-  ändern. `launch` und `open` führen nur Aktionen aus, die das gekoppelte Handy anfordert. Kopple daher nur dein eigenes Handy.
+- Aktionen vom Typ `command` und `launch` sowie `open` für alles außer einem `http(s)`-Weblink werden
+  abgelehnt, solange **Befehle erlauben** lokal nicht aktiviert ist; das Handy kann diese Einstellung nicht
+  ändern. Ist sie aktiviert, fragt trotzdem jede Aktion zuerst auf diesem Computer nach (**Auf diesem
+  Computer vor jedem Befehl fragen**, standardmäßig an): Ein Dialog nennt das Handy und was es ausführen
+  will, die Vorauswahl ist Ablehnen. Keine Antwort innerhalb einer Minute, eine Anfrage mit mehr als
+  1000 Zeichen (zu lang, um sie vollständig zu zeigen) oder kein Dialogprogramm unter Linux (`zenity`
+  oder `kdialog`; bei `kdialog` wähle **Allow** in der Liste) führen ebenfalls zur Ablehnung. Unter Windows
+  bleibt der Dialog offen, eine Antwort nach einer Minute wird aber ignoriert. Solange ein Dialog offen ist,
+  werden die übrigen Aktionen des Handys abgelehnt, und das Handy selbst hört nach 10 Sekunden auf zu
+  warten, obwohl eine später erlaubte Aktion trotzdem ausgeführt wird. Schalte das Nachfragen nur aus,
+  wenn niemand außer dir das gekoppelte Handy benutzen kann.
+- Tasten-, Text- und Mausaktionen sind immer erlaubt und können alles, was eine Person an der Tastatur
+  kann, auch ein Terminal öffnen und darin tippen. **Befehle erlauben** schränkt sie nicht ein, kopple
+  also nur dein eigenes Handy.
 - Alle vom Handy empfangenen Daten werden vor der Verwendung geprüft (Tastennamen, Längen, Größen, Verschachtelung und Verzögerungen).
   Fehlerhafte Eingaben führen zu einer negativen Bestätigung, niemals zu einem Panic.
 

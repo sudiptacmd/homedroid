@@ -220,6 +220,7 @@ Um einen selbst gehosteten Headscale-Server statt Tailscales eigenem zu nutzen, 
 | SSH & SFTP | Public-Key-Login, Dateiübertragung und SSH-Portweiterleitung | 8022, konfigurierbar |
 | Caddy | Liefert `~/www` und gehostete Seiten aus | 8080 |
 | Jellyfin | Medienbibliothek mit Hardware-Encoding des Handys über MediaCodec | 8096 |
+| Navidrome | Musik im Browser oder in einem Subsonic-Client streamen | 4533 |
 | Audiobookshelf | Hörbuch- und Podcast-Bibliotheken mit geräteübergreifendem Hörfortschritt | 13378 |
 | Immich | Foto-/Video-Backup; maschinelles Lernen deaktiviert | 2283 |
 | qBittorrent | Downloads in Jellyfins gemeinsamen Media-Ordner | 8081 |
@@ -228,6 +229,7 @@ Um einen selbst gehosteten Headscale-Server statt Tailscales eigenem zu nutzen, 
 | Cloudflare solver | Besteht Cloudflare-Browserprüfungen für Prowlarr-Indexer mit der WebView des Handys (FlareSolverr-kompatibel); nur dieses Handy | 8191 |
 | Radarr / Sonarr | Filme / Serien finden, herunterladen und ablegen | 7878 / 8989 |
 | Jellyseerr (Seerr) | Such- und Anfrageseite, die Radarr und Sonarr speist | 5055 |
+| HolyArrs | All-in-one-Alternative zu Radarr, Sonarr, Prowlarr und Seerr. Es kontaktiert `api.holyarrs.com` sofort beim Start und registriert die Installation dort; dieser Server zählt Installationen nach Land. **Count this install** (HolyArrs **Settings > General**) lässt sich erst nach diesem ersten Kontakt ausschalten | 6262 |
 | Home Assistant | Netzwerk- und Cloud-Integrationen (64-Bit-Handys) | 8123 |
 | IPCam | Live-Kamera, Fotos, Bewegungsclips, Mikrofon und gesprochene Durchsagen | 8800 |
 | Local AI | llama.cpp, Chat, Routinen, OpenAI-kompatible API unter `/v1` | 8090 |
@@ -275,6 +277,9 @@ Die CPU gibt an, was du erwarten kannst, während das Modul ausgelastet ist; fas
 Ausgeschaltete Module verbrauchen nichts. Das Dashboard zeigt dieselben Werte auf jeder Modulkarte, die Handy-App
 bei jeder App.
 
+Unter Module steht zuerst, was läuft, dann, was installiert ist. Der Filter **All / Running / Installed**
+auf der Seite Modules im Dashboard und im Tab Apps der Handy-App wird auf dem jeweiligen Gerät gemerkt.
+
 | Modul | Speicher | CPU | Wann es am meisten arbeitet |
 |---|---|---|---|
 | SSH & SFTP | ca. 10 MB | niedrig | Etwas mehr beim Kopieren von Dateien über SFTP. |
@@ -289,6 +294,7 @@ bei jeder App.
 | Wi-Fi repeater | 10–30 MB | mittel | Wächst mit dem Traffic der Geräte in seinem Netz. |
 | Network tools | ca. 5 MB | niedrig | Scans und Speedtests laufen nur, wenn du sie startest. |
 | Jellyfin | 200–450 MB | hoch | Leicht, wenn deine Geräte Dateien unverändert abspielen. Die Videokonvertierung dekodiert in Software und kann alle Kerne auslasten. |
+| Navidrome | 45–60 MB | niedrig | Direktes Streaming braucht wenig CPU. Scannen und Transkodieren brauchen mehr. |
 | Audiobookshelf | 115–125 MB | niedrig | Direktwiedergabe braucht wenig CPU. Scans und Audiokonvertierung können mehr brauchen. |
 | qBittorrent | 40–150 MB | mittel | Wächst mit der Zahl aktiver Torrents. Die Prüfung eines fertigen Downloads ist kurz ausgelastet. |
 | aria2 | 10–30 MB | niedrig | Wächst mit der Zahl aktiver Torrents; keine eigene Webseite im Speicher. |
@@ -297,6 +303,7 @@ bei jeder App.
 | Radarr | 180–300 MB | niedrig | Mehr Last beim Import von Downloads oder beim erneuten Scannen einer großen Bibliothek. |
 | Sonarr | 200–300 MB | niedrig | Mehr Last beim Import von Downloads oder beim erneuten Scannen einer großen Bibliothek. |
 | Jellyseerr (Seerr) | 190–300 MB | niedrig | Meist im Leerlauf; sucht Filme und Serien, wenn du stöberst. |
+| HolyArrs | 90–200 MB | niedrig | Eine einzelne Go-App mit SQLite; stärker ausgelastet bei Suchen, Bibliotheksscans oder beim Entpacken von Archiven. |
 | Home Assistant | 300–500 MB | mittel | Hängt von deinen Integrationen ab; für die meisten Haushalte niedrig. |
 | Immich | 0,8–1,5 GB | hoch | Vorschaubilder und Videokonvertierung nach Uploads nutzen alle Kerne, dann beruhigt es sich. Gesichts- und Objekterkennung bleiben aus. |
 | AdGuard Home | 40–100 MB | niedrig | Größere Sperrlisten brauchen mehr Speicher. |
@@ -628,6 +635,27 @@ Jellyfin für dich. Das Web-UI-Login von qBittorrent (Benutzer `admin`) steht au
 für dich. Siehe die [Anleitung zur Medienautomatisierung](docs/guides/media-automation.de.md). Indexer,
 die hinter einer Cloudflare-Prüfung liegen, werden [unten](#indexer-hinter-einer-cloudflare-prüfung) behandelt.
 
+**HolyArrs** ist eine All-in-one-Alternative zu Radarr, Sonarr, Prowlarr und Seerr. Öffne in einem
+vertrauenswürdigen Netzwerk Port **6262** über die Modulkarte und erstelle sofort das Eigentümerkonto:
+Der erste Besucher wird Eigentümer. HolyArrs teilt sich den Media-Ordner mit Jellyfin und qBittorrent/aria2.
+Lass es nicht dieselben Ordner wie Radarr oder Sonarr verwalten, sonst können sie gegenseitig Dateien
+umbenennen, ersetzen oder erneut herunterladen; nutze getrennte Ordner, den Hands-off-Modus von HolyArrs,
+oder importiere und schalte danach die alten Apps aus. Homedroid aktualisiert das Programm, deshalb sind
+der eigene Updater und die Update-Prüfung von HolyArrs ausgeschaltet. HolyArrs kontaktiert
+`api.holyarrs.com` sofort beim Start und registriert die Installation dort, um Titel und Cover
+nachzuschlagen; dieser Server zählt Installationen nach Land. Du kannst **Count this install** in
+HolyArrs unter **Settings > General** ausschalten, aber erst nach diesem ersten Kontakt. Um Einstellungen
+über eine Domain oder einen Hostnamen zu speichern, trage ihn zuerst unter
+**Settings > Sign-in > Allowed host names** ein.
+
+Für Musik installiere **Navidrome** in einem vertrauenswürdigen Netzwerk. Öffne Port **4533** über die
+Modulkarte und erstelle sofort das Administratorkonto. Der erste Besucher kann es beanspruchen.
+Lade deine Musik unter **Files → Music library (Navidrome)** hoch. Navidrome durchsucht diesen Ordner
+als `/music`. Du kannst die Bibliothek auf ein anderes Volume verschieben, während Datenbank, Konten und
+Cache im privaten App-Speicher bleiben. Verwende in einem Subsonic-Client dieselbe Serveradresse.
+Alpine installiert FFmpeg zum Transkodieren. Externe Metadatendienste und Nutzungsberichte sind
+standardmäßig deaktiviert. Die Speicherschätzung stammt aus einer kleinen Testbibliothek unter x86-64-Alpine.
+
 Für Hörbücher und Podcasts installiere **Audiobookshelf** aus den Modulen auf einem 64-Bit-Gerät. Port
 **13378** bleibt geschlossen – und eigene Domains bleiben gesperrt –, bis du das erste Administratorkonto
 über **Set up login** auf der Audiobookshelf-Karte im Homedroid-Dashboard oder in der Handy-App erstellst;
@@ -766,6 +794,18 @@ Spiele, Anrufe, VPN-Clients und alles, was die Proxy-Einstellung ignoriert, funk
 Bruchteil deiner Leitungsgeschwindigkeit, weil ein Funkmodul beide Verbindungen bedient. Schalte ihn ein unter
 **Einstellungen → Services & connections → Wi-Fi repeater** oder über **Modules** im Dashboard.
 [WLAN-Repeater-Anleitung](docs/guides/wifi-repeater.de.md).
+
+## Eigene Container-Images
+
+**Modules → Add container** führt ein Linux-Image von Docker Hub, ghcr.io oder einer privaten Registry aus. Du kannst einen `docker run`-Befehl oder einen Compose-Dienst einfügen; Einstellungen, die Homedroid nicht umsetzen kann, werden als Warnungen aufgeführt.
+
+> [!WARNING]
+> Homedroid hat kein Docker. Ein Image läuft mit `proot` im Android-Konto von Homedroid und ist **nicht isoliert**: Es kann die Dateien von Homedroid lesen und ändern, auch die Daten anderer Module und gespeicherte Passwörter, den gemeinsamen Speicher und die SD-Karte lesen, sofern Homedroid das kann, und Root verwenden, falls du Homedroid Root gewährt hast. Führe nur Images aus, denen du vertraust.
+
+- Ports müssen 1024 oder höher und frei sein. Images, die Root-Rechte, Linux-Capabilities oder ein eigenes Netzwerk brauchen, funktionieren möglicherweise nicht.
+- Ein Tag wie `:latest` kann sich ändern. Homedroid vergleicht den Digest der Registry und bietet dann **Update** (und **Update all**) an. Automatische Modul-Updates überspringen deine eigenen Images, neuer Code kommt also nur, wenn du ihn anforderst. Lege `@sha256:…` fest, damit sich nie etwas ändert.
+- Registries müssen HTTPS verwenden. Ein gespeichertes Registry-Passwort wird verschlüsselt auf dem Handy abgelegt und gelöscht, wenn das Image zu einer anderen Registry wechselt.
+- Deine Container-Definitionen sind nicht Teil der Modul-Backups, und diese Container lassen sich nicht zwischen Handys im Cluster verschieben.
 
 ## Modul-Backups und Wiederherstellung
 

@@ -656,4 +656,25 @@
     <string name="disclosure_install_updates_body">Um Homedroid über sein Dashboard zu aktualisieren, muss in Android „Unbekannte Apps installieren“ für Homedroid eingeschaltet sein. Homedroid nutzt das nur, um seine eigenen Updates zu installieren; diese werden anhand der SHA256SUMS des Releases geprüft und müssen mit demselben Schlüssel wie diese App signiert sein. Es installiert nichts anderes, und Android bittet dich weiterhin, jedes Update zu bestätigen. Als Nächstes öffnet Android seine Einstellungen. Du kannst es dort jederzeit ausschalten.</string>
     <string name="update_allow_notification_title">Homedroid-Updates erlauben</string>
     <string name="update_allow_notification_text">Tippen, um den Grund zu lesen und die Android-Einstellung zu öffnen</string>
+    <string name="apps_custom_not_isolated">Eigenes Image: nicht wie bei Docker isoliert. Es läuft mit den Zugriffsrechten von Homedroid, einschließlich des gemeinsamen Speichers, den Homedroid erreicht. Führe nur Images aus, denen du vertraust.</string>
+    <string name="apps_filter_all">Alle</string>
+    <string name="apps_filter_running">Aktiv</string>
+    <string name="apps_filter_installed">Installiert</string>
+    <string name="apps_show_all">Alle Apps anzeigen</string>
+    <string name="apps_empty_running_title">Nichts läuft</string>
+    <string name="apps_empty_running_body">Installiere eine App oder schalte eine ein, dann erscheint sie hier.</string>
+    <string name="apps_empty_installed_title">Noch keine Apps installiert</string>
+    <string name="apps_empty_installed_body">Wähle eine aus der Bibliothek, um loszulegen. Installationen laufen im Hintergrund.</string>
+    <string name="module_navidrome_description">Streame deine Musik im Browser oder in einer Subsonic-App. Erstelle das erste Administratorkonto in einem vertrauenswürdigen Netzwerk.</string>
+    <string name="module_navidrome_library">Musikbibliothek</string>
+    <string name="module_navidrome_resources">Direktes Streaming braucht wenig CPU. Scannen und Transkodieren brauchen mehr.</string>
+    <string name="apps_holyarrs_description">All-in-one-Alternative zu Radarr, Sonarr, Prowlarr und Seerr: Filme, Serien, Musik, Anfragen, Untertitel und Download-Verwaltung in einer schlanken App. Teilt sich den Medienbibliotheksordner Media mit Jellyfin und qBittorrent/aria2. Lass sie nicht dieselben Ordner wie Radarr oder Sonarr verwalten: Sie können gegenseitig Dateien umbenennen, ersetzen oder erneut herunterladen. Öffne die Seite in einem vertrauenswürdigen Netzwerk, um dein Eigentümerkonto zu erstellen. HolyArrs kontaktiert api.holyarrs.com sofort beim Start und registriert diese Installation dort; dieser Server zählt Installationen nach Land. Du kannst „Count this install“ in HolyArrs unter Settings &gt; General ausschalten, aber erst nach diesem ersten Kontakt.</string>
+    <string name="apps_holyarrs_resource_note">Eine einzelne Go-App mit SQLite; stärker ausgelastet bei Suchen, Bibliotheksscans oder beim Entpacken von Archiven.</string>
+    <string name="battery_guard_channel">Akkuschutz</string>
+    <string name="battery_guard_critical_title">Akku bei %1$d%% und lädt nicht</string>
+    <string name="battery_guard_critical_body">Dem Handy geht ohne Strom der Akku aus. Prüfe jetzt das Ladegerät und, falls du eine nutzt, die smarte Steckdose, sonst schaltet sich das Handy ab und der Server mit ihm.</string>
+    <string name="battery_guard_not_charging_title">Das Laden wurde nicht fortgesetzt</string>
+    <string name="battery_guard_not_charging_body">Der Akkuschutz hat die Steckdose vor %1$d Minuten angewiesen, sich einzuschalten, und das Handy lädt noch immer nicht (%2$d%%). Prüfe, ob die Steckdose antwortet und das Ladegerät Strom hat.</string>
+    <string name="settings_language_ukrainian">Українська</string>
+    <string name="settings_language_korean">한국어</string>
 </resources>

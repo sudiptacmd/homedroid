@@ -651,4 +651,5 @@
     <string name="battery_guard_not_charging_title">충전이 다시 시작되지 않았습니다</string>
     <string name="battery_guard_not_charging_body">배터리 보호가 %1$d분 전에 플러그를 켜도록 요청했지만 휴대폰이 아직 충전되지 않습니다(%2$d%%). 플러그가 응답하는지, 충전기에 전원이 들어오는지 확인하세요.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="settings_language_german">Deutsch</string>
 </resources>
