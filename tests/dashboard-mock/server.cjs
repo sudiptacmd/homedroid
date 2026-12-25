@@ -67,7 +67,14 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
   const phones = () => [cluster.self, ...cluster.members];
   const phoneById = id => need(phones().find(p => p.id === id), 'No such phone');
   const session = req => /(?:^|;\s*)homedroid_session=([^;]+)/.exec(req.headers.cookie || '')?.[1];
-  const authorized = req => cluster.self.sessions.has(session(req)) || req.headers.authorization === 'Bearer ' + cluster.self.password;
+  // API tokens, kept like the phone does (Settings → API tokens); the mock keeps the secret to compare.
+  const apiTokens = () => (cluster.self.apiTokens ??= []);
+  const tokenOf = req => {
+    const v = req.headers.authorization || '';
+    return v.startsWith('Bearer hdt_') ? apiTokens().find(t => v === 'Bearer ' + t.secret && !(t.expires && t.expires <= Date.now())) : null;
+  };
+  // "Bearer <password>" still works, deprecated, as on the phone.
+  const authorized = req => cluster.self.sessions.has(session(req)) || req.headers.authorization === 'Bearer ' + cluster.self.password || !!tokenOf(req);
   const cookie = token => `homedroid_session=${token}; Path=/; HttpOnly; SameSite=Strict${token ? '' : '; Max-Age=0'}`;
   const newSession = (res, role = 'admin') => { const token = F.hex(40); (role === 'viewer' ? cluster.self.viewerSessions : cluster.self.sessions).add(token); send(res, {ok: true, role}, 200, {'Set-Cookie': cookie(token)}); };
   const isViewer = req => cluster.self.viewerSessions.has(session(req)) && !cluster.self.sessions.has(session(req));
@@ -144,6 +151,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return ok;
     }
     const a = need(p.apps.find(x => x.def.id === id), 'No such module');
+    if (action === 'gate-on' || action === 'gate-off') {
+      if (!a.def.gate) fail(404, 'This module has no Homedroid login');
+      a.gateOff = action === 'gate-off';
+      return ok;
+    }
     if (action === 'disable') {
       if (a.installed && a.enabled) F.serviceNames(a.def).forEach(n => F.halt(p, n, stopMs));
       a.enabled = false;
@@ -485,8 +497,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (b.password !== cluster.self.password && !viewer) fail(401, 'Wrong password');
       return newSession(res, b.password === cluster.self.password ? 'admin' : 'viewer');
     }
-    if (isViewer(req)) {
+    // A read API token answers like a viewer login (mirrors Dashboard: same endpoints, same redactions).
+    const readToken = !cluster.self.sessions.has(session(req)) && tokenOf(req);
+    if (isViewer(req) || readToken?.scope === 'read') {
       // A viewer session: read-only GETs with secrets removed, everything else 403 (mirrors Dashboard.viewerRoute).
+      if (readToken && (/^\/api\/tokens(\/|$)/.test(url.pathname) || method !== 'GET' || !V.allowed(method, url.pathname, url.searchParams))) fail(403, 'This API token can only read the overview, status and settings, like a viewer login');
+      if (readToken) readToken.lastUsed = Date.now();
       if (!V.allowed(method, url.pathname, url.searchParams)) fail(403, 'This login is view-only');
       if (method === 'POST') { cluster.self.viewerSessions.delete(session(req)); return send(res, ok, 200, {'Set-Cookie': cookie('')}); }
       const view = url.pathname.slice(5);
@@ -495,10 +511,46 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return send(res, V.redact(view, views[view](p)));
     }
     if (!authorized(req)) fail(401, 'Log in first');
+    if (!cluster.self.sessions.has(session(req)) && req.headers.authorization === 'Bearer ' + cluster.self.password) {
+      cluster.self.passwordBearerUsed = Date.now();
+      res.setHeader('Deprecation', 'true');
+    }
+    const token = !cluster.self.sessions.has(session(req)) && tokenOf(req);
+    if (token) {
+      // As on the phone: tokens never manage tokens, and read tokens only read (never a terminal).
+      if (/^\/api\/tokens(\/|$)/.test(url.pathname)) fail(403, "API tokens can't manage API tokens; use the dashboard");
+      token.lastUsed = Date.now();
+    }
     let s = url.pathname.slice(5).split('/').filter(Boolean).map(decodeURIComponent), p = cluster.self;
     if (s[0] === 'nodes') { p = phoneById(s[1]); if (!p.online) fail(502, `${p.name} is offline or unreachable`); s = s.slice(2); }
     const action = s.join('/');
     if (method === 'POST' && action === 'logout') { cluster.self.sessions.delete(session(req)); return send(res, ok, 200, {'Set-Cookie': cookie('')}); }
+    if (s[0] === 'tokens') {
+      // Like Dashboard.tokensRoute: only a logged-in browser on this phone, never another phone.
+      if (p !== cluster.self || !cluster.self.sessions.has(session(req))) fail(403, 'Manage API tokens from the dashboard on this phone');
+      const now = Date.now();
+      const list = () => ({tokens: [...apiTokens()].sort((a, c) => c.created - a.created)
+        .map(({secret, ...t}) => ({...t, expired: t.expires > 0 && t.expires <= now})), passwordUsed: cluster.self.passwordBearerUsed || 0});
+      if (method === 'GET' && s.length === 1) return send(res, list());
+      if (method === 'POST' && s.length === 1) {
+        const name = String(b.name || '').trim(), days = typeof b.days === 'number' ? b.days : -1;
+        if (!name || name.length > 40) fail(400, 'Name the token, in up to 40 characters, like "backup script"');
+        if (!['read', 'admin'].includes(b.scope)) fail(400, 'Choose what the token may do: read or admin');
+        if (!Number.isInteger(days) || days < 0 || days > 3650) fail(400, 'Choose when the token expires: in 1 to 3650 days, or never');
+        if (apiTokens().filter(t => !(t.expires && t.expires <= now)).length >= 20) fail(400, 'You have 20 tokens; revoke one you no longer use first');
+        const t = {id: F.hex(12), name, scope: b.scope, created: now, expires: days ? now + days * 86400000 : 0, lastUsed: 0,
+          secret: 'hdt_' + crypto.randomBytes(32).toString('base64url')};
+        apiTokens().push(t);
+        return send(res, {...list(), token: t.secret, id: t.id}); // the only time the token is sent
+      }
+      if (method === 'DELETE' && s.length === 2) {
+        const i = apiTokens().findIndex(t => t.id === s[1]);
+        if (i < 0) fail(404, 'No such API token');
+        apiTokens().splice(i, 1);
+        return send(res, list());
+      }
+      fail(404, 'No such API tokens endpoint');
+    }
     if (action === 'ui/prefs') {
       // Dashboard customization, as the phone stores it. MOCK_NO_PREFS=1 behaves like an older phone without the endpoint.
       if (process.env.MOCK_NO_PREFS) fail(404, 'Not found');

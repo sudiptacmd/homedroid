@@ -1382,7 +1382,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
           <li>Windows: in Device Manager, open the network adapter's <b>Power Management</b> and <b>Advanced</b> tabs and allow <i>Wake on Magic Packet</i>. Turning off <i>Fast startup</i> helps a shut-down PC wake.</li>
           <li>Linux: <span class="mono">ethtool -s &lt;interface&gt; wol g</span>. Mac: <i>Wake for network access</i> in Energy settings.</li>
           <li>Use a network cable if you can; few computers wake over Wi-Fi. The MAC address is the wired adapter's (<span class="mono">ipconfig /all</span>, <span class="mono">ip link</span>).</li>
-          <li>From scripts and phone shortcuts: <span class="mono">POST /api/wol/wake</span> with <span class="mono">{"id": "…"}</span> or <span class="mono">{"mac": "…"}</span> and the dashboard password as a Bearer token.</li>
+          <li>From scripts and phone shortcuts: <span class="mono">POST /api/wol/wake</span> with <span class="mono">{"id": "…"}</span> or <span class="mono">{"mac": "…"}</span> and an admin API token (Settings → API tokens) as a Bearer token.</li>
         </ul>
       </details>
     </section>
@@ -1553,6 +1553,21 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <label class="field"><span data-viewer-t="new">New viewer password</span><input id="viewerNew" type="password" minlength="12" maxlength="128" autocomplete="new-password"></label>
         <div class="row ipcam-actions"><button class="btn primary" type="button" data-act="viewerSet" data-viewer-t="set">Set viewer password</button><button class="btn" type="button" data-act="viewerClear" data-viewer-t="clear">Remove viewer password</button></div>
         <div id="viewerMessage" role="status"></div>
+      </div>
+      <h2>API tokens</h2>
+      <div class="card" id="apiTokensBox">
+        <div class="pad hint">For scripts and other programs on this phone's API: send a token as <code>Authorization: Bearer hdt_…</code>. The dashboard password still works that way for now, but is deprecated. A read token sees what a viewer login sees; an admin token can do what you can here, except manage tokens.</div>
+        <div id="apiTokenWarn"></div>
+        <div id="apiTokenNew"></div>
+        <div id="apiTokenList"></div>
+        <form id="apiTokenForm" class="pad" style="border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px">
+          <div class="ai-row">
+            <label class="field">Name<input name="name" maxlength="40" required placeholder="backup script" autocomplete="off" spellcheck="false"></label>
+            <label class="field">It can<select name="scope"><option value="read">Read only</option><option value="admin">Do everything (admin)</option></select></label>
+            <label class="field">Expires<select name="days"><option value="30">In 30 days</option><option value="90" selected>In 90 days</option><option value="365">In a year</option><option value="0">Never</option></select></label>
+          </div>
+          <div class="row"><button class="btn primary" type="submit">Make token</button></div>
+        </form>
       </div>
       <h2>Appearance</h2>
       <div class="card pad ipcam-stack" id="appearanceBox">
@@ -1999,7 +2014,7 @@ const DASH_ROWS = [
   ['Windows: in Device Manager, open the network adapter\'s <b>Power Management</b> and <b>Advanced</b> tabs and allow <i>Wake on Magic Packet</i>. Turning off <i>Fast startup</i> helps a shut-down PC wake.', 'Windows: no Gerenciador de Dispositivos, abra as guias <b>Gerenciamento de Energia</b> e <b>Avançado</b> do adaptador de rede e permita <i>Wake on Magic Packet</i>. Desativar a <i>Inicialização rápida</i> ajuda um PC desligado a acordar.', 'Windows: في إدارة الأجهزة افتح تبويبي <b>إدارة الطاقة</b> و<b>خيارات متقدمة</b> لمحوّل الشبكة واسمح بـ <i>Wake on Magic Packet</i>. يساعد إيقاف <i>التشغيل السريع</i> على إيقاظ جهاز مُطفأ.', 'Windows: в диспетчере устройств откройте вкладки <b>Управление электропитанием</b> и <b>Дополнительно</b> сетевого адаптера и разрешите <i>Wake on Magic Packet</i>. Отключение <i>быстрого запуска</i> помогает включить выключенный ПК.'],
   ['Linux: <span>ethtool -s &lt;interface&gt; wol g</span>. Mac: <i>Wake for network access</i> in Energy settings.', 'Linux: <span>ethtool -s &lt;interface&gt; wol g</span>. Mac: <i>Wake for network access</i> nas configurações de Energia.', 'Linux: <span>ethtool -s &lt;interface&gt; wol g</span>. Mac: <i>Wake for network access</i> في إعدادات الطاقة.', 'Linux: <span>ethtool -s &lt;interface&gt; wol g</span>. Mac: <i>Wake for network access</i> в настройках энергопотребления.'],
   ['Use a network cable if you can; few computers wake over Wi-Fi. The MAC address is the wired adapter\'s (<span>ipconfig /all</span>, <span>ip link</span>).', 'Use um cabo de rede, se puder; poucos computadores acordam por Wi-Fi. O endereço MAC é o do adaptador com fio (<span>ipconfig /all</span>, <span>ip link</span>).', 'استخدم كبل شبكة إن أمكن، فقليل من الأجهزة تستيقظ عبر Wi-Fi. عنوان MAC هو عنوان المحوّل السلكي (<span>ipconfig /all</span> و<span>ip link</span>).', 'По возможности используйте сетевой кабель: мало какие компьютеры включаются по Wi-Fi. MAC-адрес берётся у проводного адаптера (<span>ipconfig /all</span>, <span>ip link</span>).'],
-  ['From scripts and phone shortcuts: <span>POST /api/wol/wake</span> with <span>{"id": "…"}</span> or <span>{"mac": "…"}</span> and the dashboard password as a Bearer token.', 'Por scripts e atalhos do celular: <span>POST /api/wol/wake</span> com <span>{"id": "…"}</span> ou <span>{"mac": "…"}</span> e a senha do painel como token Bearer.', 'من السكربتات واختصارات الهاتف: <span>POST /api/wol/wake</span> مع <span>{"id": "…"}</span> أو <span>{"mac": "…"}</span> وكلمة مرور لوحة التحكم كرمز Bearer.', 'Из скриптов и ярлыков телефона: <span>POST /api/wol/wake</span> с <span>{"id": "…"}</span> или <span>{"mac": "…"}</span> и паролем панели в качестве Bearer-токена.'],
+  ['From scripts and phone shortcuts: <span>POST /api/wol/wake</span> with <span>{"id": "…"}</span> or <span>{"mac": "…"}</span> and an admin API token (Settings → API tokens) as a Bearer token.', 'Por scripts e atalhos do celular: <span>POST /api/wol/wake</span> com <span>{"id": "…"}</span> ou <span>{"mac": "…"}</span> e um token de API de admin (Configurações → Tokens de API) como token Bearer.', 'من السكربتات واختصارات الهاتف: <span>POST /api/wol/wake</span> مع <span>{"id": "…"}</span> أو <span>{"mac": "…"}</span> ورمز API للمسؤول (الإعدادات ← رموز API) كرمز Bearer.', 'Из скриптов и ярлыков телефона: <span>POST /api/wol/wake</span> с <span>{"id": "…"}</span> или <span>{"mac": "…"}</span> и API-токеном администратора («Настройки → API-токены») в качестве Bearer-токена.'],
   ['Chat with a model on this phone or a cloud service you connect, and use them from your other apps.', 'Converse com um modelo neste celular ou com um serviço na nuvem que você conectar, e use-os nos seus outros apps.', 'تحدّث مع نموذج على هذا الهاتف أو مع خدمة سحابية تربطها، واستخدمها في تطبيقاتك الأخرى.', 'Общайтесь с моделью на этом телефоне или с подключённым облачным сервисом и используйте их в других приложениях.'],
   ['Model', 'Modelo', 'النموذج', 'Модель'],
   ['New chat', 'Nova conversa', 'محادثة جديدة', 'Новый чат'],
@@ -2742,6 +2757,26 @@ const DASH_ROWS = [
   ['Edit', 'Editar', 'تحرير', 'Изменить'],
   ['Broadcast <span>%1</span>', 'Broadcast <span>%1</span>', 'بث <span>%1</span>', 'Широковещательный <span>%1</span>'],
   ['Status unknown', 'Status desconhecido', 'الحالة غير معروفة', 'Состояние неизвестно'],
+// API tokens (Settings)
+  ['API tokens', 'Tokens de API', 'رموز API', 'API-токены'],
+  ['A script last used the dashboard password as a Bearer token on %1. Give it an API token: a later version will stop accepting the password.', 'Um script usou a senha do painel como token Bearer pela última vez em %1. Dê a ele um token de API: uma versão futura deixará de aceitar a senha.', 'استخدم برنامج نصي كلمة مرور لوحة التحكم كرمز Bearer آخر مرة في %1. امنحه رمز API: ستتوقف نسخة لاحقة عن قبول كلمة المرور.', 'Скрипт в последний раз использовал пароль панели как токен Bearer %1. Выдайте ему API-токен: в следующей версии пароль перестанет приниматься.'],
+  ['For scripts and other programs on this phone\'s API: send a token as <code>Authorization: Bearer hdt_…</code>. The dashboard password still works that way for now, but is deprecated. A read token sees what a viewer login sees; an admin token can do what you can here, except manage tokens.', 'Para scripts e outros programas na API deste celular: envie um token como <code>Authorization: Bearer hdt_…</code>. A senha do painel ainda funciona dessa forma por enquanto, mas está obsoleta. Um token de leitura vê o que um login de visualização vê; um token de admin pode fazer o que você faz aqui, exceto gerenciar tokens.', 'للنصوص البرمجية والبرامج الأخرى التي تستخدم واجهة API لهذا الهاتف: أرسل رمزًا بالشكل <code>Authorization: Bearer hdt_…</code>. لا تزال كلمة مرور لوحة التحكم تعمل بهذه الطريقة حاليًا، لكنها مهملة. يرى رمز القراءة ما يراه تسجيل دخول المشاهدة؛ ويستطيع رمز المسؤول فعل ما تفعله هنا، باستثناء إدارة الرموز.', 'Для скриптов и других программ, работающих с API этого телефона: передавайте токен как <code>Authorization: Bearer hdt_…</code>. Пароль панели пока тоже так работает, но этот способ устарел. Токен чтения видит то же, что вход только для просмотра; токен администратора может всё, что можете вы здесь, кроме управления токенами.'],
+  ['It can', 'Pode', 'يمكنه', 'Может'],
+  ['Read only', 'Somente leitura', 'للقراءة فقط', 'Только чтение'],
+  ['Do everything (admin)', 'Fazer tudo (admin)', 'كل شيء (مسؤول)', 'Всё (администратор)'],
+  ['Expires', 'Expira', 'ينتهي', 'Истекает'],
+  ['In 30 days', 'Em 30 dias', 'بعد 30 يومًا', 'Через 30 дней'],
+  ['In 90 days', 'Em 90 dias', 'بعد 90 يومًا', 'Через 90 дней'],
+  ['In a year', 'Em um ano', 'بعد سنة', 'Через год'],
+  ['Never', 'Nunca', 'أبدًا', 'Никогда'],
+  ['Make token', 'Criar token', 'إنشاء رمز', 'Создать токен'],
+  ['backup script', 'script de backup', 'نص النسخ الاحتياطي', 'скрипт резервного копирования'],
+  ['Admin', 'Admin', 'مسؤول', 'Администратор'],
+  ['Never expires', 'Nunca expira', 'لا ينتهي أبدًا', 'Бессрочный'],
+  ['No API tokens yet.', 'Nenhum token de API ainda.', 'لا توجد رموز API بعد.', 'API-токенов пока нет.'],
+  ['<b>Copy the token now.</b> It is shown only this once; if you lose it, revoke it and make another.', '<b>Copie o token agora.</b> Ele é exibido só esta vez; se você perdê-lo, revogue-o e crie outro.', '<b>انسخ الرمز الآن.</b> يُعرض هذه المرة فقط؛ إذا فقدته فألغِه وأنشئ رمزًا آخر.', '<b>Скопируйте токен сейчас.</b> Он показывается только один раз; если потеряете его, отзовите и создайте новый.'],
+  ['Scripts using it stop working at once, including a terminal opened with it.', 'Os scripts que o usam param de funcionar na hora, incluindo um terminal aberto com ele.', 'تتوقف النصوص البرمجية التي تستخدمه عن العمل فورًا، بما في ذلك أي طرفية فُتحت به.', 'Скрипты, использующие его, сразу перестанут работать, включая открытый с ним терминал.'],
+  ['Revoke', 'Revogar', 'إلغاء', 'Отозвать'],
 // 03-toasts
   ['Settings saved', 'Configurações salvas', 'تم حفظ الإعدادات', 'Настройки сохранены'],
   ['Choose a .zip or .tar.gz archive', 'Escolha um arquivo .zip ou .tar.gz', 'اختر أرشيفًا بصيغة .zip أو .tar.gz', 'Выберите архив .zip или .tar.gz'],
@@ -2877,6 +2912,8 @@ const DASH_ROWS = [
   ['Everyone who knows the Wi-Fi passphrase will be able to reach devices on your home network and this phone’s own services, such as this dashboard. Only turn it on for people and devices you trust.', 'Quem souber a senha do Wi-Fi poderá acessar os dispositivos da sua rede doméstica e os serviços do próprio celular, como este painel. Ative apenas para pessoas e dispositivos de confiança.', 'سيتمكن كل من يعرف عبارة مرور Wi-Fi من الوصول إلى الأجهزة في شبكتك المنزلية وإلى خدمات هذا الهاتف نفسه مثل لوحة التحكم هذه. فعّله فقط للأشخاص والأجهزة الموثوقين.', 'Все, кто знает пароль Wi-Fi, смогут обращаться к устройствам вашей домашней сети и к службам самого телефона, например к этой панели. Включайте только для людей и устройств, которым доверяете.'],
   ['Allow it', 'Permitir', 'السماح بذلك', 'Разрешить'],
   ['Change the network', 'Alterar a rede', 'تغيير الشبكة', 'Изменить сеть'],
+  ['Token revoked', 'Token revogado', 'أُلغي الرمز', 'Токен отозван'],
+  ['Token copied', 'Token copiado', 'نُسخ الرمز', 'Токен скопирован'],
 // 04-patterns
   ['Delete %1?', 'Excluir %1?', 'حذف %1؟', 'Удалить %1?'],
   ['Remove %1?', 'Remover %1?', 'إزالة %1؟', 'Удалить %1?'],
@@ -2958,6 +2995,11 @@ const DASH_ROWS = [
   ['Pick where to keep the backups', 'Escolha onde guardar os backups', 'اختر مكان حفظ النسخ الاحتياطية', 'Выберите, где хранить копии'],
 // 05-start-order
   ['Start order', 'Ordem de início', 'ترتيب البدء', 'Порядок запуска'],
+  ['Turn off Homedroid login', 'Desativar o login do Homedroid', 'إيقاف تسجيل دخول Homedroid', 'Отключить вход Homedroid'],
+  ['Turn on Homedroid login', 'Ativar o login do Homedroid', 'تشغيل تسجيل دخول Homedroid', 'Включить вход Homedroid'],
+  ['Turn off the Homedroid login for %1?', 'Desativar o login do Homedroid para %1?', 'إيقاف تسجيل دخول Homedroid لتطبيق %1؟', 'Отключить вход Homedroid для %1?'],
+  ['Anyone on the network can then reach this page without the Homedroid password, and control the app if it has no password of its own. Use this only if a script or app can no longer connect.', 'Qualquer pessoa na rede passa a acessar esta página sem a senha do Homedroid e a controlar o app, caso ele não tenha senha própria. Use somente se um script ou app não conseguir mais se conectar.', 'سيتمكن عندئذٍ أي شخص على الشبكة من الوصول إلى هذه الصفحة دون كلمة مرور Homedroid، والتحكم في التطبيق إن لم تكن له كلمة مرور خاصة. استخدم هذا فقط إذا تعذّر على برنامج نصي أو تطبيق الاتصال.', 'Тогда любой в сети сможет открыть эту страницу без пароля Homedroid и управлять приложением, если у него нет своего пароля. Используйте это, только если скрипт или приложение больше не подключается.'],
+  ['%1 is reached directly: its own settings keep it on port %2, so the Homedroid login isn\'t in front of it.', '%1 é acessado diretamente: as próprias configurações o mantêm na porta %2, então o login do Homedroid não fica na frente dele.', 'يتم الوصول إلى %1 مباشرة: إعداداته الخاصة تبقيه على المنفذ %2، لذا لا يسبقه تسجيل دخول Homedroid.', '%1 доступен напрямую: его собственные настройки оставляют его на порту %2, поэтому вход Homedroid перед ним не стоит.'],
   ['Starts after:', 'Inicia depois de:', 'يبدأ بعد:', 'Запускается после:'],
   ['Waits for these modules to accept connections before it starts', 'Espera esses módulos aceitarem conexões antes de iniciar', 'ينتظر حتى تقبل هذه الوحدات الاتصالات قبل أن يبدأ', 'Ждёт, пока эти модули начнут принимать соединения, и только потом запускается'],
   ['This module waits until the ticked modules accept connections before it starts. If one does not answer within a minute, it starts anyway. A module that is off or not installed is skipped.', 'Este módulo espera os módulos marcados aceitarem conexões antes de iniciar. Se algum não responder em um minuto, ele inicia mesmo assim. Um módulo desligado ou não instalado é ignorado.', 'تنتظر هذه الوحدة حتى تقبل الوحدات المحددة الاتصالات قبل أن تبدأ. إذا لم تستجب إحداها خلال دقيقة، تبدأ على أي حال. تُتجاهل الوحدة المطفأة أو غير المثبّتة.', 'Этот модуль ждёт, пока отмеченные модули начнут принимать соединения, и только потом запускается. Если один из них не ответит за минуту, модуль всё равно запустится. Выключенные и не установленные модули пропускаются.'],
@@ -3079,6 +3121,7 @@ const DASH_ROWS = [
   ['Enter a valid container image, like traefik/whoami:v1.10.3 or ghcr.io/org/app:tag', 'Digite uma imagem válida, como traefik/whoami:v1.10.3 ou ghcr.io/org/app:tag', 'أدخل صورة حاوية صالحة، مثل traefik/whoami:v1.10.3 أو ghcr.io/org/app:tag', 'Введите образ, например traefik/whoami:v1.10.3 или ghcr.io/org/app:tag'],
   ['Choose port 0 (none) or a port between 1024 and 65535 not reserved by Homedroid', 'Escolha a porta 0 (nenhuma) ou uma de 1024 a 65535 não reservada pelo Homedroid', 'اختر المنفذ 0 (بلا منفذ) أو منفذًا بين 1024 و65535 غير محجوز لـ Homedroid', 'Выберите порт 0 (без порта) или 1024–65535, не занятый Homedroid'],
   ['Port %1 is already used by %2', 'A porta %1 já é usada por %2', 'المنفذ %1 مستخدم من %2', 'Порт %1 уже занят: %2'],
+  ['Revoke %1?', 'Revogar %1?', 'إلغاء %1؟', 'Отозвать %1?'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -5152,6 +5195,7 @@ function modCard(x) {
     ${setupNoticeHtml(x, locale)}
     ${x.id === 'ir' && x.available === false ? `<div class="notice" lang="${locale}">${icon('alert')}<span>${esc(localized.noEmitter)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
+    ${x.installed && x.gate?.enabled && x.gate.ungated ? `<div class="notice">${icon('alert')}<span>${esc(x.name)} is reached directly: its own settings keep it on port ${esc(x.port)}, so the Homedroid login isn't in front of it.</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
       ${!x.installed ? `<button class="btn primary sm" data-act="install" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('download')}Install</button>` : ''}
@@ -5163,6 +5207,7 @@ function modCard(x) {
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
+      ${x.installed && x.gate ? `<button class="btn ghost sm" data-act="modGate" data-id="${esc(x.id)}">${icon('shield')}${x.gate.enabled ? 'Turn off Homedroid login' : 'Turn on Homedroid login'}</button>` : ''}
       ${x.hasLoginNotice ? `<button class="btn sm" lang="${locale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
@@ -5262,6 +5307,13 @@ async function confirmLibraryDelete(x, confirm) {
   if (!r) return null;
   if (r.value.toLowerCase() !== LIBRARY_PHRASE) { toast(`Nothing was deleted: type "${LIBRARY_PHRASE}" to confirm`, true); return null; }
   return r.value;
+}
+async function modGate(x) {
+  const off = x.gate.enabled;
+  if (off && !await ask({title: `Turn off the Homedroid login for ${x.name}?`, confirm: 'Turn off', danger: true,
+    text: "Anyone on the network can then reach this page without the Homedroid password, and control the app if it has no password of its own. Use this only if a script or app can no longer connect."})) return;
+  try { await api(`modules/${encodeURIComponent(x.id)}/${off ? 'gate-off' : 'gate-on'}`, {method: 'POST'}); await renderModules(); }
+  catch (e) { toast(e.message, true); }
 }
 async function removeMod(x) {
   const r = await ask({
@@ -5849,7 +5901,7 @@ const GUIDES = {
       <p>AdGuard Home answers your devices' DNS lookups and refuses the ones for ad and tracker servers, so ads disappear from every app and browser that uses it.</p>
       <p>Devices normally ask for DNS on port 53, and Android doesn't let an app use ports below 1024 without root. So AdGuard Home listens on <span class="mono">1053</span>, and you point your devices at it in one of the ways on the next pages. Through Tailscale, it's two clicks.</p>`},
     {title: 'Sign in and test it', html: () => `
-      <p>Click <b>Open</b> on the AdGuard Home card (port 3000). The login is shown on the card. There you choose blocklists, see what was blocked and add your own rules.</p>
+      <p>Click <b>Open</b> on the AdGuard Home card (port 3000). From a browser logged in to this dashboard you go straight through; anyone else is asked for the dashboard password first. AdGuard's own login is shown on the card. There you choose blocklists, see what was blocked and add your own rules.</p>
       <p>From a computer on the same network, a blocked name should come back as <span class="mono">0.0.0.0</span>:</p>
       <pre class="mono">dig @${esc(lanIp())} -p 1053 doubleclick.net</pre>`},
     {title: 'Every device on Tailscale', html: () => `
@@ -7216,6 +7268,7 @@ const ACT = {
   setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
+  modGate: b => modGate(findMod(b.dataset.id)),
   startOrder: b => startOrderEdit(b.dataset.id),
   mcEula: () => minecraftEula(),
   mcSettings: () => minecraftSettings(),
@@ -7256,6 +7309,15 @@ const ACT = {
   termStart, termStop,
   termKind(b) { setSeg(b); term.kind = b.dataset.kind; if (term.ws) { termStop(); termStart(); } },
   histKind(b) { setSeg(b); term.histKind = b.dataset.kind; $('#histList')._html = null; refresh(); },
+  async revokeApiToken(b) {
+    const r = await ask({title: `Revoke ${b.dataset.name}?`, text: 'Scripts using it stop working at once, including a terminal opened with it.', confirm: 'Revoke', danger: true});
+    if (!r) return;
+    try {
+      drawApiTokens((await api(`tokens/${encodeURIComponent(b.dataset.id)}`, {local: true, method: 'DELETE'})).tokens);
+      setHTML($('#apiTokenNew'), '');
+      toast('Token revoked');
+    } catch (e) { toast(e.message, true); }
+  },
   async removeKey(b) {
     const r = await ask({title: `Remove ${b.dataset.name}?`, text: 'It can no longer log in over SSH. Sessions already open stay open.', confirm: 'Remove', danger: true});
     if (r) run(api(`ssh/keys?fingerprint=${encodeURIComponent(b.dataset.fp)}`, {method: 'DELETE'}), 'Key removed');
@@ -11899,7 +11961,7 @@ const irCopy = {
     limits: 'Limits: up to {max} values, each 1 to {us} microseconds, {sec} seconds in total.', send: 'Send',
     toastOn: 'IR blaster on', toastOff: 'IR blaster off', toastSent: 'Signal sent ({values} values)',
     errNothing: 'Enter a Pronto code, or a frequency and a pattern.', errPattern: 'The pattern must be whole numbers of microseconds, like 9000 4500 560 560.', errFreq: 'The frequency must be a whole number of hertz.',
-    haTitle: 'Use from Home Assistant', haHint: 'Add this to configuration.yaml and replace the placeholder with your dashboard password (keep it in secrets.yaml). Then call rest_command.homedroid_ir_pronto or rest_command.homedroid_ir_raw from an automation.',
+    haTitle: 'Use from Home Assistant', haHint: 'Add this to configuration.yaml and replace the placeholder with an admin API token from Settings → API tokens (keep it in secrets.yaml). Then call rest_command.homedroid_ir_pronto or rest_command.homedroid_ir_raw from an automation.',
     copy: 'Copy', copied: 'Copied',
   },
   'pt-BR': {
@@ -11911,7 +11973,7 @@ const irCopy = {
     limits: 'Limites: até {max} valores, cada um de 1 a {us} microssegundos, {sec} segundos no total.', send: 'Enviar',
     toastOn: 'Emissor de infravermelho ligado', toastOff: 'Emissor de infravermelho desligado', toastSent: 'Sinal enviado ({values} valores)',
     errNothing: 'Informe um código Pronto, ou uma frequência e um padrão.', errPattern: 'O padrão deve ter números inteiros de microssegundos, como 9000 4500 560 560.', errFreq: 'A frequência deve ser um número inteiro de hertz.',
-    haTitle: 'Usar no Home Assistant', haHint: 'Adicione isto ao configuration.yaml e troque o marcador pela senha do painel (guarde-a no secrets.yaml). Depois chame rest_command.homedroid_ir_pronto ou rest_command.homedroid_ir_raw em uma automação.',
+    haTitle: 'Usar no Home Assistant', haHint: 'Adicione isto ao configuration.yaml e troque o marcador por um token de API de admin de Configurações → Tokens de API (guarde-o no secrets.yaml). Depois chame rest_command.homedroid_ir_pronto ou rest_command.homedroid_ir_raw em uma automação.',
     copy: 'Copiar', copied: 'Copiado',
   },
   ar: {
@@ -11923,7 +11985,7 @@ const irCopy = {
     limits: 'الحدود: حتى {max} قيمة، كل قيمة من 1 إلى {us} ميكروثانية، و{sec} ثانيتان في المجموع.', send: 'إرسال',
     toastOn: 'تم تشغيل مرسل الأشعة تحت الحمراء', toastOff: 'تم إيقاف مرسل الأشعة تحت الحمراء', toastSent: 'تم إرسال الإشارة ({values} قيمة)',
     errNothing: 'أدخل رمز Pronto، أو تردّدًا ونمطًا.', errPattern: 'يجب أن يتكوّن النمط من أعداد صحيحة بالميكروثانية، مثل 9000 4500 560 560.', errFreq: 'يجب أن يكون التردد عددًا صحيحًا بالهرتز.',
-    haTitle: 'الاستخدام من Home Assistant', haHint: 'أضف هذا إلى configuration.yaml واستبدل العنصر النائب بكلمة مرور لوحة التحكم (احفظها في secrets.yaml). ثم استدعِ rest_command.homedroid_ir_pronto أو rest_command.homedroid_ir_raw من أتمتة.',
+    haTitle: 'الاستخدام من Home Assistant', haHint: 'أضف هذا إلى configuration.yaml واستبدل العنصر النائب برمز API للمسؤول من الإعدادات ← رموز API (احفظه في secrets.yaml). ثم استدعِ rest_command.homedroid_ir_pronto أو rest_command.homedroid_ir_raw من أتمتة.',
     copy: 'نسخ', copied: 'تم النسخ',
   },
   ru: {
@@ -11935,7 +11997,7 @@ const irCopy = {
     limits: 'Ограничения: до {max} значений, каждое от 1 до {us} микросекунд, всего {sec} секунды.', send: 'Отправить',
     toastOn: 'ИК-передатчик включён', toastOff: 'ИК-передатчик выключен', toastSent: 'Сигнал отправлен (значений: {values})',
     errNothing: 'Введите код Pronto или частоту и последовательность.', errPattern: 'Последовательность должна состоять из целых чисел микросекунд, например 9000 4500 560 560.', errFreq: 'Частота должна быть целым числом герц.',
-    haTitle: 'Использование в Home Assistant', haHint: 'Добавьте это в configuration.yaml и замените заполнитель паролем панели (храните его в secrets.yaml). Затем вызывайте rest_command.homedroid_ir_pronto или rest_command.homedroid_ir_raw из автоматизации.',
+    haTitle: 'Использование в Home Assistant', haHint: 'Добавьте это в configuration.yaml и замените заполнитель токеном API администратора из «Настройки → API-токены» (храните его в secrets.yaml). Затем вызывайте rest_command.homedroid_ir_pronto или rest_command.homedroid_ir_raw из автоматизации.',
     copy: 'Копировать', copied: 'Скопировано',
   },
 };
@@ -11958,7 +12020,7 @@ function irBuildBody({pronto, frequency, pattern}) {
 const irRangesText = s => (s.frequencies || []).map(r => r.min === r.max ? `${r.min} Hz` : `${r.min}–${r.max} Hz`).join(', ');
 /** The state badge and summary key of GET /api/ir. */
 const irState = s => !s.available ? {badge: 'plain', label: 'stNone', sum: 'sumNone'} : s.enabled ? {badge: 'ok', label: 'stReady', sum: 'sumReady'} : {badge: 'plain', label: 'stOff', sum: 'sumOff'};
-/** The Home Assistant snippet; [origin] is where this dashboard is reached, the password stays a placeholder. */
+/** The Home Assistant snippet; [origin] is where this dashboard is reached, the API token stays a placeholder. */
 function irHaYaml(origin) {
   const url = `${origin}/api/ir/transmit`;
   return `rest_command:
@@ -11966,14 +12028,14 @@ function irHaYaml(origin) {
     url: "${url}"
     method: POST
     headers:
-      Authorization: "Bearer YOUR_DASHBOARD_PASSWORD"
+      Authorization: "Bearer YOUR_API_TOKEN"
       Content-Type: "application/json"
     payload: '{"pronto": "{{ pronto }}"}'
   homedroid_ir_raw:
     url: "${url}"
     method: POST
     headers:
-      Authorization: "Bearer YOUR_DASHBOARD_PASSWORD"
+      Authorization: "Bearer YOUR_API_TOKEN"
       Content-Type: "application/json"
     payload: '{"frequency": {{ frequency | default(38000) }}, "pattern": {{ pattern | tojson }}}'`;
 }
@@ -12096,6 +12158,7 @@ const settingsDirty = new Set();
 $('#settingsForm').oninput = e => { if (e.target.id) settingsDirty.add(e.target.id); };
 async function renderSettings() {
   renderUpdate();
+  renderApiTokens();
   if (settingsLoaded) return;
   try {
     const data = await api('settings');
@@ -12124,6 +12187,44 @@ $('#settingsForm').onsubmit = async e => {
     $('#settingsMessage').textContent = password ? 'Settings saved. Other sessions have been signed out. The phone now shows the new password.' : 'Settings saved';
   } catch (err) { $('#settingsMessage').textContent = err.message; }
   finally { $('#saveSettings').disabled = false; }
+};
+
+// ---- API tokens --------------------------------------------------------------------------
+// Always this phone's (local): tokens are made and revoked only from a browser logged in here.
+const API_TOKEN_SCOPES = {read: 'Read only', admin: 'Admin'};
+function drawApiTokens(tokens) {
+  const when = t => t ? dateFmt.format(t) : '';
+  setHTML($('#apiTokenList'), tokens.map(t => {
+    const state = t.expired ? `<span style="color:var(--bad)">Expired ${esc(when(t.expires))}</span>`
+      : t.expires ? `Expires ${esc(when(t.expires))}` : 'Never expires';
+    return `<div class="item">
+      <span class="ficon">${icon('key')}</span>
+      <div class="grow"><div class="name ellipsis">${esc(t.name)} <span class="hint">· ${esc(API_TOKEN_SCOPES[t.scope] || t.scope)}</span></div>
+        <div class="hint">Made ${esc(when(t.created))} · ${state} · ${t.lastUsed ? 'last used ' + esc(when(t.lastUsed)) : 'never used'}</div></div>
+      <div class="acts"><button class="btn ghost sm icon danger" data-act="revokeApiToken" data-id="${esc(t.id)}" data-name="${esc(t.name)}" title="Revoke" aria-label="Revoke ${esc(t.name)}">${icon('trash')}</button></div>
+    </div>`;
+  }).join('') || `<div class="empty">${icon('key')}<div>No API tokens yet.</div></div>`);
+}
+async function renderApiTokens() {
+  try {
+    const r = await api('tokens', {local: true});
+    setHTML($('#apiTokenWarn'), r.passwordUsed ? `<div class="pad">${notice('warn', `A script last used the dashboard password as a Bearer token on ${esc(dateFmt.format(r.passwordUsed))}. Give it an API token: a later version will stop accepting the password.`)}</div>` : '');
+    drawApiTokens(r.tokens || []);
+  }
+  catch (e) { setHTML($('#apiTokenList'), `<div class="pad">${notice('bad', esc(e.message))}</div>`); }
+}
+$('#apiTokenForm').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, btn = f.querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    const r = await api('tokens', {local: true, method: 'POST', body: {name: f.elements.name.value, scope: f.elements.scope.value, days: Number(f.elements.days.value)}});
+    drawApiTokens(r.tokens);
+    // Shown this once: only its hash is kept.
+    setHTML($('#apiTokenNew'), `<div class="pad ipcam-stack">${notice('info', '<b>Copy the token now.</b> It is shown only this once; if you lose it, revoke it and make another.')}${copyLine(r.token, 'Token copied')}</div>`);
+    f.reset();
+  } catch (err) { toast(err.message, true); }
+  finally { btn.disabled = false; }
 };
 
 // ---- App updates -----------------------------------------------------------------------

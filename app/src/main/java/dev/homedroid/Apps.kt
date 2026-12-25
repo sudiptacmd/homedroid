@@ -29,6 +29,18 @@ class AuthSetupSpec(
     val kind: String,
     val dataDir: String = "",
 )
+/**
+ * A login gate in front of the app (see [AppGate]): the app listens on
+ * [GateAuthCore.APP_HOST]:[internalPort] and Homedroid on the app's own port. Without a
+ * dashboard session only a credential of the kind [auth] (see [GateAuth]) passes, checked
+ * against [authFile], the app's configuration inside Alpine. [rewriteHost]: see [AppGate].
+ */
+class GateSpec(
+    val internalPort: Int,
+    val auth: String,
+    val authFile: String,
+    val rewriteHost: Boolean = false,
+)
 
 /** How an app's updates are detected: "apk", "oci", "stamp", "pypi", or "manual". */
 class UpdateSpec(
@@ -85,6 +97,8 @@ class AppDef(
     val after: List<String> = emptyList(),
     /** True for user-defined OCI containers persisted outside assets/apps.json. */
     val custom: Boolean = false,
+    /** Homedroid's login in front of the app's web page; null when the app is reached directly. */
+    val gate: GateSpec? = null,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -203,6 +217,14 @@ class Apps(ctx: Context, private val paths: Paths) {
                     after = o.optJSONArray("after")?.strings().orEmpty(),
                     connection = o.optJSONObject("connection")?.let { connection ->
                         ModuleConnection(connection.getString("username"), connection.getString("passwordFile"))
+                    },
+                    gate = o.optJSONObject("gate")?.let { g ->
+                        val internal = g.getInt("internalPort")
+                        require(internal in 1024..65535 && internal != o.getInt("port")) { "${o.getString("id")}: gate.internalPort must be another port above 1023" }
+                        val auth = g.getString("auth")
+                        val file = g.getString("authFile")
+                        require(auth in GateAuthCore.KINDS && file.startsWith("/") && ".." !in file.split('/')) { "${o.getString("id")}: unknown gate.auth or gate.authFile" }
+                        GateSpec(internal, auth, file, g.optBoolean("rewriteHost", false))
                     },
                 )
             }

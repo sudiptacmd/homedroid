@@ -57,7 +57,7 @@ test('the pattern and the request body are parsed strictly', () => {
 test('the Home Assistant snippet never holds a real password', () => {
   const yaml = H.irHaYaml('http://phone.local:8800');
   assert.ok(yaml.includes('url: "http://phone.local:8800/api/ir/transmit"'));
-  assert.ok(yaml.includes('Authorization: "Bearer YOUR_DASHBOARD_PASSWORD"'));
+  assert.ok(yaml.includes('Authorization: "Bearer YOUR_API_TOKEN"'));
   assert.equal((yaml.match(/rest_command|homedroid_ir_/g) || []).length, 3);
   assert.ok(!/demo/.test(yaml));
 });
@@ -98,7 +98,7 @@ test('the page is drawn in the browser language, right to left in Arabic', async
     await p.P.renderIr();
     assert.ok(p.nodes['#irHead'].innerHTML.includes(c.stReady), locale);
     assert.ok(p.nodes['#irSend'].innerHTML.includes(c.sendTitle), locale);
-    assert.ok(p.nodes['#irHa'].innerHTML.includes('YOUR_DASHBOARD_PASSWORD'), locale);
+    assert.ok(p.nodes['#irHa'].innerHTML.includes('YOUR_API_TOKEN'), locale);
   }
 });
 

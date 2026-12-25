@@ -67,6 +67,7 @@ object DiagnosticsCore {
     private val URL_USERINFO = Regex("""(?i)\b([a-z][a-z0-9+.-]*://)([^/\s:@]*):([^/\s@]+)@""")
     private val BEARER = Regex("""(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}""")
     private val TOKEN_SHAPES = listOf(
+        Regex("""\bhd[tm]_[A-Za-z0-9_-]{20,}"""),
         Regex("""\btskey-[A-Za-z0-9_-]+"""),
         Regex("""\beyJ[A-Za-z0-9_=-]{16,}(?:\.[A-Za-z0-9_=-]+){0,2}"""),
         Regex("""\bgh[pousr]_[A-Za-z0-9]{20,}"""),
