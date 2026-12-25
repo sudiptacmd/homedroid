@@ -1523,12 +1523,12 @@
     "port": 3773,
     "openable": false,
     "command": "t3 pair",
-    "size": "≈ 570 MB",
+    "size": "≈ 640 MB",
     "arches": [
       "arm64",
       "amd64"
     ],
-    "install": "apk add --no-cache ca-certificates git bash ripgrep libgcc libstdc++\n/usr/local/lib/homedroid/coding-agents install t3code",
+    "install": "apk add --no-cache ca-certificates git bash ripgrep nodejs libgcc libstdc++\n/usr/local/lib/homedroid/coding-agents install t3code",
     "uninstall": "/usr/local/lib/homedroid/coding-agents remove t3code",
     "data": [
       "/root/.t3"

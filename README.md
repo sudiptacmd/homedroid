@@ -656,7 +656,7 @@ with **Alpine Linux** selected; `ssh` and then `alpine` works too), run the comm
 | Claude Code | `claude` | Claude account or Anthropic API key | about 150 MB, 300 MB |
 | Codex | `codex` | ChatGPT account (choose **Sign in with Device Code**) or OpenAI API key | about 200 MB, 490 MB |
 | Antigravity CLI | `agy` | Google account | about 200 MB, 375 MB |
-| T3 Code | `t3 pair` | the sign-ins of the agents above | about 130 MB, 545 MB |
+| T3 Code | `t3 pair` | the sign-ins of the agents above | about 155 MB, 615 MB |
 
 **T3 Code** puts a web interface in front of those agents. Install and sign in to at least one of them
 first; T3 Code finds it by itself. Its server listens on `127.0.0.1:3773` only and refuses everyone who
@@ -681,6 +681,7 @@ Know this before you use them:
 - Homedroid pins one release of each, checked against its SHA-256, and turns off the programs' own
   updaters; **Update** installs the release the catalog pins. Antigravity and T3 Code are built for glibc,
   so their modules also install Debian's glibc next to Alpine's musl. T3 Code's own telemetry is off.
+  T3 Code's module also installs Node.js, which it needs to sign in to Antigravity.
 
 ## Social media studio (BrightBean Studio)
 

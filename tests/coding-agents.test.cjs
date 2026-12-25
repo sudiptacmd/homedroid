@@ -59,6 +59,8 @@ test('Alpine keeps the helper where the catalog calls it', () => {
     assert.equal(byId[id].uninstall, `${at} remove ${id}`);
   }
   assert.deepEqual(byId.t3code.run, [at, 'run', 't3code']);
+  // T3 Code runs a small Node.js helper to sign in to Antigravity and to start its sessions.
+  assert.match(byId.t3code.install, /^apk add [^\n]*\bnodejs\b/);
 });
 
 test('every deletion insists on a non-empty path', () => {
