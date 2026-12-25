@@ -317,6 +317,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     const c = p.camera, action = s.join('/');
     if (method === 'GET' && !action) return send(res, F.cameraState(p));
     if (method === 'GET' && s[0] === 'files') { const f = need(c.files.find(x => x.name === s[1]), 'No such capture'); return download(req, res, url, f.name, fileData(f), fileType(f.name)); }
+    if (method === 'DELETE' && s[0] === 'files' && s.length === 2) { const f = need(c.files.find(x => x.name === s[1]), 'No such capture'); c.files = c.files.filter(x => x !== f); return send(res, ok); }
     if (method === 'GET' && action === 'audio') {
       const sequence = Math.floor((Date.now() - c.mic.startedAt) / 100), after = +(url.searchParams.get('after') || sequence);
       return send(res, {running: c.mic.running, rate: 16000, sequence, chunks: c.mic.running ? Array.from({length: Math.min(4, Math.max(0, sequence - after))}, (_, i) => ({sequence: sequence - i, pcm: F.pcm(1600, (sequence - i) * 1600).toString('base64')})).reverse() : []});

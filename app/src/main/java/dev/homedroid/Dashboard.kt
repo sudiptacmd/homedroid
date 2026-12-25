@@ -1532,12 +1532,10 @@ class Dashboard(private val ctx: Context) {
             return service?.let { Response.json(it.audio(r.query["after"]?.toLongOrNull() ?: 0)) }
                 ?: Response.error(409, "Enable IPCam access in the phone app")
         }
-        if (r.method == "GET" && seg.size == 2 && seg[0] == "files") {
-            val name = seg[1]
-            if (!Regex("[0-9]+-[0-9a-f-]+\\.(jpg|mp4|wav)").matches(name)) return Response.error(404, "No such capture")
-            val file = java.io.File(dir, name)
-            if (!file.isFile) return Response.error(404, "No such capture")
-            return files.download(r, file)
+        if (r.method in setOf("GET", "DELETE") && seg.size == 2 && seg[0] == "files") {
+            val file = CaptureStore.find(dir, seg[1]) ?: return Response.error(404, "No such capture")
+            if (r.method == "GET") return files.download(r, file)
+            return if (CaptureStore.delete(dir, file.name)) Response.ok() else Response.error(500, "Could not delete this capture")
         }
         if (r.method == "GET" && seg == listOf("live", "frame")) {
             val live = service ?: return Response.error(409, "Enable IPCam access in the phone app")
