@@ -38,6 +38,10 @@ mock API data, not hardware benchmarks. Last updated: 14 December 2026.*
 
 ## What’s new
 
+**2.1.0** stops services from getting stuck restarting after Android closes the app, puts the Syncthing and AdGuard Home pages
+behind the dashboard password, and adds API tokens, your own containers, Navidrome, HolyArrs, a module filter, and Ukrainian,
+Korean, German and Simplified Chinese. See the [2.1.0 release notes](docs/releases/v2.1.0.md).
+
 **2.0.2** fixes Romm and Immich installation on older Alpine systems, improves mobile navigation,
 shortens the language row in Settings and isolates connection failures. See the [2.0.2 release notes](docs/releases/v2.0.2.md).
 

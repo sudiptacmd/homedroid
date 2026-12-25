@@ -38,6 +38,10 @@ Mock-API-Daten, keine Hardware-Benchmarks. Zuletzt aktualisiert: 14. Dezember 20
 
 ## Neuigkeiten
 
+**2.1.0** verhindert, dass Dienste in einer Neustartschleife hängen bleiben, nachdem Android die App beendet hat, schützt die Seiten von
+Syncthing und AdGuard Home mit dem Dashboard-Passwort und ergänzt API-Tokens, eigene Container, Navidrome, HolyArrs, einen Modulfilter
+sowie Ukrainisch, Koreanisch, Deutsch und vereinfachtes Chinesisch. Siehe die [Release Notes zu 2.1.0](docs/releases/v2.1.0.md).
+
 **2.0.2** behebt die Installation von Romm und Immich auf älteren Alpine-Systemen, verbessert die mobile Navigation,
 kürzt die Sprachzeile in den Einstellungen und isoliert Verbindungsfehler. Siehe die [Release Notes zu 2.0.2](docs/releases/v2.0.2.md).
 
