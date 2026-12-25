@@ -299,11 +299,17 @@ object AppUpdates {
         return AppUpdatesCore.parseMediaStackTargets(text).also { mediaStackTargets = it }
     }
 
+    /** The package database's versions with the file stamp they were read at: status polls ask every few seconds. */
+    @Volatile private var apkInstalledCache: Pair<String, Map<String, String>>? = null
+
     private fun readApkInstalled(alpine: Alpine): Map<String, String> {
         if (!alpine.installed) return emptyMap()
         val db = File(alpine.root, "lib/apk/db/installed")
         if (!db.isFile) return emptyMap()
-        return runCatching { AppUpdatesCore.parseApkInstalled(db.readText()) }.getOrDefault(emptyMap())
+        val stamp = "${db.path}:${db.lastModified()}:${db.length()}"
+        apkInstalledCache?.let { (at, versions) -> if (at == stamp) return versions }
+        return runCatching { AppUpdatesCore.parseApkInstalled(db.readText()) }
+            .onSuccess { apkInstalledCache = stamp to it }.getOrDefault(emptyMap())
     }
 
     private fun readPypiInstalled(alpine: Alpine, spec: UpdateSpec): Pair<String?, String?> =

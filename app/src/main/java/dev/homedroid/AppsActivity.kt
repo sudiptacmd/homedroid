@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.text.InputFilter
 import android.view.Gravity
@@ -56,7 +57,22 @@ class AppsActivity : MobileActivity() {
         override fun run() { refresh(); ui.postDelayed(this, 1000) }
     }
 
+    /** Apps whose card isn't built yet, in the order they are shown, with the position that picks their color. */
+    private val waiting = ArrayDeque<IndexedValue<AppDef>>()
+    /** Builds the cards in short slices: all at once, a slow phone stops responding for seconds. */
+    private val buildCards = object : Runnable {
+        override fun run() {
+            val until = SystemClock.uptimeMillis() + BUILD_SLICE_MS
+            do addNextCard() while (waiting.isNotEmpty() && SystemClock.uptimeMillis() < until)
+            if (waiting.isEmpty()) refresh() else ui.postDelayed(this, BUILD_PAUSE_MS)
+        }
+    }
+
     companion object {
+        /** Enough to fill a phone's screen. */
+        private const val FIRST_CARDS = 5
+        private const val BUILD_SLICE_MS = 30L
+        private const val BUILD_PAUSE_MS = 8L
         private const val CLEAR_TEXT =
             "Its settings, accounts and database are deleted and it starts like a fresh install."
         private const val SHA1_LENGTH = 40
@@ -158,14 +174,20 @@ class AppsActivity : MobileActivity() {
         }
         list = design.column()
         page.addView(list)
-        apps.catalog.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).forEachIndexed { i, app -> list.addView(card(app, i)) }
+        val running = ServerService.supervisor?.daemons.orEmpty().associateBy { it.spec.name }
+        waiting += apps.catalog.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).withIndex()
+            .sortedBy { (_, app) -> stageOf(app, apps.isInstalled(app), running) }
+        repeat(FIRST_CARDS) { addNextCard() }
+        ui.post(buildCards)
         if (savedInstanceState == null) design.enter(page)
     }
 
     override fun onResumeUnlocked() {
         applyPendingIfAllowed()
         shown = emptyList()
-        AppUpdates.maybeCheckAsync(this, force = false)
+        // Its first step reads the package database, which is too slow for the main thread.
+        val app = applicationContext
+        Thread({ runCatching { AppUpdates.maybeCheckAsync(app, force = false) } }, "apps-update-check").start()
         ui.removeCallbacks(tick); ui.post(tick)
     }
 
@@ -177,6 +199,21 @@ class AppsActivity : MobileActivity() {
         ui.removeCallbacks(tick)
         super.onPause()
     }
+
+    override fun onDestroy() {
+        ui.removeCallbacks(buildCards)
+        super.onDestroy()
+    }
+
+    /** Hidden until the next [refresh] fills it in. */
+    private fun addNextCard() {
+        val (index, app) = waiting.removeFirstOrNull() ?: return
+        list.addView(card(app, index).apply { visibility = View.GONE })
+    }
+
+    private fun stageOf(app: AppDef, installed: Boolean, running: Map<String, Supervisor.Daemon>) =
+        AppLibraryCore.stage(installed, cfg.isDisabled(app.id),
+            SupervisorCore.aggregateAppState(app.serviceNames.map { running[it]?.state?.name?.lowercase() }))
 
     private fun card(app: AppDef, index: Int): View {
         val box = design.card(padding = Space.MD)
@@ -298,7 +335,7 @@ class AppsActivity : MobileActivity() {
         for (c in cards) {
             c.view.setVisibleIfChanged(c.app.id in onScreen && AppLibraryCore.matches(c.app.name, c.app.id, query))
         }
-        val nothing = cards.none { it.view.visibility == View.VISIBLE }
+        val nothing = waiting.isEmpty() && cards.none { it.view.visibility == View.VISIBLE }
         emptyInstalled.setVisibleIfChanged(query.isEmpty() && filter == AppLibraryCore.Filter.INSTALLED && nothing)
         emptyRunning.setVisibleIfChanged(query.isEmpty() && filter == AppLibraryCore.Filter.RUNNING && nothing)
         noMatches.setVisibleIfChanged(query.isNotEmpty() && nothing)
@@ -372,12 +409,11 @@ class AppsActivity : MobileActivity() {
             c.manage.setVisibleIfChanged(installed)
             if (installed) applyUpdateButton(c, app, upd, busy)
             for (b in listOf(c.install, c.setupLogin, c.turnOn, c.manage)) if (b.isEnabled == busy) b.isEnabled = !busy
-            c.stage = AppLibraryCore.stage(installed, off,
-                SupervisorCore.aggregateAppState(app.serviceNames.map { running[it]?.state?.name?.lowercase() }))
+            c.stage = stageOf(app, installed, running)
         }
         applyFilter()
         val checkingSuffix = if (AppUpdates.checking) " · Checking for updates…" else ""
-        subtitle?.setTextIfChanged("$installedCount installed · ${cards.size} in the library$checkingSuffix")
+        subtitle?.setTextIfChanged("$installedCount installed · ${cards.size + waiting.size} in the library$checkingSuffix")
 
         if (!busy && eligible.isNotEmpty()) {
             updateAllBanner.set(
