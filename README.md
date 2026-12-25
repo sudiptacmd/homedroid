@@ -381,6 +381,17 @@ characters, must differ from the dashboard password, is stored only as a salted 
 dashboard password's attempt limits, and setting or removing it signs viewers out. Scripts cannot
 use it as a bearer token.
 
+### API tokens
+
+Scripts and other programs should use **API tokens**, made under **Settings → API tokens**: send one as
+`Authorization: Bearer hdt_…`. Each has a name, an expiry (30, 90 or 365 days, or never) and a scope:
+**read** gets exactly what a viewer login gets, with the same redactions; **admin** can do what the
+dashboard can, except manage tokens. The token is shown once and only its SHA-256 hash is kept; each can
+be revoked on its own, and its last use is shown. Only a browser logged in on this phone manages tokens.
+The dashboard password as a Bearer token still works, so existing scripts keep running, but it is
+**deprecated** and will be removed in a later version; answers to it carry a `Deprecation` header and
+Settings says when it was last used.
+
 ### Direct Share
 
 Open **Files & Data → Direct Share** or go straight to `http://<phone-ip>:8800/share/` on each
@@ -495,7 +506,7 @@ somewhere unexpected.
 
 Install **Syncthing** from Modules to sync folders directly between the phone and your computers
 or other phones over encrypted peer-to-peer connections, with no cloud account. Open its web UI
-on port 8384 with the generated login shown on the Syncthing card and pair devices via
+on port 8384 (behind the dashboard login, see Security) with the generated login shown on the Syncthing card and pair devices via
 **Actions → Show ID**. New folders default to **Synced folders** (which can be moved to an SD
 card or USB drive, with permissions ignored for FAT32/exFAT); sync traffic uses port 22000 and
 local discovery uses UDP 21027.
@@ -881,7 +892,7 @@ active connections.
 **AdGuard Home** answers on **1053** because unrooted Android apps cannot bind port 53.
 Homedroid’s Tailscale forwards tailnet DNS port 53 to it. Set the phone as a custom nameserver
 and enable Override DNS servers in Tailscale, or use a router that supports an upstream DNS
-port. AdGuard’s UI is on 3000.
+port. AdGuard’s UI is on 3000, behind the dashboard login.
 
 **Battery guard** is for a phone that never leaves its charger, which is what wears out and
 swells batteries. Android can't stop charging without root, so plug the charger into a smart
@@ -908,7 +919,7 @@ default and appears as available only when the phone reports an emitter; otherwi
 no IR emitter. It uses only Android's `ConsumerIrManager` (the normal `TRANSMIT_IR` permission): no root, and no network
 calls of its own. The dashboard's **IR blaster** page shows the emitter's carrier frequencies, sends a test code and
 shows a Home Assistant snippet. From scripts and Home Assistant, `POST /api/ir/transmit` with
-`Authorization: Bearer <dashboard password>` and either `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}`
+`Authorization: Bearer <API token>` (an admin token from Settings → API tokens) and either `{"frequency": 38000, "pattern": [9000, 4500, 560, 560]}`
 (microseconds, alternating on and off, starting with on) or `{"pronto": "0000 006D …"}` (a learned Pronto hex code).
 `GET /api/ir` reports availability and the frequency ranges. Requests are checked strictly (frequency inside the
 emitter's ranges, or 30–60 kHz if it does not report any; 1 to 1024 values of 1 to 1,000,000 microseconds; at most 2 seconds in
@@ -1019,6 +1030,23 @@ request with no identifier). It turns off the usage reporting of Radarr, Sonarr,
 SSH accepts public keys only. The dashboard has a generated password and expiring
 HttpOnly/SameSite sessions. That password also opens the web terminal, so treat it like an
 SSH key. Authentication attempts are rate-limited; changing the password revokes sessions.
+
+The web pages of Syncthing (8384) and AdGuard Home (3000) sit behind Homedroid's login: the apps listen
+only on the phone itself (on 127.0.0.2, which Tailscale's forwarding does not reach), a browser logged in
+to the dashboard goes straight through, and a browser without a session is asked for the dashboard
+password. Without a session only two things pass, each checked by Homedroid first: Syncthing's real API
+key (`X-API-Key`, or `Authorization: Bearer`; its username and password are not enough on their own), and
+an AdGuard Home username and password that AdGuard accepts, while it refuses the same request without
+them. Repeated wrong keys or passwords are locked out, without affecting logged-in browsers. The login
+page follows the browser's language. Home Assistant and the mail server are not behind it and keep their
+own logins.
+
+**Turn off Homedroid login** on a module's card passes everything on: anyone on the network can then reach the page. An app whose own settings
+keep it elsewhere is left alone and the card says so: a web address you changed, AdGuard Home with
+encryption on (DNS-over-HTTPS shares the web address; restart the module after turning encryption on) or
+Syncthing with HTTPS (restart it too). The gate speaks plain HTTP and does not accept chunked request
+bodies. qBittorrent gets its own generated Web UI password, which Homedroid's `torrent` command, Radarr,
+Sonarr and Prowlarr log in with.
 
 PIN/biometric app lock protects the phone UI, and Android Keystore encrypts stored secrets.
 MCP has its own token and call audit log. Desktop command execution requires local opt-in.

@@ -29,6 +29,9 @@ class Request(
     val remote: String,
     /** On the cluster port: the SHA-256 fingerprint of the certificate the other phone presented. */
     val peer: String? = null,
+    /** The request target as sent (path and query, not decoded), for proxies that pass it on. */
+    val target: String = path,
+    val version: String = "HTTP/1.1",
 ) {
     /** True when this is the phone's own control panel; see [LoopbackTrustCore]. */
     val panel: Boolean by lazy { LoopbackTrustCore.isPanel(remote, cookie(LoopbackTrustCore.PANEL_COOKIE)) }
@@ -112,7 +115,16 @@ class Response(
     val streamAuthorized: (() -> Boolean)? = null,
     /** Runs even when sending headers fails, releasing pre-reserved stream slots. */
     val onClose: (() -> Unit)? = null,
+    /**
+     * Writes the whole response itself, status line included, and may keep reading the client
+     * (a proxied WebSocket). [status], [body] and [headers] are then unused. See [AppGate].
+     */
+    val raw: ((Socket, InputStream, OutputStream) -> Unit)? = null,
 ) {
+    /** This response with [more] headers added. */
+    fun withHeaders(more: Map<String, String>) = Response(status, body, contentType, headers + more, stream, length,
+        upgrade, upgradeAuthorized, chunked, streamAuthorized, onClose, raw)
+
     companion object {
         fun json(o: Any, status: Int = 200, headers: Map<String, String> = emptyMap()) =
             Response(status, o.toString().toByteArray(), headers = headers)
@@ -136,7 +148,8 @@ class Http(
     private val bindAddress: java.net.InetAddress? = null,
     private val handler: (Request) -> Response,
 ) {
-    private val pool = ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(32))
+    private val pool = ThreadPoolExecutor(threads, threads, 30, TimeUnit.SECONDS, ArrayBlockingQueue(32))
+        .apply { allowCoreThreadTimeOut(true) }
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val leases = Executors.newSingleThreadScheduledExecutor()
     private var socket: ServerSocket? = null
@@ -211,7 +224,9 @@ class Http(
         }
         // An uncaught exception on any thread would take down the whole app.
         try {
-            if (response.upgrade != null) {
+            if (response.raw != null) {
+                response.raw.invoke(client, input, client.getOutputStream())
+            } else if (response.upgrade != null) {
                 val out = client.getOutputStream()
                 val head = StringBuilder("HTTP/1.1 101 Switching Protocols\r\n")
                 for ((k, v) in response.headers) head.append(k).append(": ").append(v).append("\r\n")
@@ -262,7 +277,7 @@ class Http(
         val query = target.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate {
             decode(it.substringBefore('=')) to decode(it.substringAfter('=', ""))
         }
-        return Request(parts[0], path, query, headers, input, length, remote, peer)
+        return Request(parts[0], path, query, headers, input, length, remote, peer, target = target, version = parts[2])
     }
 
     private fun readLine(input: InputStream, deadline: Long): String? {
