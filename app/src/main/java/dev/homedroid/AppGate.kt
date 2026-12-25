@@ -109,9 +109,9 @@ object GateCore {
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 
-    /** The login page's words in the dashboard's languages, chosen like the dashboard (Accept-Language). */
+    /** The login page's words, chosen from the browser's Accept-Language header. */
     class Copy(val lang: String, val lead: String, val password: String, val logIn: String, val wrong: String, val locked: String)
-    private val COPY = listOf(
+    val COPY = listOf(
         Copy("en", "Log in with the Homedroid dashboard password, shown in the Homedroid app on the phone.", "Password", "Log in",
             "Incorrect password", "Too many password attempts. Try again in %1 seconds."),
         Copy("pt-BR", "Entre com a senha do painel do Homedroid, exibida no app Homedroid do celular.", "Senha", "Entrar",
@@ -120,19 +120,33 @@ object GateCore {
             "كلمة المرور غير صحيحة", "محاولات كثيرة لكلمة المرور. حاول مجددًا بعد %1 ثانية."),
         Copy("ru", "Войдите с паролем панели Homedroid — он показан в приложении Homedroid на телефоне.", "Пароль", "Войти",
             "Неверный пароль", "Слишком много попыток ввода пароля. Повторите через %1 с."),
+        Copy("de", "Melde dich mit dem Homedroid-Dashboard-Passwort an, das in der Homedroid-App auf dem Handy angezeigt wird.", "Passwort", "Anmelden",
+            "Falsches Passwort", "Zu viele Passwortversuche. Versuche es in %1 Sekunden erneut."),
+        Copy("es", "Inicia sesión con la contraseña del panel de Homedroid, que aparece en la app Homedroid del teléfono.", "Contraseña", "Iniciar sesión",
+            "Contraseña incorrecta", "Demasiados intentos de contraseña. Vuelve a intentarlo en %1 segundos."),
+        Copy("zh-TW", "請使用 Homedroid 控制台密碼登入，密碼顯示在手機上的 Homedroid 應用程式中。", "密碼", "登入",
+            "密碼錯誤", "密碼嘗試次數過多。請在 %1 秒後再試。"),
+        Copy("zh-CN", "请使用 Homedroid 控制台密码登录，密码显示在手机上的 Homedroid 应用中。", "密码", "登录",
+            "密码错误", "密码尝试次数过多。请在 %1 秒后再试。"),
     )
 
     /** The first of the browser's languages the page is translated into; English otherwise. */
     fun copy(acceptLanguage: String?): Copy {
         for (tag in acceptLanguage.orEmpty().split(',').map { it.substringBefore(';').trim().lowercase() }) {
-            val lang = when {
-                tag.startsWith("pt") -> "pt-BR"; tag.startsWith("ar") -> "ar"; tag.startsWith("ru") -> "ru"; tag.startsWith("en") -> "en"
-                else -> continue
+            val parts = tag.split('-', '_')
+            val lang = when (parts[0]) {
+                "pt" -> "pt-BR"
+                "zh" -> if (isTraditionalChinese(parts)) "zh-TW" else "zh-CN"
+                else -> parts[0]
             }
-            return COPY.first { it.lang == lang }
+            return COPY.firstOrNull { it.lang == lang } ?: continue
         }
         return COPY[0]
     }
+
+    /** The script decides when the tag names one; otherwise Taiwan, Hong Kong and Macau write Traditional. */
+    private fun isTraditionalChinese(parts: List<String>) =
+        "hant" in parts || ("hans" !in parts && parts.any { it == "tw" || it == "hk" || it == "mo" })
 
     /** The login error in [c]'s language: the dashboard's English messages are known; anything else stays as it is. */
     fun error(c: Copy, message: String): String = when {

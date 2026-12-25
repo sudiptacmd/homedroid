@@ -97,10 +97,34 @@ class GateCoreTest {
         for (a in gated.values) assertFalse("${a.id} doesn't listen on every address", Regex("0\\.0\\.0\\.0:${a.port}\\b").containsMatchIn(a.install))
     }
 
+    @Test fun germanSpanishAndChineseBrowsersGetTheirLanguage() {
+        assertEquals("de", GateCore.copy("de-AT,en;q=0.5").lang)
+        assertEquals("es", GateCore.copy("es-419").lang)
+        for (tag in listOf("zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-CN", "zh_TW")) assertEquals(tag, "zh-TW", GateCore.copy(tag).lang)
+        for (tag in listOf("zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-TW", "zh_CN")) assertEquals(tag, "zh-CN", GateCore.copy(tag).lang)
+        assertEquals("a language that only starts like one of ours is not it", "en", GateCore.copy("arn").lang)
+    }
+
+    @Test fun theLoginPageIsCompleteInEveryLanguage() {
+        assertEquals(listOf("en", "pt-BR", "ar", "ru", "de", "es", "zh-TW", "zh-CN"), GateCore.COPY.map { it.lang })
+        val english = GateCore.COPY[0]
+        for (c in GateCore.COPY) {
+            val words = listOf(c.lead, c.password, c.logIn, c.wrong, c.locked)
+            assertTrue(c.lang, words.all { it.isNotBlank() })
+            assertTrue(c.lang, c.locked.contains("%1"))
+            if (c !== english) listOf(english.lead, english.password, english.logIn, english.wrong, english.locked)
+                .zip(words).forEach { (en, own) -> assertTrue("${c.lang} still says $en", en != own) }
+            val page = GateCore.loginPage("Syncthing", "/", "Try again in 30 seconds", c)
+            assertTrue(c.lang, page.contains("lang=\"${c.lang}\"") && page.contains(c.password) && page.contains(c.logIn))
+            assertTrue(c.lang, page.contains(c.locked.replace("%1", "30")))
+            assertEquals(c.lang, c.wrong, GateCore.error(c, "Incorrect password"))
+        }
+    }
+
     @Test fun theLoginPageFollowsTheBrowserLanguage() {
         assertEquals("ru", GateCore.copy("ru-RU,ru;q=0.9,en;q=0.8").lang)
         assertEquals("pt-BR", GateCore.copy("pt-PT").lang)
-        assertEquals("first language the page has", "en", GateCore.copy("de-DE,en;q=0.5,ru;q=0.4").lang)
+        assertEquals("first language the page has", "en", GateCore.copy("fr-FR,en;q=0.5,ru;q=0.4").lang)
         assertEquals("en", GateCore.copy(null).lang)
         val ar = GateCore.copy("ar")
         val page = GateCore.loginPage("Syncthing", "/", "Too many password attempts. Try again in 42 seconds.", ar)
