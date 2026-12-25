@@ -595,6 +595,8 @@ class Dashboard(private val ctx: Context) {
 
     /** Aggregate state of an app's processes: the least healthy one wins. */
     private fun appState(o: JSONObject, a: AppDef): JSONObject {
+        // Nothing to supervise: a tool is ready to use, or "stopped" while a move to another phone holds it (exportApp).
+        if (a.isTool) return o.put("state", if (apps.isInstalled(a) && !cfg.isDisabled(a.id)) "ready" else "stopped")
         val ds = a.serviceNames.map(::daemon)
         o.put("state", SupervisorCore.aggregateAppState(ds.map { it?.state?.name?.lowercase() }))
         if (ds.any { it != null }) o.put("restarts", ds.filterNotNull().sumOf { it.restarts })
@@ -629,7 +631,9 @@ class Dashboard(private val ctx: Context) {
                 .put("size", a.size)
                 .put("kind", "app")
                 .put("installed", installed)
-                .put("enabled", !cfg.isDisabled(a.id))
+                .put("enabled", a.isTool || !cfg.isDisabled(a.id))
+                .put("tool", a.isTool)
+                .put("command", a.command ?: JSONObject.NULL)
                 .put("storageLabel", a.storageLabel ?: JSONObject.NULL)
                 .put("storageDir", cfg.storageDir(a) ?: JSONObject.NULL)
                 .put("sharedWith", jsonArray(apps.sharing(a).map { it.name }))

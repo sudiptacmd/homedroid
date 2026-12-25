@@ -3,6 +3,10 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## Unreleased
+
+- New modules: Claude Code, Codex and Antigravity CLI, coding agents for the Alpine Linux terminal, and T3 Code, a web interface for them.
+
 ## 2.1.0
 
 - New: run your own containers from an image, a `docker run` command or a Compose file (#354 by @ParthibGupta).

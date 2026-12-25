@@ -80,6 +80,19 @@ test('stamp apps match their single source of truth', () => {
         const stampAt = app.install.lastIndexOf(app.update.file);
         assert.ok(stampAt > app.install.indexOf('mv /usr/local/bin/opencode.new'), 'opencode writes its stamp after the binary is in place');
       }
+      if (app.install.includes('/coding-agents install ')) {
+        const helper = fs.readFileSync('app/src/main/assets/coding-agents.sh', 'utf8');
+        const glibc = /^GLIBC=(\S+)$/m.exec(helper)[1];
+        assert.deepEqual(app.arches, ['arm64', 'amd64'], `${app.id} has 64-bit builds only`);
+        for (const a of app.arches) {
+          const pin = new RegExp(`^\\s+${app.id}/${archMap[a]}\\)\\s+v=([\\d.]+); echo "\\$v https://\\S+ [0-9a-f]{64}" ;;$`, 'm').exec(helper);
+          assert.ok(pin, `coding-agents.sh pins a version and SHA-256 of ${app.id} for ${a}`);
+          const target = app.update.target.split('/glibc-');
+          assert.equal(target[0], pin[1], `${app.id} update.target must match the pin for ${a}`);
+          if (target[1]) assert.equal(target[1], glibc, `${app.id} update.target must match the pinned glibc`);
+        }
+        assert.equal(app.update.file, `/usr/local/share/${app.id}.version`);
+      }
       if (app.id === 'brightbean') {
         const ver = /^VER=([0-9a-f]{40})$/m.exec(app.install)?.[1];
         assert.equal(app.update.target, ver, 'brightbean update.target must match pinned commit VER in install script');

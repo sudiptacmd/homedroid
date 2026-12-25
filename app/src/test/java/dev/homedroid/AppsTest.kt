@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(27, catalog.size)
+        assertEquals(31, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
@@ -285,6 +285,28 @@ class AppsTest {
         assertEquals("1", opencode.env["OPENCODE_DISABLE_FREE_MODELS"])
         assertTrue("the password stays out of the Spec env", !opencode.env.keys.any { it.contains("PASSWORD") })
 
+        for ((id, command) in listOf("claude-code" to "claude", "codex" to "codex", "antigravity" to "agy")) {
+            val tool = byId.getValue(id)
+            assertTrue("$id is a command-line program", tool.isTool)
+            assertEquals("nothing to supervise", emptyList<String>(), tool.serviceNames)
+            assertEquals(command, tool.command)
+            assertEquals(0, tool.port)
+            assertFalse(tool.openable)
+            assertEquals(listOf("arm64", "amd64"), tool.arches)
+            assertEquals("stamp", tool.update.kind)
+            assertTrue("$id needs its helper", tool.install.contains("${Alpine.CODING_AGENTS} install $id"))
+        }
+        val t3 = byId.getValue("t3code")
+        assertFalse(t3.isTool)
+        assertEquals(listOf("t3code"), t3.serviceNames)
+        assertEquals("t3 pair", t3.command)
+        assertEquals(3773, t3.port)
+        assertFalse("it listens on loopback only, so no Open button to a LAN address", t3.openable)
+        assertEquals(listOf(Alpine.CODING_AGENTS, "run", "t3code"), t3.run)
+        assertEquals("/srv/t3code", t3.storagePath)
+        assertEquals(listOf("claude-code", "codex", "antigravity"), catalog.filter { it.isTool }.map { it.id })
+        assertNull(opencode.command)
+
         val brightbean = byId.getValue("brightbean")
         assertEquals(8020, brightbean.port)
         assertTrue(brightbean.openable)
@@ -343,5 +365,7 @@ class AppsTest {
         val apps = Apps.parse(json)
         assertEquals("oci", apps[0].update.kind)
         assertEquals("manual", apps[1].update.kind)
+        assertFalse(apps[1].isTool)
+        assertEquals(listOf("custom-plain"), apps[1].serviceNames)
     }
 }

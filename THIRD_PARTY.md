@@ -56,7 +56,8 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 `romm.png`, `fireshare.png` and `brightbean.png` are original glyphs drawn for Homedroid, not the
 upstream projects' brand marks: Romm and BrightBean Studio are AGPL-3.0 and Fireshare is GPL-3.0,
 but their logos are their own trademarks. These files are part of Homedroid and carry its GPL-3.0
-license, like the n8n module's built-in glyph.
+license, like the n8n module's built-in glyph. Claude Code, Codex, Antigravity CLI and T3 Code also
+use built-in glyphs, because their logos are trademarks without a free license.
 
 ## Downloaded at run time
 
@@ -76,5 +77,10 @@ user installs the corresponding app, and remain under their own licenses:
 - OpenTubeX sync server container image (AGPL-3.0): https://github.com/OpenTubeX/sync-server
 - YTPTube container image (MIT, with Debian, Python, ffmpeg and yt-dlp inside under their own licenses): https://github.com/arabcoders/ytptube
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
+- Claude Code release binary: https://github.com/anthropics/claude-code. **Not open source**: it is under Anthropic's commercial terms. It sends your prompts and code to Anthropic.
+- Codex release package (Apache-2.0, with ripgrep and bubblewrap inside under their own licenses): https://github.com/openai/codex. It sends your prompts and code to OpenAI.
+- Antigravity CLI release binary: https://antigravity.google. **Not open source**: it is under Google's terms. It sends your prompts and code to Google.
+- T3 Code release package (MIT): https://github.com/pingdotgg/t3code
+- Debian's glibc and GCC runtime libraries (LGPL-2.1-or-later; GPL-3.0 with the GCC Runtime Library Exception), for Antigravity and T3 Code: https://packages.debian.org
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
 - HolyArrs release binary (AGPL-3.0): https://github.com/HolyArrs/HolyArrs

@@ -1443,5 +1443,112 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "description": "Anthropic’s AI coding agent for the terminal. It edits files and runs commands on this phone and sends your code to Anthropic. Open the Alpine Linux terminal, run claude and sign in with your Claude account or an API key. It is not a sandbox: it can reach everything inside Alpine.",
+    "port": 0,
+    "openable": false,
+    "command": "claude",
+    "size": "≈ 330 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "apk add --no-cache ca-certificates git bash ripgrep libgcc libstdc++\n/usr/local/lib/homedroid/coding-agents install claude-code",
+    "uninstall": "/usr/local/lib/homedroid/coding-agents remove claude-code",
+    "data": [
+      "/root/.claude"
+    ],
+    "run": [],
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/claude-code.version",
+      "target": "2.1.358"
+    }
+  },
+  {
+    "id": "codex",
+    "name": "Codex",
+    "description": "OpenAI’s AI coding agent for the terminal. It edits files and runs commands on this phone and sends your code to OpenAI. Open the Alpine Linux terminal, run codex and sign in with your ChatGPT account or an API key. Codex’s own command sandbox does not work here, so read each command before you approve it.",
+    "port": 0,
+    "openable": false,
+    "command": "codex",
+    "size": "≈ 520 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "apk add --no-cache ca-certificates git bash ripgrep libgcc libstdc++\n/usr/local/lib/homedroid/coding-agents install codex",
+    "uninstall": "/usr/local/lib/homedroid/coding-agents remove codex",
+    "data": [
+      "/root/.codex"
+    ],
+    "run": [],
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/codex.version",
+      "target": "0.180.0"
+    }
+  },
+  {
+    "id": "antigravity",
+    "name": "Antigravity CLI",
+    "description": "Google’s AI coding agent for the terminal. It edits files and runs commands on this phone and sends your code to Google. Open the Alpine Linux terminal, run agy and sign in with your Google account. It is not a sandbox: it can reach everything inside Alpine.",
+    "port": 0,
+    "openable": false,
+    "command": "agy",
+    "size": "≈ 400 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "apk add --no-cache ca-certificates git bash ripgrep libgcc libstdc++\n/usr/local/lib/homedroid/coding-agents install antigravity",
+    "uninstall": "/usr/local/lib/homedroid/coding-agents remove antigravity",
+    "data": [
+      "/root/.gemini"
+    ],
+    "run": [],
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/antigravity.version",
+      "target": "1.6.4/glibc-2.41-12+deb13u5"
+    }
+  },
+  {
+    "id": "t3code",
+    "name": "T3 Code",
+    "description": "Web interface for coding agents such as Claude Code and Codex. Install those modules and sign in to them first. T3 Code edits files and runs commands on this phone, and the agents send your code to their AI providers. To connect a browser or the T3 Code app, run t3 pair in the Alpine Linux terminal. Keep the module private: open it over Tailscale HTTPS set to Tailnet (never Funnel) or a private domain. Projects live in the Projects folder, which is only a default, not a sandbox.",
+    "port": 3773,
+    "openable": false,
+    "command": "t3 pair",
+    "size": "≈ 570 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "apk add --no-cache ca-certificates git bash ripgrep libgcc libstdc++\n/usr/local/lib/homedroid/coding-agents install t3code",
+    "uninstall": "/usr/local/lib/homedroid/coding-agents remove t3code",
+    "data": [
+      "/root/.t3"
+    ],
+    "run": [
+      "/usr/local/lib/homedroid/coding-agents",
+      "run",
+      "t3code"
+    ],
+    "env": {
+      "SHELL": "/bin/bash"
+    },
+    "storage": {
+      "path": "/srv/t3code",
+      "label": "Projects"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/t3code.version",
+      "target": "0.1.17/glibc-2.41-12+deb13u5"
+    }
   }
 ]

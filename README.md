@@ -262,6 +262,10 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
+| Claude Code | Anthropic's coding agent, run as `claude` in the Alpine Linux terminal (64-bit phones) | none |
+| Codex | OpenAI's coding agent, run as `codex` in the Alpine Linux terminal (64-bit phones) | none |
+| Antigravity CLI | Google's coding agent, run as `agy` in the Alpine Linux terminal (64-bit phones) | none |
+| T3 Code | Web interface for Claude Code, Codex and Antigravity, reached over Tailscale HTTPS or a private domain (64-bit phones) | 3773 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
@@ -331,6 +335,10 @@ device.
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
+| Claude Code | from 130 MB | medium | Uses nothing until you run claude; builds and tests it starts need more memory and CPU. |
+| Codex | from 120 MB | medium | Uses nothing until you run codex; builds and tests it starts need more memory and CPU. |
+| Antigravity CLI | from 280 MB | medium | Uses nothing until you run agy; builds and tests it starts need more memory and CPU. |
+| T3 Code | from 440 MB | medium | Stays running; each open agent session adds its own memory on top. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
@@ -636,6 +644,43 @@ list from models.dev and talks to the provider you choose. Its working folder is
 because it runs as the module's root user inside Alpine and can reach anything Alpine can. The
 module pins one opencode release (checked against its SHA-256) and **Update** installs the release
 the catalog pins.
+
+## Coding agents: Claude Code, Codex, Antigravity and T3 Code
+
+**Claude Code**, **Codex** and **Antigravity CLI** are command-line programs for 64-bit phones. Nothing
+runs until you start them: install the module, press **Open terminal** on its card (the Terminal page
+with **Alpine Linux** selected; `ssh` and then `alpine` works too), run the command and sign in once.
+
+| Module | Command | Sign in with | Download, installed |
+|---|---|---|---|
+| Claude Code | `claude` | Claude account or Anthropic API key | about 150 MB, 300 MB |
+| Codex | `codex` | ChatGPT account (choose **Sign in with Device Code**) or OpenAI API key | about 200 MB, 490 MB |
+| Antigravity CLI | `agy` | Google account | about 200 MB, 375 MB |
+| T3 Code | `t3 pair` | the sign-ins of the agents above | about 130 MB, 545 MB |
+
+**T3 Code** puts a web interface in front of those agents. Install and sign in to at least one of them
+first; T3 Code finds it by itself. Its server listens on `127.0.0.1:3773` only and refuses everyone who
+hasn't paired. To pair, run `t3 pair` in the Alpine Linux terminal: it prints a link and a QR code that
+work for five minutes. On the same phone that link works as it is. For other devices, set T3 Code to
+**Tailnet** under the Tailscale card's **App HTTPS addresses** (never **Public**), or give it a private
+domain, and replace `http://127.0.0.1:3773` in the link with that address. New threads start in the mode
+that asks before each action; you can change that in T3 Code. Its working folder is **Projects** (`/srv/t3code`), which
+you can move to other storage.
+
+Know this before you use them:
+
+- **They edit files and run commands on the phone and send your code to their provider.** They run as
+  Alpine's root user and reach everything inside Alpine, including other modules' data and the other
+  agents' sign-ins. Neither a project folder nor proot is a sandbox.
+- **Codex's own command sandbox does not start here** (it needs kernel features proot doesn't have), so
+  commands run without it once you approve them. Claude Code refuses `--dangerously-skip-permissions`
+  because it sees itself running as root.
+- Sign-ins and settings are kept in Alpine (`/root/.claude`, `/root/.codex`, `/root/.gemini`, `/root/.t3`)
+  when you update or remove a module, and are part of its backups, so treat those backups as secrets.
+  **Clear data** deletes them.
+- Homedroid pins one release of each, checked against its SHA-256, and turns off the programs' own
+  updaters; **Update** installs the release the catalog pins. Antigravity and T3 Code are built for glibc,
+  so their modules also install Debian's glibc next to Alpine's musl. T3 Code's own telemetry is off.
 
 ## Social media studio (BrightBean Studio)
 

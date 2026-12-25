@@ -2994,6 +2994,8 @@ const DASH_ROWS = [
   ['Pick at least one module to back up', 'Escolha pelo menos um módulo para o backup', 'اختر وحدة واحدة على الأقل للنسخ الاحتياطي', 'Выберите хотя бы один модуль для копирования', 'Wähle mindestens ein Modul zum Sichern'],
   ['Pick where to keep the backups', 'Escolha onde guardar os backups', 'اختر مكان حفظ النسخ الاحتياطية', 'Выберите, где хранить копии', 'Wähle, wo die Backups liegen sollen'],
 // 05-start-order
+  ['Open terminal', 'Abrir terminal', 'فتح الطرفية', 'Открыть терминал', 'Terminal öffnen'],
+  ['Run this in the Alpine Linux terminal', 'Execute isto no terminal do Alpine Linux', 'نفّذ هذا في طرفية Alpine Linux', 'Запустите это в терминале Alpine Linux', 'Im Alpine-Linux-Terminal ausführen'],
   ['Start order', 'Ordem de início', 'ترتيب البدء', 'Порядок запуска', 'Startreihenfolge'],
   ['Turn off Homedroid login', 'Desativar o login do Homedroid', 'إيقاف تسجيل دخول Homedroid', 'Отключить вход Homedroid', 'Homedroid-Anmeldung ausschalten'],
   ['Turn on Homedroid login', 'Ativar o login do Homedroid', 'تشغيل تسجيل دخول Homedroid', 'Включить вход Homedroid', 'Homedroid-Anmeldung einschalten'],
@@ -3991,8 +3993,9 @@ const MODULE_LOGOS = new Set([
   'tailscale', 'vaultwarden', 'ytptube',
 ]);
 const MODULE_GLYPHS = new Map([
-  ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['network', 'net'],
-  ['ir', 'ir'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
+  ['ai', 'sparkle'], ['antigravity', 'terminal'], ['aria2', 'download'], ['camera', 'camera'], ['claude-code', 'terminal'],
+  ['codex', 'terminal'], ['n8n', 'flow'], ['network', 'net'],
+  ['ir', 'ir'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['t3code', 'sparkle'], ['tunnel', 'cloud'],
   ['web', 'globe'], ['wol', 'power'],
 ]);
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
@@ -4146,6 +4149,34 @@ const localizedModules = {
     ar: {description: 'واجهة ويب لـ yt-dlp: أضف إلى قائمة الانتظار تنزيلات من YouTube ومواقع كثيرة أخرى، وأنشئ إعدادات مسبقة ومهام مجدولة، وشاهد النتائج أو نزّلها من المتصفح. أنشئ حساب المسؤول عند أول فتح. تُحفظ التنزيلات في المجلد Downloads؛ وإصدار yt-dlp هو المضمّن في الصورة المثبّتة ولا يتغير إلا عند تحديث الوحدة.', note: 'شبه خامل بين التنزيلات؛ ويشغل التنزيل والدمج والتحويل عبر ffmpeg نواة معالجة أثناء معالجة الفيديو.'},
     ru: {description: 'Веб-интерфейс для yt-dlp: ставьте в очередь загрузки с YouTube и многих других сайтов, создавайте пресеты и задачи по расписанию, смотрите или скачивайте результаты в браузере. Создайте аккаунт администратора при первом открытии. Загрузки сохраняются в папку Downloads; yt-dlp — версия из закреплённого образа, и она меняется только при обновлении модуля.', note: 'Почти не нагружает систему между загрузками; скачивание, склейка и конвертация в ffmpeg занимают ядро, пока обрабатывается видео.'},
     de: {description: 'Weboberfläche für yt-dlp: Stelle Downloads von YouTube und vielen anderen Websites in eine Warteschlange, erstelle Voreinstellungen und geplante Aufgaben und sieh dir die Ergebnisse im Browser an oder lade sie herunter. Erstelle beim ersten Öffnen dein Administratorkonto. Downloads landen im Ordner Downloads. yt-dlp entspricht der Version im festgelegten Image und ändert sich erst beim Aktualisieren des Moduls.', note: 'Zwischen Downloads weitgehend im Leerlauf; Herunterladen, Zusammenführen und Konvertieren mit ffmpeg können während der Videoverarbeitung einen CPU-Kern auslasten.'},
+  },
+  'claude-code': {
+    en: {description: 'Anthropic’s AI coding agent for the terminal. It edits files and runs commands on this phone and sends your code to Anthropic. Open the Alpine Linux terminal, run claude and sign in with your Claude account or an API key. It is not a sandbox: it can reach everything inside Alpine.', note: 'Uses nothing until you run claude; builds and tests it starts need more memory and CPU.'},
+    'pt-BR': {description: 'Agente de programação com IA da Anthropic para o terminal. Ele edita arquivos e executa comandos neste celular e envia seu código à Anthropic. Abra o terminal do Alpine Linux, execute claude e entre com sua conta Claude ou uma chave de API. Não é um sandbox: ele alcança tudo dentro do Alpine.', note: 'Não usa nada até você executar claude; compilações e testes iniciados por ele exigem mais memória e CPU.'},
+    ar: {description: 'وكيل برمجة بالذكاء الاصطناعي من Anthropic للطرفية. يعدّل الملفات وينفّذ الأوامر على هذا الهاتف ويرسل شيفرتك إلى Anthropic. افتح طرفية Alpine Linux ونفّذ claude وسجّل الدخول بحساب Claude أو بمفتاح API. ليس بيئة معزولة: يمكنه الوصول إلى كل ما في Alpine.', note: 'لا يستهلك شيئًا حتى تشغّل claude؛ وتحتاج عمليات البناء والاختبارات التي يبدأها إلى ذاكرة ومعالج أكثر.'},
+    ru: {description: 'ИИ-агент Anthropic для программирования в терминале. Он правит файлы и выполняет команды на этом телефоне и отправляет ваш код в Anthropic. Откройте терминал Alpine Linux, запустите claude и войдите с аккаунтом Claude или ключом API. Это не песочница: ему доступно всё внутри Alpine.', note: 'Ничего не занимает, пока вы не запустите claude; сборкам и тестам, которые он запускает, нужно больше памяти и процессора.'},
+    de: {description: 'Anthropics KI-Programmieragent für das Terminal. Er bearbeitet Dateien und führt Befehle auf diesem Handy aus und sendet deinen Code an Anthropic. Öffne das Alpine-Linux-Terminal, starte claude und melde dich mit deinem Claude-Konto oder einem API-Schlüssel an. Er ist keine Sandbox: Er erreicht alles innerhalb von Alpine.', note: 'Braucht nichts, bis du claude startest; Builds und Tests, die er startet, brauchen mehr Speicher und CPU.'},
+  },
+  codex: {
+    en: {description: 'OpenAI’s AI coding agent for the terminal. It edits files and runs commands on this phone and sends your code to OpenAI. Open the Alpine Linux terminal, run codex and sign in with your ChatGPT account or an API key. Codex’s own command sandbox does not work here, so read each command before you approve it.', note: 'Uses nothing until you run codex; builds and tests it starts need more memory and CPU.'},
+    'pt-BR': {description: 'Agente de programação com IA da OpenAI para o terminal. Ele edita arquivos e executa comandos neste celular e envia seu código à OpenAI. Abra o terminal do Alpine Linux, execute codex e entre com sua conta ChatGPT ou uma chave de API. O sandbox de comandos do próprio Codex não funciona aqui, então leia cada comando antes de aprová-lo.', note: 'Não usa nada até você executar codex; compilações e testes iniciados por ele exigem mais memória e CPU.'},
+    ar: {description: 'وكيل برمجة بالذكاء الاصطناعي من OpenAI للطرفية. يعدّل الملفات وينفّذ الأوامر على هذا الهاتف ويرسل شيفرتك إلى OpenAI. افتح طرفية Alpine Linux ونفّذ codex وسجّل الدخول بحساب ChatGPT أو بمفتاح API. لا تعمل هنا بيئة عزل الأوامر الخاصة بـ Codex، لذا اقرأ كل أمر قبل الموافقة عليه.', note: 'لا يستهلك شيئًا حتى تشغّل codex؛ وتحتاج عمليات البناء والاختبارات التي يبدأها إلى ذاكرة ومعالج أكثر.'},
+    ru: {description: 'ИИ-агент OpenAI для программирования в терминале. Он правит файлы и выполняет команды на этом телефоне и отправляет ваш код в OpenAI. Откройте терминал Alpine Linux, запустите codex и войдите с аккаунтом ChatGPT или ключом API. Собственная песочница команд Codex здесь не работает, поэтому читайте каждую команду, прежде чем её одобрить.', note: 'Ничего не занимает, пока вы не запустите codex; сборкам и тестам, которые он запускает, нужно больше памяти и процессора.'},
+    de: {description: 'OpenAIs KI-Programmieragent für das Terminal. Er bearbeitet Dateien und führt Befehle auf diesem Handy aus und sendet deinen Code an OpenAI. Öffne das Alpine-Linux-Terminal, starte codex und melde dich mit deinem ChatGPT-Konto oder einem API-Schlüssel an. Die eigene Befehls-Sandbox von Codex funktioniert hier nicht, lies also jeden Befehl, bevor du ihn freigibst.', note: 'Braucht nichts, bis du codex startest; Builds und Tests, die er startet, brauchen mehr Speicher und CPU.'},
+  },
+  antigravity: {
+    en: {description: 'Google’s AI coding agent for the terminal. It edits files and runs commands on this phone and sends your code to Google. Open the Alpine Linux terminal, run agy and sign in with your Google account. It is not a sandbox: it can reach everything inside Alpine.', note: 'Uses nothing until you run agy; builds and tests it starts need more memory and CPU.'},
+    'pt-BR': {description: 'Agente de programação com IA do Google para o terminal. Ele edita arquivos e executa comandos neste celular e envia seu código ao Google. Abra o terminal do Alpine Linux, execute agy e entre com sua conta Google. Não é um sandbox: ele alcança tudo dentro do Alpine.', note: 'Não usa nada até você executar agy; compilações e testes iniciados por ele exigem mais memória e CPU.'},
+    ar: {description: 'وكيل برمجة بالذكاء الاصطناعي من Google للطرفية. يعدّل الملفات وينفّذ الأوامر على هذا الهاتف ويرسل شيفرتك إلى Google. افتح طرفية Alpine Linux ونفّذ agy وسجّل الدخول بحساب Google. ليس بيئة معزولة: يمكنه الوصول إلى كل ما في Alpine.', note: 'لا يستهلك شيئًا حتى تشغّل agy؛ وتحتاج عمليات البناء والاختبارات التي يبدأها إلى ذاكرة ومعالج أكثر.'},
+    ru: {description: 'ИИ-агент Google для программирования в терминале. Он правит файлы и выполняет команды на этом телефоне и отправляет ваш код в Google. Откройте терминал Alpine Linux, запустите agy и войдите с аккаунтом Google. Это не песочница: ему доступно всё внутри Alpine.', note: 'Ничего не занимает, пока вы не запустите agy; сборкам и тестам, которые он запускает, нужно больше памяти и процессора.'},
+    de: {description: 'Googles KI-Programmieragent für das Terminal. Er bearbeitet Dateien und führt Befehle auf diesem Handy aus und sendet deinen Code an Google. Öffne das Alpine-Linux-Terminal, starte agy und melde dich mit deinem Google-Konto an. Er ist keine Sandbox: Er erreicht alles innerhalb von Alpine.', note: 'Braucht nichts, bis du agy startest; Builds und Tests, die er startet, brauchen mehr Speicher und CPU.'},
+  },
+  t3code: {
+    en: {description: 'Web interface for coding agents such as Claude Code and Codex. Install those modules and sign in to them first. T3 Code edits files and runs commands on this phone, and the agents send your code to their AI providers. To connect a browser or the T3 Code app, run t3 pair in the Alpine Linux terminal. Keep the module private: open it over Tailscale HTTPS set to Tailnet (never Funnel) or a private domain. Projects live in the Projects folder, which is only a default, not a sandbox.', note: 'Stays running; each open agent session adds its own memory on top.'},
+    'pt-BR': {description: 'Interface web para agentes de programação como Claude Code e Codex. Primeiro instale esses módulos e entre neles. O T3 Code edita arquivos e executa comandos neste celular, e os agentes enviam seu código aos provedores de IA deles. Para conectar um navegador ou o app T3 Code, execute t3 pair no terminal do Alpine Linux. Mantenha o módulo privado: abra-o pelo HTTPS do Tailscale definido como Tailnet (nunca Funnel) ou por um domínio privado. Os projetos ficam na pasta Projects, que é apenas um padrão, não um sandbox.', note: 'Fica em execução; cada sessão de agente aberta soma a própria memória.'},
+    ar: {description: 'واجهة ويب لوكلاء البرمجة مثل Claude Code وCodex. ثبّت هاتين الوحدتين وسجّل الدخول إليهما أولًا. يعدّل T3 Code الملفات وينفّذ الأوامر على هذا الهاتف، ويرسل الوكلاء شيفرتك إلى مزوّدي الذكاء الاصطناعي لديهم. لربط متصفح أو تطبيق T3 Code نفّذ t3 pair في طرفية Alpine Linux. أبقِ الوحدة خاصة: افتحها عبر HTTPS في Tailscale مضبوطًا على Tailnet (وليس Funnel أبدًا) أو عبر نطاق خاص. توجد المشاريع في المجلد Projects، وهو مجرد مجلد افتراضي وليس بيئة معزولة.', note: 'يبقى قيد التشغيل؛ وتضيف كل جلسة وكيل مفتوحة ذاكرتها الخاصة.'},
+    ru: {description: 'Веб-интерфейс для ИИ-агентов, таких как Claude Code и Codex. Сначала установите эти модули и войдите в них. T3 Code правит файлы и выполняет команды на этом телефоне, а агенты отправляют ваш код своим ИИ-провайдерам. Чтобы подключить браузер или приложение T3 Code, запустите t3 pair в терминале Alpine Linux. Держите модуль закрытым: открывайте его через HTTPS Tailscale в режиме Tailnet (никогда Funnel) или через частный домен. Проекты лежат в папке Projects — это лишь папка по умолчанию, а не песочница.', note: 'Работает постоянно; каждый открытый сеанс агента занимает дополнительную память.'},
+    de: {description: 'Weboberfläche für Programmieragenten wie Claude Code und Codex. Installiere zuerst diese Module und melde dich dort an. T3 Code bearbeitet Dateien und führt Befehle auf diesem Handy aus, und die Agenten senden deinen Code an ihre KI-Anbieter. Um einen Browser oder die T3-Code-App zu verbinden, starte t3 pair im Alpine-Linux-Terminal. Halte das Modul privat: Öffne es über Tailscale-HTTPS im Modus Tailnet (niemals Funnel) oder über eine private Domain. Projekte liegen im Ordner Projects; dieser ist nur ein Standardordner und keine Sandbox.', note: 'Läuft dauerhaft; jede offene Agentensitzung braucht zusätzlich eigenen Speicher.'},
   },
   opencode: {
     en: {description: 'AI coding agent with a web interface. It edits files and runs commands on this phone and sends your code to the AI provider you configure. Add your provider key in the web interface and keep the module private: open it over Tailscale HTTPS set to Tailnet (never Funnel) or a private domain, and sign in as opencode with the password under Connection details. Projects live in the Projects folder, which is only a default, not a sandbox.', note: 'Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.'},
@@ -5297,6 +5328,7 @@ function modCard(x) {
   if (x.size) chips.push(`<span class="chip">${icon('download')}${esc(x.size)}</span>`);
   const waitsFor = x.installed ? startAfterNames(x) : [];
   if (waitsFor.length) chips.push(`<span class="chip" title="Waits for these modules to accept connections before it starts">${icon('port')}Starts after: <span class="ellipsis" translate="no">${esc(waitsFor.join(', '))}</span></span>`);
+  if (x.command && x.installed) chips.push(`<span class="chip" title="Run this in the Alpine Linux terminal">${icon('terminal')}<span class="mono" translate="no">${esc(x.command)}</span></span>`);
   if (x.storageLabel) chips.push(`<span class="chip" title="${esc(x.storageDir || 'Inside the app')}">${icon('disk')}<span class="ellipsis">${esc(x.storageLabel)}: ${esc(x.storageDir || 'inside the app')}</span></span>`);
   const needsLogin = x.installed && x.enabled && x.state === 'running' && !!x.loginSetup?.pending;
   const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false && !needsLogin;
@@ -5304,7 +5336,7 @@ function modCard(x) {
     <div class="mod-head">
       ${moduleAvatar(x.id)}
       <div class="grow"><div class="title ellipsis"${localized?.name ? ` lang="${locale}"` : ''} translate="no">${esc(localized?.name || x.name)}</div>${state}</div>
-      ${x.installed ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"${x.available === false ? ' disabled' : ''}></button>` : ''}
+      ${x.installed && !x.tool ? `<button class="switch" role="switch" aria-checked="${x.enabled}" aria-label="${esc(x.name)} on" title="Turn ${x.enabled ? 'off' : 'on'}" data-act="toggleMod" data-id="${esc(x.id)}"${x.available === false ? ' disabled' : ''}></button>` : ''}
     </div>
     <div class="desc"${(x.id === 'mosquitto' || localized) ? ` lang="${locale}"` : ''}${x.custom ? ' translate="no"' : ''}>${esc(x.id === 'mosquitto' ? copy.mosquitto : (localized?.description || x.description))}</div>
     ${x.custom ? `<div class="hint">Not isolated like Docker: runs with Homedroid’s own access.</div>` : ''}
@@ -5326,6 +5358,7 @@ function modCard(x) {
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
+      ${x.command && x.installed ? `<button class="btn sm" data-act="modTerminal">${icon('terminal')}Open terminal</button>` : ''}
       ${x.installed && x.gate ? `<button class="btn ghost sm" data-act="modGate" data-id="${esc(x.id)}">${icon('shield')}${x.gate.enabled ? 'Turn off Homedroid login' : 'Turn on Homedroid login'}</button>` : ''}
       ${x.hasLoginNotice ? `<button class="btn sm" lang="${locale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
@@ -5338,8 +5371,8 @@ function modCard(x) {
       ${x.kind === 'app' && x.installed ? `
         ${x.id === 'minecraft' ? '' : modUpdateBtn(x, busy)}
         ${x.custom ? `<button class="btn ghost sm" data-act="editCustomMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('edit')}Edit</button>` : ''}
-        <button class="btn ghost sm" style="margin-left:auto" data-act="startOrder" data-id="${esc(x.id)}">${icon('settings')}Start order</button>
-        <button class="btn ghost sm" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
+        ${x.tool ? '' : `<button class="btn ghost sm" style="margin-left:auto" data-act="startOrder" data-id="${esc(x.id)}">${icon('settings')}Start order</button>`}
+        <button class="btn ghost sm"${x.tool ? ' style="margin-left:auto"' : ''} data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
         <button class="btn ghost sm danger" data-act="removeMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('trash')}Remove</button>` : ''}
       ${x.custom && !x.installed ? `
         <button class="btn ghost sm" style="margin-left:auto" data-act="editCustomMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('edit')}Edit</button>
@@ -5360,7 +5393,8 @@ function modResources(r, note = null) {
 const MOD_FILTERS = ['all', 'running', 'installed'];
 const MOD_ACTIVE = ['running', 'starting', 'backoff', 'stopping', 'ready', 'error']; // 'error': the repeater, on but failing
 let modFilter = 'all', modHeld = [];
-const modStage = x => !x.installed ? 2 : x.enabled && MOD_ACTIVE.includes(x.state) ? 0 : 1;
+// A tool (a command-line program) is ready but never running.
+const modStage = x => !x.installed ? 2 : !x.tool && x.enabled && MOD_ACTIVE.includes(x.state) ? 0 : 1;
 function modArrange(list) {
   const limit = modFilter === 'running' ? 0 : modFilter === 'installed' ? 1 : 2;
   const held = new Set(modHeld);
@@ -5541,7 +5575,7 @@ function startOrderReach(apps, from) {
 }
 /** The rows of the choice for [x]: every other catalog app, with why one cannot be changed. */
 function startOrderRows(x, apps) {
-  return apps.filter(a => a.id !== x.id).map(a => ({
+  return apps.filter(a => a.id !== x.id && !a.tool).map(a => ({
     id: a.id, name: a.name, installed: !!a.installed,
     fixed: (x.startAfterCatalog || []).includes(a.id),
     // a already starts after x: ticking it would make them wait for each other.
@@ -7439,6 +7473,14 @@ const ACT = {
   clearXfer() { xfer.watch = []; pollTransfers(); },
   termStart, termStop,
   termKind(b) { setSeg(b); term.kind = b.dataset.kind; if (term.ws) { termStop(); termStart(); } },
+  // From a module's card: the Alpine Linux terminal, connected. The page has to be visible first, or the terminal can't measure itself.
+  modTerminal() {
+    location.hash = '#ssh';
+    setTimeout(() => {
+      if (term.kind !== 'alpine') ACT.termKind($('[data-act="termKind"][data-kind="alpine"]'));
+      if (!term.ws) termStart();
+    }, 50);
+  },
   histKind(b) { setSeg(b); term.histKind = b.dataset.kind; $('#histList')._html = null; refresh(); },
   async revokeApiToken(b) {
     const r = await ask({title: `Revoke ${b.dataset.name}?`, text: 'Scripts using it stop working at once, including a terminal opened with it.', confirm: 'Revoke', danger: true});
@@ -9284,7 +9326,7 @@ const dom = {list: [], error: null, config: '', deploys: [], apps: []};
 async function renderDomains() {
   const [d, deploys, mods] = await Promise.all([api('domains'), api('deploys').catch(() => []), api('modules').catch(() => ({apps: []}))]);
   dom.list = d.domains || []; dom.error = d.error; dom.config = d.config; dom.deploys = deploys;
-  dom.apps = (mods.apps || []).map(a => ({id: a.id, name: a.name, installed: a.installed}));
+  dom.apps = (mods.apps || []).filter(a => !a.tool).map(a => ({id: a.id, name: a.name, installed: a.installed}));
   const verified = dom.list.filter(x => x.verified).length;
   setHTML($('#domBody'), `${dom.error ? `<div style="margin-bottom:16px">${notice('bad', `<b>Caddy can’t load the domains config.</b><br>${esc(dom.error)}<br><span class="hint">Fix the target or Caddyfile it mentions and save any domain again to retry.${dom.config ? ' Managed file: <span class="mono">' + esc(dom.config) + '</span>' : ''}</span>`)}</div>` : ''}
     ${dom.list.length ? `<div class="grid">${dom.list.map(domCard).join('')}</div><p class="hint" style="margin-top:10px">${dom.list.length} ${dom.list.length === 1 ? 'domain' : 'domains'}, ${verified} verified.</p>`
