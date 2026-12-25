@@ -23,16 +23,19 @@ object LocaleCore {
     const val RUSSIAN = "ru"
     const val UKRAINIAN = "uk"
     const val KOREAN = "ko"
+    const val PERSIAN = "fa"
     /**
      * Arabic with Western digits. Arabic locales format numbers as ٠١٢٣ by default, which
      * would turn ports, addresses and links shown by the app into text that can't be typed
      * or copied into another device.
      */
     const val ARABIC_TAG = "ar-u-nu-latn"
+    /** Persian with Western digits, for the same reason as [ARABIC_TAG]. */
+    const val PERSIAN_TAG = "fa-u-nu-latn"
     const val DEFAULT = ENGLISH
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
-    val offered = listOf(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN)
+    val offered = listOf(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN, PERSIAN)
 
     /** Maps stored or hand-typed values to one of [offered]; anything unknown follows the phone. */
     fun normalize(pref: String?): String {
@@ -53,6 +56,8 @@ object LocaleCore {
                 value == "українська" || value == "украинский" -> UKRAINIAN
             value == "ko" || value.startsWith("ko-") || value.startsWith("ko_") ||
                 value == "korean" || value == "한국어" -> KOREAN
+            value == "fa" || value.startsWith("fa-") || value.startsWith("fa_") ||
+                value == "persian" || value == "farsi" || value == "فارسی" -> PERSIAN
             value == "zh-cn" || value.startsWith("zh-cn-") ||
                 value == "zh_cn" || value.startsWith("zh_cn_") ||
                 value == "zh-hans" || value.startsWith("zh-hans-") || value.startsWith("zh-hans_") ||
@@ -81,6 +86,7 @@ object LocaleCore {
         RUSSIAN -> "ru"
         UKRAINIAN -> "uk"
         KOREAN -> "ko"
+        PERSIAN -> PERSIAN_TAG
         else -> null
     }
 
@@ -91,7 +97,7 @@ object LocaleCore {
     fun supported(tag: String?): Boolean {
         val language = tag?.substringBefore('-')?.lowercase(Locale.ROOT) ?: return false
         return language == "en" || language == "de" || language == "pt" || language == "ar" || language == "es" ||
-            language == "ru" || language == "uk" || language == "ko" ||
+            language == "ru" || language == "uk" || language == "ko" || language == "fa" ||
             language == "zh"
     }
 
@@ -110,6 +116,7 @@ object LocaleCore {
             "ru" -> RUSSIAN
             "uk" -> UKRAINIAN
             "ko" -> KOREAN
+            "fa" -> PERSIAN
             "zh" -> if (isTraditionalChinese(system)) TRADITIONAL_CHINESE else SIMPLIFIED_CHINESE
             else -> ENGLISH
         }
@@ -129,7 +136,7 @@ object LocaleCore {
      * zh-TW catalogue for Hant/TW/HK/MO, and zh-CN for Simplified Chinese.
      */
     fun followed(system: Locale): String? {
-        if (system.language.equals("ar", ignoreCase = true)) {
+        if (system.language.equals("ar", ignoreCase = true) || system.language.equals("fa", ignoreCase = true)) {
             return Locale.Builder().setLocale(system).setUnicodeLocaleKeyword("nu", "latn").build().toLanguageTag()
         }
         if (system.language.equals("zh", ignoreCase = true)) {

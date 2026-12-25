@@ -352,12 +352,12 @@ interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
 screens are also available in German, Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan),
-Simplified Chinese, Spanish, Russian, Ukrainian and Korean. Choose **Settings → Language** to switch
-languages or follow the phone. Arabic uses a right-to-left layout. English is the source catalogue
+Simplified Chinese, Spanish, Russian, Ukrainian, Korean and Persian. Choose **Settings → Language** to switch
+languages or follow the phone. Arabic and Persian use a right-to-left layout. English is the source catalogue
 and fallback.
 The web dashboard follows the browser language for its main pages in German, Brazilian Portuguese,
 Arabic and Russian, as does Direct Share. The install progress bar also has Spanish and Traditional
-Chinese. Simplified Chinese, Ukrainian and Korean are phone-app only, so the dashboard stays in
+Chinese. Simplified Chinese, Ukrainian, Korean and Persian are phone-app only, so the dashboard stays in
 English for them. Parts of the dashboard, much of the app library, widget contents and in-app help
 remain in English everywhere. The website has English, Brazilian Portuguese and Russian routes
 (homepage, FAQ and community gallery); the [Traditional Chinese README](README.zh-TW.md) and
