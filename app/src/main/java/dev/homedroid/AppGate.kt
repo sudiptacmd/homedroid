@@ -57,9 +57,9 @@ object GateCore {
         URLDecoder.decode(k, "UTF-8") to URLDecoder.decode(v, "UTF-8")
     }
 
-    /** The Cookie header without [name] (the dashboard session is Homedroid's, not the app's); null if nothing is left. */
-    fun stripCookie(cookie: String?, name: String): String? = cookie?.split(';')?.map { it.trim() }
-        ?.filter { it.isNotEmpty() && it.substringBefore('=') != name }?.joinToString("; ")?.ifEmpty { null }
+    /** The Cookie header without [names] (the dashboard session is Homedroid's, not the app's); null if nothing is left. */
+    fun stripCookie(cookie: String?, names: Collection<String>): String? = cookie?.split(';')?.map { it.trim() }
+        ?.filter { it.isNotEmpty() && it.substringBefore('=') !in names }?.joinToString("; ")?.ifEmpty { null }
 
     /** Who the request says it came from: only the gate says that to the app. */
     fun forwardingHeader(name: String) = name.startsWith("x-forwarded") || name in
@@ -75,14 +75,14 @@ object GateCore {
      * names [remote], who connected to the gate: apps that trust loopback proxies believe it.
      */
     fun requestHead(
-        method: String, target: String, headers: Map<String, String>, host: String, cookieName: String, remote: String,
+        method: String, target: String, headers: Map<String, String>, host: String, cookieNames: Collection<String>, remote: String,
         upgrade: Boolean = false, version: String = "HTTP/1.1",
     ): String {
         val sb = StringBuilder("$method $target $version\r\nHost: $host\r\n")
         for ((k, v) in headers) if (k !in HOP_BY_HOP && !forwardingHeader(k)) sb.append(k).append(": ").append(v).append("\r\n")
         // An IPv6 zone id means nothing to the app.
         sb.append("x-forwarded-for: ").append(remote.substringBefore('%')).append("\r\n")
-        stripCookie(stripCookie(headers["cookie"], cookieName), LoopbackTrustCore.PANEL_COOKIE)
+        stripCookie(headers["cookie"], cookieNames + LoopbackTrustCore.PANEL_COOKIE)
             ?.let { sb.append("cookie: ").append(it).append("\r\n") }
         if (upgrade) sb.append("connection: Upgrade\r\nupgrade: ").append(headers["upgrade"]).append("\r\n")
         else sb.append("connection: close\r\n")
@@ -188,16 +188,18 @@ class AppGate(
     private val auth: GateAuth? = null,
     /** Send the app its own loopback address as Host, for apps that refuse other names there. */
     private val rewriteHost: Boolean = false,
-    private val cookieName: String,
+    private val cookieNames: Collection<String>,
     private val session: (Request) -> Boolean,
     private val login: (Request, String) -> Result<String>,
     /** The dashboard firewall: a gate login gives a dashboard session, so it applies to logging in. */
     private val allowed: (Request) -> Boolean = { true },
     private val enforce: () -> Boolean = { true },
     bindAddress: InetAddress? = null,
+    /** The dashboard's HTTPS certificate: the port then answers https:// too (see [Http.sniffTls]). */
+    tls: javax.net.ssl.SSLContext? = null,
 ) {
     // Its own pool: long polls and WebSockets each hold a thread, and never the dashboard's.
-    private val http = Http(port, threads = 128, bindAddress = bindAddress, handler = ::handle)
+    private val http = Http(port, threads = 128, bindAddress = bindAddress, sniffTls = tls, handler = ::handle)
     private val leases = Executors.newSingleThreadScheduledExecutor { Thread(it, "gate-$port").apply { isDaemon = true } }
     val localPort get() = http.localPort
 
@@ -297,7 +299,7 @@ class AppGate(
         val upOut = up.getOutputStream()
         val upgrade = r.method == "GET" && r.length == 0L && GateCore.isUpgrade(r.headers)
         val host = if (rewriteHost) "${GateAuthCore.APP_HOST}:$internalPort" else r.headers["host"].orEmpty()
-        upOut.write(GateCore.requestHead(r.method, r.target, r.headers, host, cookieName, r.remote, upgrade, r.version).toByteArray())
+        upOut.write(GateCore.requestHead(r.method, r.target, r.headers, host, cookieNames, r.remote, upgrade, r.version).toByteArray())
         client.soTimeout = 60_000 // a stalled upload doesn't hold a thread for ever
         if (r.length > 0 && !r.bodyTo(upOut)) return
         upOut.flush()

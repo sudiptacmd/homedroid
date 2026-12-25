@@ -499,7 +499,7 @@ function modules(p) {
   const apps = p.apps.map(a => {
     const def = a.def;
     const shared = def.storage?.shared ? p.apps.filter(x => x !== a && x.installed && x.def.storage?.shared === def.storage.shared).map(x => x.def.name) : [];
-    const o = {id: def.id, name: def.name, description: def.description, port: def.port, openable: def.openable !== false, size: def.size || '', kind: 'app',
+    const o = {id: def.id, name: def.name, description: def.description, port: def.port, https: !!def.gate, openable: def.openable !== false, size: def.size || '', kind: 'app',
       installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared,
       custom: !!def.custom};
     if (def.custom) o.image = def.images?.server || '';
@@ -1050,6 +1050,11 @@ function macroLooks() {
   };
 }
 
+// The phone's HTTPS root (HttpsGateway): a fixed sample certificate, made once with openssl; not a working CA.
+const HTTPS_DER = 'MIIBrDCCAVOgAwIBAgIUS+zYLdFLbfyg/ZGshQKA2jwtOjkwCgYIKoZIzj0EAwIwLDEqMCgGA1UEAwwhSG9tZWRyb2lkIENBIC0gUGl4ZWwgOCBQcm8gKG1vY2spMB4XDTI2MTIwMzAwMjExMVoXDTM2MTEzMDAwMjExMVowLDEqMCgGA1UEAwwhSG9tZWRyb2lkIENBIC0gUGl4ZWwgOCBQcm8gKG1vY2spMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcJFz1aT5LspzEQ1KgzQOTooIJoa/tvAWEjM9ylJrudDQ2xkqQUYD3KSvOlfY9eTu6DGjfa1SIhDEdZzl7igcbqNTMFEwHQYDVR0OBBYEFNYi4WBYfWYQXUjL1o1h/Fa9MXXnMB8GA1UdIwQYMBaAFNYi4WBYfWYQXUjL1o1h/Fa9MXXnMA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDRwAwRAIgYmDae4jitr6HJ1EUgaUvLb/k3ycN4VwNwzLkiiPpv3UCIG3535A298/ziwvCAuPluLMExS+Hhv8A5AWuer9emxnG';
+const HTTPS = {der: HTTPS_DER, pem: '-----BEGIN CERTIFICATE-----\n' + HTTPS_DER.match(/.{1,64}/g).join('\n') + '\n-----END CERTIFICATE-----\n',
+  root: {name: 'Homedroid CA - Pixel 8 Pro (mock)', fingerprint: '07:C1:5B:0E:CA:F6:58:C8:3F:1B:BA:97:2D:B9:3E:D7:7F:52:3D:A4:C8:12:8C:12:13:8D:6A:7D:99:2A:6B:C4', notAfter: Date.parse('2036-12-01T00:00:00Z')}};
+
 module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   LOGIN_NOTICES, loginNotice, ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
@@ -1058,5 +1063,5 @@ module.exports = {
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
-  frame, pcm, wav, crc32, serviceNames,
+  frame, pcm, wav, crc32, serviceNames, HTTPS,
 };

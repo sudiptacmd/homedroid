@@ -131,5 +131,26 @@ class AuthSecurity(
 
         fun secureCookie(headers: Map<String, String>): Boolean =
             headers["origin"]?.let { it.startsWith("https://") && sameAuthority(it, headers["host"]) } == true
+
+        /*
+         * The session cookie has one name over HTTPS and another over plain HTTP. Cookies belong
+         * to the host, not the port, and a browser won't let a plain-HTTP page set a cookie whose
+         * name a Secure cookie already has: with one name, logging in over HTTPS (8843, or a
+         * gate's port) made every later plain-HTTP login on that address silently fail.
+         * "__Host-" makes the browser insist on Secure and Path=/ with no Domain. Both names are
+         * new, so the old Secure "homedroid_session" cookie a browser may hold blocks nothing.
+         */
+        const val COOKIE = "hd_session"
+        const val SECURE_COOKIE = "__Host-hd_session"
+        /** Every name a dashboard session has had, for keeping it away from proxied apps. */
+        val SESSION_COOKIES = listOf(SECURE_COOKIE, COOKIE, "homedroid_session")
+
+        /** The session cookies a request carries, the HTTPS one first. */
+        fun sessionTokens(cookie: (String) -> String?): List<String> = listOfNotNull(cookie(SECURE_COOKIE), cookie(COOKIE))
+
+        /** Set-Cookie for a new session [token]; [secure] when the browser reached us over HTTPS. */
+        fun sessionCookie(token: String, secure: Boolean, maxAgeSeconds: Long = SESSION_MS / 1000): String =
+            "${if (secure) SECURE_COOKIE else COOKIE}=$token; Max-Age=$maxAgeSeconds; Path=/; HttpOnly; SameSite=Strict" +
+                if (secure) "; Secure" else ""
     }
 }

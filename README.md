@@ -1012,6 +1012,11 @@ use one of its HTTPS options and keep the raw dashboard port off the public inte
 - **Access through your own hostname:** Use the **Cloudflare Tunnel** module's
   setup guide in the dashboard. Configure a Cloudflare Access policy before
   using the hostname for private services such as the camera.
+- **On your own network:** the dashboard also answers on `https://<phone>:8843` with a
+  certificate authority the phone makes for itself, limited to private addresses and `.local`
+  names. **Settings → Secure connection** downloads it, shows its fingerprint (check it against the
+  one in the Homedroid app) and the steps to trust it on each system, and can send browsers on the
+  network from `8800` to HTTPS. The login gates for Syncthing and AdGuard Home answer over HTTPS too.
 
 ## How it works
 
@@ -1048,6 +1053,16 @@ an AdGuard Home username and password that AdGuard accepts, while it refuses the
 them. Repeated wrong keys or passwords are locked out, without affecting logged-in browsers. The login
 page follows the browser's language. Home Assistant and the mail server are not behind it and keep their
 own logins.
+
+The dashboard also answers over **HTTPS on port 8843**, with a certificate authority of the
+phone's own. Install it once on each device from **Settings → Secure connection (HTTPS)** (steps
+for Windows, macOS, iPhone, Android, Linux and Firefox are there), after checking its fingerprint
+against the one the phone app shows under **Dashboard login**. It is name-constrained to your
+own network (private and Tailscale IP ranges, `localhost`, `.local`, `.home.arpa`, `.lan`), so
+it can't vouch for any other website, and its root key is discarded once it has signed the one
+intermediate that issues the phone's certificate. That certificate is renewed when the phone's
+address changes. **HTTPS only** then sends browsers on the network from 8800 to 8843; the
+Cloudflare tunnel, Tailscale, the desktop app, deploy hooks and MCP clients are left as they are.
 
 **Turn off Homedroid login** on a module's card passes everything on: anyone on the network can then reach the page. An app whose own settings
 keep it elsewhere is left alone and the card says so: a web address you changed, AdGuard Home with

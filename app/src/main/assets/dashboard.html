@@ -1569,6 +1569,8 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
           <div class="row"><button class="btn primary" type="submit">Make token</button></div>
         </form>
       </div>
+      <h2>Secure connection (HTTPS)</h2>
+      <div class="card pad ipcam-stack" id="httpsBox"><div class="skeleton" style="width:40%"></div></div>
       <h2>Appearance</h2>
       <div class="card pad ipcam-stack" id="appearanceBox">
         <div class="row"><div class="grow"><div style="font-weight:600" data-appear-summary>Theme, layout and fonts</div><div class="hint">Layouts, 15 themes, fonts, widgets and OLED burn-in care. Saved on this phone, so every browser gets the same look.</div></div>
@@ -3128,6 +3130,27 @@ const DASH_ROWS = [
   ['never used', 'nunca usado', 'لم يُستخدم قط', 'ещё не использовался', 'nie verwendet'],
   ['Revoke %1', 'Revogar %1', 'إلغاء %1', 'Отозвать %1', 'Widerrufen: %1'],
   ['Revoke %1?', 'Revogar %1?', 'إلغاء %1؟', 'Отозвать %1?', '%1 widerrufen?'],
+// HTTPS (Settings)
+  ['Secure connection (HTTPS)', 'Conexão segura (HTTPS)', 'اتصال آمن (HTTPS)', 'Защищённое подключение (HTTPS)', 'Sichere Verbindung (HTTPS)'],
+  ['Download certificate', 'Baixar certificado', 'تنزيل الشهادة', 'Скачать сертификат', 'Zertifikat herunterladen'],
+  ['PEM (Linux)', 'PEM (Linux)', 'PEM (لينكس)', 'PEM (Linux)', 'PEM (Linux)'],
+  ['Open over HTTPS', 'Abrir via HTTPS', 'فتح عبر HTTPS', 'Открыть по HTTPS', 'Über HTTPS öffnen'],
+  ['<b>This page uses HTTPS</b> with this phone\'s certificate: what you type here can\'t be read on the network.', '<b>Esta página usa HTTPS</b> com o certificado deste celular: o que você digita aqui não pode ser lido na rede.', '<b>هذه الصفحة تستخدم HTTPS</b> بشهادة هذا الهاتف: لا يمكن قراءة ما تكتبه هنا على الشبكة.', '<b>Эта страница использует HTTPS</b> с сертификатом этого телефона: то, что вы здесь вводите, нельзя прочитать в сети.', '<b>Diese Seite verwendet HTTPS</b> mit dem Zertifikat dieses Handys: Was du hier eingibst, kann im Netzwerk nicht mitgelesen werden.'],
+  ['The certificate only vouches for addresses on your own network (private IPs and <code>.local</code> names), so installing it can\'t affect any other website.', 'O certificado só vale para endereços da sua própria rede (IPs privados e nomes <code>.local</code>), então instalá-lo não afeta nenhum outro site.', 'لا تضمن الشهادة إلا العناوين على شبكتك (عناوين IP الخاصة وأسماء <code>.local</code>)، لذا لا يمكن أن يؤثر تثبيتها على أي موقع آخر.', 'Сертификат действует только для адресов вашей сети (частные IP и имена <code>.local</code>), поэтому его установка не влияет ни на какие другие сайты.', 'Das Zertifikat gilt nur für Adressen in deinem eigenen Netzwerk (private IPs und <code>.local</code>-Namen), daher kann die Installation keine anderen Websites beeinflussen.'],
+  ['SHA-256 fingerprint: check it matches the one the Homedroid app on the phone shows under <b>Dashboard login</b> before you trust it.', 'Impressão digital SHA-256: confira se é igual à que o app Homedroid mostra no celular em <b>Login do painel</b> antes de confiar nele.', 'بصمة SHA-256: تأكد من أنها تطابق البصمة التي يعرضها تطبيق Homedroid على الهاتف تحت <b>تسجيل الدخول إلى لوحة التحكم</b> قبل أن تثق بها.', 'Отпечаток SHA-256: перед тем как доверять, проверьте, что он совпадает с показанным в приложении Homedroid на телефоне в разделе <b>Вход в панель</b>.', 'SHA-256-Fingerabdruck: Prüfe vor dem Vertrauen, dass er mit dem Fingerabdruck übereinstimmt, den die Homedroid-App auf dem Handy unter <b>Dashboard-Anmeldung</b> anzeigt.'],
+  ['HTTPS only: send browsers on the network from port 8800 to HTTPS', 'Somente HTTPS: enviar os navegadores da rede da porta 8800 para o HTTPS', 'HTTPS فقط: توجيه المتصفحات على الشبكة من المنفذ 8800 إلى HTTPS', 'Только HTTPS: перенаправлять браузеры в сети с порта 8800 на HTTPS', 'Nur HTTPS: Browser im Netzwerk von Port 8800 auf HTTPS umleiten'],
+  ['(open this page over HTTPS first, so you know it works on this device)', '(abra esta página via HTTPS primeiro, para saber que funciona neste dispositivo)', '(افتح هذه الصفحة عبر HTTPS أولًا، لتتأكد أنها تعمل على هذا الجهاز)', '(сначала откройте эту страницу по HTTPS, чтобы убедиться, что она работает на этом устройстве)', '(öffne diese Seite zuerst über HTTPS, damit du weißt, dass es auf diesem Gerät funktioniert)'],
+  ['HTTPS only: send browsers on the network from port 8800 to HTTPS <span>(open this page over HTTPS first, so you know it works on this device)</span>', 'Somente HTTPS: enviar os navegadores da rede da porta 8800 para o HTTPS <span>(abra esta página via HTTPS primeiro, para saber que funciona neste dispositivo)</span>', 'HTTPS فقط: توجيه المتصفحات على الشبكة من المنفذ 8800 إلى HTTPS <span>(افتح هذه الصفحة عبر HTTPS أولًا، لتتأكد أنها تعمل على هذا الجهاز)</span>', 'Только HTTPS: перенаправлять браузеры в сети с порта 8800 на HTTPS <span>(сначала откройте эту страницу по HTTPS, чтобы убедиться, что она работает на этом устройстве)</span>', 'Nur HTTPS: Browser im Netzwerk von Port 8800 auf HTTPS umleiten <span>(öffne diese Seite zuerst über HTTPS, damit du weißt, dass es auf diesem Gerät funktioniert)</span>'],
+  ['Firefox (any system)', 'Firefox (qualquer sistema)', 'Firefox (أي نظام)', 'Firefox (любая система)', 'Firefox (beliebiges System)'],
+  ['Open <b>homedroid-ca.crt</b> → <b>Install Certificate…</b> → <b>Current User</b> → <b>Place all certificates in the following store</b> → Browse → <b>Trusted Root Certification Authorities</b> → Finish, then confirm.', 'Abra <b>homedroid-ca.crt</b> → <b>Instalar Certificado…</b> → <b>Usuário Atual</b> → <b>Colocar todos os certificados no repositório a seguir</b> → Procurar → <b>Autoridades de Certificação Raiz Confiáveis</b> → Concluir e confirme.', 'افتح <b>homedroid-ca.crt</b> ← <b>تثبيت الشهادة…</b> ← <b>المستخدم الحالي</b> ← <b>وضع كافة الشهادات في المخزن التالي</b> ← استعراض ← <b>المراجع المصدقة الجذر الموثوق بها</b> ← إنهاء، ثم أكّد.', 'Откройте <b>homedroid-ca.crt</b> → <b>Установить сертификат…</b> → <b>Текущий пользователь</b> → <b>Поместить все сертификаты в следующее хранилище</b> → Обзор → <b>Доверенные корневые центры сертификации</b> → Готово, затем подтвердите.', 'Öffne <b>homedroid-ca.crt</b> → <b>Zertifikat installieren…</b> → <b>Aktueller Benutzer</b> → <b>Alle Zertifikate in folgendem Speicher speichern</b> → Durchsuchen → <b>Vertrauenswürdige Stammzertifizierungsstellen</b> → Fertig stellen und bestätigen.'],
+  ['Open <b>homedroid-ca.crt</b> (it goes into Keychain Access), double-click the certificate, open <b>Trust</b> and set <b>When using this certificate</b> to <b>Always Trust</b>.', 'Abra <b>homedroid-ca.crt</b> (ele vai para o Acesso às Chaves), clique duas vezes no certificado, abra <b>Confiança</b> e defina <b>Ao usar este certificado</b> como <b>Sempre Confiar</b>.', 'افتح <b>homedroid-ca.crt</b> (يُضاف إلى «الوصول إلى سلسلة المفاتيح»)، وانقر نقرًا مزدوجًا على الشهادة، وافتح <b>الثقة</b> واضبط <b>عند استخدام هذه الشهادة</b> على <b>الثقة دائمًا</b>.', 'Откройте <b>homedroid-ca.crt</b> (он попадёт в «Связку ключей»), дважды щёлкните сертификат, откройте <b>Доверие</b> и выберите для <b>При использовании этого сертификата</b> значение <b>Всегда доверять</b>.', 'Öffne <b>homedroid-ca.crt</b> (es wird zur Schlüsselbundverwaltung hinzugefügt), doppelklicke auf das Zertifikat, öffne <b>Vertrauen</b> und stelle <b>Bei Verwendung dieses Zertifikats</b> auf <b>Immer vertrauen</b>.'],
+  ['Download it on the device in Safari, then <b>Settings → Profile Downloaded → Install</b>. Then <b>Settings → General → About → Certificate Trust Settings</b> and switch it on.', 'Baixe-o no aparelho pelo Safari e depois <b>Ajustes → Perfil Transferido → Instalar</b>. Em seguida <b>Ajustes → Geral → Sobre → Ajustes de Confiança de Certificados</b> e ative-o.', 'نزّلها على الجهاز في Safari، ثم <b>الإعدادات ← تم تنزيل ملف التعريف ← تثبيت</b>. ثم <b>الإعدادات ← عام ← حول ← إعدادات الثقة بالشهادات</b> وفعّلها.', 'Скачайте его на устройство в Safari, затем <b>Настройки → Профиль загружен → Установить</b>. Потом <b>Настройки → Основные → Об этом устройстве → Доверие сертификатам</b> и включите его.', 'Lade es auf dem Gerät in Safari herunter und wähle <b>Einstellungen → Profil geladen → Installieren</b>. Danach <b>Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen</b> und aktiviere es.'],
+  ['<b>Settings → Security → More security settings → Encryption &amp; credentials → Install a certificate → CA certificate</b>, then pick the file (the menu names differ a little by phone).', '<b>Configurações → Segurança → Mais configurações de segurança → Criptografia e credenciais → Instalar um certificado → Certificado de CA</b> e escolha o arquivo (os nomes dos menus mudam um pouco conforme o celular).', '<b>الإعدادات ← الأمان ← المزيد من إعدادات الأمان ← التشفير وبيانات الاعتماد ← تثبيت شهادة ← شهادة CA</b>، ثم اختر الملف (تختلف أسماء القوائم قليلًا حسب الهاتف).', '<b>Настройки → Безопасность → Другие настройки безопасности → Шифрование и учётные данные → Установка сертификата → Сертификат ЦС</b>, затем выберите файл (названия меню немного различаются на разных телефонах).', '<b>Einstellungen → Sicherheit → Weitere Sicherheitseinstellungen → Verschlüsselung &amp; Anmeldedaten → Zertifikat installieren → CA-Zertifikat</b>, dann die Datei auswählen (die Menübezeichnungen unterscheiden sich je nach Handy etwas).'],
+  ['Download the <b>PEM</b> file, then <code>sudo cp homedroid-ca.pem /usr/local/share/ca-certificates/homedroid-ca.crt &amp;&amp; sudo update-ca-certificates</code>. Chrome and Chromium: <b>Settings → Privacy and security → Security → Manage certificates</b> → import it as an authority.', 'Baixe o arquivo <b>PEM</b> e depois <code>sudo cp homedroid-ca.pem /usr/local/share/ca-certificates/homedroid-ca.crt &amp;&amp; sudo update-ca-certificates</code>. Chrome e Chromium: <b>Configurações → Privacidade e segurança → Segurança → Gerenciar certificados</b> → importe como autoridade.', 'نزّل ملف <b>PEM</b>، ثم <code>sudo cp homedroid-ca.pem /usr/local/share/ca-certificates/homedroid-ca.crt &amp;&amp; sudo update-ca-certificates</code>. في Chrome وChromium: <b>الإعدادات ← الخصوصية والأمان ← الأمان ← إدارة الشهادات</b> ← استوردها كجهة إصدار.', 'Скачайте файл <b>PEM</b>, затем <code>sudo cp homedroid-ca.pem /usr/local/share/ca-certificates/homedroid-ca.crt &amp;&amp; sudo update-ca-certificates</code>. Chrome и Chromium: <b>Настройки → Конфиденциальность и безопасность → Безопасность → Управление сертификатами</b> → импортируйте как центр сертификации.', 'Lade die <b>PEM</b>-Datei herunter und führe <code>sudo cp homedroid-ca.pem /usr/local/share/ca-certificates/homedroid-ca.crt &amp;&amp; sudo update-ca-certificates</code> aus. Chrome und Chromium: <b>Einstellungen → Datenschutz und Sicherheit → Sicherheit → Zertifikate verwalten</b> → als Zertifizierungsstelle importieren.'],
+  ['<b>Settings → Privacy &amp; Security → Certificates → View Certificates → Authorities → Import</b>, and tick <b>Trust this CA to identify websites</b>.', '<b>Configurações → Privacidade e segurança → Certificados → Ver certificados → Autoridades → Importar</b> e marque <b>Confiar nesta CA para identificar sites</b>.', '<b>الإعدادات ← الخصوصية والأمان ← الشهادات ← عرض الشهادات ← المراجع ← استيراد</b>، وحدّد <b>الثقة في هذه الجهة لتعريف المواقع</b>.', '<b>Настройки → Приватность и защита → Сертификаты → Просмотр сертификатов → Центры сертификации → Импортировать</b> и отметьте <b>Доверять при идентификации веб-сайтов</b>.', '<b>Einstellungen → Datenschutz &amp; Sicherheit → Zertifikate → Zertifikate anzeigen → Zertifizierungsstellen → Importieren</b> und <b>Dieser CA vertrauen, um Websites zu identifizieren</b> aktivieren.'],
+  ['HTTPS only is on', 'Somente HTTPS ativado', 'تم تشغيل HTTPS فقط', 'Только HTTPS включено', 'Nur HTTPS ist aktiviert'],
+  ['HTTPS only is off', 'Somente HTTPS desativado', 'تم إيقاف HTTPS فقط', 'Только HTTPS выключено', 'Nur HTTPS ist deaktiviert'],
+  ['Fingerprint copied', 'Impressão digital copiada', 'نُسخت البصمة', 'Отпечаток скопирован', 'Fingerabdruck kopiert'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -3270,7 +3293,8 @@ const apiBase = () => node ? `/api/nodes/${encodeURIComponent(node)}/` : '/api/'
 /** Where the managed phone's own apps are reached from this browser. */
 // The in-app panel is opened as localhost so its cookies stay out of modules, which are linked on 127.0.0.1.
 function hostFor() { return (node && cluster?.members.find(m => m.id === node)?.address) || (location.hostname === 'localhost' ? '127.0.0.1' : location.hostname); }
-const appUrl = port => { const h = hostFor(); return `${location.protocol === 'https:' && !node ? 'https' : 'http'}://${h.includes(':') ? `[${h}]` : h}:${port}`; };
+// https:// only for ports that answer it (apps behind a login gate, "https" in /api/modules); others are plain HTTP.
+const appUrl = (port, https = false) => { const h = hostFor(); return `${location.protocol === 'https:' && !node && https ? 'https' : 'http'}://${h.includes(':') ? `[${h}]` : h}:${port}`; };
 function ago(sec) {
   if (sec < 3600) return Math.max(1, Math.floor(sec / 60)) + ' min';
   if (sec < 86400) return Math.floor(sec / 3600) + ' h ' + Math.floor(sec % 3600 / 60) + ' min';
@@ -5325,7 +5349,7 @@ function modCard(x) {
       ${x.id === 'battery' ? `<a class="btn sm" lang="${locale}" href="#battery">${icon('battery')}${esc(x.enabled ? localized.open : localized.setUp)}</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
-      ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
+      ${openable ? `<a class="btn sm" href="${appUrl(x.port, x.https)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
       ${x.installed && x.gate ? `<button class="btn ghost sm" data-act="modGate" data-id="${esc(x.id)}">${icon('shield')}${x.gate.enabled ? 'Turn off Homedroid login' : 'Turn on Homedroid login'}</button>` : ''}
       ${x.hasLoginNotice ? `<button class="btn sm" lang="${locale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
@@ -8002,7 +8026,7 @@ function paintServices(el, d) {
   m.core.forEach(x => owner[{ssh: 'sshd', web: 'caddy', tunnel: 'cloudflared', tailscale: 'tailscaled'}[x.id]] = {name: x.name, port: x.id === 'web' ? x.port : 0});
   m.apps.forEach(x => (x.services || [x.id]).forEach((svc, i, all) => {
     const locked = !!x.loginSetup?.pending;
-    owner[svc] = {name: all.length > 1 ? `${x.name} · ${svc.slice(x.id.length + 1)}` : x.name, port: i === all.length - 1 && x.openable !== false && !locked ? x.port : 0};
+    owner[svc] = {name: all.length > 1 ? `${x.name} · ${svc.slice(x.id.length + 1)}` : x.name, port: i === all.length - 1 && x.openable !== false && !locked ? x.port : 0, https: x.https};
   }));
   deploys.forEach(x => owner['deploy-' + x.id] = {name: x.name, port: x.port});
   owner['ai-llama'] = {name: 'AI · model on this phone', port: 0};
@@ -8013,7 +8037,7 @@ function paintServices(el, d) {
       <div class="grow"><div class="name ellipsis" translate="no">${esc(o.name)}</div>
         <div class="hint">${esc(v.state)}${v.restarts ? ` · ${v.restarts} restart${v.restarts > 1 ? 's' : ''}` : ''}</div></div>
       <div class="acts">
-        ${o.port && v.state === 'running' ? `<a class="btn ghost sm icon" href="${appUrl(o.port)}" target="_blank" rel="noopener" title="Open :${o.port}" aria-label="Open">${icon('external')}</a>` : ''}
+        ${o.port && v.state === 'running' ? `<a class="btn ghost sm icon" href="${appUrl(o.port, o.https)}" target="_blank" rel="noopener" title="Open :${o.port}" aria-label="Open">${icon('external')}</a>` : ''}
         <button class="btn ghost sm icon" data-act="logs" data-svc="${esc(v.name)}" data-name="${esc(o.name)}" title="Logs" aria-label="Logs">${icon('logs')}</button>
         <button class="btn ghost sm icon" data-act="restartSvc" data-svc="${esc(v.name)}" data-name="${esc(o.name)}" title="Restart" aria-label="Restart">${icon('restart')}</button>
       </div></div>`;
@@ -12428,6 +12452,7 @@ $('#settingsForm').oninput = e => { if (e.target.id) settingsDirty.add(e.target.
 async function renderSettings() {
   renderUpdate();
   renderApiTokens();
+  renderHttps();
   if (settingsLoaded) return;
   try {
     const data = await api('settings');
@@ -12495,6 +12520,64 @@ $('#apiTokenForm').onsubmit = async e => {
   } catch (err) { toast(err.message, true); }
   finally { btn.disabled = false; }
 };
+
+// ---- HTTPS -------------------------------------------------------------------------------
+// This phone's certificate authority (HttpsGateway.kt): install it once per device, then use :8843.
+const HTTPS_STEPS = [
+  ['Windows', 'Open <b>homedroid-ca.crt</b> → <b>Install Certificate…</b> → <b>Current User</b> → <b>Place all certificates in the following store</b> → Browse → <b>Trusted Root Certification Authorities</b> → Finish, then confirm.'],
+  ['macOS', 'Open <b>homedroid-ca.crt</b> (it goes into Keychain Access), double-click the certificate, open <b>Trust</b> and set <b>When using this certificate</b> to <b>Always Trust</b>.'],
+  ['iPhone and iPad', 'Download it on the device in Safari, then <b>Settings → Profile Downloaded → Install</b>. Then <b>Settings → General → About → Certificate Trust Settings</b> and switch it on.'],
+  ['Android', '<b>Settings → Security → More security settings → Encryption &amp; credentials → Install a certificate → CA certificate</b>, then pick the file (the menu names differ a little by phone).'],
+  ['Linux', 'Download the <b>PEM</b> file, then <code>sudo cp homedroid-ca.pem /usr/local/share/ca-certificates/homedroid-ca.crt &amp;&amp; sudo update-ca-certificates</code>. Chrome and Chromium: <b>Settings → Privacy and security → Security → Manage certificates</b> → import it as an authority.'],
+  ['Firefox (any system)', '<b>Settings → Privacy &amp; Security → Certificates → View Certificates → Authorities → Import</b>, and tick <b>Trust this CA to identify websites</b>.'],
+];
+// Chrome won't download a link from a page whose certificate it doesn't trust yet (it fetches the
+// file afresh, that fetch fails, and it says "Check Internet connection") — which is every page
+// before this certificate is installed. The page's own requests do work, so fetch it here and
+// save that; the plain link stays as the fallback.
+async function saveCaFile(e) {
+  const a = e.currentTarget;
+  if (!window.fetch || !URL.createObjectURL) return;
+  e.preventDefault();
+  try {
+    const r = await fetch(a.getAttribute('href'), {cache: 'no-store'});
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const url = URL.createObjectURL(await r.blob());
+    const save = document.createElement('a');
+    save.href = url; save.download = a.getAttribute('download');
+    document.body.appendChild(save); save.click(); save.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (x) { toast(x.message, true); }
+}
+async function renderHttps() {
+  const box = $('#httpsBox');
+  let h;
+  try { h = await api('https', {local: true}); }
+  catch (e) { return setHTML(box, notice(e.status === 503 ? 'info' : 'bad', esc(e.message))); }
+  if (!h?.root) return; // an older phone without HTTPS
+  const host = location.hostname.includes(':') ? `[${location.hostname}]` : location.hostname, url = `https://${host}:${h.port}/`;
+  const until = t => dateFmt.format(t);
+  setHTML(box, `
+    ${h.secure ? notice('info', `<b>This page uses HTTPS</b> with this phone's certificate: what you type here can't be read on the network.`)
+      : notice('', `<b>This page uses plain HTTP.</b> Your password and everything you do here can be read by others on the network. Install this phone's certificate once on each device, then use <a href="${esc(url)}">${esc(url)}</a>.`)}
+    <div class="hint">The certificate only vouches for addresses on your own network (private IPs and <code>.local</code> names), so installing it can't affect any other website.</div>
+    <div><div style="font-weight:600">${esc(h.root.name)}</div><div class="hint">SHA-256 fingerprint: check it matches the one the Homedroid app on the phone shows under <b>Dashboard login</b> before you trust it.</div>${copyLine(h.root.fingerprint, 'Fingerprint copied')}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <a class="btn primary" href="/ca.crt" download="homedroid-ca.crt" data-ca-download>${icon('download')}Download certificate</a>
+      <a class="btn" href="/ca.pem" download="homedroid-ca.pem" data-ca-download>${icon('download')}PEM (Linux)</a>
+      ${h.secure ? '' : `<a class="btn" href="${esc(url)}">${icon('external')}Open over HTTPS</a>`}
+    </div>
+    ${HTTPS_STEPS.map(([os, how]) => `<details><summary>${esc(os)}</summary><div class="hint" style="margin-top:6px">${how}</div></details>`).join('')}
+    <div class="hint">Server certificate for ${h.server.names.map(n => `<code>${esc(n)}</code>`).join(', ')}, valid until ${esc(until(h.server.notAfter))}. It is renewed on its own when the phone's address changes.</div>
+    <label class="check"><input type="checkbox" id="httpsOnly" ${h.httpsOnly ? 'checked' : ''} ${h.secure || h.httpsOnly ? '' : 'disabled'} style="width:auto">
+      <span>HTTPS only: send browsers on the network from port 8800 to HTTPS${h.secure || h.httpsOnly ? '' : ' <span class="hint">(open this page over HTTPS first, so you know it works on this device)</span>'}</span></label>`);
+  $$('#httpsBox [data-ca-download]').forEach(a => a.onclick = saveCaFile);
+  $('#httpsOnly').onchange = async e => {
+    try { await api('https', {local: true, method: 'POST', body: {httpsOnly: e.target.checked}}); toast(e.target.checked ? 'HTTPS only is on' : 'HTTPS only is off'); }
+    catch (x) { e.target.checked = !e.target.checked; toast(x.message, true); }
+    box._html = null; renderHttps();
+  };
+}
 
 // ---- App updates -----------------------------------------------------------------------
 let update = null, updateTimer = 0, updateVersion = null, waitingForUpdate = false;
