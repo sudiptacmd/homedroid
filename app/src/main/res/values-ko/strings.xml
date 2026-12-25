@@ -564,6 +564,8 @@
     <string name="apps_opencode_resource_note">요청이 없을 때는 거의 쉬는 상태입니다. 에이전트가 프로젝트를 빌드하거나 색인하고 명령을 실행하면 CPU와 메모리를 더 씁니다.</string>
     <string name="apps_brightbean_description">10개 이상의 플랫폼을 지원하는 자체 운영 소셜 미디어 예약, 승인, 받은편지함, 미디어 라이브러리입니다. 연결 정보의 관리자 계정으로 로그인하고, 첫 로그인 후 비밀번호를 바꾸세요. 첫 설치는 시간이 걸립니다(웹 자산 빌드 포함 약 450MB).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn, 백그라운드 작업자가 계속 실행됩니다. 올린 미디어와 예약 게시물을 처리할 때 잠깐 CPU를 더 씁니다.</string>
+    <string name="apps_hermes_agent_description">웹 인터페이스가 있는 AI 에이전트입니다. Hermes는 이 휴대전화에서 명령을 실행하고 파일에 접근할 수 있으며, 설정한 모델 제공자에게 프롬프트와 도구 데이터를 보냅니다. 연결 정보의 비밀번호로 hermes 계정에 로그인하세요. Tailscale Tailnet이나 비공개 도메인에서 비공개 HTTPS를 사용하세요.</string>
+    <string name="apps_hermes_agent_resource_note">Android 14 x86_64 에뮬레이터에서 유휴 상태와 로컬 테스트 제공자를 사용한 짧은 대화 중에 PSS를 측정했습니다.</string>
     <string name="settings_repeater_unsupported">이 휴대폰은 중계기에 필요한 Wi-Fi Direct 기능을 지원하지 않습니다</string>
     <string name="settings_repeater_error">Wi-Fi 네트워크를 만들지 못했습니다. 자세한 내용은 서비스 로그를 확인하세요.</string>
     <string name="module_audiobookshelf_description">오디오북과 팟캐스트를 스트리밍하고 여러 기기에서 청취 진행 상황을 동기화합니다.</string>

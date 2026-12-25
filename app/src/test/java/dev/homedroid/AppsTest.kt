@@ -8,9 +8,15 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(27, catalog.size)
+        assertEquals(28, catalog.size)
 
         val byId = catalog.associateBy { it.id }
+        val hermes = byId.getValue("hermes-agent")
+        assertEquals("oci", hermes.update.kind)
+        assertFalse(hermes.openable)
+        assertEquals(listOf("hermes-agent-gateway"), hermes.serviceNames)
+        assertEquals("@data/state/.homedroid-password", hermes.connection?.passwordPath)
+
         val music = byId.getValue("navidrome")
         assertEquals(4533, music.port)
         assertTrue(music.setupNotice)
@@ -23,7 +29,6 @@ class AppsTest {
         assertEquals(music.storagePath, musicServer.env["ND_MUSICFOLDER"])
         assertEquals(mapOf("@storage" to "/music", "@data/navidrome" to "/var/lib/navidrome"), musicServer.binds.toMap())
         assertEquals("/var/lib/navidrome", musicServer.env["ND_DATAFOLDER"])
-
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
         assertEquals(listOf("jellyfin", "jellyfin-web", "jellyfin-ffmpeg", "fontconfig", "font-dejavu", "harfbuzz"), byId.getValue("jellyfin").update.packages)
         assertEquals("apk", byId.getValue("qbittorrent").update.kind)

@@ -589,6 +589,8 @@
     <string name="apps_opencode_resource_note">Meist im Leerlauf zwischen Anfragen; wenn der Agent ein Projekt baut oder indiziert oder Befehle ausführt, steigen CPU- und Speicherverbrauch.</string>
     <string name="apps_brightbean_description">Selbst gehostete Social-Media-Planung, Freigaben, Posteingang und Mediathek für über 10 Plattformen. Melde dich mit dem Admin-Konto unter Verbindungsdetails an und ändere das Passwort nach der ersten Anmeldung. Die erste Installation dauert eine Weile (etwa 450 MB, einschließlich des Erstellens der Web-Assets).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn und der Hintergrund-Worker bleiben resident; die Verarbeitung hochgeladener Medien und geplanter Posts braucht kurz mehr CPU.</string>
+    <string name="apps_hermes_agent_description">KI-Agent mit Weboberfläche. Hermes kann Befehle ausführen und auf Dateien dieses Telefons zugreifen sowie Eingaben und Werkzeugdaten an den konfigurierten Modellanbieter senden. Melde dich als hermes mit dem Passwort aus den Verbindungsdetails an. Nutze privates HTTPS über Tailscale Tailnet oder eine private Domain.</string>
+    <string name="apps_hermes_agent_resource_note">PSS gemessen auf einem Android-14-Emulator (x86_64) im Leerlauf und während kurzer Chats mit einem lokalen Testanbieter.</string>
     <string name="settings_repeater_unsupported">Dieses Handy unterstützt die Wi-Fi-Direct-Funktion nicht, die der Repeater braucht</string>
     <string name="settings_repeater_error">Das WLAN-Netzwerk konnte nicht erstellt werden. Details stehen im Dienst-Log.</string>
     <string name="module_audiobookshelf_description">Streame Hörbücher und Podcasts und synchronisiere deinen Hörfortschritt geräteübergreifend.</string>
