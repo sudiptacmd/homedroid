@@ -584,6 +584,15 @@
     <string name="apps_ytptube_resource_note">下载之间几乎空闲；使用 ffmpeg 下载、合并与转码时，处理视频期间会占用一个 CPU 核心。</string>
     <string name="apps_opencode_description">具网页界面的 AI 编程助理。它会在这部手机上编辑文件并运行命令，并把你的代码发送给你所设置的 AI 供应商。请在网页界面中加入供应商密钥，并让模块保持私人：通过设为 Tailnet 的 Tailscale HTTPS（绝不要用 Funnel）或私人域名打开，并以 opencode 身份搭配「连接信息」中的密码登录。项目放在 Projects 文件夹，这只是默认位置，并非沙盒。</string>
     <string name="apps_opencode_resource_note">请求之间几乎空闲；当助理构建或索引项目、或运行命令时，CPU 与内存用量会上升。</string>
+    <string name="apps_claude_code_description">Anthropic 的终端 AI 编程助理。它会在这部手机上编辑文件并运行命令，并把你的代码发送给 Anthropic。请打开 Alpine Linux 终端，运行 claude，再用 Claude 账号或 API 密钥登录。它并非沙盒，可以访问 Alpine 内的所有内容。</string>
+    <string name="apps_claude_code_resource_note">运行 claude 之前不占用资源；它启动的构建和测试需要更多内存和 CPU。</string>
+    <string name="apps_codex_description">OpenAI 的终端 AI 编程助理。它会在这部手机上编辑文件并运行命令，并把你的代码发送给 OpenAI。请打开 Alpine Linux 终端，运行 codex，再用 ChatGPT 账号或 API 密钥登录。Codex 自带的命令沙盒在这里无法工作，批准前请先看清每条命令。</string>
+    <string name="apps_codex_resource_note">运行 codex 之前不占用资源；它启动的构建和测试需要更多内存和 CPU。</string>
+    <string name="apps_antigravity_description">Google 的终端 AI 编程助理。它会在这部手机上编辑文件并运行命令，并把你的代码发送给 Google。请打开 Alpine Linux 终端，运行 agy，再用 Google 账号登录。它并非沙盒，可以访问 Alpine 内的所有内容。</string>
+    <string name="apps_antigravity_resource_note">运行 agy 之前不占用资源；它启动的构建和测试需要更多内存和 CPU。</string>
+    <string name="apps_t3code_description">供 Claude Code、Codex 等编程助理使用的网页界面。请先安装这些模块并登录。T3 Code 会在这部手机上编辑文件并运行命令，各助理则会把你的代码发送给各自的 AI 供应商。要连接浏览器或 T3 Code 应用，请在 Alpine Linux 终端运行 t3 pair。请让模块保持私人：通过设为 Tailnet 的 Tailscale HTTPS（绝不要用 Funnel）或私人域名打开。项目放在 Projects 文件夹，这只是默认位置，并非沙盒。</string>
+    <string name="apps_t3code_resource_note">会持续运行；每个打开的助理会话都会另外占用内存。</string>
+    <string name="apps_command_hint">使用方法：打开控制台的“终端”，选择 Alpine Linux，然后运行：%1$s</string>
     <string name="apps_brightbean_description">自托管社交媒体排期发布、审核流程、收件箱与媒体库，支持 10 个以上平台。请以「连接信息」中的管理员账号登录，并在第一次登录后更改密码。首次安装需要一些时间（约 450 MB，包含构建网页资源）。</string>
     <string name="apps_brightbean_resource_note">PostgreSQL、Gunicorn 与后台 worker 会常驻内存；处理上传的媒体与定时帖子时会短暂提高 CPU 使用率。</string>
     <string name="settings_repeater_unsupported">这部手机不支持中继器所需的 Wi-Fi Direct 功能</string>

@@ -99,9 +99,14 @@ class AppDef(
     val custom: Boolean = false,
     /** Homedroid's login in front of the app's web page; null when the app is reached directly. */
     val gate: GateSpec? = null,
+    /** The command the user types in the Alpine terminal to use the app, e.g. "claude"; null if it isn't used there. */
+    val command: String? = null,
 ) {
-    /** Supervisor names of this app's processes. */
-    val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
+    /** A command-line program: installed and updated like any app, but nothing runs until the user starts [command]. */
+    val isTool get() = services.isEmpty() && run.isEmpty()
+
+    /** Supervisor names of this app's processes; none for a tool. */
+    val serviceNames get() = if (isTool) emptyList() else if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
 
     /** Settings key and folder name for this app's data location. */
     val storageKey get() = storageShared ?: id
@@ -226,6 +231,7 @@ class Apps(ctx: Context, private val paths: Paths) {
                         require(auth in GateAuthCore.KINDS && file.startsWith("/") && ".." !in file.split('/')) { "${o.getString("id")}: unknown gate.auth or gate.authFile" }
                         GateSpec(internal, auth, file, g.optBoolean("rewriteHost", false))
                     },
+                    command = o.optString("command").ifEmpty { null },
                 )
             }
         }

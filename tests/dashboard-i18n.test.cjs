@@ -86,7 +86,7 @@ test('secondary dashboard catalogues resolve German browser locales', () => {
   }
   const modulesStart = script.indexOf('const localizedModules = {');
   const modulesEnd = script.indexOf('\n};', modulesStart);
-  assert.equal((script.slice(modulesStart, modulesEnd).match(/^\s{4}de\s*:/gm) || []).length, 15, 'all localized module cards have German copy');
+  assert.equal((script.slice(modulesStart, modulesEnd).match(/^\s{4}de\s*:/gm) || []).length, 19, 'all localized module cards have German copy');
   for (const token of ["ROOT_UI['keep-alive'] = {", 'ROOT_UI.ports = {', "ROOT_UI['repeater-routing'] = {", "ROOT_UI['disks'] = {", 'ROOT_UI.cpu = {', 'ROOT_UI.reboot = {', "ROOT_UI['chroot'] = {"]) {
     const start = script.indexOf(token), copy = script.indexOf('copy: {', start), body = script.indexOf('\n  body', copy);
     assert.match(script.slice(copy, body), /^\s{4}de\s*:/m, token + ' has no German copy');

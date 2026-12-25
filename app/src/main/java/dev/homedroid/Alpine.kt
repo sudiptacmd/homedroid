@@ -330,15 +330,16 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         for ((name, content) in FAKE_PROC) File(meta, "proc/$name").writeText(content)
         File(meta, "proc/meminfo").writeText(meminfo())
         writeFfmpegShim()
-        writeMediaStack()
+        writeGuestHelper("media-stack.sh", MEDIA_STACK)
+        writeGuestHelper("coding-agents.sh", CODING_AGENTS)
         writeHelpers()
     }
 
-    /** The helper the media automation apps (Prowlarr, Radarr, Sonarr, Seerr) install and run with. */
-    private fun writeMediaStack() {
-        val f = File(root, MEDIA_STACK.removePrefix("/"))
+    /** A helper script that several modules install and run with: [asset], written to [guestPath] in Alpine. */
+    private fun writeGuestHelper(asset: String, guestPath: String) {
+        val f = File(root, guestPath.removePrefix("/"))
         f.parentFile!!.mkdirs()
-        ctx.assets.open("media-stack.sh").use { input -> f.outputStream().use { input.copyTo(it) } }
+        ctx.assets.open(asset).use { input -> f.outputStream().use { input.copyTo(it) } }
         f.setExecutable(true, false)
     }
 
@@ -509,7 +510,10 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
 
         /** Path of the FFmpeg shim inside Alpine; see [writeFfmpegShim]. */
         const val FFMPEG_SHIM = "/usr/local/lib/homedroid/ffmpeg"
+        /** Installs and runs the media automation apps (Prowlarr, Radarr, Sonarr, Seerr). */
         const val MEDIA_STACK = "/usr/local/lib/homedroid/media-stack"
+        /** Installs the coding agents (Claude Code, Codex, Antigravity, T3 Code) and runs T3 Code. */
+        const val CODING_AGENTS = "/usr/local/lib/homedroid/coding-agents"
         const val AUDIOBOOKSHELF_BOOTSTRAP = "audiobookshelf-bootstrap.cjs"
 
         val BASE_ENV = mapOf(

@@ -483,7 +483,7 @@ test('every CPU an app is offered on has a pinned build', () => {
 });
 
 test('app ports are unique and match the helper', () => {
-  const ports = catalog.map(a => a.port);
+  const ports = catalog.map(a => a.port).filter(Boolean); // 0: a command-line program, without a port
   assert.equal(new Set(ports).size, ports.length);
   for (const [id, port] of [['prowlarr', 9696], ['radarr', 7878], ['sonarr', 8989], ['seerr', 5055], ['aria2', 6800]]) {
     assert.equal(catalog.find(a => a.id === id).port, port);

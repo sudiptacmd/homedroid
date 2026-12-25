@@ -116,7 +116,7 @@ object Services {
             for (d in deploys.all()) deploys.spec(d, alpine)?.let(::add)
             val procEnv = alpine.processEnv()
             val apps = Apps(ctx, p)
-            for (app in apps.installed().filterNot { c.isDisabled(it.id) || it.id in skipAppIds }) {
+            for (app in apps.installed().filterNot { it.isTool || c.isDisabled(it.id) || it.id in skipAppIds }) {
                 val dir = app.storagePath?.let { c.storageDir(app) }
                 if (app.services.isEmpty()) {
                     val binds = if (dir != null) listOf(dir to app.storagePath!!) else emptyList()

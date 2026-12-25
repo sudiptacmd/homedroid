@@ -595,6 +595,15 @@
     <string name="apps_ytptube_resource_note">下載之間幾乎閒置；使用 ffmpeg 下載、合併與轉檔時，處理影片期間會佔用一顆核心。</string>
     <string name="apps_opencode_description">具網頁介面的 AI 程式設計助理。它會在這支手機上編輯檔案並執行指令，並把你的程式碼傳送給你所設定的 AI 供應商。請在網頁介面中加入供應商金鑰，並讓模組保持私人：透過設為 Tailnet 的 Tailscale HTTPS（絕不要用 Funnel）或私人網域開啟，並以 opencode 身分搭配「連線資訊」中的密碼登入。專案放在 Projects 資料夾，這只是預設位置，並非沙盒。</string>
     <string name="apps_opencode_resource_note">請求之間幾乎閒置；當助理建置或索引專案、或執行指令時，CPU 與記憶體用量會上升。</string>
+    <string name="apps_claude_code_description">Anthropic 的終端機 AI 程式設計助理。它會在這支手機上編輯檔案並執行指令，並把你的程式碼傳送給 Anthropic。請開啟 Alpine Linux 終端機，執行 claude，再以 Claude 帳號或 API 金鑰登入。它並非沙盒，可以存取 Alpine 內的所有內容。</string>
+    <string name="apps_claude_code_resource_note">執行 claude 之前不佔用資源；它啟動的建置與測試需要更多記憶體和 CPU。</string>
+    <string name="apps_codex_description">OpenAI 的終端機 AI 程式設計助理。它會在這支手機上編輯檔案並執行指令，並把你的程式碼傳送給 OpenAI。請開啟 Alpine Linux 終端機，執行 codex，再以 ChatGPT 帳號或 API 金鑰登入。Codex 本身的指令沙盒在這裡無法運作，核准前請先看清楚每個指令。</string>
+    <string name="apps_codex_resource_note">執行 codex 之前不佔用資源；它啟動的建置與測試需要更多記憶體和 CPU。</string>
+    <string name="apps_antigravity_description">Google 的終端機 AI 程式設計助理。它會在這支手機上編輯檔案並執行指令，並把你的程式碼傳送給 Google。請開啟 Alpine Linux 終端機，執行 agy，再以 Google 帳號登入。它並非沙盒，可以存取 Alpine 內的所有內容。</string>
+    <string name="apps_antigravity_resource_note">執行 agy 之前不佔用資源；它啟動的建置與測試需要更多記憶體和 CPU。</string>
+    <string name="apps_t3code_description">供 Claude Code、Codex 等程式設計助理使用的網頁介面。請先安裝這些模組並登入。T3 Code 會在這支手機上編輯檔案並執行指令，各助理則會把你的程式碼傳送給各自的 AI 供應商。若要連接瀏覽器或 T3 Code App，請在 Alpine Linux 終端機執行 t3 pair。請讓模組保持私人：透過設為 Tailnet 的 Tailscale HTTPS（絕不要用 Funnel）或私人網域開啟。專案放在 Projects 資料夾，這只是預設位置，並非沙盒。</string>
+    <string name="apps_t3code_resource_note">會持續執行；每個開啟的助理工作階段都會另外佔用記憶體。</string>
+    <string name="apps_command_hint">使用方式：開啟控制台的「終端機」，選擇 Alpine Linux，然後執行：%1$s</string>
     <string name="apps_brightbean_description">自架社群媒體排程、審核流程、收件匣與媒體庫，支援 10 個以上平台。請以「連線資訊」中的管理員帳號登入，並在第一次登入後變更密碼。首次安裝需要一些時間（約 450 MB，包含建置網頁資源）。</string>
     <string name="apps_brightbean_resource_note">PostgreSQL、Gunicorn 與背景 worker 會常駐記憶體；處理上傳媒體與排程貼文時會短暫提高 CPU 使用率。</string>
     <string name="apps_holyarrs_description">Radarr、Sonarr、Prowlarr 與 Seerr 的多合一輕量替代方案：在單一應用中整合電影、影集、音樂、請求、字幕與下載管理。與 Jellyfin 及 qBittorrent/aria2 共用 Media 媒體庫資料夾。請勿讓它與 Radarr 或 Sonarr 管理相同的資料夾，否則彼此可能重新命名、取代或重複下載對方的檔案。請在可信任的網路上開啟頁面建立擁有者帳號。HolyArrs 一啟動就會連線至 api.holyarrs.com 並在該處註冊此安裝；該伺服器會按國家/地區統計安裝數。您可以在 HolyArrs 的 Settings &gt; General 中關閉「Count this install」，但只能在首次連線之後。</string>

@@ -546,6 +546,18 @@ test('opencode installs as a closed card with a generated login and no Open butt
   assert.match(mod.description, /runs commands/);
 });
 
+test('a command-line module is ready once installed, with nothing to supervise', async t => {
+  const f = await fixture(t);
+  const get = async () => (await f.request('modules')).data.apps.find(a => a.id === 'codex');
+  const before = await get();
+  assert.deepEqual([before.tool, before.command, before.port, before.state], [true, 'codex', 0, 'stopped']);
+  assert.equal((await f.request('modules/codex/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const mod = await get();
+  assert.deepEqual([mod.installed, mod.enabled, mod.state, mod.services], [true, true, 'ready', []]);
+  assert.ok(!(await f.request('overview')).data.services.some(x => x.name.startsWith('codex')));
+});
+
 test('brightbean runs as one card over three supervised processes and protects connection credentials', async t => {
   const f = await fixture(t);
   const route = 'modules/brightbean/connection';
