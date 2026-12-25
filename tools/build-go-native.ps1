@@ -42,7 +42,12 @@ foreach ($src in $sources) {
     }
     Push-Location $src.Dir
     try {
-        if ($src.Name -eq 'caddy') { Apply-Patch "$projectRoot/native/patches/caddy-cel-v2.patch" 'Caddy CEL compatibility' }
+        if ($src.Name -eq 'caddy') {
+            Apply-Patch "$projectRoot/native/patches/caddy-cel-v2.patch" 'Caddy CEL compatibility'
+            Apply-Patch "$projectRoot/native/patches/caddy-cloudflare-dns.patch" 'Caddy Cloudflare DNS provider'
+            go get github.com/caddy-dns/cloudflare@v0.2.4
+            if ($LASTEXITCODE -ne 0) { throw "Caddy Cloudflare DNS dependency failed" }
+        }
         if ($src.Name -eq 'tailscaled') {
             Apply-Patch "$projectRoot/native/patches/tailscale-local-port-map.patch" 'Tailscale local port map'
             Apply-Patch "$projectRoot/native/patches/tailscale-android-interfaces.patch" 'Tailscale Android interface fallback'

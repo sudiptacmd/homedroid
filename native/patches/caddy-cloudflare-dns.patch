@@ -1,0 +1,12 @@
+diff --git a/cmd/caddy/main.go b/cmd/caddy/main.go
+index 5002605..885e23d 100644
+--- a/cmd/caddy/main.go
++++ b/cmd/caddy/main.go
+@@ -34,6 +34,7 @@ import (
+ 	caddycmd "github.com/caddyserver/caddy/v2/cmd"
+ 
+ 	// plug in Caddy modules here
++	_ "github.com/caddy-dns/cloudflare"
+ 	_ "github.com/caddyserver/caddy/v2/modules/standard"
+ )
+ 

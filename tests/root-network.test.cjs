@@ -59,7 +59,7 @@ test('ports: the three checkboxes follow the saved settings and the active mappi
   assert.ok(h.includes('translate="no"'));
   // Defaults when nothing is saved: web on, DNS off.
   const d = await draw('en', {ports: {}});
-  assert.match(card(d, 'ports'), /data-port="http" checked/); assert.doesNotMatch(card(d, 'ports'), /data-port="dns" checked/);
+  assert.match(card(d, 'ports'), /data-port="http" checked/); assert.match(card(d, 'ports'), /data-port="https" checked/); assert.doesNotMatch(card(d, 'ports'), /data-port="dns" checked/);
   assert.ok(!card(d, 'ports').includes('Active now'), 'nothing is mapped while the feature is off');
 });
 
@@ -130,8 +130,9 @@ test('mock ports: settings are validated and the status follows them', async t =
   assert.deepEqual(off.status.mappings, []);
   const on = (await r('root/ports', 'POST', {enabled: true, settings: {dns: true, https: true}})).data.features.ports;
   assert.deepEqual(on.settings, {http: true, https: true, dns: true});
-  assert.deepEqual(on.status.mappings.map(m => `${m.proto}:${m.from}>${m.to}`), ['tcp:80>8080', 'udp:53>1053', 'tcp:53>1053']);
-  assert.deepEqual(on.status.skipped, [{key: 'https', reason: 'no_https'}]);
+  assert.deepEqual(on.status.mappings.map(m => `${m.proto}:${m.from}>${m.to}`), ['tcp:80>8080', 'tcp:443>8843', 'udp:53>1053', 'tcp:53>1053']);
+  assert.deepEqual(on.status.skipped, []);
+  assert.equal(on.status.https, true);
   const none = (await r('root/ports', 'POST', {settings: {http: false, dns: false, https: false}})).data.features.ports;
   assert.deepEqual(none.status.mappings, []); assert.equal(none.status.applied, false);
 });

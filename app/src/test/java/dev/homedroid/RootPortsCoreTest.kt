@@ -11,22 +11,31 @@ import org.junit.Test
 class RootPortsCoreTest {
     private val all = RootPortsCore.Targets(web = 8080, https = 8443, dns = 1053)
 
-    @Test fun defaultsHaveHttpOnlyAndNoHttpsListener() {
+    @Test fun defaultsHaveHttpAndHttpsWhenTheListenerExists() {
         val d = RootPortsCore.defaults()
         assertTrue(d.http); assertFalse(d.dns)
-        // Caddy runs with auto_https off, so there is no HTTPS listener to map 443 to.
-        assertEquals(null, RootPortsCore.HTTPS_LISTEN_PORT); assertFalse(d.https)
+        // The dashboard runs its HTTPS listener on HttpsGateway.PORT, so 443 is mapped by default.
+        assertEquals(HttpsGateway.PORT, RootPortsCore.HTTPS_LISTEN_PORT); assertTrue(d.https)
         assertEquals(d, RootPortsCore.parse(JSONObject()))
     }
 
     @Test fun parseIgnoresOddValues() {
         val s = RootPortsCore.parse(JSONObject("""{"http":"yes","dns":true,"https":null}"""))
-        assertEquals(RootPortsCore.Settings(http = true, https = false, dns = true), s)
+        assertEquals(RootPortsCore.Settings(http = true, https = true, dns = true), s)
+    }
+
+    @Test fun upgradeTurnsSavedHttpsOffOnOnce() {
+        assertEquals(RootPortsCore.Settings(true, true, false), RootPortsCore.parse(RootPortsCore.enableHttpsOnUpgrade(JSONObject("""{"http":true,"https":false,"dns":false}"""))!!))
+        assertEquals(null, RootPortsCore.enableHttpsOnUpgrade(JSONObject("""{"http":true,"https":true,"dns":true}""")))
+        assertEquals(null, RootPortsCore.enableHttpsOnUpgrade(JSONObject()))
+        val live = all.copy(https = RootPortsCore.HTTPS_LISTEN_PORT)
+        assertTrue(RootPortsCore.mapsHttps(RootPortsCore.plan(RootPortsCore.Settings(true, true, false), live).mappings))
+        assertFalse(RootPortsCore.mapsHttps(RootPortsCore.plan(RootPortsCore.Settings(true, false, false), live).mappings))
     }
 
     @Test fun validateMergesAndRejects() {
         val next = RootPortsCore.validate(JSONObject("""{"dns":true}"""), JSONObject("""{"http":false}"""))
-        assertEquals(false, next.getBoolean("http")); assertEquals(true, next.getBoolean("dns")); assertEquals(false, next.getBoolean("https"))
+        assertEquals(false, next.getBoolean("http")); assertEquals(true, next.getBoolean("dns")); assertEquals(true, next.getBoolean("https"))
         for (bad in listOf("""{"dns":"true"}""", """{"port":80}""", """{"http":1}""")) {
             try { RootPortsCore.validate(JSONObject(bad), JSONObject()); fail(bad) } catch (e: RootCore.Invalid) { assertEquals("invalid", e.code) }
         }

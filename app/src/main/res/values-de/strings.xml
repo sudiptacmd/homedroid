@@ -678,4 +678,7 @@
     <string name="settings_language_ukrainian">Українська</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+    <!-- The dashboard login sheet: the HTTPS root certificate to compare (HttpsGateway) -->
+    <string name="home_https_fingerprint">HTTPS-Zertifikat-Fingerabdruck (SHA-256)</string>
+    <string name="home_https_fingerprint_body">Bevor du dem aus dem Dashboard heruntergeladenen Zertifikat vertraust (Einstellungen → HTTPS), prüfe, ob sein Fingerabdruck mit diesem übereinstimmt.</string>
 </resources>

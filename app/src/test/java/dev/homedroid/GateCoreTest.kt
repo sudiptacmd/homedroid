@@ -36,12 +36,13 @@ class GateCoreTest {
     }
 
     @Test fun theDashboardCookieStaysWithHomedroid() {
-        assertEquals("CSRF-Token-ABC=1; theme=dark", GateCore.stripCookie("homedroid_session=abc; CSRF-Token-ABC=1; theme=dark", "homedroid_session"))
-        assertNull(GateCore.stripCookie("homedroid_session=abc", "homedroid_session"))
-        assertNull(GateCore.stripCookie(null, "homedroid_session"))
+        val names = AuthSecurity.SESSION_COOKIES
+        assertEquals("CSRF-Token-ABC=1; theme=dark", GateCore.stripCookie("__Host-hd_session=s; hd_session=abc; CSRF-Token-ABC=1; homedroid_session=old; theme=dark", names))
+        assertNull(GateCore.stripCookie("hd_session=abc", names))
+        assertNull(GateCore.stripCookie(null, names))
         val head = GateCore.requestHead("POST", "/rest/config?a=%20b", mapOf(
             "host" to "phone:8384", "cookie" to "homedroid_session=abc; agh_session=x", "connection" to "keep-alive",
-            "content-length" to "2", "x-csrf-token-abc" to "t", "transfer-encoding" to "chunked"), "127.0.0.1:18384", "homedroid_session", "192.168.1.50")
+            "content-length" to "2", "x-csrf-token-abc" to "t", "transfer-encoding" to "chunked"), "127.0.0.1:18384", names, "192.168.1.50")
         assertTrue(head, head.startsWith("POST /rest/config?a=%20b HTTP/1.1\r\nHost: 127.0.0.1:18384\r\n"))
         assertTrue(head.contains("cookie: agh_session=x\r\n"))
         assertFalse(head.contains("homedroid_session"))
@@ -51,7 +52,7 @@ class GateCoreTest {
         assertFalse(head.contains("keep-alive"))
         assertFalse(head.contains("transfer-encoding"))
         assertTrue(head.endsWith("\r\n\r\n"))
-        val ws = GateCore.requestHead("GET", "/ws", mapOf("upgrade" to "websocket", "connection" to "keep-alive, Upgrade", "sec-websocket-key" to "k"), "h", "c", "127.0.0.1", upgrade = true)
+        val ws = GateCore.requestHead("GET", "/ws", mapOf("upgrade" to "websocket", "connection" to "keep-alive, Upgrade", "sec-websocket-key" to "k"), "h", listOf("c"), "127.0.0.1", upgrade = true)
         assertTrue(ws.contains("connection: Upgrade\r\nupgrade: websocket\r\n"))
         assertTrue(ws.contains("sec-websocket-key: k\r\n"))
     }
@@ -59,11 +60,11 @@ class GateCoreTest {
     @Test fun onlyTheGateSaysWhoConnected() {
         val spoofed = listOf("x-forwarded-for", "x-real-ip", "forwarded", "cf-connecting-ip", "true-client-ip", "x-client-ip",
             "x-forwarded-host", "x-forwarded-proto").associateWith { "127.0.0.1" }
-        val head = GateCore.requestHead("GET", "/", spoofed, "h", "c", "192.168.1.50")
+        val head = GateCore.requestHead("GET", "/", spoofed, "h", listOf("c"), "192.168.1.50")
         assertEquals(listOf("x-forwarded-for: 192.168.1.50"),
             head.lines().filter { line -> spoofed.keys.any { line.startsWith("$it:") } })
-        assertTrue("an IPv6 zone is left out", GateCore.requestHead("GET", "/", emptyMap(), "h", "c", "fe80::1%wlan0").contains("x-forwarded-for: fe80::1\r\n"))
-        val kept = GateCore.requestHead("GET", "/", mapOf("cookie" to "${LoopbackTrustCore.PANEL_COOKIE}=s; a=1"), "h", "c", "::1", version = "HTTP/1.0")
+        assertTrue("an IPv6 zone is left out", GateCore.requestHead("GET", "/", emptyMap(), "h", listOf("c"), "fe80::1%wlan0").contains("x-forwarded-for: fe80::1\r\n"))
+        val kept = GateCore.requestHead("GET", "/", mapOf("cookie" to "${LoopbackTrustCore.PANEL_COOKIE}=s; a=1"), "h", listOf("c"), "::1", version = "HTTP/1.0")
         assertTrue("the panel cookie stays with Homedroid", kept.contains("cookie: a=1\r\n") && !kept.contains(LoopbackTrustCore.PANEL_COOKIE))
         assertTrue(kept.startsWith("GET / HTTP/1.0\r\n"))
     }

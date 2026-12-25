@@ -77,6 +77,11 @@ class Config(ctx: Context) {
     fun rootFeatureSettings(id: String): String = prefs.getString("root_settings_$id", null) ?: "{}"
     fun setRootFeatureSettings(id: String, json: String) = prefs.edit().putString("root_settings_$id", json).apply()
 
+    /** One-time upgrade for Standard ports: older builds had no HTTPS listener, so their saved https=false was not a choice. */
+    var rootPortsHttpsMigrated: Boolean
+        get() = prefs.getBoolean("root_ports_https_migrated", false)
+        set(v) = prefs.edit().putBoolean("root_ports_https_migrated", v).apply()
+
     var batteryGuardLow: Int
         get() = prefs.getInt("battery_guard_low", BatteryGuardCore.DEFAULT_LOW)
         set(v) = prefs.edit().putInt("battery_guard_low", v).apply()
@@ -331,6 +336,11 @@ class Config(ctx: Context) {
         set(v) = secrets.put("mcp_token", v)
 
     val dashboardPort: Int get() = 8800
+
+    /** Send browsers on the network to the dashboard's HTTPS port ([HttpsGateway.PORT]). */
+    var httpsOnly: Boolean
+        get() = prefs.getBoolean("https_only", false)
+        set(v) { prefs.edit().putBoolean("https_only", v).apply() }
 
     /** DNS servers for Alpine and apps, comma-separated; empty uses the network's (see [DnsConfig]). */
     var appsDns: String
