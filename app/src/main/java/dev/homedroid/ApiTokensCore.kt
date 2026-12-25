@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.Base64
 
 /**
  * API tokens for scripts and other programs, instead of the dashboard password: each has a
@@ -66,7 +65,7 @@ object ApiTokensCore {
 
     /** A new token: "hdt_" and 32 random bytes, URL-safe base64 (47 characters). */
     fun newSecret(random: SecureRandom = SecureRandom()): String =
-        PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(random::nextBytes))
+        PREFIX + Base64Codec.encodeUrl(ByteArray(32).also(random::nextBytes))
 
     private val SHAPE = Regex("${PREFIX}[A-Za-z0-9_-]{43}")
 

@@ -2,7 +2,6 @@ package dev.homedroid
 
 import android.Manifest
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -37,7 +36,7 @@ class CameraService : Service() {
         private const val CHANNEL = "camera"
         private const val STOP = "dev.homedroid.STOP_CAMERA"
         private const val VIEWER_TIMEOUT_MS = 15_000L
-        fun arm(ctx: Context) = ctx.startForegroundService(Intent(ctx, CameraService::class.java))
+        fun arm(ctx: Context) = Notif.startService(ctx, Intent(ctx, CameraService::class.java))
         fun stop(ctx: Context) = ctx.stopService(Intent(ctx, CameraService::class.java))
 
         /** Arms the camera again when the server comes back, if the person left it armed (see [CameraArmCore]). */
@@ -127,10 +126,7 @@ class CameraService : Service() {
         }
         try {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "IPCam", NotificationManager.IMPORTANCE_LOW).apply {
-                setSound(null, null)
-                enableVibration(false)
-            })
+            Notif.channel(this, CHANNEL, "IPCam", NotificationManager.IMPORTANCE_LOW, silent = true)
             val notification = notification("Camera ready for remote controls")
             if (Build.VERSION.SDK_INT >= 30) startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(2, notification)
@@ -159,7 +155,7 @@ class CameraService : Service() {
     private fun notification(text: String): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 0, Intent(this, CameraService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
+        return Notif.builder(this, CHANNEL, NotificationManager.IMPORTANCE_LOW).setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Homedroid IPCam").setContentText(text).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null, "Stop IPCam", stop).build()).build()

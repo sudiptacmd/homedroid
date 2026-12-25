@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
-import java.util.Base64
 
 /**
  * Dashboard API for SSH access: the authorized keys, the session log sshd writes, and the
@@ -12,7 +11,7 @@ import java.util.Base64
  */
 class SshAdmin(private val paths: Paths, private val alpine: Alpine) {
     private class Key(val line: String, val type: String, val blob: ByteArray, val comment: String) {
-        val fingerprint = "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(blob))
+        val fingerprint = "SHA256:" + Base64Codec.encode(MessageDigest.getInstance("SHA-256").digest(blob), padding = false)
     }
 
     private val alpineHistory get() = File(alpine.root, "root/.ash_history")
@@ -53,7 +52,7 @@ class SshAdmin(private val paths: Paths, private val alpine: Alpine) {
         val i = parts.indexOfFirst { it in TYPES }
         if (i < 0 || i + 1 >= parts.size) return null
         val blob = try {
-            Base64.getDecoder().decode(parts[i + 1])
+            Base64Codec.decodeStrict(parts[i + 1])
         } catch (_: IllegalArgumentException) {
             return null
         }
@@ -66,7 +65,7 @@ class SshAdmin(private val paths: Paths, private val alpine: Alpine) {
             ?: return Response.error(400, "that isn't a public key: paste a line like ssh-ed25519 AAAA… you@laptop (from ~/.ssh/id_ed25519.pub)")
         if (keys().any { it.fingerprint == key.fingerprint }) return Response.error(409, "this key is already allowed")
         val name = o.optString("name").trim().replace(Regex("[\\r\\n]"), " ").ifEmpty { key.comment }
-        val line = listOf(key.type, Base64.getEncoder().encodeToString(key.blob), name).filter { it.isNotEmpty() }.joinToString(" ")
+        val line = listOf(key.type, Base64Codec.encode(key.blob), name).filter { it.isNotEmpty() }.joinToString(" ")
         val current = paths.authorizedKeys.takeIf { it.exists() }?.readText().orEmpty()
         write(current + (if (current.isEmpty() || current.endsWith("\n")) "" else "\n") + line + "\n")
         return Response.json(JSONObject().put("fingerprint", key.fingerprint).put("name", name), 201)

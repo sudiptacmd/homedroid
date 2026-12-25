@@ -5,7 +5,7 @@
 [![版本](https://img.shields.io/github/v/release/sudiptacmd/homedroid?include_prereleases&label=release&color=2ea043)](https://github.com/sudiptacmd/homedroid/releases)
 [![建置](https://img.shields.io/github/actions/workflow/status/sudiptacmd/homedroid/build.yml?branch=main)](https://github.com/sudiptacmd/homedroid/actions/workflows/build.yml)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-3ddc84)](LICENSE)
-![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
+![Android 7+](https://img.shields.io/badge/Android-7%2B-3ddc84)
 ![免 root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
 **[官方網站](https://homedroid.seltiv.com/) · [影片指南](https://homedroid.seltiv.com/guides/) · [下載 1.0.0](https://github.com/sudiptacmd/homedroid/releases/tag/v1.0.0) · [桌面伴侶程式](#homedroid-desktop) · [回報問題](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
@@ -30,7 +30,7 @@
 
 ## 下載
 
-目前版本為 **1.0.0**，需求為 Android 8.0 以上。Android 7 以下的手機安裝 APK 時會出現「There was a problem parsing the package」，這是因為手機版本過舊，並非檔案損毀。大多數較新的手機請選 ARM64；Immich 和本機 llama.cpp 需要 64 位元。各 ABI APK 約 50–60 MB，通用版較大。伺服器應用程式與 AI 模型會另外下載。
+目前版本為 **1.0.0**，需求為 Android 7.0 以上。大多數較新的手機請選 ARM64；Immich 和本機 llama.cpp 需要 64 位元。各 ABI APK 約 50–60 MB，通用版較大。伺服器應用程式與 AI 模型會另外下載。
 
 | 手機 | APK |
 |---|---|
@@ -275,7 +275,7 @@ Immich 可備份相片和影片，機器學習功能（人臉與智慧搜尋）�
 
 ## 需求與限制
 
-- Android 8.0 以上；建議使用 64 位元手機。Android 7.1 以下無法安裝 APK，並會顯示「There was a problem parsing the package」。除了媒體以外，請預留應用程式空間：Jellyfin 約 420 MB（建議至少剩餘 2 GB）、Immich 約 1.6 GB、Home Assistant 約 900 MB。大小會隨上游套件更新而異。
+- Android 7.0 以上；建議使用 64 位元手機。除了媒體以外，請預留應用程式空間：Jellyfin 約 420 MB（建議至少剩餘 2 GB）、Immich 約 1.6 GB、Home Assistant 約 900 MB。大小會隨上游套件更新而異。
 - Linux 應用程式使用 proot。安裝套件和資料庫等系統呼叫密集工作會有額外負擔，無法取代完整的 Linux 硬體存取。
 - 控制台 CPU 數值是 Homedroid 程序的負載。溫度數值包含電池溫度和溫控狀態，部分手機也會提供 CPU 溫度。
 - 省電模式可能停止伺服器。請依設定指引操作、在高負載時留意溫度並使用健康電池。Homedroid 不使用 root，無法增加充電上限控制。

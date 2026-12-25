@@ -7,9 +7,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
-import java.nio.file.Files
-import java.time.Instant
-import java.time.ZoneId
+import java.util.TimeZone
 
 /**
  * Scheduled backups of chosen modules to a folder on internal storage or a USB drive.
@@ -54,11 +52,11 @@ class Backups(context: Context) {
     }
 
     /** The modules whose scheduled backup is due now; the slot is marked handled, so each runs once. */
-    fun due(now: Instant = Instant.now()): List<String> = synchronized(lock) {
+    fun due(now: Long = System.currentTimeMillis()): List<String> = synchronized(lock) {
         val st = state(); val s = st.settings
         if (!s.enabled || s.modules.isEmpty()) return emptyList()
-        val slot = s.schedule.due(st.lastSlot, now, ZoneId.systemDefault()) ?: return emptyList()
-        save(BackupsCore.State(s, slot.toEpochMilli(), st.results, st.restores))
+        val slot = s.schedule.due(st.lastSlot, now, TimeZone.getDefault()) ?: return emptyList()
+        save(BackupsCore.State(s, slot, st.results, st.restores))
         s.modules
     }
 
@@ -151,14 +149,14 @@ class Backups(context: Context) {
             throw IOException("Not enough space: ${app.name} needs about ${mb(estimate)} and the drive has ${mb(free)} free")
         }
         Jobs.line("${app.name}: ${mb(bytes)} of ${if (s.library) "settings, data and library" else "settings and data"} to ${dir.path}")
-        var at = Instant.now()
-        while (File(dir, BackupsCore.fileName(app.id, at)).exists()) at = at.plusSeconds(1)
+        var at = System.currentTimeMillis()
+        while (File(dir, BackupsCore.fileName(app.id, at)).exists()) at += 1000L
         val final = File(dir, BackupsCore.fileName(app.id, at))
         val partial = File(dir, BackupsCore.partialName(app.id, at))
         try {
             // Only this module's own services are stopped, and only while its archive is written.
             pause(app) { writeArchive(roots, partial, bytes) }
-            Files.move(partial.toPath(), final.toPath())
+            BackupsCore.publish(partial, final)
         } catch (e: Exception) {
             partial.delete()
             throw e
@@ -220,7 +218,7 @@ class Backups(context: Context) {
                 val bytes = AppArchive.size(roots)
                 val estimate = BackupsCore.estimate(bytes)
                 if (!BackupsCore.hasRoom(estimate, dir.usableSpace)) throw IOException("Not enough space on the drive to keep the current state first: needs about ${mb(estimate)}, ${mb(dir.usableSpace)} free")
-                val at = Instant.now()
+                val at = System.currentTimeMillis()
                 pre = File(dir, BackupsCore.preRestoreName(module, at))
             }
             Jobs.line("Restoring ${file.name} (${mb(file.length())})")
@@ -230,7 +228,7 @@ class Backups(context: Context) {
                     try {
                         Jobs.line("Keeping the current state as ${pre.name}")
                         writeArchive(roots, partial, AppArchive.size(roots))
-                        Files.move(partial.toPath(), pre.toPath())
+                        BackupsCore.publish(partial, pre)
                     } catch (e: Exception) { partial.delete(); throw e }
                 }
                 try {
@@ -282,7 +280,7 @@ class Backups(context: Context) {
             }))
             .put("results", JSONObject().also { r -> st.results.values.forEach { r.put(it.module, it.toJson()) } })
             .put("restores", JSONObject().also { r -> st.restores.values.forEach { r.put(it.module, it.toJson()) } })
-            .put("nextRun", if (s.enabled && s.modules.isNotEmpty()) s.schedule.next(Instant.now(), ZoneId.systemDefault())?.toEpochMilli() ?: JSONObject.NULL else JSONObject.NULL)
+            .put("nextRun", if (s.enabled && s.modules.isNotEmpty()) s.schedule.next(System.currentTimeMillis(), TimeZone.getDefault()) ?: JSONObject.NULL else JSONObject.NULL)
             .put("destinationError", error ?: JSONObject.NULL)
             .put("running", running)
             .put("folder", BackupsCore.FOLDER).put("ext", BackupsCore.EXT)

@@ -102,6 +102,24 @@ class AppArchiveTest {
         AppArchive.read(roots, ByteArrayInputStream(hostile('D' to "appdata")), foldersOnly = true)
     }
 
+    @Test fun restoreReplacesALinkAndLeavesTheOldFileOnTruncation() {
+        val dst = tmp.newFolder("restore")
+        val roots = listOf(AppArchive.Root("appdata", dst))
+        val outside = tmp.newFile("outside").apply { writeText("safe") }
+        val file = File(dst, "entry")
+        Files.createSymbolicLink(file.toPath(), outside.toPath())
+        val bytes = hostile('F' to "appdata/entry")
+        AppArchive.read(roots, ByteArrayInputStream(bytes))
+        assertEquals("safe", outside.readText())
+        assertEquals("x", file.readText())
+        file.writeText("keep")
+        assertThrows(IOException::class.java) {
+            AppArchive.read(roots, ByteArrayInputStream(bytes.copyOf(bytes.size - 2)))
+        }
+        assertEquals("keep", file.readText())
+        assertEquals(listOf("entry"), dst.list()!!.toList())
+    }
+
     @Test fun refusesToWriteThroughALinkItCreated() {
         val dst = tmp.newFolder("dst")
         val probe = File(dst, "probe")

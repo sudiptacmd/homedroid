@@ -3,7 +3,7 @@ package dev.homedroid
 import android.content.Context
 import android.os.SystemClock
 import org.json.JSONObject
-import java.time.ZoneId
+import java.util.TimeZone
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -45,7 +45,7 @@ object RootReboot : RootFeature {
         try {
             val s = RootRebootCore.lenient(Root.get(ctx).settingsOf(id))
             val now = System.currentTimeMillis()
-            if (!RootRebootCore.due(now, SystemClock.elapsedRealtime(), lastRequest, s, ZoneId.systemDefault())) return
+            if (!RootRebootCore.due(now, SystemClock.elapsedRealtime(), lastRequest, s, TimeZone.getDefault())) return
             val root = Root.get(ctx)
             if (!root.ready) return
             lastRequest = now
@@ -59,7 +59,7 @@ object RootReboot : RootFeature {
 
     override fun status(ctx: Context, settings: JSONObject): JSONObject {
         val s = RootRebootCore.lenient(settings)
-        val next = RootRebootCore.nextRun(System.currentTimeMillis(), ZoneId.systemDefault(), s)
+        val next = RootRebootCore.nextRun(System.currentTimeMillis(), TimeZone.getDefault(), s)
         return s.json()
             .put("nextRun", if (next == null) JSONObject.NULL else next / 1000)
             .put("running", synchronized(lock) { timer != null })

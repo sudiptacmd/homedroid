@@ -3,8 +3,6 @@ package dev.homedroid
 import java.io.File
 import java.io.IOException
 import java.net.URL
-import java.nio.file.Files
-import java.nio.file.LinkOption
 
 /** Pure rules for handling files and data that come from a container image or registry. No Android imports. */
 object RootfsCore {
@@ -28,10 +26,10 @@ object RootfsCore {
                 continue
             }
             val next = "$current/$part"
-            val path = File(next).toPath()
-            if (Files.isSymbolicLink(path) && (pending.isNotEmpty() || followLast)) {
+            val nextFile = File(next)
+            if (FsCore.isSymlink(nextFile) && (pending.isNotEmpty() || followLast)) {
                 if (++hops > 40) throw IOException("too many symlinks at $rel")
-                val dest = Files.readSymbolicLink(path).toString()
+                val dest = FsCore.readlink(nextFile)
                 if (dest.startsWith("/")) current = rootPath
                 dest.split('/').filter { it.isNotEmpty() && it != "." }.asReversed().forEach(pending::addFirst)
             } else {
@@ -43,7 +41,7 @@ object RootfsCore {
 
     /** Guest path of `env` inside [rootfs], or null for scratch and distroless images without one. */
     fun envBinary(rootfs: File): String? = listOf("/usr/bin/env", "/bin/env").firstOrNull {
-        runCatching { Files.exists(resolve(rootfs, it, followLast = false).toPath(), LinkOption.NOFOLLOW_LINKS) }.getOrDefault(false)
+        runCatching { FsCore.exists(resolve(rootfs, it, followLast = false)) }.getOrDefault(false)
     }
 
     /**

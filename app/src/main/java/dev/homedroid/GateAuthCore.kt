@@ -53,7 +53,7 @@ object GateAuthCore {
     /** The Authorization header, if it is a well-formed Basic login. */
     fun basic(headers: Map<String, String>): String? = headers["authorization"]?.takeIf { v ->
         v.startsWith("basic ", ignoreCase = true) && v.length <= 1024 &&
-            runCatching { ':' in String(java.util.Base64.getDecoder().decode(v.substring(6).trim())) }.getOrDefault(false)
+            runCatching { ':' in String(Base64Codec.decodeStrict(v.substring(6).trim())) }.getOrDefault(false)
     }
 
     /** Constant time for equal lengths. */

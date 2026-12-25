@@ -455,7 +455,7 @@ class SettingsActivity : MobileActivity() {
 
     /** "Every day", "Weekdays", "Weekends", or the short day names the user picked in the dashboard. */
     private fun daysLabel(days: Set<Int>): String = dayPresets.firstOrNull { it.first == days }?.second
-        ?: days.sorted().joinToString(", ") { java.time.DayOfWeek.of(it).getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()) }
+        ?: days.sorted().joinToString(", ") { TimeCore.shortWeekday(it, java.util.Locale.getDefault()) }
 
     private fun editUpdateWindow() = editor(getString(R.string.settings_modules_window), getString(R.string.settings_modules_window_sheet_body)) { s ->
         val now = cfg.modulesAutoUpdate

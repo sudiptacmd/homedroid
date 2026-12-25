@@ -21,7 +21,7 @@ object Motion {
     const val LONG = 450L
 
     /** False when the user turned animations off (developer options or accessibility). */
-    fun enabled() = ValueAnimator.areAnimatorsEnabled()
+    fun enabled() = android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
 }
 
 /**

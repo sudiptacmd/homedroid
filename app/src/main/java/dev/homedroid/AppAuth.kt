@@ -11,7 +11,6 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.nio.file.Files
 
 /**
  * Local file status inspection and private Unix-socket authenticated setup for apps with an
@@ -257,9 +256,8 @@ object AppAuth {
     private fun unixSocketTransport(configDir: File): HttpTransport = HttpTransport { method, path, jsonBody ->
         val setupDir = File(configDir, AppAuthCore.SETUP_DIR)
         val sockFile = File(setupDir, AppAuthCore.SETUP_SOCKET)
-        if (Files.isSymbolicLink(configDir.toPath()) || !setupDir.exists() || !sockFile.exists() ||
-            Files.isSymbolicLink(setupDir.toPath()) || Files.isSymbolicLink(sockFile.toPath()) ||
-            Files.isDirectory(sockFile.toPath())
+        if (FsCore.mayBeSymlink(configDir) || !setupDir.exists() || !sockFile.exists() ||
+            FsCore.mayBeSymlink(setupDir) || FsCore.mayBeSymlink(sockFile) || FsCore.isDirectory(sockFile)
         ) {
             throw IOException("Setup socket unavailable")
         }

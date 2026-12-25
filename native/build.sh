@@ -11,7 +11,7 @@ set -euo pipefail
 
 # Pinned versions (shared with prepare-go-sources.sh, which fetches and patches the sources).
 source "$(dirname "${BASH_SOURCE[0]}")/versions.env"
-API=26
+API=24
 
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$here/.work"

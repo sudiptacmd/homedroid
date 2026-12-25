@@ -12,25 +12,27 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.nio.file.Files
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.TimeZone
 
 class BackupsCoreTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val ny = ZoneId.of("America/New_York")
+    private val nyTz = TimeZone.getTimeZone(ny)
     private val utc = ZoneId.of("UTC")
-    private fun at(z: ZoneId, y: Int, mo: Int, d: Int, h: Int, mi: Int = 0) = ZonedDateTime.of(y, mo, d, h, mi, 0, 0, z).toInstant()
-    private fun daily(h: Int, m: Int = 0) = BackupsCore.Schedule(false, emptySet(), LocalTime.of(h, m))
-    private fun weekly(vararg d: DayOfWeek, h: Int = 3, m: Int = 0) = BackupsCore.Schedule(true, d.toSet(), LocalTime.of(h, m))
+    private val utcTz = TimeZone.getTimeZone(utc)
+    private fun at(z: ZoneId, y: Int, mo: Int, d: Int, h: Int, mi: Int = 0) = ZonedDateTime.of(y, mo, d, h, mi, 0, 0, z).toInstant().toEpochMilli()
+    private fun daily(h: Int, m: Int = 0) = BackupsCore.Schedule(false, emptySet(), ClockTime(h, m))
+    private fun weekly(vararg d: Int, h: Int = 3, m: Int = 0) = BackupsCore.Schedule(true, d.toSet(), ClockTime(h, m))
 
     // --- names ---
 
     @Test fun namesUseUtcWithoutColonsAndRoundTrip() {
-        val t = Instant.parse("2026-12-16T03:04:05Z")
+        val t = Instant.parse("2026-12-16T03:04:05Z").toEpochMilli()
         val name = BackupsCore.fileName("jellyfin", t)
         assertEquals("jellyfin-20261216T030405Z.hdmove", name)
         assertFalse(':' in name)
@@ -38,7 +40,7 @@ class BackupsCoreTest {
     }
 
     @Test fun fractionsAreDropped() {
-        assertEquals("a-20260101T000001Z.hdmove", BackupsCore.fileName("a", Instant.parse("2026-01-01T00:00:01.987Z")))
+        assertEquals("a-20260101T000001Z.hdmove", BackupsCore.fileName("a", Instant.parse("2026-01-01T00:00:01.987Z").toEpochMilli()))
     }
 
     @Test fun lookalikesDoNotParse() {
@@ -52,7 +54,7 @@ class BackupsCoreTest {
     }
 
     @Test fun partialNames() {
-        val t = Instant.parse("2026-12-16T03:04:05Z")
+        val t = Instant.parse("2026-12-16T03:04:05Z").toEpochMilli()
         assertTrue(BackupsCore.isPartial(BackupsCore.partialName("a", t), "a"))
         assertFalse(BackupsCore.isPartial(BackupsCore.fileName("a", t), "a"))
         assertFalse(BackupsCore.isPartial(BackupsCore.partialName("a", t), "b"))
@@ -93,6 +95,22 @@ class BackupsCoreTest {
         touch(dir, "jf-20260105T000000Z.hdmove")
         assertEquals(listOf("jf-20260101T000000Z.hdmove"), BackupsCore.deletable(dir, "jf", 1).map { it.name })
         assertTrue(BackupsCore.deletable(dir, "jf", 2).isEmpty())
+    }
+
+    @Test fun publishPreservesExistingArchivesAndDanglingLinks() {
+        val dir = tmp.newFolder()
+        val partial = File(dir, "item.partial").apply { writeText("first") }
+        val archive = File(dir, "item")
+        BackupsCore.publish(partial, archive)
+        assertFalse(partial.exists())
+        partial.writeText("second")
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { BackupsCore.publish(partial, archive) }
+        assertEquals("first", archive.readText())
+        val link = File(dir, "link")
+        Files.createSymbolicLink(link.toPath(), File(dir, "missing").toPath())
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) { BackupsCore.publish(partial, link) }
+        assertTrue(Files.isSymbolicLink(link.toPath()))
+        assertEquals("second", partial.readText())
     }
 
     @Test fun symlinksAreNeverListed() {
@@ -157,76 +175,76 @@ class BackupsCoreTest {
 
     @Test fun dailyNextAndLatest() {
         val s = daily(3, 30)
-        assertEquals(at(utc, 2026, 12, 16, 3, 30), s.next(at(utc, 2026, 12, 16, 3, 0), utc))
-        assertEquals(at(utc, 2026, 12, 17, 3, 30), s.next(at(utc, 2026, 12, 16, 3, 30), utc))
-        assertEquals(at(utc, 2026, 12, 16, 3, 30), s.latest(at(utc, 2026, 12, 16, 3, 30), utc))
-        assertEquals(at(utc, 2026, 12, 15, 3, 30), s.latest(at(utc, 2026, 12, 16, 3, 29), utc))
+        assertEquals(at(utc, 2026, 12, 16, 3, 30), s.next(at(utc, 2026, 12, 16, 3, 0), utcTz))
+        assertEquals(at(utc, 2026, 12, 17, 3, 30), s.next(at(utc, 2026, 12, 16, 3, 30), utcTz))
+        assertEquals(at(utc, 2026, 12, 16, 3, 30), s.latest(at(utc, 2026, 12, 16, 3, 30), utcTz))
+        assertEquals(at(utc, 2026, 12, 15, 3, 30), s.latest(at(utc, 2026, 12, 16, 3, 29), utcTz))
     }
 
     @Test fun weeklyPicksTheListedDays() {
-        // 2026-12-16 is a Wednesday.
-        val s = weekly(DayOfWeek.MONDAY, DayOfWeek.FRIDAY)
-        assertEquals(DayOfWeek.WEDNESDAY, at(utc, 2026, 12, 16, 12).atZone(utc).dayOfWeek)
-        assertEquals(at(utc, 2026, 12, 18, 3), s.next(at(utc, 2026, 12, 16, 12), utc))
-        assertEquals(at(utc, 2026, 12, 14, 3), s.latest(at(utc, 2026, 12, 16, 12), utc))
-        assertEquals(at(utc, 2026, 12, 21, 3), s.next(at(utc, 2026, 12, 18, 3), utc))
+        // 2026-12-16 is a Wednesday (3).
+        val s = weekly(1, 5)
+        assertEquals(3, TimeCore.localDate(at(utc, 2026, 12, 16, 12), utcTz).dayOfWeek)
+        assertEquals(at(utc, 2026, 12, 18, 3), s.next(at(utc, 2026, 12, 16, 12), utcTz))
+        assertEquals(at(utc, 2026, 12, 14, 3), s.latest(at(utc, 2026, 12, 16, 12), utcTz))
+        assertEquals(at(utc, 2026, 12, 21, 3), s.next(at(utc, 2026, 12, 18, 3), utcTz))
         // One day a week still finds its slot, a week away.
-        assertEquals(at(utc, 2026, 12, 23, 3), weekly(DayOfWeek.WEDNESDAY).next(at(utc, 2026, 12, 16, 3), utc))
-        assertEquals(at(utc, 2026, 12, 16, 3), weekly(DayOfWeek.WEDNESDAY).latest(at(utc, 2026, 12, 16, 3), utc))
-        assertEquals(at(utc, 2026, 12, 9, 3), weekly(DayOfWeek.WEDNESDAY).latest(at(utc, 2026, 12, 16, 2, 59), utc))
+        assertEquals(at(utc, 2026, 12, 23, 3), weekly(3).next(at(utc, 2026, 12, 16, 3), utcTz))
+        assertEquals(at(utc, 2026, 12, 16, 3), weekly(3).latest(at(utc, 2026, 12, 16, 3), utcTz))
+        assertEquals(at(utc, 2026, 12, 9, 3), weekly(3).latest(at(utc, 2026, 12, 16, 2, 59), utcTz))
     }
 
     @Test fun dueRunsOnceAfterASlotAndNotBefore() {
         val s = daily(3)
-        val saved = at(utc, 2026, 12, 16, 10).toEpochMilli() // settings saved at 10:00: today's 03:00 is not owed
-        assertNull(s.due(saved, at(utc, 2026, 12, 16, 10, 1), utc))
-        assertNull(s.due(saved, at(utc, 2026, 12, 17, 2, 59), utc))
-        val slot = s.due(saved, at(utc, 2026, 12, 17, 3, 0), utc)
+        val saved = at(utc, 2026, 12, 16, 10) // settings saved at 10:00: today's 03:00 is not owed
+        assertNull(s.due(saved, at(utc, 2026, 12, 16, 10, 1), utcTz))
+        assertNull(s.due(saved, at(utc, 2026, 12, 17, 2, 59), utcTz))
+        val slot = s.due(saved, at(utc, 2026, 12, 17, 3, 0), utcTz)
         assertEquals(at(utc, 2026, 12, 17, 3), slot)
         // Once handled, the same slot is never due again.
-        assertNull(s.due(slot!!.toEpochMilli(), at(utc, 2026, 12, 17, 3, 30), utc))
-        assertNull(s.due(slot.toEpochMilli(), at(utc, 2026, 12, 17, 23, 59), utc))
+        assertNull(s.due(slot!!, at(utc, 2026, 12, 17, 3, 30), utcTz))
+        assertNull(s.due(slot, at(utc, 2026, 12, 17, 23, 59), utcTz))
     }
 
     @Test fun aPhoneThatWasOffCatchesUpOnceNotPerMissedDay() {
         val s = daily(3)
-        val last = at(utc, 2026, 12, 10, 3).toEpochMilli()
-        val slot = s.due(last, at(utc, 2026, 12, 16, 9), utc)
+        val last = at(utc, 2026, 12, 10, 3)
+        val slot = s.due(last, at(utc, 2026, 12, 16, 9), utcTz)
         assertEquals("only the newest missed slot", at(utc, 2026, 12, 16, 3), slot)
-        assertNull(s.due(slot!!.toEpochMilli(), at(utc, 2026, 12, 16, 9, 1), utc))
+        assertNull(s.due(slot!!, at(utc, 2026, 12, 16, 9, 1), utcTz))
     }
 
     @Test fun springForwardGapRunsOnceAtTheShiftedTime() {
         // New York, 2026-03-08: 02:00 jumps to 03:00, so 02:30 does not exist.
         val s = daily(2, 30)
-        val slot = s.next(at(ny, 2026, 3, 7, 12), ny)!!
+        val slot = s.next(at(ny, 2026, 3, 7, 12), nyTz)!!
         assertEquals(at(ny, 2026, 3, 8, 3, 30), slot)
-        val before = at(ny, 2026, 3, 7, 12).toEpochMilli()
-        assertNull("not due before the shifted time", s.due(before, slot.minusSeconds(60), ny))
-        assertEquals(slot, s.due(before, slot, ny))
-        assertNull(s.due(slot.toEpochMilli(), slot.plusSeconds(3600), ny))
-        assertEquals(at(ny, 2026, 3, 9, 2, 30), s.next(slot, ny))
+        val before = at(ny, 2026, 3, 7, 12)
+        assertNull("not due before the shifted time", s.due(before, slot - 60_000L, nyTz))
+        assertEquals(slot, s.due(before, slot, nyTz))
+        assertNull(s.due(slot, slot + 3_600_000L, nyTz))
+        assertEquals(at(ny, 2026, 3, 9, 2, 30), s.next(slot, nyTz))
     }
 
     @Test fun fallBackRepeatedHourRunsOnlyOnce() {
         // New York, 2026-11-01: 01:30 happens twice (EDT then EST).
         val s = daily(1, 30)
-        val first = ZonedDateTime.of(2026, 11, 1, 1, 30, 0, 0, ny).toInstant()
-        assertEquals("the first 01:30", first, s.next(at(ny, 2026, 10, 31, 12), ny))
-        val before = at(ny, 2026, 10, 31, 12).toEpochMilli()
-        assertEquals(first, s.due(before, first, ny))
-        val second = first.plusSeconds(3600) // the same wall time again
-        assertEquals(LocalTime.of(1, 30), ZonedDateTime.ofInstant(second, ny).toLocalTime())
-        assertNull("not again an hour later", s.due(first.toEpochMilli(), second, ny))
-        assertNull(s.due(first.toEpochMilli(), second.plusSeconds(1800), ny))
-        assertEquals(at(ny, 2026, 11, 2, 1, 30), s.next(first, ny))
+        val first = ZonedDateTime.of(2026, 11, 1, 1, 30, 0, 0, ny).toInstant().toEpochMilli()
+        assertEquals("the first 01:30", first, s.next(at(ny, 2026, 10, 31, 12), nyTz))
+        val before = at(ny, 2026, 10, 31, 12)
+        assertEquals(first, s.due(before, first, nyTz))
+        val second = first + 3_600_000L // the same wall time again
+        assertEquals(LocalTime.of(1, 30), ZonedDateTime.ofInstant(Instant.ofEpochMilli(second), ny).toLocalTime())
+        assertNull("not again an hour later", s.due(first, second, nyTz))
+        assertNull(s.due(first, second + 1_800_000L, nyTz))
+        assertEquals(at(ny, 2026, 11, 2, 1, 30), s.next(first, nyTz))
     }
 
     @Test fun midnightWeeklyAcrossDstKeepsTheDay() {
-        val s = weekly(DayOfWeek.SUNDAY, h = 0, m = 0)
+        val s = weekly(7, h = 0, m = 0)
         // 2026-03-08 is the spring-forward Sunday in New York.
-        assertEquals(at(ny, 2026, 3, 8, 0), s.next(at(ny, 2026, 3, 7, 12), ny))
-        assertEquals(at(ny, 2026, 3, 15, 0), s.next(at(ny, 2026, 3, 8, 0), ny))
+        assertEquals(at(ny, 2026, 3, 8, 0), s.next(at(ny, 2026, 3, 7, 12), nyTz))
+        assertEquals(at(ny, 2026, 3, 15, 0), s.next(at(ny, 2026, 3, 8, 0), nyTz))
     }
 
     // --- parsing ---
@@ -235,7 +253,7 @@ class BackupsCoreTest {
 
     @Test fun scheduleParsing() {
         val s = BackupsCore.parseSchedule(sched("weekly", "04:15", 1, 5, 7)).getOrThrow()
-        assertTrue(s.weekly); assertEquals(setOf(DayOfWeek.MONDAY, DayOfWeek.FRIDAY, DayOfWeek.SUNDAY), s.days); assertEquals(LocalTime.of(4, 15), s.time)
+        assertTrue(s.weekly); assertEquals(setOf(1, 5, 7), s.days); assertEquals(ClockTime(4, 15), s.time)
         assertEquals("[1,5,7]", s.toJson().getJSONArray("days").toString())
         val d = BackupsCore.parseSchedule(sched("daily", "9:05")).getOrThrow()
         assertFalse(d.weekly); assertEquals(7, d.days.size); assertEquals("09:05", d.toJson().getString("time"))
@@ -294,7 +312,7 @@ class BackupsCoreTest {
     // --- restore ---
 
     @Test fun preRestoreArchivesAreNamedApartAndNeverCountedByRetention() {
-        val t = Instant.parse("2026-12-16T03:04:05Z")
+        val t = Instant.parse("2026-12-16T03:04:05Z").toEpochMilli()
         val name = BackupsCore.preRestoreName("jf", t)
         assertEquals("jf-20261216T030405Z.pre-restore.hdmove", name)
         assertEquals(t, BackupsCore.parsePreRestore(name, "jf"))

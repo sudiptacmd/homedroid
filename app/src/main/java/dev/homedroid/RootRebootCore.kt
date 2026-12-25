@@ -2,11 +2,7 @@ package dev.homedroid
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZonedDateTime
+import java.util.TimeZone
 
 /** Schedule validation and timing for [RootReboot]; no Android imports. Days are 0 = Sunday to 6 = Saturday. */
 object RootRebootCore {
@@ -63,16 +59,16 @@ object RootRebootCore {
     }
 
     /** 0 = Sunday .. 6 = Saturday for [d]. */
-    private fun dayIndex(d: LocalDate) = d.dayOfWeek.let { if (it == DayOfWeek.SUNDAY) 0 else it.value }
+    private fun dayIndex(d: TimeCore.Date) = if (d.dayOfWeek == 7) 0 else d.dayOfWeek
 
-    private fun at(d: LocalDate, s: Settings, zone: ZoneId): Long = ZonedDateTime.of(d, LocalTime.of(s.hour, s.minute), zone).toInstant().toEpochMilli()
+    private fun at(d: TimeCore.Date, s: Settings, zone: TimeZone): Long = TimeCore.at(d, s.hour, s.minute, zone)
 
     /** The first scheduled time after [nowMillis] (epoch milliseconds), or null when no day is chosen. */
-    fun nextRun(nowMillis: Long, zone: ZoneId, s: Settings): Long? {
+    fun nextRun(nowMillis: Long, zone: TimeZone, s: Settings): Long? {
         if (s.days.isEmpty()) return null
-        val today = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val today = TimeCore.localDate(nowMillis, zone)
         for (i in 0..8) {
-            val d = today.plusDays(i.toLong())
+            val d = today.plusDays(i)
             if (dayIndex(d) !in s.days) continue
             val t = at(d, s, zone)
             if (t > nowMillis) return t
@@ -81,11 +77,11 @@ object RootRebootCore {
     }
 
     /** The latest scheduled time at or before [nowMillis], or null. */
-    fun lastScheduled(nowMillis: Long, zone: ZoneId, s: Settings): Long? {
+    fun lastScheduled(nowMillis: Long, zone: TimeZone, s: Settings): Long? {
         if (s.days.isEmpty()) return null
-        val today = java.time.Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val today = TimeCore.localDate(nowMillis, zone)
         for (i in 0..8) {
-            val d = today.minusDays(i.toLong())
+            val d = today.minusDays(i)
             if (dayIndex(d) !in s.days) continue
             val t = at(d, s, zone)
             if (t <= nowMillis) return t
@@ -99,7 +95,7 @@ object RootRebootCore {
      * for at least [Settings.minUptimeHours]: that last check is what stops a reboot loop after a
      * reboot lands inside the grace window.
      */
-    fun due(nowMillis: Long, uptimeMs: Long, lastRebootRequest: Long, s: Settings, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    fun due(nowMillis: Long, uptimeMs: Long, lastRebootRequest: Long, s: Settings, zone: TimeZone = TimeZone.getDefault()): Boolean {
         val t = lastScheduled(nowMillis, zone, s) ?: return false
         return nowMillis - t < GRACE_MS && lastRebootRequest < t && uptimeMs >= s.minUptimeHours * HOUR_MS
     }

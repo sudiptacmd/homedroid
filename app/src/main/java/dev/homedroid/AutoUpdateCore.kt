@@ -2,10 +2,7 @@ package dev.homedroid
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.Duration
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZonedDateTime
+import java.util.TimeZone
 
 /**
  * Scheduling for "Update modules automatically": a daily window the user picks (start time,
@@ -85,13 +82,14 @@ object AutoUpdateCore {
      * its start time, which then moves to the first valid time after the gap) neither skips the
      * day nor runs it twice.
      */
-    fun dueDay(now: ZonedDateTime, s: Schedule, lastRunDate: String?): LocalDate? {
+    fun dueDay(nowMillis: Long, s: Schedule, lastRunDate: String?, zone: TimeZone = TimeZone.getDefault()): TimeCore.Date? {
         if (!s.enabled || s.days.isEmpty()) return null
-        for (date in listOf(now.toLocalDate(), now.toLocalDate().minusDays(1))) {
-            if (date.dayOfWeek.value !in s.days || date.toString() == lastRunDate) continue
-            val start = ZonedDateTime.of(date, LocalTime.of(s.startMinute / 60, s.startMinute % 60), now.zone)
-            val end = start.plus(Duration.ofHours(s.hours.toLong()))
-            if (!now.isBefore(start) && now.isBefore(end)) return date
+        val today = TimeCore.localDate(nowMillis, zone)
+        for (date in listOf(today, today.minusDays(1))) {
+            if (date.dayOfWeek !in s.days || date.toString() == lastRunDate) continue
+            val start = TimeCore.at(date, s.startMinute / 60, s.startMinute % 60, zone)
+            val end = start + s.hours * 3_600_000L
+            if (nowMillis in start until end) return date
         }
         return null
     }

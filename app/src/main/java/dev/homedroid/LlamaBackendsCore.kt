@@ -1,8 +1,6 @@
 package dev.homedroid
 
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /**
  * Which of the runtime's ggml backend libraries llama.cpp may find (#213).
@@ -40,15 +38,18 @@ object LlamaBackendsCore {
             val src = File(runtimeDir, name)
             val link = File(cpuDir, name)
             if (isCurrent(src, link)) continue
-            Files.deleteIfExists(link.toPath())
-            try { Files.createSymbolicLink(link.toPath(), src.absoluteFile.toPath()) }
-            catch (_: Exception) { Files.copy(src.toPath(), link.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES) }
+            if (FsCore.exists(link)) link.delete()
+            try { FsCore.symlink(src.absoluteFile.path, link) }
+            catch (_: Exception) {
+                src.copyTo(link, overwrite = true)
+                link.setLastModified(src.lastModified())
+                FsCore.stat(src)?.let { FsCore.chmod(link, it.mode) }
+            }
         }
     }
 
     private fun isCurrent(src: File, link: File): Boolean {
-        val p = link.toPath()
-        if (Files.isSymbolicLink(p)) return try { Files.readSymbolicLink(p) == src.absoluteFile.toPath() && src.exists() } catch (_: Exception) { false }
+        if (FsCore.isSymlink(link)) return try { FsCore.readlink(link) == src.absoluteFile.path && src.exists() } catch (_: Exception) { false }
         return link.isFile && link.length() == src.length() && link.lastModified() == src.lastModified()
     }
 }

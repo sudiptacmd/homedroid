@@ -6,22 +6,27 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.nio.charset.Charset
-import java.time.DayOfWeek
-import java.time.LocalTime
-import java.time.ZonedDateTime
-import java.util.Base64
+import java.util.TimeZone
 import javax.xml.parsers.DocumentBuilderFactory
 
 /** When a routine runs: daily or on weekdays at a time, or every few hours. */
-class Schedule(val type: String, val time: LocalTime, val hours: Int) {
-    /** The first run strictly after [after]. */
-    fun next(after: ZonedDateTime): ZonedDateTime {
-        if (type == "interval") return after.plusHours(hours.toLong()).withSecond(0).withNano(0)
-        var t = after.toLocalDate().atTime(time).atZone(after.zone)
-        while (!t.isAfter(after) || type == "weekdays" && t.dayOfWeek in setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)) {
-            t = t.toLocalDate().plusDays(1).atTime(time).atZone(after.zone)
+class Schedule(val type: String, val time: ClockTime, val hours: Int) {
+    /** The first run strictly after [after] (epoch milliseconds) in [zone]. */
+    fun next(after: Long, zone: TimeZone = TimeZone.getDefault()): Long {
+        if (type == "interval") {
+            val target = after + hours * 3_600_000L
+            val rem = ((target % 60_000L) + 60_000L) % 60_000L
+            return target - rem
         }
-        return t
+        val today = TimeCore.localDate(after, zone)
+        for (ahead in 0..8) {
+            val d = today.plusDays(ahead)
+            if (type == "weekdays" && d.dayOfWeek >= 6) continue
+            // TimeCore.at returns the earlier occurrence on a fall-back overlap, so a repeated hour does not fire twice.
+            val t = TimeCore.at(d, time.hour, time.minute, zone)
+            if (t > after) return t
+        }
+        return after
     }
 
     fun toJson(): JSONObject = JSONObject().put("type", type).put("time", "%02d:%02d".format(time.hour, time.minute)).put("hours", hours)
@@ -34,7 +39,7 @@ class Schedule(val type: String, val time: LocalTime, val hours: Int) {
             require(m != null) { "Enter a time like 07:00" }
             val hours = o.optInt("hours", 3)
             require(type != "interval" || hours in 1..24) { "Run every 1 to 24 hours" }
-            return Schedule(type, LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toInt()), hours)
+            return Schedule(type, ClockTime(m.groupValues[1].toInt(), m.groupValues[2].toInt()), hours)
         }
     }
 }
@@ -256,7 +261,7 @@ object RoutineText {
         val cs = charset(m.groupValues[1])
         val data = m.groupValues[3]
         try {
-            if (m.groupValues[2].equals("B", true)) String(Base64.getMimeDecoder().decode(data), cs)
+            if (m.groupValues[2].equals("B", true)) String(Base64Codec.decode(data), cs)
             else String(qp(data.replace('_', ' ').toByteArray(Charsets.ISO_8859_1)), cs)
         } catch (_: Exception) { m.value }
     }.let(::clean)
@@ -322,7 +327,7 @@ object RoutineText {
         }
         if (!type.startsWith("text/")) return ""
         val bytes = when (encoding.trim().lowercase()) {
-            "base64" -> try { Base64.getMimeDecoder().decode(String(raw, Charsets.ISO_8859_1).replace(Regex("[^A-Za-z0-9+/=]"), "").let { it.substring(0, it.length / 4 * 4) }) } catch (_: Exception) { ByteArray(0) }
+            "base64" -> Base64Codec.decode(String(raw, Charsets.ISO_8859_1).replace(Regex("[^A-Za-z0-9+/=]"), "").let { it.substring(0, it.length / 4 * 4) })
             "quoted-printable" -> qp(raw)
             else -> raw
         }

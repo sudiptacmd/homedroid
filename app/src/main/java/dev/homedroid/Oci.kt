@@ -8,7 +8,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.DigestInputStream
 import java.security.MessageDigest
-import java.util.Base64
 import java.util.zip.GZIPInputStream
 
 /** What an image needs to run: its default command, environment and working directory. */
@@ -45,7 +44,7 @@ class Oci(
     /** Optional registry credentials for private repositories. Never forwarded to blob redirect URLs. */
     data class Auth(val username: String, val password: String) {
         internal fun basicHeader(): String =
-            "Basic " + Base64.getEncoder().encodeToString("$username:$password".toByteArray(Charsets.UTF_8))
+            "Basic " + Base64Codec.encode("$username:$password".toByteArray(Charsets.UTF_8))
     }
 
     /** Pulls [ref] (like ghcr.io/org/app:tag) into [dest], replacing what is there. */

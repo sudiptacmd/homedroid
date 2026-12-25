@@ -157,7 +157,10 @@ test('the launcher asset is shipped and Alpine routes only module daemons throug
   assert.ok(fs.existsSync('app/src/main/assets/chroot-launcher.sh'));
   const services = fs.readFileSync('app/src/main/java/dev/homedroid/Services.kt', 'utf8');
   assert.equal([...services.matchAll(/alpine\.daemonCommand\(/g)].length, 2, 'the app and service paths');
-  assert.ok(!/alpine\.command\(/.test(services), 'no module daemon is built without the chroot decision');
+  // The Android 7 tunnel is a core service and always uses proot for Alpine DNS.
+  const direct = [...services.matchAll(/alpine\.command\(/g)];
+  assert.equal(direct.length, 1);
+  assert.match(services.slice(direct[0].index), /^alpine\.command\(\s*listOf\(\s*p\.exe\("cloudflared"\)/);
   const deploys = fs.readFileSync('app/src/main/java/dev/homedroid/Deploys.kt', 'utf8');
   assert.ok(!deploys.includes('daemonCommand'), 'deployments stay on proot');
   for (const f of ['Terminal.kt', 'NetworkTools.kt', 'SshAdmin.kt']) {

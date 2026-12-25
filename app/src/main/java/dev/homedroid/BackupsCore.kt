@@ -3,17 +3,7 @@ package dev.homedroid
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.LinkOption
-import java.time.DayOfWeek
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.ResolverStyle
+import java.util.TimeZone
 
 /**
  * Scheduled backups of modules (see [Backups]): when one is due, how files are named and found
@@ -36,7 +26,6 @@ object BackupsCore {
     const val MARGIN_BYTES = 64L shl 20
 
     /** No colons: FAT and exFAT drives (most USB sticks) refuse them in names. */
-    private val STAMP = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC).withResolverStyle(ResolverStyle.STRICT)
     private val MODULE_ID = Regex("[a-z0-9][a-z0-9-]{0,63}")
     private val TIME = Regex("([01]?\\d|2[0-3]):([0-5]\\d)")
 
@@ -45,15 +34,15 @@ object BackupsCore {
     // --- names ------------------------------------------------------------------------------
 
     /** `<module>-<UTC timestamp>.hdmove`, to the second. */
-    fun fileName(module: String, at: Instant) = "$module-${STAMP.format(at.truncatedTo(java.time.temporal.ChronoUnit.SECONDS))}.$EXT"
+    fun fileName(module: String, at: Long) = "$module-${TimeCore.formatUtcStamp(at)}.$EXT"
 
-    fun partialName(module: String, at: Instant) = fileName(module, at) + ".$PARTIAL_EXT"
+    fun partialName(module: String, at: Long) = fileName(module, at) + ".$PARTIAL_EXT"
 
-    /** When a backup of [module] named [name] was made, or null for any other name (even a lookalike). */
-    fun parseName(name: String, module: String): Instant? {
+    /** When a backup of [module] named [name] was made (epoch ms), or null for any other name (even a lookalike). */
+    fun parseName(name: String, module: String): Long? {
         if (!validModuleId(module)) return null
         val m = Regex("${Regex.escape(module)}-(\\d{8}T\\d{6}Z)\\.$EXT").matchEntire(name) ?: return null
-        return try { Instant.from(STAMP.parse(m.groupValues[1])) } catch (_: Exception) { null }
+        return TimeCore.parseUtcStamp(m.groupValues[1])
     }
 
     /** Whether [name] is an unfinished backup of [module] left behind by a failed or interrupted run. */
@@ -61,15 +50,22 @@ object BackupsCore {
         name.endsWith(".$PARTIAL_EXT") && parseName(name.removeSuffix(".$PARTIAL_EXT"), module) != null
 
     /** Backup made automatically before a restore: not counted by retention and never deleted by it. */
-    fun preRestoreName(module: String, at: Instant) = fileName(module, at).removeSuffix(".$EXT") + ".pre-restore.$EXT"
+    fun preRestoreName(module: String, at: Long) = fileName(module, at).removeSuffix(".$EXT") + ".pre-restore.$EXT"
 
-    /** When the pre-restore archive [name] of [module] was made, or null for any other name. */
-    fun parsePreRestore(name: String, module: String): Instant? =
+    /** When the pre-restore archive [name] of [module] was made (epoch ms), or null for any other name. */
+    fun parsePreRestore(name: String, module: String): Long? =
         if (name.endsWith(".pre-restore.$EXT")) parseName(name.removeSuffix(".pre-restore.$EXT") + ".$EXT", module) else null
 
     /** A backup file as listed on the Restore screen. */
-    class Entry(val name: String, val time: Instant, val bytes: Long, val preRestore: Boolean) {
-        fun toJson(): JSONObject = JSONObject().put("name", name).put("time", time.toEpochMilli()).put("bytes", bytes).put("preRestore", preRestore)
+    class Entry(val name: String, val time: Long, val bytes: Long, val preRestore: Boolean) {
+        fun toJson(): JSONObject = JSONObject().put("name", name).put("time", time).put("bytes", bytes).put("preRestore", preRestore)
+    }
+
+    /** Publish a completed archive beside its partial file, preserving an existing backup. */
+    fun publish(partial: File, destination: File) {
+        if (FsCore.exists(destination) || FsCore.mayBeSymlink(destination) || !partial.renameTo(destination)) {
+            throw java.io.IOException("Cannot publish backup $destination")
+        }
     }
 
     /** The backups and pre-restore archives of [module] in [dir], newest first; only regular files with our exact names. */
@@ -77,8 +73,7 @@ object BackupsCore {
         if (!validModuleId(module)) return emptyList()
         val base = try { dir.canonicalFile } catch (_: Exception) { return emptyList() }
         return base.listFiles().orEmpty().mapNotNull { f ->
-            val path = f.toPath()
-            if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(path)) return@mapNotNull null
+            if (FsCore.stat(f)?.file != true) return@mapNotNull null
             parseName(f.name, module)?.let { Entry(f.name, it, f.length(), false) }
                 ?: parsePreRestore(f.name, module)?.let { Entry(f.name, it, f.length(), true) }
         }.sortedWith(compareByDescending<Entry> { it.time }.thenByDescending { it.name })
@@ -117,11 +112,10 @@ object BackupsCore {
         if (!validModuleId(module)) return emptyList()
         val base = try { dir.canonicalFile } catch (_: Exception) { return emptyList() }
         val own = base.listFiles().orEmpty().filter { f ->
-            val path = f.toPath()
-            Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(path) && f.parentFile.canonicalFile == base
+            FsCore.stat(f)?.file == true && f.parentFile.canonicalFile == base
         }
         val finished = own.mapNotNull { f -> parseName(f.name, module)?.let { it to f } }
-            .sortedWith(compareByDescending<Pair<Instant, File>> { it.first }.thenByDescending { it.second.name })
+            .sortedWith(compareByDescending<Pair<Long, File>> { it.first }.thenByDescending { it.second.name })
         val partials = own.filter { isPartial(it.name, module) }
         return partials + finished.drop(keep.coerceAtLeast(MIN_KEEP)).map { it.second }
     }
@@ -135,8 +129,8 @@ object BackupsCore {
 
     /** [child] is [parent] or lies inside it, comparing real paths (links resolved). */
     fun isInside(child: File, parent: File): Boolean = try {
-        val c = child.canonicalFile.toPath(); val p = parent.canonicalFile.toPath()
-        c.startsWith(p)
+        val root = parent.canonicalFile
+        generateSequence(child.canonicalFile) { it.parentFile }.any { it == root }
     } catch (_: Exception) { false }
 
     /**
@@ -155,47 +149,47 @@ object BackupsCore {
 
     // --- schedule ---------------------------------------------------------------------------
 
-    /** Every day, or the listed [days] of the week, at [time] on the phone's clock. */
-    class Schedule(val weekly: Boolean, days: Set<DayOfWeek>, val time: LocalTime) {
-        val days: Set<DayOfWeek> = if (weekly) days else DayOfWeek.values().toSet()
+    /** Every day, or the listed ISO [days] of the week (1 = Monday .. 7 = Sunday), at [time] on the phone's clock. */
+    class Schedule(val weekly: Boolean, days: Set<Int>, val time: ClockTime) {
+        val days: Set<Int> = if (weekly) days else (1..7).toSet()
 
         /** The slot on [date]: a time that doesn't exist that day (clocks going forward) moves on by the gap; one that happens twice is the first. */
-        private fun slot(date: LocalDate, zone: ZoneId) = ZonedDateTime.of(date, time, zone).toInstant()
+        private fun slot(date: TimeCore.Date, zone: TimeZone): Long = TimeCore.at(date, time.hour, time.minute, zone)
 
-        /** The newest slot at or before [now], looking back a week and a day. */
-        fun latest(now: Instant, zone: ZoneId): Instant? {
-            val today = now.atZone(zone).toLocalDate()
-            for (back in 0L..8L) {
+        /** The newest slot at or before [now] (epoch ms), looking back a week and a day. */
+        fun latest(now: Long, zone: TimeZone): Long? {
+            val today = TimeCore.localDate(now, zone)
+            for (back in 0..8) {
                 val date = today.minusDays(back)
                 if (date.dayOfWeek !in days) continue
                 val s = slot(date, zone)
-                if (!s.isAfter(now)) return s
+                if (s <= now) return s
             }
             return null
         }
 
-        /** The first slot strictly after [after]. */
-        fun next(after: Instant, zone: ZoneId): Instant? {
-            val today = after.atZone(zone).toLocalDate()
-            for (ahead in 0L..8L) {
+        /** The first slot strictly after [after] (epoch ms). */
+        fun next(after: Long, zone: TimeZone): Long? {
+            val today = TimeCore.localDate(after, zone)
+            for (ahead in 0..8) {
                 val date = today.plusDays(ahead)
                 if (date.dayOfWeek !in days) continue
                 val s = slot(date, zone)
-                if (s.isAfter(after)) return s
+                if (s > after) return s
             }
             return null
         }
 
         /**
-         * The slot to run now, or null. [lastSlot] is the slot (epoch ms) already handled, or the
+         * The slot to run now (epoch ms), or null. [lastSlot] is the slot (epoch ms) already handled, or the
          * time the settings were saved, so a missed slot (phone off) runs once when the phone is
          * back, never once per day missed, and a repeated hour when clocks go back runs nothing twice.
          */
-        fun due(lastSlot: Long, now: Instant, zone: ZoneId): Instant? =
-            latest(now, zone)?.takeIf { it.toEpochMilli() > lastSlot }
+        fun due(lastSlot: Long, now: Long, zone: TimeZone): Long? =
+            latest(now, zone)?.takeIf { it > lastSlot }
 
         fun toJson(): JSONObject = JSONObject().put("kind", if (weekly) "weekly" else "daily")
-            .put("days", JSONArray(this.days.sortedBy { it.value }.map { it.value }))
+            .put("days", JSONArray(this.days.sorted()))
             .put("time", "%02d:%02d".format(time.hour, time.minute))
     }
 
@@ -207,7 +201,7 @@ object BackupsCore {
         val days = o.optJSONArray("days")?.let { a -> (0 until a.length()).map { a.optInt(it, 0) } }.orEmpty()
         if (days.any { it !in 1..7 }) return fail("Pick days of the week")
         if (weekly && days.isEmpty()) return fail("Pick at least one day of the week")
-        return kotlin.Result.success(Schedule(weekly, days.map { DayOfWeek.of(it) }.toSet(), LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toInt())))
+        return kotlin.Result.success(Schedule(weekly, days.toSet(), ClockTime(m.groupValues[1].toInt(), m.groupValues[2].toInt())))
     }
 
     // --- settings, results and the saved state ------------------------------------------------
@@ -220,7 +214,7 @@ object BackupsCore {
             .put("keep", keep).put("library", library).put("schedule", schedule.toJson())
     }
 
-    val DEFAULT = Settings(false, emptyList(), "", DEFAULT_KEEP, false, Schedule(false, emptySet(), LocalTime.of(3, 0)))
+    val DEFAULT = Settings(false, emptyList(), "", DEFAULT_KEEP, false, Schedule(false, emptySet(), ClockTime(3, 0)))
 
     /**
      * Settings from the dashboard. Turning backups on needs a destination and at least one module;
