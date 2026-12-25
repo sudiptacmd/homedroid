@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9–11 allows reconfiguring placed widgets from the launcher (omits API 31+ attrs). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/widget_status"
+    android:minWidth="110dp"
+    android:minHeight="50dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="50dp"
+    android:resizeMode="horizontal|vertical"
+    android:configure="dev.homedroid.WidgetConfigActivity"
+    android:widgetFeatures="reconfigurable"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />
