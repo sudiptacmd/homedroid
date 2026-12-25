@@ -152,7 +152,7 @@ test('setup notice copy: same placeholder and locales, dismiss posts to the modu
   const end = script.indexOf('function moduleConnectionLocale()');
   const ctx = vm.createContext({esc: s => String(s ?? ''), icon: n => `<i-${n}/>`});
   vm.runInContext(script.slice(start, end) + '\nthis.copy = setupNoticeCopy; this.html = setupNoticeHtml;', ctx);
-  assert.deepEqual(Object.keys(ctx.copy).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru']);
+  assert.deepEqual(Object.keys(ctx.copy).sort(), ['ar', 'de', 'en', 'es', 'pt-BR', 'ru']);
   for (const c of Object.values(ctx.copy)) { assert.match(c.text, /%1/); assert.ok(c.dismiss); }
   assert.equal(ctx.html({setupNotice: false, id: 'immich', name: 'Immich'}, 'en'), '');
   const en = ctx.html({setupNotice: true, id: 'immich', name: 'Immich'}, 'en');

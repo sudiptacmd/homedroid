@@ -24,7 +24,7 @@ function load(language) {
   return ctx.api;
 }
 const EN = load('en');
-const LOCALES = [['en-US', 'en'], ['pt-BR', 'pt-BR'], ['ar-SA', 'ar'], ['ru-RU', 'ru'], ['de-DE', 'de']];
+const LOCALES = [['en-US', 'en'], ['pt-BR', 'pt-BR'], ['ar-SA', 'ar'], ['ru-RU', 'ru'], ['de-DE', 'de'], ['es-ES', 'es']];
 
 test('markers are present and the page is wired into the dashboard', () => {
   assert.ok(helpers.length > 200 && pageCode.length > 1000);

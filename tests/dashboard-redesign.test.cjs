@@ -661,7 +661,7 @@ test('the app route copy is translated for every dashboard locale', () => {
   const ctx = vm.createContext({});
   vm.runInContext(script.slice(start, end) + '\nthis.copy = tailscaleServeCopy;', ctx);
   const en = ctx.copy.en;
-  for (const locale of ['pt-BR', 'ar', 'ru', 'de']) {
+  for (const locale of ['pt-BR', 'ar', 'ru', 'de', 'es']) {
     assert.deepEqual(Object.keys(ctx.copy[locale]).sort(), Object.keys(en).sort(), `${locale} keys must match English`);
     for (const [key, value] of Object.entries(ctx.copy[locale])) {
       assert.ok(value.trim().length > 0, `${locale}.${key} is empty`);
@@ -687,7 +687,7 @@ test('turning an app Public asks first, in the dashboard language, and the hint 
     ask: async options => { asked.push(options); return {}; },
   });
   vm.runInContext(script.slice(start, end) + '\nthis.confirm = confirmPublicRoutes; this.copy = tailscaleServeCopy;', ctx);
-  for (const locale of ['en', 'pt-BR', 'ar', 'ru', 'de']) assert.match(ctx.copy[locale].appRoutesHint, locale === 'en' ? /anyone on the internet/ : /\S/, locale);
+  for (const locale of ['en', 'pt-BR', 'ar', 'ru', 'de', 'es']) assert.match(ctx.copy[locale].appRoutesHint, locale === 'en' ? /anyone on the internet/ : /\S/, locale);
   assert.match(ctx.copy.en.appRoutesHint, /Only choose it for apps with their own login/);
   // Already Public (jellyfin), switched off, or only Tailnet: no prompt.
   assert.equal(await ctx.confirm({appRoutes: {jellyfin: 'funnel', filex: 'tailnet', immich: 'off'}}), true);
@@ -812,8 +812,8 @@ test('direct-link paths tolerate percent-encoding', () => {
 test('direct-link copy has the same keys in English, Portuguese, Arabic and Russian, and the menu uses it', () => {
   const catalogue = vm.runInContext(`${soloSlice.slice(soloSlice.indexOf('const directLinkCopy'), soloSlice.indexOf('const directLinkText'))}\ndirectLinkCopy`, vm.createContext({}));
   const keys = Object.keys(catalogue.en).sort();
-  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru']);
-  for (const lang of ['pt-BR', 'ar', 'ru', 'de']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
+  assert.deepEqual(Object.keys(catalogue).sort(), ['ar', 'de', 'en', 'es', 'pt-BR', 'ru']);
+  for (const lang of ['pt-BR', 'ar', 'ru', 'de', 'es']) assert.deepEqual(Object.keys(catalogue[lang]).sort(), keys, lang);
   const t = soloContext({pathname: '/', language: 'pt-BR'});
   t.contextmenu({target: {closest: () => t.link('ai')}, preventDefault() {}});
   assert.deepEqual([...t.menus[0].items].map(i => i.label), ['Abrir em nova guia', 'Copiar link direto']);
@@ -980,7 +980,7 @@ test('the first apk update that moves Alpine asks first, names the big jumps and
     ];
     const ctx = vm.createContext({
       navigator: {language}, esc: s => String(s).replaceAll('<', '&lt;'), modules: {core: [], job: {running: false}, apps, alpineMigration: migration},
-      moduleConnectionLocale: () => /^pt/i.test(language) ? 'pt-BR' : /^ar/i.test(language) ? 'ar' : /^ru/i.test(language) ? 'ru' : /^de/i.test(language) ? 'de' : 'en',
+      moduleConnectionLocale: () => /^pt/i.test(language) ? 'pt-BR' : /^ar/i.test(language) ? 'ar' : /^ru/i.test(language) ? 'ru' : /^de/i.test(language) ? 'de' : /^es/i.test(language) ? 'es' : 'en',
       findMod: id => apps.find(a => a.id === id),
       ask: async o => { prompts.push(o); return answers.shift(); },
       api: async (path, options) => { calls.push({path, body: options.body && JSON.parse(JSON.stringify(options.body))}); },
@@ -1032,7 +1032,7 @@ test('the first apk update that moves Alpine asks first, names the big jumps and
 
   // Every locale of the module copy tables carries the whole dialog; Arabic is right to left.
   const copy = vm.runInContext('ALPINE_MIGRATION_COPY', t.ctx);
-  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru']);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'es', 'pt-BR', 'ru']);
   for (const [loc, c] of Object.entries(copy)) {
     assert.deepEqual(Object.keys(c).sort(), Object.keys(copy.en).sort(), loc);
     assert.deepEqual(Object.keys(c.jump).sort(), ['adguard', 'ffmpeg', 'jellyfin'], loc);
