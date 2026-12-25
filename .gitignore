@@ -20,3 +20,4 @@ site/media/homedroid-walkthrough.mp4
 
 # Local agent worktrees and settings
 .claude/
+app/src/main/assets/netbird-runtime.json
