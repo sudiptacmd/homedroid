@@ -60,3 +60,13 @@ test('without a network T3 Code still starts and a Node.js already there keeps w
   assert.equal(fs.readlinkSync(p.at('opt/node')), 'nodejs/bin/node');
   assert.equal(p.has('opt/gh'), false);
 });
+
+test('a Codex cache that proot cannot delete does not stop the start', t => {
+  const p = phone(t);
+  p.put('image/.codex/auth', 'codex'); p.put('image/.codex/.tmp/plugins/x', 'cache');
+  p.put('stuck/rm', '#!/bin/sh\ncase "$*" in *.codex/.tmp*) echo "Directory not empty" >&2; exit 1;; esac\nexec /bin/rm "$@"\n', 0o755);
+  const res = p.start('stuck');
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(p.read('home/.codex/auth'), 'codex');
+  assert.equal(p.has('home/.codex/.tmp'), false);
+});
