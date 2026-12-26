@@ -154,3 +154,63 @@ test('the catalog never uses what is reserved for user containers', () => {
     assert.notEqual(app.update.kind, 'oci-remote', `${app.id}: oci-remote is only for user containers`);
   }
 });
+
+test('apps declaring envFields follow the safe declarative schema without env collisions', () => {
+  const keyRe = /^[A-Z_][A-Z0-9_]{0,127}$/;
+  const reservedExact = new Set([
+    'PATH', 'HOME', 'SHELL', 'USER', 'LOGNAME', 'PWD', 'OLDPWD',
+    'TMPDIR', 'TEMP', 'TMP', 'IFS', 'ENV', 'BASH_ENV', 'CDPATH',
+    'GLOBIGNORE', 'PROMPT_COMMAND', 'PS1', 'PS2', 'PS4',
+    'HOSTALIASES', 'LOCALDOMAIN', 'RES_OPTIONS', 'RESOLV_HOST_CONF',
+    'GCONV_PATH', 'LOCPATH', 'NLSPATH',
+    'PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP',
+    'NODE_OPTIONS', 'NODE_PATH', 'RUBYOPT', 'RUBYLIB', 'PERL5OPT', 'PERL5LIB',
+    'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS',
+    'OPENSSL_CONF', 'OPENSSL_ENGINES', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
+    'GIT_SSH', 'GIT_SSH_COMMAND', 'GIT_ASKPASS', 'GIT_EXEC_PATH',
+    'MALLOC_OPTIONS', 'MALLOC_CONF',
+    'TERM', 'TZ', 'LANG',
+    'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY', 'FTP_PROXY',
+  ]);
+  const reservedPrefixes = ['LD_', 'DYLD_', 'PROOT_', 'HOMEDROID_', 'LC_', 'GLIBC_'];
+  for (const app of catalog) {
+    if (app.envFields === undefined) continue;
+    assert.ok(Array.isArray(app.envFields), `${app.id}: envFields must be an array`);
+    assert.ok(app.envFields.length <= 32, `${app.id}: too many envFields`);
+    const serviceNames = new Set((app.services || []).map(s => s.name));
+    const seen = new Set();
+    for (const f of app.envFields) {
+      assert.ok(f && typeof f === 'object' && !Array.isArray(f), `${app.id}: envFields entry must be an object`);
+      assert.equal(typeof f.key, 'string', `${app.id}: envFields key must be a string`);
+      assert.match(f.key, keyRe, `${app.id}: invalid envFields key "${f.key}"`);
+      assert.ok(!reservedExact.has(f.key), `${app.id}: reserved envFields key "${f.key}"`);
+      assert.ok(!reservedPrefixes.some(p => f.key.startsWith(p)), `${app.id}: reserved envFields prefix "${f.key}"`);
+      assert.ok(!seen.has(f.key), `${app.id}: duplicate envFields key "${f.key}"`);
+      seen.add(f.key);
+      assert.ok(typeof f.label === 'string' && f.label.trim().length > 0 && f.label.trim().length <= 80, `${app.id}: invalid label for ${f.key}`);
+      assert.equal(typeof f.secret, 'boolean', `${app.id}: secret must be boolean for ${f.key}`);
+      if (f.hint !== undefined) {
+        assert.ok(typeof f.hint === 'string' && f.hint.trim().length <= 240 && !/[\u0000-\u001f\u007f]/.test(f.hint), `${app.id}: invalid hint for ${f.key}`);
+      }
+      if (f.url !== undefined) {
+        assert.ok(typeof f.url === 'string' && f.url.startsWith('https://') && f.url.length <= 256 && !/[\s\u0000-\u001f\u007f]/.test(f.url), `${app.id}: invalid url for ${f.key}`);
+      }
+      let targets = app.services?.length ? app.services : [app];
+      if (f.services !== undefined) {
+        assert.ok(Array.isArray(f.services) && f.services.length > 0, `${app.id}: services must be non-empty array for ${f.key}`);
+        assert.equal(new Set(f.services).size, f.services.length, `${app.id}: duplicate service in ${f.key}`);
+        for (const s of f.services) assert.ok(serviceNames.has(s), `${app.id}: unknown service "${s}" in ${f.key}`);
+        targets = app.services.filter(s => f.services.includes(s.name));
+      }
+      for (const target of targets) {
+        assert.equal(target.env?.[f.key], undefined, `${app.id}: envFields key ${f.key} collides with hardcoded env`);
+      }
+    }
+  }
+  const romm = catalog.find(a => a.id === 'romm');
+  assert.deepEqual(
+    romm.envFields.map(f => f.key),
+    ['IGDB_CLIENT_ID', 'IGDB_CLIENT_SECRET', 'SCREENSCRAPER_USER', 'SCREENSCRAPER_PASSWORD', 'MOBYGAMES_API_KEY', 'STEAMGRIDDB_API_KEY', 'RETROACHIEVEMENTS_API_KEY'],
+  );
+  for (const f of romm.envFields) assert.deepEqual(f.services, ['api', 'worker']);
+});

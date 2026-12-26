@@ -34,3 +34,12 @@ test('the AdGuard password is read from its initial-password file', () => {
   assert.match(a.install, /\.initial-password/);
   assert.doesNotMatch(a.run.join('\n'), /initial-password/);
 });
+
+test('no app prints declared envFields keys in its install or run scripts', () => {
+  for (const a of catalog.filter(x => x.envFields?.length)) {
+    const scripts = [...(a.run || []), ...(a.services || []).flatMap(s => s.run || [])].join('\n') + '\n' + a.install;
+    for (const f of a.envFields) {
+      assert.doesNotMatch(scripts, new RegExp(`(echo|printf)[^\\n]*\\$?\\{?${f.key}\\b`), `${a.id}: must not print ${f.key}`);
+    }
+  }
+});

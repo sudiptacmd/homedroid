@@ -1101,6 +1101,85 @@
       "path": "/romm/library",
       "label": "Game library"
     },
+    "envFields": [
+      {
+        "key": "IGDB_CLIENT_ID",
+        "label": "IGDB Client ID",
+        "secret": false,
+        "hint": "Twitch developer app client ID for IGDB metadata.",
+        "url": "https://docs.romm.app/5.5.0/getting-started/metadata-providers/",
+        "services": [
+          "api",
+          "worker"
+        ]
+      },
+      {
+        "key": "IGDB_CLIENT_SECRET",
+        "label": "IGDB Client Secret",
+        "secret": true,
+        "hint": "Twitch developer app client secret paired with the IGDB Client ID.",
+        "url": "https://docs.romm.app/5.5.0/getting-started/metadata-providers/",
+        "services": [
+          "api",
+          "worker"
+        ]
+      },
+      {
+        "key": "SCREENSCRAPER_USER",
+        "label": "ScreenScraper username",
+        "secret": false,
+        "hint": "ScreenScraper account username.",
+        "url": "https://docs.romm.app/5.5.0/getting-started/metadata-providers/",
+        "services": [
+          "api",
+          "worker"
+        ]
+      },
+      {
+        "key": "SCREENSCRAPER_PASSWORD",
+        "label": "ScreenScraper password",
+        "secret": true,
+        "hint": "ScreenScraper account password.",
+        "url": "https://docs.romm.app/5.5.0/getting-started/metadata-providers/",
+        "services": [
+          "api",
+          "worker"
+        ]
+      },
+      {
+        "key": "MOBYGAMES_API_KEY",
+        "label": "MobyGames API key",
+        "secret": true,
+        "hint": "Optional MobyGames metadata API key.",
+        "url": "https://docs.romm.app/5.5.0/getting-started/metadata-providers/",
+        "services": [
+          "api",
+          "worker"
+        ]
+      },
+      {
+        "key": "STEAMGRIDDB_API_KEY",
+        "label": "SteamGridDB API key",
+        "secret": true,
+        "hint": "Optional SteamGridDB artwork API key.",
+        "url": "https://docs.romm.app/5.5.0/getting-started/metadata-providers/",
+        "services": [
+          "api",
+          "worker"
+        ]
+      },
+      {
+        "key": "RETROACHIEVEMENTS_API_KEY",
+        "label": "RetroAchievements API key",
+        "secret": true,
+        "hint": "Optional RetroAchievements web API key.",
+        "url": "https://docs.romm.app/5.5.0/getting-started/metadata-providers/",
+        "services": [
+          "api",
+          "worker"
+        ]
+      }
+    ],
     "update": {
       "kind": "oci"
     }

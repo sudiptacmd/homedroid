@@ -224,6 +224,23 @@ class AppsTest {
         assertEquals(romm.port.toString(), rommWeb.env["ROMM_PORT"])
         val rommWorker = romm.services.single { it.name == "worker" }
         assertEquals(rommApi.env["DB_PASSWD"], rommWorker.env["DB_PASSWD"])
+        assertEquals(
+            listOf(
+                "IGDB_CLIENT_ID",
+                "IGDB_CLIENT_SECRET",
+                "SCREENSCRAPER_USER",
+                "SCREENSCRAPER_PASSWORD",
+                "MOBYGAMES_API_KEY",
+                "STEAMGRIDDB_API_KEY",
+                "RETROACHIEVEMENTS_API_KEY",
+            ),
+            romm.envFields.map { it.key },
+        )
+        assertTrue(romm.envFields.all { it.services == listOf("api", "worker") })
+        assertEquals(
+            setOf("IGDB_CLIENT_SECRET", "SCREENSCRAPER_PASSWORD", "MOBYGAMES_API_KEY", "STEAMGRIDDB_API_KEY", "RETROACHIEVEMENTS_API_KEY"),
+            romm.envFields.filter { it.secret }.map { it.key }.toSet(),
+        )
         assertEquals("apk add --no-cache valkey && case \"$(valkey-server --version)\" in *v=[0-8].*) ;; *) apk add --no-cache valkey-lua ;; esac", romm.install)
 
         val fireshare = byId.getValue("fireshare")

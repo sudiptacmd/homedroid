@@ -41,6 +41,7 @@ class ViewerAccessCoreTest {
             "nodes/abc/status", "nodes/abc/terminal", "nodes/abc/files", "deploys/x/config", "deploys/x/deploy", "diagnostics",
             "ui/prefs", "desktop/computers", "macropads", "login", "unknown", "",
             "ir", "ir/transmit", "ir/settings", "modules/ir/enable", "modules/ir/disable", "modules/tailscale/disable",
+            "modules/romm/env",
         )
         paths.forEach { p ->
             assertFalse("GET $p", ok("GET", "/api/$p"))
@@ -72,6 +73,7 @@ class ViewerAccessCoreTest {
                     .put("vpnConflict", JSONObject().put("address", "100.90.80.70").put("key", "conflictLoggedIn"))))))
             .put("apps", JSONArray().put(JSONObject().put("id", "vaultwarden").put("name", "Vaultwarden")
                 .put("notice", "Admin token: abcd").put("setupNotice", "Password: hunter2hunter2").put("loginSetup", JSONObject().put("pending", true))
+                .put("envFields", JSONArray().put(JSONObject().put("key", "API_KEY").put("label", "Key").put("secret", true).put("configured", true)))
                 .put("hasConnection", true).put("state", "running")))
             .put("job", JSONObject().put("title", "Installing").put("running", true).put("log", JSONArray().put("password=abc")))
         val out = JSONObject(redacted("/api/modules", body.toString()))
@@ -79,7 +81,7 @@ class ViewerAccessCoreTest {
         assertFalse(tailscale.has("tailscale"))
         assertFalse("vpnConflict lives inside the stripped object", out.toString().contains("vpnConflict"))
         val app = out.getJSONArray("apps").getJSONObject(0)
-        listOf("notice", "setupNotice", "loginSetup").forEach { assertFalse(it, app.has(it)) }
+        listOf("notice", "setupNotice", "loginSetup", "envFields").forEach { assertFalse(it, app.has(it)) }
         assertTrue(app.getBoolean("hasConnection"))
         assertEquals("running", app.getString("state"))
         assertEquals(0, out.getJSONObject("job").getJSONArray("log").length())

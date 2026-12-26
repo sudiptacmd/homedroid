@@ -67,4 +67,21 @@ class SecretStoreMigrationTest {
         assertEquals("hd-new", store.get("key"))
         assertFalse(prefs.map.containsKey("key"))
     }
+
+    @Test fun hasChecksPresenceWithoutDecrypting() {
+        val prefs = MemoryPrefs()
+        val failOnDecrypt = object : SecretEnvelope.Sealer {
+            val inner = JceSealer()
+            override fun encrypt(plain: ByteArray) = inner.encrypt(plain)
+            override fun decrypt(iv: ByteArray, sealed: ByteArray): ByteArray = throw AssertionError("has() must not decrypt")
+        }
+        val store = SecretStore(prefs, failOnDecrypt)
+        assertFalse(store.has("missing"))
+        prefs.map["enc_key.enc"] = SecretEnvelope.PREFIX + "opaque-ciphertext"
+        assertTrue(store.has("enc_key"))
+        prefs.map["plain_key"] = "value"
+        assertTrue(store.has("plain_key"))
+        prefs.map["empty_key"] = ""
+        assertFalse(store.has("empty_key"))
+    }
 }

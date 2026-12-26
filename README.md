@@ -570,8 +570,10 @@ MariaDB and a cache next to the app, so leave about 2 GB free and expect the mem
 Put your games in the card's **Game library** folder (the module's `/romm/library`), one folder
 per platform, then start a scan from Romm. The first visit creates the administrator account:
 there is no default password, and port 8095 only answers on your network. Artwork and metadata
-providers (ScreenScraper, RetroAchievements, SteamGridDB, IGDB) are optional. Romm reads their
-keys from its start-up settings, and Homedroid has no place to enter them yet, so they stay off for now.
+providers (ScreenScraper, RetroAchievements, SteamGridDB, MobyGames, IGDB) are optional: open
+**Keys & settings** on the Romm card in the web dashboard to enter or clear their credentials.
+Secret values are encrypted on the phone, never shown again, and passed to Romm's API and worker
+when they start.
 
 Install **Fireshare** on a 64-bit phone to share game clips and videos as a gallery with public
 links. Put the files in the card's **Video library** folder (the module's `/videos`); Homedroid

@@ -503,6 +503,13 @@ function modules(p) {
       installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared,
       custom: !!def.custom};
     if (def.custom) o.image = def.images?.server || '';
+    if (def.envFields?.length) {
+      o.envFields = def.envFields.map(f => ({
+        key: f.key, label: f.label, secret: !!f.secret, configured: Boolean(a.envValues?.[f.key]),
+        ...(f.hint ? {hint: f.hint} : {}),
+        ...(f.url ? {url: f.url} : {}),
+      }));
+    }
     o.setupNotice = a.installed && !!def.setupNotice && !a.setupNoticeDismissed;
     o.startAfterCatalog = def.after || [];
     o.startAfterUser = a.startAfter || [];

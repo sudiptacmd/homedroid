@@ -1056,7 +1056,9 @@ class ServerService : Service() {
      * it may be one the user picked.
      */
     private fun wipe(app: AppDef, apps: Apps, alpine: Alpine, deleteLibrary: Boolean) {
-        val library = apps.libraryDir(app, Config(this), alpine)?.canonicalFile
+        val cfg = Config(this)
+        val library = apps.libraryDir(app, cfg, alpine)?.canonicalFile
+        cfg.clearModuleEnv(app.id, app.envFields)
         for (p in app.data) {
             Jobs.line("Deleting $p")
             alpine.removeGuest(p)

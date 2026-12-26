@@ -189,6 +189,54 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       a.setupNoticeDismissed = true;
       return ok;
     }
+    if (action === 'env') {
+      const fields = a.def.envFields || [];
+      if (!fields.length) fail(404, `${a.def.name} has no configurable settings`);
+      if (!a.installed) fail(409, `${a.def.name} isn't installed`);
+      const allowed = new Set(fields.map(f => f.key));
+      const toSet = {}, toClear = new Set();
+      if (b.values !== undefined && b.values !== null) {
+        if (typeof b.values !== 'object' || Array.isArray(b.values)) fail(400, 'values must be an object');
+        for (const key of Object.keys(b.values).sort()) {
+          if (!allowed.has(key)) fail(400, `Unknown setting "${key}"`);
+          const v = b.values[key];
+          if (v === null || v === '') { toClear.add(key); continue; }
+          if (typeof v !== 'string') fail(400, `Value for ${key} must be text`);
+          if (v.length > 4096) fail(400, `Value for ${key} is too long (maximum 4096 characters)`);
+          if (/[\u0000-\u001f\u007f\r\n]/.test(v)) fail(400, `Value for ${key} cannot contain newlines or control characters`);
+          toSet[key] = v;
+        }
+      }
+      if (b.clear !== undefined && b.clear !== null) {
+        if (!Array.isArray(b.clear)) fail(400, 'clear must be an array');
+        for (const key of b.clear) {
+          if (typeof key !== 'string') fail(400, 'clear entries must be setting names');
+          if (!allowed.has(key)) fail(400, `Unknown setting "${key}"`);
+          if (key in toSet) fail(400, `Cannot both set and clear ${key}`);
+          toClear.add(key);
+        }
+      }
+      const changed = Object.keys(toSet).length > 0 || toClear.size > 0;
+      if (changed) {
+        a.envValues = {...(a.envValues || {})};
+        for (const k of toClear) delete a.envValues[k];
+        for (const [k, v] of Object.entries(toSet)) a.envValues[k] = v;
+        const impacted = new Set(fields.filter(f => (f.key in toSet) || toClear.has(f.key)).flatMap(f => f.services?.length ? f.services : []));
+        F.serviceNames(a.def).forEach(n => {
+          const short = n.slice(a.def.id.length + 1);
+          if (!impacted.size || impacted.has(short)) F.bump(p, n);
+        });
+      }
+      return {
+        ok: true,
+        changed,
+        envFields: fields.map(f => ({
+          key: f.key, label: f.label, secret: !!f.secret, configured: Boolean(a.envValues?.[f.key]),
+          ...(f.hint ? {hint: f.hint} : {}),
+          ...(f.url ? {url: f.url} : {}),
+        })),
+      };
+    }
     if (action === 'setup-login') {
       if (!a.def.authSetup) fail(400, `${a.def.name} does not support dashboard login setup`);
       if (!a.installed) fail(409, `${a.def.name} isn't installed`);
@@ -224,6 +272,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     return job(p, `${verb} ${a.def.name}`, () => {
       if (action === 'update' && a.def.update?.kind === 'apk') p.alpineMigrationPending = false;
       a.installed = action !== 'remove'; if (action === 'install') a.enabled = true;
+      if (action === 'clear' || (action === 'remove' && b.deleteData)) a.envValues = {};
       if (action === 'install' || action === 'clear' || (action === 'remove' && b.deleteData)) {
         a.loginPending = Boolean(a.def.authSetup);
         a.notice = null;

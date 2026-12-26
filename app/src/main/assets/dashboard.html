@@ -3128,6 +3128,17 @@ const DASH_ROWS = [
   ['never used', 'nunca usado', 'لم يُستخدم قط', 'ещё не использовался', 'nie verwendet'],
   ['Revoke %1', 'Revogar %1', 'إلغاء %1', 'Отозвать %1', 'Widerrufen: %1'],
   ['Revoke %1?', 'Revogar %1?', 'إلغاء %1؟', 'Отозвать %1?', '%1 widerrufen?'],
+  ['Keys & settings', 'Chaves e configurações', 'المفاتيح والإعدادات', 'Ключи и настройки', 'Schlüssel & Einstellungen'],
+  ['Module settings', 'Configurações do módulo', 'إعدادات الوحدة', 'Настройки модуля', 'Moduleinstellungen'],
+  ['Configured', 'Configurado', 'مُعدّ', 'Настроено', 'Konfiguriert'],
+  ['Leave blank to keep current value', 'Deixe em branco para manter o valor atual', 'اتركه فارغًا للإبقاء على القيمة الحالية', 'Оставьте пустым, чтобы сохранить текущее значение', 'Leer lassen, um den aktuellen Wert zu behalten'],
+  ['Clear saved value', 'Remover valor salvo', 'مسح القيمة المحفوظة', 'Удалить сохранённое значение', 'Gespeicherten Wert löschen'],
+  ['Secret', 'Segredo', 'سري', 'Секрет', 'Geheim'],
+  ['Setup docs', 'Documentação', 'وثائق الإعداد', 'Документация', 'Anleitung'],
+  ['Saved values are passed to this module when it starts. Secret values are encrypted on the phone and never shown again.', 'Os valores salvos são passados a este módulo ao iniciar. Valores secretos são criptografados no celular e nunca são exibidos novamente.', 'تُمرَّر القيم المحفوظة إلى هذه الوحدة عند بدئها. تُشفَّر القيم السرية على الهاتف ولا تُعرض مرة أخرى أبدًا.', 'Сохранённые значения передаются модулю при запуске. Секретные значения шифруются на телефоне и больше не показываются.', 'Gespeicherte Werte werden diesem Modul beim Start übergeben. Geheime Werte werden auf dem Handy verschlüsselt und nie wieder angezeigt.'],
+  ['Saving restarts the affected services of this module to apply changes.', 'Salvar reinicia os serviços afetados deste módulo para aplicar as alterações.', 'يؤدي الحفظ إلى إعادة تشغيل الخدمات المتأثرة في هذه الوحدة لتطبيق التغييرات.', 'Сохранение перезапустит затронутые службы этого модуля для применения изменений.', 'Beim Speichern werden die betroffenen Dienste dieses Moduls neu gestartet, um die Änderungen zu übernehmen.'],
+  ['Module settings saved', 'Configurações do módulo salvas', 'تم حفظ إعدادات الوحدة', 'Настройки модуля сохранены', 'Moduleinstellungen gespeichert'],
+  ['No changes to save', 'Nenhuma alteração para salvar', 'لا توجد تغييرات للحفظ', 'Нет изменений для сохранения', 'Keine Änderungen zum Speichern'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -5297,6 +5308,9 @@ function modCard(x) {
   if (x.size) chips.push(`<span class="chip">${icon('download')}${esc(x.size)}</span>`);
   const waitsFor = x.installed ? startAfterNames(x) : [];
   if (waitsFor.length) chips.push(`<span class="chip" title="Waits for these modules to accept connections before it starts">${icon('port')}Starts after: <span class="ellipsis" translate="no">${esc(waitsFor.join(', '))}</span></span>`);
+  const envList = Array.isArray(x.envFields) ? x.envFields : [];
+  const envSet = envList.filter(f => f.configured).length;
+  if (x.installed && envSet) chips.push(`<span class="chip">${icon('key')}<span>Configured</span> <span translate="no">(${envSet}/${envList.length})</span></span>`);
   if (x.storageLabel) chips.push(`<span class="chip" title="${esc(x.storageDir || 'Inside the app')}">${icon('disk')}<span class="ellipsis">${esc(x.storageLabel)}: ${esc(x.storageDir || 'inside the app')}</span></span>`);
   const needsLogin = x.installed && x.enabled && x.state === 'running' && !!x.loginSetup?.pending;
   const openable = x.installed && x.enabled && x.state === 'running' && x.port && x.id !== 'ssh' && x.id !== 'ai' && x.openable !== false && !needsLogin;
@@ -5331,6 +5345,7 @@ function modCard(x) {
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
+      ${x.installed && envList.length ? `<button class="btn sm" data-act="modEnv" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}Keys &amp; settings</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
@@ -5582,6 +5597,92 @@ async function startOrderEdit(id) {
   if (body) run(api(`modules/${x.id}/start-after`, {method: 'POST', body}), 'Start order saved');
 }
 // ---- End start order -------------------------------------------------------------------
+
+// ---- Module env ------------------------------------------------------------------------
+/** Builds a partial POST /api/modules/<id>/env payload: untouched fields are omitted. */
+function buildModuleEnvPayload(fields, form) {
+  const values = {}, clear = [];
+  for (const f of fields || []) {
+    const clearBox = form.querySelector(`[data-env-clear="${f.key}"]`);
+    if (clearBox && clearBox.checked) {
+      clear.push(f.key);
+      continue;
+    }
+    const input = form.querySelector(`[name="${f.key}"]`);
+    const v = input ? String(input.value || '') : '';
+    if (v.length > 0) values[f.key] = v;
+  }
+  return {values, clear};
+}
+/** Modal for entering or clearing declarative envFields on a catalog module without echoing secrets. */
+function moduleEnvDialog(x) {
+  const dlg = $('#modal'), form = $('#modalForm');
+  const fields = Array.isArray(x.envFields) ? x.envFields : [];
+  const rows = fields.map(f => {
+    const safeUrl = typeof f.url === 'string' && /^https:\/\/[^\s]+$/.test(f.url) ? f.url : '';
+    const badges = [
+      f.configured ? '<span class="badge running">Configured</span>' : '<span class="badge plain">Not set</span>',
+      f.secret ? '<span class="badge plain">Secret</span>' : '',
+    ].filter(Boolean).join(' ');
+    return `<div class="field" style="gap:6px">
+      <div class="row" style="align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <label for="modenv-${esc(f.key)}" translate="no" style="font-weight:500">${esc(f.label)}</label>
+        <span class="row" style="gap:6px">${badges}</span>
+      </div>
+      <input id="modenv-${esc(f.key)}" name="${esc(f.key)}" type="${f.secret ? 'password' : 'text'}" class="mono" maxlength="4096" autocomplete="${f.secret ? 'new-password' : 'off'}" spellcheck="false" placeholder="${f.configured ? 'Leave blank to keep current value' : 'Not set'}">
+      <div class="hint"><code class="mono">${esc(f.key)}</code>${f.hint ? ` · <span translate="no">${esc(f.hint)}</span>` : ''}${safeUrl ? ` · <a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer">Setup docs</a>` : ''}</div>
+      ${f.configured ? `<label class="check"><input type="checkbox" data-env-clear="${esc(f.key)}" style="width:auto"> Clear saved value</label>` : ''}
+    </div>`;
+  }).join('');
+  form.innerHTML = `
+    <div class="dlg-head"><h3 id="modalTitle">Module settings</h3></div>
+    <div class="dlg-body">
+      <div class="hint" translate="no">${esc(x.name)}</div>
+      <div class="hint">Saved values are passed to this module when it starts. Secret values are encrypted on the phone and never shown again.</div>
+      ${x.enabled && x.state === 'running' ? '<div class="hint">Saving restarts the affected services of this module to apply changes.</div>' : ''}
+      ${rows}
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">Save</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  for (const box of form.querySelectorAll('[data-env-clear]')) {
+    box.onchange = () => {
+      const input = form.querySelector(`[name="${box.dataset.envClear}"]`);
+      if (!input) return;
+      input.disabled = !!box.checked;
+      if (box.checked) input.value = '';
+    };
+  }
+  return new Promise(resolve => {
+    dlg.onclose = () => {
+      const payload = dlg.returnValue === 'ok' ? buildModuleEnvPayload(fields, form) : null;
+      form.replaceChildren();
+      resolve(payload);
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+  });
+}
+async function editModuleEnv(id) {
+  const x = findMod(id);
+  if (!x || !Array.isArray(x.envFields) || !x.envFields.length) return;
+  const payload = await moduleEnvDialog(x);
+  if (!payload) return;
+  if (!Object.keys(payload.values).length && !payload.clear.length) {
+    toast('No changes to save');
+    return;
+  }
+  try {
+    const res = await api(`modules/${encodeURIComponent(x.id)}/env`, {method: 'POST', body: payload});
+    if (Array.isArray(res?.envFields)) x.envFields = res.envFields;
+    toast('Module settings saved');
+    refresh();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+// ---- End module env --------------------------------------------------------------------
 
 // ---- Custom containers -----------------------------------------------------------------
 function customFormatEnv(env) {
@@ -7401,6 +7502,7 @@ const ACT = {
   removeMod: b => removeMod(findMod(b.dataset.id)),
   modGate: b => modGate(findMod(b.dataset.id)),
   startOrder: b => startOrderEdit(b.dataset.id),
+  modEnv: b => editModuleEnv(b.dataset.id),
   mcEula: () => minecraftEula(),
   mcSettings: () => minecraftSettings(),
   addCustomMod: () => addCustomMod(),
