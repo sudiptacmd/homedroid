@@ -901,8 +901,7 @@ class Dashboard(private val ctx: Context) {
         }
         cfg.gentleShellServerEnabled = settings.serverEnabled
         cfg.gentleShellPhoneAccess = settings.phoneAccess
-        val cleanedRoutes = GentleShellCore.stripGenericTailscaleRoute(cfg.tailscaleAppRoutes)
-        if (cleanedRoutes != cfg.tailscaleAppRoutes) cfg.tailscaleAppRoutes = cleanedRoutes
+        cfg.editTailscaleAppRoutes(GentleShellCore::stripGenericTailscaleRoute)
         ServerService.reconcile(ctx)
         if (!(settings.serverEnabled && settings.phoneAccess) && cfg.tailscaleEnabled) {
             Thread({ Tailscale(paths, cfg).apply() }, "homedroid-gs-tailscale").start()
@@ -980,7 +979,7 @@ class Dashboard(private val ctx: Context) {
     private fun t3CodePair(): Response {
         val (app, err) = requireRunningT3Code()
         if (app == null) return err!!
-        if (!t3CodeTailnet()) return Response.error(409, "Turn on Tailscale in T3 Code's settings first")
+        if (!cfg.tailscaleEnabled || !t3CodeTailnet()) return Response.error(409, "Turn on Tailscale in T3 Code's settings first")
         return t3CodeAnswer(T3Code.createPairing(alpine, apps, app, t3CodeDns()))
     }
 
@@ -1662,13 +1661,13 @@ class Dashboard(private val ctx: Context) {
             )
             if (error != null) return Response.error(400, error)
             TailscaleServeCore.routesJson(appRouteList)
-        } else cfg.tailscaleAppRoutes
+        } else null
         cfg.tailscaleHostname = host
         cfg.tailscaleLoginServer = loginServer
         cfg.tailscaleRoutes = routes.joinToString(",")
         cfg.tailscaleTags = tags.joinToString(",")
         cfg.tailscaleServe = serve
-        cfg.tailscaleAppRoutes = appRoutes
+        if (appRoutes != null) cfg.editTailscaleAppRoutes { appRoutes }
         if (body.has("exitNode")) cfg.tailscaleExitNode = body.optBoolean("exitNode")
         if (body.has("proxy")) cfg.tailscaleProxy = body.optBoolean("proxy")
         // An empty key keeps the saved one; "clearAuthKey" forgets it.

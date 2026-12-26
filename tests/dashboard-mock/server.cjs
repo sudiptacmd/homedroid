@@ -698,7 +698,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           p.tailscale.appRoutes = routes;
         } else if (s[2] === 'push') {
           if (b.enabled && now.connectOn) fail(502, 'T3 Connect already sends notifications');
-          if (t3.linked) t3.publishAgentActivity = b.enabled;
+          if (t3.linked) { if (t3.linkMode === 'publish_only') t3.publishAgentActivity = b.enabled; }
           else { const c = code(); Object.assign(t3, b.enabled ? {publishAuthUrl: `https://accounts.t3.codes/device?user_code=${c}`, publishAuthCode: c} : {publishAuthUrl: null, publishAuthCode: null}); }
         } else if (!b.enabled) {
           if (now.connectOn) Object.assign(t3, none);
@@ -713,7 +713,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       }
       if (s[2] === 'pair' && s.length === 3) {
         requireRunning();
-        if (!F.t3codeJson(p).tailscaleOn) fail(409, "Turn on Tailscale in T3 Code's settings first");
+        if (!p.core.tailscale || !F.t3codeJson(p).tailscaleOn) fail(409, "Turn on Tailscale in T3 Code's settings first");
         const token = (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 12).toUpperCase();
         const dns = p.core.tailscale ? `${p.tailscale.hostname}.tail1234.ts.net` : '';
         p.t3code = {

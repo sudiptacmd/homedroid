@@ -64,6 +64,7 @@ object T3Code {
     }
 
     /** Turns T3 Code's own tailnet address on or off; saved only once Tailscale accepted it. Returns an error message, or null. */
+    @Synchronized
     fun setTailscale(paths: Paths, cfg: Config, on: Boolean): String? {
         if (on && !cfg.tailscaleEnabled) return "Turn on Tailscale first"
         if (cfg.tailscaleEnabled) {
@@ -73,7 +74,7 @@ object T3Code {
                 .forEach { old -> tailscale.publish(old, false)?.let { return it } }
             if (on) tailscale.publish(T3CodeCore.ROUTE, true)?.let { return it }
         }
-        cfg.tailscaleAppRoutes = T3CodeCore.withTailnetRoute(cfg.tailscaleAppRoutes, on)
+        cfg.editTailscaleAppRoutes { T3CodeCore.withTailnetRoute(it, on) }
         return null
     }
 
@@ -83,6 +84,7 @@ object T3Code {
     ): T3CodeCore.Status {
         val now = status(alpine, apps, app, tailscaleDns)
         return when {
+            on && now.error != null -> now
             on && now.connectOn() -> now.copy(error = "T3 Connect already sends notifications")
             on && now.linked -> setPublish(alpine, apps, app, true, tailscaleDns)
             on -> startPublishOnly(alpine, apps, app, tailscaleDns, onLinked)
@@ -102,7 +104,9 @@ object T3Code {
                 else -> now
             }
         }
-        if (now.connectOn()) return now
+        if (now.connectOn() || now.error != null) return now
+        // Finishing an older notifications sign-in later would link the phone a second time.
+        if (publishProc.get() != null) cancelPublishOnly(tailscaleDns)
         // A notifications-only link has no tunnel, and the CLI refuses a second link on top of it.
         if (now.linked) unlinkConnect(alpine, apps, app, tailscaleDns).let { if (it.error != null) return it }
         return connectFor(alpine, apps, app, email, tailscaleDns)
