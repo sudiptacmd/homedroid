@@ -1,11 +1,35 @@
-/* Host test for src/syscall/time64.h, the pure part of proot-time64-clock.patch.
- * Run through native/tests/time64-test.sh, which extracts the header from the patch. */
+/* Run through native/tests/time64-test.sh, which extracts the code from the patch. */
 #include <assert.h>
 #include <stdio.h>
 #include "time64.h"
 
+/* Exercise the actual ARM switch case with a synthetic guest stack. */
+enum { AT_NULL = 0, AT_IGNORE = 1, AT_RANDOM = 25, AT_SYSINFO_EHDR = 33 };
+typedef struct { uint32_t type, value; } Aux;
+
+static void check_auxv(int hide)
+{
+	Aux stack[] = {{AT_SYSINFO_EHDR, 0xf0000000}, {AT_RANDOM, 123}, {AT_NULL, 0}};
+	for (Aux *vector = stack; vector->type != AT_NULL; vector++) {
+		switch (vector->type) {
+#define ARCH_ARM_EABI 1
+#define getenv(key) (hide && !strcmp(key, "PROOT_NO_VDSO") ? "1" : NULL)
+#include "auxv.inc"
+#undef getenv
+#undef ARCH_ARM_EABI
+		default: break;
+		}
+	}
+	assert(stack[0].type == (hide ? AT_IGNORE : AT_SYSINFO_EHDR));
+	assert(stack[0].value == (hide ? 0 : 0xf0000000));
+	assert(stack[1].type == AT_RANDOM && stack[1].value == 123);
+}
+
 int main(void)
 {
+	check_auxv(0);
+	check_auxv(1);
+
 	/* The syscalls musl calls first on 32-bit ARM. */
 	assert(time64_classify(403) == TIME64_GETTIME);
 	assert(time64_classify(406) == TIME64_GETRES);
