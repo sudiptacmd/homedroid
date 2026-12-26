@@ -135,4 +135,51 @@ class StorageCoreTest {
             raw.setReadable(true, true)
         }
     }
+
+    @Test fun rawMountScanUnionsMountNamesWhenParentListIsEmpty() {
+        val raw = tmp.newFolder("media_rw")
+        val fromMountInfo = tmp.newFolder("media_rw", "0123456789ABCDEF")
+        val realCanonical = raw.canonicalFile
+        val emptyListingDir = object : File(realCanonical.path) {
+            override fun getCanonicalFile(): File = object : File(realCanonical.path) {
+                override fun list(): Array<String> = emptyArray()
+            }
+        }
+        val discovered = StorageCore.scanMediaRw(emptyListingDir) { listOf(fromMountInfo.name) }
+        assertEquals(listOf(fromMountInfo.canonicalFile), discovered)
+    }
+
+    @Test fun rawMountReplacesZeroSpacePublicMount() {
+        val publicRoot = tmp.newFolder("storage", "AAAA-0001")
+        val rawRoot = tmp.newFolder("media_rw", "aaaa-0001")
+        val declared = listOf(VolumeCandidate(publicRoot, "Samsung USB", true, false, true))
+
+        val merged = StorageCore.merge(declared, emptyList(), listOf(rawRoot)) { it == rawRoot }
+
+        assertEquals(listOf(rawRoot), merged.map { it.root })
+        assertEquals("Samsung USB", merged.single().description)
+        assertTrue(merged.single().usb && merged.single().removable && !merged.single().primary)
+    }
+
+    @Test fun rawMountKeepsHealthyPublicMountWhenBothHaveSpace() {
+        val publicRoot = tmp.newFolder("storage", "AAAA-0001")
+        val rawRoot = tmp.newFolder("media_rw", "aaaa-0001")
+        val declared = listOf(VolumeCandidate(publicRoot, "Samsung USB", true, false, false))
+
+        val merged = StorageCore.merge(declared, emptyList(), listOf(rawRoot)) { true }
+
+        assertEquals(listOf(publicRoot), merged.map { it.root })
+        assertFalse(merged.single().usb)
+    }
+
+    @Test fun rawMountDoesNotReplaceZeroSpacePublicMountWhenRawAlsoHasNoSpace() {
+        val publicRoot = tmp.newFolder("storage", "AAAA-0001")
+        val rawRoot = tmp.newFolder("media_rw", "aaaa-0001")
+        val declared = listOf(VolumeCandidate(publicRoot, "Samsung USB", true, false, false))
+
+        val merged = StorageCore.merge(declared, emptyList(), listOf(rawRoot)) { false }
+
+        assertEquals(listOf(publicRoot), merged.map { it.root })
+        assertFalse(merged.single().usb)
+    }
 }
