@@ -771,6 +771,7 @@ class Dashboard(private val ctx: Context) {
                 DiagnosticsCore.Module(a.id, appState(JSONObject(), a).getString("state"), AppUpdates.statusFor(ctx, apps, alpine, a)?.status)
             },
             solverLog = solver.log.tail(DiagnosticsCore.MAX_SERVICE_LINES + 1),
+            rootLog = RootAudit.log(ctx).lines(),
             memoryOnlyLogs = LogStore.memoryOnly,
         )
         return Response(

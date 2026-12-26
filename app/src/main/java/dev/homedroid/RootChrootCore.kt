@@ -158,6 +158,15 @@ object RootChrootCore {
         return "$term\nsleep $graceSeconds\n$kill"
     }
 
+    /**
+     * The daemons in [stopped] that ran in the chroot and are about to start outside it: the files they wrote as
+     * root have to be the app's again first, or proot can't open them.
+     */
+    fun handback(stopped: List<Spec>, starting: List<Spec>): List<String> {
+        val outside = starting.filterNot { isChroot(it.command) }.map { it.name }.toSet()
+        return stopped.filter { isChroot(it.command) && it.name in outside }.map { it.name }
+    }
+
     fun probeCommand(launcher: String, rootfs: String, probeDir: String, aliases: List<String>): String =
         "/system/bin/sh ${RootCore.quote(launcher)} --probe ${RootCore.quote(rootfs)} ${RootCore.quote(probeDir)} " +
             aliases.joinToString(" ") { RootCore.quote(it) }
