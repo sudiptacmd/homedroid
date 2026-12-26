@@ -3128,6 +3128,10 @@ const DASH_ROWS = [
   ['never used', 'nunca usado', 'لم يُستخدم قط', 'ещё не использовался', 'nie verwendet'],
   ['Revoke %1', 'Revogar %1', 'إلغاء %1', 'Отозвать %1', 'Widerrufen: %1'],
   ['Revoke %1?', 'Revogar %1?', 'إلغاء %1؟', 'Отозвать %1?', '%1 widerrufen?'],
+// Dynamic DNS: IPv6 only
+  ['IPv6 only', 'Somente IPv6', 'IPv6 فقط', 'Только IPv6', 'Nur IPv6'],
+  ['IPv6 only<br><span>Keeps just the AAAA record and leaves any A record alone. For connections without a public IPv4 address.</span>', 'Somente IPv6<br><span>Mantém apenas o registro AAAA e não mexe em nenhum registro A. Para conexões sem endereço IPv4 público.</span>', 'IPv6 فقط<br><span>يحدّث سجل AAAA وحده ويترك أي سجل A كما هو. للاتصالات التي ليس لها عنوان IPv4 عام.</span>', 'Только IPv6<br><span>Обновляет только запись AAAA и не трогает запись A. Для подключений без публичного адреса IPv4.</span>', 'Nur IPv6<br><span>Hält nur den AAAA-Eintrag aktuell und lässt einen A-Eintrag unverändert. Für Anschlüsse ohne öffentliche IPv4-Adresse.</span>'],
+  ['The full name of the record to keep current.', 'O nome completo do registro a manter atualizado.', 'الاسم الكامل للسجل المطلوب إبقاؤه محدّثًا.', 'Полное имя записи, которую нужно обновлять.', 'Der vollständige Name des Eintrags, der aktuell gehalten werden soll.'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -8485,7 +8489,7 @@ const ddnsName = e => e.provider === 'duckdns' ? e.domain.split(',').map(x => x.
 /** The POST body for a DDNS entry; a blank token keeps the saved one. */
 function ddnsBody(f) {
   const base = {...(f.id ? {id: f.id} : {}), provider: f.provider, token: f.token || '', ipv6: !!f.ipv6, enabled: f.enabled !== false};
-  return f.provider === 'duckdns' ? {...base, domain: f.domain.trim()} : {...base, zone: f.zone.trim(), record: f.record.trim(), proxied: !!f.proxied};
+  return f.provider === 'duckdns' ? {...base, domain: f.domain.trim()} : {...base, zone: f.zone.trim(), record: f.record.trim(), proxied: !!f.proxied, ...(f.ipv6Only ? {ipv6: true, ipv6Only: true} : {})};
 }
 
 // Deployments
@@ -9418,7 +9422,7 @@ async function renderDdns() {
 function ddnsCard(e) {
   const p = DDNS_PROVIDERS[e.provider] || {name: e.provider}, bad = e.result === 'error', ip = [e.ip, e.ipv6 && e.ipv6Address].filter(Boolean).join(' · ');
   return `<div class="card mod"><div class="mod-head"><div class="avatar ddns-${esc(e.provider)}" title="${esc(p.name)}" translate="no">${esc(p.name.slice(0, 2))}</div>
-    <div class="grow"><div class="title ellipsis" title="${esc(ddnsName(e))}">${esc(ddnsName(e))}</div><div class="chips"><span class="chip" translate="no">${esc(p.name)}</span>${e.ipv6 ? '<span class="chip">IPv6</span>' : ''}${e.proxied ? '<span class="chip">Proxied</span>' : ''}</div></div>
+    <div class="grow"><div class="title ellipsis" title="${esc(ddnsName(e))}">${esc(ddnsName(e))}</div><div class="chips"><span class="chip" translate="no">${esc(p.name)}</span>${e.ipv6Only ? '<span class="chip">IPv6 only</span>' : e.ipv6 ? '<span class="chip">IPv6</span>' : ''}${e.proxied ? '<span class="chip">Proxied</span>' : ''}</div></div>
     ${switchBtn('ddnsToggle', e.enabled, (e.enabled ? 'Pause ' : 'Resume ') + ddnsName(e), `data-id="${esc(e.id)}"`)}</div>
     <div class="ddns-state">${!e.lastCheck && !e.lastUpdate ? '<span class="badge starting">Waiting for the first update</span>' : bad ? '<span class="badge failed">Update failed</span>' : '<span class="badge running">Up to date</span>'}
       ${ip ? `<span class="mono hint" translate="no">${esc(ip)}</span>` : ''}</div>
@@ -9434,23 +9438,33 @@ function ddnsForm(e) {
     <input type="hidden" name="provider" value="${esc(x.provider)}">
     <div data-prov="duckdns" class="${x.provider === 'duckdns' ? '' : 'hidden'} fgrid"><label class="field">DuckDNS name<input name="domain" placeholder="myhome" value="${esc(x.domain || '')}" spellcheck="false" autocomplete="off"><span class="hint">Like <span class="mono">myhome</span> for myhome.duckdns.org; separate several with commas.</span></label></div>
     <div data-prov="cloudflare" class="${x.provider === 'cloudflare' ? '' : 'hidden'} fgrid"><label class="field">Zone<input name="zone" placeholder="example.com" value="${esc(x.zone || '')}" spellcheck="false" autocomplete="off"><span class="hint">The zone’s domain, or its 32-character zone ID.</span></label>
-      <label class="field">Record<input name="record" placeholder="home.example.com" value="${esc(x.record || '')}" spellcheck="false" autocomplete="off"><span class="hint">The full name of the A record to keep current.</span></label>
+      <label class="field">Record<input name="record" placeholder="home.example.com" value="${esc(x.record || '')}" spellcheck="false" autocomplete="off"><span class="hint">The full name of the record to keep current.</span></label>
       <label class="check"><input type="checkbox" name="proxied" ${x.proxied ? 'checked' : ''}><span>Proxied through Cloudflare<br><span class="hint">Hides your address. Only web traffic then passes; ports other than HTTP(S) won’t reach you.</span></span></label></div>
     <label class="field">${x.provider === 'cloudflare' ? 'API token' : 'Token'}<input name="token" type="password" autocomplete="new-password" spellcheck="false" ${e ? '' : 'required'} placeholder="${e ? 'Saved. Leave empty to keep it' : ''}"><span class="hint" id="ddnsTokenHint">${x.provider === 'cloudflare' ? 'A Cloudflare API token with Zone → DNS → Edit for this zone.' : 'The token from your DuckDNS account page.'} It is stored on this phone and never shown again.</span></label>
     <label class="check"><input type="checkbox" name="ipv6" ${x.ipv6 ? 'checked' : ''}><span>Also keep an IPv6 (AAAA) record</span></label>
+    <label class="check${x.provider === 'cloudflare' ? '' : ' hidden'}" data-prov="cloudflare"><input type="checkbox" name="ipv6Only" data-change="ddnsIpv6Only" ${x.ipv6Only ? 'checked' : ''}><span>IPv6 only<br><span class="hint">Keeps just the AAAA record and leaves any A record alone. For connections without a public IPv4 address.</span></span></label>
     <label class="check"><input type="checkbox" name="enabled" ${x.enabled !== false ? 'checked' : ''}><span>Update automatically (checked every 5 minutes)</span></label>
     ${notice('info', 'Dynamic DNS only keeps the name pointing at your home. To reach this phone from outside you still need to <b>forward the port on your router</b> (to the phone’s port 8080 for web), or use a Cloudflare Tunnel instead.')}`,
     submit: async form => {
       const f = form.elements, provider = f.provider.value;
-      await api('ddns', {method: 'POST', body: ddnsBody({id: e?.id, provider, token: f.token.value, ipv6: f.ipv6.checked, enabled: f.enabled.checked, domain: f.domain.value, zone: f.zone.value, record: f.record.value, proxied: f.proxied.checked})});
+      await api('ddns', {method: 'POST', body: ddnsBody({id: e?.id, provider, token: f.token.value, ipv6: f.ipv6.checked, enabled: f.enabled.checked, domain: f.domain.value, zone: f.zone.value, record: f.record.value, proxied: f.proxied.checked, ipv6Only: f.ipv6Only.checked})});
       toast(e ? 'Saved' : 'Added; updating now'); refresh();
     }});
+  ddnsSyncIpv6($('#modalForm'));
 }
+/** "IPv6 only" (Cloudflare) already includes the AAAA record, so the other IPv6 box is shown ticked and locked. */
+function ddnsSyncIpv6(form) {
+  const f = form.elements, only = f.provider.value === 'cloudflare' && f.ipv6Only.checked;
+  if (only && !f.ipv6.disabled) { f.ipv6.dataset.was = f.ipv6.checked ? '1' : ''; f.ipv6.checked = true; }
+  else if (!only && f.ipv6.disabled) f.ipv6.checked = !!f.ipv6.dataset.was;
+  f.ipv6.disabled = only;
+}
+CHG.ddnsIpv6Only = el => ddnsSyncIpv6(el.form);
 Object.assign(ACT, {
   ddnsEdit: b => ddnsForm(b.dataset.id ? ddns.entries.find(x => x.id === b.dataset.id) : null),
-  ddnsProv(b) { setSeg(b); const f = $('#modalForm'); f.elements.provider.value = b.dataset.p; $$('[data-prov]', f).forEach(x => x.classList.toggle('hidden', x.dataset.prov !== b.dataset.p)); },
+  ddnsProv(b) { setSeg(b); const f = $('#modalForm'); f.elements.provider.value = b.dataset.p; $$('[data-prov]', f).forEach(x => x.classList.toggle('hidden', x.dataset.prov !== b.dataset.p)); ddnsSyncIpv6(f); },
   ddnsUpdate(b) { b.disabled = true; run(api(`ddns/${encodeURIComponent(b.dataset.id)}/update`, {method: 'POST'}), 'Updated').then(() => { b.disabled = false; }); },
-  ddnsToggle(b) { const e = ddns.entries.find(x => x.id === b.dataset.id); run(api('ddns', {method: 'POST', body: {id: e.id, provider: e.provider, token: '***', ipv6: e.ipv6, enabled: !e.enabled, ...(e.provider === 'duckdns' ? {domain: e.domain} : {zone: e.zone, record: e.record, proxied: e.proxied})}}), e.enabled ? 'Paused' : 'Resumed'); },
+  ddnsToggle(b) { const e = ddns.entries.find(x => x.id === b.dataset.id); run(api('ddns', {method: 'POST', body: {id: e.id, provider: e.provider, token: '***', ipv6: e.ipv6, enabled: !e.enabled, ...(e.provider === 'duckdns' ? {domain: e.domain} : {zone: e.zone, record: e.record, proxied: e.proxied, ipv6Only: !!e.ipv6Only})}}), e.enabled ? 'Paused' : 'Resumed'); },
   async ddnsDelete(b) { if (await ask({title: `Delete ${b.dataset.name}?`, text: 'The phone stops updating this name. The DNS record stays as it is.', confirm: 'Delete', danger: true})) run(api('ddns/' + encodeURIComponent(b.dataset.id), {method: 'DELETE'}), 'Deleted'); },
 });
 registerPage('ddns', renderDdns, 0);
