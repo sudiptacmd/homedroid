@@ -534,7 +534,7 @@ class Ai(context: Context) {
                 ServerService.reconcile(ctx)
                 val deadline = System.currentTimeMillis() + 30_000
                 while (ServerService.supervisor?.daemons?.any { it.spec.name == SERVICE } != false && System.currentTimeMillis() < deadline) Thread.sleep(500)
-                llama.benchmark = llama.bench(file, Jobs::line)
+                llama.benchmark = llama.bench(file, Jobs::line, threads = cfg.effectiveThreads)
                 null
             } finally { benchmarking = false }
         }

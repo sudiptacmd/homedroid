@@ -234,12 +234,13 @@ class LlamaRuntime(context: Context) {
     /**
      * Measures prompt reading and writing speed with [model] on the CPU and on each GPU
      * (llama-bench, a short run). The model server must be stopped first, for the memory.
+     * Pass [threads] matching `llama-server`'s `-t` so big.LITTLE CPUs are benchmarked accurately.
      */
-    fun bench(model: File, log: (String) -> Unit): JSONObject {
+    fun bench(model: File, log: (String) -> Unit, threads: Int = 0): JSONObject {
         val result = JSONObject().put("model", model.name).put("bytes", model.length()).put("at", System.currentTimeMillis())
         fun one(label: String, args: List<String>, cpuOnly: Boolean = false): JSONObject? {
             log("Benchmarking on $label…")
-            val (rc, out) = run("llama-bench", listOf("-m", model.absolutePath, "-p", "128", "-n", "48", "-r", "2", "-o", "json") + args, 900, cpuOnly)
+            val (rc, out) = run("llama-bench", LlamaBackendsCore.benchArgs(model.absolutePath, threads, args), 900, cpuOnly)
             if (rc != 0) {
                 // The cause is rarely on the last line (backend loading is logged after it).
                 log("  $label failed (exit $rc):")

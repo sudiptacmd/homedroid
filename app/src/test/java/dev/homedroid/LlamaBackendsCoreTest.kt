@@ -59,4 +59,38 @@ class LlamaBackendsCoreTest {
         assertFalse(LlamaBackendsCore.gpuUnsupported(1, "out of memory"))
         assertFalse(LlamaBackendsCore.gpuUnsupported(0, ""))
     }
+
+    @Test fun benchArgsIncludesThreadsOnlyWhenPositive() {
+        assertEquals(
+            listOf("-m", "/models/qwen.gguf", "-p", "128", "-n", "48", "-r", "2", "-o", "json", "-t", "4", "-ngl", "0", "-dev", "none"),
+            LlamaBackendsCore.benchArgs("/models/qwen.gguf", threads = 4, extraArgs = listOf("-ngl", "0", "-dev", "none")),
+        )
+        assertEquals(
+            listOf("-m", "/models/qwen.gguf", "-p", "128", "-n", "48", "-r", "2", "-o", "json", "-t", "1", "-ngl", "999", "-dev", "Vulkan0"),
+            LlamaBackendsCore.benchArgs("/models/qwen.gguf", threads = 1, extraArgs = listOf("-ngl", "999", "-dev", "Vulkan0")),
+        )
+        assertEquals(
+            listOf("-m", "/models/qwen.gguf", "-p", "128", "-n", "48", "-r", "2", "-o", "json", "-ngl", "0", "-dev", "none"),
+            LlamaBackendsCore.benchArgs("/models/qwen.gguf", threads = 0, extraArgs = listOf("-ngl", "0", "-dev", "none")),
+        )
+        assertEquals(
+            listOf("-m", "/models/qwen.gguf", "-p", "128", "-n", "48", "-r", "2", "-o", "json", "-ngl", "0", "-dev", "none"),
+            LlamaBackendsCore.benchArgs("/models/qwen.gguf", threads = -1, extraArgs = listOf("-ngl", "0", "-dev", "none")),
+        )
+        assertEquals(
+            listOf("-m", "/models/qwen.gguf", "-p", "128", "-n", "48", "-r", "2", "-o", "json"),
+            LlamaBackendsCore.benchArgs("/models/qwen.gguf", threads = Int.MIN_VALUE),
+        )
+    }
+
+    @Test fun benchArgsDefaultsAndPathsWithSpaces() {
+        assertEquals(
+            listOf("-m", "/models/My Model.gguf", "-p", "128", "-n", "48", "-r", "2", "-o", "json"),
+            LlamaBackendsCore.benchArgs("/models/My Model.gguf"),
+        )
+        assertEquals(
+            listOf("-m", "/models/My Model.gguf", "-p", "128", "-n", "48", "-r", "2", "-o", "json", "-t", "6", "-ngl", "999", "-dev", "GPUOpenCL"),
+            LlamaBackendsCore.benchArgs("/models/My Model.gguf", threads = 6, extraArgs = listOf("-ngl", "999", "-dev", "GPUOpenCL")),
+        )
+    }
 }
