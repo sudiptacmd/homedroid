@@ -924,6 +924,59 @@
     }
   },
   {
+    "id": "mariadb",
+    "name": "MariaDB",
+    "description": "Standalone MariaDB database server. Runs without Android root and keeps its database files in Homedroid's private app storage.",
+    "port": 3307,
+    "arches": ["arm64", "amd64"],
+    "size": "≈ 100 MB",
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "images": {
+      "server": "mariadb:12.3.4"
+    },
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "MARIADB_ROOT_PASSWORD": "{{secret}}",
+          "MARIADB_ROOT_HOST": "%",
+          "MARIADB_DATABASE": "homedroid",
+          "MARIADB_USER": "homedroid",
+          "MARIADB_PASSWORD": "{{secret}}",
+          "MARIADB_INITDB_SKIP_TZINFO": "1"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "d=/var/lib/mysql\n# MariaDB's entrypoint removes root@hostname during first initialization.\n# Under PRoot Android reports localhost; keep the local root account intact.\ne=/tmp/homedroid-mariadb-entrypoint.sh\nsed \"s/@@hostname,/IF(@@hostname='localhost','',@@hostname),/\" /usr/local/bin/docker-entrypoint.sh > \"$e\"\nchmod 755 \"$e\"\nexec \"$e\" mariadbd \"$@\"",
+          "sh"
+        ],
+        "args": [
+          "--port=3307",
+          "--bind-address=0.0.0.0",
+          "--innodb-use-native-aio=0",
+          "--innodb-buffer-pool-size=64M",
+          "--skip-name-resolve"
+        ],
+        "binds": [
+          ["@data/mysql", "/var/lib/mysql"]
+        ]
+      }
+    ],
+    "openable": false,
+    "connection": {
+      "username": "root",
+      "passwordFile": "@data/.secret"
+    },
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
     "id": "romm",
     "name": "Romm",
     "description": "Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.",
