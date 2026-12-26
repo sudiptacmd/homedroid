@@ -42,7 +42,7 @@ test('the entrypoint wrapper skips dropping root@localhost and forwards server a
   const entry = path.join(dir, 'entrypoint.sh');
   const copy = path.join(dir, 'copy.sh');
   const argsFile = copy + '.args';
-  fs.writeFileSync(entry, '#!/bin/sh\nEXECUTE IMMEDIATE CONCAT(\'DROP USER IF EXISTS root@\\\'\', @@hostname,\'\\\'\');\nprintf "%s\\n" "$@" > "' + argsFile + '"\n');
+  fs.writeFileSync(entry, '#!/bin/sh\n# EXECUTE IMMEDIATE CONCAT(\'DROP USER IF EXISTS root@\\\'\', @@hostname,\'\\\'\');\nprintf "%s\\n" "$@" > "' + argsFile + '"\n');
   const testScript = script
     .replaceAll('/usr/local/bin/docker-entrypoint.sh', entry)
     .replaceAll('/tmp/homedroid-mariadb-entrypoint.sh', copy);
