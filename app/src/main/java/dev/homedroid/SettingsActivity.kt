@@ -9,8 +9,13 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
+import android.widget.CheckBox
 import org.json.JSONObject
 import java.io.File
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.TextStyle
 import java.util.Locale
 
 /** Phone settings, grouped by topic; edits happen in bottom sheets and apply when saved. */
@@ -24,6 +29,7 @@ class SettingsActivity : MobileActivity() {
     private lateinit var standbyAfter: MobileUi.ListRow
     private lateinit var autostart: MobileUi.SwitchRow
     private lateinit var memoryLogs: MobileUi.SwitchRow
+    private lateinit var schedule: MobileUi.ListRow
     private lateinit var ssh: MobileUi.SwitchRow
     private lateinit var sshPort: MobileUi.ListRow
     private lateinit var web: MobileUi.SwitchRow
@@ -113,6 +119,10 @@ class SettingsActivity : MobileActivity() {
             ServerService.applyLogStorage(this, it)
         }
         server.item(memoryLogs.view)
+        schedule = design.listRow(Icon.Calendar, getString(R.string.settings_schedule), getString(R.string.settings_schedule_body)) {
+            editSchedule()
+        }
+        server.item(schedule.view)
 
         // Services & connections
         val services = design.group(page, getString(R.string.settings_services), getString(R.string.settings_services_body))
@@ -261,6 +271,23 @@ class SettingsActivity : MobileActivity() {
         standbyAfter.setValue(getString(R.string.settings_minutes_short, cfg.standbyMinutes))
         autostart.set(cfg.autostart, animate = false)
         memoryLogs.set(cfg.memoryOnlyLogs, animate = false)
+        val sch = ServerSchedule.load(this)
+        schedule.setValue(
+            if (sch.enabled) getString(R.string.settings_schedule_value, ServerScheduleCore.formatTime(sch.stopTime), ServerScheduleCore.formatTime(sch.startTime))
+            else getString(R.string.settings_schedule_off)
+        )
+        schedule.setSupporting(
+            if (!sch.enabled) getString(R.string.settings_schedule_body)
+            else {
+                val dayText = daysLabel(sch.days.map { it.value }.toSet())
+                val base = if (sch.mode == ServerScheduleCore.Mode.SERVER) {
+                    getString(R.string.settings_schedule_server_summary, dayText)
+                } else {
+                    resources.getQuantityString(R.plurals.settings_schedule_modules_summary, sch.modules.size, sch.modules.size, dayText)
+                }
+                if (sch.isQuiet(Instant.now(), ZoneId.systemDefault())) getString(R.string.settings_schedule_quiet_now, base) else base
+            }
+        )
         appSilent.set(cfg.appSilentInstall, animate = false)
         appAuto.set(cfg.appAutoUpdate, animate = false)
         appAuto.setEnabled(cfg.appSilentInstall)
@@ -481,6 +508,113 @@ class SettingsActivity : MobileActivity() {
             cfg.modulesAutoUpdate = cfg.modulesAutoUpdate.let { s -> AutoUpdateCore.Schedule(s.enabled, s.startMinute, s.hours, presets[i].first) }
             bind()
         }
+    }
+
+    private fun editSchedule() = editor(getString(R.string.settings_schedule), getString(R.string.settings_schedule_sheet_body)) { s ->
+        val cur = ServerSchedule.load(this)
+        var enabled = cur.enabled
+        var mode = cur.mode
+        val locale = resources.configuration.locales[0]
+
+        val enabledRow = design.switchRow(Icon.Power, getString(R.string.settings_schedule_enabled), null, enabled) { enabled = it }
+        s.body.addView(enabledRow.view)
+
+        s.body.addView(design.text(getString(R.string.settings_schedule_mode), TypeStyle.LabelLarge, p.onSurfaceVariant), design.lp(top = Space.MD))
+        val modulesBox = design.column()
+        val modeSeg = design.segmented(
+            listOf(getString(R.string.settings_schedule_mode_server), getString(R.string.settings_schedule_mode_modules)),
+            if (mode == ServerScheduleCore.Mode.MODULES) 1 else 0,
+        ) { idx ->
+            mode = if (idx == 1) ServerScheduleCore.Mode.MODULES else ServerScheduleCore.Mode.SERVER
+            modulesBox.visibility = if (mode == ServerScheduleCore.Mode.MODULES) View.VISIBLE else View.GONE
+        }
+        s.body.addView(modeSeg.view, design.lp(top = Space.XS))
+
+        val stopField = design.field(s.body, getString(R.string.settings_schedule_stop), ServerScheduleCore.formatTime(cur.stopTime), hint = "23:00")
+        val startField = design.field(s.body, getString(R.string.settings_schedule_start), ServerScheduleCore.formatTime(cur.startTime), hint = "07:00")
+
+        s.body.addView(design.text(getString(R.string.settings_schedule_days), TypeStyle.LabelLarge, p.onSurfaceVariant), design.lp(top = Space.MD))
+        val dayChecks = LinkedHashMap<DayOfWeek, CheckBox>()
+        val presetRow = FlowLayout(this, design.dp(Space.SM), design.dp(Space.XS))
+        dayPresets.forEach { (presetDays, label) ->
+            presetRow.addView(design.chip(label) {
+                dayChecks.forEach { (d, box) -> box.isChecked = d.value in presetDays }
+            })
+        }
+        s.body.addView(presetRow, design.lp(top = Space.XS))
+        val daysList = design.column()
+        DayOfWeek.entries.forEach { d ->
+            val box = CheckBox(this).apply {
+                text = d.getDisplayName(TextStyle.FULL, locale)
+                setTextColor(p.onSurface)
+                isChecked = d in cur.days
+            }
+            dayChecks[d] = box
+            daysList.addView(box)
+        }
+        s.body.addView(daysList, design.lp(top = Space.XS))
+
+        val apps = Apps(this, Paths(this))
+        val byId = apps.catalog.associateBy { it.id }
+        val installed = apps.installed().sortedBy { it.name.lowercase() }
+        val moduleChecks = LinkedHashMap<String, CheckBox>()
+        modulesBox.addView(design.text(getString(R.string.settings_schedule_modules), TypeStyle.LabelLarge, p.onSurfaceVariant), design.lp(top = Space.MD))
+        val moduleEntries = LinkedHashMap<String, String>()
+        installed.forEach { moduleEntries[it.id] = it.name }
+        cur.modules.forEach { id -> if (id !in moduleEntries) moduleEntries[id] = byId[id]?.name ?: id }
+        if (moduleEntries.isEmpty()) {
+            modulesBox.addView(design.text(getString(R.string.settings_schedule_no_modules), TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.XS))
+        } else {
+            moduleEntries.forEach { (id, name) ->
+                val box = CheckBox(this).apply {
+                    text = name
+                    setTextColor(p.onSurface)
+                    isChecked = id in cur.modules
+                }
+                moduleChecks[id] = box
+                modulesBox.addView(box)
+            }
+        }
+        modulesBox.visibility = if (mode == ServerScheduleCore.Mode.MODULES) View.VISIBLE else View.GONE
+        s.body.addView(modulesBox)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !ServerSchedule.exactAlarmAllowed(this)) {
+            s.body.addView(design.text(getString(R.string.settings_schedule_exact_alarm_note), TypeStyle.BodySmall, p.warning), design.lp(top = Space.MD))
+            s.body.addView(design.button(getString(R.string.settings_schedule_exact_alarm_btn), ButtonKind.Tonal, Icon.Clock) {
+                systemSettings(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+            }, design.lp(top = Space.XS))
+        }
+
+        val save: () -> Boolean = save@{
+            stopField.error(null); startField.error(null)
+            val stop = ServerScheduleCore.parseTime(stopField.value)
+            val start = ServerScheduleCore.parseTime(startField.value)
+            if (stop == null) { stopField.error(getString(R.string.settings_schedule_time_error)); return@save false }
+            if (start == null) { startField.error(getString(R.string.settings_schedule_time_error)); return@save false }
+            if (stop == start) { startField.error(getString(R.string.settings_schedule_same_time_error)); return@save false }
+            val chosenDays = dayChecks.filterValues { it.isChecked }.keys
+            if (enabled && chosenDays.isEmpty()) {
+                s.snackbar(getString(R.string.settings_schedule_days_error))
+                return@save false
+            }
+            val chosenModules = moduleChecks.filterValues { it.isChecked }.keys.toList()
+            if (mode == ServerScheduleCore.Mode.MODULES && chosenModules.isEmpty()) {
+                s.snackbar(getString(R.string.settings_schedule_modules_error))
+                return@save false
+            }
+            val next = ServerScheduleCore.Config(
+                enabled = enabled,
+                mode = mode,
+                modules = chosenModules,
+                stopTime = stop,
+                startTime = start,
+                days = chosenDays.ifEmpty { cur.days },
+            )
+            ServerSchedule.saveConfig(this, next)
+            design.snackbar(getString(R.string.settings_schedule_saved))
+            bind(); true
+        }
+        save
     }
 
     private fun portFree(port: Int) = try { java.net.ServerSocket(port).close(); true } catch (_: java.io.IOException) { false }

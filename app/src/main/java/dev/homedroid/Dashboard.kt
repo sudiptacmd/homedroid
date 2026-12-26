@@ -346,6 +346,8 @@ class Dashboard(private val ctx: Context) {
             r.method == "GET" && seg == listOf("session") -> Response.json(JSONObject().put("role", ViewerAccessCore.ADMIN))
             r.method == "POST" && seg == listOf("settings", "viewer-password") -> saveViewerPassword(r)
             r.method == "POST" && seg == listOf("settings") -> saveSettings(r)
+            r.method == "GET" && seg == listOf("schedule") -> Response.json(ServerSchedule.statusJson(ctx, apps, cfg))
+            r.method == "POST" && seg == listOf("schedule") -> saveSchedule(r)
             r.method == "GET" && seg == listOf("modules") -> {
                 if (r.query["check"] == "1") AppUpdates.maybeCheckAsync(ctx, force = false)
                 Response.json(modules())
@@ -617,6 +619,7 @@ class Dashboard(private val ctx: Context) {
                 m.service,
             )
         })
+        val schedulePaused = ServerSchedule.pausedModules(ctx)
         val catalog = jsonArray(apps.catalog.map { a ->
             val installed = apps.isInstalled(a)
             val o = JSONObject()
@@ -630,6 +633,7 @@ class Dashboard(private val ctx: Context) {
                 .put("kind", "app")
                 .put("installed", installed)
                 .put("enabled", !cfg.isDisabled(a.id))
+                .apply { if (installed && a.id in schedulePaused) put("pausedBySchedule", true) }
                 .put("storageLabel", a.storageLabel ?: JSONObject.NULL)
                 .put("storageDir", cfg.storageDir(a) ?: JSONObject.NULL)
                 .put("sharedWith", jsonArray(apps.sharing(a).map { it.name }))
@@ -1210,6 +1214,7 @@ class Dashboard(private val ctx: Context) {
             "start-after" -> return setStartAfter(app, r)
             "enable", "disable" -> {
                 cfg.setDisabled(app.id, action == "disable")
+                ServerSchedule.unpauseModule(ctx, app.id)
                 ServerService.reconcile(ctx)
             }
             else -> return Response.error(400, "unknown action $action")
@@ -1452,6 +1457,20 @@ class Dashboard(private val ctx: Context) {
         cfg.appAutoUpdate = auto && silent
         schedule?.first?.let { cfg.modulesAutoUpdate = it }
         return Response.ok()
+    }
+
+    private fun saveSchedule(r: Request): Response {
+        val body = try {
+            r.json()
+        } catch (_: Exception) {
+            return Response.error(400, "Invalid request body")
+        }
+        val known = apps.catalog.map { it.id }.toSet()
+        // Delay stopping ServerService briefly when the browser saves an active SERVER quiet window
+        // so this HTTP 200 response finishes writing before the dashboard socket closes.
+        val (status, err) = ServerSchedule.save(ctx, body, known, delayServerStopMs = 500L)
+        if (err != null) return Response.error(400, err)
+        return Response.json(status!!)
     }
 
     private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled).put("irEnabled", cfg.irEnabled && ir.available)

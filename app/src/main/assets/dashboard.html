@@ -1545,6 +1545,8 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <div class="row ipcam-actions"><button class="btn primary" id="saveSettings" type="submit">Save settings</button></div>
         <div id="settingsMessage" role="status"></div>
       </form>
+      <h2 data-schedule-t="title">Server schedule</h2>
+      <div class="card pad ipcam-stack" id="scheduleBox"><div class="skeleton" style="width:40%"></div></div>
       <h2 data-viewer-t="title">Viewer password</h2>
       <div class="card pad ipcam-stack" id="viewerBox">
         <div class="hint" data-viewer-t="hint">An optional second password for read-only access. Anyone who logs in with it can look at the dashboard but cannot change anything or see passwords and keys. Use 12–128 characters that differ from the dashboard password. Setting or removing it signs viewers out.</div>
@@ -3128,6 +3130,8 @@ const DASH_ROWS = [
   ['never used', 'nunca usado', 'لم يُستخدم قط', 'ещё не использовался', 'nie verwendet'],
   ['Revoke %1', 'Revogar %1', 'إلغاء %1', 'Отозвать %1', 'Widerrufen: %1'],
   ['Revoke %1?', 'Revogar %1?', 'إلغاء %1؟', 'Отозвать %1?', '%1 widerrufen?'],
+  ['Server schedule', 'Agenda do servidor', 'جدول الخادم', 'Расписание сервера', 'Serverzeitplan'],
+  ['Paused by schedule', 'Pausado pela agenda', 'متوقف مؤقتًا حسب الجدول', 'Приостановлен по расписанию', 'Nach Zeitplan pausiert'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -5314,6 +5318,7 @@ function modCard(x) {
     ${setupNoticeHtml(x, locale)}
     ${x.id === 'ir' && x.available === false ? `<div class="notice" lang="${locale}">${icon('alert')}<span>${esc(localized.noEmitter)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
+    ${x.pausedBySchedule ? `<div class="notice info">${icon('history')}<span>Paused by schedule</span></div>` : ''}
     ${x.installed && x.gate?.enabled && x.gate.ungated ? `<div class="notice">${icon('alert')}<span>${esc(x.name)} is reached directly: its own settings keep it on port ${esc(x.port)}, so the Homedroid login isn't in front of it.</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
@@ -12428,6 +12433,7 @@ $('#settingsForm').oninput = e => { if (e.target.id) settingsDirty.add(e.target.
 async function renderSettings() {
   renderUpdate();
   renderApiTokens();
+  globalThis.renderSchedule?.();
   if (settingsLoaded) return;
   try {
     const data = await api('settings');
@@ -12605,6 +12611,296 @@ function updWindowChange(el) {
   return saveUpdateSettings({modules: {start, hours: Number(box.querySelector('[name=hours]').value), days}}, 'Update window saved');
 }
 // ---- End automatic updates --------------------------------------------------------------
+// ---- Server schedule -------------------------------------------------------------------
+// Quiet hours backed by AlarmManager on Android (no root). Kept separate from manual module disables.
+const scheduleCopy = {
+  en: {
+    title: 'Server schedule',
+    hint: 'Automatically stop and restart the entire server or selected modules during quiet hours using Android alarms (no root required). Modules you turned off manually stay off.',
+    enable: 'Enable quiet hours',
+    mode: 'What to pause',
+    modeServer: 'Entire server',
+    modeModules: 'Selected modules',
+    stopTime: 'Stop time',
+    startTime: 'Start time',
+    days: 'Days',
+    everyDay: 'Every day',
+    weekdays: 'Weekdays',
+    weekends: 'Weekends',
+    modules: 'Modules',
+    noModules: 'No modules are installed yet.',
+    uninstalled: 'uninstalled',
+    disabled: 'turned off manually',
+    save: 'Save schedule',
+    saved: 'Server schedule saved.',
+    stoppingNow: 'Server schedule saved. The server will stop shortly for quiet hours.',
+    quietNow: 'Quiet hours are active now.',
+    nextStop: 'Next stop:',
+    nextStart: 'Next start:',
+    pausedMods: 'Paused by schedule:',
+    exactWarn: 'Exact alarm permission is off on this phone. Android may delay scheduled stops and starts.',
+    batteryWarn: 'Battery optimization is active for Homedroid. Android may block scheduled background restarts unless Homedroid is unrestricted.',
+    sameTime: 'Stop and start times must be different.',
+    needDays: 'Choose at least one day.',
+    needModules: 'Choose at least one module.',
+    needTime: 'Enter both stop and start times.',
+    tzPrefix: 'Phone time zone:',
+  },
+  'pt-BR': {
+    title: 'Agenda do servidor',
+    hint: 'Para e reinicia automaticamente o servidor inteiro ou módulos selecionados no horário de silêncio usando alarmes do Android (sem root). Módulos desativados manualmente continuam desligados.',
+    enable: 'Ativar horário de silêncio',
+    mode: 'O que pausar',
+    modeServer: 'Servidor inteiro',
+    modeModules: 'Módulos selecionados',
+    stopTime: 'Horário de parada',
+    startTime: 'Horário de início',
+    days: 'Dias',
+    everyDay: 'Todos os dias',
+    weekdays: 'Dias úteis',
+    weekends: 'Fins de semana',
+    modules: 'Módulos',
+    noModules: 'Nenhum módulo instalado ainda.',
+    uninstalled: 'desinstalado',
+    disabled: 'desativado manualmente',
+    save: 'Salvar agenda',
+    saved: 'Agenda do servidor salva.',
+    stoppingNow: 'Agenda do servidor salva. O servidor será parado em instantes para o horário de silêncio.',
+    quietNow: 'O horário de silêncio está ativo agora.',
+    nextStop: 'Próxima parada:',
+    nextStart: 'Próximo início:',
+    pausedMods: 'Pausados pela agenda:',
+    exactWarn: 'A permissão de alarmes exatos está desativada neste celular. O Android pode atrasar paradas e reinícios agendados.',
+    batteryWarn: 'A otimização de bateria está ativa para o Homedroid. O Android pode bloquear reinícios em segundo plano se o app estiver restrito.',
+    sameTime: 'Os horários de parada e início devem ser diferentes.',
+    needDays: 'Escolha pelo menos um dia.',
+    needModules: 'Escolha pelo menos um módulo.',
+    needTime: 'Informe os horários de parada e início.',
+    tzPrefix: 'Fuso horário do celular:',
+  },
+  ar: {
+    title: 'جدول الخادم',
+    hint: 'إيقاف الخادم بالكامل أو وحدات محددة وإعادة تشغيلها تلقائيًا أثناء ساعات الهدوء باستخدام منبهات Android (بدون روت). تبقى الوحدات التي أوقفتها يدويًا متوقفة.',
+    enable: 'تفعيل ساعات الهدوء',
+    mode: 'ما الذي سيتم إيقافه مؤقتًا',
+    modeServer: 'الخادم بالكامل',
+    modeModules: 'وحدات محددة',
+    stopTime: 'وقت الإيقاف',
+    startTime: 'وقت البدء',
+    days: 'الأيام',
+    everyDay: 'كل يوم',
+    weekdays: 'أيام الأسبوع',
+    weekends: 'عطلة نهاية الأسبوع',
+    modules: 'الوحدات',
+    noModules: 'لا توجد وحدات مثبّتة بعد.',
+    uninstalled: 'غير مثبّت',
+    disabled: 'متوقف يدويًا',
+    save: 'حفظ الجدول',
+    saved: 'تم حفظ جدول الخادم.',
+    stoppingNow: 'تم حفظ جدول الخادم. سيتوقف الخادم قريبًا لبدء ساعات الهدوء.',
+    quietNow: 'ساعات الهدوء نشطة الآن.',
+    nextStop: 'الإيقاف التالي:',
+    nextStart: 'التشغيل التالي:',
+    pausedMods: 'متوقف مؤقتًا حسب الجدول:',
+    exactWarn: 'إذن المنبهات الدقيقة معطّل على هذا الهاتف. قد يؤخر Android أوقات الإيقاف والتشغيل المجدولة.',
+    batteryWarn: 'تحسين البطارية مفعّل لـ Homedroid. قد يمنع Android إعادة التشغيل المجدولة في الخلفية ما لم يكن التطبيق غير مقيّد.',
+    sameTime: 'يجب أن يختلف وقت الإيقاف عن وقت البدء.',
+    needDays: 'اختر يومًا واحدًا على الأقل.',
+    needModules: 'اختر وحدة واحدة على الأقل.',
+    needTime: 'أدخل وقتَي الإيقاف والبدء.',
+    tzPrefix: 'المنطقة الزمنية للهاتف:',
+  },
+  ru: {
+    title: 'Расписание сервера',
+    hint: 'Автоматически останавливает и запускает весь сервер или выбранные модули в тихие часы с помощью будильников Android (без root). Модули, отключённые вручную, остаются выключенными.',
+    enable: 'Включить тихие часы',
+    mode: 'Что приостанавливать',
+    modeServer: 'Весь сервер',
+    modeModules: 'Выбранные модули',
+    stopTime: 'Время остановки',
+    startTime: 'Время запуска',
+    days: 'Дни',
+    everyDay: 'Каждый день',
+    weekdays: 'По будням',
+    weekends: 'По выходным',
+    modules: 'Модули',
+    noModules: 'Модули ещё не установлены.',
+    uninstalled: 'удалён',
+    disabled: 'выключен вручную',
+    save: 'Сохранить расписание',
+    saved: 'Расписание сервера сохранено.',
+    stoppingNow: 'Расписание сохранено. Сервер скоро остановится на время тихих часов.',
+    quietNow: 'Сейчас действуют тихие часы.',
+    nextStop: 'Следующая остановка:',
+    nextStart: 'Следующий запуск:',
+    pausedMods: 'Приостановлены по расписанию:',
+    exactWarn: 'Разрешение на точные будильники выключено на телефоне. Android может задерживать остановку и запуск по расписанию.',
+    batteryWarn: 'Для Homedroid включена оптимизация батареи. Android может блокировать запуск в фоне без снятия ограничений.',
+    sameTime: 'Время остановки и запуска должно различаться.',
+    needDays: 'Выберите хотя бы один день.',
+    needModules: 'Выберите хотя бы один модуль.',
+    needTime: 'Укажите время остановки и запуска.',
+    tzPrefix: 'Часовой пояс телефона:',
+  },
+  de: {
+    title: 'Serverzeitplan',
+    hint: 'Stoppt und startet den gesamten Server oder ausgewählte Module während der Ruhezeiten automatisch per Android-Alarm (ohne Root). Manuell deaktivierte Module bleiben aus.',
+    enable: 'Ruhezeiten aktivieren',
+    mode: 'Was pausiert wird',
+    modeServer: 'Gesamter Server',
+    modeModules: 'Ausgewählte Module',
+    stopTime: 'Stoppzeit',
+    startTime: 'Startzeit',
+    days: 'Tage',
+    everyDay: 'Jeden Tag',
+    weekdays: 'Werktags',
+    weekends: 'Wochenende',
+    modules: 'Module',
+    noModules: 'Noch keine Module installiert.',
+    uninstalled: 'deinstalliert',
+    disabled: 'manuell aus',
+    save: 'Zeitplan speichern',
+    saved: 'Serverzeitplan gespeichert.',
+    stoppingNow: 'Zeitplan gespeichert. Der Server stoppt in Kürze für die Ruhezeit.',
+    quietNow: 'Ruhezeit ist gerade aktiv.',
+    nextStop: 'Nächster Stopp:',
+    nextStart: 'Nächster Start:',
+    pausedMods: 'Nach Zeitplan pausiert:',
+    exactWarn: 'Die Berechtigung für genaue Alarme ist auf diesem Handy aus. Android kann geplante Stopps und Starts verzögern.',
+    batteryWarn: 'Die Akkuoptimierung ist für Homedroid aktiv. Android kann geplante Hintergrundstarts blockieren, solange keine Ausnahme aktiv ist.',
+    sameTime: 'Stopp- und Startzeit müssen verschieden sein.',
+    needDays: 'Wähle mindestens einen Tag.',
+    needModules: 'Wähle mindestens ein Modul.',
+    needTime: 'Gib Stopp- und Startzeit ein.',
+    tzPrefix: 'Zeitzone des Handys:',
+  },
+};
+const scheduleLocale = () => { const l = typeof moduleConnectionLocale === 'function' ? moduleConnectionLocale() : 'en'; return scheduleCopy[l] ? l : 'en'; };
+const scheduleText = () => scheduleCopy[scheduleLocale()];
+const schDayName = (d, loc) => new Date(2024, 0, d).toLocaleDateString(loc, {weekday: 'short'});
+function scheduleMarkup(data) {
+  const loc = scheduleLocale(), c = scheduleCopy[loc];
+  const mode = data.mode === 'modules' ? 'modules' : 'server';
+  const days = Array.isArray(data.days) ? data.days : [1, 2, 3, 4, 5, 6, 7];
+  const selected = new Set(Array.isArray(data.modules) ? data.modules : []);
+  const avail = Array.isArray(data.availableModules) ? data.availableModules : [];
+  const next = data.nextTransition;
+  const parts = [`<div class="stack" data-schedule-form lang="${loc}" dir="${loc === 'ar' ? 'rtl' : 'ltr'}">`];
+  parts.push(`<div class="hint">${esc(c.hint)}</div>`);
+  if (data.quiet && data.enabled) {
+    parts.push(`<div class="notice info">${icon('history')}<span>${esc(c.quietNow)}</span></div>`);
+  }
+  if (data.enabled && data.exactAlarmAllowed === false) {
+    parts.push(`<div class="notice">${icon('alert')}<span>${esc(c.exactWarn)}</span></div>`);
+  }
+  if (data.enabled && data.batteryOptimizationIgnored === false) {
+    parts.push(`<div class="notice">${icon('alert')}<span>${esc(c.batteryWarn)}</span></div>`);
+  }
+  parts.push(`<label class="check"><input type="checkbox" name="enabled" ${data.enabled ? 'checked' : ''}><span>${esc(c.enable)}</span></label>`);
+  parts.push(`<div class="row" style="flex-wrap:wrap;gap:10px 16px">
+    <label class="field">${esc(c.mode)}<select name="mode" data-change="schMode">
+      <option value="server" ${mode === 'server' ? 'selected' : ''}>${esc(c.modeServer)}</option>
+      <option value="modules" ${mode === 'modules' ? 'selected' : ''}>${esc(c.modeModules)}</option>
+    </select></label>
+    <label class="field">${esc(c.stopTime)}<input type="time" name="stopTime" value="${esc(data.stopTime || '23:00')}" required></label>
+    <label class="field">${esc(c.startTime)}<input type="time" name="startTime" value="${esc(data.startTime || '07:00')}" required></label>
+  </div>`);
+  parts.push(`<div class="field">${esc(c.days)}
+    <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:6px">
+      <button type="button" class="btn sm ghost" data-act="schPreset" data-days="1,2,3,4,5,6,7">${esc(c.everyDay)}</button>
+      <button type="button" class="btn sm ghost" data-act="schPreset" data-days="1,2,3,4,5">${esc(c.weekdays)}</button>
+      <button type="button" class="btn sm ghost" data-act="schPreset" data-days="6,7">${esc(c.weekends)}</button>
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:6px">${[1, 2, 3, 4, 5, 6, 7].map(d =>
+      `<label class="check slim"><input type="checkbox" name="schDay" value="${d}" ${days.includes(d) ? 'checked' : ''}><span translate="no">${esc(schDayName(d, loc))}</span></label>`
+    ).join('')}</div></div>`);
+  parts.push(`<div class="field${mode === 'modules' ? '' : ' hidden'}" data-sch-modules>${esc(c.modules)}
+    ${avail.length ? `<div class="stack" style="gap:6px;margin-top:4px">${avail.map(m => {
+      const notes = [!m.installed ? c.uninstalled : '', m.installed && !m.enabled ? c.disabled : ''].filter(Boolean).join(', ');
+      return `<label class="check slim"><input type="checkbox" name="schMod" value="${esc(m.id)}" ${selected.has(m.id) ? 'checked' : ''}><span translate="no">${esc(m.name)}</span>${notes ? ` <span class="hint">(${esc(notes)})</span>` : ''}</label>`;
+    }).join('')}</div>` : `<div class="hint">${esc(c.noModules)}</div>`}</div>`);
+  const meta = [];
+  if (next && next.at) {
+    const label = next.action === 'start' ? c.nextStart : c.nextStop;
+    meta.push(`${esc(label)} <span translate="no">${esc(new Date(next.at * 1000).toLocaleString(loc))}</span>`);
+  }
+  if (Array.isArray(data.pausedModules) && data.pausedModules.length) {
+    meta.push(`${esc(c.pausedMods)} <span translate="no">${esc(data.pausedModules.join(', '))}</span>`);
+  }
+  if (data.timezone) {
+    meta.push(`${esc(c.tzPrefix)} <span translate="no">${esc(data.timezone)}</span>`);
+  }
+  if (meta.length) parts.push(`<div class="hint">${meta.join(' · ')}</div>`);
+  parts.push(`<div class="row ipcam-actions"><button type="button" class="btn primary" data-act="schSave">${esc(c.save)}</button></div>`);
+  parts.push(`<div id="schMsg" role="status"></div></div>`);
+  return parts.join('');
+}
+function syncScheduleHeading() {
+  const loc = scheduleLocale(), c = scheduleCopy[loc];
+  $$('[data-schedule-t]').forEach(el => {
+    el.textContent = c[el.dataset.scheduleT];
+    el.lang = loc;
+    el.dir = loc === 'ar' ? 'rtl' : 'ltr';
+  });
+}
+async function renderSchedule() {
+  const box = $('#scheduleBox');
+  if (!box) return;
+  syncScheduleHeading();
+  try {
+    const data = await api('schedule');
+    setHTML(box, scheduleMarkup(data));
+  } catch (e) {
+    setHTML(box, `<div class="notice">${icon('alert')}<span>${esc(e.message)}</span></div>`);
+  }
+}
+function readScheduleForm(box) {
+  const c = scheduleText();
+  const enabled = !!box.querySelector('input[name=enabled]')?.checked;
+  const mode = box.querySelector('select[name=mode]')?.value === 'modules' ? 'modules' : 'server';
+  const stopTime = (box.querySelector('input[name=stopTime]')?.value || '').trim();
+  const startTime = (box.querySelector('input[name=startTime]')?.value || '').trim();
+  const days = [...box.querySelectorAll('input[name=schDay]:checked')].map(i => Number(i.value));
+  const mods = [...box.querySelectorAll('input[name=schMod]:checked')].map(i => i.value);
+  if (!stopTime || !startTime) return {error: c.needTime};
+  if (stopTime === startTime) return {error: c.sameTime};
+  if (enabled && !days.length) return {error: c.needDays};
+  if (mode === 'modules' && !mods.length) return {error: c.needModules};
+  return {body: {enabled, mode, stopTime, startTime, days, modules: mods}};
+}
+async function saveScheduleForm() {
+  const box = $('#scheduleBox')?.querySelector('[data-schedule-form]');
+  if (!box) return;
+  const msg = $('#schMsg'), c = scheduleText();
+  if (msg) msg.textContent = '';
+  const parsed = readScheduleForm(box);
+  if (parsed.error) { if (msg) msg.textContent = parsed.error; toast(parsed.error, true); return; }
+  try {
+    const saved = await api('schedule', {method: 'POST', body: parsed.body});
+    setHTML($('#scheduleBox'), scheduleMarkup(saved));
+    const note = saved.enabled && saved.mode === 'server' && saved.pausedBySchedule ? c.stoppingNow : c.saved;
+    toast(note);
+    const out = $('#schMsg'); if (out) out.textContent = note;
+  } catch (e) {
+    if (msg) msg.textContent = e.message;
+    toast(e.message, true);
+  }
+}
+if (typeof CHG !== 'undefined') Object.assign(CHG, {
+  schMode(el) {
+    const box = el.closest('[data-schedule-form]')?.querySelector('[data-sch-modules]');
+    if (box) box.classList.toggle('hidden', el.value !== 'modules');
+  },
+});
+if (typeof ACT !== 'undefined') Object.assign(ACT, {
+  schSave: () => saveScheduleForm(),
+  schPreset(b) {
+    const want = new Set((b.dataset.days || '').split(',').filter(Boolean));
+    b.closest('[data-schedule-form]')?.querySelectorAll('input[name=schDay]').forEach(i => { i.checked = want.has(i.value); });
+  },
+});
+globalThis.renderSchedule = renderSchedule;
+// ---- End server schedule ---------------------------------------------------------------
 $('#apkPick').onchange = e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;

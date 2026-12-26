@@ -675,4 +675,33 @@
     <string name="battery_guard_not_charging_title">尚未恢復充電</string>
     <string name="battery_guard_not_charging_body">電池保護在 %1$d 分鐘前要求插座開啟，但手機仍未充電（%2$d%%）。請確認插座有回應、充電器有電。</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="settings_schedule">伺服器排程</string>
+    <string name="settings_schedule_body">在靜音時段暫停伺服器或選定的模組</string>
+    <string name="settings_schedule_sheet_body">透過 Android 鬧鐘自動停止與重新啟動（免 root）。手動停用的模組會保持關閉。</string>
+    <string name="settings_schedule_off">關閉</string>
+    <string name="settings_schedule_value">%1$s–%2$s</string>
+    <string name="settings_schedule_server_summary">整個伺服器 · %1$s</string>
+    <string name="settings_schedule_quiet_now">%1$s · 靜音時段生效中</string>
+    <string name="settings_schedule_enabled">啟用靜音時段</string>
+    <string name="settings_schedule_mode">暫停對象</string>
+    <string name="settings_schedule_mode_server">整個伺服器</string>
+    <string name="settings_schedule_mode_modules">選定的模組</string>
+    <string name="settings_schedule_stop">停止時間（24 小時制）</string>
+    <string name="settings_schedule_start">啟動時間（24 小時制）</string>
+    <string name="settings_schedule_days">星期</string>
+    <string name="settings_schedule_modules">模組</string>
+    <string name="settings_schedule_no_modules">尚未安裝任何模組</string>
+    <string name="settings_schedule_time_error">請輸入如 23:00 的時間</string>
+    <string name="settings_schedule_same_time_error">停止與啟動時間必須不同</string>
+    <string name="settings_schedule_days_error">請至少選擇一天</string>
+    <string name="settings_schedule_modules_error">請至少選擇一個模組</string>
+    <string name="settings_schedule_saved">已儲存伺服器排程</string>
+    <string name="settings_schedule_exact_alarm_note">未允許精準鬧鐘；Android 可能會延遲排程的停止與啟動。</string>
+    <string name="settings_schedule_exact_alarm_btn">允許精準鬧鐘</string>
+    <string name="schedule_channel_name">伺服器排程</string>
+    <string name="schedule_notify_start_blocked_title">排程重新啟動需要處理</string>
+    <string name="schedule_notify_start_blocked_body">Android 封鎖了在背景啟動 Homedroid。請開啟應用程式以啟動伺服器。</string>
+    <plurals name="settings_schedule_modules_summary">
+        <item quantity="other">%1$d 個模組 · %2$s</item>
+    </plurals>
 </resources>

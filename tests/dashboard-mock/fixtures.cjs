@@ -157,6 +157,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       resourcePack: '', resourcePackSha1: '', requireResourcePack: false, resourcePackPrompt: '',
       plugins: [{name: 'EssentialsX.jar', enabled: true, sizeBytes: 2048}, {name: 'WorldEdit.jar', enabled: false, sizeBytes: 1024}]},
     updateChecking: false,
+    schedule: {enabled: false, mode: 'server', modules: [], stopTime: '23:00', startTime: '07:00', days: [1, 2, 3, 4, 5, 6, 7], pausedBySchedule: false, pausedModules: [], exactAlarmAllowed: true, batteryOptimizationIgnored: true},
     alpineMigrationPending: self,
     // Per-service runtime state: {state, restarts, startingUntil}
     svc: {},
@@ -502,6 +503,7 @@ function modules(p) {
     const o = {id: def.id, name: def.name, description: def.description, port: def.port, openable: def.openable !== false, size: def.size || '', kind: 'app',
       installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared,
       custom: !!def.custom};
+    if (a.installed && p.schedule?.pausedModules?.includes(def.id)) o.pausedBySchedule = true;
     if (def.custom) o.image = def.images?.server || '';
     o.setupNotice = a.installed && !!def.setupNotice && !a.setupNoticeDismissed;
     o.startAfterCatalog = def.after || [];
@@ -1050,6 +1052,98 @@ function macroLooks() {
   };
 }
 
+// ---- Server schedule -----------------------------------------------------------------------
+const SCH_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+function parseSchTime(raw) {
+  const m = typeof raw === 'string' ? SCH_TIME.exec(raw.trim()) : null;
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+function scheduleEval(s, refMs = Date.now()) {
+  if (!s.enabled || !s.days.length || s.stopTime === s.startTime) return {quiet: false, nextTransition: null};
+  const stopMin = parseSchTime(s.stopTime), startMin = parseSchTime(s.startTime);
+  if (stopMin === null || startMin === null) return {quiet: false, nextTransition: null};
+  const overnight = startMin < stopMin;
+  const base = new Date(refMs); base.setHours(0, 0, 0, 0);
+  const windows = [];
+  for (let off = -2; off <= 9; off++) {
+    const d = new Date(base.getTime()); d.setDate(d.getDate() + off);
+    const isoDay = d.getDay() === 0 ? 7 : d.getDay();
+    if (!s.days.includes(isoDay)) continue;
+    const start = new Date(d.getTime()); start.setHours(Math.floor(stopMin / 60), stopMin % 60, 0, 0);
+    const end = new Date(d.getTime()); if (overnight) end.setDate(end.getDate() + 1);
+    end.setHours(Math.floor(startMin / 60), startMin % 60, 0, 0);
+    if (end.getTime() > start.getTime()) windows.push([start.getTime(), end.getTime()]);
+  }
+  windows.sort((a, b) => a[0] - b[0]);
+  const active = windows.find(([a, b]) => refMs >= a && refMs < b);
+  if (active) return {quiet: true, nextTransition: {action: 'start', at: Math.floor(active[1] / 1000)}};
+  const upcoming = windows.find(([a]) => a > refMs);
+  return {quiet: false, nextTransition: upcoming ? {action: 'stop', at: Math.floor(upcoming[0] / 1000)} : null};
+}
+function scheduleJson(p, refMs = Date.now()) {
+  const s = p.schedule;
+  const {quiet, nextTransition} = scheduleEval(s, refMs);
+  const byId = new Map(p.apps.map(a => [a.def.id, a]));
+  const availableModules = p.apps.filter(a => a.installed).sort((a, b) => a.def.name.localeCompare(b.def.name))
+    .map(a => ({id: a.def.id, name: a.def.name, installed: true, enabled: !!a.enabled}));
+  const seen = new Set(availableModules.map(m => m.id));
+  for (const id of s.modules) if (!seen.has(id)) {
+    availableModules.push({id, name: byId.get(id)?.def.name || id, installed: false, enabled: false});
+  }
+  return {
+    enabled: !!s.enabled, mode: s.mode, modules: [...s.modules], stopTime: s.stopTime, startTime: s.startTime,
+    days: [...s.days].sort((a, b) => a - b), quiet, pausedBySchedule: !!s.pausedBySchedule,
+    pausedModules: [...s.pausedModules].sort(), nextTransition,
+    exactAlarmAllowed: s.exactAlarmAllowed !== false,
+    batteryOptimizationIgnored: s.batteryOptimizationIgnored !== false,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    availableModules,
+  };
+}
+function saveSchedule(p, body, refMs = Date.now()) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return {error: 'Invalid request body'};
+  const cur = p.schedule;
+  let {enabled, mode, modules, stopTime, startTime, days} = cur;
+  if ('enabled' in body) { if (typeof body.enabled !== 'boolean') return {error: 'Invalid schedule enabled flag'}; enabled = body.enabled; }
+  if ('mode' in body) { if (typeof body.mode !== 'string' || !['server', 'modules'].includes(body.mode.trim().toLowerCase())) return {error: 'Invalid schedule mode'}; mode = body.mode.trim().toLowerCase(); }
+  if ('stopTime' in body) { if (parseSchTime(body.stopTime) === null) return {error: 'Enter stop time as HH:MM'}; stopTime = body.stopTime.trim(); }
+  if ('startTime' in body) { if (parseSchTime(body.startTime) === null) return {error: 'Enter start time as HH:MM'}; startTime = body.startTime.trim(); }
+  if ('days' in body) {
+    if (!Array.isArray(body.days) || !body.days.length) return {error: 'Choose at least one day'};
+    const set = new Set();
+    for (const d of body.days) { if (!Number.isInteger(d) || d < 1 || d > 7) return {error: 'days must contain integers from 1 (Monday) to 7 (Sunday)'}; set.add(d); }
+    days = [...set].sort((a, b) => a - b);
+  }
+  const known = new Set(p.apps.map(a => a.def.id));
+  if ('modules' in body) {
+    if (!Array.isArray(body.modules)) return {error: 'modules must be a list of module IDs'};
+    const set = new Set();
+    for (const id of body.modules) {
+      if (typeof id !== 'string' || !id.trim() || /[\x00-\x1f\x7f]/.test(id)) return {error: 'Invalid module ID'};
+      const t = id.trim();
+      if (!known.has(t)) return {error: `Unknown module: ${t}`};
+      set.add(t);
+    }
+    modules = [...set];
+  }
+  if (stopTime === startTime) return {error: 'Stop and start times must be different'};
+  if (enabled && !days.length) return {error: 'Choose at least one day'};
+  if (mode === 'modules' && !modules.length) return {error: 'Choose at least one module'};
+  Object.assign(cur, {enabled, mode, modules, stopTime, startTime, days});
+  const {quiet} = scheduleEval(cur, refMs);
+  if (!enabled || !quiet) { cur.pausedBySchedule = false; cur.pausedModules = []; }
+  else if (mode === 'server') { cur.pausedBySchedule = true; cur.pausedModules = []; }
+  else {
+    cur.pausedBySchedule = false;
+    cur.pausedModules = modules.filter(id => { const a = p.apps.find(x => x.def.id === id); return a && a.installed && a.enabled; });
+    for (const id of cur.pausedModules) {
+      const a = p.apps.find(x => x.def.id === id);
+      if (a) serviceNames(a.def).forEach(n => halt(p, n, 10));
+    }
+  }
+  return {data: scheduleJson(p, refMs)};
+}
+
 module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   LOGIN_NOTICES, loginNotice, ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
@@ -1058,5 +1152,6 @@ module.exports = {
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
+  scheduleJson, saveSchedule,
   frame, pcm, wav, crc32, serviceNames,
 };

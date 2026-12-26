@@ -675,4 +675,33 @@
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="settings_schedule">服务器计划</string>
+    <string name="settings_schedule_body">在静默时段暂停服务器或选定的模块</string>
+    <string name="settings_schedule_sheet_body">通过 Android 闹钟自动停止并重启（无需 root）。手动停用的模块会保持关闭。</string>
+    <string name="settings_schedule_off">关闭</string>
+    <string name="settings_schedule_value">%1$s–%2$s</string>
+    <string name="settings_schedule_server_summary">整个服务器 · %1$s</string>
+    <string name="settings_schedule_quiet_now">%1$s · 静默时段生效中</string>
+    <string name="settings_schedule_enabled">启用静默时段</string>
+    <string name="settings_schedule_mode">暂停范围</string>
+    <string name="settings_schedule_mode_server">整个服务器</string>
+    <string name="settings_schedule_mode_modules">选定的模块</string>
+    <string name="settings_schedule_stop">停止时间（24 小时制）</string>
+    <string name="settings_schedule_start">启动时间（24 小时制）</string>
+    <string name="settings_schedule_days">星期</string>
+    <string name="settings_schedule_modules">模块</string>
+    <string name="settings_schedule_no_modules">尚未安装任何模块</string>
+    <string name="settings_schedule_time_error">请输入如 23:00 的时间</string>
+    <string name="settings_schedule_same_time_error">停止和启动时间必须不同</string>
+    <string name="settings_schedule_days_error">请至少选择一天</string>
+    <string name="settings_schedule_modules_error">请至少选择一个模块</string>
+    <string name="settings_schedule_saved">服务器计划已保存</string>
+    <string name="settings_schedule_exact_alarm_note">未允许精确闹钟；Android 可能会延迟计划的停止和启动。</string>
+    <string name="settings_schedule_exact_alarm_btn">允许精确闹钟</string>
+    <string name="schedule_channel_name">服务器计划</string>
+    <string name="schedule_notify_start_blocked_title">计划重启需要处理</string>
+    <string name="schedule_notify_start_blocked_body">Android 阻止了在后台启动 Homedroid。请打开应用以启动服务器。</string>
+    <plurals name="settings_schedule_modules_summary">
+        <item quantity="other">%1$d 个模块 · %2$s</item>
+    </plurals>
 </resources>

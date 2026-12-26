@@ -159,11 +159,13 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (action === 'disable') {
       if (a.installed && a.enabled) F.serviceNames(a.def).forEach(n => F.halt(p, n, stopMs));
       a.enabled = false;
+      p.schedule.pausedModules = p.schedule.pausedModules.filter(x => x !== id);
       return ok;
     }
     if (action === 'enable') {
       if (a.installed && !a.enabled) F.serviceNames(a.def).forEach(n => F.bump(p, n));
       a.enabled = true;
+      p.schedule.pausedModules = p.schedule.pausedModules.filter(x => x !== id);
       return ok;
     }
     if (action === 'start-after') {
@@ -507,7 +509,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (method === 'POST') { cluster.self.viewerSessions.delete(session(req)); return send(res, ok, 200, {'Set-Cookie': cookie('')}); }
       const view = url.pathname.slice(5);
       if (view === 'session') return send(res, {role: 'viewer'});
-      const p = cluster.self, views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson};
+      const p = cluster.self, views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, schedule: F.scheduleJson};
       return send(res, V.redact(view, views[view](p)));
     }
     if (!authorized(req)) fail(401, 'Log in first');
@@ -590,10 +592,15 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return res.end(body);
     }
     if (method === 'GET') {
-      const views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, tailscale: F.tailscaleJson};
+      const views = {status: F.status, overview: p => ({status: F.status(p), modules: F.modules(p), deploys: F.deploys(p), services: F.services(p)}), settings: F.settings, modules: F.modules, job: F.job, services: F.services, deploys: F.deploys, update: F.updateJson, schedule: F.scheduleJson, tailscale: F.tailscaleJson};
       if (views[action]) { if (action === 'update' && url.searchParams.has('refresh')) p.update.checkedAt = Math.floor(Date.now() / 1000); return send(res, views[action](p)); }
     }
     if (method === 'GET' && action === 'session') return send(res, {role: 'admin'});
+    if (method === 'POST' && action === 'schedule') {
+      const out = F.saveSchedule(p, b);
+      if (out.error) fail(400, out.error);
+      return send(res, out.data);
+    }
     if (method === 'POST' && action === 'settings/viewer-password') {
       if (b.currentPassword !== p.password) fail(403, 'Incorrect password');
       if (b.clear) p.viewerPassword = '';
