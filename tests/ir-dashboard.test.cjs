@@ -13,7 +13,7 @@ const names = src => [...src.matchAll(/^(?:async )?(?:function|const) (\w+)/gm)]
 const ctx = vm.createContext({});
 vm.runInContext(html.slice(a, b) + `\nthis.api = {${names(html.slice(a, b))}};`, ctx);
 const H = ctx.api, plain = x => JSON.parse(JSON.stringify(x));
-const COPY = H.irCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de'];
+const COPY = H.irCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de', 'zh-CN'];
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
 const PRONTO = '0000 006D 0002 0000 0010 0008 0010 0020';
 
@@ -39,8 +39,8 @@ test('every locale has the same keys and placeholders, and the module card copy 
     }
   }
   const m = html.slice(html.indexOf('  ir: {\n    en:'), html.indexOf('  battery: {\n    en:'));
-  for (const locale of ['en', 'pt-BR', 'ar', 'ru', 'de']) assert.ok(m.includes(locale === 'en' ? '    en: {name: ' : `    ${/-/.test(locale) ? `'${locale}'` : locale}: {name: `), locale);
-  for (const key of ['name', 'description', 'note', 'open', 'noEmitter']) assert.equal((m.match(new RegExp(`${key}: `, 'g')) || []).length, 5, key);
+  for (const locale of ['en', 'pt-BR', 'ar', 'ru', 'de', 'zh-CN']) assert.ok(m.includes(locale === 'en' ? '    en: {name: ' : `    ${/-/.test(locale) ? `'${locale}'` : locale}: {name: `), locale);
+  for (const key of ['name', 'description', 'note', 'open', 'noEmitter']) assert.equal((m.match(new RegExp(`${key}: `, 'g')) || []).length, 6, key);
 });
 
 test('the pattern and the request body are parsed strictly', () => {
@@ -85,7 +85,7 @@ function page(language, status = {}) {
     copyText: (text, what) => copied.push([text, what]), registerPage() {}, ACT: {},
     api: async (path, o = {}) => { calls.push([path, o.method || 'GET', o.body]); return path === 'ir' ? s : path === 'ir/transmit' ? {ok: true, values: o.body.pattern ? o.body.pattern.length : 4} : {ok: true}; },
   });
-  vm.runInContext(`${html.slice(a, b)}\nconst moduleConnectionLocale = () => /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : /^de(?:-|$)/i.test(navigator.language) ? 'de' : 'en';\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderIr};`, box);
+  vm.runInContext(`${html.slice(a, b)}\nconst moduleConnectionLocale = () => /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : /^de(?:-|$)/i.test(navigator.language) ? 'de' : /^zh-(?:hant|tw|hk|mo)/i.test(navigator.language) ? 'en' : /^zh(?:-|$)/i.test(navigator.language) ? 'zh-CN' : 'en';\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderIr};`, box);
   return {box, nodes, calls, toasts, copied, P: box.P, ACT: box.ACT};
 }
 

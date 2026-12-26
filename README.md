@@ -13,7 +13,7 @@
 ![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84)
 ![No root](https://img.shields.io/badge/root-not%20needed-00e5ff)
 
-**[English](README.md) | [Deutsch](README.de.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md)**
+**[English](README.md) | [Deutsch](README.de.md) | [العربية](README.ar.md) | [繁體中文（台灣）](README.zh-TW.md) | [简体中文](README.zh-CN.md)**
 
 **[Website](https://homedroid.seltiv.com/) · [Video guides](https://homedroid.seltiv.com/guides/) · [Download 2.1.0](https://github.com/sudiptacmd/homedroid/releases/tag/v2.1.0) · [Desktop companion](#homedroid-desktop) · [Send feedback](https://github.com/sudiptacmd/homedroid/issues/new/choose)**
 
@@ -356,12 +356,12 @@ Simplified Chinese, Spanish, Russian, Ukrainian and Korean. Choose **Settings �
 languages or follow the phone. Arabic uses a right-to-left layout. English is the source catalogue
 and fallback.
 The web dashboard follows the browser language for its main pages in German, Brazilian Portuguese,
-Arabic and Russian, as does Direct Share. The install progress bar also has Spanish and Traditional
-Chinese. Simplified Chinese, Ukrainian and Korean are phone-app only, so the dashboard stays in
+Arabic, Russian and Simplified Chinese, as does Direct Share. The install progress bar also has Spanish and Traditional
+Chinese. Ukrainian and Korean are phone-app only, so the dashboard stays in
 English for them. Parts of the dashboard, much of the app library, widget contents and in-app help
 remain in English everywhere. The website has English, Brazilian Portuguese and Russian routes
 (homepage, FAQ and community gallery); the [Traditional Chinese README](README.zh-TW.md) and
-[German README](README.de.md) cover their translations.
+[German README](README.de.md) and [Simplified Chinese README](README.zh-CN.md) cover their translations.
 Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
 
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick
