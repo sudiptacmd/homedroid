@@ -678,6 +678,10 @@ test('mock camera provides decodable media, state transitions, audio chunks and 
   await f.request('camera/microphone/start', 'POST', {record: true});
   assert.equal((await f.request('camera/audio')).data.running, true);
   await f.request('camera/microphone/stop', 'POST'); assert.equal((await f.request('camera')).data.files.length, 5);
+  const gone = c.files[0].name;
+  assert.equal((await f.request('camera/files/' + gone, 'DELETE')).status, 200);
+  const left = (await f.request('camera')).data.files; assert.equal(left.length, 4); assert.ok(!left.some(x => x.name === gone));
+  assert.equal((await f.request('camera/files/' + gone, 'DELETE')).status, 404);
 });
 test('mock network jobs, AI streaming/downloads/routines and deployments complete', async t => {
   const f = await fixture(t);

@@ -29,8 +29,8 @@ phone before release:
    recordings. Verify flash, camera and microphone release and playable saved files.
    Rebooting must require enabling access on the phone again.
 7. Unauthenticated camera, audio, announcement and file requests must return 401.
-   With IPCam disabled they must return 409. Downloads must reject traversal and
-   `.partial` names. Verify a large recording downloads without loading it into RAM.
+   With IPCam disabled they must return 409. Downloads and deletes must reject traversal
+   and `.partial` names. Verify a large recording downloads without loading it into RAM.
 8. Set different FPS, resolution and rotation for rear/front cameras. Reload the dashboard
    and re-arm the service; verify saved settings, preview rotation, JPEG and MP4 orientation.
    Settings/storage drafts must survive polling. Watch the live canvas for blank frames while

@@ -8,6 +8,11 @@ class CaptureStore(private val dir: File, private val quota: () -> Long) {
         private val lock = Any()
         private val capture = Regex("[0-9]+-[0-9a-f-]+\\.(jpg|mp4|wav)")
         private const val FREE_RESERVE = 64L * 1024 * 1024
+        /** The completed capture called [name], or null for anything else, such as a path or a .partial file. */
+        fun find(dir: File, name: String): File? =
+            if (capture.matches(name)) File(dir, name).takeIf { it.isFile } else null
+        /** Deletes the completed capture called [name]; false if there is none or it could not be deleted. */
+        fun delete(dir: File, name: String): Boolean = synchronized(lock) { find(dir, name)?.delete() == true }
     }
     fun used(): Long = synchronized(lock) { files().sumOf { it.length() } }
     fun activeBytes(): Long = synchronized(lock) { files().filter { it.name.endsWith(".partial") }.sumOf { it.length() } }

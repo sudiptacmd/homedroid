@@ -2183,6 +2183,8 @@ const DASH_ROWS = [
   ['Announce', 'Anunciar', 'إعلان', 'Объявить', 'Ansagen'],
   ['Message', 'Mensagem', 'الرسالة', 'Сообщение', 'Nachricht'],
   ['Uses the phone’s text-to-speech voice, media volume and current audio output.', 'Usa a voz de texto para fala, o volume de mídia e a saída de áudio atuais do celular.', 'يستخدم صوت تحويل النص إلى كلام ومستوى صوت الوسائط ومخرج الصوت الحالي للهاتف.', 'Использует голос синтеза речи телефона, громкость мультимедиа и текущий вывод звука.', 'Nutzt die Text-zu-Sprache-Stimme, die Medienlautstärke und die aktuelle Audioausgabe des Handys.'],
+  ['Delete this capture?', 'Excluir esta captura?', 'هل تريد حذف هذه اللقطة؟', 'Удалить этот снимок?', 'Diese Aufnahme löschen?'],
+  ['It is deleted from the phone for good.', 'Ela é excluída do celular para sempre.', 'ستُحذف من الهاتف نهائيًا.', 'Он будет удалён с телефона навсегда.', 'Sie wird endgültig vom Handy gelöscht.'],
   ['Saved captures', 'Capturas salvas', 'اللقطات المحفوظة', 'Сохранённые снимки', 'Gespeicherte Aufnahmen'],
   ['Latest 100 captures. Saved in the app’s camera folder; download files to keep a copy. Clip duration follows that camera’s saved settings. Continued motion starts a new clip when the maximum length is reached.', 'Últimas 100 capturas. Salvas na pasta de câmera do app; baixe os arquivos para guardar uma cópia. A duração do clipe segue as configurações salvas dessa câmera. O movimento contínuo inicia um novo clipe quando o tamanho máximo é atingido.', 'آخر 100 لقطة. تُحفظ في مجلد الكاميرا بالتطبيق؛ نزّل الملفات للاحتفاظ بنسخة. تتبع مدة المقطع الإعدادات المحفوظة لتلك الكاميرا. تبدأ الحركة المستمرة مقطعًا جديدًا عند بلوغ الحد الأقصى للطول.', 'Последние 100 снимков. Хранятся в папке камеры приложения; скачайте файлы, чтобы сохранить копию. Длительность клипа определяется сохранёнными настройками этой камеры. Непрерывное движение начинает новый клип, когда достигнута максимальная длина.', 'Die letzten 100 Aufnahmen. Im Kameraordner der App gespeichert; lade Dateien herunter, um eine Kopie zu behalten. Die Clip-Dauer folgt den gespeicherten Einstellungen der jeweiligen Kamera. Bei anhaltender Bewegung beginnt ein neuer Clip, wenn die Höchstlänge erreicht ist.'],
   ['Web apps from Git, built and run on the phone: Node.js, Python and static sites.', 'Apps web a partir do Git, compilados e executados no celular: Node.js, Python e sites estáticos.', 'تطبيقات ويب من Git تُبنى وتعمل على الهاتف: Node.js وPython ومواقع ثابتة.', 'Веб-приложения из Git, собираемые и запускаемые на телефоне: Node.js, Python и статические сайты.', 'Web-Apps aus Git, auf dem Handy gebaut und ausgeführt: Node.js, Python und statische Seiten.'],
@@ -7331,6 +7333,7 @@ const ACT = {
   closeGuide: () => $('#guide').close(),
   liveClose: () => closeLive(),
   previewCapture: b => previewCapture(b.dataset.name, b.dataset.base),
+  deleteCapture: b => deleteCapture(b.dataset.name, b.dataset.at),
   closePreview: () => $('#preview').close(),
   dismissCapture: () => setHTML($('#captureNotice'), ''),
   updCheck: () => renderUpdate(true),
@@ -12849,7 +12852,7 @@ async function renderWall() {
     const note = $(`[data-tile="${CSS.escape(x.id || '')}"] [data-wallnote]`);
     if (note && x.s) note.textContent = x.s.monitor?.recording ? 'Motion · recording' : x.s.recording ? 'Recording' : x.s.monitor?.id ? 'Monitoring' : '';
   }
-  const files = states.flatMap(x => (x.s?.files || []).map(f => ({...f, phone: x.name, base: apiAt(x.id)})))
+  const files = states.flatMap(x => (x.s?.files || []).map(f => ({...f, phone: x.name, base: apiAt(x.id), at: x.id || ''})))
     .sort((a, b) => b.name.localeCompare(a.name)).slice(0, 24);
   setHTML($('#wallFiles'), files.map(f => captureRow(f, f.base)).join('') || '<div class="hint">No captures yet.</div>');
 }
@@ -12927,7 +12930,16 @@ function captureRow(f, base) {
   return `<div class="capture">${thumb}
     <div class="grow"><div class="ellipsis" style="font-weight:550">${kind} · ${esc(captureTime(f.name))}${f.phone ? ` · ${esc(f.phone)}` : ''}</div><div class="hint ellipsis">${bytes(f.bytes)} · ${esc(f.name)}</div></div>
     <button class="btn sm" data-act="previewCapture" data-name="${esc(f.name)}"${base ? ` data-base="${esc(base)}"` : ''}>${icon('eye')}<span class="lbl">Preview</span></button>
-    <a class="btn ghost sm icon" href="${captureUrl(f.name, false, base)}" download title="Download" aria-label="Download">${icon('download')}</a></div>`;
+    <a class="btn ghost sm icon" href="${captureUrl(f.name, false, base)}" download title="Download" aria-label="Download">${icon('download')}</a>
+    <button class="btn ghost sm icon danger" data-act="deleteCapture" data-name="${esc(f.name)}"${f.at === undefined ? '' : ` data-at="${esc(f.at)}"`} title="Delete" aria-label="Delete">${icon('trash')}</button></div>`;
+}
+/** Asks first, then deletes one capture; [at] is the phone it is on (default: the managed one). */
+async function deleteCapture(name, at) {
+  const ok = await ask({title: 'Delete this capture?', text: 'It is deleted from the phone for good.',
+    html: `<div class="hint" translate="no">${esc(captureTime(name))} · ${esc(name)}</div>`, confirm: 'Delete', danger: true});
+  if (!ok || !await run(api(`camera/files/${encodeURIComponent(name)}`, {method: 'DELETE', at}), 'Deleted')) return;
+  // The "saved" notice would offer a file that is gone.
+  if ($(`#captureNotice [data-name="${CSS.escape(name)}"]`)) setHTML($('#captureNotice'), '');
 }
 function previewCapture(name, base) {
   const kind = captureKind(name), url = captureUrl(name, true, base);
