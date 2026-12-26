@@ -50,7 +50,7 @@ test('the Settings page has a Diagnostics card after App updates with copy and d
 test('the Diagnostics copy exists in English, Portuguese, Arabic and Russian with the same keys', () => {
   const {ctx} = load('en', reply(''));
   const copy = vm.runInContext('diagnosticsCopy', ctx);
-  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru']);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru', 'zh-CN']);
   const keys = Object.keys(copy.en).sort();
   for (const locale of ['pt-BR', 'ar', 'ru', 'de']) {
     assert.deepEqual(Object.keys(copy[locale]).sort(), keys, locale);

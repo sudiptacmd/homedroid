@@ -13,7 +13,7 @@ const names = src => [...src.matchAll(/^(?:async )?(?:function|const) (\w+)/gm)]
 const ctx = vm.createContext({});
 vm.runInContext(html.slice(a, b) + `\nthis.api = {${names(html.slice(a, b))}};`, ctx);
 const H = ctx.api, plain = x => JSON.parse(JSON.stringify(x));
-const COPY = H.batteryGuardCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de'];
+const COPY = H.batteryGuardCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de', 'zh-CN'];
 const ON = 'http://192.168.1.50/relay/0?turn=on', OFF = 'http://192.168.1.50/relay/0?turn=off';
 const SECRET = 'https://ha.example.org/api/webhook/abc-123-secret';
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
@@ -125,7 +125,7 @@ function page(language, {state, fail} = {}) {
     },
   });
   box.answer = true;
-  vm.runInContext(`${html.slice(a, b)}\nconst moduleConnectionLocale = () => /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : /^de(?:-|$)/i.test(navigator.language) ? 'de' : 'en';\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderBattery, drawBattery, bg};`, box);
+  vm.runInContext(`${html.slice(a, b)}\nconst moduleConnectionLocale = () => /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : /^de(?:-|$)/i.test(navigator.language) ? 'de' : /^zh-(?:hant|tw|hk|mo)/i.test(navigator.language) ? 'en' : /^zh(?:-|$)/i.test(navigator.language) ? 'zh-CN' : 'en';\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderBattery, drawBattery, bg};`, box);
   return {box, nodes, calls, toasts, asks, dialogs, P: box.P, ACT: box.ACT};
 }
 
@@ -283,7 +283,7 @@ test('root control: the form drops the plug addresses and sends the control', ()
 
 test('root control: the page shows the control file, a notice linking to Root, and no plug tests', async () => {
   for (const locale of LOCALES) {
-    const language = {en: 'en-US', 'pt-BR': 'pt-BR', ar: 'ar', ru: 'ru', de: 'de-DE'}[locale], c = COPY[locale];
+    const language = {en: 'en-US', 'pt-BR': 'pt-BR', ar: 'ar', ru: 'ru', de: 'de-DE', 'zh-CN': 'zh-CN'}[locale], c = COPY[locale];
     const p = page(language, {state: {control: 'root', state: 'needs_root', rootReady: false, controlFile: null, onUrl: '', offUrl: '', last: {action: 'off', time: 1_800_000_000, ok: false, code: 'write_failed', status: 0}}});
     await p.P.renderBattery();
     const head = p.nodes['#bgHead'].innerHTML, card = p.nodes['#bgPlug'].innerHTML;

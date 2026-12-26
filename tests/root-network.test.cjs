@@ -9,7 +9,7 @@ const {createMockServer} = require('./dashboard-mock/server.cjs');
 const {rootPage, STATUS, COPY} = require('./root-dashboard.test.cjs');
 
 const html = fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8').replace(/\r\n/g, '\n');
-const LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de'];
+const LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de', 'zh-CN'];
 const IDS = ['ports', 'repeater-routing'];
 const placeholders = text => [...String(text).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
 const plain = x => JSON.parse(JSON.stringify(x));

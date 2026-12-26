@@ -86,7 +86,7 @@ test('every dashboard language has every progress string; es and zh-TW are picke
   const ctx = vm.createContext({esc: s => s, navigator: {language: 'en'}});
   vm.runInContext(section, ctx);
   const copy = vm.runInContext('jobProgressCopy', ctx), keys = Object.keys(copy.en).sort();
-  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'es', 'pt-BR', 'ru', 'zh-TW']);
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'es', 'pt-BR', 'ru', 'zh-CN', 'zh-TW']);
   for (const [lang, c] of Object.entries(copy)) {
     assert.deepEqual(Object.keys(c).sort(), keys, lang);
     for (const k of keys) assert.equal((c[k].match(/%\d/g) || []).join(), (copy.en[k].match(/%\d/g) || []).join(), `${lang}.${k} placeholders`);
@@ -95,7 +95,8 @@ test('every dashboard language has every progress string; es and zh-TW are picke
   assert.equal(pick('es-MX'), 'es');
   assert.equal(pick('zh-TW'), 'zh-TW');
   assert.equal(pick('zh-Hant-HK'), 'zh-TW');
-  assert.equal(pick('zh-CN'), 'en');
+  assert.equal(pick('zh-CN'), 'zh-CN');
+  assert.equal(pick('zh-Hans'), 'zh-CN');
   assert.equal(pick('pt-PT'), 'pt-BR');
   assert.equal(pick('ru'), 'ru');
   assert.equal(pick('fr'), 'en');
