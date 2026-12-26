@@ -613,7 +613,10 @@ class Dashboard(private val ctx: Context) {
                     .put("kind", "core")
                     .put("installed", true)
                     .put("enabled", coreEnabled(m.id))
-                    .apply { if (m.id == "tailscale") put("tailscale", tailscaleJson()) },
+                    .apply {
+                        if (m.id == "tailscale") put("tailscale", tailscaleJson())
+                        if (m.id == "tunnel") put("tunnel", tunnelJson())
+                    },
                 m.service,
             )
         })
@@ -1329,9 +1332,16 @@ class Dashboard(private val ctx: Context) {
             "ssh" -> cfg.sshEnabled = on
             "web" -> cfg.webEnabled = on
             "tunnel" -> {
-                val token = r.json().optString("token").trim()
+                val body = r.json()
+                val proto = if (body.has("protocol")) {
+                    TunnelHealthCore.parseProtocol(body.opt("protocol"))
+                        ?: return Response.error(400, "Tunnel protocol must be auto, quic, or http2")
+                } else null
+                val token = if (body.isNull("token")) "" else body.optString("token").trim()
+                val effectiveToken = token.ifEmpty { cfg.tunnelToken }
+                if (on && effectiveToken.isEmpty()) return Response.error(400, "a tunnel token is needed")
+                if (proto != null) cfg.tunnelProtocol = proto
                 if (token.isNotEmpty()) cfg.tunnelToken = token
-                if (on && cfg.tunnelToken.isEmpty()) return Response.error(400, "a tunnel token is needed")
                 cfg.setDisabled("tunnel", !on)
             }
             "tailscale" -> {
@@ -1340,6 +1350,23 @@ class Dashboard(private val ctx: Context) {
             }
         }
         return null
+    }
+
+    /** Non-blocking Cloudflare Tunnel protocol and edge health read from the in-memory log ring. */
+    private fun tunnelJson(): JSONObject {
+        val d = daemon("cloudflared")
+        val enabled = coreEnabled("tunnel")
+        val edge = if (enabled && d != null) TunnelHealthCore.inspect(d.log.tail(TunnelHealthCore.LOG_TAIL_LINES)) else null
+        val overall = TunnelHealthCore.status(
+            hasToken = cfg.tunnelToken.isNotEmpty(),
+            disabled = cfg.isDisabled("tunnel"),
+            daemonState = d?.state?.name,
+            edge = edge ?: TunnelHealthCore.EdgeHealth(TunnelHealthCore.State.CONNECTING),
+        )
+        return JSONObject()
+            .put("protocol", cfg.tunnelProtocol)
+            .put("status", overall.wire)
+            .apply { if (edge != null) put("edge", edge.toJson()) }
     }
 
     // --- Tailscale ----------------------------------------------------------------------
@@ -1457,6 +1484,7 @@ class Dashboard(private val ctx: Context) {
     private fun settings() = JSONObject().put("autostart", cfg.autostart).put("cameraEnabled", cfg.cameraEnabled).put("wolEnabled", cfg.wolEnabled).put("irEnabled", cfg.irEnabled && ir.available)
         .put("dashboardPort", cfg.dashboardPort).put("sshPort", cfg.sshPort).put("webPort", cfg.webPort)
         .put("appsDns", cfg.appsDns).put("memoryOnlyLogs", cfg.memoryOnlyLogs)
+        .put("tunnelProtocol", cfg.tunnelProtocol)
         .put("viewerPasswordSet", cfg.viewerPasswordHash.isNotEmpty())
 
     private fun saveSettings(r: Request): Response = synchronized(auth) {
@@ -1475,8 +1503,14 @@ class Dashboard(private val ctx: Context) {
         if (body.has("autostart") && body.opt("autostart") !is Boolean) return Response.error(400, "Invalid startup preference")
         val memoryOnlyLogs = if (body.has("memoryOnlyLogs")) LogStoreCore.parseSetting(body.opt("memoryOnlyLogs"))
             ?: return Response.error(400, "Invalid log storage preference") else null
+        val tunnelProtocol = if (body.has("tunnelProtocol")) TunnelHealthCore.parseProtocol(body.opt("tunnelProtocol"))
+            ?: return Response.error(400, "Tunnel protocol must be auto, quic, or http2") else null
         if (body.has("autostart")) cfg.autostart = body.getBoolean("autostart")
         memoryOnlyLogs?.let { ServerService.applyLogStorage(ctx, it) }
+        if (tunnelProtocol != null && tunnelProtocol != cfg.tunnelProtocol) {
+            cfg.tunnelProtocol = tunnelProtocol
+            if (coreEnabled("tunnel")) ServerService.reconcile(ctx)
+        }
         if (body.has("appsDns")) {
             val dns = DnsConfig.parseCustom(body.optString("appsDns"))
                 ?: return Response.error(400, "Enter up to three IP addresses, like 1.1.1.1, 9.9.9.9")

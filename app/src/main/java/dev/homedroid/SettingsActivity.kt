@@ -279,7 +279,17 @@ class SettingsActivity : MobileActivity() {
         repeater.set(cfg.repeaterEnabled, animate = false)
         repeater.row.setSupporting(repeaterStatus(rep))
         repeaterInfo.setVisible(cfg.repeaterEnabled)
-        tunnel.setValue(if (cfg.tunnelToken.isNotEmpty()) getString(R.string.settings_tunnel_connected) else getString(R.string.settings_tunnel_off))
+        val tunnelDaemon = ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == "cloudflared" }
+        val tunnelEdge = tunnelDaemon?.let { TunnelHealthCore.inspect(it.log.tail(TunnelHealthCore.LOG_TAIL_LINES)) }
+            ?: TunnelHealthCore.EdgeHealth(TunnelHealthCore.State.CONNECTING)
+        val tunnelStatus = TunnelHealthCore.status(
+            hasToken = cfg.tunnelToken.isNotEmpty(),
+            disabled = cfg.isDisabled("tunnel"),
+            daemonState = tunnelDaemon?.state?.name,
+            edge = tunnelEdge,
+        )
+        tunnel.setValue(tunnelStatusLabel(tunnelStatus))
+        tunnel.setSupporting(tunnelSupporting(tunnelStatus, tunnelEdge.issue))
         dns.setValue(cfg.appsDns.ifEmpty { getString(R.string.settings_automatic) })
 
         mcp.set(cfg.mcpEnabled, animate = false)
@@ -506,9 +516,51 @@ class SettingsActivity : MobileActivity() {
         save
     }
 
+    private fun tunnelStatusLabel(status: TunnelHealthCore.Status): String = getString(when (status) {
+        TunnelHealthCore.Status.OFF -> R.string.settings_tunnel_off
+        TunnelHealthCore.Status.STOPPED -> R.string.state_stopped
+        TunnelHealthCore.Status.STARTING -> R.string.state_starting
+        TunnelHealthCore.Status.CONNECTING -> R.string.settings_tunnel_connecting
+        TunnelHealthCore.Status.CONNECTED -> R.string.settings_tunnel_connected
+        TunnelHealthCore.Status.DEGRADED -> R.string.settings_tunnel_degraded
+    })
+
+    private fun tunnelSupporting(status: TunnelHealthCore.Status, issue: TunnelHealthCore.Issue?): String = getString(
+        if (status == TunnelHealthCore.Status.DEGRADED) when (issue) {
+            TunnelHealthCore.Issue.QUIC_TIMEOUT -> R.string.settings_tunnel_issue_quic
+            TunnelHealthCore.Issue.NO_REPLICAS -> R.string.settings_tunnel_issue_replicas
+            TunnelHealthCore.Issue.DNS_ERROR -> R.string.settings_tunnel_issue_dns
+            null -> R.string.settings_tunnel_body
+        } else R.string.settings_tunnel_body,
+    )
+
     private fun editTunnel() = editor(getString(R.string.service_cloudflare), getString(R.string.settings_tunnel_sheet_body)) { s ->
         val token = design.field(s.body, getString(R.string.settings_tunnel_token), cfg.tunnelToken, secret = true, supporting = getString(R.string.settings_tunnel_support))
-        val save: () -> Boolean = { cfg.tunnelToken = token.value.trim(); applyServices(); saved(if (cfg.tunnelToken.isEmpty()) getString(R.string.settings_tunnel_disconnected) else getString(R.string.settings_tunnel_saved)); bind(); true }
+        var selectedProtocol = cfg.tunnelProtocol
+        s.body.addView(design.text(getString(R.string.settings_tunnel_protocol), TypeStyle.LabelLarge, p.onSurfaceVariant), design.lp(top = Space.LG, start = 4))
+        s.body.addView(design.segmented(
+            listOf(
+                getString(R.string.settings_tunnel_protocol_auto),
+                getString(R.string.settings_tunnel_protocol_quic),
+                getString(R.string.settings_tunnel_protocol_http2),
+            ),
+            TunnelHealthCore.PROTOCOLS.indexOf(selectedProtocol).coerceAtLeast(0),
+        ) { i -> selectedProtocol = TunnelHealthCore.PROTOCOLS[i] }.view, design.lp(top = Space.SM))
+        s.body.addView(design.text(getString(R.string.settings_tunnel_protocol_support), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XS, start = 4))
+        val save: () -> Boolean = {
+            val prevToken = cfg.tunnelToken
+            val nextToken = token.value.trim()
+            val tokenChanged = nextToken != prevToken
+            val protoChanged = selectedProtocol != cfg.tunnelProtocol
+            cfg.tunnelToken = nextToken
+            cfg.tunnelProtocol = selectedProtocol
+            if (prevToken.isEmpty() && nextToken.isNotEmpty() && cfg.isDisabled("tunnel")) {
+                cfg.setDisabled("tunnel", false)
+            }
+            if (tokenChanged || protoChanged) applyServices()
+            saved(if (nextToken.isEmpty()) getString(R.string.settings_tunnel_disconnected) else getString(R.string.settings_tunnel_saved))
+            bind(); true
+        }
         save
     }
 

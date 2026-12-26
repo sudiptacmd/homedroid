@@ -391,6 +391,16 @@
     <string name="settings_tunnel_support">Desde Cloudflare Zero Trust → Networks → Tunnels.</string>
     <string name="settings_tunnel_disconnected">Túnel desconectado</string>
     <string name="settings_tunnel_saved">Token de túnel guardado</string>
+    <string name="settings_tunnel_connecting">Conectando…</string>
+    <string name="settings_tunnel_degraded">Degradado</string>
+    <string name="settings_tunnel_protocol">Protocolo de transporte</string>
+    <string name="settings_tunnel_protocol_auto">Automático</string>
+    <string name="settings_tunnel_protocol_quic">QUIC</string>
+    <string name="settings_tunnel_protocol_http2">HTTP/2</string>
+    <string name="settings_tunnel_protocol_support">Cambia a HTTP/2 si las conexiones QUIC agotan el tiempo en esta red.</string>
+    <string name="settings_tunnel_issue_quic">Se detectaron tiempos de espera de QUIC — prueba HTTP/2 en los ajustes del túnel</string>
+    <string name="settings_tunnel_issue_replicas">No se informan réplicas activas en el borde</string>
+    <string name="settings_tunnel_issue_dns">Fallos de consulta DNS al alcanzar el borde de Cloudflare</string>
     <string name="settings_tailscale_sheet_body">Sin clave de autenticación, usa el enlace de inicio de sesión en Panel de control → Modules → Tailscale.</string>
     <string name="settings_device_name">Nombre del dispositivo</string>
     <string name="settings_auth_key">Clave de autenticación (opcional)</string>

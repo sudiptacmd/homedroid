@@ -156,6 +156,7 @@ h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); t
 .badge.running { background: var(--ok-soft); color: var(--ok); }
 .badge.starting, .badge.stopping, .badge.building { background: var(--warn-soft); color: var(--warn); }
 .badge.starting::before, .badge.stopping::before, .badge.building::before { animation: pulse 1.2s ease-in-out infinite; }
+.badge.degraded { background: var(--warn-soft); color: var(--warn); }
 .badge.backoff, .badge.failed { background: var(--bad-soft); color: var(--bad); }
 @keyframes pulse { 50% { opacity: .25; } }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
@@ -3128,6 +3129,22 @@ const DASH_ROWS = [
   ['never used', 'nunca usado', 'لم يُستخدم قط', 'ещё не использовался', 'nie verwendet'],
   ['Revoke %1', 'Revogar %1', 'إلغاء %1', 'Отозвать %1', 'Widerrufen: %1'],
   ['Revoke %1?', 'Revogar %1?', 'إلغاء %1؟', 'Отозвать %1?', '%1 widerrufen?'],
+  ['Turn on Cloudflare Tunnel', 'Ativar Cloudflare Tunnel', 'تشغيل Cloudflare Tunnel', 'Включить Cloudflare Tunnel', 'Cloudflare Tunnel einschalten'],
+  ['Tunnel settings', 'Configurações do túnel', 'إعدادات النفق', 'Настройки туннеля', 'Tunneleinstellungen'],
+  ['Transport protocol', 'Protocolo de transporte', 'بروتوكول النقل', 'Транспортный протокол', 'Transportprotokoll'],
+  ['QUIC', 'QUIC', 'QUIC', 'QUIC', 'QUIC'],
+  ['HTTP/2', 'HTTP/2', 'HTTP/2', 'HTTP/2', 'HTTP/2'],
+  ['Tunnel token (leave empty to keep the saved one)', 'Token do túnel (deixe em branco para manter o salvo)', 'رمز النفق (اتركه فارغًا للاحتفاظ بالمحفوظ)', 'Токен туннеля (оставьте пустым, чтобы сохранить текущий)', 'Tunnel-Token (leer lassen, um das gespeicherte zu behalten)'],
+  ['Protocol: %1', 'Protocolo: %1', 'البروتوكول: %1', 'Протокол: %1', 'Protokoll: %1'],
+  ['Connected (%1)', 'Conectado (%1)', 'متصل (%1)', 'Подключено (%1)', 'Verbunden (%1)'],
+  ['Connecting…', 'Conectando…', 'جارٍ الاتصال…', 'Подключение…', 'Verbindet…'],
+  ['Degraded', 'Degradado', 'متدهور', 'Сбои', 'Eingeschränkt'],
+  ['degraded', 'degradado', 'متدهور', 'сбои', 'eingeschränkt'],
+  ['Switch to HTTP/2 if QUIC connections time out on this network.', 'Mude para HTTP/2 se conexões QUIC expirarem nesta rede.', 'بدّل إلى HTTP/2 إذا انتهت مهلة اتصالات QUIC على هذه الشبكة.', 'Переключитесь на HTTP/2, если соединения QUIC превышают таймаут в этой сети.', 'Wechsle zu HTTP/2, falls QUIC-Verbindungen in diesem Netzwerk ablaufen.'],
+  ['QUIC timeouts detected — try HTTP/2 in tunnel settings.', 'Tempo limite de QUIC excedido — tente HTTP/2 nas configurações do túnel.', 'تم رصد انتهاء مهلة QUIC — جرّب HTTP/2 في إعدادات النفق.', 'Обнаружены таймауты QUIC — попробуйте HTTP/2 в настройках туннеля.', 'QUIC-Zeitüberschreitungen erkannt — teste HTTP/2 in den Tunneleinstellungen.'],
+  ['No active edge replicas reported.', 'Nenhuma réplica ativa na borda informada.', 'لا توجد نسخ نشطة على الطرف.', 'Нет активных реплик на границе сети.', 'Keine aktiven Edge-Replikate gemeldet.'],
+  ['DNS lookup failures reaching Cloudflare edge.', 'Falhas de consulta DNS ao acessar a borda da Cloudflare.', 'فشل البحث في DNS للوصول إلى طرف Cloudflare.', 'Ошибки DNS при подключении к Cloudflare.', 'DNS-Auflösung zur Cloudflare-Edge fehlgeschlagen.'],
+  ['Applying tunnel settings', 'Aplicando configurações do túnel', 'جارٍ تطبيق إعدادات النفق', 'Применение настроек туннеля', 'Tunneleinstellungen werden angewendet'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -5282,13 +5299,39 @@ function startAfterNames(x) {
     .filter(id => id !== x.id).map(id => apps.find(a => a.id === id)?.name).filter(Boolean);
 }
 // ---- End start order: card chip ----
+function tunnelProtocolLabel(proto) {
+  return proto === 'quic' ? 'QUIC' : proto === 'http2' ? 'HTTP/2' : 'Auto';
+}
+function tunnelInfo(tn) {
+  if (!tn) return '';
+  const protoLabel = tunnelProtocolLabel(tn.protocol);
+  const chips = [`<span class="chip">${icon('pulse')}${esc(`Protocol: ${protoLabel}`)}</span>`];
+  const edge = tn.edge;
+  const parts = [];
+  if (edge?.state === 'connected') {
+    chips.push(`<span class="chip">${esc(edge.protocol ? `Connected (${tunnelProtocolLabel(edge.protocol)})` : 'Connected')}</span>`);
+  } else if (edge?.state === 'connecting') {
+    chips.push(`<span class="chip">Connecting…</span>`);
+  } else if (edge?.state === 'degraded' || tn.status === 'degraded') {
+    const issueMsg = edge?.issue === 'quic_timeout'
+      ? 'QUIC timeouts detected — try HTTP/2 in tunnel settings.'
+      : edge?.issue === 'no_replicas'
+        ? 'No active edge replicas reported.'
+        : edge?.issue === 'dns_error'
+          ? 'DNS lookup failures reaching Cloudflare edge.'
+          : '';
+    if (issueMsg) parts.push(`<div class="notice">${icon('alert')}<span>${esc(issueMsg)}</span></div>`);
+  }
+  return `<div class="chips">${chips.join('')}</div>${parts.join('')}`;
+}
 function modCard(x) {
   const busy = modules.job.running;
   const locale = moduleConnectionLocale(), copy = moduleConnectionCopy[locale], mcCopy = minecraftServerCopy[locale];
   const localized = localizedModules[x.id]?.[locale];
   const loginCopy = APP_LOGIN_COPY[locale] || APP_LOGIN_COPY.en;
   const notice = localizeModuleNotice(x, locale);
-  const state = !x.installed ? '<span class="badge plain">Not installed</span>' : x.state === 'stopping' ? badge(x.state, x.restarts) : !x.enabled ? '<span class="badge">off</span>' : badge(x.state, x.restarts);
+  const tunnelDegraded = x.id === 'tunnel' && x.enabled && x.state === 'running' && x.tunnel?.edge?.state === 'degraded';
+  const state = !x.installed ? '<span class="badge plain">Not installed</span>' : x.state === 'stopping' ? badge(x.state, x.restarts) : !x.enabled ? '<span class="badge">off</span>' : tunnelDegraded ? '<span class="badge degraded">degraded</span>' : badge(x.state, x.restarts);
   const chips = [];
   if (x.custom) chips.push(`<span class="chip">${icon('modules')}Custom</span>`);
   if (x.custom && x.image) chips.push(`<span class="chip" title="${esc(x.image)}"><span class="ellipsis mono" translate="no">${esc(x.image)}</span></span>`);
@@ -5315,6 +5358,7 @@ function modCard(x) {
     ${x.id === 'ir' && x.available === false ? `<div class="notice" lang="${locale}">${icon('alert')}<span>${esc(localized.noEmitter)}</span></div>` : ''}
     ${x.kind === 'app' && x.installed && x.update?.status === 'error' ? `<div class="notice">${icon('alert')}<span>Couldn't check for updates: ${esc(x.update.error || 'check failed')}</span></div>` : ''}
     ${x.installed && x.gate?.enabled && x.gate.ungated ? `<div class="notice">${icon('alert')}<span>${esc(x.name)} is reached directly: its own settings keep it on port ${esc(x.port)}, so the Homedroid login isn't in front of it.</span></div>` : ''}
+    ${x.id === 'tunnel' && x.enabled ? tunnelInfo(x.tunnel) : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     <div class="mod-foot">
       ${!x.installed ? `<button class="btn primary sm" data-act="install" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('download')}Install</button>` : ''}
@@ -5331,6 +5375,7 @@ function modCard(x) {
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
+      ${x.id === 'tunnel' ? `<button class="btn sm" data-act="tunnelSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
@@ -5464,14 +5509,10 @@ async function toggleMod(b) {
     if (!body || !await confirmPublicRoutes(body)) return;
   }
   if (on && x.id === 'tunnel') {
-    const r = await ask({
-      title: 'Turn on Cloudflare Tunnel', confirm: 'Turn on',
-      html: `<div class="hint">In the Cloudflare dashboard, open <b>Zero Trust → Networks → Tunnels</b>, create a <b>Cloudflared</b> tunnel and copy its token (the long string after <span class="mono">--token</span> in the install command). Then add public hostnames pointing to <span class="mono">http://localhost:&lt;port&gt;</span>.</div>
-        <button type="button" class="btn sm" style="align-self:flex-start" data-act="guide" data-id="tunnel">${icon('book')}Open the step-by-step guide</button>`,
-      input: {label: 'Tunnel token (leave empty to keep the saved one)', placeholder: 'eyJhIjoi…', type: 'password'},
-    });
+    const r = await tunnelDialog(true);
     if (!r) return;
-    if (r.value) body.token = r.value;
+    if (r.token) body.token = r.token;
+    if (r.protocol) body.protocol = r.protocol;
   }
   b.setAttribute('aria-checked', on); b.disabled = true;
   run(api(`modules/${x.id}/${on ? 'enable' : 'disable'}`, {method: 'POST', body}), `Turning ${on ? 'on' : 'off'} ${x.name}`);
@@ -5582,6 +5623,49 @@ async function startOrderEdit(id) {
   if (body) run(api(`modules/${x.id}/start-after`, {method: 'POST', body}), 'Start order saved');
 }
 // ---- End start order -------------------------------------------------------------------
+
+// ---- Cloudflare Tunnel -----------------------------------------------------------------
+function tunnelDialog(turnOn) {
+  const x = findMod('tunnel'), tn = x?.tunnel || {}, dlg = $('#modal'), form = $('#modalForm');
+  const currentProto = tn.protocol || 'auto';
+  form.innerHTML = `
+    <div class="dlg-head"><h3 id="modalTitle">${turnOn ? 'Turn on Cloudflare Tunnel' : 'Tunnel settings'}</h3><button type="button" class="btn ghost sm" data-act="guide" data-id="tunnel">${icon('book')}Setup guide</button></div>
+    <div class="dlg-body">
+      <div class="hint">In the Cloudflare dashboard, open <b>Zero Trust → Networks → Tunnels</b>, create a <b>Cloudflared</b> tunnel and copy its token (the long string after <span class="mono">--token</span> in the install command). Then add public hostnames pointing to <span class="mono">http://localhost:&lt;port&gt;</span>.</div>
+      <label class="field">Transport protocol<select name="protocol">
+        <option value="auto">Auto</option>
+        <option value="quic">QUIC</option>
+        <option value="http2">HTTP/2</option></select>
+        <span class="hint" style="font-weight:400">Switch to HTTP/2 if QUIC connections time out on this network.</span></label>
+      <label class="field">Tunnel token (leave empty to keep the saved one)<input name="token" type="password" placeholder="eyJhIjoi…" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">${turnOn ? 'Turn on' : 'Save'}</button>
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+    </div>`;
+  const f = form.elements;
+  f.protocol.value = ['auto', 'quic', 'http2'].includes(currentProto) ? currentProto : 'auto';
+  return new Promise(resolve => {
+    dlg.onclose = () => {
+      const res = dlg.returnValue !== 'ok' ? null : {protocol: f.protocol.value, token: f.token.value.trim()};
+      form.replaceChildren();
+      resolve(res);
+    };
+    dlg.returnValue = '';
+    dlg.showModal();
+    (turnOn ? f.token : f.protocol).focus();
+  });
+}
+async function tunnelSettings() {
+  const x = findMod('tunnel'), body = await tunnelDialog(false);
+  if (!body) return;
+  if (body.token) {
+    run(api(`modules/tunnel/${x?.enabled ? 'enable' : 'disable'}`, {method: 'POST', body}), 'Applying tunnel settings');
+  } else {
+    run(api('settings', {method: 'POST', body: {tunnelProtocol: body.protocol}}), 'Applying tunnel settings');
+  }
+}
+// ---- End Cloudflare Tunnel -------------------------------------------------------------
 
 // ---- Custom containers -----------------------------------------------------------------
 function customFormatEnv(env) {
@@ -7345,6 +7429,7 @@ const ACT = {
     try { await api('update/allow-installs', {method: 'POST'}); toast('Look at the phone: it explains this and opens the Android setting'); } catch (e) { toast(e.message, true); }
     renderUpdate();
   },
+  tunnelSettings,
   tsSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Asking Tailscale for a login link'),
   async tsLogout() {

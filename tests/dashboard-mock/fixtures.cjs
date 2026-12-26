@@ -132,6 +132,8 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     batteryGuard: {enabled: self, control: 'plug', stopped: false, low: 30, high: 85, method: 'GET', onUrl: self ? 'http://192.168.1.50/relay/0?turn=on' : '', offUrl: self ? 'http://192.168.1.50/relay/0?turn=off' : '', last: null},
     core: {ssh: true, web: true, tunnel: false, tailscale: self},
     tunnelToken: '',
+    tunnelProtocol: 'auto',
+    tunnelEdge: null,
     tailscale: {hostname: id === 'self' ? 'homedroid' : name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), hasAuthKey: false, loginServer: '', exitNode: false,
       routes: '', tags: '', serve: 'tailnet', proxy: false,
       // One saved app route on the phone serving the dashboard, so the card and dialog show one.
@@ -474,11 +476,28 @@ function saveAppRoutes(p, body) {
   return {routes: next, error: null};
 }
 
+function tunnelJson(p) {
+  const d = daemon(p, 'cloudflared');
+  const enabled = p.core.tunnel;
+  const edge = enabled && d ? (p.tunnelEdge || {state: 'connecting', issue: null, protocol: null}) : null;
+  let status = 'off';
+  if (enabled && p.tunnelToken) {
+    if (!d || d.state === 'stopped') status = 'stopped';
+    else if (d.state === 'backoff') status = 'degraded';
+    else if (d.state === 'starting') status = 'starting';
+    else status = edge?.state || 'connecting';
+  }
+  const out = {protocol: p.tunnelProtocol || 'auto', status};
+  if (edge) out.edge = edge;
+  return out;
+}
+
 function modules(p) {
   const core = CORE.map(c => {
     const d = daemon(p, c.service);
     const o = {id: c.id, name: c.name, description: c.description, port: c.id === 'ssh' ? p.sshPort : c.port, kind: 'core', installed: true, enabled: p.core[c.id]};
     if (c.id === 'tailscale') o.tailscale = tailscaleJson(p);
+    if (c.id === 'tunnel') o.tunnel = tunnelJson(p);
     return d ? {...o, state: d.state, restarts: d.restarts} : {...o, state: 'stopped'};
   });
   core.push({id: 'camera', name: 'IPCam', description: 'Remote photos, video, flash, microphone and speaker announcements. Enable access in the phone app.',
@@ -605,7 +624,7 @@ function deployJson(p, x, withState = true) {
 }
 const deploys = p => p.deploys.map(x => deployJson(p, x));
 
-const settings = p => ({autostart: p.autostart, memoryOnlyLogs: p.memoryOnlyLogs, cameraEnabled: p.cameraEnabled, wolEnabled: p.wolEnabled, irEnabled: p.ir.enabled && p.ir.available, dashboardPort: 8800, sshPort: p.sshPort, appsDns: p.appsDns, webPort: 8080, viewerPasswordSet: Boolean(p.viewerPassword)});
+const settings = p => ({autostart: p.autostart, memoryOnlyLogs: p.memoryOnlyLogs, cameraEnabled: p.cameraEnabled, wolEnabled: p.wolEnabled, irEnabled: p.ir.enabled && p.ir.available, dashboardPort: 8800, sshPort: p.sshPort, appsDns: p.appsDns, webPort: 8080, tunnelProtocol: p.tunnelProtocol || 'auto', viewerPasswordSet: Boolean(p.viewerPassword)});
 
 const LOG_LINES = {
   sshd: () => pick(['Accepted publickey for u0_a312 from 192.168.1.23', 'session opened', 'sftp subsystem started', 'Connection closed by 192.168.1.23']),
@@ -1054,7 +1073,7 @@ module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   LOGIN_NOTICES, loginNotice, ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, jobProgress, MOCK_DOWNLOAD_BYTES, bump, halt, isStopping, walk, treeSize,
-  status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson,
+  status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson, tunnelJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,

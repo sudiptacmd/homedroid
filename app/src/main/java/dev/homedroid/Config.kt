@@ -194,6 +194,11 @@ class Config(ctx: Context) {
         get() = secrets.get("tunnel_token").orEmpty()
         set(v) = secrets.put("tunnel_token", v)
 
+    /** Cloudflare Tunnel transport protocol: "auto" (default), "quic", or "http2". */
+    var tunnelProtocol: String
+        get() = TunnelHealthCore.normalizeProtocol(prefs.getString("tunnel_protocol", TunnelHealthCore.PROTOCOL_AUTO))
+        set(v) = prefs.edit().putString("tunnel_protocol", TunnelHealthCore.normalizeProtocol(v)).apply()
+
     var tailscaleEnabled: Boolean
         get() = prefs.getBoolean("tailscale", false)
         set(v) = prefs.edit().putBoolean("tailscale", v).apply()

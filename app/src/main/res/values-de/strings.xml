@@ -389,6 +389,16 @@
     <string name="settings_tunnel_support">Aus Cloudflare Zero Trust → Networks → Tunnels.</string>
     <string name="settings_tunnel_disconnected">Tunnel getrennt</string>
     <string name="settings_tunnel_saved">Tunnel-Token gespeichert</string>
+    <string name="settings_tunnel_connecting">Verbindet…</string>
+    <string name="settings_tunnel_degraded">Eingeschränkt</string>
+    <string name="settings_tunnel_protocol">Transportprotokoll</string>
+    <string name="settings_tunnel_protocol_auto">Auto</string>
+    <string name="settings_tunnel_protocol_quic">QUIC</string>
+    <string name="settings_tunnel_protocol_http2">HTTP/2</string>
+    <string name="settings_tunnel_protocol_support">Wechsle zu HTTP/2, falls QUIC-Verbindungen in diesem Netzwerk ablaufen.</string>
+    <string name="settings_tunnel_issue_quic">QUIC-Zeitüberschreitungen erkannt — teste HTTP/2 in den Tunneleinstellungen</string>
+    <string name="settings_tunnel_issue_replicas">Keine aktiven Edge-Replikate gemeldet</string>
+    <string name="settings_tunnel_issue_dns">DNS-Auflösung zur Cloudflare-Edge fehlgeschlagen</string>
     <string name="settings_tailscale_sheet_body">Ohne Auth-Key nutze den Login-Link unter Bedienfeld → Module → Tailscale.</string>
     <string name="settings_device_name">Gerätename</string>
     <string name="settings_auth_key">Auth-Key (optional)</string>

@@ -103,6 +103,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (ips.length > 3 || ips.some(ip => !net.isIP(ip))) fail(400, 'Enter up to three IP addresses, like 1.1.1.1, 9.9.9.9');
       p.appsDns = ips.join(', ');
     }
+    if ('tunnelProtocol' in b && !['auto', 'quic', 'http2'].includes(typeof b.tunnelProtocol === 'string' ? b.tunnelProtocol.trim().toLowerCase() : '')) {
+      fail(400, 'Tunnel protocol must be auto, quic, or http2');
+    }
+    if ('tunnelProtocol' in b) p.tunnelProtocol = b.tunnelProtocol.trim().toLowerCase();
     for (const k of ['autostart', 'memoryOnlyLogs', 'sshPort']) if (k in b) p[k] = b[k];
     if (b.password) {
       p.password = b.password;
@@ -135,12 +139,24 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (!['enable', 'disable'].includes(action)) fail(400, 'Built-in modules can only be enabled or disabled');
       const on = action === 'enable';
       if (core) {
+        if (id === 'tunnel') {
+          let proto = null;
+          if ('protocol' in b) {
+            const norm = typeof b.protocol === 'string' ? b.protocol.trim().toLowerCase() : '';
+            if (!['auto', 'quic', 'http2'].includes(norm)) fail(400, 'Tunnel protocol must be auto, quic, or http2');
+            proto = norm;
+          }
+          const token = b.token == null ? '' : String(b.token).trim();
+          const effectiveToken = token || p.tunnelToken;
+          if (on && !effectiveToken) fail(400, 'a tunnel token is needed');
+          if (proto !== null) p.tunnelProtocol = proto;
+          if (token) p.tunnelToken = token;
+        }
         const wasOn = p.core[id];
         p.core[id] = on;
         if (wasOn && !on) F.halt(p, core.service, stopMs);
         else if (!wasOn && on) F.bump(p, core.service);
         if (id === 'tailscale') { const {appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); }
-        if (id === 'tunnel' && b.token) p.tunnelToken = b.token;
       }
       else if (id === 'camera') p.cameraEnabled = on;
       else if (id === 'wol') p.wolEnabled = on;

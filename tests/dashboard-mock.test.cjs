@@ -1025,3 +1025,32 @@ test('the Homedroid login of a gated module can be turned off and on; others hav
   assert.equal((await f.request('modules/jellyfin/gate-off', 'POST')).status, 404);
   assert.equal((await f.request('modules/stalwart/gate-off', 'POST')).status, 404, 'the mail server keeps its own login only');
 });
+
+test('mock validates and persists Cloudflare Tunnel protocol and exposes tunnel state on modules', async t => {
+  const f = await fixture(t);
+  const tunnel = async () => (await f.request('modules')).data.core.find(x => x.id === 'tunnel');
+  assert.equal((await f.request('settings')).data.tunnelProtocol, 'auto');
+  assert.deepEqual((await tunnel()).tunnel, {protocol: 'auto', status: 'off'});
+  // Invalid protocols are refused without changing saved state.
+  for (const tunnelProtocol of ['udp', 'tcp', '', 123, null]) {
+    assert.equal((await f.request('settings', 'POST', {tunnelProtocol})).status, 400);
+  }
+  assert.equal((await f.request('settings')).data.tunnelProtocol, 'auto');
+  // Enabling without a token or with an invalid protocol fails atomically.
+  assert.equal((await f.request('modules/tunnel/enable', 'POST', {protocol: 'http2'})).status, 400);
+  assert.equal((await f.request('settings')).data.tunnelProtocol, 'auto');
+  assert.equal((await f.request('modules/tunnel/enable', 'POST', {token: 'tok-123', protocol: 'bogus'})).status, 400);
+  assert.equal((await tunnel()).enabled, false);
+  // Valid enable stores token and protocol and exposes non-blocking tunnel metadata.
+  assert.equal((await f.request('modules/tunnel/enable', 'POST', {token: 'tok-123', protocol: 'HTTP2'})).status, 200);
+  assert.equal((await f.request('settings')).data.tunnelProtocol, 'http2');
+  const enabled = await tunnel();
+  assert.equal(enabled.enabled, true);
+  assert.equal(enabled.tunnel.protocol, 'http2');
+  assert.ok(['starting', 'connecting'].includes(enabled.tunnel.status));
+  // Updating protocol via settings persists across modules and settings.
+  assert.equal((await f.request('settings', 'POST', {tunnelProtocol: 'quic'})).status, 200);
+  assert.equal((await f.request('settings')).data.tunnelProtocol, 'quic');
+  assert.equal((await tunnel()).tunnel.protocol, 'quic');
+});
+
