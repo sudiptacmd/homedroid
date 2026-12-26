@@ -38,7 +38,6 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         baseEnv: Map<String, String> = BASE_ENV,
         sysvipc: Boolean = false,
         bindHome: Boolean = false,
-        useEnvBinary: Boolean = true,
     ): List<String> = buildList {
         add(paths.exe("proot"))
         addAll(listOf("-0", "--link2symlink", "--kill-on-exit", "-r", rootfs.path, "-w", workdir))
@@ -63,8 +62,9 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         // Root feature "disks": USB disks are mounted under this folder after modules start, so bind the folder itself.
         if (Config(ctx).rootFeatureEnabled("disks")) File(ctx.filesDir, RootDisksCore.DIR_NAME).also { it.mkdirs() }.let { addAll(listOf("-b", it.path)) }
         for ((host, guest) in binds) addAll(listOf("-b", "$host:$guest"))
-        if (useEnvBinary) {
-            add("/usr/bin/env")
+        val envBin = RootfsCore.envBinary(rootfs)
+        if (envBin != null) {
+            add(envBin)
             add("-i")
             for ((k, v) in baseEnv + env) add("$k=$v")
         }
@@ -381,7 +381,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
 
     /** Network config for a rootfs (Alpine or an image); DNS servers change with the network. */
     fun prepareRootfs(dir: File, resolvConf: String = DnsConfig.resolvConf(dnsServers())) {
-        val etc = File(dir, "etc").also { it.mkdirs() }
+        // Images are untrusted: resolve their links inside the rootfs, and never write through one.
+        val etc = RootfsCore.resolve(dir, "etc").also { it.mkdirs() }
         File(etc, "resolv.conf").let { f ->
             // Unchanged: leave it, so running programs never see it missing (auto-deploy checks call this every few minutes).
             val unchanged = !java.nio.file.Files.isSymbolicLink(f.toPath()) && f.isFile &&
@@ -392,6 +393,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
             }
         }
         File(etc, "hosts").let {
+            if (java.nio.file.Files.isSymbolicLink(it.toPath())) it.delete()
             if (!it.exists() || it.length() == 0L) it.writeText("127.0.0.1 localhost\n::1 localhost\n")
         }
     }

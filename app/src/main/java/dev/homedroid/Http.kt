@@ -29,7 +29,9 @@ class Request(
     val remote: String,
     /** On the cluster port: the SHA-256 fingerprint of the certificate the other phone presented. */
     val peer: String? = null,
-    val protocol: String = "HTTP/1.1",
+    /** The request target as sent (path and query, not decoded), for proxies that pass it on. */
+    val target: String = path,
+    val version: String = "HTTP/1.1",
 ) {
     /** True when this is the phone's own control panel; see [LoopbackTrustCore]. */
     val panel: Boolean by lazy { LoopbackTrustCore.isPanel(remote, cookie(LoopbackTrustCore.PANEL_COOKIE)) }
@@ -93,7 +95,7 @@ class Request(
         consumed = true
     }
 
-    fun json(max: Int = MAX_BODY) = bodyUpTo(max).let { JSONObject(if (it.isEmpty()) "{}" else String(it)) }
+    fun json(max: Int = MAX_BODY) = bodyUpTo(max).let { SafeJson.parse(if (it.isEmpty()) "{}" else String(it)) }
 
     fun cookie(name: String): String? = headers["cookie"]?.split(';')
         ?.map { it.trim().split('=', limit = 2) }
@@ -119,7 +121,16 @@ class Response(
     val onClose: (() -> Unit)? = null,
     /** Enables automatic weak ETag + 304 Not Modified on GET responses (private, no-cache). */
     val etag: Boolean = false,
+    /**
+     * Writes the whole response itself, status line included, and may keep reading the client
+     * (a proxied WebSocket). [status], [body] and [headers] are then unused. See [AppGate].
+     */
+    val raw: ((Socket, InputStream, OutputStream) -> Unit)? = null,
 ) {
+    /** This response with [more] headers added. */
+    fun withHeaders(more: Map<String, String>) = Response(status, body, contentType, headers + more, stream, length,
+        upgrade, upgradeAuthorized, chunked, streamAuthorized, onClose, etag, raw)
+
     companion object {
         fun json(o: Any, status: Int = 200, headers: Map<String, String> = emptyMap(), etag: Boolean = false) =
             Response(status, o.toString().toByteArray(), headers = headers, etag = etag)
@@ -146,7 +157,8 @@ class Http(
     private val handler: (Request) -> Response,
 ) {
     private val maxThreads = threads
-    private val pool = ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS, ArrayBlockingQueue(32))
+    private val pool = ThreadPoolExecutor(threads, threads, 30, TimeUnit.SECONDS, ArrayBlockingQueue(32))
+        .apply { allowCoreThreadTimeOut(true) }
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val leases = Executors.newSingleThreadScheduledExecutor()
     private var socket: ServerSocket? = null
@@ -172,8 +184,9 @@ class Http(
                 try {
                     pool.execute {
                         // An uncaught throwable on a pool thread takes down the whole app, so no
-                        // connection may end with one (but running out of memory still does).
-                        try { serve(client) } catch (e: VirtualMachineError) { throw e } catch (_: Throwable) {
+                        // connection may end with one (but running out of memory still does). A stack
+                        // overflow is only this connection's: its stack is gone once it is caught.
+                        try { serve(client) } catch (e: OutOfMemoryError) { throw e } catch (_: Throwable) {
                         } finally { clients.remove(client) }
                     }
                 } catch (_: RejectedExecutionException) {
@@ -227,7 +240,7 @@ class Http(
                 Response.error(400, "bad request")
             }
             val keepOpen = request != null && HttpOptimizationCore.shouldKeepAlive(
-                protocol = request.protocol,
+                protocol = request.version,
                 connectionHeader = request.headers["connection"],
                 keepAliveEnabled = keepAlive,
                 requestCount = requests,
@@ -243,7 +256,10 @@ class Http(
             )
             // An uncaught exception on any thread would take down the whole app.
             try {
-                if (response.upgrade != null) {
+                if (response.raw != null) {
+                    response.raw.invoke(client, input, client.getOutputStream())
+                    return@use
+                } else if (response.upgrade != null) {
                     val out = client.getOutputStream()
                     val head = StringBuilder("HTTP/1.1 101 Switching Protocols\r\n")
                     for ((k, v) in response.headers) head.append(k).append(": ").append(v).append("\r\n")
@@ -308,7 +324,7 @@ class Http(
         val query = target.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate {
             decode(it.substringBefore('=')) to decode(it.substringAfter('=', ""))
         }
-        return Request(parts[0], path, query, headers, input, length, remote, peer, parts[2])
+        return Request(parts[0], path, query, headers, input, length, remote, peer, target = target, version = parts[2])
     }
 
     private fun readLine(input: InputStream, deadline: Long, firstByte: Int = -2): String? {

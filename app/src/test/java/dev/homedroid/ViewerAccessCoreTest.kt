@@ -156,4 +156,24 @@ class ViewerAccessCoreTest {
         assertFalse(ViewerAccessCore.clashesWithViewer("admin-password-1", hash))
         assertFalse("no viewer password means no clash", ViewerAccessCore.clashesWithViewer("anything-at-all", ""))
     }
+
+    @Test fun pairingCodesOfModulesNeverReachAViewerOrAReadOnlyToken() {
+        val later = System.currentTimeMillis() + 60_000L
+        val omb = OpenMausBotCore.Status(pairedCount = 0, code = "PAIR-9999", url = "https://phone.ts.net:8799/pair#code=PAIR-9999", expiresAt = later)
+        val t3 = T3CodeCore.Status(publishAuthCode = "DEV-CODE", requestCode = "REQ-CODE", pairToken = "PAIR-TOK",
+            pairUrl = "https://phone.ts.net:3773/pair#token=PAIR-TOK", pairExpiresAt = later)
+        val modules = JSONObject().put("core", JSONArray()).put("apps", JSONArray()
+            .put(JSONObject().put("id", "openmausbot").put("openmausbot", omb.toJson()))
+            .put(JSONObject().put("id", "t3code").put("t3code", t3.toJson())))
+        val overview = JSONObject().put("status", JSONObject()).put("modules", JSONObject(modules.toString())).put("deploys", JSONArray())
+        for ((path, body) in listOf("/api/modules" to modules, "/api/overview" to overview)) {
+            assertTrue("the admin's answer has it", body.toString().contains("PAIR-9999"))
+            val out = String(ViewerAccessCore.redact(path, body.toString().toByteArray())!!)
+            for (code in listOf("PAIR-9999", "PAIR-TOK", "DEV-CODE", "REQ-CODE")) assertFalse("$path $code", out.contains(code))
+        }
+        val token = ApiTokensCore.Token("1", "ro", "read", "a".repeat(64), 1L, 0L)
+        for (route in listOf("openmausbot/pair", "t3code/connect", "t3code/pair", "t3code/publish-only", "gentle-shell/server")) {
+            assertFalse(route, ApiTokensCore.allows(token, "POST", "/api/modules/$route"))
+        }
+    }
 }

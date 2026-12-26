@@ -96,17 +96,16 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
                 val imgDir = imageDir(stack.id, svc.name)
                 if (!File(imgDir, Oci.CONFIG_FILE).isFile) continue
                 val image = ImageConfig.read(imgDir) ?: continue
-                val ep = svc.entrypoint ?: image.entrypoint
-                val cmd = svc.command ?: if (svc.entrypoint != null) emptyList() else image.cmd
-                val argv = ep + cmd
+                val argv = ComposeCore.startCommand(svc, image)
                 if (argv.isEmpty()) continue
-                val binds = svc.volumes.map { v ->
-                    val host = ComposeCore.resolveHostVolume(sDir.path, v.source)
+                // One stack saved with a volume that can't be resolved must not keep every other service from starting.
+                val hosts = runCatching { svc.volumes.map { ComposeCore.resolveHostVolume(sDir.path, it.source) } }.getOrNull() ?: continue
+                val binds = svc.volumes.zip(hosts).map { (v, host) ->
                     File(host).mkdirs()
-                    File(imgDir, v.target.trimStart('/')).mkdirs()
+                    // Images are untrusted: a link inside one must not make us create folders outside it.
+                    runCatching { RootfsCore.resolve(imgDir, v.target).mkdirs() }
                     host to v.target
                 }
-                val useEnvBinary = ComposeCore.hasGuestEnvBinary(imgDir)
                 val command = alpine.command(
                     argv = argv,
                     env = svc.env,
@@ -114,9 +113,10 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
                     rootfs = imgDir,
                     workdir = svc.workingDir ?: image.workdir,
                     baseEnv = image.env,
-                    useEnvBinary = useEnvBinary,
                 )
-                val specEnv = ComposeCore.resolveProcessEnv(procEnv, image.env, svc.env, useEnvBinary)
+                // Images without env (scratch, distroless) get their variables through proot's own environment.
+                val specEnv = if (RootfsCore.envBinary(imgDir) != null) procEnv
+                else RootfsCore.hostSafeEnv(image.env + svc.env) + procEnv
                 out += Spec(ComposeCore.daemonName(stack.id, svc.name), command, specEnv)
             }
         }

@@ -19,12 +19,12 @@ It is off by default.
    `https://<name>.<your-tailnet>.ts.net/mcp`) or a Cloudflare Tunnel hostname that points at
    port 8800.
 
-From a script, with the dashboard password:
+From a script, with an admin API token (Settings → API tokens):
 
 ```sh
-curl -H "Authorization: Bearer $HOMEDROID_PASSWORD" -H "Content-Type: application/json" \
+curl -H "Authorization: Bearer $HOMEDROID_API_TOKEN" -H "Content-Type: application/json" \
      -H "X-Homedroid-Request: 1" -d '{"enabled":true}' http://192.168.1.20:8800/api/mcp/settings
-curl -H "Authorization: Bearer $HOMEDROID_PASSWORD" http://192.168.1.20:8800/api/mcp/token
+curl -H "Authorization: Bearer $HOMEDROID_API_TOKEN" http://192.168.1.20:8800/api/mcp/token
 ```
 
 ## Client setup

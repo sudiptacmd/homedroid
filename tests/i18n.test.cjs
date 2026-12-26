@@ -166,6 +166,46 @@ test("Russian plurals use the locale's categories", () => {
   assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(RU)).plurals, "ru");
 });
 
+// Catalogues added after the first set. Each must be complete, with every plural category the
+// language uses, in strings.xml and in widget.xml.
+const ADDED = [
+  ["Ukrainian", "values-uk", "uk", "UKRAINIAN"],
+  ["Korean", "values-ko", "ko", "KOREAN"],
+  ["German", "values-de", "de", "GERMAN"],
+  ["Simplified Chinese", "values-zh-rCN", "zh-CN", "SIMPLIFIED_CHINESE"],
+];
+
+for (const [name, dir, locale, constant] of ADDED) {
+  const file = (leaf) => path.join(root, "app/src/main/res", dir, leaf);
+
+  test(`${name} translates every English string and preserves placeholders`, () => {
+    for (const leaf of ["strings.xml", "widget.xml"]) {
+      const en = catalog(read(path.join(root, "app/src/main/res/values", leaf))).strings;
+      const translated = catalog(read(file(leaf))).strings;
+      assert.deepEqual([...translated.keys()].sort(), [...en.keys()].sort(), leaf);
+      for (const [key, body] of translated) {
+        assert.ok(body.trim().length > 0, `${key} is empty`);
+        assert.deepEqual(placeholders(body), placeholders(en.get(key)), `${key} changed its placeholders`);
+      }
+    }
+  });
+
+  test(`${name} plurals carry every category of the locale`, () => {
+    const plurals = catalog(read(file("strings.xml"))).plurals;
+    assertPluralCatalog(catalog(read(EN)).plurals, plurals, locale);
+    const categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+    for (const [key, forms] of plurals) {
+      assert.deepEqual(categories.filter((c) => !forms.has(c)), [], `${key} is missing a category`);
+    }
+  });
+
+  test(`${name} is offered`, () => {
+    const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
+    assert.match(core, new RegExp(`const val ${constant} = "${locale}"`));
+    assert.match(core, new RegExp(`val offered = listOf\\([^)]*\\b${constant}\\b`));
+  });
+}
+
 test("Arabic is laid out right to left with digits that can be typed elsewhere", () => {
   const manifest = read(path.join(root, "app/src/main/AndroidManifest.xml"));
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
@@ -186,7 +226,7 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
@@ -256,4 +296,16 @@ test("website locale routes expose a scalable language selector", () => {
   const portugueseFaq = read(path.join(root, "site/pt-br/faq/index.html"));
   assert.doesNotMatch(englishFaq, /Is Homedroid available in Portuguese/i);
   assert.doesNotMatch(portugueseFaq, /O Homedroid está disponível em português/i);
+});
+
+test("HolyArrs says before install that its metadata server counts installs, in every catalogue", () => {
+  const res = path.join(root, "app/src/main/res");
+  const dirs = fs.readdirSync(res).filter((d) => fs.existsSync(path.join(res, d, "strings.xml")));
+  const texts = dirs.map((d) => [d, catalog(read(path.join(res, d, "strings.xml"))).strings.get("apps_holyarrs_description")]);
+  const apps = JSON.parse(read(path.join(root, "app/src/main/assets/apps.json")));
+  texts.push(["apps.json", (apps.apps || apps).find((a) => a.id === "holyarrs").description]);
+  for (const [where, text] of texts) {
+    assert.ok(text?.includes("api.holyarrs.com"), `${where} does not name the server`);
+    assert.ok(text.includes("Count this install"), `${where} does not name the setting`);
+  }
 });

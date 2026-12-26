@@ -74,7 +74,8 @@ class StorageCoreTest {
     @Test fun mergeDedupesThroughSymlinkPaths() {
         val real = tmp.newFolder("CCCC-0003")
         val link = File(tmp.root, "link")
-        java.nio.file.Files.createSymbolicLink(link.toPath(), real.toPath())
+        org.junit.Assume.assumeTrue("this OS doesn't allow the test to create symbolic links",
+            symlinkOrNull(link.toPath(), real.toPath()) != null)
         val declared = listOf(VolumeCandidate(real, "USB drive", true, false, true))
         assertEquals(1, StorageCore.merge(declared, listOf(link)).size)
     }
@@ -85,7 +86,7 @@ class StorageCoreTest {
         val exfat = tmp.newFolder("media_rw", "AAAA-0001")
         tmp.newFolder("media_rw", "unmounted")
         val outside = tmp.newFolder("outside")
-        java.nio.file.Files.createSymbolicLink(File(raw, "BBBB-0002").toPath(), outside.toPath())
+        linkOrSkip(File(raw, "BBBB-0002").toPath(), outside.toPath())
 
         assertEquals(listOf(ntfs.canonicalFile, exfat.canonicalFile), StorageCore.scanMediaRw(raw))
         assertTrue(StorageCore.scanMediaRw(File(raw, "absent")).isEmpty())
@@ -123,7 +124,10 @@ class StorageCoreTest {
         val known = tmp.newFolder("media_rw", "0032-C5D5")
         val fromMountInfo = tmp.newFolder("media_rw", "0123456789ABCDEF")
         try {
-            assertTrue(raw.setReadable(false, false))
+            // Windows can't take read permission away from a folder this way; skip there.
+            val refused = raw.setReadable(false, false)
+            if (File.separatorChar == '\\') org.junit.Assume.assumeTrue("this OS can't make a folder unreadable", refused && !raw.canRead())
+            else assertTrue(refused)
             val names = listOf(known.name, "missing", "BBBB-0002", "../outside")
             val discovered = StorageCore.scanMediaRw(raw, names) { listOf(fromMountInfo.name) }
             assertEquals(listOf(known.canonicalFile, fromMountInfo.canonicalFile).sortedBy { it.name }, discovered)

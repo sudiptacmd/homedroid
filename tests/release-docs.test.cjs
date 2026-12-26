@@ -263,7 +263,8 @@ test('the CLI --app bumps only the app version, with no GitHub lookup', t => {
   assert.match(f.read('tools/marketing/check-site.mjs'), /softwareVersion!=='0\.9\.6\.5-beta'/);
 });
 
-test('the docs bump refuses, with exit code 3 and no changes, until GitHub has every file', async t => {
+// The gh stand-in is a shell script on PATH; Windows can only run gh.exe there.
+test('the docs bump refuses, with exit code 3 and no changes, until GitHub has every file', {skip: process.platform === 'win32' && 'the fake gh CLI is a shell script, which Windows cannot run'}, async t => {
   const noRelease = cli(t, null);
   const r1 = noRelease.run(['0.9.6.6-beta']);
   assert.equal(r1.code, 3); assert.match(r1.out, /v0\.9\.6\.6-beta isn't complete yet/);

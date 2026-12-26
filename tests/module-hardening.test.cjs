@@ -138,7 +138,7 @@ test('Vaultwarden starts with open sign-up off on new installs only, invitations
 
 test('first-visitor wizards declare a setup notice and nothing else does', () => {
   const flagged = catalog.filter(a => a.setupNotice).map(a => a.id).sort();
-  assert.deepEqual(flagged, ['homeassistant', 'immich', 'jellyfin', 'romm', 'seerr', 'ytptube']);
+  assert.deepEqual(flagged, ['holyarrs', 'homeassistant', 'immich', 'jellyfin', 'navidrome', 'romm', 'seerr', 'ytptube']);
   for (const a of catalog) assert.ok(a.setupNotice === undefined || a.setupNotice === true, a.id);
 });
 
@@ -152,7 +152,7 @@ test('setup notice copy: same placeholder and locales, dismiss posts to the modu
   const end = script.indexOf('function moduleConnectionLocale()');
   const ctx = vm.createContext({esc: s => String(s ?? ''), icon: n => `<i-${n}/>`});
   vm.runInContext(script.slice(start, end) + '\nthis.copy = setupNoticeCopy; this.html = setupNoticeHtml;', ctx);
-  assert.deepEqual(Object.keys(ctx.copy).sort(), ['ar', 'en', 'pt-BR', 'ru']);
+  assert.deepEqual(Object.keys(ctx.copy).sort(), ['ar', 'de', 'en', 'pt-BR', 'ru']);
   for (const c of Object.values(ctx.copy)) { assert.match(c.text, /%1/); assert.ok(c.dismiss); }
   assert.equal(ctx.html({setupNotice: false, id: 'immich', name: 'Immich'}, 'en'), '');
   const en = ctx.html({setupNotice: true, id: 'immich', name: 'Immich'}, 'en');
@@ -188,4 +188,9 @@ test('the Node-RED logo is attributed and its Apache-2.0 license is bundled', ()
   assert.match(fs.readFileSync('THIRD_PARTY.md', 'utf8'), /\| node-red\.png \|[^\n]*\| Apache-2\.0 \|/);
   assert.match(fs.readFileSync('app/src/main/assets/module-icons/LICENSES.txt', 'utf8'), /Home Assistant, Node-RED\n=+\n[\s\S]*?Apache License/);
   assert.match(fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8'), /'node-red', 'opencode'/);
+});
+
+test('Home Assistant runs OpenBLAS on one thread (issue 356)', () => {
+  // OpenBLAS worker threads kept spinning after numeric work, and Android killed the process.
+  assert.equal(byId.homeassistant.env.OPENBLAS_NUM_THREADS, '1');
 });
