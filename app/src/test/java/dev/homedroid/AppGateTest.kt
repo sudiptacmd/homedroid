@@ -352,4 +352,68 @@ class AppGateTest {
         assertEquals("the firewall guards logging in, not what the app served before", 502,
             get("/", "Cookie: homedroid_session=good\r\n").status)
     }
+
+    /** A gate that also speaks TLS, as on a phone with HTTPS; [httpsOnly] as the dashboard's setting. */
+    private fun tlsGate(httpsOnly: Boolean, logins: java.util.concurrent.atomic.AtomicInteger): AppGate {
+        val now = System.currentTimeMillis()
+        val ca = TlsCore.newAuthority("Gate test", now)
+        val k = TlsCore.newKeyPair()
+        val cert = TlsCore.parse(TlsCore.issueServer(k.public, ca.intermediate, ca.key, listOf("127.0.0.1"), now))
+        return AppGate("Syncthing", 0, app.localPort, keyAuth(app.localPort), cookieNames = listOf("hd_session"),
+            session = { it.cookie("hd_session") == "good" },
+            login = { _, pw -> logins.incrementAndGet(); if (pw == "right") Result.success("hd_session=good; Path=/") else Result.failure(Exception("Incorrect password")) },
+            bindAddress = InetAddress.getLoopbackAddress(),
+            tls = TlsCore.sslContext(TlsCore.ServerKeys(arrayOf(cert, ca.intermediate), k.private)),
+            // The tests connect from loopback, which HTTPS only leaves alone on the phone: count it as the network here.
+            httpsOnly = { httpsOnly }, httpsExempt = { false })
+    }
+
+    private fun sendTlsAnyCert(raw: String): Reply {
+        val any = object : javax.net.ssl.X509TrustManager {
+            override fun checkClientTrusted(c: Array<out java.security.cert.X509Certificate>?, a: String?) {}
+            override fun checkServerTrusted(c: Array<out java.security.cert.X509Certificate>?, a: String?) {}
+            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
+        }
+        val ctx = javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf(any), null) }
+        return (ctx.socketFactory.createSocket(InetAddress.getLoopbackAddress(), gate.localPort) as javax.net.ssl.SSLSocket).use { s ->
+            s.soTimeout = 5000
+            s.outputStream.write(raw.toByteArray()); s.outputStream.flush()
+            val text = s.inputStream.readBytes().toString(Charsets.UTF_8)
+            Reply(text.substringAfter(' ').take(3).toInt(), text.substringBefore("\r\n\r\n"), text.substringAfter("\r\n\r\n"))
+        }
+    }
+
+    @Test fun httpsOnlySendsBrowsersToHttpsAndRefusesThePasswordOverPlainHttp() {
+        gate.stop()
+        val logins = java.util.concurrent.atomic.AtomicInteger()
+        gate = tlsGate(httpsOnly = true, logins).also { it.start() }
+        val port = gate.localPort
+        val page = send("GET /__homedroid/login?next=%2F HTTP/1.1\r\nHost: 192.168.1.42:$port\r\n\r\n")
+        assertEquals(302, page.status)
+        assertTrue(page.headers, page.headers.contains("Location: https://192.168.1.42:$port/__homedroid/login?next=%2F"))
+        val app = send("GET /rest/system HTTP/1.1\r\nHost: 192.168.1.42:$port\r\nAccept: text/html\r\n\r\n")
+        assertEquals(302, app.status)
+        assertTrue(app.headers, app.headers.contains("Location: https://192.168.1.42:$port/rest/system"))
+        val form = "password=right&next=%2F"
+        val post = send("POST /__homedroid/login HTTP/1.1\r\nHost: 192.168.1.42:$port\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: ${form.length}\r\n\r\n$form")
+        assertEquals("the password is refused over plain HTTP", 403, post.status)
+        assertFalse("and no session is made", post.headers.contains("Set-Cookie", ignoreCase = true))
+        assertEquals("the password was never checked", 0, logins.get())
+        // The app's own credentials still work over HTTP, for scripts.
+        assertEquals(200, send("GET /rest/system HTTP/1.1\r\nHost: phone\r\nX-API-Key: realkey\r\n\r\n").status)
+        // Over HTTPS the same login works.
+        val tls = sendTlsAnyCert("POST /__homedroid/login HTTP/1.1\r\nHost: 192.168.1.42:$port\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: ${form.length}\r\n\r\n$form")
+        assertEquals(303, tls.status)
+        assertEquals(1, logins.get())
+    }
+
+    @Test fun withoutHttpsOnlyPlainHttpLoginStillWorks() {
+        gate.stop()
+        val logins = java.util.concurrent.atomic.AtomicInteger()
+        gate = tlsGate(httpsOnly = false, logins).also { it.start() }
+        val form = "password=right&next=%2F"
+        val post = send("POST /__homedroid/login HTTP/1.1\r\nHost: phone\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: ${form.length}\r\n\r\n$form")
+        assertEquals(303, post.status)
+        assertEquals(200, get("/__homedroid/login").status)
+    }
 }

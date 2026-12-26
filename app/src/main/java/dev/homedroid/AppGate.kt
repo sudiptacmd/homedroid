@@ -197,7 +197,13 @@ class AppGate(
     bindAddress: InetAddress? = null,
     /** The dashboard's HTTPS certificate: the port then answers https:// too (see [Http.sniffTls]). */
     tls: javax.net.ssl.SSLContext? = null,
+    /** The dashboard is HTTPS only: browsers on the network go to https:// here too, and the password is refused over plain HTTP. */
+    private val httpsOnly: () -> Boolean = { false },
+    /** Clients HTTPS only doesn't apply to: this phone itself and loopback proxies (Tailscale Serve), as on the dashboard. */
+    private val httpsExempt: (String) -> Boolean = HttpsCore::loopback,
 ) {
+    private val speaksTls = tls != null
+
     // Its own pool: long polls and WebSockets each hold a thread, and never the dashboard's.
     private val http = Http(port, threads = 128, bindAddress = bindAddress, sniffTls = tls, handler = ::handle)
     private val leases = Executors.newSingleThreadScheduledExecutor { Thread(it, "gate-$port").apply { isDaemon = true } }
@@ -222,8 +228,24 @@ class AppGate(
      */
     private fun signedIn(r: Request) = session(r) && AuthSecurity.browserAllowed("GET", r.headers)
 
+    /**
+     * HTTPS only, as on the dashboard: a browser opening a page over plain HTTP is sent to https://
+     * on this same port, and the login form refuses the password there. Scripts using the app's own
+     * credentials keep working over HTTP.
+     */
+    private fun httpsOnlyAnswer(r: Request): Response? {
+        if (!speaksTls || r.secure || !httpsOnly() || httpsExempt(r.remote)) return null
+        val host = HttpsCore.host(r.headers["host"])
+        val login = r.path == GateCore.LOGIN
+        val page = r.method == "GET" && (login || r.headers["accept"].orEmpty().contains("text/html"))
+        if (page && host != null) return Response(302, ByteArray(0), "text/plain", mapOf("Location" to "https://$host:$localPort${r.target}"))
+        if (login || page) return Response.error(403, "This phone is HTTPS only: open https://${host ?: "<phone>"}:$localPort")
+        return null
+    }
+
     private fun handle(r: Request): Response {
         if (r.target.any { it <= ' ' || it.code == 127 }) return Response.error(400, "bad request")
+        httpsOnlyAnswer(r)?.let { return it }
         val signedIn = signedIn(r)
         if (!enforce()) return proxied(r, signedIn, null)
         var action = GateCore.decide(r.method, r.path, r.headers["accept"], signedIn)
