@@ -137,6 +137,8 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
 
         storageSection(on)
 
+        companionSection()
+
         section("Night")
         chips(listOf(DockCore.NIGHT_OFF to "Off", DockCore.NIGHT_AUTO to "Scheduled", DockCore.NIGHT_ALWAYS to "Always"), prefs.night) { prefs.night = it; changed() }
         if (prefs.night == DockCore.NIGHT_AUTO) {
@@ -289,6 +291,61 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
         row.contentDescription = "${t.title} tile"
         row.accessibilityDelegate = checkedDelegate(enabled)
         row.setOnClickListener { if (enabled || !full) { prefs.tiles = DockCore.toggle(on, t, !enabled); changed() } }
+    }
+
+    // ---- Companion -------------------------------------------------------------------------
+
+    private fun companionSection() {
+        val pet = screen.petPrefs
+        section(ctx.getString(R.string.dock_pet_section))
+        content.addView(text(ctx.getString(R.string.dock_pet_intro), 13f, c.muted, 400).apply { setPadding(0, 0, 0, dp(6)) })
+        toggle(ctx.getString(R.string.dock_pet_show), null, pet.enabled) { pet.enabled = it; changed() }
+        if (!pet.enabled) return
+        chips(PetCore.Coat.entries.map { it.id to ctx.getString(coatName(it)) }, pet.coat) { pet.coat = it; changed() }
+        action(ctx.getString(R.string.dock_pet_name), pet.name) { renamePet() }
+        toggle(ctx.getString(R.string.dock_pet_full_color), ctx.getString(R.string.dock_pet_full_color_detail), pet.fullColour) { pet.fullColour = it; changed() }
+        toggle(ctx.getString(R.string.dock_pet_vary), ctx.getString(R.string.dock_pet_vary_detail), pet.varyPose) { pet.varyPose = it; changed() }
+        toggle(ctx.getString(R.string.dock_pet_server), ctx.getString(R.string.dock_pet_server_detail), pet.serverTie) { pet.serverTie = it; changed() }
+        action(ctx.getString(R.string.dock_pet_reset), ctx.getString(R.string.dock_pet_reset_detail)) { confirmReset() }
+    }
+
+    private fun coatName(coat: PetCore.Coat) = when (coat) {
+        PetCore.Coat.CALICO -> R.string.dock_pet_coat_calico
+        PetCore.Coat.TABBY -> R.string.dock_pet_coat_tabby
+        PetCore.Coat.GREY -> R.string.dock_pet_coat_grey
+        PetCore.Coat.BLACK -> R.string.dock_pet_coat_black
+    }
+
+    private fun renamePet() {
+        val host = activity ?: return
+        val input = android.widget.EditText(host).apply {
+            hint = ctx.getString(R.string.dock_pet_name_hint)
+            setSingleLine(); inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            filters = arrayOf(android.text.InputFilter.LengthFilter(PetCore.MAX_NAME))
+            contentDescription = ctx.getString(R.string.dock_pet_name_title)
+            setText(screen.petPrefs.name)
+            setSelection(text.length)
+        }
+        val frame = FrameLayout(host).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input) }
+        val dialog = android.app.AlertDialog.Builder(host, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.dock_pet_name_title).setView(frame)
+            .setPositiveButton(R.string.dock_pet_save, null).setNegativeButton(R.string.dock_storage_cancel, null).create()
+        fun save() { screen.petPrefs.name = input.text.toString(); dialog.dismiss(); changed() }
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener { save() }
+            input.setOnEditorActionListener { _, _, _ -> save(); true }
+        }
+        dialog.show()
+        input.requestFocus()
+    }
+
+    private fun confirmReset() {
+        val host = activity ?: return
+        android.app.AlertDialog.Builder(host, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.dock_pet_reset_title).setMessage(R.string.dock_pet_reset_body)
+            .setPositiveButton(R.string.dock_pet_reset_confirm) { _, _ -> screen.resetPet(); changed() }
+            .setNegativeButton(R.string.dock_storage_cancel, null).show()
     }
 
     // ---- Storage tiles ---------------------------------------------------------------------

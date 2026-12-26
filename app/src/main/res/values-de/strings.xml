@@ -678,4 +678,36 @@
     <string name="settings_language_ukrainian">Українська</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+
+    <!-- Dock companion -->
+    <string name="dock_pet_section">Begleiter</string>
+    <string name="dock_pet_intro">Eine Katze, die neben der Uhr lebt. Sie macht Nickerchen, spielt und bekommt mit der Zeit Hunger. Wenn du Dock über die App öffnest, tippe die Katze an, um zu spielen, und halte sie gedrückt, um sie zu füttern.</string>
+    <string name="dock_pet_show">Begleiter anzeigen</string>
+    <string name="dock_pet_coat_calico">Glückskatze</string>
+    <string name="dock_pet_coat_tabby">Getigert</string>
+    <string name="dock_pet_coat_grey">Grau</string>
+    <string name="dock_pet_coat_black">Schwarz</string>
+    <string name="dock_pet_name">Name</string>
+    <string name="dock_pet_name_title">Begleiter benennen</string>
+    <string name="dock_pet_name_hint">Name</string>
+    <string name="dock_pet_save">Speichern</string>
+    <string name="dock_pet_full_color">Volle Farbe</string>
+    <string name="dock_pet_full_color_detail">Ausschalten, um die Katze in der Akzentfarbe von Dock einzufärben.</string>
+    <string name="dock_pet_vary">Pose im Tagesverlauf wechseln</string>
+    <string name="dock_pet_vary_detail">Sitzt, liegt herum und spielt. Schläft nachts.</string>
+    <string name="dock_pet_server">Auf Serverstatus reagieren</string>
+    <string name="dock_pet_server_detail">Besorgt, wenn etwas Aufmerksamkeit braucht, glücklicher, solange der Server läuft.</string>
+    <string name="dock_pet_reset">Begleiter zurücksetzen</string>
+    <string name="dock_pet_reset_detail">Mit einer neuen Katze von vorn beginnen.</string>
+    <string name="dock_pet_reset_title">Begleiter zurücksetzen?</string>
+    <string name="dock_pet_reset_body">Hunger, Laune und Energie kehren zu ihren Startwerten zurück.</string>
+    <string name="dock_pet_reset_confirm">Zurücksetzen</string>
+    <string name="dock_pet_cd">%1$s, die Katze, ist %2$s</string>
+    <string name="dock_pet_mood_happy">glücklich</string>
+    <string name="dock_pet_mood_content">entspannt</string>
+    <string name="dock_pet_mood_meh">ein wenig bedrückt</string>
+    <string name="dock_pet_mood_hungry">hungrig</string>
+    <string name="dock_pet_mood_sleepy">schläfrig</string>
+    <string name="dock_pet_mood_worried">besorgt</string>
+    <string name="dock_pet_mood_sleeping">eingeschlafen</string>
 </resources>

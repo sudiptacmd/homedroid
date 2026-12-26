@@ -675,4 +675,36 @@
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_ukrainian">Українська</string>
+
+    <!-- Dock companion -->
+    <string name="dock_pet_section">宠物伙伴</string>
+    <string name="dock_pet_intro">一只住在时钟旁边的猫。它会打盹、玩耍，随着时间推移还会饿。从应用中打开 Dock 时，点按猫即可陪它玩，长按则可喂食。</string>
+    <string name="dock_pet_show">显示宠物伙伴</string>
+    <string name="dock_pet_coat_calico">三花</string>
+    <string name="dock_pet_coat_tabby">虎斑</string>
+    <string name="dock_pet_coat_grey">灰色</string>
+    <string name="dock_pet_coat_black">黑色</string>
+    <string name="dock_pet_name">名字</string>
+    <string name="dock_pet_name_title">给宠物伙伴起名</string>
+    <string name="dock_pet_name_hint">名字</string>
+    <string name="dock_pet_save">保存</string>
+    <string name="dock_pet_full_color">全彩</string>
+    <string name="dock_pet_full_color_detail">关闭后，将用 Dock 强调色为猫着色。</string>
+    <string name="dock_pet_vary">全天变换姿势</string>
+    <string name="dock_pet_vary_detail">会坐着、趴着和玩耍，夜间睡觉。</string>
+    <string name="dock_pet_server">响应服务器状态</string>
+    <string name="dock_pet_server_detail">有事需要处理时会担心，服务器运行时更开心。</string>
+    <string name="dock_pet_reset">重置宠物伙伴</string>
+    <string name="dock_pet_reset_detail">换一只全新的猫重新开始。</string>
+    <string name="dock_pet_reset_title">重置宠物伙伴？</string>
+    <string name="dock_pet_reset_body">饥饿、心情和精力将恢复为初始值。</string>
+    <string name="dock_pet_reset_confirm">重置</string>
+    <string name="dock_pet_cd">小猫 %1$s，%2$s</string>
+    <string name="dock_pet_mood_happy">开心</string>
+    <string name="dock_pet_mood_content">放松</string>
+    <string name="dock_pet_mood_meh">有点低落</string>
+    <string name="dock_pet_mood_hungry">饿了</string>
+    <string name="dock_pet_mood_sleepy">困了</string>
+    <string name="dock_pet_mood_worried">担心</string>
+    <string name="dock_pet_mood_sleeping">睡着了</string>
 </resources>
