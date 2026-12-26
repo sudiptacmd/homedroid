@@ -984,3 +984,52 @@ test('installing gentle-shell auto-installs gentle-engram; removing gentle-shell
   assert.equal((await mod('gentle-shell')).installed, false);
   assert.equal((await mod('gentle-engram')).installed, true);
 });
+
+test('mock supports t3code T3 Connect enrollment, cancel, unlink, and direct pairing', async t => {
+  const f = await fixture(t);
+  const find = async () => (await f.request('modules')).data.apps.find(a => a.id === 't3code');
+  assert.equal((await f.request('modules/t3code/connect', 'POST', {email: 'dev@example.com'})).status, 409);
+  assert.equal((await f.request('modules/t3code/install', 'POST')).status, 200);
+  await f.waitFor('job', d => !d.running);
+  const installed = await f.waitFor('modules', d => d.apps.find(a => a.id === 't3code')?.state === 'running');
+  const before = installed.apps.find(a => a.id === 't3code');
+  assert.equal(before.t3code.linked, false);
+
+  assert.equal((await f.request('modules/t3code/connect', 'POST', {email: 'bad-email'})).status, 400);
+  for (const bad of ['', '--help@example.com', 'a@b.com;id', 'a@b.com\nfoo', 'a@.example.com', 'a@foo..bar.com', `${'a'.repeat(244)}@example.com`]) {
+    assert.equal((await f.request('modules/t3code/connect', 'POST', {email: bad})).status, 400, `expected 400 for ${bad}`);
+  }
+  const req = await f.request('modules/t3code/connect', 'POST', {email: 'dev@example.com'});
+  assert.equal(req.status, 200);
+  assert.equal(req.data.requestStatus, 'pending');
+  assert.match(req.data.requestCode, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  assert.equal((await find()).t3code.requestCode, req.data.requestCode);
+
+  const cancelled = await f.request('modules/t3code/connect/cancel', 'POST', {});
+  assert.equal(cancelled.status, 200);
+  assert.equal(cancelled.data.requestStatus, undefined);
+
+  const pair = await f.request('modules/t3code/pair', 'POST', {});
+  assert.equal(pair.status, 200);
+  assert.match(pair.data.pairToken, /^[A-Z0-9]{12}$/);
+  assert.ok(pair.data.pairRemainingSec > 0);
+  assert.match(pair.data.pairUrl, /\/pair#token=/);
+
+  const pubOnly = await f.request('modules/t3code/publish-only', 'POST', {});
+  assert.equal(pubOnly.status, 200);
+  assert.match(pubOnly.data.publishAuthUrl, /^https:\/\//);
+  assert.match(pubOnly.data.publishAuthCode, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  const pubCancel = await f.request('modules/t3code/publish-only/cancel', 'POST', {});
+  assert.equal(pubCancel.status, 200);
+  assert.equal(pubCancel.data.publishAuthUrl, undefined);
+
+  const pubToggle = await f.request('modules/t3code/publish', 'POST', {enabled: true});
+  assert.equal(pubToggle.status, 200);
+  assert.equal(pubToggle.data.publishAgentActivity, true);
+  assert.equal((await f.request('modules/t3code/publish', 'POST', {enabled: 'yes'})).status, 400);
+
+  const unlinked = await f.request('modules/t3code/connect/unlink', 'POST', {});
+  assert.equal(unlinked.status, 200);
+  assert.equal(unlinked.data.linked, false);
+});

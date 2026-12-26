@@ -25,7 +25,7 @@ function scrub(node) {
 }
 function redactModules(m) {
   if (m.job) m.job.log = [];
-  for (const list of [m.core, m.apps]) for (const x of list || []) for (const k of ['notice', 'setupNotice', 'loginSetup', 'tailscale']) delete x[k];
+  for (const list of [m.core, m.apps]) for (const x of list || []) for (const k of ['notice', 'setupNotice', 'loginSetup', 'tailscale', 't3code']) delete x[k];
 }
 /** What a viewer receives for an allowed GET: a copy of `data` with secrets removed. */
 function redact(action, data) {

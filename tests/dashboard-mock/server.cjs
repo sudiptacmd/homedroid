@@ -230,6 +230,9 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         if (a.def.id === 'openmausbot') {
           p.openmausbot = {pairedCount: 0, code: null, expiresAt: null, url: null, autoMinted: false};
         }
+        if (a.def.id === 't3code') {
+          p.t3code = {linked: false, desired: false, revoked: false, relayUrl: null, linkMode: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null, requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null, pairToken: null, pairExpiresAt: null, pairUrl: null};
+        }
       }
       if (action === 'update') {
         a.updatedAt = Date.now();
@@ -619,6 +622,82 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         autoMinted: false,
       };
       return send(res, F.openmausbotJson(p));
+    }
+    if (s[0] === 'modules' && s[1] === 't3code' && method === 'POST') {
+      const a = p.apps.find(x => x.def.id === 't3code');
+      const requireRunning = () => {
+        if (!a || !a.installed) fail(409, "T3 Code isn't installed");
+        if (!a.enabled) fail(409, 'Turn T3 Code on first');
+        const d = F.daemon(p, F.serviceNames(a.def)[0]);
+        if (!d || d.state !== 'running') fail(409, "T3 Code isn't running");
+      };
+      if (s[2] === 'connect' && s.length === 3) {
+        requireRunning();
+        const email = String(b.email || '').trim();
+        const [local, domain = ''] = email.split('@');
+        if (
+          !email || email.length > 254 || email.startsWith('-') ||
+          !/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) ||
+          domain.startsWith('.') || domain.endsWith('.') || domain.includes('..')
+        ) {
+          fail(400, 'Enter a valid T3 Connect email address');
+        }
+        const code = `${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        p.t3code = {
+          ...(p.t3code || {}),
+          linked: false,
+          desired: false,
+          revoked: false,
+          requestStatus: 'pending',
+          requestCode: code,
+          requestFor: `${local[0]}***@${domain}`,
+          requestExpiresAt: new Date(F.now() + 7 * 86_400_000).toISOString(),
+        };
+        return send(res, F.t3codeJson(p));
+      }
+      if (s[2] === 'connect' && s[3] === 'cancel' && s.length === 4) {
+        requireRunning();
+        p.t3code = {...(p.t3code || {}), requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null};
+        return send(res, F.t3codeJson(p));
+      }
+      if (s[2] === 'connect' && s[3] === 'unlink' && s.length === 4) {
+        requireRunning();
+        p.t3code = {...(p.t3code || {}), linked: false, desired: false, revoked: false, relayUrl: null, linkMode: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null, requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null};
+        return send(res, F.t3codeJson(p));
+      }
+      if (s[2] === 'publish-only' && s.length === 3) {
+        requireRunning();
+        const code = `${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        p.t3code = {
+          ...(p.t3code || {}),
+          publishAuthUrl: `https://t3.codes/connect/device?code=${encodeURIComponent(code)}`,
+          publishAuthCode: code,
+        };
+        return send(res, F.t3codeJson(p));
+      }
+      if (s[2] === 'publish-only' && s[3] === 'cancel' && s.length === 4) {
+        requireRunning();
+        p.t3code = {...(p.t3code || {}), publishAuthUrl: null, publishAuthCode: null};
+        return send(res, F.t3codeJson(p));
+      }
+      if (s[2] === 'publish' && s.length === 3) {
+        requireRunning();
+        if (typeof b.enabled !== 'boolean') fail(400, 'enabled must be true or false');
+        p.t3code = {...(p.t3code || {}), publishAgentActivity: b.enabled};
+        return send(res, F.t3codeJson(p));
+      }
+      if (s[2] === 'pair' && s.length === 3) {
+        requireRunning();
+        const token = (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 12).toUpperCase();
+        const dns = p.core.tailscale ? `${p.tailscale.hostname}.tail1234.ts.net` : '';
+        p.t3code = {
+          ...(p.t3code || {}),
+          pairToken: token,
+          pairExpiresAt: F.now() + 5 * 60_000,
+          pairUrl: dns ? `https://${dns}:3773/pair#token=${encodeURIComponent(token)}` : null,
+        };
+        return send(res, F.t3codeJson(p));
+      }
     }
     // Optional gentle-shell-server + phone access toggles under gentle-shell settings, matching Dashboard.kt.
     if (s[0] === 'modules' && s[1] === 'gentle-shell' && s[2] === 'server' && method === 'POST') {

@@ -281,3 +281,153 @@ test('gentleShellCardCopy has parity across all 6 dashboard locales and gentleSh
   // Hooked into modCard
   assert.match(dashboard, /x\.id === 'gentle-shell' && x\.installed && x\.enabled \? gentleShellInfo\(x\) : ''/);
 });
+
+test('t3code catalog module is configured as a Debian OCI service with verified binary and T3 Connect support', () => {
+  const app = catalog.find(a => a.id === 't3code');
+  assert.ok(app, 't3code missing from apps.json');
+  assert.equal(app.port, 3773);
+  assert.equal(app.openable, false);
+  assert.deepEqual(app.arches, ['arm64', 'amd64']);
+  assert.deepEqual(app.update, {kind: 'manual'});
+  assert.ok(app.images && app.images.server, 't3code must declare a pinned Debian OCI image');
+  assert.match(app.images.server, /^buildpack-deps:bookworm-scm@sha256:[0-9a-f]{64}$/);
+  assert.deepEqual(app.storage, {path: '/srv/projects', label: 'Projects'});
+  assert.equal(app.services.length, 1);
+  const svc = app.services[0];
+  assert.equal(svc.name, 'server');
+  assert.equal(svc.image, 'server');
+  assert.deepEqual(svc.binds, [
+    ['@data/t3', '/root/.t3'],
+    ['@data/runtime', '/opt/t3code'],
+    ['@storage', '/srv/projects'],
+  ]);
+  assert.equal(svc.env.T3CODE_HOME, '/root/.t3');
+  assert.equal(svc.env.T3CODE_HOST, '127.0.0.1');
+  assert.equal(svc.env.T3CODE_PORT, '3773');
+  assert.equal(svc.env.IS_SANDBOX, '1');
+
+  const script = svc.run[2];
+  assert.match(script, /^T3_VER=0\.1\.18$/m);
+  assert.match(script, /aarch64\|arm64\) T3_ARCH=arm64; T3_SUM=2ca70437fa3e5ab01db0c9f97a8d4a8e9cd5f774815522816536f1ba6ed09bb5 ;;/);
+  assert.match(script, /x86_64\|amd64\)  T3_ARCH=x64;   T3_SUM=f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2 ;;/);
+  assert.match(script, /sha256sum -c -/);
+  assert.ok(
+    script.indexOf('printf \'%s\' "$T3_VER" > /opt/t3code/.version') > script.indexOf('sha256sum -c -'),
+    't3code writes .version only after checksum verification and atomic unpack',
+  );
+  assert.match(script, /exec \/opt\/t3code\/t3 serve --host 127\.0\.0\.1 --port 3773 --base-dir \/root\/\.t3 --no-browser \/srv\/projects/);
+  checkShSyntax('t3code.server.run', script);
+
+  assert.ok(resources.t3code, 't3code missing from resources.json');
+  assert.ok(resources.t3code.ram && resources.t3code.cpu && resources.t3code.note);
+  assert.match(dashboard, /\['t3code',\s*'terminal'\]/);
+});
+
+test('t3codeCardCopy has parity across all 6 dashboard locales and t3codeInfo renders all states', () => {
+  const start = dashboard.indexOf('const t3codeCardCopy = {');
+  const end = dashboard.indexOf('function tailscaleInfo(t) {', start);
+  assert.ok(start !== -1 && end > start, 't3codeCardCopy/t3codeInfo block missing');
+  const snippet = dashboard.slice(start, end);
+  let activeLocale = 'en';
+  const ctx = vm.createContext({
+    moduleConnectionLocale: () => activeLocale,
+    icon: name => `<svg data-icon="${name}"></svg>`,
+    esc: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+    appUrl: port => `http://phone.local:${port}`,
+  });
+  vm.runInContext(`${snippet}\nthis.copy = t3codeCardCopy; this.render = t3codeInfo;`, ctx);
+
+  const locales = ['en', 'pt-BR', 'es', 'ar', 'ru', 'zh-TW'];
+  assert.deepEqual(Object.keys(ctx.copy).sort(), [...locales].sort());
+  const expectedKeys = Object.keys(ctx.copy.en).sort();
+  for (const loc of locales) {
+    assert.deepEqual(Object.keys(ctx.copy[loc]).sort(), expectedKeys, `locale ${loc} key mismatch`);
+    for (const k of expectedKeys) assert.ok(ctx.copy[loc][k].trim().length > 0, `empty ${loc}.${k}`);
+  }
+
+  assert.equal(ctx.render(null), '');
+
+  // Tailscale-first default: shows Tailscale HTTPS URL + Pair primary action + optional publish-only push
+  const tailscaleFirst = ctx.render({
+    linked: false,
+    desired: false,
+    tailscaleUrl: 'https://phone.tail1234.ts.net:3773',
+  });
+  assert.match(tailscaleFirst, /https:\/\/phone\.tail1234\.ts\.net:3773/);
+  assert.match(tailscaleFirst, /data-act="copy" data-text="https:\/\/phone\.tail1234\.ts\.net:3773"/);
+  assert.match(tailscaleFirst, /data-act="t3Pair"/);
+  assert.match(tailscaleFirst, /data-act="t3PublishOnly"/);
+
+  // Publish-only device sign-in shows browser link + code + Cancel
+  const pubAuth = ctx.render({
+    linked: false,
+    publishAuthUrl: 'https://t3.codes/connect/device?code=ABCD-1234',
+    publishAuthCode: 'ABCD-1234',
+  });
+  assert.match(pubAuth, /href="https:\/\/t3\.codes\/connect\/device\?code=ABCD-1234"/);
+  assert.match(pubAuth, /class="pair-code">ABCD-1234</);
+  assert.match(pubAuth, /data-act="t3PublishOnlyCancel"/);
+
+  // Linked publish-only mode shows mobile push state (no cloudflared) + toggle + Unlink
+  activeLocale = 'es';
+  const pubLinked = ctx.render({
+    linked: true,
+    desired: true,
+    linkMode: 'publish_only',
+    publishAgentActivity: true,
+  });
+  assert.match(pubLinked, /publish-only/i);
+  assert.match(pubLinked, /data-act="t3PublishToggle"/);
+  assert.match(pubLinked, /data-act="t3ConnectUnlink"/);
+
+  // Linked publish-only paused state shows paused copy + enable toggle (data-enabled="true")
+  activeLocale = 'en';
+  const pubPaused = ctx.render({
+    linked: true,
+    desired: true,
+    linkMode: 'publish_only',
+    publishAgentActivity: false,
+  });
+  assert.match(pubPaused, /data-act="t3PublishToggle" data-enabled="true"/);
+  assert.ok(pubPaused.includes(ctx.copy.en.publishPaused));
+  assert.ok(pubPaused.includes(ctx.copy.en.publishEnable));
+
+  // Pending enrollment request shows approval code + Copy + Cancel
+  activeLocale = 'en';
+  const pending = ctx.render({
+    linked: false,
+    requestStatus: 'pending',
+    requestCode: 'ABCD-1234',
+    requestFor: 'd***@example.com',
+  });
+  assert.match(pending, /class="pair-code">ABCD-1234</);
+  assert.match(pending, /data-act="copy" data-text="ABCD-1234"/);
+  assert.match(pending, /data-act="t3ConnectCancel"/);
+
+  // Linked full T3 Connect shows connected state + Unlink
+  activeLocale = 'es';
+  const linked = ctx.render({
+    linked: true,
+    desired: true,
+    linkMode: 'managed',
+    relayUrl: 'https://relay.t3.codes',
+  });
+  assert.match(linked, /Conectado a T3 Connect/);
+  assert.match(linked, /data-act="t3ConnectUnlink"/);
+
+  // Active direct pairing token shows token + Copy + Open + New code
+  activeLocale = 'en';
+  const paired = ctx.render({
+    linked: true,
+    pairToken: '6Y4TA4LRDCX2',
+    pairUrl: 'https://phone.ts.net:3773/pair#token=6Y4TA4LRDCX2',
+    pairRemainingSec: 185,
+  });
+  assert.match(paired, /class="pair-code">6Y4TA4LRDCX2</);
+  assert.match(paired, /href="https:\/\/phone\.ts\.net:3773\/pair#token=6Y4TA4LRDCX2"/);
+  assert.match(paired, /data-act="t3Pair"/);
+  assert.match(paired, /3:05/);
+
+  // Hooked into modCard
+  assert.match(dashboard, /x\.id === 't3code' && x\.installed && x\.enabled && x\.state === 'running' \? t3codeInfo\(x\.t3code\) : ''/);
+});

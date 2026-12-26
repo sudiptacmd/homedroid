@@ -160,6 +160,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     gentleShellServer: true,
     gentleShellPhoneAccess: false,
     openmausbot: {pairedCount: 0, code: null, expiresAt: null, url: null, autoMinted: false},
+    t3code: {linked: false, desired: false, revoked: false, relayUrl: null, linkMode: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null, requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null, pairToken: null, pairExpiresAt: null, pairUrl: null},
     updateChecking: false,
     alpineMigrationPending: self,
     // Per-service runtime state: {state, restarts, startingUntil}
@@ -429,6 +430,29 @@ function openmausbotJson(p) {
     ...(active ? {code: omb.code, expiresAt: omb.expiresAt, remainingSec: Math.floor((omb.expiresAt - t) / 1000), ...(omb.url ? {url: omb.url} : {})} : {}),
   };
 }
+
+function t3codeJson(p) {
+  const t3 = p.t3code || {linked: false, desired: false, revoked: false};
+  const t = now();
+  const activePair = t3.pairToken && t3.pairExpiresAt && t3.pairExpiresAt > t;
+  const tsDns = p.core.tailscale && !p.tailscale.loggedOut ? `${p.tailscale.hostname}.tail1234.ts.net` : null;
+  return {
+    linked: !!t3.linked,
+    desired: !!t3.desired,
+    revoked: !!t3.revoked,
+    publishAgentActivity: !!t3.publishAgentActivity,
+    ...(t3.linkMode ? {linkMode: t3.linkMode} : {}),
+    ...(tsDns ? {tailscaleUrl: `https://${tsDns}:3773`} : {}),
+    ...(t3.relayUrl ? {relayUrl: t3.relayUrl} : {}),
+    ...(t3.publishAuthUrl ? {publishAuthUrl: t3.publishAuthUrl} : {}),
+    ...(t3.publishAuthCode ? {publishAuthCode: t3.publishAuthCode} : {}),
+    ...(t3.requestStatus ? {requestStatus: t3.requestStatus} : {}),
+    ...(t3.requestCode ? {requestCode: t3.requestCode} : {}),
+    ...(t3.requestFor ? {requestFor: t3.requestFor} : {}),
+    ...(t3.requestExpiresAt ? {requestExpiresAt: t3.requestExpiresAt} : {}),
+    ...(activePair ? {pairToken: t3.pairToken, pairExpiresAt: t3.pairExpiresAt, pairRemainingSec: Math.floor((t3.pairExpiresAt - t) / 1000), ...(t3.pairUrl ? {pairUrl: t3.pairUrl} : {})} : {}),
+  };
+}
 function tailscaleJson(p) {
   const t = p.tailscale;
   return {enabled: p.core.tailscale, hostname: t.hostname, loginServer: t.loginServer || '', hasAuthKey: t.hasAuthKey, exitNode: t.exitNode, routes: t.routes, tags: t.tags,
@@ -560,6 +584,9 @@ function modules(p) {
     const out = {...o, state: worst.state, restarts: ds.reduce((s, x) => s + x.restarts, 0)};
     if (a.installed && a.enabled && def.id === 'openmausbot' && out.state === 'running') {
       out.openmausbot = openmausbotJson(p);
+    }
+    if (a.installed && a.enabled && def.id === 't3code' && out.state === 'running') {
+      out.t3code = t3codeJson(p);
     }
     return out;
   });
@@ -1082,7 +1109,7 @@ module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   LOGIN_NOTICES, loginNotice, ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, jobProgress, MOCK_DOWNLOAD_BYTES, bump, halt, isStopping, walk, treeSize,
-  status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson, openmausbotJson,
+  status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson, openmausbotJson, t3codeJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
