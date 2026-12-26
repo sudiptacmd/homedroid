@@ -1,14 +1,20 @@
 package dev.homedroid
 
-/**
- * Pure helpers for checking that the clock inside Alpine agrees with the phone's (issue #258).
- *
- * On some 32-bit phones the guest's time syscalls came back wrong under proot's seccomp
- * acceleration: `date` printed "Jan 0 1900", apk rejected every certificate and every download
- * timed out. The seccomp probe runs `date +%s` in Alpine and compares it with Android's clock, so
- * a phone whose guest clock is broken falls back to proot's plain ptrace mode instead.
- */
+/** Check that the clock inside Alpine agrees with the phone's (issues #258, #203). */
 object AlpineClockCore {
+    /**
+     * Plain ptrace sees syscalls, but libc can read the clock entirely in the vDSO.
+     * On armv7 only, try hiding it if plain ptrace also fails. Keep the old fallback
+     * when nothing passes, including when the shell itself cannot start.
+     */
+    fun selectFlags(armv7: Boolean, probe: (Map<String, String>) -> Boolean): Map<String, String> {
+        if (probe(emptyMap())) return emptyMap()
+        val plain = mapOf("PROOT_NO_SECCOMP" to "1")
+        if (!armv7 || probe(plain)) return plain
+        val syscallOnly = plain + ("PROOT_NO_VDSO" to "1")
+        return if (probe(syscallOnly)) syscallOnly else plain
+    }
+
     /** The guest and host clocks are one clock, so they only differ by seconds; a day is generous. */
     const val MAX_SKEW_SECONDS = 24 * 60 * 60L
 

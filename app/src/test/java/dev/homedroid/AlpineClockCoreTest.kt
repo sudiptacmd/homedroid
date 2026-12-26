@@ -33,7 +33,7 @@ class AlpineClockCoreTest {
 
     @Test
     fun rejectsTheBrokenClocks32BitPhonesReported() {
-        // `busybox date +%s` on the Galaxy A13 before the fix: an uninitialised timespec.
+        // Implausible epoch reported by `busybox date +%s` on the Galaxy A13.
         assertFalse(AlpineClockCore.isSane(9_248_423_356_800L, now))
         assertFalse(AlpineClockCore.isSane(0L, now))
         assertFalse(AlpineClockCore.isSane(null, now))
@@ -47,5 +47,37 @@ class AlpineClockCoreTest {
         assertFalse(AlpineClockCore.probePassed(1, good, now))
         assertFalse(AlpineClockCore.probePassed(0, "9248423356800\n", now))
         assertFalse(AlpineClockCore.probePassed(0, "", now))
+    }
+
+    private val accelerated = emptyMap<String, String>()
+    private val plain = mapOf("PROOT_NO_SECCOMP" to "1")
+    private val syscallOnly = plain + ("PROOT_NO_VDSO" to "1")
+    private val modes = listOf(accelerated, plain, syscallOnly)
+
+    @Test
+    fun armRetriesOnlyUntilTheGuestClockWorks() {
+        for ((index, working) in modes.withIndex()) {
+            val tried = mutableListOf<Map<String, String>>()
+            val selected = AlpineClockCore.selectFlags(armv7 = true) { flags ->
+                tried.add(flags)
+                val epoch = if (flags == working) now / 1000 else 9_248_423_356_800L
+                AlpineClockCore.probePassed(0, "$epoch\n", now)
+            }
+            assertEquals(modes.take(index + 1), tried)
+            assertEquals(working, selected)
+        }
+    }
+
+    @Test
+    fun failedRetriesKeepPlainPtraceAndOtherAbisNeverRetry() {
+        for (armv7 in listOf(true, false)) {
+            val tried = mutableListOf<Map<String, String>>()
+            val selected = AlpineClockCore.selectFlags(armv7) { flags ->
+                tried.add(flags)
+                false
+            }
+            assertEquals(plain, selected)
+            assertEquals(if (armv7) modes else listOf(accelerated), tried)
+        }
     }
 }

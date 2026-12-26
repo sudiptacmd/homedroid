@@ -18,6 +18,8 @@ object RootChrootCore {
     const val PROBE_DIR = "probe"
     /** Present while the last probe passed; lets the next start use chroot at once instead of starting under proot first. */
     const val READY_FILE = "ready"
+    /** Exists from the first chroot launch until every file is the app's again, so a handback cut short is finished later. */
+    const val OWED_FILE = "files-owed"
 
     /**
      * Root runs the launcher from here, not from the app's files: anything running as the app (proot modules,
@@ -156,6 +158,15 @@ object RootChrootCore {
         val (term, kill) = if (names.isEmpty()) sweepCommand(launcher, "TERM", emptyList()) to sweepCommand(launcher, "KILL", emptyList())
         else stopCommand(launcher, "TERM", names) to stopCommand(launcher, "KILL", names)
         return "$term\nsleep $graceSeconds\n$kill"
+    }
+
+    /**
+     * The daemons in [stopped] that ran in the chroot and are about to start outside it: the files they wrote as
+     * root have to be the app's again first, or proot can't open them.
+     */
+    fun handback(stopped: List<Spec>, starting: List<Spec>): List<String> {
+        val outside = starting.filterNot { isChroot(it.command) }.map { it.name }.toSet()
+        return stopped.filter { isChroot(it.command) && it.name in outside }.map { it.name }
     }
 
     fun probeCommand(launcher: String, rootfs: String, probeDir: String, aliases: List<String>): String =
