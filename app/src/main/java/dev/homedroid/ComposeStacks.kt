@@ -98,8 +98,9 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
                 val image = ImageConfig.read(imgDir) ?: continue
                 val argv = ComposeCore.startCommand(svc, image)
                 if (argv.isEmpty()) continue
-                val binds = svc.volumes.map { v ->
-                    val host = ComposeCore.resolveHostVolume(sDir.path, v.source)
+                // One stack saved with a volume that can't be resolved must not keep every other service from starting.
+                val hosts = runCatching { svc.volumes.map { ComposeCore.resolveHostVolume(sDir.path, it.source) } }.getOrNull() ?: continue
+                val binds = svc.volumes.zip(hosts).map { (v, host) ->
                     File(host).mkdirs()
                     // Images are untrusted: a link inside one must not make us create folders outside it.
                     runCatching { RootfsCore.resolve(imgDir, v.target).mkdirs() }
