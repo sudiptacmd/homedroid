@@ -266,6 +266,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| Umami Analytics | Privacy-focused web analytics with PostgreSQL alongside the app (64-bit phones) | 3001 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -335,6 +336,7 @@ device.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| Umami Analytics | 250–500 MB | medium | Initial estimate pending device benchmark: PostgreSQL and the Next.js server stay resident; ingestion and dashboard queries use more CPU briefly. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -652,6 +654,20 @@ password under **Connection details** (or **Manage** in the phone app) and chang
 sign-in. Open sign-up starts off (`SIGNUP_MODE=invite`); edit `/var/lib/brightbean-studio/config/env`
 to set your public `APP_URL`, SMTP, or platform OAuth credentials when exposing it behind
 **Domains** or a tunnel for OAuth callbacks and webhooks.
+
+## Web analytics (Umami Analytics)
+
+Install **Umami Analytics** on a 64-bit phone for privacy-focused, self-hosted web analytics backed
+by PostgreSQL. It listens on port **3001** (instead of Umami's default 3000) because AdGuard Home
+uses port 3000. Its PostgreSQL container runs inside the module on loopback `127.0.0.1:5434` (so it
+can run alongside Immich on 5432 and BrightBean Studio on 5433) with a private Unix socket directory
+and `scram-sha-256` authentication. Before port 3001 opens on first start, Homedroid generates an
+independent `APP_SECRET`, a `TWO_FACTOR_ENCRYPTION_KEY`, and a random initial password for the
+`admin` account (never the upstream default), keeping all secrets in mode `0600` files under
+`appdata/umami/`. Sign in as `admin` with the password shown under **Connection details** (or
+**Manage** in the phone app) and change it after first sign-in. Umami telemetry and upstream update
+checks are disabled (`DISABLE_TELEMETRY=1`, `DISABLE_UPDATES=1`). Resource estimates are initial
+estimates pending an on-device benchmark.
 
 ## Jellyfin, Immich and home automation
 

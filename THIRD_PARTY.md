@@ -48,6 +48,7 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 | stalwart.png | [stalwartlabs/webadmin/src/assets/favicon-32x32.png](https://github.com/stalwartlabs/webadmin/blob/200e34e2484d06ffc9f4a3e87a3804554f8f0024/src/assets/favicon-32x32.png) | AGPL-3.0-only |
 | syncthing.png | [syncthing/syncthing/assets/logo-64.png](https://github.com/syncthing/syncthing/blob/76540b6d21c800b81bfd464459ee464b986a3bf3/assets/logo-64.png) | MPL-2.0 |
 | tailscale.png | [tailscale/tailscale/client/web/src/assets/icons/tailscale-icon.svg](https://github.com/tailscale/tailscale/blob/82ba6c3623618654160b6bd5d1832e9e57fa8235/client/web/src/assets/icons/tailscale-icon.svg) | BSD-3-Clause |
+| umami.png | [umami-software/umami/public/android-chrome-192x192.png](https://github.com/umami-software/umami/blob/4ec811d74d063710dc8f1785b629e8f02fe2c92b/public/android-chrome-192x192.png) | MIT |
 | vaultwarden.png | [dani-garcia/vaultwarden/resources/vaultwarden-icon.svg](https://github.com/dani-garcia/vaultwarden/blob/e8ad85f774ee5c89350f70ec7cd525f9b60b3da4/resources/vaultwarden-icon.svg) | AGPL-3.0 |
 | ytptube.png | [arabcoders/ytptube/ui/public/favicon.svg](https://github.com/arabcoders/ytptube/blob/388aef665cd41e5efb2fbf481543c861e4a36180/ui/public/favicon.svg) | MIT |
 
@@ -77,4 +78,5 @@ user installs the corresponding app, and remain under their own licenses:
 - YTPTube container image (MIT, with Debian, Python, ffmpeg and yt-dlp inside under their own licenses): https://github.com/arabcoders/ytptube
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
+- Umami Analytics and PostgreSQL container images (MIT and PostgreSQL License, with Alpine Linux and Node.js inside under their own licenses): https://github.com/umami-software/umami and https://www.postgresql.org
 - HolyArrs release binary (AGPL-3.0): https://github.com/HolyArrs/HolyArrs

@@ -589,6 +589,8 @@
     <string name="apps_opencode_resource_note">Meist im Leerlauf zwischen Anfragen; wenn der Agent ein Projekt baut oder indiziert oder Befehle ausführt, steigen CPU- und Speicherverbrauch.</string>
     <string name="apps_brightbean_description">Selbst gehostete Social-Media-Planung, Freigaben, Posteingang und Mediathek für über 10 Plattformen. Melde dich mit dem Admin-Konto unter Verbindungsdetails an und ändere das Passwort nach der ersten Anmeldung. Die erste Installation dauert eine Weile (etwa 450 MB, einschließlich des Erstellens der Web-Assets).</string>
     <string name="apps_brightbean_resource_note">PostgreSQL, Gunicorn und der Hintergrund-Worker bleiben resident; die Verarbeitung hochgeladener Medien und geplanter Posts braucht kurz mehr CPU.</string>
+    <string name="apps_umami_description">Datenschutzfreundliche, selbst gehostete Webanalyse mit PostgreSQL neben der App. Melde dich als admin mit dem generierten Passwort unter Verbindungsdetails an und ändere es nach der ersten Anmeldung. Nutzt Port 3001, da AdGuard Home Port 3000 belegt.</string>
+    <string name="apps_umami_resource_note">Erste Schätzung vor Geräte-Benchmark: PostgreSQL und der Next.js-Server bleiben resident; Datenerfassung und Dashboard-Abfragen benötigen kurzfristig mehr CPU-Leistung.</string>
     <string name="settings_repeater_unsupported">Dieses Handy unterstützt die Wi-Fi-Direct-Funktion nicht, die der Repeater braucht</string>
     <string name="settings_repeater_error">Das WLAN-Netzwerk konnte nicht erstellt werden. Details stehen im Dienst-Log.</string>
     <string name="module_audiobookshelf_description">Streame Hörbücher und Podcasts und synchronisiere deinen Hörfortschritt geräteübergreifend.</string>

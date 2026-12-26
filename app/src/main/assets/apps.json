@@ -1443,5 +1443,98 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "umami",
+    "name": "Umami Analytics",
+    "description": "Privacy-focused, self-hosted web analytics with PostgreSQL alongside the app. Sign in as admin with the generated password under Connection details and change it after first sign-in. Uses port 3001 because AdGuard Home uses port 3000.",
+    "port": 3001,
+    "size": "≈ 1.1 GB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0",
+      "postgres": "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "postgres",
+        "image": "postgres",
+        "sysvipc": true,
+        "env": {
+          "POSTGRES_USER": "umami",
+          "POSTGRES_PASSWORD": "{{secret}}",
+          "POSTGRES_DB": "umami",
+          "POSTGRES_INITDB_ARGS": "--auth-host=scram-sha-256",
+          "POSTGRES_HOST_AUTH_METHOD": "scram-sha-256",
+          "PGPORT": "5434"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "mkdir -p /run/postgresql /run/umami-postgres \"${PGDATA:-/var/lib/postgresql/data}\"\nif [ \"$(id -u)\" = '0' ]; then\n  chown postgres:postgres /run/umami-postgres\nfi\nchmod 700 /run/umami-postgres\n# Loopback is not a trust boundary: tighten any trust rule in an existing pg_hba.conf to scram-sha-256.\nh=\"${PGDATA:-/var/lib/postgresql/data}/pg_hba.conf\"\nif [ -f \"$h\" ] && grep -Eq '^host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128|all)[[:space:]]+trust' \"$h\"; then\n  sed -E 's,^(host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128|all)[[:space:]]+)trust,\\1scram-sha-256,' \"$h\" > \"$h.homedroid\" &&\n    cat \"$h.homedroid\" > \"$h\"\n  rm -f \"$h.homedroid\"\n  echo 'Homedroid: pg_hba.conf now requires scram-sha-256 on loopback'\nfi\nexec /usr/local/bin/docker-entrypoint.sh \"$@\"",
+          "sh",
+          "postgres"
+        ],
+        "args": [
+          "-c",
+          "listen_addresses=127.0.0.1",
+          "-c",
+          "port=5434",
+          "-c",
+          "unix_socket_directories=/run/umami-postgres",
+          "-c",
+          "dynamic_shared_memory_type=mmap",
+          "-c",
+          "shared_buffers=32MB",
+          "-c",
+          "max_connections=25"
+        ],
+        "binds": [
+          [
+            "@data/postgres",
+            "/var/lib/postgresql/data"
+          ]
+        ]
+      },
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "POSTGRES_PASSWORD": "{{secret}}",
+          "HOSTNAME": "0.0.0.0",
+          "PORT": "3001",
+          "NODE_ENV": "production",
+          "NEXT_TELEMETRY_DISABLED": "1",
+          "DISABLE_TELEMETRY": "1",
+          "DISABLE_UPDATES": "1",
+          "NODE_OPTIONS": "--max-old-space-size=384"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "umask 077\ncd /app\nmkdir -p /data && chmod 700 /data\n[ -n \"${POSTGRES_PASSWORD:-}\" ] || { echo \"Homedroid umami: missing database password\"; exit 1; }\nexport DATABASE_URL=\"postgresql://umami:${POSTGRES_PASSWORD}@127.0.0.1:5434/umami\"\nexport PATH=\"/app/node_modules/.bin:$PATH\"\n# Keep APP_SECRET independent of the PostgreSQL password; generated once with mode 0600.\nif [ ! -s /data/.app-secret ]; then\n  /usr/local/bin/node --input-type=module -e '\nimport fs from \"node:fs\";\nimport crypto from \"node:crypto\";\nconst tmp = \"/data/.app-secret.new\";\nfs.writeFileSync(tmp, crypto.randomBytes(32).toString(\"hex\") + \"\\n\", { mode: 0o600 });\nfs.renameSync(tmp, \"/data/.app-secret\");\n'\nfi\nAPP_SECRET=$(cat /data/.app-secret)\n[ -n \"$APP_SECRET\" ] || { echo \"Homedroid umami: missing APP_SECRET\"; exit 1; }\nexport APP_SECRET\n# Optional 2FA key (64 hex chars required by Umami), generated once with mode 0600.\nif [ ! -s /data/.two-factor-key ]; then\n  /usr/local/bin/node --input-type=module -e '\nimport fs from \"node:fs\";\nimport crypto from \"node:crypto\";\nconst tmp = \"/data/.two-factor-key.new\";\nfs.writeFileSync(tmp, crypto.randomBytes(32).toString(\"hex\") + \"\\n\", { mode: 0o600 });\nfs.renameSync(tmp, \"/data/.two-factor-key\");\n'\nfi\nTWO_FACTOR_ENCRYPTION_KEY=$(cat /data/.two-factor-key)\nexport TWO_FACTOR_ENCRYPTION_KEY\n# Wait briefly for sibling postgres service to accept TCP connections on loopback.\n/usr/local/bin/node --input-type=module -e '\nimport net from \"node:net\";\nconst deadline = Date.now() + 60000;\nfunction tryConnect() {\n  const s = net.createConnection({ host: \"127.0.0.1\", port: 5434 });\n  s.setTimeout(2000);\n  s.once(\"connect\", () => { s.destroy(); process.exit(0); });\n  const retry = () => {\n    s.destroy();\n    if (Date.now() >= deadline) {\n      console.error(\"Homedroid umami: PostgreSQL did not become ready on 127.0.0.1:5434\");\n      process.exit(1);\n    }\n    setTimeout(tryConnect, 500);\n  };\n  s.once(\"error\", retry);\n  s.once(\"timeout\", retry);\n}\ntryConnect();\n'\n/usr/local/bin/node scripts/check-db.js\n# Replace Umami's seeded default admin password before opening port 3001.\n# The standalone image bundles bcryptjs instead of shipping node_modules/bcryptjs, so hash via\n# PostgreSQL's pgcrypto extension (enabled by migration 01_init) with parameterized Prisma queries.\n# Only replaces the exact upstream default hash so a user-chosen password is never overwritten.\nif [ ! -f /data/.admin-password-initialized ]; then\n  /usr/local/bin/node --input-type=module -e '\nimport fs from \"node:fs\";\nimport crypto from \"node:crypto\";\nimport { PrismaPg } from \"@prisma/adapter-pg\";\nimport { PrismaClient } from \"./generated/prisma/client.js\";\nconst SYSTEM_USER_ID = \"41e2b680-648e-4b09-bcd7-3e2b10c06264\";\nconst DEFAULT_HASH = \"$2b$10$BUli0c.muyCW1ErNJc3jL.vFRFtFJWrT8/GcR4A.sUdCznaXiqFXa\";\nconst pwPath = \"/data/.homedroid-password\";\nconst markerPath = \"/data/.admin-password-initialized\";\nif (!fs.existsSync(pwPath) || fs.statSync(pwPath).size === 0) {\n  const pw = crypto.randomBytes(16).toString(\"hex\");\n  fs.writeFileSync(pwPath + \".new\", pw + \"\\n\", { mode: 0o600 });\n  fs.renameSync(pwPath + \".new\", pwPath);\n}\nconst pw = fs.readFileSync(pwPath, \"utf8\").trim();\nif (!/^[A-Za-z0-9]{24,64}$/.test(pw)) throw new Error(\"invalid generated password format\");\nconst url = new URL(process.env.DATABASE_URL);\nconst adapter = new PrismaPg(\n  { connectionString: url.toString() },\n  { schema: url.searchParams.get(\"schema\") },\n);\nconst prisma = new PrismaClient({ adapter });\ntry {\n  await prisma.$transaction(async (tx) => {\n    const rows = await tx.$queryRaw`SELECT user_id, password FROM \"user\" WHERE user_id = ${SYSTEM_USER_ID}::uuid FOR UPDATE`;\n    const admin = rows[0];\n    if (!admin) throw new Error(\"seeded admin user row not found\");\n    if (admin.password === DEFAULT_HASH) {\n      const updated = await tx.$executeRaw`UPDATE \"user\" SET password = crypt(${pw}, gen_salt(\\x27bf\\x27, 10)), updated_at = NOW() WHERE user_id = ${SYSTEM_USER_ID}::uuid AND password = ${DEFAULT_HASH}`;\n      if (updated !== 1) throw new Error(\"failed to replace default admin password\");\n      const check = await tx.$queryRaw`SELECT (password = crypt(${pw}, password)) AS ok FROM \"user\" WHERE user_id = ${SYSTEM_USER_ID}::uuid`;\n      if (!check[0]?.ok) throw new Error(\"admin password hash verification failed\");\n    }\n  });\n  fs.writeFileSync(markerPath + \".new\", \"1\\n\", { mode: 0o600 });\n  fs.renameSync(markerPath + \".new\", markerPath);\n} finally {\n  await prisma.$disconnect();\n}\n'\nfi\n/usr/local/bin/node scripts/update-tracker.js\nexport HOSTNAME=0.0.0.0\nexec /usr/local/bin/node server.js"
+        ],
+        "binds": [
+          [
+            "@data/umami",
+            "/data"
+          ]
+        ]
+      }
+    ],
+    "update": {
+      "kind": "oci"
+    },
+    "connection": {
+      "username": "admin",
+      "passwordFile": "@data/umami/.homedroid-password"
+    }
   }
 ]
