@@ -38,11 +38,14 @@ object RootChroot : RootFeature {
     @Volatile private var probe: RootChrootCore.Probe? = null
     @Volatile private var shell: RootShell? = null
     @Volatile private var launcherWritten = false
+    /** [revert] is running: root is still there for [handbackHook] even if the master switch stopped waiting for it. */
+    @Volatile private var reverting = false
     private val fallback = RootChrootCore.Fallback()
 
     // ---- the cheap side: used while building specs, never calls root --------------------------
 
     private fun dir(ctx: Context) = File(ctx.filesDir, RootChrootCore.DIR)
+    private fun owed(ctx: Context) = File(dir(ctx), RootChrootCore.OWED_FILE)
 
     /** Whether new module daemons are built for the chroot. */
     fun active(ctx: Context): Boolean {
@@ -64,6 +67,7 @@ object RootChroot : RootFeature {
         val launcher = ensureLauncher(ctx) ?: return null
         val chrootBinds = alpine.chrootBinds(binds)
         prepareMountPoints(alpine.root, chrootBinds, aliasesFor(alpine.root))
+        owed(ctx).let { if (!it.exists()) writeDurably(it, "1\n".toByteArray()) }
         val su = RootCore.SU_PATHS.firstOrNull { File(it).exists() } ?: RootCore.SU_PATHS.first()
         return RootChrootCore.launchCommand(
             su, RootChrootCore.rootLauncherPath(ctx.packageName), name, alpine.root.path, workdir, aliasesFor(alpine.root), chrootBinds,
@@ -140,7 +144,7 @@ object RootChroot : RootFeature {
         if (names.isEmpty()) return@hook
         val sh = shell ?: return@hook
         // As in [stopHook]: never open `su` after the master switch is off. [revert] waits for this to finish.
-        if (!Root.get(ctx).ready) return@hook
+        if (!Root.get(ctx).ready && !reverting) return@hook
         audit(ctx, "files back to the app: ${names.joinToString()}")
         sh.run(RootChrootCore.stopAllCommand(RootChrootCore.rootLauncherPath(ctx.packageName), names), 20_000)
         val fix = sh.run(RootChrootCore.chownCommand(Process.myUid(), chownDirs(Paths(ctx))), HANDBACK_MS)
@@ -204,7 +208,29 @@ object RootChroot : RootFeature {
         return RootCore.Outcome.OK
     }
 
+    /** The chroot is off but its files were never all handed back: the phone restarted or root went away meanwhile. */
+    override fun settle(ctx: Context, shell: RootShell) {
+        val app = ctx.applicationContext
+        if (!owed(app).exists() || chrootDaemonNames().isNotEmpty()) return
+        audit(app, "finishing an interrupted switch back to proot")
+        shell.run(RootChrootCore.stopAllCommand(RootChrootCore.rootLauncherPath(app.packageName), emptyList()), 20_000)
+        val fix = returnFiles(app, shell)
+        audit(app, "finishing an interrupted switch back to proot: ${if (fix.ok) "done" else "failed (${fix.code})"}")
+    }
+
+    /** Makes every file the app's again; for good only when nothing runs in the chroot any more. */
+    private fun returnFiles(app: Context, shell: RootShell): RootShell.Result {
+        val fix = shell.run(RootChrootCore.chownCommand(Process.myUid(), chownDirs(Paths(app))), HANDBACK_MS)
+        if (fix.ok && chrootDaemonNames().isEmpty()) owed(app).delete()
+        return fix
+    }
+
     override fun revert(ctx: Context, shell: RootShell, settings: JSONObject): RootCore.Outcome {
+        reverting = true
+        try { return switchBack(ctx, shell) } finally { reverting = false }
+    }
+
+    private fun switchBack(ctx: Context, shell: RootShell): RootCore.Outcome {
         val app = ctx.applicationContext
         this.shell = shell
         val launcher = RootChrootCore.rootLauncherPath(app.packageName)
@@ -218,8 +244,7 @@ object RootChroot : RootFeature {
         val deadline = System.currentTimeMillis() + 30_000 + HANDBACK_MS
         while (chrootDaemonNames().isNotEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(250)
         shell.run(RootChrootCore.stopAllCommand(launcher, emptyList()), 20_000)
-        val paths = Paths(app)
-        val fix = shell.run(RootChrootCore.chownCommand(Process.myUid(), chownDirs(paths)), HANDBACK_MS)
+        val fix = returnFiles(app, shell)
         audit(app, "turning off: ${if (fix.ok) "done" else "failed (${fix.code})"}")
         return if (fix.ok) RootCore.Outcome.OK else RootCore.Outcome.of(fix.code, fix.output)
     }

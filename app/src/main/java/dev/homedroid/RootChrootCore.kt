@@ -18,6 +18,8 @@ object RootChrootCore {
     const val PROBE_DIR = "probe"
     /** Present while the last probe passed; lets the next start use chroot at once instead of starting under proot first. */
     const val READY_FILE = "ready"
+    /** Exists from the first chroot launch until every file is the app's again, so a handback cut short is finished later. */
+    const val OWED_FILE = "files-owed"
 
     /**
      * Root runs the launcher from here, not from the app's files: anything running as the app (proot modules,
