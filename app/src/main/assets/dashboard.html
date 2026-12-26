@@ -3992,7 +3992,7 @@ const MODULE_LOGOS = new Set([
 ]);
 const MODULE_GLYPHS = new Map([
   ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['network', 'net'],
-  ['ir', 'ir'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
+  ['ir', 'ir'], ['mariadb', 'database'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
   ['web', 'globe'], ['wol', 'power'],
 ]);
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
@@ -4118,6 +4118,10 @@ const localizedModules = {
     ar: {description: 'محرر تدفقات منخفض الشيفرة لإنترنت الأشياء وأتمتة المنزل. اربط MQTT وHTTP والـ webhooks والجداول الزمنية والأجهزة معًا من المتصفح. سجّل الدخول باسم admin بكلمة المرور الظاهرة في بيانات الاتصال؛ ولاستخدام Mosquitto أضف وسيط MQTT على 127.0.0.1:18830 ببيانات اعتماده.', note: 'نحو 115 MB في وضع الخمول؛ ويرتفع مع التدفقات النشطة وعُقد اللوحة الإضافية. لا يمكن تثبيت العُقد التي تحتاج إلى بناء أصلي من اللوحة.'},
     ru: {description: 'Low-code редактор потоков для IoT и умного дома. Соединяйте MQTT, HTTP, webhooks, расписания и устройства прямо в браузере. Войдите как admin с паролем из «Данных подключения»; чтобы использовать Mosquitto, добавьте MQTT-брокер 127.0.0.1:18830 с его учётными данными.', note: 'Около 115 MB в простое; растёт при активных потоках и дополнительных узлах из палитры. Узлы, требующие нативной сборки, нельзя установить из палитры.'},
     de: {description: 'Low-Code-Editor für IoT und Heimautomatisierung. Verbinde MQTT, HTTP, Webhooks, Zeitpläne und Geräte im Browser. Melde dich als Administrator mit dem Passwort unter „Verbindungsdaten“ an. Für Mosquitto fügst du einen MQTT-Broker unter 127.0.0.1:18830 mit dessen Zugangsdaten hinzu.', note: 'Im Leerlauf etwa 115 MB; bei aktiven Flows und zusätzlichen Palette-Knoten steigt der Bedarf. Knoten, die native Builds benötigen, können nicht über die Palette installiert werden.'},
+  },
+  mariadb: {
+    en: {description: 'Standalone MariaDB database server. Connect with a database client at the phone address on port 3307. The root password is available under Connection details.', note: 'About 100–180 MB for a small database; queries, imports and backups increase CPU and memory use.'},
+    'pt-BR': {description: 'Servidor MariaDB independente. Conecte-se com um cliente de banco de dados ao endereço do celular na porta 3307. A senha de root fica em Dados de conexão.', note: 'Cerca de 100–180 MB para um banco pequeno; consultas, importações e backups aumentam o uso de CPU e memória.'},
   },
   romm: {
     en: {description: 'Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.', note: 'MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.'},
