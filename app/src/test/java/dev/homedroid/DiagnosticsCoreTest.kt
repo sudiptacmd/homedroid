@@ -29,6 +29,8 @@ class DiagnosticsCoreTest {
 
     @Test
     fun masksHeadersAndBearer() {
+        val token = "hdt_" + "Ab3-_".repeat(9)
+        assertEquals("used ***", redact("used $token"))
         assertEquals("Authorization: ***", redact("Authorization: Bearer abc.def.ghi"))
         assertEquals("authorization=***", redact("authorization=Basic dXNlcjpwYXNz"))
         assertEquals("Cookie: ***", redact("Cookie: homedroid_session=abc; other=def"))

@@ -116,9 +116,19 @@ fn handle(s: &mut TcpStream, app: &Arc<App>) -> io::Result<()> {
             }
             "/api/settings" => {
                 let mut c = lock(&app.config).clone();
-                c.allow_commands = value["allowCommands"]
-                    .as_bool()
-                    .ok_or_else(|| invalid("allowCommands must be boolean"))?;
+                let flag = |name: &str| match value.get(name) {
+                    None => Ok(None),
+                    Some(v) => v
+                        .as_bool()
+                        .map(Some)
+                        .ok_or_else(|| invalid(format!("{name} must be boolean"))),
+                };
+                let (allow, ask) = (flag("allowCommands")?, flag("askBeforeCommands")?);
+                if allow.is_none() && ask.is_none() {
+                    return Err(invalid("allowCommands or askBeforeCommands required"));
+                }
+                c.allow_commands = allow.unwrap_or(c.allow_commands);
+                c.ask_before_commands = ask.unwrap_or(c.ask_before_commands);
                 app.update_config(c)
             }
             "/api/control" => app.control_camera(&value),

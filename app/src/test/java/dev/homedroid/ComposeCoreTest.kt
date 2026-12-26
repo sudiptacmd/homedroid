@@ -88,42 +88,54 @@ class ComposeCoreTest {
         assertEquals(stack, ComposeCore.fromJson(ComposeCore.toJson(stack)))
     }
 
-    @Test fun detectsGuestEnvBinaryIncludingDanglingSymlinksAndScratchRootfs() {
-        val scratchDir = java.nio.file.Files.createTempDirectory("compose-scratch").toFile()
-        val alpineDir = java.nio.file.Files.createTempDirectory("compose-alpine").toFile()
-        val regularDir = java.nio.file.Files.createTempDirectory("compose-regular").toFile()
-        try {
-            assertFalse(ComposeCore.hasGuestEnvBinary(scratchDir))
+    private fun compose(extra: String) =
+        ComposeCore.parseCompose("services:\n  app:\n    image: nginx:1.27-alpine\n$extra").single()
 
-            val alpineUsrBin = java.io.File(alpineDir, "usr/bin").apply { mkdirs() }
-            java.nio.file.Files.createSymbolicLink(
-                java.io.File(alpineUsrBin, "env").toPath(),
-                java.nio.file.Paths.get("/bin/busybox"),
-            )
-            assertTrue(ComposeCore.hasGuestEnvBinary(alpineDir))
+    private fun refused(extra: String) {
+        assertThrows(extra, IllegalArgumentException::class.java) { compose(extra) }
+    }
 
-            val regularUsrBin = java.io.File(regularDir, "usr/bin").apply { mkdirs() }
-            java.io.File(regularUsrBin, "env").writeText("")
-            assertTrue(ComposeCore.hasGuestEnvBinary(regularDir))
-        } finally {
-            scratchDir.deleteRecursively()
-            alpineDir.deleteRecursively()
-            regularDir.deleteRecursively()
+    @Test fun volumesCannotExposeHomedroidsOwnFilesOrAndroidsSystem() {
+        for (source in listOf("/data/data/dev.homedroid/files", "/data/user/0/dev.homedroid", "/system", "/", "/storageX/a", "/proc")) {
+            refused("    volumes:\n      - $source:/config\n")
+        }
+        for (source in listOf("app_data", "./cfg", "/sdcard/Music", "/storage/emulated/0/Movies")) {
+            assertEquals(source, compose("    volumes:\n      - $source:/config\n").volumes.single().source)
+        }
+        for (target in listOf("/", "/proc/x", "/sys", "/dev/shm", "/data/data/x", "/system/bin", "/mnt/homedroid", "/etc", "/usr/", "/bin")) {
+            refused("    volumes:\n      - data:$target\n")
+        }
+        // Common in real Compose files, and only this service's own files are mounted there.
+        for (target in listOf("/usr/share/nginx/html", "/etc/nginx/conf.d", "/var/lib/postgresql/data", "/data")) {
+            assertEquals(target, compose("    volumes:\n      - data:$target\n").volumes.single().target)
         }
     }
 
-    @Test fun resolvesProcessEnvForStandardAndScratchImages() {
-        val procEnv = mapOf("PROOT_LOADER" to "/app/lib/libproot-loader.so", "PROOT_TMP_DIR" to "/tmp")
-        val imageEnv = mapOf("PATH" to "/usr/bin:/bin", "WHOAMI_PORT_NUMBER" to "80", "PROOT_LOADER" to "spoof")
-        val serviceEnv = mapOf("WHOAMI_PORT_NUMBER" to "8088", "CUSTOM" to "yes")
+    @Test fun environmentNamesAndImagesAreChecked() {
+        refused("    environment:\n      - -S=x\n")
+        refused("    environment:\n      BAD-NAME: x\n")
+        assertEquals(mapOf("_OK1" to "a=b"), compose("    environment:\n      - _OK1=a=b\n").env)
+        for (image in listOf("--help", "http://x/y", "a b", "nginx@sha256:short")) {
+            assertThrows(image, IllegalArgumentException::class.java) {
+                ComposeCore.parseCompose("services:\n  app:\n    image: \"$image\"\n")
+            }
+        }
+    }
 
-        assertEquals(procEnv, ComposeCore.resolveProcessEnv(procEnv, imageEnv, serviceEnv, useEnvBinary = true))
+    @Test fun stacksSavedBeforeTheseLimitsStillLoad() {
+        val svc = ComposeCore.ServiceDef("app", "nginx:1", volumes = listOf(ComposeCore.VolumeMount("/data/local/shared", "/etc")))
+        val old = ComposeCore.StackDef(id = "old", name = "Old", yaml = "services:", services = listOf(svc))
+        assertEquals(old, ComposeCore.fromJson(ComposeCore.toJson(old)))
+    }
 
-        val scratchEnv = ComposeCore.resolveProcessEnv(procEnv, imageEnv, serviceEnv, useEnvBinary = false)
-        assertEquals("8088", scratchEnv["WHOAMI_PORT_NUMBER"])
-        assertEquals("yes", scratchEnv["CUSTOM"])
-        assertEquals("/usr/bin:/bin", scratchEnv["PATH"])
-        assertEquals("/app/lib/libproot-loader.so", scratchEnv["PROOT_LOADER"])
-        assertEquals("/tmp", scratchEnv["PROOT_TMP_DIR"])
+    @Test fun startCommandFollowsDockerRulesAndRefusesOptions() {
+        val image = ImageConfig(listOf("/entry"), listOf("serve"), emptyMap(), "/")
+        fun argv(ep: List<String>?, cmd: List<String>?) =
+            ComposeCore.startCommand(ComposeCore.ServiceDef("app", "nginx", command = cmd, entrypoint = ep), image)
+        assertEquals(listOf("/entry", "serve"), argv(null, null))
+        assertEquals(listOf("/entry", "x"), argv(null, listOf("x")))
+        assertEquals(listOf("/mine"), argv(listOf("/mine"), null))
+        assertEquals(listOf("/mine", "x"), argv(listOf("/mine"), listOf("x")))
+        assertEquals("proot would read it as its own option", emptyList<String>(), argv(listOf("-b", "/:/host"), null))
     }
 }

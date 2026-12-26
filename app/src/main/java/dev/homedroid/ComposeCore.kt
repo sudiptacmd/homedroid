@@ -2,9 +2,6 @@ package dev.homedroid
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.nio.file.Files
-import java.nio.file.LinkOption
 
 /**
  * Pure Docker Compose (`compose.yaml`) parser, validator, and JSON codec for Homedroid's
@@ -12,6 +9,13 @@ import java.nio.file.LinkOption
  */
 object ComposeCore {
     private val NAME_RE = Regex("^[a-z0-9][a-z0-9_-]{0,47}$")
+    private val ENV_KEY_RE = Regex("^[A-Za-z_][A-Za-z0-9_]*$")
+    /** The only host folders a stack may mount by path: shared storage, never Homedroid's own files or Android's. */
+    private val HOST_ROOTS = listOf("/sdcard", "/storage")
+    /** Guest folders proot fills from the phone. */
+    private val BLOCKED_TARGETS = listOf("/proc", "/sys", "/dev", "/mnt/homedroid", "/data/data", "/system", "/apex", "/vendor", "/product")
+    /** Folders an image can't start without; mounting something inside them is fine. */
+    private val WHOLE_TARGETS = listOf("/", "/etc", "/bin", "/sbin", "/usr", "/lib", "/lib64")
     private val SLUG_BAD = Regex("[^a-z0-9]+")
 
     data class VolumeMount(val source: String, val target: String, val readOnly: Boolean = false)
@@ -135,6 +139,7 @@ object ComposeCore {
             }
             when (key) {
                 "image" -> image = unquote(inlineVal).takeIf { it.isNotEmpty() }
+                    ?.also { if (!CustomAppsCore.validImageRef(it)) throw IllegalArgumentException("Line ${l.no}: invalid image '$it'") }
                     ?: throw IllegalArgumentException("Line ${l.no}: service '$name' image cannot be empty")
                 "working_dir" -> {
                     val wd = unquote(inlineVal)
@@ -216,7 +221,7 @@ object ComposeCore {
                 if (colon <= 0) throw IllegalArgumentException("Line ${c.no}: invalid environment entry '${c.text}'")
                 val k = unquote(c.text.substring(0, colon).trim())
                 val v = unquote(c.text.substring(colon + 1).trim())
-                if (k.isEmpty()) throw IllegalArgumentException("Line ${c.no}: empty environment key")
+                if (!ENV_KEY_RE.matches(k)) throw IllegalArgumentException("Line ${c.no}: invalid environment name '$k'")
                 out[k] = v
             }
         }
@@ -226,6 +231,7 @@ object ComposeCore {
         val eq = entry.indexOf('=')
         if (eq <= 0) throw IllegalArgumentException("Line $lineNo: environment list item must be KEY=VALUE")
         val k = entry.substring(0, eq).trim()
+        if (!ENV_KEY_RE.matches(k)) throw IllegalArgumentException("Line $lineNo: invalid environment name '$k'")
         val v = entry.substring(eq + 1)
         out[k] = v
     }
@@ -260,6 +266,13 @@ object ComposeCore {
         }
         if (!target.startsWith("/") || target.contains("..")) {
             throw IllegalArgumentException("Line $lineNo: volume target must be a clean absolute path ('$target')")
+        }
+        if (source.startsWith("/") && HOST_ROOTS.none { source == it || source.startsWith("$it/") }) {
+            throw IllegalArgumentException("Line $lineNo: '$source' can't be mounted; use a named volume or a folder under /sdcard or /storage")
+        }
+        val cleanTarget = "/" + target.split('/').filter { it.isNotEmpty() && it != "." }.joinToString("/")
+        if (cleanTarget in WHOLE_TARGETS || BLOCKED_TARGETS.any { cleanTarget == it || cleanTarget.startsWith("$it/") }) {
+            throw IllegalArgumentException("Line $lineNo: a volume can't replace the system folder '$target'")
         }
         val ro = when (mode) {
             "", "rw" -> false
@@ -447,26 +460,9 @@ object ComposeCore {
         return out.filter { it.isNotEmpty() }
     }
 
-    /**
-     * Checks whether the unpacked OCI rootfs provides `/usr/bin/env` (including absolute
-     * symlinks like Alpine's `/usr/bin/env -> /bin/busybox` that dangle on the Android host).
-     * `FROM scratch` and distroless images lack `/usr/bin/env`, so proot launches `argv` directly.
-     */
-    fun hasGuestEnvBinary(rootfs: File): Boolean =
-        Files.exists(rootfs.toPath().resolve("usr/bin/env"), LinkOption.NOFOLLOW_LINKS)
-
-    /**
-     * Builds the host process environment for `proot`. When `/usr/bin/env` is present in the
-     * guest rootfs, guest env vars are passed via `/usr/bin/env -i` so only [procEnv] is needed;
-     * for `FROM scratch` / distroless images, guest env vars are inherited through `proot` while
-     * keeping [procEnv] (`PROOT_*`) authoritative.
-     */
-    fun resolveProcessEnv(
-        procEnv: Map<String, String>,
-        imageEnv: Map<String, String>,
-        serviceEnv: Map<String, String>,
-        useEnvBinary: Boolean,
-    ): Map<String, String> = if (useEnvBinary) procEnv else (imageEnv + serviceEnv) + procEnv
+    /** What [svc] runs from [image], or an empty list when there is nothing that can safely be started. */
+    fun startCommand(svc: ServiceDef, image: ImageConfig): List<String> =
+        CustomAppsCore.safeArgv(CustomAppsCore.resolveArgv(image.entrypoint, image.cmd, svc.entrypoint, svc.command.orEmpty()))
 
     private fun splitShellWords(cmd: String): List<String> {
         val out = mutableListOf<String>()

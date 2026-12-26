@@ -118,8 +118,8 @@ class DatabasesCoreTest {
             assertEquals(db.canonicalFile, DbFiles.resolve(base, "var/lib/app.db"))
             assertEquals(db.canonicalFile, DbFiles.resolve(base, "/var/lib/../lib/app.db"))
             for (bad in listOf("", "../x.db", "var/../../x.db", ".", "a\u0000b")) assertNull(bad, DbFiles.resolve(base, bad))
-            Files.createSymbolicLink(File(base, "out").toPath(), outside.toPath())
-            assertNull(DbFiles.resolve(base, "out/x.db"))
+            // A link out of the root is refused (where this OS lets the test make one).
+            if (symlinkOrNull(File(base, "out").toPath(), outside.toPath()) != null) assertNull(DbFiles.resolve(base, "out/x.db"))
         } finally {
             base.deleteRecursively()
             outside.deleteRecursively()
