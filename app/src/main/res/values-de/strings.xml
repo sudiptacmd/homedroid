@@ -686,4 +686,23 @@
     <string name="gentle_shell_phone_access_row_supporting">Weboberfläche über Tailscale Serve HTTPS bereitstellen (:8443 → 47472)</string>
     <string name="gentle_shell_phone_access_enabled">Telefonzugriff aktiviert</string>
     <string name="gentle_shell_phone_access_disabled">Telefonzugriff deaktiviert</string>
+    <string name="t3code_tailscale_supporting">Private HTTPS-Adresse in deinem Tailnet</string>
+    <string name="t3code_pair">Gerät koppeln</string>
+    <string name="t3code_pair_supporting">Erstellt einen einmal gültigen Code</string>
+    <string name="t3code_pair_hint">Öffne diesen Link auf dem anderen Gerät oder füge ihn in T3 Code unter Settings &gt; Environments &gt; Add environment ein. Er gilt einmal und läuft nach wenigen Minuten ab.</string>
+    <string name="t3code_push">Push aufs Handy</string>
+    <string name="t3code_push_supporting">Nur Benachrichtigungen, kein Tunnel. Zuerst über Tailscale koppeln</string>
+    <string name="t3code_push_sign_in">Melde dich mit diesem Code bei deinem T3-Konto an, um Benachrichtigungen zu aktivieren.</string>
+    <string name="t3code_connect_supporting">Dieses Handy ohne Tailscale über dein T3-Konto erreichen</string>
+    <string name="t3code_connect_hint">Homedroid fragt an, deinem T3-Konto beizutreten. Du bestätigst einen Code in T3 Code; auf diesem Handy wird keine Anmeldung gespeichert.</string>
+    <string name="t3code_email">E-Mail deines T3-Kontos</string>
+    <string name="t3code_email_invalid">Gib eine gültige E-Mail-Adresse ein</string>
+    <string name="t3code_send">Anfrage senden</string>
+    <string name="t3code_approve">In T3 Code bestätigen</string>
+    <string name="t3code_approve_hint">Bestätige diesen Code in T3 Code auf einem anderen Gerät.</string>
+    <string name="t3code_open_sign_in">Anmeldung öffnen</string>
+    <string name="t3code_copy_link">Link kopieren</string>
+    <string name="t3code_link">Kopplungslink</string>
+    <string name="t3code_working">Einen Moment…</string>
+    <string name="t3code_not_running">Starte zuerst T3 Code</string>
 </resources>

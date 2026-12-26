@@ -227,12 +227,7 @@ class T3CodeCoreTest {
         assertFalse(redacted.contains("ZZZ"))
         assertFalse(org.json.JSONObject(redacted).getJSONObject("modules").getJSONArray("apps").getJSONObject(0).has("t3code"))
         assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/t3code/connect", emptyMap()))
-        assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/t3code/connect/cancel", emptyMap()))
-        assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/t3code/connect/unlink", emptyMap()))
-        assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/t3code/publish-only", emptyMap()))
-        assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/t3code/publish-only/cancel", emptyMap()))
-        assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/t3code/publish", emptyMap()))
-        assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/t3code/pair", emptyMap()))
+        for (route in listOf("pair", "push", "tailscale")) assertFalse(route, ViewerAccessCore.allowed("POST", "/api/modules/t3code/$route", emptyMap()))
     }
 
     /** Controllable fake Process for testing T3Code.startPublishOnlyProcess concurrency and timeouts. */
@@ -433,5 +428,40 @@ class T3CodeCoreTest {
         assertTrue(cleared.destroyed.get())
         assertFalse(T3Code.hasActivePublishProcessForTest())
         assertNoSignIn(T3Code.currentStatusForTest("phone.ts.net"))
+    }
+
+    @Test
+    fun `the saved Tailscale route is the only state of the Tailscale switch`() {
+        val others = """{"jellyfin":{"mode":"tailnet","port":8096},"n8n":{"mode":"funnel","port":5678,"listen":8443}}"""
+        assertFalse(T3CodeCore.tailnetOn(others))
+        val on = T3CodeCore.withTailnetRoute(others, true)
+        assertTrue(T3CodeCore.tailnetOn(on))
+        assertEquals(TailscaleServeCore.Route("t3code", "tailnet", 3773, 3773), TailscaleServeCore.parseRoutes(on).single { it.app == "t3code" })
+        assertEquals("other apps keep their routes", TailscaleServeCore.parseRoutes(others), TailscaleServeCore.parseRoutes(T3CodeCore.withTailnetRoute(on, false)))
+        assertEquals("turning it on twice changes nothing", on, T3CodeCore.withTailnetRoute(on, true))
+        assertFalse(T3CodeCore.tailnetOn(""))
+    }
+
+    @Test
+    fun `the switches follow what is linked or being linked`() {
+        val none = T3CodeCore.Status()
+        assertFalse(none.pushOn()); assertFalse(none.connectOn())
+        val push = T3CodeCore.Status(linked = true, linkMode = "publish_only", publishAgentActivity = true)
+        assertTrue(push.pushOn()); assertFalse("notifications alone are not T3 Connect", push.connectOn())
+        assertFalse(push.copy(publishAgentActivity = false).pushOn())
+        assertTrue(T3CodeCore.Status(publishAuthUrl = "https://accounts.t3.codes/device").pushOn())
+        val full = T3CodeCore.Status(linked = true, linkMode = "managed", publishAgentActivity = true)
+        assertTrue(full.connectOn()); assertFalse(full.pushOn())
+        assertTrue(T3CodeCore.Status(requestStatus = "pending", requestCode = "A").connectOn())
+        val json = push.toJson()
+        assertTrue(json.getBoolean("pushOn")); assertFalse(json.getBoolean("connectOn")); assertFalse(json.getBoolean("tailscaleOn"))
+    }
+
+    @Test
+    fun `serve commands publish and withdraw only their own port`() {
+        val route = TailscaleServeCore.Route("t3code", "tailnet", 3773, 3773)
+        assertEquals(listOf("serve", "--bg", "--yes", "--https", "3773", "3773"), TailscaleServeCore.routeCommand(route))
+        assertEquals(listOf("serve", "--https=3773", "off"), TailscaleServeCore.offCommand(route))
+        assertEquals(listOf("funnel", "--https=8443", "off"), TailscaleServeCore.offCommand(route.copy(mode = "funnel", listen = 8443)))
     }
 }

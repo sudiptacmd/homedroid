@@ -436,12 +436,16 @@ function t3codeJson(p) {
   const t3 = p.t3code || {linked: false, desired: false, revoked: false};
   const t = now();
   const activePair = t3.pairToken && t3.pairExpiresAt && t3.pairExpiresAt > t;
-  const tsDns = p.core.tailscale && !p.tailscale.loggedOut ? `${p.tailscale.hostname}.tail1234.ts.net` : null;
+  const tailscaleOn = (p.tailscale.appRoutes || {}).t3code === 'tailnet';
+  const tsDns = tailscaleOn && p.core.tailscale && !p.tailscale.loggedOut ? `${p.tailscale.hostname}.tail1234.ts.net` : null;
   return {
     linked: !!t3.linked,
     desired: !!t3.desired,
     revoked: !!t3.revoked,
     publishAgentActivity: !!t3.publishAgentActivity,
+    tailscaleOn,
+    pushOn: !!t3.publishAuthUrl || !!t3.linked && t3.linkMode === 'publish_only' && !!t3.publishAgentActivity,
+    connectOn: !!t3.linked && t3.linkMode !== 'publish_only' || ['pending', 'approved'].includes(t3.requestStatus),
     ...(t3.linkMode ? {linkMode: t3.linkMode} : {}),
     ...(tsDns ? {tailscaleUrl: `https://${tsDns}:3773`} : {}),
     ...(t3.relayUrl ? {relayUrl: t3.relayUrl} : {}),

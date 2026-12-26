@@ -33,6 +33,7 @@ object Services {
             val path = when {
                 host == "@storage" -> storageDir ?: File(apps.dataDir(app), "storage").path
                 host == "@helpers" -> alpine.helpersDir.path
+                host.startsWith("@image/") -> RootfsCore.resolve(rootfs, host.removePrefix("@image/")).path
                 host.startsWith("@data/") -> File(apps.dataDir(app), host.removePrefix("@data/")).path
                 else -> host
             }

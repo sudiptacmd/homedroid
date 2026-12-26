@@ -79,6 +79,10 @@ object TailscaleServeCore {
         "--bg", "--yes", "--https", route.listen.toString(), route.port.toString(),
     )
 
+    /** The `tailscale` command that withdraws one [route] and leaves every other one alone. */
+    fun offCommand(route: Route): List<String> =
+        listOf(if (route.mode == "funnel") "funnel" else "serve", "--https=${route.listen}", "off")
+
     /** Public Funnel listen ports the tailnet allows, in the order Homedroid prefers them. */
     val FUNNEL_PORTS = listOf(8443, 10000)
 

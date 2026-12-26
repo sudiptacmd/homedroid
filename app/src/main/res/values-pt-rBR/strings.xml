@@ -677,4 +677,23 @@
     <string name="battery_guard_not_charging_title">O carregamento não voltou</string>
     <string name="battery_guard_not_charging_body">A Proteção da bateria pediu para a tomada ligar há %1$d minutos e o celular ainda não está carregando (%2$d%%). Verifique se a tomada responde e se o carregador tem energia.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="t3code_tailscale_supporting">Endereço HTTPS privado na sua tailnet</string>
+    <string name="t3code_pair">Parear um dispositivo</string>
+    <string name="t3code_pair_supporting">Cria um código de uso único</string>
+    <string name="t3code_pair_hint">Abra este link no outro dispositivo ou cole no T3 Code, em Settings &gt; Environments &gt; Add environment. Funciona uma vez e expira em alguns minutos.</string>
+    <string name="t3code_push">Push móvel</string>
+    <string name="t3code_push_supporting">Só notificações, sem túnel. Pareie primeiro pelo Tailscale</string>
+    <string name="t3code_push_sign_in">Entre na sua conta T3 com este código para ativar as notificações.</string>
+    <string name="t3code_connect_supporting">Acesse este celular sem Tailscale, pela sua conta T3</string>
+    <string name="t3code_connect_hint">O Homedroid pede para entrar na sua conta T3. Você aprova um código no T3 Code; nenhum login fica salvo neste celular.</string>
+    <string name="t3code_email">E-mail da sua conta T3</string>
+    <string name="t3code_email_invalid">Digite um e-mail válido</string>
+    <string name="t3code_send">Enviar solicitação</string>
+    <string name="t3code_approve">Aprovar no T3 Code</string>
+    <string name="t3code_approve_hint">Aprove este código no T3 Code em outro dispositivo.</string>
+    <string name="t3code_open_sign_in">Abrir login</string>
+    <string name="t3code_copy_link">Copiar link</string>
+    <string name="t3code_link">Link de pareamento</string>
+    <string name="t3code_working">Um momento…</string>
+    <string name="t3code_not_running">Inicie o T3 Code primeiro</string>
 </resources>

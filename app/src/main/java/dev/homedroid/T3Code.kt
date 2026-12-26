@@ -57,6 +57,57 @@ object T3Code {
         return sanitize(entry.status, tailscaleDns, now)
     }
 
+    /** Current state, asking the CLI: for screens that need it right away. Blocks for a few seconds; never call it from a polled endpoint. */
+    fun status(alpine: Alpine, apps: Apps, app: AppDef, tailscaleDns: String?): T3CodeCore.Status {
+        if (runtimeInstalled(apps, app)) refresh(alpine, apps, app, tailscaleDns)
+        return sanitize(cache.get().status, tailscaleDns, System.currentTimeMillis())
+    }
+
+    /** Turns T3 Code's own tailnet address on or off; saved only once Tailscale accepted it. Returns an error message, or null. */
+    fun setTailscale(paths: Paths, cfg: Config, on: Boolean): String? {
+        if (on && !cfg.tailscaleEnabled) return "Turn on Tailscale first"
+        if (cfg.tailscaleEnabled) {
+            val tailscale = Tailscale(paths, cfg)
+            TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
+                .filter { it.app == T3CodeCore.APP_ID && (!on || it != T3CodeCore.ROUTE) }
+                .forEach { old -> tailscale.publish(old, false)?.let { return it } }
+            if (on) tailscale.publish(T3CodeCore.ROUTE, true)?.let { return it }
+        }
+        cfg.tailscaleAppRoutes = T3CodeCore.withTailnetRoute(cfg.tailscaleAppRoutes, on)
+        return null
+    }
+
+    /** Mobile notifications without a tunnel. Turning them on may leave a browser sign-in to finish. */
+    fun setPush(
+        alpine: Alpine, apps: Apps, app: AppDef, on: Boolean, tailscaleDns: String?, onLinked: () -> Unit,
+    ): T3CodeCore.Status {
+        val now = status(alpine, apps, app, tailscaleDns)
+        return when {
+            on && now.connectOn() -> now.copy(error = "T3 Connect already sends notifications")
+            on && now.linked -> setPublish(alpine, apps, app, true, tailscaleDns)
+            on -> startPublishOnly(alpine, apps, app, tailscaleDns, onLinked)
+            publishProc.get() != null -> cancelPublishOnly(tailscaleDns)
+            now.linked && now.isPublishOnly() -> setPublish(alpine, apps, app, false, tailscaleDns)
+            else -> now
+        }
+    }
+
+    /** Full T3 Connect for the account [email]; off withdraws the request or the link. */
+    fun setConnect(alpine: Alpine, apps: Apps, app: AppDef, email: String?, tailscaleDns: String?): T3CodeCore.Status {
+        val now = status(alpine, apps, app, tailscaleDns)
+        if (email == null) {
+            return when {
+                now.hasPendingRequest() -> cancelConnectRequest(alpine, apps, app, tailscaleDns)
+                now.linked && !now.isPublishOnly() -> unlinkConnect(alpine, apps, app, tailscaleDns)
+                else -> now
+            }
+        }
+        if (now.connectOn()) return now
+        // A notifications-only link has no tunnel, and the CLI refuses a second link on top of it.
+        if (now.linked) unlinkConnect(alpine, apps, app, tailscaleDns).let { if (it.error != null) return it }
+        return connectFor(alpine, apps, app, email, tailscaleDns)
+    }
+
     /** Clears cached status and cancels any in-flight publish-only sign-in process. */
     fun clearCache() {
         synchronized(publishLock) {

@@ -707,6 +707,93 @@ class AppsActivity : MobileActivity() {
         }
     }
 
+    /** T3 Code's ways in, one switch each like on its dashboard card; Pair shows once there is an address to pair with. */
+    private fun t3CodeRows(app: AppDef, s: MobileUi.Sheet, g: MobileUi.GroupLayout) {
+        val paths = Paths(this)
+        fun dns() = if (cfg.tailscaleEnabled && T3CodeCore.tailnetOn(cfg.tailscaleAppRoutes)) Tailscale(paths, cfg).status().optString("dnsName") else null
+        var last = T3CodeCore.Status()
+        lateinit var show: (T3CodeCore.Status?) -> Unit
+
+        /** Runs [block] off the main thread with every switch locked, then shows where things really stand. */
+        fun work(block: () -> T3CodeCore.Status, then: (T3CodeCore.Status) -> Unit = {}) {
+            show(null)
+            Thread({
+                val st = runCatching(block).getOrElse { last.copy(error = it.message ?: it.javaClass.simpleName) }
+                ui.post {
+                    if (isFinishing || isDestroyed) return@post
+                    show(st)
+                    if (st.error != null) design.snackbar(st.error, host = s.frame) else then(st)
+                }
+            }, "app-t3code").apply { isDaemon = true; start() }
+        }
+        fun code(title: String, hint: String, code: String?, actions: MobileUi.Sheet.() -> Unit = {}) {
+            val c = design.sheet(title, hint)
+            if (code != null) c.body.addView(design.text(code, TypeStyle.HeadlineSmall).apply { setTextIsSelectable(true) }, design.lp(top = Space.MD))
+            c.actions()
+            c.show()
+        }
+        val pair = design.listRow(Icon.Key, getString(R.string.t3code_pair), getString(R.string.t3code_pair_supporting)) {
+            work({ T3Code.createPairing(alpine, apps, app, dns()) }) { st ->
+                val link = st.pairUrl ?: return@work
+                code(getString(R.string.t3code_pair), getString(R.string.t3code_pair_hint), st.pairToken) {
+                    body.addView(design.text(link.substringBefore("/pair"), TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.SM))
+                    body.addView(design.button(getString(R.string.t3code_copy_link), ButtonKind.Filled) {
+                        design.copy(getString(R.string.t3code_link), link, sensitive = true, host = frame)
+                    }, design.lp(top = Space.LG))
+                }
+            }
+        }
+        val tailscale = design.switchRow(Icon.Globe, "Tailscale", getString(R.string.t3code_tailscale_supporting), false) { on ->
+            work({ T3Code.setTailscale(paths, cfg, on)?.let { last.copy(error = it) } ?: last.copy(error = null) })
+        }
+        val push = design.switchRow(Icon.Bell, getString(R.string.t3code_push), getString(R.string.t3code_push_supporting), false) { on ->
+            work({
+                T3Code.setPush(alpine, apps, app, on, dns()) {
+                    ServerService.reconcile(applicationContext, forceRestart = setOf(T3CodeCore.SERVICE_NAME))
+                }
+            }) { st ->
+                val url = st.publishAuthUrl ?: return@work
+                code(getString(R.string.t3code_push), getString(R.string.t3code_push_sign_in), st.publishAuthCode) {
+                    body.addView(design.button(getString(R.string.t3code_open_sign_in), ButtonKind.Filled) {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                    }, design.lp(top = Space.LG))
+                }
+            }
+        }
+        val connect = design.switchRow(Icon.Cloud, "T3 Connect", getString(R.string.t3code_connect_supporting), false) { on ->
+            if (!on) return@switchRow work({ T3Code.setConnect(alpine, apps, app, null, dns()) })
+            show(last)
+            val ask = design.sheet("T3 Connect", getString(R.string.t3code_connect_hint))
+            val field = design.field(ask.body, getString(R.string.t3code_email), "", hint = "you@example.com")
+            ask.body.addView(design.button(getString(R.string.t3code_send), ButtonKind.Filled) {
+                val email = T3CodeCore.normalizeEmail(field.value)
+                if (email == null) return@button field.error(getString(R.string.t3code_email_invalid))
+                ask.close()
+                work({ T3Code.setConnect(alpine, apps, app, email, dns()) }) { st ->
+                    if (st.requestCode != null) code(getString(R.string.t3code_approve), getString(R.string.t3code_approve_hint), st.requestCode)
+                }
+            }, design.lp(top = Space.LG))
+            ask.show()
+        }
+        show = { st ->
+            if (st != null) last = st
+            val ready = st != null
+            val tailnet = T3CodeCore.tailnetOn(cfg.tailscaleAppRoutes)
+            tailscale.checked = tailnet || !ready && tailscale.checked
+            tailscale.setEnabled(ready)
+            tailscale.row.setSupporting(getString(if (ready) R.string.t3code_tailscale_supporting else R.string.t3code_working))
+            pair.setVisible(tailnet)
+            pair.setEnabled(ready)
+            if (ready) { push.checked = last.pushOn(); connect.checked = last.connectOn() }
+            push.setEnabled(ready && tailnet && !last.connectOn() || ready && last.pushOn())
+            connect.setEnabled(ready)
+        }
+        for (view in listOf(tailscale.view, pair.view, push.view, connect.view)) g.item(view)
+        val running = ServerService.supervisor?.daemons.orEmpty().any { it.spec.name == T3CodeCore.SERVICE_NAME && it.state == Supervisor.State.RUNNING }
+        if (running) work({ T3Code.status(alpine, apps, app, dns()) })
+        else { show(null); tailscale.row.setSupporting(getString(R.string.t3code_not_running)) }
+    }
+
     /** Less frequent and destructive actions for an installed app. */
     private fun manageSheet(app: AppDef) {
         val s = design.sheet(app.name, if (app.custom) (if (app.port > 0) "Port ${app.port}" else app.images["server"].orEmpty()) else "Port ${app.port} · ${app.size}")
@@ -788,6 +875,7 @@ class AppsActivity : MobileActivity() {
             g.item(gss.view)
             g.item(phoneRow.view)
         }
+        if (app.id == T3CodeCore.APP_ID) t3CodeRows(app, s, g)
         // Built inside the Minecraft branch, attached once the simple rows are in place.
         var advanced: LinearLayout? = null
         if (app.id == "minecraft") {

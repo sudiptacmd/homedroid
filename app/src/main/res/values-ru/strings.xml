@@ -692,4 +692,23 @@
     <string name="battery_guard_not_charging_title">Зарядка не возобновилась</string>
     <string name="battery_guard_not_charging_body">Защита батареи попросила розетку включиться %1$d мин назад, но телефон всё ещё не заряжается (%2$d%%). Проверьте, отвечает ли розетка и есть ли питание у зарядного устройства.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="t3code_tailscale_supporting">Приватный HTTPS-адрес в вашей tailnet</string>
+    <string name="t3code_pair">Подключить устройство</string>
+    <string name="t3code_pair_supporting">Создаёт одноразовый код</string>
+    <string name="t3code_pair_hint">Откройте эту ссылку на другом устройстве или вставьте её в T3 Code: Settings &gt; Environments &gt; Add environment. Работает один раз и истекает через несколько минут.</string>
+    <string name="t3code_push">Push на телефон</string>
+    <string name="t3code_push_supporting">Только уведомления, без туннеля. Сначала подключитесь через Tailscale</string>
+    <string name="t3code_push_sign_in">Войдите в аккаунт T3 с этим кодом, чтобы включить уведомления.</string>
+    <string name="t3code_connect_supporting">Доступ к телефону без Tailscale через аккаунт T3</string>
+    <string name="t3code_connect_hint">Homedroid запрашивает присоединение к аккаунту T3. Вы подтверждаете код в T3 Code; вход на телефоне не сохраняется.</string>
+    <string name="t3code_email">Email аккаунта T3</string>
+    <string name="t3code_email_invalid">Введите корректный email</string>
+    <string name="t3code_send">Отправить запрос</string>
+    <string name="t3code_approve">Подтвердите в T3 Code</string>
+    <string name="t3code_approve_hint">Подтвердите этот код в T3 Code на другом устройстве.</string>
+    <string name="t3code_open_sign_in">Открыть вход</string>
+    <string name="t3code_copy_link">Копировать ссылку</string>
+    <string name="t3code_link">Ссылка для подключения</string>
+    <string name="t3code_working">Подождите…</string>
+    <string name="t3code_not_running">Сначала запустите T3 Code</string>
 </resources>

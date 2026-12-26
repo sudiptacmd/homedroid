@@ -683,4 +683,23 @@
     <string name="battery_guard_not_charging_title">尚未恢復充電</string>
     <string name="battery_guard_not_charging_body">電池保護在 %1$d 分鐘前要求插座開啟，但手機仍未充電（%2$d%%）。請確認插座有回應、充電器有電。</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="t3code_tailscale_supporting">tailnet 內的私人 HTTPS 位址</string>
+    <string name="t3code_pair">配對裝置</string>
+    <string name="t3code_pair_supporting">建立一次性代碼</string>
+    <string name="t3code_pair_hint">在另一台裝置開啟此連結，或貼到 T3 Code 的 Settings &gt; Environments &gt; Add environment。只能使用一次，幾分鐘後過期。</string>
+    <string name="t3code_push">手機推播</string>
+    <string name="t3code_push_supporting">僅通知，不使用通道。請先透過 Tailscale 配對</string>
+    <string name="t3code_push_sign_in">使用此代碼登入 T3 帳號以啟用通知。</string>
+    <string name="t3code_connect_supporting">不需 Tailscale，透過 T3 帳號連線到這支手機</string>
+    <string name="t3code_connect_hint">Homedroid 會要求加入您的 T3 帳號。您在 T3 Code 核准代碼；這支手機不會儲存登入資訊。</string>
+    <string name="t3code_email">T3 帳號電子郵件</string>
+    <string name="t3code_email_invalid">請輸入有效的電子郵件地址</string>
+    <string name="t3code_send">傳送要求</string>
+    <string name="t3code_approve">在 T3 Code 核准</string>
+    <string name="t3code_approve_hint">在另一台裝置的 T3 Code 核准此代碼。</string>
+    <string name="t3code_open_sign_in">開啟登入頁面</string>
+    <string name="t3code_copy_link">複製連結</string>
+    <string name="t3code_link">配對連結</string>
+    <string name="t3code_working">請稍候…</string>
+    <string name="t3code_not_running">請先啟動 T3 Code</string>
 </resources>

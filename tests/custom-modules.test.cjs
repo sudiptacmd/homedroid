@@ -297,6 +297,8 @@ test('t3code catalog module is configured as a Debian OCI service with verified 
   assert.equal(svc.name, 'server');
   assert.equal(svc.image, 'server');
   assert.deepEqual(svc.binds, [
+    ['@data/home', '/root'],
+    ['@image/root', '/mnt/image-root'],
     ['@data/t3', '/root/.t3'],
     ['@data/runtime', '/opt/t3code'],
     ['@storage', '/srv/projects'],
@@ -308,8 +310,8 @@ test('t3code catalog module is configured as a Debian OCI service with verified 
 
   const script = svc.run[2];
   assert.match(script, /^T3_VER=0\.1\.18$/m);
-  assert.match(script, /aarch64\|arm64\) T3_ARCH=arm64; T3_SUM=2ca70437fa3e5ab01db0c9f97a8d4a8e9cd5f774815522816536f1ba6ed09bb5 ;;/);
-  assert.match(script, /x86_64\|amd64\)  T3_ARCH=x64;   T3_SUM=f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2 ;;/);
+  assert.match(script, /aarch64\|arm64\) T3_ARCH=arm64; T3_SUM=2ca70437fa3e5ab01db0c9f97a8d4a8e9cd5f774815522816536f1ba6ed09bb5$/m);
+  assert.match(script, /x86_64\|amd64\)  T3_ARCH=x64;   T3_SUM=f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2$/m);
   assert.match(script, /sha256sum -c -/);
   assert.ok(
     script.indexOf('printf \'%s\' "$T3_VER" > /opt/t3code/.version') > script.indexOf('sha256sum -c -'),
@@ -317,117 +319,123 @@ test('t3code catalog module is configured as a Debian OCI service with verified 
   );
   assert.match(script, /exec \/opt\/t3code\/t3 serve --host 127\.0\.0\.1 --port 3773 --base-dir \/root\/\.t3 --no-browser \/srv\/projects/);
   checkShSyntax('t3code.server.run', script);
+  // Agents, their logins, Node.js and gh live in the module's data; the first version's are moved, never overwritten.
+  assert.match(script, /if \[ -e "\/root\/\$n" \] \|\| \[ -L "\/root\/\$n" \]; then continue; fi\n\s+mv "\$f" "\/root\/\$n"/);
+  for (const sum of ['445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5', '1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd',
+    '46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02', '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e']) assert.ok(script.includes(sum), sum);
+  assert.match(script, /export T3CODE_HOST_ID/);
+  assert.equal(svc.env.NPM_CONFIG_PREFIX, '/root/.local');
 
   assert.ok(resources.t3code, 't3code missing from resources.json');
   assert.ok(resources.t3code.ram && resources.t3code.cpu && resources.t3code.note);
   assert.match(dashboard, /\['t3code',\s*'terminal'\]/);
 });
 
-test('t3codeCardCopy has parity across all 6 dashboard locales and t3codeInfo renders all states', () => {
-  const start = dashboard.indexOf('const t3codeCardCopy = {');
-  const end = dashboard.indexOf('function tailscaleInfo(t) {', start);
+function t3Context(extra = {}) {
+  const start = dashboard.indexOf('const t3codeCardCopy = {'), end = dashboard.indexOf('function tailscaleInfo(t) {', start);
   assert.ok(start !== -1 && end > start, 't3codeCardCopy/t3codeInfo block missing');
-  const snippet = dashboard.slice(start, end);
-  let activeLocale = 'en';
   const ctx = vm.createContext({
-    moduleConnectionLocale: () => activeLocale,
+    locale: 'en',
     icon: name => `<svg data-icon="${name}"></svg>`,
-    esc: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
-    appUrl: port => `http://phone.local:${port}`,
+    esc: v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+    ...extra,
   });
-  vm.runInContext(`${snippet}\nthis.copy = t3codeCardCopy; this.render = t3codeInfo;`, ctx);
+  vm.runInContext('moduleConnectionLocale = () => locale;' + dashboard.slice(start, end) + ';this.copy = t3codeCardCopy; this.render = t3codeInfo;', ctx);
+  return ctx;
+}
 
-  const locales = ['en', 'pt-BR', 'es', 'ar', 'ru', 'zh-TW'];
-  assert.deepEqual(Object.keys(ctx.copy).sort(), [...locales].sort());
-  const expectedKeys = Object.keys(ctx.copy.en).sort();
-  for (const loc of locales) {
-    assert.deepEqual(Object.keys(ctx.copy[loc]).sort(), expectedKeys, `locale ${loc} key mismatch`);
-    for (const k of expectedKeys) assert.ok(ctx.copy[loc][k].trim().length > 0, `empty ${loc}.${k}`);
+test('t3codeCardCopy has parity across the dashboard locales', () => {
+  const {copy} = t3Context();
+  assert.deepEqual(Object.keys(copy).sort(), ['ar', 'de', 'en', 'es', 'pt-BR', 'ru', 'zh-TW']);
+  const keys = Object.keys(copy.en).sort();
+  for (const [loc, words] of Object.entries(copy)) {
+    assert.deepEqual(Object.keys(words).sort(), keys, loc);
+    for (const k of keys) assert.ok(words[k].trim() && (words[k].includes('%1') === copy.en[k].includes('%1')), `${loc}.${k}`);
   }
+});
 
-  assert.equal(ctx.render(null), '');
+test('the T3 Code card shows only the ways in that are turned on', () => {
+  const {render, copy} = t3Context();
+  assert.equal(render(null), '');
 
-  // Tailscale-first default: shows Tailscale HTTPS URL + Pair primary action + optional publish-only push
-  const tailscaleFirst = ctx.render({
-    linked: false,
-    desired: false,
-    tailscaleUrl: 'https://phone.tail1234.ts.net:3773',
-  });
-  assert.match(tailscaleFirst, /https:\/\/phone\.tail1234\.ts\.net:3773/);
-  assert.match(tailscaleFirst, /data-act="copy" data-text="https:\/\/phone\.tail1234\.ts\.net:3773"/);
-  assert.match(tailscaleFirst, /data-act="t3Pair"/);
-  assert.match(tailscaleFirst, /data-act="t3PublishOnly"/);
+  const off = render({linked: false});
+  assert.ok(off.includes(copy.en.choose));
+  assert.match(off, /data-act="t3Settings"/);
+  assert.doesNotMatch(off, /data-act="t3Pair"/);
 
-  // Publish-only device sign-in shows browser link + code + Cancel
-  const pubAuth = ctx.render({
-    linked: false,
-    publishAuthUrl: 'https://t3.codes/connect/device?code=ABCD-1234',
-    publishAuthCode: 'ABCD-1234',
-  });
-  assert.match(pubAuth, /href="https:\/\/t3\.codes\/connect\/device\?code=ABCD-1234"/);
-  assert.match(pubAuth, /class="pair-code">ABCD-1234</);
-  assert.match(pubAuth, /data-act="t3PublishOnlyCancel"/);
+  const on = render({tailscaleOn: true, tailscaleUrl: 'https://phone.ts.net:3773'});
+  assert.match(on, /data-text="https:\/\/phone\.ts\.net:3773"/);
+  assert.match(on, /data-act="t3Pair"/);
+  assert.doesNotMatch(on, /t3Settings/);
+  assert.ok(render({tailscaleOn: true}).includes('isn’t connected to your tailnet yet'), 'no address yet');
 
-  // Linked publish-only mode shows mobile push state (no cloudflared) + toggle + Unlink
-  activeLocale = 'es';
-  const pubLinked = ctx.render({
-    linked: true,
-    desired: true,
-    linkMode: 'publish_only',
-    publishAgentActivity: true,
-  });
-  assert.match(pubLinked, /publish-only/i);
-  assert.match(pubLinked, /data-act="t3PublishToggle"/);
-  assert.match(pubLinked, /data-act="t3ConnectUnlink"/);
-
-  // Linked publish-only paused state shows paused copy + enable toggle (data-enabled="true")
-  activeLocale = 'en';
-  const pubPaused = ctx.render({
-    linked: true,
-    desired: true,
-    linkMode: 'publish_only',
-    publishAgentActivity: false,
-  });
-  assert.match(pubPaused, /data-act="t3PublishToggle" data-enabled="true"/);
-  assert.ok(pubPaused.includes(ctx.copy.en.publishPaused));
-  assert.ok(pubPaused.includes(ctx.copy.en.publishEnable));
-
-  // Pending enrollment request shows approval code + Copy + Cancel
-  activeLocale = 'en';
-  const pending = ctx.render({
-    linked: false,
-    requestStatus: 'pending',
-    requestCode: 'ABCD-1234',
-    requestFor: 'd***@example.com',
-  });
-  assert.match(pending, /class="pair-code">ABCD-1234</);
-  assert.match(pending, /data-act="copy" data-text="ABCD-1234"/);
-  assert.match(pending, /data-act="t3ConnectCancel"/);
-
-  // Linked full T3 Connect shows connected state + Unlink
-  activeLocale = 'es';
-  const linked = ctx.render({
-    linked: true,
-    desired: true,
-    linkMode: 'managed',
-    relayUrl: 'https://relay.t3.codes',
-  });
-  assert.match(linked, /Conectado a T3 Connect/);
-  assert.match(linked, /data-act="t3ConnectUnlink"/);
-
-  // Active direct pairing token shows token + Copy + Open + New code
-  activeLocale = 'en';
-  const paired = ctx.render({
-    linked: true,
-    pairToken: '6Y4TA4LRDCX2',
-    pairUrl: 'https://phone.ts.net:3773/pair#token=6Y4TA4LRDCX2',
-    pairRemainingSec: 185,
-  });
+  const paired = render({tailscaleOn: true, tailscaleUrl: 'https://phone.ts.net:3773', pairToken: '6Y4TA4LRDCX2',
+    pairUrl: 'https://phone.ts.net:3773/pair#token=6Y4TA4LRDCX2', pairRemainingSec: 185});
   assert.match(paired, /class="pair-code">6Y4TA4LRDCX2</);
   assert.match(paired, /href="https:\/\/phone\.ts\.net:3773\/pair#token=6Y4TA4LRDCX2"/);
-  assert.match(paired, /data-act="t3Pair"/);
   assert.match(paired, /3:05/);
+  assert.doesNotMatch(render({pairToken: '6Y4TA4LRDCX2', pairUrl: 'https://x/pair'}), /6Y4TA4LRDCX2/, 'a code is useless once Tailscale is off');
 
-  // Hooked into modCard
+  const signIn = render({tailscaleOn: true, pushOn: true, publishAuthUrl: 'https://accounts.t3.codes/device?user_code=ABCD-1234', publishAuthCode: 'ABCD-1234'});
+  assert.match(signIn, /href="https:\/\/accounts\.t3\.codes\/device\?user_code=ABCD-1234"/);
+  assert.match(signIn, /class="pair-code">ABCD-1234</);
+
+  const pending = render({connectOn: true, requestStatus: 'pending', requestCode: 'WXYZ-9876', requestFor: 'd***@example.com'});
+  assert.match(pending, /d\*\*\*@example\.com/);
+  assert.match(pending, /class="pair-code">WXYZ-9876</);
+  assert.doesNotMatch(pending, /data-act="t3Pair"|t3Settings/);
+  assert.ok(render({connectOn: true, linked: true, linkMode: 'managed'}).includes(copy.en.linked));
   assert.match(dashboard, /x\.id === 't3code' && x\.installed && x\.enabled && x\.state === 'running' \? t3codeInfo\(x\.t3code\) : ''/);
+});
+
+/** Opens T3 Code's settings with [state], flips [clicks], types [address], closes with [result] and returns what was posted. */
+async function t3Settings(state, clicks, {address = '', result = 'ok', fail} = {}) {
+  const el = attrs => ({attrs, style: {}, classes: new Set(), disabled: false, value: '',
+    getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; },
+    classList: {toggle(c, on) { this.hidden = on; }}});
+  const nodes = {}, posts = [], toasts = [];
+  const mod = {id: 't3code', t3code: state};
+  let close;
+  const dlg = {returnValue: '', showModal() {}, addEventListener: (_, fn) => { close = fn; }};
+  const form = {set innerHTML(html) {
+    for (const [, on, key] of html.matchAll(/aria-checked="(true|false)"[^>]*data-t3="(\w+)"/g)) nodes[`[data-t3="${key}"]`] = el({'aria-checked': on});
+    nodes['[data-t3-row="push"]'] = el({}); nodes['[data-t3-email]'] = el({}); nodes['#t3Email'] = el({});
+  }};
+  const start = dashboard.indexOf('async function t3CodeSettings() {'), end = dashboard.indexOf('async function minecraftSettings() {', start);
+  const ctx = t3Context({node: null, findMod: () => mod, drawModuleList() {}, toast: (m, bad) => toasts.push([m, !!bad]),
+    $: q => q === '#modal' ? dlg : q === '#modalForm' ? form : nodes[q],
+    api: async (path, o) => { posts.push([path.replace('modules/t3code/', ''), JSON.parse(JSON.stringify(o.body))]); if (fail === path.split('/').pop()) throw Error('Log in to Tailscale first'); return {}; }});
+  vm.runInContext(dashboard.slice(start, end) + ';this.open = t3CodeSettings;', ctx);
+  const done = ctx.open();
+  for (const key of clicks) if (!nodes[`[data-t3="${key}"]`].disabled) nodes[`[data-t3="${key}"]`].onclick();
+  nodes['#t3Email'].value = address;
+  dlg.returnValue = result; close(); await done;
+  return {posts, toasts, nodes, pushDisabled: nodes['[data-t3="push"]'].disabled, emailHidden: nodes['[data-t3-email]'].classList.hidden};
+}
+
+test('T3 Code settings post only what changed, and push needs Tailscale', async () => {
+  let r = await t3Settings({}, []);
+  assert.deepEqual(r.posts, []); assert.equal(r.pushDisabled, true); assert.equal(r.emailHidden, true);
+  r = await t3Settings({}, ['push']);
+  assert.deepEqual(r.posts, [], 'push alone cannot be turned on');
+  r = await t3Settings({}, ['tailscale']);
+  assert.deepEqual(r.posts, [['tailscale', {enabled: true}]]);
+  r = await t3Settings({}, ['tailscale', 'push']);
+  assert.deepEqual(r.posts, [['tailscale', {enabled: true}], ['push', {enabled: true}]]);
+  r = await t3Settings({tailscaleOn: true, pushOn: true}, ['tailscale']);
+  assert.deepEqual(r.posts, [['tailscale', {enabled: false}], ['push', {enabled: false}]], 'turning Tailscale off takes push with it');
+  r = await t3Settings({tailscaleOn: true}, ['tailscale'], {result: 'cancel'});
+  assert.deepEqual(r.posts, []);
+});
+
+test('T3 Connect asks for an email, replaces push and can be left', async () => {
+  let r = await t3Settings({}, ['connect']);
+  assert.equal(r.emailHidden, false); assert.deepEqual(r.posts, []); assert.equal(r.toasts[0][1], true);
+  r = await t3Settings({tailscaleOn: true, pushOn: true}, ['connect'], {address: ' dev@example.com '});
+  assert.deepEqual(r.posts, [['connect', {enabled: true, email: 'dev@example.com'}]]); assert.equal(r.pushDisabled, true);
+  r = await t3Settings({tailscaleOn: true, connectOn: true}, ['connect', 'push']);
+  assert.deepEqual(r.posts, [['connect', {enabled: false}], ['push', {enabled: true}]], 'off before on');
+  r = await t3Settings({}, ['tailscale', 'push'], {fail: 'tailscale'});
+  assert.deepEqual(r.posts.map(x => x[0]), ['tailscale'], 'stops at the first failure');
+  assert.deepEqual(r.toasts, [['Log in to Tailscale first', true]]);
 });

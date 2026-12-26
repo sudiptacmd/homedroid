@@ -683,4 +683,23 @@
     <string name="gentle_shell_phone_access_row_supporting">通过 Tailscale Serve HTTPS 开放网页界面（:8443 → 47472）</string>
     <string name="gentle_shell_phone_access_enabled">已启用手机访问</string>
     <string name="gentle_shell_phone_access_disabled">已停用手机访问</string>
+    <string name="t3code_tailscale_supporting">tailnet 内的私有 HTTPS 地址</string>
+    <string name="t3code_pair">配对设备</string>
+    <string name="t3code_pair_supporting">生成一次性代码</string>
+    <string name="t3code_pair_hint">在另一台设备上打开此链接，或粘贴到 T3 Code 的 Settings &gt; Environments &gt; Add environment。仅可使用一次，几分钟后过期。</string>
+    <string name="t3code_push">手机推送</string>
+    <string name="t3code_push_supporting">仅通知，不使用隧道。请先通过 Tailscale 配对</string>
+    <string name="t3code_push_sign_in">使用此代码登录 T3 账户以开启通知。</string>
+    <string name="t3code_connect_supporting">无需 Tailscale，通过 T3 账户访问此手机</string>
+    <string name="t3code_connect_hint">Homedroid 会请求加入你的 T3 账户。你在 T3 Code 中批准代码；此手机不会保存登录信息。</string>
+    <string name="t3code_email">T3 账户邮箱</string>
+    <string name="t3code_email_invalid">请输入有效的邮箱地址</string>
+    <string name="t3code_send">发送请求</string>
+    <string name="t3code_approve">在 T3 Code 中批准</string>
+    <string name="t3code_approve_hint">在另一台设备的 T3 Code 中批准此代码。</string>
+    <string name="t3code_open_sign_in">打开登录页面</string>
+    <string name="t3code_copy_link">复制链接</string>
+    <string name="t3code_link">配对链接</string>
+    <string name="t3code_working">请稍候…</string>
+    <string name="t3code_not_running">请先启动 T3 Code</string>
 </resources>

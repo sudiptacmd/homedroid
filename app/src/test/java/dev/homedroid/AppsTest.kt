@@ -367,7 +367,8 @@ class AppsTest {
         assertEquals("3773", t3Svc.env["T3CODE_PORT"])
         assertEquals("1", t3Svc.env["IS_SANDBOX"])
         assertEquals(
-            listOf("@data/t3" to "/root/.t3", "@data/runtime" to "/opt/t3code", "@storage" to "/srv/projects"),
+            listOf("@data/home" to "/root", "@image/root" to "/mnt/image-root", "@data/t3" to "/root/.t3",
+                "@data/runtime" to "/opt/t3code", "@storage" to "/srv/projects"),
             t3Svc.binds,
         )
         assertTrue(t3Svc.run!!.joinToString(" ").contains("t3 serve --host 127.0.0.1 --port 3773"))
