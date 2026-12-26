@@ -16,7 +16,7 @@ const service = app.services.find(s => s.name === 'server');
 assert.ok(service, 'MariaDB has a server service');
 
 test('MariaDB is a pinned 12.3 OCI module with persistent private storage', () => {
-  assert.match(app.images.server, /^mariadb:12\.3\.\d+$/);
+  assert.match(app.images.server, /^mariadb:12\.3\.\d+@sha256:[0-9a-f]{64}$/);
   assert.deepEqual(app.arches, ['arm64', 'amd64']);
   assert.equal(app.port, 3307);
   assert.equal(app.openable, false);
