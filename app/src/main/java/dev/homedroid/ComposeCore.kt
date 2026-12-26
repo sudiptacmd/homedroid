@@ -270,6 +270,9 @@ object ComposeCore {
         if (source.startsWith("/") && HOST_ROOTS.none { source == it || source.startsWith("$it/") }) {
             throw IllegalArgumentException("Line $lineNo: '$source' can't be mounted; use a named volume or a folder under /sdcard or /storage")
         }
+        if (source.removePrefix(".").trim('/').isEmpty()) {
+            throw IllegalArgumentException("Line $lineNo: name the folder to mount instead of '$source'")
+        }
         val cleanTarget = "/" + target.split('/').filter { it.isNotEmpty() && it != "." }.joinToString("/")
         if (cleanTarget in WHOLE_TARGETS || BLOCKED_TARGETS.any { cleanTarget == it || cleanTarget.startsWith("$it/") }) {
             throw IllegalArgumentException("Line $lineNo: a volume can't replace the system folder '$target'")
@@ -461,8 +464,10 @@ object ComposeCore {
     }
 
     /** What [svc] runs from [image], or an empty list when there is nothing that can safely be started. */
-    fun startCommand(svc: ServiceDef, image: ImageConfig): List<String> =
-        CustomAppsCore.safeArgv(CustomAppsCore.resolveArgv(image.entrypoint, image.cmd, svc.entrypoint, svc.command.orEmpty()))
+    fun startCommand(svc: ServiceDef, image: ImageConfig): List<String> {
+        val argv = CustomAppsCore.resolveArgv(image.entrypoint, image.cmd, svc.entrypoint, svc.command.orEmpty())
+        return if (CustomAppsCore.safeArgv(argv) == argv) argv else emptyList()
+    }
 
     private fun splitShellWords(cmd: String): List<String> {
         val out = mutableListOf<String>()

@@ -138,4 +138,14 @@ class ComposeCoreTest {
         assertEquals(listOf("/mine", "x"), argv(listOf("/mine"), listOf("x")))
         assertEquals("proot would read it as its own option", emptyList<String>(), argv(listOf("-b", "/:/host"), null))
     }
+
+    @Test fun volumeRulesHoldForEveryWayOfWritingThem() {
+        for (v in listOf(
+            "//data/data/dev.homedroid/files:/x", "/./data/data/dev.homedroid/files:/x", "/sdcard/../data/data/dev.homedroid/files:/x",
+            "/storage/../system:/x", "\"/data/data/dev.homedroid/files:/x\"", "'/data/data/dev.homedroid/files:/x'",
+            "data://etc", "data:/./etc", "data:/etc/.", "data:/proc//self", "data:/data//data/dev.homedroid", "data:/mnt/homedroid/.",
+        )) refused("    volumes:\n      - $v\n")
+        refused("    volumes: [\"/data/data/dev.homedroid/files:/x\"]\n")
+        for (v in listOf("./:/data", ".:/data")) refused("    volumes:\n      - $v\n")
+    }
 }
