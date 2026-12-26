@@ -354,4 +354,44 @@ class BackupsCoreTest {
         assertEquals("boom", back.restores["jf"]!!.error); assertTrue(back.results.isEmpty())
         assertTrue(BackupsCore.parseState(BackupsCore.State(settings, 1, emptyMap()).toJson().toString()).restores.isEmpty())
     }
+
+    @Test fun encryptedNamesAndUploadStatusRoundTrip() {
+        val t = Instant.parse("2026-12-16T03:04:05Z")
+        val encName = BackupsCore.fileName("jf", t, encrypted = true)
+        assertEquals("jf-20261216T030405Z.hdmove.enc", encName)
+        assertEquals(t, BackupsCore.parseName(encName, "jf"))
+        assertTrue(BackupsCore.isEncryptedName(encName))
+        assertFalse(BackupsCore.isEncryptedName(BackupsCore.fileName("jf", t, encrypted = false)))
+        assertTrue(BackupsCore.isPartial(BackupsCore.partialName("jf", t, encrypted = true), "jf"))
+        val encPre = BackupsCore.preRestoreName("jf", t, encrypted = true)
+        assertEquals("jf-20261216T030405Z.pre-restore.hdmove.enc", encPre)
+        assertEquals(t, BackupsCore.parsePreRestore(encPre, "jf"))
+        assertNull(BackupsCore.parseName(encPre, "jf"))
+
+        // Remote-only mode allows empty local destination when keepLocal is false.
+        val remoteJson = JSONObject()
+            .put("kind", "webdav")
+            .put("webdavUrl", "https://nas.local/dav")
+            .put("webdavUser", "alice")
+            .put("webdavPath", "homedroid")
+            .put("encrypt", true)
+            .put("keepLocal", false)
+            .put("wifiOnly", true)
+            .put("chargingOnly", true)
+        val settings = BackupsCore.settings(body(dest = "").put("remote", remoteJson), setOf("jf")).getOrThrow()
+        assertEquals(RemoteBackupCore.RemoteKind.WEBDAV, settings.remote.kind)
+        assertTrue(settings.remote.encrypt)
+        assertFalse(settings.remote.keepLocal)
+        assertTrue(BackupsCore.settings(body(dest = "").put("remote", JSONObject(remoteJson.toString()).put("keepLocal", true)), setOf("jf")).isFailure)
+
+        val res = BackupsCore.Result("jf", 10, false, "Saved locally, upload failed: HTTP 507", encName, 4096, true,
+            uploadOk = false, uploadError = "HTTP 507", remoteFile = null, encrypted = true, localKept = true)
+        val back = BackupsCore.parseState(BackupsCore.State(settings, 2, mapOf("jf" to res)).toJson().toString())
+        val r = back.results["jf"]!!
+        assertEquals(false, r.uploadOk)
+        assertEquals("HTTP 507", r.uploadError)
+        assertTrue(r.encrypted)
+        assertTrue(r.localKept)
+        assertEquals("https://nas.local/dav", back.settings.remote.webdavUrl)
+    }
 }

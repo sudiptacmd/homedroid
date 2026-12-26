@@ -272,7 +272,7 @@
     <string name="settings_all_modules">Усі модулі</string>
     <string name="settings_all_modules_body">Штучний інтелект, камера та розширені мережеві параметри</string>
     <string name="settings_backups">Резервне копіювання модулів</string>
-    <string name="settings_backups_body">Резервне копіювання вибраних модулів за розкладом у папку або на USB-накопичувач</string>
+    <string name="settings_backups_body">Резервне копіювання вибраних модулів у папку, на USB-накопичувач або сервер WebDAV/SFTP</string>
     <string name="settings_port_forwarding">Переадресація портів</string>
     <string name="settings_port_forwarding_body">Переадресація порту телефону на пристрій у вашій мережі</string>
     <string name="settings_mcp">Сервер MCP</string>

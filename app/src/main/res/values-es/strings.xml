@@ -285,7 +285,7 @@
     <string name="settings_all_modules">Todos los módulos</string>
     <string name="settings_all_modules_body">IA, cámara y opciones de red avanzadas</string>
     <string name="settings_backups">Copias de seguridad de módulos</string>
-    <string name="settings_backups_body">Copia programada de los módulos elegidos a una carpeta o unidad USB</string>
+    <string name="settings_backups_body">Copia los módulos elegidos a una carpeta, unidad USB o servidor WebDAV o SFTP</string>
     <string name="settings_port_forwarding">Reenvío de puertos</string>
     <string name="settings_port_forwarding_body">Reenvía un puerto del teléfono a un dispositivo de tu red</string>
     <string name="settings_mcp">Servidor MCP</string>

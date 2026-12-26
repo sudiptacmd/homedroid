@@ -285,7 +285,7 @@
     <string name="settings_all_modules">All modules</string>
     <string name="settings_all_modules_body">AI, camera and advanced network options</string>
     <string name="settings_backups">Module backups</string>
-    <string name="settings_backups_body">Back up chosen modules on a schedule to a folder or USB drive</string>
+    <string name="settings_backups_body">Back up chosen modules to a folder, USB drive, WebDAV or SFTP server</string>
     <string name="settings_port_forwarding">Port forwarding</string>
     <string name="settings_port_forwarding_body">Relay a phone port to a device on your network</string>
     <string name="settings_mcp">MCP server</string>

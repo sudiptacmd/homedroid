@@ -40,6 +40,8 @@ class ServerService : Service() {
         private const val ACTION_BACKUP = "dev.homedroid.BACKUP"
         private const val ACTION_RESTORE_BACKUP = "dev.homedroid.RESTORE_BACKUP"
         private const val EXTRA_FILE = "file"
+        private const val EXTRA_BACKUP_SOURCE = "backupSource"
+        private const val EXTRA_PASSPHRASE_TOKEN = "passphraseToken"
         private const val EXTRA_SCHEDULED = "scheduled"
         private const val BACKUP_CHECK_SECONDS = 30L
         private const val EXTRA_APP = "app"
@@ -126,10 +128,14 @@ class ServerService : Service() {
             )
         }
 
-        /** Restores module [id] from its backup file [file] (a name in its backup folder), as a job. */
-        fun restoreBackup(ctx: Context, id: String, file: String) {
+        /** Restores module [id] from its backup file [file] (local or remote), as a job. */
+        fun restoreBackup(ctx: Context, id: String, file: String, source: String = "local", passphraseToken: String? = null) {
             ctx.startForegroundService(
-                Intent(ctx, ServerService::class.java).setAction(ACTION_RESTORE_BACKUP).putExtra(EXTRA_APP, id).putExtra(EXTRA_FILE, file)
+                Intent(ctx, ServerService::class.java).setAction(ACTION_RESTORE_BACKUP)
+                    .putExtra(EXTRA_APP, id)
+                    .putExtra(EXTRA_FILE, file)
+                    .putExtra(EXTRA_BACKUP_SOURCE, source)
+                    .apply { if (passphraseToken != null) putExtra(EXTRA_PASSPHRASE_TOKEN, passphraseToken) }
             )
         }
 
@@ -300,7 +306,9 @@ class ServerService : Service() {
             ACTION_RESTORE_BACKUP -> {
                 val id = intent.getStringExtra(EXTRA_APP) ?: return START_STICKY
                 val file = intent.getStringExtra(EXTRA_FILE) ?: return START_STICKY
-                installer.execute { runRestoreJob(id, file) }
+                val source = intent.getStringExtra(EXTRA_BACKUP_SOURCE) ?: "local"
+                val pw = Backups.takePassphrase(intent.getStringExtra(EXTRA_PASSPHRASE_TOKEN))
+                installer.execute { runRestoreJob(id, file, source, pw) }
             }
             ACTION_MINECRAFT_VERSION -> {
                 val version = intent.getStringExtra(EXTRA_VERSION) ?: return START_STICKY
@@ -702,7 +710,7 @@ class ServerService : Service() {
         }
     }
 
-    private fun runRestoreJob(id: String, file: String) {
+    private fun runRestoreJob(id: String, file: String, source: String = "local", passphrase: String? = null) {
         val cfg = Config(this)
         Backups(this).restore(id, file, pauseOnly(),
             install = { app ->
@@ -712,7 +720,9 @@ class ServerService : Service() {
                 cfg.setDisabled(app.id, true)
                 reconcileSync()
             },
-            enable = { app -> cfg.setDisabled(app.id, false); reconcileSync() })
+            enable = { app -> cfg.setDisabled(app.id, false); reconcileSync() },
+            sourceKind = source,
+            passphrase = passphrase)
     }
 
     private fun runMinecraftVersionJob(version: String) {

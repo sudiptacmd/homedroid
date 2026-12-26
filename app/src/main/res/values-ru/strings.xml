@@ -289,7 +289,7 @@
     <string name="settings_all_modules">Все модули</string>
     <string name="settings_all_modules_body">ИИ, камера и продвинутые сетевые настройки</string>
     <string name="settings_backups">Резервные копии модулей</string>
-    <string name="settings_backups_body">Резервное копирование выбранных модулей по расписанию в папку или на USB-диск</string>
+    <string name="settings_backups_body">Резервное копирование выбранных модулей в папку, на USB-диск или сервер WebDAV/SFTP</string>
     <string name="settings_port_forwarding">Проброс портов</string>
     <string name="settings_port_forwarding_body">Перенаправляйте порт телефона на устройство в сети</string>
     <string name="settings_mcp">Сервер MCP</string>
