@@ -3,6 +3,7 @@ package dev.homedroid
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.net.InetAddress
@@ -68,5 +69,32 @@ class HttpCrashTest {
             org.junit.Assert.fail("accepted")
         } catch (e: org.json.JSONException) { assertEquals("Nested too deeply", e.message) }
         assertEquals(1, SafeJson.parse("{\"a\":1}").getInt("a"))
+    }
+
+    @Test fun aTlsHandshakeHasATotalTimeLimit() {
+        val now = System.currentTimeMillis()
+        val ca = TlsCore.newAuthority("Handshake test", now)
+        val k = TlsCore.newKeyPair()
+        val cert = TlsCore.parse(TlsCore.issueServer(k.public, ca.intermediate, ca.key, listOf("127.0.0.1"), now))
+        val http = Http(0, bindAddress = InetAddress.getLoopbackAddress(),
+            sniffTls = TlsCore.sslContext(TlsCore.ServerKeys(arrayOf(cert, ca.intermediate), k.private)), handshakeMs = 1_500) { Response.json(org.json.JSONObject()) }
+        http.start()
+        try {
+            Socket(InetAddress.getLoopbackAddress(), http.localPort).use { s ->
+                s.soTimeout = 10_000
+                val out = s.getOutputStream()
+                val started = System.nanoTime()
+                // A handshake record header, then one byte every 300 ms: each read is quick, the whole never ends.
+                out.write(byteArrayOf(0x16, 3, 1, 0x02, 0x00)); out.flush()
+                var closed = false
+                while (!closed && System.nanoTime() - started < 8_000_000_000L) {
+                    Thread.sleep(300)
+                    closed = try { out.write(1); out.flush(); false } catch (_: java.io.IOException) { true }
+                    if (!closed) closed = try { s.soTimeout = 1; s.getInputStream().read() == -1 } catch (_: java.net.SocketTimeoutException) { false } catch (_: java.io.IOException) { true }
+                }
+                val seconds = (System.nanoTime() - started) / 1e9
+                assertTrue("closed within the handshake limit (took ${"%.1f".format(seconds)} s)", closed && seconds < 5)
+            }
+        } finally { http.stop() }
     }
 }

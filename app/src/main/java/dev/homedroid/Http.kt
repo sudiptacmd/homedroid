@@ -156,6 +156,11 @@ class Http(
     private val sniffTls: javax.net.ssl.SSLContext? = null,
     /** Server socket settings with [tls]: the cluster's, which require a client certificate, unless given. */
     private val configureTls: (javax.net.ssl.SSLServerSocket) -> Unit = ClusterTls::configureServer,
+    /**
+     * A TLS handshake's whole time limit, like the request headers' (8 s): the per-read timeout alone
+     * lets a client that sends a byte every few seconds hold the connection and its thread for ever.
+     */
+    private val handshakeMs: Long = 8_000,
     private val handler: (Request) -> Response,
 ) {
     private val pool = ThreadPoolExecutor(threads, threads, 30, TimeUnit.SECONDS, ArrayBlockingQueue(32))
@@ -217,17 +222,24 @@ class Http(
         if (first != 0x16) return@use serveOn(accepted, java.io.SequenceInputStream(java.io.ByteArrayInputStream(byteArrayOf(first.toByte())), raw), secure = false)
         val tls = EngineTlsSocket(accepted, byteArrayOf(0x16), tlsOptional)
         try {
-            tls.handshake()
+            withinHandshakeLimit(accepted) { tls.handshake() }
             serveOn(tls, tls.getInputStream(), secure = true)
         } catch (_: Exception) {
         } finally { tls.close() }
+    }
+
+    /** Runs [handshake], closing [socket] (which ends it with an exception) if it takes longer than [handshakeMs]. */
+    private fun withinHandshakeLimit(socket: Socket, handshake: () -> Unit) {
+        val guard = leases.schedule({ runCatching { socket.close() } }, handshakeMs, TimeUnit.MILLISECONDS)
+        try { handshake() } finally { guard.cancel(false) }
+        if (socket.isClosed) throw IOException("TLS handshake timed out")
     }
 
     private fun serveOn(client: Socket, rawInput: InputStream, secure: Boolean) {
         val peer = if (tls == null) null else (client as? javax.net.ssl.SSLSocket)?.let {
             // Android's TLS socket throws java.lang.Error, not only IOException, when a handshake fails
             // (plain HTTP sent to a TLS port, a client that gives up mid-handshake).
-            try { it.startHandshake() } catch (_: Exception) { return }
+            try { withinHandshakeLimit(it) { it.startHandshake() } } catch (_: Exception) { return }
             ClusterTls.clientFingerprint(it)
         }
         val input = BufferedInputStream(rawInput)
