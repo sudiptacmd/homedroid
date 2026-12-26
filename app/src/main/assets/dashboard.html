@@ -3992,7 +3992,7 @@ const MODULE_LOGOS = new Set([
 ]);
 const MODULE_GLYPHS = new Map([
   ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['n8n', 'flow'], ['network', 'net'],
-  ['ir', 'ir'], ['mariadb', 'database'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
+  ['ir', 'ir'], ['mariadb', 'db'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['tunnel', 'cloud'],
   ['web', 'globe'], ['wol', 'power'],
 ]);
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
@@ -5328,6 +5328,7 @@ function modCard(x) {
       ${x.id === 'ir' && x.enabled ? `<a class="btn sm" lang="${locale}" href="#ir">${icon('ir')}${esc(localized.open)}</a>` : ''}
       ${x.id === 'battery' ? `<a class="btn sm" lang="${locale}" href="#battery">${icon('battery')}${esc(x.enabled ? localized.open : localized.setUp)}</a>` : ''}
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
+      ${x.id === 'mariadb' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="mariadb-server" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
       ${x.installed && x.gate ? `<button class="btn ghost sm" data-act="modGate" data-id="${esc(x.id)}">${icon('shield')}${x.gate.enabled ? 'Turn off Homedroid login' : 'Turn on Homedroid login'}</button>` : ''}
