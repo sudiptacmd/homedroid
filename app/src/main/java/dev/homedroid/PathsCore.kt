@@ -7,6 +7,9 @@ import java.nio.file.StandardCopyOption
 
 /** Pure symlink maintenance helpers for [Paths], kept Android-free for JVM tests. */
 object PathsCore {
+    /** Single-quotes [s] for POSIX/mksh shells. */
+    fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
     /**
      * Ensures [link] points to [target], leaving matching symlinks untouched and replacing missing
      * or mismatched symlinks atomically via a temporary sibling symlink.

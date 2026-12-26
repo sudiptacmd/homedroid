@@ -266,6 +266,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| iSponsorBlockTV | Headless SponsorBlock client for YouTube TV apps (outbound HTTPS only, paired with TV link code) | — |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -335,6 +336,7 @@ device.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| iSponsorBlockTV | 35–65 MB | low | Estimated pending on-device benchmark; mostly idle while waiting for YouTube TV playback events. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -615,6 +617,33 @@ strong password and keep the module on your network or reach it over HTTPS throu
 tunnel. YTPTube contacts only the sites you download from; it does not check for updates itself.
 
 YTPTube's file-browser actions (rename, delete) are off, as upstream ships them; to allow them add `YTP_BROWSER_CONTROL_ENABLED=true` to `appdata/ytptube/config/.env` in the module's data folder and restart the module. Anyone who can open YTPTube can then change files in its download folder.
+
+## iSponsorBlockTV
+
+Install **iSponsorBlockTV** on a 64-bit phone to automatically skip SponsorBlock segments on a
+YouTube TV app (smart TVs, consoles, streaming sticks and similar clients). It runs as a headless
+background container (`ghcr.io/dmunozv04/isponsorblocktv:v2.11.0`, GPL-3.0, pinned by digest) with
+**no web interface and no listening port**: it only opens outbound HTTPS connections to YouTube and
+SponsorBlock, and does not run mDNS/SSDP auto-discovery.
+
+First start writes a default `config.json` (mode `0600`) in the module's data folder
+(`appdata/isponsorblocktv/config/config.json`) and waits cleanly without crash-looping until a TV is
+paired. To pair:
+
+1. In YouTube on your TV, open **Settings → Link with TV code** to get the 12-digit code.
+2. In the **Phone shell** (SSH or **Dashboard → Terminal → Phone shell**, not Alpine), run:
+   ```sh
+   isponsorblocktv_pair 123-456-789-012 "Living Room TV"
+   ```
+   The helper exchanges the code with YouTube, saves the resulting `screen_id` atomically with mode
+   `0600`, and prints only the TV name (never the `screen_id` or pairing code).
+3. If iSponsorBlockTV is waiting for its first TV, it detects the paired device within a few seconds
+   and starts automatically. Restart the module after pairing an additional TV.
+
+Defaults keep `skip_count_tracking`, `mute_ads` and `skip_ads` turned off (`false`) and skip the
+`sponsor` category. Edit `config.json` in the module data folder and restart the module to enable
+more categories or ad muting/skipping. Memory and CPU figures (`35–65 MB`, low) are estimates
+pending on-device benchmarking.
 
 ## AI coding agent (opencode)
 

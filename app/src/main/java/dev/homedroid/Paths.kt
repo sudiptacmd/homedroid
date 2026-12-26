@@ -63,14 +63,21 @@ class Paths(ctx: Context) {
      * a shell inside Alpine, keeps a history of typed commands (unless [history] is off: logs
      * kept in memory only), then sources the user's own ~/.mkshrc.
      */
-    fun writeShellRc(alpineShell: String?, alpineRun: String?, history: Boolean = !LogStore.memoryOnly) {
+    fun writeShellRc(
+        alpineShell: String?,
+        alpineRun: String?,
+        history: Boolean = !LogStore.memoryOnly,
+        isponsorblocktvPair: String? = null,
+    ) {
         val missing = "echo \"Alpine is not installed yet: install an app from the Apps screen.\""
+        val pairMissing = "echo \"iSponsorBlockTV is not installed yet: install it from the Apps screen.\" >&2; return 1"
         trimHistory()
         shellRc.writeText(
             "alias alpine='${alpineShell ?: missing}'\n" +
                 // A function rather than an alias, so `ssh phone torrent …` works too.
                 "alias tailscale='tailscale --socket=${File(root, "tailscale/tailscaled.sock").path}'\n" +
                 "torrent() { ${alpineRun?.let { "$it /usr/local/bin/torrent \"\$@\"" } ?: missing}; }\n" +
+                "isponsorblocktv_pair() { ${isponsorblocktvPair ?: pairMissing}; }\n" +
                 (if (history) HISTORY_HOOK else "") +
                 "[ -f \"\$HOME/.mkshrc\" ] && . \"\$HOME/.mkshrc\"\n"
         )

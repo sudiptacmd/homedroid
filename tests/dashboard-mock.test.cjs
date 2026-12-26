@@ -567,6 +567,25 @@ test('brightbean runs as one card over three supervised processes and protects c
   assert.equal(connection.headers.get('cache-control'), 'no-store');
   assert.deepEqual(connection.data, {port: 8020, username: 'admin@homedroid.local', password: 'mock-default-password'});
 });
+
+test('isponsorblocktv installs as one headless card with setup notice and no listening port', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'isponsorblocktv');
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 0);
+  assert.equal(before.openable, false);
+  assert.equal((await f.request('modules/isponsorblocktv/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'isponsorblocktv')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'isponsorblocktv');
+  assert.deepEqual(mod.services, ['isponsorblocktv-server']);
+  assert.equal(mod.port, 0);
+  assert.equal(mod.openable, false);
+  assert.equal(mod.setupNotice, true);
+  assert.equal(mod.hasConnection, false);
+  assert.equal(mod.resources.ram, '35–65 MB');
+  assert.equal(mod.resources.cpu, 'low');
+});
 test('mock serves a redacted plain-text diagnostics report as a download, for this phone and others', async t => {
   const {base, request} = await fixture(t);
   const get = async (route, auth = true) => fetch(`${base}/api/${route}`, {headers: auth ? {Authorization: 'Bearer demo'} : {}});

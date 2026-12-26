@@ -645,6 +645,8 @@
     <string name="module_navidrome_resources">직접 스트리밍은 CPU를 적게 사용합니다. 검색(스캔)과 트랜스코딩은 더 많이 사용합니다.</string>
     <string name="apps_holyarrs_description">Radarr, Sonarr, Prowlarr, Seerr를 대신하는 올인원 미디어 스택입니다. 영화, TV 프로그램, 음악, 요청, 자막, 다운로드 관리를 가벼운 앱 하나에서 처리합니다. Media 라이브러리 폴더를 Jellyfin, qBittorrent/aria2와 함께 씁니다. Radarr나 Sonarr와 같은 폴더를 관리하게 하지 마세요. 서로의 파일 이름을 바꾸거나 교체하거나 다시 다운로드할 수 있습니다. 신뢰하는 네트워크에서 페이지를 열어 소유자 계정을 만드세요. HolyArrs는 시작하자마자 api.holyarrs.com에 접속해 이 설치를 등록하며, 해당 서버는 국가별 설치 수를 집계합니다. HolyArrs의 Settings &gt; General에서 “Count this install”을 끌 수 있지만, 첫 접속 이후에만 가능합니다.</string>
     <string name="apps_holyarrs_resource_note">SQLite를 쓰는 단일 Go 앱입니다. 검색, 라이브러리 스캔, 압축 해제 중에는 더 바빠집니다.</string>
+    <string name="apps_isponsorblocktv_description">YouTube TV 앱용 SponsorBlock 클라이언트입니다. 웹 UI나 수신 포트 없이 백그라운드에서 조용히 실행되며 YouTube와 SponsorBlock으로 아웃바운드 HTTPS 연결만 합니다. 휴대폰 셸(SSH 또는 대시보드 -> Terminal -> 휴대폰 셸)에서 TV 연결 코드로 직접 페어링하세요: isponsorblocktv_pair &lt;12자리-코드&gt; [TV 이름]. 기본값으로 skip_count_tracking, mute_ads, skip_ads가 꺼져 있으며 모듈 데이터 폴더의 config.json에서 바꿀 수 있습니다.</string>
+    <string name="apps_isponsorblocktv_resource_note">기기 벤치마크 전 추정치입니다. YouTube TV 재생 이벤트를 기다리는 동안 대부분 유휴 상태입니다.</string>
     <string name="battery_guard_channel">배터리 보호</string>
     <string name="battery_guard_critical_title">배터리 %1$d%%, 충전되지 않음</string>
     <string name="battery_guard_critical_body">전원 없이 배터리가 얼마 남지 않았습니다. 지금 충전기와, 스마트 플러그를 쓴다면 플러그도 확인하세요. 그러지 않으면 휴대폰이 꺼지고 서버도 함께 중단됩니다.</string>

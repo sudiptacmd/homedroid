@@ -71,4 +71,9 @@ class PathsCoreTest {
         assertTrue(Files.isSymbolicLink(link.toPath()))
         assertEquals(target, Files.readSymbolicLink(link.toPath()).toString())
     }
+
+    @Test fun shellQuotesSingleQuotesAndMetacharacters() {
+        assertEquals("'/data/user/0/dev.homedroid/files'", PathsCore.shellQuote("/data/user/0/dev.homedroid/files"))
+        assertEquals("'it'\\''s $(id); `nope`'", PathsCore.shellQuote("it's $(id); `nope`"))
+    }
 }
