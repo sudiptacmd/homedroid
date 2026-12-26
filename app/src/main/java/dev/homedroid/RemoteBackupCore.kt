@@ -114,7 +114,13 @@ object RemoteBackupCore {
         val port = uri.port
         if (port != -1 && port !in 1..65535) return fail("WebDAV port must be between 1 and 65535")
         val rawPath = (uri.rawPath ?: "").trimEnd('/')
-        if (rawPath.split('/').any { it == ".." }) return fail("WebDAV URL path cannot contain '..'")
+        val decodedPath = try {
+            URLDecoder.decode(rawPath.replace("+", "%2B"), Charsets.UTF_8.name())
+        } catch (_: Exception) {
+            return fail("WebDAV URL path contains invalid encoding")
+        }
+        if (hasControlChars(decodedPath) || '\\' in decodedPath) return fail("WebDAV URL path contains invalid characters")
+        if (decodedPath.split('/').any { it == ".." || it == "." }) return fail("WebDAV URL path cannot contain '..'")
         val normalized = buildString {
             append(scheme).append("://")
             val host = uri.host

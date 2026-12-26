@@ -25,6 +25,12 @@ class RemoteBackupCoreTest {
             "https://nas.local/dav?token=1",
             "https://nas.local/dav#frag",
             "https://nas.local/../etc",
+            "https://nas.local/%2e%2e/etc",
+            "https://nas.local/dav/%2E%2E/etc",
+            "https://nas.local/dav/./sub",
+            "https://nas.local/dav/%2e/sub",
+            "https://nas.local/dav/%0d%0aEvil",
+            "https://nas.local/dav%5cetc",
             "https://nas.local/dav\r\nEvil: 1",
             "not a url",
         )) {

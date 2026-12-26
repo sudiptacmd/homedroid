@@ -816,7 +816,12 @@ class Backups(context: Context) {
             return Response.error(400, "Enter the decryption passphrase for this backup")
         }
         val token = givenPassphrase?.let { stashPassphrase(it) }
-        ServerService.restoreBackup(ctx, module, name, sourceKind, token)
+        try {
+            ServerService.restoreBackup(ctx, module, name, sourceKind, token)
+        } catch (e: Exception) {
+            takePassphrase(token)
+            throw e
+        }
         return Response.ok()
     }
 }

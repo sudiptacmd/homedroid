@@ -75,7 +75,10 @@ function validateRemote(o, fail) {
     if (!['http:', 'https:'].includes(u.protocol)) fail(400, 'WebDAV URL must start with http:// or https://');
     if (u.username || u.password) fail(400, 'Put the WebDAV username and password in the fields below, not in the URL');
     if (u.search || u.hash) fail(400, 'WebDAV URL cannot contain a query string or fragment');
-    if (u.pathname.split('/').includes('..')) fail(400, "WebDAV URL path cannot contain '..'");
+    let decodedPath = u.pathname;
+    try { decodedPath = decodeURIComponent(u.pathname.replace(/\+/g, '%2B')); } catch { fail(400, 'WebDAV URL path contains invalid encoding'); }
+    if (hasCtrl(decodedPath) || decodedPath.includes('\\')) fail(400, 'WebDAV URL path contains invalid characters');
+    if (decodedPath.split('/').some(seg => seg === '..' || seg === '.')) fail(400, "WebDAV URL path cannot contain '..'");
     webdavUrl = `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
   } else if (kind === 'webdav') {
     fail(400, 'Enter a WebDAV URL');
