@@ -3986,7 +3986,7 @@ function spark(series, max, cls = ['']) {
 const rate = b => b < 1024 ? b + ' B/s' : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB/s' : (b / 1048576).toFixed(1) + ' MB/s';
 // ---- Modules ---------------------------------------------------------------------------
 const MODULE_LOGOS = new Set([
-  'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'holyarrs', 'homeassistant', 'immich', 'jellyfin', 'mosquitto', 'navidrome',
+  'adguard', 'audiobookshelf', 'brightbean', 'filex', 'fireshare', 'holyarrs', 'homeassistant', 'immich', 'jellyfin', 'mariadb', 'mosquitto', 'navidrome',
   'node-red', 'opencode', 'opentubex-sync', 'prowlarr', 'qbittorrent', 'radarr', 'romm', 'seerr', 'sonarr', 'stalwart', 'syncthing',
   'tailscale', 'vaultwarden', 'ytptube',
 ]);
@@ -4120,8 +4120,8 @@ const localizedModules = {
     de: {description: 'Low-Code-Editor für IoT und Heimautomatisierung. Verbinde MQTT, HTTP, Webhooks, Zeitpläne und Geräte im Browser. Melde dich als Administrator mit dem Passwort unter „Verbindungsdaten“ an. Für Mosquitto fügst du einen MQTT-Broker unter 127.0.0.1:18830 mit dessen Zugangsdaten hinzu.', note: 'Im Leerlauf etwa 115 MB; bei aktiven Flows und zusätzlichen Palette-Knoten steigt der Bedarf. Knoten, die native Builds benötigen, können nicht über die Palette installiert werden.'},
   },
   mariadb: {
-    en: {description: 'Standalone MariaDB database server. Connect with a database client at the phone address on port 3307. The root password is available under Connection details.', note: 'About 100–180 MB for a small database; queries, imports and backups increase CPU and memory use.'},
-    'pt-BR': {description: 'Servidor MariaDB independente. Conecte-se com um cliente de banco de dados ao endereço do celular na porta 3307. A senha de root fica em Dados de conexão.', note: 'Cerca de 100–180 MB para um banco pequeno; consultas, importações e backups aumentam o uso de CPU e memória.'},
+    en: {description: 'Standalone MariaDB database server. Connect with a database client at the phone address on port 3307 using the homedroid application user. Credentials are available under Connection details; the root account is local-only.', note: 'About 100–180 MB for a small database; queries, imports and backups increase CPU and memory use.'},
+    'pt-BR': {description: 'Servidor MariaDB independente. Conecte-se com um cliente de banco de dados ao endereço do celular na porta 3307 usando o usuário homedroid. Os dados de acesso ficam em Dados de conexão; a conta root é somente local.', note: 'Cerca de 100–180 MB para um banco pequeno; consultas, importações e backups aumentam o uso de CPU e memória.'},
   },
   romm: {
     en: {description: 'Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.', note: 'MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while.'},

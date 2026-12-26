@@ -25,13 +25,14 @@ test('MariaDB is a pinned 12.3 OCI module with persistent private storage', () =
   assert.equal(resources.mariadb.cpu, 'low');
 });
 
-test('MariaDB initializes a root and application account using Homedroid secrets', () => {
+test('MariaDB keeps root local and exposes the application account', () => {
   assert.equal(service.env.MARIADB_ROOT_PASSWORD, '{{secret}}');
   assert.equal(service.env.MARIADB_PASSWORD, '{{secret}}');
-  assert.equal(service.env.MARIADB_ROOT_HOST, '%');
+  assert.equal(service.env.MARIADB_ROOT_HOST, 'localhost');
   assert.equal(service.env.MARIADB_USER, 'homedroid');
+  assert.equal(service.env.MARIADB_USER_HOST, '%');
   assert.equal(service.env.MARIADB_DATABASE, 'homedroid');
-  assert.equal(app.connection.username, 'root');
+  assert.equal(app.connection.username, 'homedroid');
   assert.equal(app.connection.passwordFile, '@data/.secret');
 });
 

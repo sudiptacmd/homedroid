@@ -926,7 +926,7 @@
   {
     "id": "mariadb",
     "name": "MariaDB",
-    "description": "Standalone MariaDB database server. Runs without Android root and keeps its database files in Homedroid's private app storage.",
+    "description": "Standalone MariaDB database server. Creates the homedroid database and application user; the root account is local-only.",
     "port": 3307,
     "arches": ["arm64", "amd64"],
     "size": "≈ 100 MB",
@@ -943,9 +943,10 @@
         "image": "server",
         "env": {
           "MARIADB_ROOT_PASSWORD": "{{secret}}",
-          "MARIADB_ROOT_HOST": "%",
+          "MARIADB_ROOT_HOST": "localhost",
           "MARIADB_DATABASE": "homedroid",
           "MARIADB_USER": "homedroid",
+          "MARIADB_USER_HOST": "%",
           "MARIADB_PASSWORD": "{{secret}}",
           "MARIADB_INITDB_SKIP_TZINFO": "1"
         },
@@ -960,6 +961,8 @@
           "--bind-address=0.0.0.0",
           "--innodb-use-native-aio=0",
           "--innodb-buffer-pool-size=64M",
+          "--innodb-flush-method=fsync",
+          "--max-connections=30",
           "--skip-name-resolve"
         ],
         "binds": [
@@ -969,7 +972,7 @@
     ],
     "openable": false,
     "connection": {
-      "username": "root",
+      "username": "homedroid",
       "passwordFile": "@data/.secret"
     },
     "update": {

@@ -53,8 +53,8 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 
 ### Original Homedroid glyphs
 
-`romm.png`, `fireshare.png` and `brightbean.png` are original glyphs drawn for Homedroid, not the
-upstream projects' brand marks: Romm and BrightBean Studio are AGPL-3.0 and Fireshare is GPL-3.0,
+`romm.png`, `fireshare.png`, `brightbean.png` and `mariadb.png` are original glyphs drawn for Homedroid, not the
+upstream projects' brand marks: Romm and BrightBean Studio are AGPL-3.0, Fireshare is GPL-3.0, and MariaDB is GPL-2.0,
 but their logos are their own trademarks. These files are part of Homedroid and carry its GPL-3.0
 license, like the n8n module's built-in glyph.
 

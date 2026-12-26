@@ -270,7 +270,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
-**Standalone MariaDB:** Install the MariaDB module from Modules, then connect a database client to the phone's network address on TCP port **3307**. Open **Connection details** on its module card for the generated root password. The initial `homedroid` database and application user are created on first start. The database is password-protected and reachable on the phone's network, so use it only on a trusted network.
+**Standalone MariaDB:** Install the MariaDB module from Modules, then connect a database client to the phone's network address on TCP port **3307**. Open **Connection details** on its module card for the generated password of the `homedroid` application user. The initial `homedroid` database and application user are created on first start. The `root` account is restricted to the local Unix socket and cannot log in over the network. The database is reachable on the phone's network, so use it only on a trusted network.
 
 Nothing you turn off needs to keep running. A foreground service supervises enabled processes,
 restarts failures with backoff, and keeps logs. Start-on-boot is optional.
