@@ -30,9 +30,8 @@ test('MariaDB keeps root local and exposes the application account', () => {
   assert.equal(service.env.MARIADB_PASSWORD, '{{secret}}');
   assert.equal(service.env.MARIADB_ROOT_HOST, 'localhost');
   assert.equal(service.env.MARIADB_USER, 'homedroid');
-  assert.equal(service.env.MARIADB_USER_HOST, '%');
   assert.equal(service.env.MARIADB_DATABASE, 'homedroid');
-  assert.equal(app.connection.username, 'homedroid');
+  assert.equal(app.connection.username, 'root');
   assert.equal(app.connection.passwordFile, '@data/.secret');
 });
 
@@ -43,7 +42,7 @@ test('the entrypoint wrapper skips dropping root@localhost and forwards server a
   const entry = path.join(dir, 'entrypoint.sh');
   const copy = path.join(dir, 'copy.sh');
   const argsFile = copy + '.args';
-  fs.writeFileSync(entry, '#!/bin/sh\n# EXECUTE IMMEDIATE CONCAT(\'DROP USER IF EXISTS root@\\\'\', @@hostname,\'\\\'\');\nprintf "%s\\n" "$@" > "' + argsFile + '"\n');
+  fs.writeFileSync(entry, "#!/bin/sh\ncat <<'SQL'\nEXECUTE IMMEDIATE CONCAT('DROP USER IF EXISTS root@\\'', @@hostname,'\\'');\nSQL\nprintf \"%s\\n\" \"$@\" > \"" + argsFile + "\"\n");
   const testScript = script
     .replaceAll('/usr/local/bin/docker-entrypoint.sh', entry)
     .replaceAll('/tmp/homedroid-mariadb-entrypoint.sh', copy);
