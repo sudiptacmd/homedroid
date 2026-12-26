@@ -9,7 +9,7 @@ import java.io.File
  * One process of a multi-service app. It runs in the pulled [image] (a key of
  * [AppDef.images]) or, without one, in Alpine. [run] replaces the image's own command;
  * [args] are appended to it. [binds] map "@data/<dir>" (kept in files/appdata/<app>/<dir>),
- * "@storage" (the app's data location), or "@helpers" (Homedroid helper scripts) onto guest
+ * "@storage" (the app's data location), "@image/<dir>" (a folder of the image itself), or "@helpers" (Homedroid helper scripts) onto guest
  * paths. Env values may use {{secret}}, a random per-app password.
  */
 class ServiceDef(

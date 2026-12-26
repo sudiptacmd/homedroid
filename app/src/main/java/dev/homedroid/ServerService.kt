@@ -397,10 +397,13 @@ class ServerService : Service() {
     /** Forgets [app]'s saved Tailscale Serve/Funnel route; returns whether there was one. */
     private fun removeTailscaleRoute(app: AppDef): Boolean {
         val cfg = Config(this)
-        val savedRoutes = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
-        if (savedRoutes.none { it.app == app.id }) return false
-        cfg.tailscaleAppRoutes = TailscaleServeCore.routesJson(savedRoutes.filter { it.app != app.id })
-        return true
+        var had = false
+        cfg.editTailscaleAppRoutes { saved ->
+            val routes = TailscaleServeCore.parseRoutes(saved)
+            had = routes.any { it.app == app.id }
+            if (had) TailscaleServeCore.routesJson(routes.filter { it.app != app.id }) else saved
+        }
+        return had
     }
 
     private fun applyTailscaleAsync(paths: Paths) {

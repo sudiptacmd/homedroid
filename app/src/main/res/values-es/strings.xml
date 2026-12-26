@@ -686,4 +686,23 @@
     <string name="battery_guard_not_charging_title">La carga no se ha reanudado</string>
     <string name="battery_guard_not_charging_body">La Protección de batería pidió al enchufe que se encendiera hace %1$d minutos y el teléfono sigue sin cargar (%2$d%%). Comprueba que el enchufe responde y que el cargador tiene corriente.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="t3code_tailscale_supporting">Dirección HTTPS privada en tu tailnet</string>
+    <string name="t3code_pair">Emparejar un dispositivo</string>
+    <string name="t3code_pair_supporting">Crea un código de un solo uso</string>
+    <string name="t3code_pair_hint">Abre este enlace en el otro dispositivo o pégalo en T3 Code, en Settings &gt; Environments &gt; Add environment. Sirve una vez y caduca en unos minutos.</string>
+    <string name="t3code_push">Push móvil</string>
+    <string name="t3code_push_supporting">Solo notificaciones, sin túnel. Empareja antes por Tailscale</string>
+    <string name="t3code_push_sign_in">Inicia sesión en tu cuenta T3 con este código para activar las notificaciones.</string>
+    <string name="t3code_connect_supporting">Accede a este teléfono sin Tailscale, con tu cuenta T3</string>
+    <string name="t3code_connect_hint">Homedroid pide unirse a tu cuenta T3. Apruebas un código en T3 Code; en este teléfono no se guarda ningún inicio de sesión.</string>
+    <string name="t3code_email">Correo de tu cuenta T3</string>
+    <string name="t3code_email_invalid">Introduce un correo válido</string>
+    <string name="t3code_send">Enviar solicitud</string>
+    <string name="t3code_approve">Aprobar en T3 Code</string>
+    <string name="t3code_approve_hint">Aprueba este código en T3 Code desde otro dispositivo.</string>
+    <string name="t3code_open_sign_in">Abrir inicio de sesión</string>
+    <string name="t3code_copy_link">Copiar enlace</string>
+    <string name="t3code_link">Enlace de emparejamiento</string>
+    <string name="t3code_working">Un momento…</string>
+    <string name="t3code_not_running">Inicia T3 Code primero</string>
 </resources>

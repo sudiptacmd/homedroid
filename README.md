@@ -266,7 +266,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | OpenMausBot | Autonomous AI assistant harness with a web interface reached over Homedroid's Tailscale (64-bit phones) | 8799 |
 | Gentle Engram | Persistent Engram memory HTTP server shared by Gentle Shell and usable standalone over Tailscale (64-bit phones) | 7437 |
 | Gentle Shell | Gentle Shell agent harness; automatically installs Gentle Engram and runs the SSH bridge and remote server (64-bit phones) | 2222, 47472 |
-| T3 Code | Headless T3 Code server in a Debian container for direct Tailscale HTTPS pairing, optional publish-only mobile push (no cloudflared), or T3 Connect (64-bit phones) | 3773 |
+| T3 Code | Headless T3 Code server in a Debian container, reached over a private Tailscale address (with optional mobile push) or T3 Connect; brings Node.js and GitHub CLI for the agents (64-bit phones) | 3773 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 

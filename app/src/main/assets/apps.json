@@ -627,7 +627,11 @@
     "name": "AdGuard Home",
     "description": "Network-wide ad and tracker blocking. DNS on port 1053; devices on your tailnet can use the phone as their DNS server directly. Blocklists, statistics and a query log in its web UI.",
     "port": 3000,
-    "gate": {"internalPort": 13000, "auth": "adguard", "authFile": "/var/lib/adguardhome/AdGuardHome.yaml"},
+    "gate": {
+      "internalPort": 13000,
+      "auth": "adguard",
+      "authFile": "/var/lib/adguardhome/AdGuardHome.yaml"
+    },
     "size": "≈ 40 MB",
     "install": "apk add --no-cache adguardhome apache2-utils\nmkdir -p /var/lib/adguardhome\n# Only on first install, so the user's own settings are kept. An app can't listen below\n# port 1024: plain DNS is on 1053 (Tailscale devices reach it on 53, see Tailscale.kt) and\n# encrypted DNS, once set up, on 8443 (DoH) and 8853 (DoT). The rate limit is per client address\n# (queries per second) and all clients may arrive from one address (the router or the Tailscale\n# relay), so it is a generous cap against floods and amplification, not a tight one.\nif [ ! -e /var/lib/adguardhome/AdGuardHome.yaml ]; then\n  pw=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 16)\n  printf '%s' \"$pw\" > /var/lib/adguardhome/.initial-password\n  hash=$(htpasswd -nbB -C 10 admin \"$pw\" | cut -d: -f2-)\n  cat > /var/lib/adguardhome/AdGuardHome.yaml <<YAML\nhttp:\n  address: 127.0.0.2:13000\n  session_ttl: 720h\nusers:\n  - name: admin\n    password: '$hash'\nauth_attempts: 5\nblock_auth_min: 15\ndns:\n  bind_hosts:\n    - 0.0.0.0\n  port: 1053\n  upstream_dns:\n    - https://dns.quad9.net/dns-query\n    - https://cloudflare-dns.com/dns-query\n  bootstrap_dns:\n    - 9.9.9.9\n    - 1.1.1.1\n  ratelimit: 100\ntls:\n  enabled: false\n  port_https: 8443\n  port_dns_over_tls: 8853\n  port_dns_over_quic: 8853\nfilters:\n  - enabled: true\n    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_1.txt\n    name: AdGuard DNS filter\n    id: 1\n  - enabled: true\n    url: https://adguardteam.github.io/HostlistsRegistry/assets/filter_2.txt\n    name: AdAway Default Blocklist\n    id: 2\ndhcp:\n  enabled: false\nschema_version: 29\nYAML\nfi",
     "uninstall": "apk del adguardhome apache2-utils",
@@ -696,7 +700,12 @@
     "name": "Syncthing",
     "description": "Keeps folders in sync between this phone and your computers and other phones, directly and encrypted, with no cloud account. Add your other devices with this phone's device ID (Actions → Show ID in its web UI); new folders go in Synced folders. Sync on port 22000.",
     "port": 8384,
-    "gate": {"internalPort": 18384, "rewriteHost": true, "auth": "syncthing", "authFile": "/var/lib/syncthing/config.xml"},
+    "gate": {
+      "internalPort": 18384,
+      "rewriteHost": true,
+      "auth": "syncthing",
+      "authFile": "/var/lib/syncthing/config.xml"
+    },
     "size": "≈ 35 MB",
     "install": "apk add --no-cache syncthing\nmkdir -p /var/lib/syncthing /sync\n# Only on first install, so the user's own settings are kept. The web UI is the only way to\n# manage Syncthing here, so it gets a login of its own; it listens on loopback only, and\n# Homedroid's login gate serves it on port 8384 to browsers with a dashboard session. New folders\n# are suggested under /sync, the storage path, and don't copy file permissions (SD cards and\n# USB drives can't keep them). No default folder: you add the folders you want.\n# Anonymous usage reports and crash reports stay off; discovery and relays stay on, as\n# Syncthing needs them to find your other devices.\nif [ ! -e /var/lib/syncthing/config.xml ]; then\n  pw=$(tr -dc A-Za-z0-9 < /dev/urandom | head -c 16)\n  ( umask 077; printf '%s' \"$pw\" > /var/lib/syncthing/.initial-password )\n  STNODEFAULTFOLDER=1 syncthing generate --home=/var/lib/syncthing --gui-user=admin --gui-password=\"$pw\" --no-port-probing || exit 1\n  sed -i \\\n    -e 's#<address>127\\.0\\.0\\.1:8384</address>#<address>127.0.0.2:18384</address>#' \\\n    -e 's#<urAccepted>[^<]*</urAccepted>#<urAccepted>-1</urAccepted>#' \\\n    -e 's#<crashReportingEnabled>[^<]*</crashReportingEnabled>#<crashReportingEnabled>false</crashReportingEnabled>#' \\\n    -e 's#<folder id=\"\" label=\"\" path=\"\" #<folder id=\"\" label=\"\" path=\"/sync\" #' \\\n    -e '/<defaults>/,/<\\/defaults>/s#ignorePerms=\"false\"#ignorePerms=\"true\"#' \\\n    /var/lib/syncthing/config.xml\nfi",
     "uninstall": "apk del syncthing",
@@ -1578,10 +1587,10 @@
   {
     "id": "t3code",
     "name": "T3 Code",
-    "description": "Headless T3 Code server for coding agents (Claude Code, Codex, Pi, OpenCode, and ACP agents). Runs the official Linux glibc CLI inside a pinned Debian container on port 3773 for direct pairing over Homedroid's Tailscale HTTPS, with optional publish-only mobile push notifications (no cloudflared) or full T3 Connect. Unofficial Homedroid module; not affiliated with T3 Tools, Inc.",
+    "description": "Headless T3 Code server for coding agents (Claude Code, Codex, Antigravity and others). Choose how to reach it under Settings: a private Tailscale address, optional mobile push, or T3 Connect. Then sign in to your agents from T3 Code. Projects live in the Projects folder. Unofficial Homedroid module; not affiliated with T3 Tools, Inc.",
     "port": 3773,
     "openable": false,
-    "size": "≈ 650 MB",
+    "size": "≈ 1.2 GB",
     "arches": [
       "arm64",
       "amd64"
@@ -1600,7 +1609,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "T3_VER=0.1.18\ncase \"$(uname -m)\" in\n  aarch64|arm64) T3_ARCH=arm64; T3_SUM=2ca70437fa3e5ab01db0c9f97a8d4a8e9cd5f774815522816536f1ba6ed09bb5 ;;\n  x86_64|amd64)  T3_ARCH=x64;   T3_SUM=f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2 ;;\n  *) echo \"t3code has no Linux binary build for $(uname -m)\"; exit 1 ;;\nesac\nmkdir -p /root/.t3 /opt/t3code /srv/projects /usr/local/bin\nif [ \"$(cat /opt/t3code/.version 2>/dev/null)\" != \"$T3_VER\" ] || [ ! -x /opt/t3code/t3 ]; then\n  TMP=$(mktemp -d /opt/t3code/.staging-XXXXXX)\n  trap 'rm -rf \"$TMP\"' EXIT\n  ASSET=\"t3-${T3_VER}-linux-${T3_ARCH}.tar.gz\"\n  URL=\"https://github.com/pingdotgg/t3code/releases/download/v${T3_VER}/${ASSET}\"\n  echo \"Downloading T3 Code ${T3_VER} (${T3_ARCH})...\"\n  curl -fsSL --retry 3 -o \"$TMP/$ASSET\" \"$URL\"\n  printf '%s  %s\\n' \"$T3_SUM\" \"$TMP/$ASSET\" | sha256sum -c - >/dev/null\n  mkdir -p \"$TMP/unpacked\"\n  tar -xzf \"$TMP/$ASSET\" -C \"$TMP/unpacked\" --strip-components=1\n  \"$TMP/unpacked/t3\" --version >/dev/null\n  rm -rf /opt/t3code/t3 /opt/t3code/client /opt/t3code/lib /opt/t3code/node_modules /opt/t3code/resource-monitor\n  mv \"$TMP/unpacked\"/* /opt/t3code/\n  chmod 755 /opt/t3code/t3\n  rm -rf \"$TMP\"\n  trap - EXIT\n  printf '%s' \"$T3_VER\" > /opt/t3code/.version.new\n  mv /opt/t3code/.version.new /opt/t3code/.version\nfi\nln -sf /opt/t3code/t3 /usr/local/bin/t3\ncd /srv/projects\nexec /opt/t3code/t3 serve --host 127.0.0.1 --port 3773 --base-dir /root/.t3 --no-browser /srv/projects"
+          "T3_VER=0.1.18\n# Node.js for Antigravity's sign-in and npm agents; GitHub CLI for the agents' pull requests.\nNODE_VER=26.15.1\nGH_VER=2.108.0\ncase \"$(uname -m)\" in\n  aarch64|arm64) T3_ARCH=arm64; T3_SUM=2ca70437fa3e5ab01db0c9f97a8d4a8e9cd5f774815522816536f1ba6ed09bb5\n    GH_ARCH=arm64; NODE_SUM=445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5; GH_SUM=46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02 ;;\n  x86_64|amd64)  T3_ARCH=x64;   T3_SUM=f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2\n    GH_ARCH=amd64; NODE_SUM=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd; GH_SUM=09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e ;;\n  *) echo \"t3code has no Linux binary build for $(uname -m)\"; exit 1 ;;\nesac\nmkdir -p /root/.t3 /opt/t3code /srv/projects /usr/local/bin\n# The first version kept the agents and their logins inside the image. Move them once to the module's own\n# data, never over something that is already there. Codex's .tmp is a cache whose links don't survive a move,\n# and proot can't always delete it: then it only stops being in Codex's way.\nif [ ! -e /root/.homedroid-home ]; then\n  if [ -e /mnt/image-root/.codex/.tmp ]; then\n    rm -rf /mnt/image-root/.codex/.tmp 2>/dev/null || mv /mnt/image-root/.codex/.tmp \"/mnt/image-root/.codex/.tmp-old-$$\" || true\n  fi\n  for f in /mnt/image-root/.[!.]* /mnt/image-root/*; do\n    n=${f##*/}\n    if [ \"$n\" = .t3 ]; then continue; fi\n    if [ ! -e \"$f\" ] && [ ! -L \"$f\" ]; then continue; fi\n    if [ -e \"/root/$n\" ] || [ -L \"/root/$n\" ]; then continue; fi\n    mv \"$f\" \"/root/$n\"\n  done\n  : > /root/.homedroid-home\nfi\nif [ \"$(cat /opt/t3code/.version 2>/dev/null)\" != \"$T3_VER\" ] || [ ! -x /opt/t3code/t3 ]; then\n  TMP=$(mktemp -d /opt/t3code/.staging-XXXXXX)\n  trap 'rm -rf \"$TMP\"' EXIT\n  ASSET=\"t3-${T3_VER}-linux-${T3_ARCH}.tar.gz\"\n  URL=\"https://github.com/pingdotgg/t3code/releases/download/v${T3_VER}/${ASSET}\"\n  echo \"Downloading T3 Code ${T3_VER} (${T3_ARCH})...\"\n  curl -fsSL --retry 3 -o \"$TMP/$ASSET\" \"$URL\"\n  printf '%s  %s\\n' \"$T3_SUM\" \"$TMP/$ASSET\" | sha256sum -c - >/dev/null\n  mkdir -p \"$TMP/unpacked\"\n  tar -xzf \"$TMP/$ASSET\" -C \"$TMP/unpacked\" --strip-components=1\n  \"$TMP/unpacked/t3\" --version >/dev/null\n  rm -rf /opt/t3code/t3 /opt/t3code/client /opt/t3code/lib /opt/t3code/node_modules /opt/t3code/resource-monitor\n  mv \"$TMP/unpacked\"/* /opt/t3code/\n  chmod 755 /opt/t3code/t3\n  rm -rf \"$TMP\"\n  trap - EXIT\n  printf '%s' \"$T3_VER\" > /opt/t3code/.version.new\n  mv /opt/t3code/.version.new /opt/t3code/.version\nfi\nln -sf /opt/t3code/t3 /usr/local/bin/t3\n# tool NAME VERSION SHA256 URL: unpacks into /opt/t3code/NAME-dist. T3 Code starts without it if that fails.\ntool() {\n  [ \"$(cat \"/opt/t3code/.$1-version\" 2>/dev/null)\" = \"$2\" ] && return 0\n  t=$(mktemp -d /opt/t3code/.staging-XXXXXX) || return 0\n  echo \"Downloading $1 $2...\"\n  if curl -fsSL --connect-timeout 15 --retry 2 -o \"$t/a.tgz\" \"$4\" && printf '%s  %s\\n' \"$3\" \"$t/a.tgz\" | sha256sum -c - >/dev/null &&\n    mkdir \"$t/x\" && tar -xzf \"$t/a.tgz\" -C \"$t/x\" --strip-components=1; then\n    rm -rf \"/opt/t3code/$1-dist\" && mv \"$t/x\" \"/opt/t3code/$1-dist\" && printf '%s' \"$2\" > \"/opt/t3code/.$1-version\"\n  else\n    echo \"Could not install $1; trying again on the next start\"\n  fi\n  rm -rf \"$t\"\n}\ntool node \"$NODE_VER\" \"$NODE_SUM\" \"https://nodejs.org/dist/v$NODE_VER/node-v$NODE_VER-linux-$T3_ARCH.tar.gz\"\ntool gh \"$GH_VER\" \"$GH_SUM\" \"https://github.com/cli/cli/releases/download/v$GH_VER/gh_${GH_VER}_linux_$GH_ARCH.tar.gz\"\nfor b in node/node node/npm node/npx gh/gh; do\n  d=${b%/*}-dist/bin/${b#*/}\n  if [ -e \"/opt/t3code/$d\" ]; then ln -sfn \"$d\" \"/opt/t3code/${b#*/}\"; fi\ndone\n# Node needs libatomic, which the image lacks; T3 Code brings a copy.\nLIBS=\"/usr/lib/$(uname -m)-linux-gnu\"\nif [ ! -e \"$LIBS/libatomic.so.1\" ] && [ -e /opt/t3code/lib/libatomic.so.1 ]; then cp /opt/t3code/lib/libatomic.so.1 \"$LIBS/\" || true; fi\n# T3 Code writes its own host id through a hard link, which proot can't keep, and then stops on the next start.\nif [ ! -s /root/.t3/homedroid-host-id ]; then od -An -N16 -tx1 /dev/urandom | tr -d ' \\n' > /root/.t3/homedroid-host-id; fi\nT3CODE_HOST_ID=$(cat /root/.t3/homedroid-host-id)\nexport T3CODE_HOST_ID\n# Android calls every phone \"localhost\". A name the user chose stays.\ngrep -qs '\"environmentName\"' /root/.t3/userdata/settings.json || /opt/t3code/t3 environment name Homedroid --base-dir /root/.t3 >/dev/null 2>&1 || true\ncd /srv/projects\nexec /opt/t3code/t3 serve --host 127.0.0.1 --port 3773 --base-dir /root/.t3 --no-browser /srv/projects"
         ],
         "env": {
           "HOME": "/root",
@@ -1609,9 +1618,18 @@
           "T3CODE_HOST": "127.0.0.1",
           "T3CODE_PORT": "3773",
           "IS_SANDBOX": "1",
-          "PATH": "/opt/t3code:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+          "PATH": "/opt/t3code:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "NPM_CONFIG_PREFIX": "/root/.local"
         },
         "binds": [
+          [
+            "@data/home",
+            "/root"
+          ],
+          [
+            "@image/root",
+            "/mnt/image-root"
+          ],
           [
             "@data/t3",
             "/root/.t3"

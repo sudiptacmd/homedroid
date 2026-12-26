@@ -342,6 +342,12 @@ class Config(ctx: Context) {
         get() = prefs.getString("custom_startup_script", "")!!
         set(v) = prefs.edit().putString("custom_startup_script", v).apply()
 
+    /** Changes the saved Tailscale app routes in one step, so two screens saving at once can't drop each other's route. */
+    fun editTailscaleAppRoutes(change: (String) -> String) = synchronized(ROUTES_LOCK) {
+        val old = tailscaleAppRoutes
+        change(old).let { if (it != old) tailscaleAppRoutes = it }
+    }
+
     /** Whether the gentle-shell-server daemon and SSH bridge (:2222) run alongside the gentle-shell module. */
     var gentleShellServerEnabled: Boolean
         get() = prefs.getBoolean("gentle_shell_server_enabled", true)
@@ -362,6 +368,8 @@ class Config(ctx: Context) {
     val webPort: Int get() = 8080
 
     companion object {
+        private val ROUTES_LOCK = Any()
+
         const val DEFAULT_SSH_PORT = 8022
 
         /** Ports an app may listen on, minus the ones Homedroid itself uses. */

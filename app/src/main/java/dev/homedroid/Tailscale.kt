@@ -102,10 +102,7 @@ class Tailscale(private val p: Paths, private val c: Config) {
             val reset = command.getOrNull(1) == "reset"
             val (rc, out) = cliServe(command, if (reset) 15 else 20)
             if (rc == 0) continue
-            // The CLI asks the admin to turn on HTTPS or Funnel for the tailnet and prints where.
-            val message = out.lines().firstOrNull { "https://login.tailscale.com" in it }?.trim()?.let { "Needs a tailnet setting: $it" }
-                ?: out.lines().lastOrNull { it.isNotBlank() } ?: "tailscale ${command.first()} failed ($rc)"
-            if (!reset) error = error ?: message
+            if (!reset) error = error ?: serveError(command, rc, out)
         }
         // Re-apply Gentle Shell Server's SSH bridge (:2222) and optional secret-path Phone access
         // route (:8443 -> 47472$P) after serve reset so editing Tailscale routes never wipes them.
@@ -130,6 +127,21 @@ class Tailscale(private val p: Paths, private val c: Config) {
             }
         }
         return error
+    }
+
+    /** The CLI asks the admin to turn on HTTPS or Funnel for the tailnet and prints where. */
+    private fun serveError(command: List<String>, rc: Int, out: String): String =
+        out.lines().firstOrNull { "https://login.tailscale.com" in it }?.trim()?.let { "Needs a tailnet setting: $it" }
+            ?: out.lines().lastOrNull { it.isNotBlank() } ?: "tailscale ${command.first()} failed ($rc)"
+
+    /** Publishes or withdraws one app [route] without touching the others. Returns an error message, or null. */
+    fun publish(route: TailscaleServeCore.Route, on: Boolean): String? = synchronized(LOCK) {
+        if (!waitForSocket(5)) return "tailscaled isn't running"
+        if (state().optString("BackendState") != "Running") return "Log in to Tailscale first"
+        val command = if (on) TailscaleServeCore.routeCommand(route) else TailscaleServeCore.offCommand(route)
+        val (rc, out) = cliServe(command, 20)
+        // Withdrawing a route that isn't there is what was asked for.
+        return if (rc == 0 || !on && "does not exist" in out) null else serveError(command, rc, out)
     }
 
     /** Retries `tailscale serve` on optimistic-concurrency ETag races with concurrent callers (e.g. gentle-shell-server). */

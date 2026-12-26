@@ -683,63 +683,37 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         const d = F.daemon(p, F.serviceNames(a.def)[0]);
         if (!d || d.state !== 'running') fail(409, "T3 Code isn't running");
       };
-      if (s[2] === 'connect' && s.length === 3) {
-        requireRunning();
-        const email = String(b.email || '').trim();
-        const [local, domain = ''] = email.split('@');
-        if (
-          !email || email.length > 254 || email.startsWith('-') ||
-          !/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) ||
-          domain.startsWith('.') || domain.endsWith('.') || domain.includes('..')
-        ) {
-          fail(400, 'Enter a valid T3 Connect email address');
-        }
-        const code = `${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-        p.t3code = {
-          ...(p.t3code || {}),
-          linked: false,
-          desired: false,
-          revoked: false,
-          requestStatus: 'pending',
-          requestCode: code,
-          requestFor: `${local[0]}***@${domain}`,
-          requestExpiresAt: new Date(F.now() + 7 * 86_400_000).toISOString(),
-        };
-        return send(res, F.t3codeJson(p));
-      }
-      if (s[2] === 'connect' && s[3] === 'cancel' && s.length === 4) {
-        requireRunning();
-        p.t3code = {...(p.t3code || {}), requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null};
-        return send(res, F.t3codeJson(p));
-      }
-      if (s[2] === 'connect' && s[3] === 'unlink' && s.length === 4) {
-        requireRunning();
-        p.t3code = {...(p.t3code || {}), linked: false, desired: false, revoked: false, relayUrl: null, linkMode: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null, requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null};
-        return send(res, F.t3codeJson(p));
-      }
-      if (s[2] === 'publish-only' && s.length === 3) {
-        requireRunning();
-        const code = `${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-        p.t3code = {
-          ...(p.t3code || {}),
-          publishAuthUrl: `https://t3.codes/connect/device?code=${encodeURIComponent(code)}`,
-          publishAuthCode: code,
-        };
-        return send(res, F.t3codeJson(p));
-      }
-      if (s[2] === 'publish-only' && s[3] === 'cancel' && s.length === 4) {
-        requireRunning();
-        p.t3code = {...(p.t3code || {}), publishAuthUrl: null, publishAuthCode: null};
-        return send(res, F.t3codeJson(p));
-      }
-      if (s[2] === 'publish' && s.length === 3) {
+      // One switch per way in, matching Dashboard.t3CodeSwitch.
+      if (['tailscale', 'push', 'connect'].includes(s[2]) && s.length === 3) {
         requireRunning();
         if (typeof b.enabled !== 'boolean') fail(400, 'enabled must be true or false');
-        p.t3code = {...(p.t3code || {}), publishAgentActivity: b.enabled};
+        const now = F.t3codeJson(p), t3 = p.t3code = {...(p.t3code || {})};
+        const none = {linked: false, desired: false, linkMode: null, relayUrl: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null,
+          requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null};
+        const code = () => `${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X')}-${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X')}`;
+        if (s[2] === 'tailscale') {
+          if (b.enabled && !p.core.tailscale) fail(409, 'Turn on Tailscale first');
+          const routes = {...(p.tailscale.appRoutes || {})};
+          if (b.enabled) routes.t3code = 'tailnet'; else delete routes.t3code;
+          p.tailscale.appRoutes = routes;
+        } else if (s[2] === 'push') {
+          if (b.enabled && now.connectOn) fail(502, 'T3 Connect already sends notifications');
+          if (t3.linked) { if (t3.linkMode === 'publish_only') t3.publishAgentActivity = b.enabled; }
+          else { const c = code(); Object.assign(t3, b.enabled ? {publishAuthUrl: `https://accounts.t3.codes/device?user_code=${c}`, publishAuthCode: c} : {publishAuthUrl: null, publishAuthCode: null}); }
+        } else if (!b.enabled) {
+          if (now.connectOn) Object.assign(t3, none);
+        } else {
+          const email = String(b.email || '').trim();
+          const [local, domain = ''] = email.split('@');
+          if (!email || email.length > 254 || email.startsWith('-') || !/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email) ||
+            domain.startsWith('.') || domain.endsWith('.') || domain.includes('..')) fail(400, 'Enter a valid T3 Connect email address');
+          if (!now.connectOn) Object.assign(t3, none, {requestStatus: 'pending', requestCode: code(), requestFor: `${local[0]}***@${domain}`, requestExpiresAt: new Date(F.now() + 7 * 86_400_000).toISOString()});
+        }
         return send(res, F.t3codeJson(p));
       }
       if (s[2] === 'pair' && s.length === 3) {
         requireRunning();
+        if (!p.core.tailscale || !F.t3codeJson(p).tailscaleOn) fail(409, "Turn on Tailscale in T3 Code's settings first");
         const token = (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 12).toUpperCase();
         const dns = p.core.tailscale ? `${p.tailscale.hostname}.tail1234.ts.net` : '';
         p.t3code = {

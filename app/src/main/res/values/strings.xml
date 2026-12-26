@@ -686,4 +686,23 @@
     <string name="battery_guard_not_charging_title">Charging hasn\'t resumed</string>
     <string name="battery_guard_not_charging_body">Battery guard asked the plug to switch on %1$d minutes ago and the phone still isn\'t charging (%2$d%%). Check that the plug answers and the charger has power.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="t3code_tailscale_supporting">Private HTTPS address on your tailnet</string>
+    <string name="t3code_pair">Pair a device</string>
+    <string name="t3code_pair_supporting">Creates a code that works once</string>
+    <string name="t3code_pair_hint">Open this link on the other device, or paste it in T3 Code under Settings &gt; Environments &gt; Add environment. It works once and expires in a few minutes.</string>
+    <string name="t3code_push">Mobile push</string>
+    <string name="t3code_push_supporting">Notifications only, no tunnel. Pair over Tailscale first</string>
+    <string name="t3code_push_sign_in">Sign in to your T3 account with this code to turn on notifications.</string>
+    <string name="t3code_connect_supporting">Reach this phone without Tailscale, through your T3 account</string>
+    <string name="t3code_connect_hint">Homedroid asks to join your T3 account. You approve a code in T3 Code; no sign-in is stored on this phone.</string>
+    <string name="t3code_email">Email of your T3 account</string>
+    <string name="t3code_email_invalid">Enter a valid email address</string>
+    <string name="t3code_send">Send request</string>
+    <string name="t3code_approve">Approve in T3 Code</string>
+    <string name="t3code_approve_hint">Approve this code in T3 Code on another device.</string>
+    <string name="t3code_open_sign_in">Open sign-in</string>
+    <string name="t3code_copy_link">Copy link</string>
+    <string name="t3code_link">Pairing link</string>
+    <string name="t3code_working">Working…</string>
+    <string name="t3code_not_running">Start T3 Code first</string>
 </resources>

@@ -64,6 +64,8 @@ object T3CodeCore {
         val relayClientStatus: String? = null,
         val linkMode: String? = null,
         val publishAgentActivity: Boolean = false,
+        /** The user turned on T3 Code's Tailscale address; [tailscaleUrl] is null while Tailscale has no name yet. */
+        val tailscaleOn: Boolean = false,
         val tailscaleUrl: String? = null,
         val publishAuthUrl: String? = null,
         val publishAuthCode: String? = null,
@@ -84,12 +86,21 @@ object T3CodeCore {
 
         fun isPublishOnly(): Boolean = linkMode == "publish_only"
 
+        /** Mobile notifications without a tunnel: active, or waiting for the browser sign-in. */
+        fun pushOn(): Boolean = !publishAuthUrl.isNullOrBlank() || linked && isPublishOnly() && publishAgentActivity
+
+        /** Full T3 Connect: linked, or waiting for approval. */
+        fun connectOn(): Boolean = linked && !isPublishOnly() || hasPendingRequest()
+
         fun toJson(nowMs: Long = System.currentTimeMillis()): JSONObject {
             val o = JSONObject()
                 .put("linked", linked)
                 .put("desired", desired)
                 .put("revoked", revoked)
                 .put("publishAgentActivity", publishAgentActivity)
+                .put("tailscaleOn", tailscaleOn)
+                .put("pushOn", pushOn())
+                .put("connectOn", connectOn())
             if (!relayUrl.isNullOrBlank()) o.put("relayUrl", relayUrl)
             if (!relayClientStatus.isNullOrBlank()) o.put("relayClientStatus", relayClientStatus)
             if (!linkMode.isNullOrBlank()) o.put("linkMode", linkMode)
@@ -211,6 +222,16 @@ object T3CodeCore {
             set(Calendar.MILLISECOND, millis)
         }
         return runCatching { cal.timeInMillis }.getOrNull()
+    }
+
+    val ROUTE = TailscaleServeCore.Route(APP_ID, "tailnet", DEFAULT_PORT, DEFAULT_PORT)
+
+    /** Whether T3 Code has its own address on the tailnet: the saved route is the only state, shared with Tailscale's settings. */
+    fun tailnetOn(routesJson: String): Boolean = ROUTE in TailscaleServeCore.parseRoutes(routesJson)
+
+    fun withTailnetRoute(routesJson: String, on: Boolean): String {
+        val others = TailscaleServeCore.parseRoutes(routesJson).filter { it.app != APP_ID }
+        return TailscaleServeCore.routesJson((if (on) others + ROUTE else others).sortedBy { it.app })
     }
 
     /** Builds `https://<tailscaleDns>:<port>` when Tailscale DNS is known, or null otherwise. */

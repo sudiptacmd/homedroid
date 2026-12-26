@@ -380,12 +380,9 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "minecraft", "plugin", "delete") -> minecraftPluginDelete(r)
             r.method == "POST" && seg == listOf("modules", GentleShellCore.APP_ID, "server") -> gentleShellServer(r)
             r.method == "POST" && seg == listOf("modules", OpenMausBotCore.APP_ID, "pair") -> openMausBotPair()
+            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "tailscale") -> t3CodeTailscale(r)
+            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "push") -> t3CodePush(r)
             r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "connect") -> t3CodeConnect(r)
-            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "connect", "cancel") -> t3CodeConnectCancel()
-            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "connect", "unlink") -> t3CodeConnectUnlink()
-            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "publish-only") -> t3CodePublishOnly()
-            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "publish-only", "cancel") -> t3CodePublishOnlyCancel()
-            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "publish") -> t3CodePublish(r)
             r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "pair") -> t3CodePair()
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
@@ -720,7 +717,7 @@ class Dashboard(private val ctx: Context) {
                 if (a.id == T3CodeCore.APP_ID && !cfg.isDisabled(a.id) &&
                     daemonsByName[a.serviceNames.firstOrNull()]?.state == Supervisor.State.RUNNING
                 ) {
-                    o.put("t3code", T3Code.cachedStatus(alpine, apps, a, tsDns).toJson())
+                    o.put("t3code", t3CodeJson(T3Code.cachedStatus(alpine, apps, a, if (t3CodeTailnet()) tsDns else null)))
                 }
                 if (!cfg.isDisabled(a.id)) {
                     AppAuth.statusFor(apps, a)?.let { o.put("loginSetup", it.toJson()) }
@@ -904,8 +901,7 @@ class Dashboard(private val ctx: Context) {
         }
         cfg.gentleShellServerEnabled = settings.serverEnabled
         cfg.gentleShellPhoneAccess = settings.phoneAccess
-        val cleanedRoutes = GentleShellCore.stripGenericTailscaleRoute(cfg.tailscaleAppRoutes)
-        if (cleanedRoutes != cfg.tailscaleAppRoutes) cfg.tailscaleAppRoutes = cleanedRoutes
+        cfg.editTailscaleAppRoutes(GentleShellCore::stripGenericTailscaleRoute)
         ServerService.reconcile(ctx)
         if (!(settings.serverEnabled && settings.phoneAccess) && cfg.tailscaleEnabled) {
             Thread({ Tailscale(paths, cfg).apply() }, "homedroid-gs-tailscale").start()
@@ -939,78 +935,52 @@ class Dashboard(private val ctx: Context) {
         return app to null
     }
 
-    /** Files a headless T3 Connect host enrollment request for the given T3 account email. */
-    private fun t3CodeConnect(r: Request): Response {
+    private fun t3CodeTailnet() = T3CodeCore.tailnetOn(cfg.tailscaleAppRoutes)
+
+    /** T3 Code's host name for links, only while its Tailscale switch is on. */
+    private fun t3CodeDns(): String? = if (t3CodeTailnet()) tailscaleDns() else null
+
+    private fun t3CodeJson(status: T3CodeCore.Status) = status.copy(tailscaleOn = t3CodeTailnet()).toJson()
+
+    private fun t3CodeAnswer(status: T3CodeCore.Status): Response =
+        if (status.error != null) Response.error(502, status.error)
+        else Response.json(t3CodeJson(status), headers = mapOf("Cache-Control" to "no-store"))
+
+    /** Runs [block] with the running T3 Code app and the "enabled" switch from the request. */
+    private fun t3CodeSwitch(r: Request, block: (AppDef, Boolean, JSONObject) -> Response): Response {
         val (app, err) = requireRunningT3Code()
-        if (err != null || app == null) return err!!
-        val email = T3CodeCore.normalizeEmail(r.json().optString("email"))
-            ?: return Response.error(400, "Enter a valid T3 Connect email address")
-        val status = T3Code.connectFor(alpine, apps, app, email, tailscaleDns())
-        if (status.error != null && !status.linked && !status.hasPendingRequest()) {
-            return Response.error(502, status.error)
-        }
-        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+        if (app == null) return err!!
+        val body = r.json()
+        val on = body.opt("enabled") as? Boolean ?: return Response.error(400, "enabled must be true or false")
+        return block(app, on, body)
     }
 
-    /** Cancels a pending T3 Connect host enrollment request. */
-    private fun t3CodeConnectCancel(): Response {
-        val (app, err) = requireRunningT3Code()
-        if (err != null || app == null) return err!!
-        val status = T3Code.cancelConnectRequest(alpine, apps, app, tailscaleDns())
-        if (status.error != null) return Response.error(502, status.error)
-        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+    /** Settings → Tailscale: gives T3 Code its own address on the tailnet, or withdraws it. */
+    private fun t3CodeTailscale(r: Request) = t3CodeSwitch(r) { app, on, _ ->
+        T3Code.setTailscale(paths, cfg, on)?.let { Response.error(409, it) }
+            ?: t3CodeAnswer(T3Code.cachedStatus(alpine, apps, app, t3CodeDns()).copy(error = null))
     }
 
-    /** Unlinks this host from T3 Connect. */
-    private fun t3CodeConnectUnlink(): Response {
-        val (app, err) = requireRunningT3Code()
-        if (err != null || app == null) return err!!
-        val status = T3Code.unlinkConnect(alpine, apps, app, tailscaleDns())
-        if (status.error != null) return Response.error(502, status.error)
-        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+    /** Settings → Mobile push: notifications through T3 Connect without its tunnel. */
+    private fun t3CodePush(r: Request) = t3CodeSwitch(r) { app, on, _ ->
+        t3CodeAnswer(T3Code.setPush(alpine, apps, app, on, t3CodeDns()) {
+            ServerService.reconcile(ctx, forceRestart = setOf(T3CodeCore.SERVICE_NAME))
+        })
     }
 
-    /** Mints a one-time direct pairing token for T3 Code over LAN or Tailscale. */
+    /** Settings → T3 Connect: asks to join the account of "email", or leaves it. */
+    private fun t3CodeConnect(r: Request) = t3CodeSwitch(r) { app, on, body ->
+        val email = if (on) T3CodeCore.normalizeEmail(body.optString("email")) else null
+        if (on && email == null) Response.error(400, "Enter a valid T3 Connect email address")
+        else t3CodeAnswer(T3Code.setConnect(alpine, apps, app, email, t3CodeDns()))
+    }
+
+    /** Mints a one-time pairing code; without an address on the tailnet nothing could use it. */
     private fun t3CodePair(): Response {
         val (app, err) = requireRunningT3Code()
-        if (err != null || app == null) return err!!
-        val status = T3Code.createPairing(alpine, apps, app, tailscaleDns())
-        if (status.error != null && !status.hasActivePairing()) return Response.error(502, status.error)
-        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
-    }
-
-    /** Starts publish-only T3 Connect sign-in for mobile push notifications without cloudflared. */
-    private fun t3CodePublishOnly(): Response {
-        val (app, err) = requireRunningT3Code()
-        if (err != null || app == null) return err!!
-        val status = T3Code.startPublishOnly(alpine, apps, app, tailscaleDns()) {
-            ServerService.reconcile(ctx, forceRestart = setOf(T3CodeCore.SERVICE_NAME))
-        }
-        if (status.error != null && status.publishAuthUrl.isNullOrBlank() && !status.linked) {
-            return Response.error(502, status.error)
-        }
-        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
-    }
-
-    /** Cancels an in-flight publish-only device sign-in. */
-    private fun t3CodePublishOnlyCancel(): Response {
-        val (_, err) = requireRunningT3Code()
-        if (err != null) return err
-        val status = T3Code.cancelPublishOnly(tailscaleDns())
-        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
-    }
-
-    /** Toggles mobile push notifications (`t3 connect publish [--disable]`). */
-    private fun t3CodePublish(r: Request): Response {
-        val (app, err) = requireRunningT3Code()
-        if (err != null || app == null) return err!!
-        val body = r.json()
-        if (!body.has("enabled") || body.opt("enabled") !is Boolean) {
-            return Response.error(400, "enabled must be true or false")
-        }
-        val status = T3Code.setPublish(alpine, apps, app, body.getBoolean("enabled"), tailscaleDns())
-        if (status.error != null) return Response.error(502, status.error)
-        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+        if (app == null) return err!!
+        if (!cfg.tailscaleEnabled || !t3CodeTailnet()) return Response.error(409, "Turn on Tailscale in T3 Code's settings first")
+        return t3CodeAnswer(T3Code.createPairing(alpine, apps, app, t3CodeDns()))
     }
 
     private fun tailscaleDns(): String? =
@@ -1691,13 +1661,13 @@ class Dashboard(private val ctx: Context) {
             )
             if (error != null) return Response.error(400, error)
             TailscaleServeCore.routesJson(appRouteList)
-        } else cfg.tailscaleAppRoutes
+        } else null
         cfg.tailscaleHostname = host
         cfg.tailscaleLoginServer = loginServer
         cfg.tailscaleRoutes = routes.joinToString(",")
         cfg.tailscaleTags = tags.joinToString(",")
         cfg.tailscaleServe = serve
-        cfg.tailscaleAppRoutes = appRoutes
+        if (appRoutes != null) cfg.editTailscaleAppRoutes { appRoutes }
         if (body.has("exitNode")) cfg.tailscaleExitNode = body.optBoolean("exitNode")
         if (body.has("proxy")) cfg.tailscaleProxy = body.optBoolean("proxy")
         // An empty key keeps the saved one; "clearAuthKey" forgets it.

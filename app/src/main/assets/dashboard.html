@@ -5199,37 +5199,54 @@ async function gentleShellSettings() {
     toast(e.message || 'Could not update Gentle Shell settings', true);
   }
 }
-async function t3CodeConnectDialog() {
-  const targetNode = node;
+async function t3CodeSettings() {
+  const targetNode = node, t3 = findMod('t3code')?.t3code;
+  if (!t3) return;
   const locale = moduleConnectionLocale(), copy = t3codeCardCopy[locale] || t3codeCardCopy.en;
   const dlg = $('#modal'), form = $('#modalForm');
-  form.innerHTML = `<div class="modal-h"><h3>${esc(copy.connectTitle)}</h3><button type="button" class="btn ghost sm icon" onclick="this.closest('dialog').close('cancel')" aria-label="Close">${icon('x')}</button></div>
-    <div class="modal-b">
-      <div class="hint">${esc(copy.connectHint)}</div>
-      <div class="field" style="margin-top:12px"><label for="t3ConnectEmail">${esc(copy.emailLabel)}</label>
-        <input id="t3ConnectEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
-      </div>
+  const row = (key, title, hint, on) => `<div class="row between" style="gap:12px" data-t3-row="${key}"><div><div id="t3-${key}" style="font-weight:600">${esc(title)}</div><div class="hint">${esc(hint)}</div></div>
+    <button type="button" class="switch" role="switch" aria-checked="${Boolean(on)}" aria-labelledby="t3-${key}" data-t3="${key}"></button></div>`;
+  form.innerHTML = `<div lang="${locale}"${locale === 'ar' ? ' dir="rtl"' : ''}><div class="dlg-head"><h3 id="modalTitle">${esc(copy.settingsTitle)}</h3></div>
+    <div class="dlg-body" style="display:flex;flex-direction:column;gap:16px">
+      ${row('tailscale', copy.tsTitle, copy.tsHint, t3.tailscaleOn)}
+      ${row('push', copy.pushTitle, copy.pushHint, t3.pushOn)}
+      ${row('connect', copy.connectTitle, copy.connectHint, t3.connectOn)}
+      <div class="field" data-t3-email><label for="t3Email">${esc(copy.emailLabel)}</label><input id="t3Email" type="email" autocomplete="email" placeholder="you@example.com"></div>
     </div>
-    <div class="modal-f">
-      <button class="btn primary" value="ok">${esc(copy.connectSubmit)}</button>
-      <button class="btn" value="cancel" formnovalidate>${esc(copy.cancel)}</button>
-    </div>`;
+    <div class="dlg-foot"><button class="btn primary" value="ok">${esc(copy.save)}</button><button class="btn" value="cancel" formnovalidate>${esc(copy.cancel)}</button></div></div>`;
+  const sw = key => $(`[data-t3="${key}"]`, form), isOn = key => sw(key).getAttribute('aria-checked') === 'true';
+  const email = $('#t3Email', form);
+  const sync = () => {
+    // T3 Connect brings its own notifications; without it, push needs the Tailscale address to be of any use.
+    const push = isOn('tailscale') && !isOn('connect');
+    if (!push) sw('push').setAttribute('aria-checked', 'false');
+    sw('push').disabled = !push;
+    $('[data-t3-row="push"]', form).style.opacity = push ? '1' : '0.5';
+    const ask = isOn('connect') && !t3.connectOn;
+    $('[data-t3-email]', form).classList.toggle('hidden', !ask);
+    email.required = ask;
+  };
+  for (const key of ['tailscale', 'push', 'connect']) sw(key).onclick = () => { sw(key).setAttribute('aria-checked', String(!isOn(key))); sync(); };
+  sync();
   dlg.returnValue = 'cancel';
   dlg.showModal();
-  const input = $('#t3ConnectEmail', form);
-  if (input) input.focus();
   await new Promise(r => dlg.addEventListener('close', r, {once: true}));
   if (dlg.returnValue !== 'ok') return;
-  const email = (input?.value || '').trim();
-  if (!email) return;
-  try {
-    const st = await api('modules/t3code/connect', {method: 'POST', body: {email}, at: targetNode});
+  const want = {tailscale: isOn('tailscale'), push: isOn('push'), connect: isOn('connect')}, address = email.value.trim();
+  if (want.connect && !t3.connectOn && !address) { toast(copy.emailBad, true); return; }
+  const post = async (name, body) => {
+    const st = await api('modules/t3code/' + name, {method: 'POST', body, at: targetNode});
     const mod = findMod('t3code');
-    if (mod) { mod.t3code = st; drawModuleList(); }
-    toast(st.linked ? copy.linked : copy.requestSent);
-  } catch (e) {
-    toast(e.message || 'Could not start T3 Connect request', true);
-  }
+    if (mod && node === targetNode) { mod.t3code = st; drawModuleList(); }
+  };
+  try {
+    // Off before on: a phone has one link to a T3 account at a time.
+    if (!want.connect && t3.connectOn) await post('connect', {enabled: false});
+    if (want.tailscale !== Boolean(t3.tailscaleOn)) await post('tailscale', {enabled: want.tailscale});
+    if (want.connect && !t3.connectOn) await post('connect', {enabled: true, email: address});
+    else if (want.push !== Boolean(t3.pushOn)) await post('push', {enabled: want.push});
+    toast(want.connect && !t3.connectOn ? copy.requestSent : copy.saved);
+  } catch (e) { toast(e.message || copy.failed, true); }
 }
 async function minecraftSettings() {
   const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale], dlg = $('#modal'), form = $('#modalForm');
@@ -5438,7 +5455,7 @@ function modCard(x) {
       ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
       ${x.id === 'gentle-shell' && x.installed ? `<button class="btn sm" data-act="gsSettings" ${busy ? 'disabled' : ''}>${icon('settings')}Settings</button>` : ''}
       ${x.id === 'openmausbot' && x.installed && x.enabled && x.state === 'running' ? `<button class="btn sm" lang="${locale}" data-act="ombPair" ${busy ? 'disabled' : ''}>${icon('key')}${esc((openmausbotPairCopy[locale] || openmausbotPairCopy.en).pair)}</button>` : ''}
-      ${x.id === 't3code' && x.installed && x.enabled && x.state === 'running' ? `<button class="btn primary sm" lang="${locale}" data-act="t3Pair" ${busy ? 'disabled' : ''}>${icon('key')}${esc((t3codeCardCopy[locale] || t3codeCardCopy.en).pairBtn)}</button><button class="btn sm" lang="${locale}" data-act="t3PublishOnly" ${busy ? 'disabled' : ''}>${icon('bell')}${esc((t3codeCardCopy[locale] || t3codeCardCopy.en).publishBtn)}</button><button class="btn ghost sm" lang="${locale}" data-act="t3Connect" ${busy ? 'disabled' : ''}>${icon('cloud')}${esc((t3codeCardCopy[locale] || t3codeCardCopy.en).connectBtn)}</button>` : ''}
+      ${x.id === 't3code' && x.installed && x.enabled && x.state === 'running' ? `<button class="btn sm" lang="${locale}" data-act="t3Settings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc((t3codeCardCopy[locale] || t3codeCardCopy.en).settings)}</button>` : ''}
       ${x.id === 'tailscale' && x.enabled ? `<button class="btn sm" data-act="tsSettings">${icon('settings')}Settings</button>` : ''}
       ${x.id === 'tailscale' && x.tailscale?.status?.state === 'Running' ? `<button class="btn ghost sm" data-act="tsLogout">Log out</button>` : ''}
       ${GUIDES[x.id] ? `<button class="btn ghost sm" data-act="guide" data-id="${esc(x.id)}">${icon('book')}Setup guide</button>` : ''}
@@ -6150,28 +6167,15 @@ function openmausbotInfo(omb) {
 const t3codeCardCopy = {
   en: {
     tailscaleLabel: 'Connect over Tailscale:',
-    tailscaleHint: 'Expose port 3773 with Homedroid Tailscale HTTPS, then pair from T3 Code (desktop, mobile, or app.t3.codes) with no cloudflared.',
     copyUrl: 'Copy URL',
     copiedUrl: 'URL copied',
-    publishPrompt: 'Optional: enable mobile push notifications (publish-only, no cloudflared tunnel).',
-    publishBtn: 'Mobile push',
     publishPending: 'Sign in on any device to enable mobile push (publish-only):',
     publishOpen: 'Open sign-in',
-    publishActive: 'Mobile push active (publish-only · no cloudflared)',
-    publishPaused: 'Mobile push paused (publish-only · no cloudflared)',
-    publishEnable: 'Resume push',
-    publishDisable: 'Pause push',
-    connectBtn: 'T3 Connect',
-    connectTitle: 'Link with T3 Connect',
-    connectHint: 'Enter the verified email on your T3 account. Approve the generated code in T3 Code on your computer or phone — no sign-in is stored on this device.',
     emailLabel: 'T3 account email',
-    connectSubmit: 'Send join request',
     requestSent: 'T3 Connect request sent — approve the code in T3 Code',
     pendingTitle: 'Approve this code in T3 Code (%1):',
     linked: 'Connected to T3 Connect',
-    unlink: 'Unlink',
     cancel: 'Cancel',
-    cancelRequest: 'Cancel request',
     pairBtn: 'Pair',
     pairTitle: 'Direct pairing token:',
     newCode: 'New token',
@@ -6179,31 +6183,32 @@ const t3codeCardCopy = {
     copy: 'Copy code',
     copied: 'Code copied',
     expiresIn: 'expires in %1',
+    settings: 'Settings',
+    settingsTitle: 'T3 Code settings',
+    choose: 'Choose how your other devices reach T3 Code.',
+    tsTitle: 'Tailscale',
+    tsHint: 'Gives T3 Code a private HTTPS address on your tailnet. Then pair each device once, with a code from this card.',
+    tsWaiting: 'Tailscale is on for T3 Code, but this phone isn’t connected to your tailnet yet.',
+    pushTitle: 'Mobile push',
+    pushHint: 'Optional notifications in the T3 Code phone app, without a tunnel. Pair over Tailscale first: your T3 account will also list this phone under T3 Connect, and that route stays offline.',
+    connectTitle: 'T3 Connect',
+    connectHint: 'Reach this phone from any device signed in to your T3 account, without Tailscale. Uses T3’s own tunnel and includes notifications. You approve a code in T3 Code; no sign-in is stored here.',
+    save: 'Save',
+    saved: 'T3 Code settings saved',
+    failed: 'Could not save T3 Code settings',
+    emailBad: 'Enter the email of your T3 account',
   },
   'pt-BR': {
     tailscaleLabel: 'Conectar via Tailscale:',
-    tailscaleHint: 'Exponha a porta 3773 pelo Tailscale HTTPS do Homedroid e pareie pelo T3 Code (computador, celular ou app.t3.codes) sem cloudflared.',
     copyUrl: 'Copiar URL',
     copiedUrl: 'URL copiada',
-    publishPrompt: 'Opcional: ative notificações push no celular (publish-only, sem túnel cloudflared).',
-    publishBtn: 'Push móvel',
     publishPending: 'Entre em qualquer dispositivo para ativar push móvel (publish-only):',
     publishOpen: 'Abrir login',
-    publishActive: 'Push móvel ativo (publish-only · sem cloudflared)',
-    publishPaused: 'Push móvel pausado (publish-only · sem cloudflared)',
-    publishEnable: 'Retomar push',
-    publishDisable: 'Pausar push',
-    connectBtn: 'T3 Connect',
-    connectTitle: 'Vincular com T3 Connect',
-    connectHint: 'Digite o e-mail verificado da sua conta T3. Aprove o código gerado no T3 Code no computador ou celular — nenhum login fica salvo aqui.',
     emailLabel: 'E-mail da conta T3',
-    connectSubmit: 'Enviar solicitação',
     requestSent: 'Solicitação T3 Connect enviada — aprove o código no T3 Code',
     pendingTitle: 'Aprove este código no T3 Code (%1):',
     linked: 'Conectado ao T3 Connect',
-    unlink: 'Desvincular',
     cancel: 'Cancelar',
-    cancelRequest: 'Cancelar solicitação',
     pairBtn: 'Parear',
     pairTitle: 'Token de pareamento direto:',
     newCode: 'Novo token',
@@ -6211,31 +6216,32 @@ const t3codeCardCopy = {
     copy: 'Copiar código',
     copied: 'Código copiado',
     expiresIn: 'expira em %1',
+    settings: 'Configurações',
+    settingsTitle: 'Configurações do T3 Code',
+    choose: 'Escolha como seus outros dispositivos acessam o T3 Code.',
+    tsTitle: 'Tailscale',
+    tsHint: 'Dá ao T3 Code um endereço HTTPS privado na sua tailnet. Depois pareie cada dispositivo uma vez, com um código deste cartão.',
+    tsWaiting: 'O Tailscale está ligado para o T3 Code, mas este celular ainda não está conectado à sua tailnet.',
+    pushTitle: 'Push móvel',
+    pushHint: 'Notificações opcionais no app T3 Code do celular, sem túnel. Pareie primeiro pelo Tailscale: sua conta T3 também vai listar este celular em T3 Connect, e essa rota fica offline.',
+    connectTitle: 'T3 Connect',
+    connectHint: 'Acesse este celular de qualquer dispositivo conectado à sua conta T3, sem Tailscale. Usa o túnel do próprio T3 e inclui notificações. Você aprova um código no T3 Code; nenhum login fica salvo aqui.',
+    save: 'Salvar',
+    saved: 'Configurações do T3 Code salvas',
+    failed: 'Não foi possível salvar as configurações do T3 Code',
+    emailBad: 'Digite o e-mail da sua conta T3',
   },
   es: {
     tailscaleLabel: 'Conectar por Tailscale:',
-    tailscaleHint: 'Expón el puerto 3773 con Tailscale HTTPS de Homedroid y empareja desde T3 Code (PC, móvil o app.t3.codes) sin cloudflared.',
     copyUrl: 'Copiar URL',
     copiedUrl: 'URL copiada',
-    publishPrompt: 'Opcional: activa notificaciones push en el móvil (publish-only, sin túnel cloudflared).',
-    publishBtn: 'Push móvil',
     publishPending: 'Inicia sesión en cualquier dispositivo para activar push móvil (publish-only):',
     publishOpen: 'Abrir inicio',
-    publishActive: 'Push móvil activo (publish-only · sin cloudflared)',
-    publishPaused: 'Push móvil pausado (publish-only · sin cloudflared)',
-    publishEnable: 'Reanudar push',
-    publishDisable: 'Pausar push',
-    connectBtn: 'T3 Connect',
-    connectTitle: 'Vincular con T3 Connect',
-    connectHint: 'Introduce el correo verificado de tu cuenta T3. Aprueba el código generado desde T3 Code en tu PC o móvil — no se guarda ningún inicio de sesión aquí.',
     emailLabel: 'Correo de tu cuenta T3',
-    connectSubmit: 'Enviar solicitud',
     requestSent: 'Solicitud de T3 Connect enviada — aprueba el código en T3 Code',
     pendingTitle: 'Aprueba este código en T3 Code (%1):',
     linked: 'Conectado a T3 Connect',
-    unlink: 'Desvincular',
     cancel: 'Cancelar',
-    cancelRequest: 'Cancelar solicitud',
     pairBtn: 'Emparejar',
     pairTitle: 'Token de emparejamiento directo:',
     newCode: 'Nuevo token',
@@ -6243,31 +6249,32 @@ const t3codeCardCopy = {
     copy: 'Copiar código',
     copied: 'Código copiado',
     expiresIn: 'caduca en %1',
+    settings: 'Ajustes',
+    settingsTitle: 'Ajustes de T3 Code',
+    choose: 'Elige cómo llegan tus otros dispositivos a T3 Code.',
+    tsTitle: 'Tailscale',
+    tsHint: 'Le da a T3 Code una dirección HTTPS privada en tu tailnet. Después empareja cada dispositivo una vez, con un código de esta tarjeta.',
+    tsWaiting: 'Tailscale está activado para T3 Code, pero este teléfono todavía no está conectado a tu tailnet.',
+    pushTitle: 'Push móvil',
+    pushHint: 'Notificaciones opcionales en la app móvil de T3 Code, sin túnel. Empareja antes por Tailscale: tu cuenta T3 también mostrará este teléfono en T3 Connect, y esa ruta queda sin conexión.',
+    connectTitle: 'T3 Connect',
+    connectHint: 'Accede a este teléfono desde cualquier dispositivo con tu cuenta T3, sin Tailscale. Usa el túnel propio de T3 e incluye notificaciones. Apruebas un código en T3 Code; aquí no se guarda ningún inicio de sesión.',
+    save: 'Guardar',
+    saved: 'Ajustes de T3 Code guardados',
+    failed: 'No se pudieron guardar los ajustes de T3 Code',
+    emailBad: 'Introduce el correo de tu cuenta T3',
   },
   ar: {
     tailscaleLabel: 'الاتصال عبر Tailscale:',
-    tailscaleHint: 'اعرض المنفذ 3773 عبر Tailscale HTTPS في Homedroid ثم أقرن من T3 Code بدون cloudflared.',
     copyUrl: 'نسخ الرابط',
     copiedUrl: 'تم نسخ الرابط',
-    publishPrompt: 'اختياري: فعّل إشعارات الدفع للهاتف (publish-only بدون نفق cloudflared).',
-    publishBtn: 'إشعارات الهاتف',
     publishPending: 'سجّل الدخول من أي جهاز لتفعيل إشعارات الهاتف (publish-only):',
     publishOpen: 'فتح تسجيل الدخول',
-    publishActive: 'إشعارات الهاتف مفعّلة (publish-only · بدون cloudflared)',
-    publishPaused: 'إشعارات الهاتف متوقفة مؤقتاً (publish-only · بدون cloudflared)',
-    publishEnable: 'استئناف الإشعارات',
-    publishDisable: 'إيقاف الإشعارات',
-    connectBtn: 'T3 Connect',
-    connectTitle: 'الربط عبر T3 Connect',
-    connectHint: 'أدخل البريد الإلكتروني المؤكد لحساب T3 الخاص بك، ثم وافق على الرمز الناتج من تطبيق T3 Code على جهاز آخر.',
     emailLabel: 'بريد حساب T3',
-    connectSubmit: 'إرسال طلب الربط',
     requestSent: 'تم إرسال طلب T3 Connect — وافق على الرمز في T3 Code',
     pendingTitle: 'وافق على هذا الرمز في T3 Code (%1):',
     linked: 'متصل عبر T3 Connect',
-    unlink: 'إلغاء الربط',
     cancel: 'إلغاء',
-    cancelRequest: 'إلغاء الطلب',
     pairBtn: 'إقران',
     pairTitle: 'رمز الإقران المباشر:',
     newCode: 'رمز جديد',
@@ -6275,31 +6282,32 @@ const t3codeCardCopy = {
     copy: 'نسخ الرمز',
     copied: 'تم نسخ الرمز',
     expiresIn: 'ينتهي خلال %1',
+    settings: 'الإعدادات',
+    settingsTitle: 'إعدادات T3 Code',
+    choose: 'اختر كيف تصل أجهزتك الأخرى إلى T3 Code.',
+    tsTitle: 'Tailscale',
+    tsHint: 'يمنح T3 Code عنوان HTTPS خاصًا داخل شبكة Tailscale. بعدها أقرن كل جهاز مرة واحدة برمز من هذه البطاقة.',
+    tsWaiting: 'تم تشغيل Tailscale لـ T3 Code، لكن هذا الهاتف غير متصل بشبكتك بعد.',
+    pushTitle: 'إشعارات الهاتف',
+    pushHint: 'إشعارات اختيارية في تطبيق T3 Code للهاتف بدون نفق. أقرن عبر Tailscale أولًا: سيظهر هذا الهاتف أيضًا في حساب T3 ضمن T3 Connect، ويبقى ذلك المسار غير متصل.',
+    connectTitle: 'T3 Connect',
+    connectHint: 'الوصول إلى هذا الهاتف من أي جهاز مسجّل في حساب T3 بدون Tailscale. يستخدم نفق T3 الخاص ويشمل الإشعارات. توافق على رمز في T3 Code، ولا يُحفظ أي تسجيل دخول هنا.',
+    save: 'حفظ',
+    saved: 'تم حفظ إعدادات T3 Code',
+    failed: 'تعذّر حفظ إعدادات T3 Code',
+    emailBad: 'أدخل البريد الإلكتروني لحساب T3',
   },
   ru: {
     tailscaleLabel: 'Подключение через Tailscale:',
-    tailscaleHint: 'Откройте порт 3773 через Tailscale HTTPS в Homedroid и подключитесь из T3 Code (ПК, телефон или app.t3.codes) без cloudflared.',
     copyUrl: 'Копировать URL',
     copiedUrl: 'URL скопирован',
-    publishPrompt: 'Необязательно: включите мобильные push-уведомления (publish-only, без туннеля cloudflared).',
-    publishBtn: 'Push на телефон',
     publishPending: 'Войдите на любом устройстве, чтобы включить мобильные push (publish-only):',
     publishOpen: 'Открыть вход',
-    publishActive: 'Мобильные push активны (publish-only · без cloudflared)',
-    publishPaused: 'Мобильные push на паузе (publish-only · без cloudflared)',
-    publishEnable: 'Включить push',
-    publishDisable: 'Пауза push',
-    connectBtn: 'T3 Connect',
-    connectTitle: 'Подключение к T3 Connect',
-    connectHint: 'Введите подтверждённый email вашего аккаунта T3 и одобрите показанный код в T3 Code на другом устройстве.',
     emailLabel: 'Email аккаунта T3',
-    connectSubmit: 'Отправить запрос',
     requestSent: 'Запрос T3 Connect отправлен — одобрите код в T3 Code',
     pendingTitle: 'Одобрите этот код в T3 Code (%1):',
     linked: 'Подключено к T3 Connect',
-    unlink: 'Отвязать',
     cancel: 'Отмена',
-    cancelRequest: 'Отменить запрос',
     pairBtn: 'Подключить',
     pairTitle: 'Токен прямого подключения:',
     newCode: 'Новый токен',
@@ -6307,31 +6315,32 @@ const t3codeCardCopy = {
     copy: 'Копировать код',
     copied: 'Код скопирован',
     expiresIn: 'истекает через %1',
+    settings: 'Настройки',
+    settingsTitle: 'Настройки T3 Code',
+    choose: 'Выберите, как другие устройства будут подключаться к T3 Code.',
+    tsTitle: 'Tailscale',
+    tsHint: 'Даёт T3 Code приватный HTTPS-адрес в вашей tailnet. Затем один раз подключите каждое устройство кодом с этой карточки.',
+    tsWaiting: 'Tailscale включён для T3 Code, но телефон ещё не подключён к вашей tailnet.',
+    pushTitle: 'Push на телефон',
+    pushHint: 'Необязательные уведомления в мобильном приложении T3 Code, без туннеля. Сначала подключитесь через Tailscale: аккаунт T3 тоже покажет этот телефон в T3 Connect, и этот маршрут останется офлайн.',
+    connectTitle: 'T3 Connect',
+    connectHint: 'Доступ к телефону с любого устройства с вашим аккаунтом T3, без Tailscale. Использует собственный туннель T3 и включает уведомления. Вы подтверждаете код в T3 Code; вход здесь не сохраняется.',
+    save: 'Сохранить',
+    saved: 'Настройки T3 Code сохранены',
+    failed: 'Не удалось сохранить настройки T3 Code',
+    emailBad: 'Введите email аккаунта T3',
   },
   'zh-TW': {
     tailscaleLabel: '透過 Tailscale 連線：',
-    tailscaleHint: '透過 Homedroid 的 Tailscale HTTPS 開放 3773 連接埠，再從 T3 Code（電腦、手機或 app.t3.codes）配對，無需 cloudflared。',
     copyUrl: '複製網址',
     copiedUrl: '已複製網址',
-    publishPrompt: '選用：啟用手機推播通知（publish-only，不啟用 cloudflared 通道）。',
-    publishBtn: '手機推播',
     publishPending: '在任一裝置登入以啟用手機推播（publish-only）：',
     publishOpen: '開啟登入',
-    publishActive: '手機推播已啟用（publish-only · 無 cloudflared）',
-    publishPaused: '手機推播已暫停（publish-only · 無 cloudflared）',
-    publishEnable: '恢復推播',
-    publishDisable: '暫停推播',
-    connectBtn: 'T3 Connect',
-    connectTitle: '透過 T3 Connect 連結',
-    connectHint: '輸入您 T3 帳號已驗證的電子郵件，並在另一台裝置的 T3 Code 中核准產生的代碼。',
     emailLabel: 'T3 帳號電子郵件',
-    connectSubmit: '傳送加入要求',
     requestSent: '已傳送 T3 Connect 要求 — 請在 T3 Code 核准代碼',
     pendingTitle: '請在 T3 Code 核准此代碼 (%1)：',
     linked: '已連線至 T3 Connect',
-    unlink: '解除連結',
     cancel: '取消',
-    cancelRequest: '取消要求',
     pairBtn: '配對',
     pairTitle: '直接配對權杖：',
     newCode: '新權杖',
@@ -6339,74 +6348,89 @@ const t3codeCardCopy = {
     copy: '複製代碼',
     copied: '已複製代碼',
     expiresIn: '將於 %1 後過期',
+    settings: '設定',
+    settingsTitle: 'T3 Code 設定',
+    choose: '選擇其他裝置連線到 T3 Code 的方式。',
+    tsTitle: 'Tailscale',
+    tsHint: '為 T3 Code 提供 tailnet 內的私人 HTTPS 位址，之後用此卡片的代碼為每台裝置配對一次。',
+    tsWaiting: 'T3 Code 已啟用 Tailscale，但這支手機尚未連線到您的 tailnet。',
+    pushTitle: '手機推播',
+    pushHint: 'T3 Code 手機 App 的選用通知，不使用通道。請先透過 Tailscale 配對：您的 T3 帳號也會在 T3 Connect 列出這支手機，該路由會維持離線。',
+    connectTitle: 'T3 Connect',
+    connectHint: '不需 Tailscale，即可從任何登入 T3 帳號的裝置連線到這支手機。使用 T3 自己的通道並包含通知。您在 T3 Code 核准代碼；此處不會儲存登入資訊。',
+    save: '儲存',
+    saved: '已儲存 T3 Code 設定',
+    failed: '無法儲存 T3 Code 設定',
+    emailBad: '請輸入 T3 帳號的電子郵件',
+  },
+  de: {
+    tailscaleLabel: 'Über Tailscale verbinden:',
+    copyUrl: 'URL kopieren',
+    copiedUrl: 'URL kopiert',
+    publishPending: 'Melde dich auf einem beliebigen Gerät an, um Push zu aktivieren:',
+    publishOpen: 'Anmeldung öffnen',
+    emailLabel: 'E-Mail des T3-Kontos',
+    requestSent: 'T3-Connect-Anfrage gesendet – bestätige den Code in T3 Code',
+    pendingTitle: 'Bestätige diesen Code in T3 Code (%1):',
+    linked: 'Mit T3 Connect verbunden',
+    cancel: 'Abbrechen',
+    pairBtn: 'Koppeln',
+    pairTitle: 'Kopplungscode:',
+    newCode: 'Neuer Code',
+    open: 'Kopplung öffnen',
+    copy: 'Code kopieren',
+    copied: 'Code kopiert',
+    expiresIn: 'läuft in %1 ab',
+    settings: 'Einstellungen',
+    settingsTitle: 'T3-Code-Einstellungen',
+    choose: 'Wähle, wie deine anderen Geräte T3 Code erreichen.',
+    tsTitle: 'Tailscale',
+    tsHint: 'Gibt T3 Code eine private HTTPS-Adresse in deinem Tailnet. Kopple danach jedes Gerät einmal mit einem Code von dieser Karte.',
+    tsWaiting: 'Tailscale ist für T3 Code aktiv, aber dieses Handy ist noch nicht mit deinem Tailnet verbunden.',
+    pushTitle: 'Push aufs Handy',
+    pushHint: 'Optionale Benachrichtigungen in der T3-Code-App, ohne Tunnel. Kopple zuerst über Tailscale: Dein T3-Konto zeigt dieses Handy auch unter T3 Connect, und diese Route bleibt offline.',
+    connectTitle: 'T3 Connect',
+    connectHint: 'Erreiche dieses Handy ohne Tailscale von jedem Gerät mit deinem T3-Konto. Nutzt den eigenen Tunnel von T3 und enthält Benachrichtigungen. Du bestätigst einen Code in T3 Code; hier wird keine Anmeldung gespeichert.',
+    save: 'Speichern',
+    saved: 'T3-Code-Einstellungen gespeichert',
+    failed: 'T3-Code-Einstellungen konnten nicht gespeichert werden',
+    emailBad: 'Gib die E-Mail deines T3-Kontos ein',
   },
 };
+/** Only what is turned on in Settings shows here: the address and Pair for Tailscale, codes waiting for approval, T3 Connect. */
 function t3codeInfo(t3) {
   if (!t3) return '';
   const locale = moduleConnectionLocale(), copy = t3codeCardCopy[locale] || t3codeCardCopy.en;
   const dir = locale === 'ar' ? ' dir="rtl"' : '';
+  const note = (name, text, actions = '') => `<div class="notice info wrap" lang="${locale}"${dir}>${icon(name)}<span>${text}</span>${actions ? `<div class="notice-actions">${actions}</div>` : ''}</div>`;
+  const copyBtn = (value, what, label) => `<button type="button" class="btn ghost sm icon" data-act="copy" data-text="${esc(value)}" data-what="${esc(what)}" title="${esc(label)}" aria-label="${esc(label)}">${icon('copy')}</button>`;
+  const code = value => value ? ` <span class="pair-code">${esc(value)}</span>` : '';
   const parts = [];
-  if (t3.pairToken) {
-    const pairUrl = t3.pairUrl || `${appUrl(3773)}/pair#token=${encodeURIComponent(t3.pairToken)}`;
+  if (t3.tailscaleOn && t3.pairToken && t3.pairUrl) {
     const left = t3.pairRemainingSec != null ? Math.max(0, Math.floor(t3.pairRemainingSec)) : null;
     const ttl = left != null ? ` <span class="hint">${esc(copy.expiresIn.replace('%1', `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`))}</span>` : '';
-    parts.push(
-      `<div class="notice info wrap" lang="${locale}"${dir}>${icon('key')}<span>${esc(copy.pairTitle)} <span class="pair-code">${esc(t3.pairToken)}</span>${ttl}</span>`
-      + `<div class="notice-actions"><button type="button" class="btn ghost sm icon" data-act="copy" data-text="${esc(t3.pairToken)}" data-what="${esc(copy.copied)}" title="${esc(copy.copy)}" aria-label="${esc(copy.copy)}">${icon('copy')}</button>`
-      + `<a class="btn primary sm" href="${esc(pairUrl)}" target="_blank" rel="noopener">${esc(copy.open)}</a>`
-      + `<button type="button" class="btn sm" data-act="t3Pair">${esc(copy.newCode)}</button></div></div>`,
-    );
-  } else if (t3.tailscaleUrl) {
-    parts.push(
-      `<div class="notice info wrap" lang="${locale}"${dir}>${icon('terminal')}<span>${esc(copy.tailscaleLabel)} <code translate="no">${esc(t3.tailscaleUrl)}</code></span>`
-      + `<div class="notice-actions"><button type="button" class="btn ghost sm icon" data-act="copy" data-text="${esc(t3.tailscaleUrl)}" data-what="${esc(copy.copiedUrl)}" title="${esc(copy.copyUrl)}" aria-label="${esc(copy.copyUrl)}">${icon('copy')}</button>`
-      + `<button type="button" class="btn primary sm" data-act="t3Pair">${esc(copy.pairBtn)}</button></div></div>`,
-    );
-  } else {
-    parts.push(
-      `<div class="notice info wrap" lang="${locale}"${dir}>${icon('terminal')}<span>${esc(copy.tailscaleHint)}</span>`
-      + `<div class="notice-actions"><button type="button" class="btn primary sm" data-act="t3Pair">${esc(copy.pairBtn)}</button></div></div>`,
-    );
+    parts.push(note('key', esc(copy.pairTitle) + code(t3.pairToken) + ttl, copyBtn(t3.pairUrl, copy.copiedUrl, copy.copyUrl)
+      + `<a class="btn primary sm" href="${esc(t3.pairUrl)}" target="_blank" rel="noopener">${esc(copy.open)}</a>`
+      + `<button type="button" class="btn sm" data-act="t3Pair">${esc(copy.newCode)}</button>`));
+  } else if (t3.tailscaleOn && t3.tailscaleUrl) {
+    parts.push(note('external', `${esc(copy.tailscaleLabel)} <code translate="no">${esc(t3.tailscaleUrl)}</code>`, copyBtn(t3.tailscaleUrl, copy.copiedUrl, copy.copyUrl)
+      + `<button type="button" class="btn primary sm" data-act="t3Pair">${esc(copy.pairBtn)}</button>`));
+  } else if (t3.tailscaleOn) {
+    parts.push(note('alert', esc(copy.tsWaiting)));
   }
   if (t3.publishAuthUrl) {
-    const codeHtml = t3.publishAuthCode ? ` <span class="pair-code">${esc(t3.publishAuthCode)}</span>` : '';
-    const copyCodeBtn = t3.publishAuthCode
-      ? `<button type="button" class="btn ghost sm icon" data-act="copy" data-text="${esc(t3.publishAuthCode)}" data-what="${esc(copy.copied)}" title="${esc(copy.copy)}" aria-label="${esc(copy.copy)}">${icon('copy')}</button>`
-      : '';
-    parts.push(
-      `<div class="notice info wrap" lang="${locale}"${dir}>${icon('bell')}<span>${esc(copy.publishPending)}${codeHtml}</span>`
-      + `<div class="notice-actions">${copyCodeBtn}<a class="btn primary sm" href="${esc(t3.publishAuthUrl)}" target="_blank" rel="noopener">${esc(copy.publishOpen)}</a>`
-      + `<button type="button" class="btn ghost sm" data-act="t3PublishOnlyCancel">${esc(copy.cancel)}</button></div></div>`,
-    );
-  } else if (t3.linked && t3.linkMode === 'publish_only') {
-    const active = t3.publishAgentActivity !== false;
-    parts.push(
-      `<div class="notice info wrap" lang="${locale}"${dir}>${icon('bell')}<span>${esc(active ? copy.publishActive : copy.publishPaused)}</span>`
-      + `<div class="notice-actions"><button type="button" class="btn sm" data-act="t3PublishToggle" data-enabled="${active ? 'false' : 'true'}">${esc(active ? copy.publishDisable : copy.publishEnable)}</button>`
-      + `<button type="button" class="btn ghost sm" data-act="t3ConnectUnlink">${esc(copy.unlink)}</button></div></div>`,
-    );
-  } else if (t3.linked) {
-    const relay = t3.relayUrl ? ` <code translate="no">${esc(t3.relayUrl)}</code>` : '';
-    parts.push(
-      `<div class="notice info wrap" lang="${locale}"${dir}>${icon('cloud')}<span>${esc(copy.linked)}${relay}</span>`
-      + `<div class="notice-actions"><button type="button" class="btn ghost sm" data-act="t3ConnectUnlink">${esc(copy.unlink)}</button></div></div>`,
-    );
-  } else if ((t3.requestStatus === 'pending' || t3.requestStatus === 'approved') && t3.requestCode) {
-    const who = t3.requestFor || 'T3 Connect';
-    parts.push(
-      `<div class="notice info wrap" lang="${locale}"${dir}>${icon('cloud')}<span>${esc(copy.pendingTitle.replace('%1', who))} <span class="pair-code">${esc(t3.requestCode)}</span></span>`
-      + `<div class="notice-actions"><button type="button" class="btn ghost sm icon" data-act="copy" data-text="${esc(t3.requestCode)}" data-what="${esc(copy.copied)}" title="${esc(copy.copy)}" aria-label="${esc(copy.copy)}">${icon('copy')}</button>`
-      + `<button type="button" class="btn ghost sm" data-act="t3ConnectCancel">${esc(copy.cancelRequest)}</button></div></div>`,
-    );
-  } else {
-    parts.push(
-      `<div class="notice info wrap" lang="${locale}"${dir}>${icon('bell')}<span>${esc(copy.publishPrompt)}</span>`
-      + `<div class="notice-actions"><button type="button" class="btn sm" data-act="t3PublishOnly">${esc(copy.publishBtn)}</button></div></div>`,
-    );
+    parts.push(note('info', esc(copy.publishPending) + code(t3.publishAuthCode), (t3.publishAuthCode ? copyBtn(t3.publishAuthCode, copy.copied, copy.copy) : '')
+      + `<a class="btn primary sm" href="${esc(t3.publishAuthUrl)}" target="_blank" rel="noopener">${esc(copy.publishOpen)}</a>`));
   }
-  if (t3.error) {
-    parts.push(`<div class="notice" lang="${locale}"${dir}>${icon('alert')}<span>${esc(t3.error)}</span></div>`);
+  if (t3.connectOn && t3.requestCode) {
+    parts.push(note('cloud', esc(copy.pendingTitle.replace('%1', t3.requestFor || 'T3')) + code(t3.requestCode), copyBtn(t3.requestCode, copy.copied, copy.copy)));
+  } else if (t3.connectOn) {
+    parts.push(note('cloud', esc(copy.linked)));
   }
+  if (!t3.tailscaleOn && !t3.connectOn && !t3.publishAuthUrl) {
+    parts.push(note('settings', esc(copy.choose), `<button type="button" class="btn primary sm" data-act="t3Settings">${esc(copy.settings)}</button>`));
+  }
+  if (t3.error) parts.push(`<div class="notice" lang="${locale}"${dir}>${icon('alert')}<span>${esc(t3.error)}</span></div>`);
   return parts.join('');
 }
 function tailscaleInfo(t) {
@@ -8098,27 +8122,7 @@ const ACT = {
     } catch (e) { toast(e.message || 'Could not create pairing code', true); }
     finally { if (b) b.disabled = false; }
   },
-  t3Connect: () => t3CodeConnectDialog(),
-  async t3ConnectCancel(b) {
-    const targetNode = node;
-    if (b) b.disabled = true;
-    try {
-      const st = await api('modules/t3code/connect/cancel', {method: 'POST', body: {}, at: targetNode});
-      const mod = findMod('t3code');
-      if (mod) { mod.t3code = st; drawModuleList(); }
-    } catch (e) { toast(e.message || 'Could not cancel T3 Connect request', true); }
-    finally { if (b) b.disabled = false; }
-  },
-  async t3ConnectUnlink(b) {
-    const targetNode = node;
-    if (b) b.disabled = true;
-    try {
-      const st = await api('modules/t3code/connect/unlink', {method: 'POST', body: {}, at: targetNode});
-      const mod = findMod('t3code');
-      if (mod) { mod.t3code = st; drawModuleList(); }
-    } catch (e) { toast(e.message || 'Could not unlink T3 Connect', true); }
-    finally { if (b) b.disabled = false; }
-  },
+  t3Settings: () => t3CodeSettings(),
   async t3Pair(b) {
     const targetNode = node;
     if (b) b.disabled = true;
@@ -8127,37 +8131,6 @@ const ACT = {
       const mod = findMod('t3code');
       if (mod) { mod.t3code = st; drawModuleList(); }
     } catch (e) { toast(e.message || 'Could not create pairing token', true); }
-    finally { if (b) b.disabled = false; }
-  },
-  async t3PublishOnly(b) {
-    const targetNode = node;
-    if (b) b.disabled = true;
-    try {
-      const st = await api('modules/t3code/publish-only', {method: 'POST', body: {}, at: targetNode});
-      const mod = findMod('t3code');
-      if (mod) { mod.t3code = st; drawModuleList(); }
-    } catch (e) { toast(e.message || 'Could not start publish-only sign-in', true); }
-    finally { if (b) b.disabled = false; }
-  },
-  async t3PublishOnlyCancel(b) {
-    const targetNode = node;
-    if (b) b.disabled = true;
-    try {
-      const st = await api('modules/t3code/publish-only/cancel', {method: 'POST', body: {}, at: targetNode});
-      const mod = findMod('t3code');
-      if (mod) { mod.t3code = st; drawModuleList(); }
-    } catch (e) { toast(e.message || 'Could not cancel publish-only sign-in', true); }
-    finally { if (b) b.disabled = false; }
-  },
-  async t3PublishToggle(b) {
-    const targetNode = node;
-    const enabled = b?.dataset?.enabled === 'true';
-    if (b) b.disabled = true;
-    try {
-      const st = await api('modules/t3code/publish', {method: 'POST', body: {enabled}, at: targetNode});
-      const mod = findMod('t3code');
-      if (mod) { mod.t3code = st; drawModuleList(); }
-    } catch (e) { toast(e.message || 'Could not update mobile notifications', true); }
     finally { if (b) b.disabled = false; }
   },
   addCustomMod: () => addCustomMod(),

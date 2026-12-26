@@ -699,4 +699,23 @@
     <string name="battery_guard_not_charging_title">لم يُستأنف الشحن</string>
     <string name="battery_guard_not_charging_body">طلبت حماية البطارية من المقبس أن يعمل منذ %1$d دقائق ولا يزال الهاتف لا يشحن (%2$d%%). تأكد من أن المقبس يستجيب وأن الشاحن موصول بالكهرباء.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="t3code_tailscale_supporting">عنوان HTTPS خاص داخل شبكة Tailscale</string>
+    <string name="t3code_pair">إقران جهاز</string>
+    <string name="t3code_pair_supporting">ينشئ رمزًا يُستخدم مرة واحدة</string>
+    <string name="t3code_pair_hint">افتح هذا الرابط على الجهاز الآخر أو الصقه في T3 Code ضمن Settings &gt; Environments &gt; Add environment. يعمل مرة واحدة وينتهي خلال دقائق.</string>
+    <string name="t3code_push">إشعارات الهاتف</string>
+    <string name="t3code_push_supporting">إشعارات فقط بدون نفق. أقرن عبر Tailscale أولًا</string>
+    <string name="t3code_push_sign_in">سجّل الدخول إلى حساب T3 بهذا الرمز لتفعيل الإشعارات.</string>
+    <string name="t3code_connect_supporting">الوصول إلى هذا الهاتف بدون Tailscale عبر حساب T3</string>
+    <string name="t3code_connect_hint">يطلب Homedroid الانضمام إلى حساب T3. توافق على رمز في T3 Code، ولا يُحفظ أي تسجيل دخول على هذا الهاتف.</string>
+    <string name="t3code_email">البريد الإلكتروني لحساب T3</string>
+    <string name="t3code_email_invalid">أدخل بريدًا إلكترونيًا صالحًا</string>
+    <string name="t3code_send">إرسال الطلب</string>
+    <string name="t3code_approve">الموافقة في T3 Code</string>
+    <string name="t3code_approve_hint">وافق على هذا الرمز في T3 Code من جهاز آخر.</string>
+    <string name="t3code_open_sign_in">فتح تسجيل الدخول</string>
+    <string name="t3code_copy_link">نسخ الرابط</string>
+    <string name="t3code_link">رابط الإقران</string>
+    <string name="t3code_working">لحظة…</string>
+    <string name="t3code_not_running">شغّل T3 Code أولًا</string>
 </resources>
