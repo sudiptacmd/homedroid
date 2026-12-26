@@ -7429,8 +7429,8 @@ const ACT = {
     try { await api('update/allow-installs', {method: 'POST'}); toast('Look at the phone: it explains this and opens the Android setting'); } catch (e) { toast(e.message, true); }
     renderUpdate();
   },
-  tunnelSettings,
   tsSettings,
+  tunnelSettings,
   tsLogin: () => run(api('tailscale/login', {method: 'POST'}), 'Asking Tailscale for a login link'),
   async tsLogout() {
     if (await ask({title: 'Log out of Tailscale?', text: 'The phone leaves your tailnet until you log in again. Turn the module off instead to just pause it.', confirm: 'Log out', danger: true}))
