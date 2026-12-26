@@ -296,11 +296,26 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
 .fname { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .fname a { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .fname a:hover { color: var(--accent); text-decoration: none; }
-.ficon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--code); color: var(--muted); }
+.ficon { position: relative; overflow: hidden; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex: none; background: var(--code); color: var(--muted); }
 .ficon svg.i { width: 16px; height: 16px; }
 .ficon.dir { background: var(--accent-soft); color: var(--accent); }
 .ficon.video { background: var(--k-video-bg); color: var(--k-video); } .ficon.image { background: var(--k-image-bg); color: var(--k-image); }
 .ficon.audio { background: var(--k-audio-bg); color: var(--k-audio); } .ficon.archive { background: var(--k-archive-bg); color: var(--k-archive); }
+.fthumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; padding: 12px; }
+.fcard { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.fcard:hover { background: var(--surface-2); border-color: var(--line-2); }
+.fcard-media { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: calc(var(--r-sm) - 2px); display: grid; place-items: center; background: var(--code); color: var(--muted); text-decoration: none; }
+.fcard-media svg.i { width: 28px; height: 28px; }
+.fcard-media.dir { background: var(--accent-soft); color: var(--accent); }
+.fcard-media.video { background: var(--k-video-bg); color: var(--k-video); } .fcard-media.image { background: var(--k-image-bg); color: var(--k-image); }
+.fcard-media.audio { background: var(--k-audio-bg); color: var(--k-audio); } .fcard-media.archive { background: var(--k-archive-bg); color: var(--k-archive); }
+.fcard-name { color: var(--text); font-size: calc(13.5px * var(--fs)); font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.fcard-name:hover { color: var(--accent); text-decoration: none; }
+.fcard-foot { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fcard-meta { color: var(--muted); font-size: calc(12px * var(--fs)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-variant-numeric: tabular-nums; }
+.fcard-acts { display: inline-flex; gap: 2px; flex: none; }
+.fgrid .empty { grid-column: 1 / -1; }
 .ftable .acts { display: inline-flex; gap: 2px; opacity: 0; transition: opacity .1s; }
 .ftable tr:hover .acts, .ftable tr:focus-within .acts { opacity: 1; }
 @media (hover: none) { .ftable .acts { opacity: 1; } }
@@ -316,6 +331,7 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
   .ftable td:first-child { width: 100%; max-width: 0; }
   .ftable .c-acts { width: 46px; }
   .ftable td { padding: 6px 8px 6px 12px; }
+  .fgrid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; padding: 8px; }
   .toolbar .lbl { display: none; }
 }
 
@@ -1212,6 +1228,8 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.1"/></symbol>
   <symbol id="i-port" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.3 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.3-3.5-8.5s1-6 3.5-8.5z"/></symbol>
   <symbol id="i-git" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 12h6M15 12h6"/></symbol>
@@ -1652,6 +1670,10 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <select id="fRoot" aria-label="Location"></select>
         <span class="hint" id="fFree"></span>
         <div class="grow"></div>
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" data-act="filesView" data-view="list" aria-pressed="true" title="List view" aria-label="List view"><svg class="i"><use href="#i-list"/></svg></button>
+          <button type="button" data-act="filesView" data-view="grid" aria-pressed="false" title="Grid view" aria-label="Grid view"><svg class="i"><use href="#i-grid"/></svg></button>
+        </div>
         <button class="btn" data-act="mkdir" title="New folder"><svg class="i"><use href="#i-folder-plus"/></svg><span class="lbl">New folder</span></button>
         <button class="btn" data-act="pickDir" title="Upload a folder"><svg class="i"><use href="#i-folder"/></svg><span class="lbl">Upload folder</span></button>
         <button class="btn primary" data-act="pickFiles"><svg class="i"><use href="#i-upload"/></svg>Upload</button>
@@ -1668,6 +1690,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
           </tr></thead>
           <tbody id="fRows"></tbody>
         </table>
+        <div class="fgrid hidden" id="fGrid"></div>
       </div>
       <div class="hint" style="margin-top:10px">Drop files or folders on the list to upload them into the open folder. Folders download as zip files.</div>
     </section>
@@ -2189,6 +2212,9 @@ const DASH_ROWS = [
   ['New deployment', 'Novo deploy', 'عملية نشر جديدة', 'Новое развёртывание', 'Neues Deployment'],
   ['Move files between this device and the phone.', 'Mova arquivos entre este dispositivo e o celular.', 'انقل الملفات بين هذا الجهاز والهاتف.', 'Переносите файлы между этим устройством и телефоном.', 'Verschiebe Dateien zwischen diesem Gerät und dem Handy.'],
   ['Location', 'Local', 'الموقع', 'Расположение', 'Ort'],
+  ['View', 'Visualização', 'العرض', 'Вид', 'Ansicht'],
+  ['List view', 'Visualização em lista', 'عرض القائمة', 'Вид списком', 'Listenansicht'],
+  ['Grid view', 'Visualização em grade', 'عرض الشبكة', 'Вид сеткой', 'Rasteransicht'],
   ['New folder', 'Nova pasta', 'مجلد جديد', 'Новая папка', 'Neuer Ordner'],
   ['Upload a folder', 'Enviar uma pasta', 'رفع مجلد', 'Загрузить папку', 'Ordner hochladen'],
   ['Upload folder', 'Enviar pasta', 'رفع المجلد', 'Загрузить папку', 'Ordner hochladen'],
@@ -6437,9 +6463,13 @@ async function showLogs(svc, name) {
 $('#logs').addEventListener('close', () => clearInterval(logTimer));
 
 // ---- Files -----------------------------------------------------------------------------
-const files = {root: stored('filesRoot'), path: '', entries: [], sort: 'name', desc: false, uploads: [], active: null};
+const files = {root: stored('filesRoot'), path: '', entries: [], sort: 'name', desc: false, view: stored('filesView') === 'grid' ? 'grid' : 'list', uploads: [], active: null};
 const fUrl = (path, dl = false) => `${apiBase()}files/${encodeURIComponent(files.root)}${dl ? '/download' : ''}?path=${encodeURIComponent(path)}`;
 const KINDS = {video: /\.(mp4|m4v|mkv|webm|mov|avi|ts|wmv)$/i, image: /\.(jpe?g|png|gif|webp|avif|heic|bmp|svg)$/i, audio: /\.(mp3|m4a|aac|flac|ogg|opus|wav)$/i, archive: /\.(zip|tar|gz|tgz|xz|7z|rar|iso|apk)$/i};
+const THUMBS = /\.(jpe?g|png|gif|webp|bmp|heic|heif|avif|mp4|m4v|mkv|webm|mov|avi|3gp|wmv)$/i;
+const canThumb = name => { const base = String(name).split('/').pop(), dot = base.lastIndexOf('.'); return dot > 0 && dot < base.length - 1 && THUMBS.test(base); };
+const fThumbUrl = (path, e) => `${apiBase()}files/${encodeURIComponent(files.root)}/thumb?path=${encodeURIComponent(path)}&v=${encodeURIComponent(`${e.size}-${e.modified}`)}`;
+const fThumbImg = (path, e) => !e.dir && canThumb(e.name) ? `<img class="fthumb" loading="lazy" decoding="async" src="${esc(fThumbUrl(path, e))}" alt="">` : '';
 const OPENABLE = /\.(mp4|m4v|webm|mov|mp3|m4a|aac|flac|ogg|opus|wav|jpe?g|png|gif|webp|avif|bmp|pdf|txt|log|srt|vtt|md|json|conf|ya?ml|csv|xml)$/i;
 const kind = name => Object.keys(KINDS).find(k => KINDS[k].test(name)) || 'file';
 const dateFmt = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
@@ -6460,6 +6490,9 @@ async function renderFiles() {
   $('#fRoot').value = `${node || ''}|${files.root || ''}`;
   if (!files.root) {
     setHTML($('#fCrumbs'), '');
+    $('#fBox .ftable').classList.remove('hidden');
+    $('#fGrid').classList.add('hidden');
+    setHTML($('#fGrid'), '');
     return setHTML($('#fRows'), `<tr><td colspan="4"><div class="empty">No locations yet. Install an app, or allow file access in the phone app.</div></td></tr>`);
   }
   store('filesRoot', files.root);
@@ -6474,18 +6507,44 @@ async function renderFiles() {
   drawFiles();
 }
 function drawFiles() {
-  const {sort, desc} = files, dir = desc ? -1 : 1;
+  const {sort, desc, view} = files, dir = desc ? -1 : 1, isGrid = view === 'grid';
   const list = [...files.entries].sort((a, b) => (b.dir - a.dir) ||
     dir * (sort === 'name' ? a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}) : a[sort] - b[sort]));
+  $$('[data-act="filesView"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === (isGrid ? 'grid' : 'list'))));
+  $('#fBox .ftable').classList.toggle('hidden', isGrid);
+  $('#fGrid').classList.toggle('hidden', !isGrid);
   $$('.ftable th[data-sort]').forEach(th => th.dataset.label ??= th.textContent);
   $$('.ftable th[data-sort]').forEach(th => th.setAttribute('aria-sort', th.dataset.sort === sort ? (desc ? 'descending' : 'ascending') : 'none'));
   $$('.ftable th[data-sort]').forEach(th => th.textContent = th.dataset.label + (th.dataset.sort === sort ? (desc ? ' ↓' : ' ↑') : ''));
   const parent = files.path.split('/').slice(0, -1).join('/');
+  if (isGrid) {
+    setHTML($('#fRows'), '');
+    return setHTML($('#fGrid'), (files.path ? `<div class="fcard"><a class="fcard-media" role="link" tabindex="-1" aria-hidden="true" data-act="cd" data-path="${esc(parent)}">${icon('up')}</a><a class="fcard-name" role="link" tabindex="0" data-act="cd" data-path="${esc(parent)}">Up one folder</a></div>` : '')
+      + list.map(e => {
+        const p = join(files.path, e.name), k = e.dir ? 'dir' : kind(e.name), url = esc(fUrl(p, true)), thumb = fThumbImg(p, e);
+        const media = `${icon(e.dir ? 'folder' : k)}${thumb}`;
+        return `<div class="fcard">
+          ${e.dir
+            ? `<a class="fcard-media ${k}" role="link" tabindex="-1" aria-hidden="true" data-act="cd" data-path="${esc(p)}">${media}</a><a class="fcard-name" role="link" tabindex="0" data-act="cd" data-path="${esc(p)}" title="${esc(e.name)}" translate="no">${esc(e.name)}</a>`
+            : `<a class="fcard-media ${k}" href="${url}" download tabindex="-1" aria-hidden="true">${media}</a><a class="fcard-name" href="${url}" download title="Download ${esc(e.name)}" translate="no">${esc(e.name)}</a>`}
+          <div class="fcard-foot">
+            <span class="fcard-meta">${e.dir ? '' : bytes(e.size)}</span>
+            <div class="fcard-acts">
+              ${!e.dir && OPENABLE.test(e.name) ? `<a class="btn ghost sm icon" href="${url}&amp;inline=1" target="_blank" rel="noopener" title="Open in the browser" aria-label="Open">${icon('external')}</a>` : ''}
+              <a class="btn ghost sm icon" href="${url}" ${e.dir ? '' : 'download'} title="${e.dir ? 'Download as zip' : 'Download'}" aria-label="Download">${icon('download')}</a>
+              <button class="btn ghost sm icon" data-act="fileMenu" data-path="${esc(p)}" data-dir="${e.dir}" title="More" aria-label="More">${icon('more')}</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('')
+      + (list.length ? '' : `<div class="empty">${icon('folder')}<div>This folder is ready for your files.</div><button class="btn primary" data-act="pickFiles">Upload files</button></div>`));
+  }
+  setHTML($('#fGrid'), '');
   setHTML($('#fRows'), (files.path ? `<tr><td colspan="4"><div class="fname"><span class="ficon">${icon('up')}</span><a role="link" tabindex="0" data-act="cd" data-path="${esc(parent)}">Up one folder</a></div></td></tr>` : '')
     + list.map(e => {
-      const p = join(files.path, e.name), k = e.dir ? 'dir' : kind(e.name), url = esc(fUrl(p, true));
+      const p = join(files.path, e.name), k = e.dir ? 'dir' : kind(e.name), url = esc(fUrl(p, true)), thumb = fThumbImg(p, e);
       return `<tr>
-        <td><div class="fname"><span class="ficon ${k}">${icon(e.dir ? 'folder' : k)}</span>${e.dir
+        <td><div class="fname"><span class="ficon ${k}">${icon(e.dir ? 'folder' : k)}${thumb}</span>${e.dir
           ? `<a role="link" tabindex="0" data-act="cd" data-path="${esc(p)}" translate="no">${esc(e.name)}</a>`
           : `<a href="${url}" download title="Download ${esc(e.name)}" translate="no">${esc(e.name)}</a>`}</div></td>
         <td class="c-size">${e.dir ? '' : bytes(e.size)}</td>
@@ -6641,6 +6700,10 @@ $('#fBox .ftable thead').onclick = e => {
 };
 // Drag and drop, including whole folders.
 const dropBox = $('#fBox');
+dropBox.addEventListener('error', e => {
+  const img = e.target;
+  if (img && img.tagName === 'IMG' && img.classList.contains('fthumb')) img.remove();
+}, true);
 let dragDepth = 0;
 dropBox.addEventListener('dragenter', e => { if (e.dataTransfer.types.includes('Files')) { dragDepth++; dropBox.classList.add('over'); } });
 dropBox.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; dropBox.classList.remove('over'); } });
@@ -7432,6 +7495,7 @@ const ACT = {
     items.push({icon: 'trash', label: 'Delete…', danger: true, run: () => removeFile(p, dir)});
     openMenu(b, items);
   },
+  filesView(b) { files.view = b.dataset.view === 'grid' ? 'grid' : 'list'; store('filesView', files.view); drawFiles(); },
   pickFiles: () => $('#fPick').click(),
   pickDir: () => $('#fPickDir').click(),
   cancelUploads() { files.uploads.forEach(u => { if (u.state === 'waiting') u.state = 'cancelled'; }); files.active?.xhr?.abort(); drawTray(); },

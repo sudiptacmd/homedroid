@@ -666,6 +666,36 @@ test('mock file upload, collision, move, cross-phone transfer, download and dele
   assert.equal((await f.request('files/home?path=demo/renamed.txt', 'DELETE')).status, 200);
   assert.equal((await f.request('files/home?path=demo')).data.entries.length, 0);
 });
+test('mock file thumbnails serve JPEG with safe headers for media only and deny SVG/viewers/traversal', async t => {
+  const f = await fixture(t), headers = {Authorization: 'Bearer demo'};
+  const img = await fetch(`${f.base}/api/files/media/thumb?path=${encodeURIComponent('Movies/Big Buck Bunny (2008)/poster.jpg')}&v=1`, {headers});
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.equal(img.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(img.headers.get('cache-control'), 'private, max-age=86400');
+  assert.equal(img.headers.get('content-security-policy'), "default-src 'none'; sandbox");
+  const imgBytes = Buffer.from(await img.arrayBuffer());
+  assert.equal(imgBytes.subarray(0, 3).toString('hex'), 'ffd8ff');
+  assert.equal(imgBytes.subarray(-2).toString('hex'), 'ffd9');
+
+  const vid = await fetch(`${f.base}/api/files/media/thumb?path=${encodeURIComponent('Movies/Sintel (2010)/Sintel (2010).mp4')}`, {headers});
+  assert.equal(vid.status, 200);
+  assert.equal(vid.headers.get('content-type'), 'image/jpeg');
+
+  // SVG, non-media, folders, missing files, and traversal must fail safely.
+  assert.equal((await fetch(`${f.base}/api/files/home/thumb?path=${encodeURIComponent('www/img/logo.svg')}`, {headers})).status, 404);
+  assert.equal((await fetch(`${f.base}/api/files/home/thumb?path=${encodeURIComponent('todo.md')}`, {headers})).status, 404);
+  assert.equal((await fetch(`${f.base}/api/files/home/thumb?path=${encodeURIComponent('www')}`, {headers})).status, 404);
+  assert.equal((await fetch(`${f.base}/api/files/home/thumb?path=${encodeURIComponent('missing.jpg')}`, {headers})).status, 404);
+  assert.equal((await fetch(`${f.base}/api/files/home/thumb?path=${encodeURIComponent('../media/Movies/poster.jpg')}`, {headers})).status, 403);
+  assert.equal((await fetch(`${f.base}/api/files/media/thumb?path=poster.jpg`)).status, 401);
+
+  // Read-only viewer session must be denied /thumb.
+  await f.request('settings/viewer-password', 'POST', {currentPassword: 'demo', password: 'viewer-password-1'});
+  const vLogin = await f.request('login', 'POST', {password: 'viewer-password-1'}, false);
+  const vCookie = vLogin.headers.get('set-cookie').split(';')[0];
+  assert.equal((await fetch(`${f.base}/api/files/media/thumb?path=${encodeURIComponent('Movies/Big Buck Bunny (2008)/poster.jpg')}`, {headers: {Cookie: vCookie}})).status, 403);
+});
 test('mock camera provides decodable media, state transitions, audio chunks and saved preferences', async t => {
   const f = await fixture(t);
   await f.request('camera/settings', 'POST', {id: '0', rotation: 180, fps: 10});

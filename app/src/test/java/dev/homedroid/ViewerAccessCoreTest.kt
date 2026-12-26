@@ -35,7 +35,7 @@ class ViewerAccessCoreTest {
         val paths = listOf(
             "settings/viewer-password", "modules/check-updates", "modules/update-all", "modules/jellyfin/install", "modules/jellyfin/connection",
             "modules/jellyfin/export", "modules/minecraft/server", "modules/minecraft/versions", "services/web/logs", "services/web/restart",
-            "server/restart", "terminal", "files", "files/storage/a.txt", "ssh/keys", "ssh/sessions", "tailscale", "tailscale/login",
+            "server/restart", "terminal", "files", "files/storage/a.txt", "files/media/thumb", "files/home/thumb", "ssh/keys", "ssh/sessions", "tailscale", "tailscale/login",
             "ai", "ai/keys", "ai/routines", "mcp", "mcp/token", "mcp/settings", "db", "docs", "mail", "mail/accounts", "domains", "ddns",
             "firewall", "network", "wol", "battery-guard", "repeater", "camera", "cluster", "cluster/pair", "cluster/leave",
             "nodes/abc/status", "nodes/abc/terminal", "nodes/abc/files", "deploys/x/config", "deploys/x/deploy", "diagnostics",
