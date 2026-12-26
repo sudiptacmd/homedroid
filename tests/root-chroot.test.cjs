@@ -9,8 +9,8 @@ const {rootPage, STATUS, COPY} = require('./root-dashboard.test.cjs');
 const html = fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8').replace(/\r\n/g, '\n');
 const start = html.indexOf('// ---- Root feature: chroot ----'), end = html.indexOf('// ---- End root feature: chroot ----');
 const block = html.slice(start, end);
-const LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de'];
-const LANGS = {en: 'en-US', 'pt-BR': 'pt-BR', ar: 'ar-SA', ru: 'ru-RU', de: 'de-DE'};
+const LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de', 'zh-CN'];
+const LANGS = {en: 'en-US', 'pt-BR': 'pt-BR', ar: 'ar-SA', ru: 'ru-RU', de: 'de-DE', 'zh-CN': 'zh-CN'};
 const placeholders = text => [...String(text).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
 const plain = x => JSON.parse(JSON.stringify(x));
 
