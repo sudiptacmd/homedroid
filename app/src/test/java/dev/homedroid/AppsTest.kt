@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(28, catalog.size)
+        assertEquals(29, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         assertEquals("apk", byId.getValue("jellyfin").update.kind)
@@ -322,6 +322,25 @@ class AppsTest {
         assertEquals("1", gs.env["IS_SANDBOX"])
         assertTrue(gs.run.isEmpty())
         assertTrue(gs.install.contains("gentle-pi@latest"))
+
+        val t3 = byId.getValue("t3code")
+        assertEquals(3773, t3.port)
+        assertFalse(t3.openable)
+        assertEquals(listOf("arm64", "amd64"), t3.arches)
+        assertEquals("manual", t3.update.kind)
+        assertEquals("/srv/projects", t3.storagePath)
+        assertTrue(t3.images.getValue("server").startsWith("buildpack-deps:bookworm-scm@sha256:"))
+        assertEquals(listOf("t3code-server"), t3.serviceNames)
+        val t3Svc = t3.services.single()
+        assertEquals("server", t3Svc.image)
+        assertEquals("127.0.0.1", t3Svc.env["T3CODE_HOST"])
+        assertEquals("3773", t3Svc.env["T3CODE_PORT"])
+        assertEquals("1", t3Svc.env["IS_SANDBOX"])
+        assertEquals(
+            listOf("@data/t3" to "/root/.t3", "@data/runtime" to "/opt/t3code", "@storage" to "/srv/projects"),
+            t3Svc.binds,
+        )
+        assertTrue(t3Svc.run!!.joinToString(" ").contains("t3 serve --host 127.0.0.1 --port 3773"))
         assertFalse(gs.install.contains("Gentleman-Programming/engram"))
         assertFalse(gs.uninstall.contains("engram"))
         assertTrue(gs.install.contains("Gentleman-Programming/gentle-shell-gpui"))

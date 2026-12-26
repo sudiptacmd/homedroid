@@ -1483,5 +1483,65 @@
       "kind": "npm",
       "package": "gentle-pi"
     }
+  },
+  {
+    "id": "t3code",
+    "name": "T3 Code",
+    "description": "Headless T3 Code server for coding agents (Claude Code, Codex, Pi, OpenCode, and ACP agents). Runs the official Linux glibc CLI inside a pinned Debian container on port 3773 for direct pairing over Homedroid's Tailscale HTTPS, with optional publish-only mobile push notifications (no cloudflared) or full T3 Connect. Unofficial Homedroid module; not affiliated with T3 Tools, Inc.",
+    "port": 3773,
+    "openable": false,
+    "size": "≈ 650 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "buildpack-deps:bookworm-scm@sha256:f72a59dae9cb6862c944362ab93ec2d99cda8d2b8dbbabfb4b0b8a2ae832ebae"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "T3_VER=0.1.18\ncase \"$(uname -m)\" in\n  aarch64|arm64) T3_ARCH=arm64; T3_SUM=2ca70437fa3e5ab01db0c9f97a8d4a8e9cd5f774815522816536f1ba6ed09bb5 ;;\n  x86_64|amd64)  T3_ARCH=x64;   T3_SUM=f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2 ;;\n  *) echo \"t3code has no Linux binary build for $(uname -m)\"; exit 1 ;;\nesac\nmkdir -p /root/.t3 /opt/t3code /srv/projects /usr/local/bin\nif [ \"$(cat /opt/t3code/.version 2>/dev/null)\" != \"$T3_VER\" ] || [ ! -x /opt/t3code/t3 ]; then\n  TMP=$(mktemp -d /opt/t3code/.staging-XXXXXX)\n  trap 'rm -rf \"$TMP\"' EXIT\n  ASSET=\"t3-${T3_VER}-linux-${T3_ARCH}.tar.gz\"\n  URL=\"https://github.com/pingdotgg/t3code/releases/download/v${T3_VER}/${ASSET}\"\n  echo \"Downloading T3 Code ${T3_VER} (${T3_ARCH})...\"\n  curl -fsSL --retry 3 -o \"$TMP/$ASSET\" \"$URL\"\n  printf '%s  %s\\n' \"$T3_SUM\" \"$TMP/$ASSET\" | sha256sum -c - >/dev/null\n  mkdir -p \"$TMP/unpacked\"\n  tar -xzf \"$TMP/$ASSET\" -C \"$TMP/unpacked\" --strip-components=1\n  \"$TMP/unpacked/t3\" --version >/dev/null\n  rm -rf /opt/t3code/t3 /opt/t3code/client /opt/t3code/lib /opt/t3code/node_modules /opt/t3code/resource-monitor\n  mv \"$TMP/unpacked\"/* /opt/t3code/\n  chmod 755 /opt/t3code/t3\n  rm -rf \"$TMP\"\n  trap - EXIT\n  printf '%s' \"$T3_VER\" > /opt/t3code/.version.new\n  mv /opt/t3code/.version.new /opt/t3code/.version\nfi\nln -sf /opt/t3code/t3 /usr/local/bin/t3\ncd /srv/projects\nexec /opt/t3code/t3 serve --host 127.0.0.1 --port 3773 --base-dir /root/.t3 --no-browser /srv/projects"
+        ],
+        "env": {
+          "HOME": "/root",
+          "SHELL": "/bin/bash",
+          "T3CODE_HOME": "/root/.t3",
+          "T3CODE_HOST": "127.0.0.1",
+          "T3CODE_PORT": "3773",
+          "IS_SANDBOX": "1",
+          "PATH": "/opt/t3code:/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        },
+        "binds": [
+          [
+            "@data/t3",
+            "/root/.t3"
+          ],
+          [
+            "@data/runtime",
+            "/opt/t3code"
+          ],
+          [
+            "@storage",
+            "/srv/projects"
+          ]
+        ]
+      }
+    ],
+    "storage": {
+      "path": "/srv/projects",
+      "label": "Projects"
+    },
+    "update": {
+      "kind": "manual"
+    }
   }
 ]

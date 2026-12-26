@@ -260,6 +260,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | OpenMausBot | Autonomous AI assistant harness with a web interface reached over Homedroid's Tailscale (64-bit phones) | 8799 |
 | Gentle Engram | Persistent Engram memory HTTP server shared by Gentle Shell and usable standalone over Tailscale (64-bit phones) | 7437 |
 | Gentle Shell | Gentle Shell agent harness; automatically installs Gentle Engram and runs the SSH bridge and remote server (64-bit phones) | 2222, 47472 |
+| T3 Code | Headless T3 Code server in a Debian container for direct Tailscale HTTPS pairing, optional publish-only mobile push (no cloudflared), or T3 Connect (64-bit phones) | 3773 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -326,6 +327,7 @@ each module card, and the phone app on each app.
 | OpenMausBot | 120–260 MB | low | Node.js harness and Obscura headless browser stay resident; CPU rises briefly while running tools or live browser view. |
 | Gentle Engram | 15–40 MB | low | Static Go memory server; stays light at idle with brief CPU spikes during memory search or writes. |
 | Gentle Shell | 65–200 MB | medium | Gentle Shell Server and SSH bridge stay light at idle; active coding agent sessions raise memory and CPU use. |
+| T3 Code | from 410 MB | medium | About 410 MB idle, measured in an x86_64 container and not yet on a phone; running coding agents and the optional T3 Connect tunnel add more. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media

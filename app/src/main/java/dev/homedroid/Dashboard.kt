@@ -291,6 +291,13 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "minecraft", "plugin", "delete") -> minecraftPluginDelete(r)
             r.method == "POST" && seg == listOf("modules", GentleShellCore.APP_ID, "server") -> gentleShellServer(r)
             r.method == "POST" && seg == listOf("modules", OpenMausBotCore.APP_ID, "pair") -> openMausBotPair()
+            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "connect") -> t3CodeConnect(r)
+            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "connect", "cancel") -> t3CodeConnectCancel()
+            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "connect", "unlink") -> t3CodeConnectUnlink()
+            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "publish-only") -> t3CodePublishOnly()
+            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "publish-only", "cancel") -> t3CodePublishOnlyCancel()
+            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "publish") -> t3CodePublish(r)
+            r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "pair") -> t3CodePair()
             r.method == "POST" && seg.size == 3 && seg[0] in setOf("modules", "deploys") && seg[2] == "move" -> startMove(seg[0], seg[1], r)
             seg[0] == "deploys" && seg.size >= 3 && seg[2] in DeployApi.ACTIONS -> deployApi.handle(r, seg[1], seg[2], seg.drop(3), peer)
             r.method == "GET" && seg.size == 3 && seg[0] == "deploys" && seg[2] == "config" -> {
@@ -548,6 +555,11 @@ class Dashboard(private val ctx: Context) {
                 ) {
                     o.put("openmausbot", OpenMausBot.cachedStatus(tsDns).toJson())
                 }
+                if (a.id == T3CodeCore.APP_ID && !cfg.isDisabled(a.id) &&
+                    daemonsByName[a.serviceNames.firstOrNull()]?.state == Supervisor.State.RUNNING
+                ) {
+                    o.put("t3code", T3Code.cachedStatus(alpine, apps, a, tsDns).toJson())
+                }
                 if (!cfg.isDisabled(a.id)) {
                     AppAuth.statusFor(apps, a)?.let { o.put("loginSetup", it.toJson()) }
                 }
@@ -752,6 +764,89 @@ class Dashboard(private val ctx: Context) {
         if (!running) return Response.error(409, "OpenMausBot isn't running")
         val status = OpenMausBot.createPairing(tailscaleDns())
         if (status.error != null && !status.hasActiveCode()) return Response.error(502, status.error)
+        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+    }
+
+    private fun requireRunningT3Code(): Pair<AppDef?, Response?> {
+        val app = apps.catalog.firstOrNull { it.id == T3CodeCore.APP_ID && apps.isInstalled(it) }
+            ?: return null to Response.error(409, "T3 Code isn't installed")
+        if (cfg.isDisabled(app.id)) return null to Response.error(409, "Turn T3 Code on first")
+        val running = daemon(app.serviceNames.firstOrNull() ?: T3CodeCore.SERVICE_NAME)?.state == Supervisor.State.RUNNING
+        if (!running) return null to Response.error(409, "T3 Code isn't running")
+        return app to null
+    }
+
+    /** Files a headless T3 Connect host enrollment request for the given T3 account email. */
+    private fun t3CodeConnect(r: Request): Response {
+        val (app, err) = requireRunningT3Code()
+        if (err != null || app == null) return err!!
+        val email = T3CodeCore.normalizeEmail(r.json().optString("email"))
+            ?: return Response.error(400, "Enter a valid T3 Connect email address")
+        val status = T3Code.connectFor(alpine, apps, app, email, tailscaleDns())
+        if (status.error != null && !status.linked && !status.hasPendingRequest()) {
+            return Response.error(502, status.error)
+        }
+        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+    }
+
+    /** Cancels a pending T3 Connect host enrollment request. */
+    private fun t3CodeConnectCancel(): Response {
+        val (app, err) = requireRunningT3Code()
+        if (err != null || app == null) return err!!
+        val status = T3Code.cancelConnectRequest(alpine, apps, app, tailscaleDns())
+        if (status.error != null) return Response.error(502, status.error)
+        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+    }
+
+    /** Unlinks this host from T3 Connect. */
+    private fun t3CodeConnectUnlink(): Response {
+        val (app, err) = requireRunningT3Code()
+        if (err != null || app == null) return err!!
+        val status = T3Code.unlinkConnect(alpine, apps, app, tailscaleDns())
+        if (status.error != null) return Response.error(502, status.error)
+        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+    }
+
+    /** Mints a one-time direct pairing token for T3 Code over LAN or Tailscale. */
+    private fun t3CodePair(): Response {
+        val (app, err) = requireRunningT3Code()
+        if (err != null || app == null) return err!!
+        val status = T3Code.createPairing(alpine, apps, app, tailscaleDns())
+        if (status.error != null && !status.hasActivePairing()) return Response.error(502, status.error)
+        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+    }
+
+    /** Starts publish-only T3 Connect sign-in for mobile push notifications without cloudflared. */
+    private fun t3CodePublishOnly(): Response {
+        val (app, err) = requireRunningT3Code()
+        if (err != null || app == null) return err!!
+        val status = T3Code.startPublishOnly(alpine, apps, app, tailscaleDns()) {
+            ServerService.reconcile(ctx, forceRestart = setOf(T3CodeCore.SERVICE_NAME))
+        }
+        if (status.error != null && status.publishAuthUrl.isNullOrBlank() && !status.linked) {
+            return Response.error(502, status.error)
+        }
+        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+    }
+
+    /** Cancels an in-flight publish-only device sign-in. */
+    private fun t3CodePublishOnlyCancel(): Response {
+        val (_, err) = requireRunningT3Code()
+        if (err != null) return err
+        val status = T3Code.cancelPublishOnly(tailscaleDns())
+        return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
+    }
+
+    /** Toggles mobile push notifications (`t3 connect publish [--disable]`). */
+    private fun t3CodePublish(r: Request): Response {
+        val (app, err) = requireRunningT3Code()
+        if (err != null || app == null) return err!!
+        val body = r.json()
+        if (!body.has("enabled") || body.opt("enabled") !is Boolean) {
+            return Response.error(400, "enabled must be true or false")
+        }
+        val status = T3Code.setPublish(alpine, apps, app, body.getBoolean("enabled"), tailscaleDns())
+        if (status.error != null) return Response.error(502, status.error)
         return Response.json(status.toJson(), headers = mapOf("Cache-Control" to "no-store"))
     }
 
@@ -1087,6 +1182,7 @@ class Dashboard(private val ctx: Context) {
                 val library = it.optBoolean("deleteLibrary")
                 if (library && !LibraryDeleteCore.confirmed(it.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
                 if (app.id == OpenMausBotCore.APP_ID) OpenMausBot.clearCache()
+                if (app.id == T3CodeCore.APP_ID) T3Code.clearCache()
                 ServerService.uninstall(ctx, app, it.optBoolean("deleteData") || library, library)
             }
             "clear" -> {
@@ -1095,6 +1191,7 @@ class Dashboard(private val ctx: Context) {
                 val library = body.optBoolean("deleteLibrary")
                 if (library && !LibraryDeleteCore.confirmed(body.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
                 if (app.id == OpenMausBotCore.APP_ID) OpenMausBot.clearCache()
+                if (app.id == T3CodeCore.APP_ID) T3Code.clearCache()
                 ServerService.clearData(ctx, app, library)
             }
             "setup-login" -> return setupAppLogin(app, r)
@@ -1102,6 +1199,7 @@ class Dashboard(private val ctx: Context) {
             "enable", "disable" -> {
                 cfg.setDisabled(app.id, action == "disable")
                 if (app.id == OpenMausBotCore.APP_ID && action == "disable") OpenMausBot.clearCache()
+                if (app.id == T3CodeCore.APP_ID && action == "disable") T3Code.clearCache()
                 ServerService.reconcile(ctx)
             }
             else -> return Response.error(400, "unknown action $action")
