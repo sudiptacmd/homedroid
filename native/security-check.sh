@@ -13,6 +13,7 @@ scan() { local name=$1 dir=$2; shift 2
   (cd "$dir" && govulncheck -scan=package "$@") || failed+=("$name")
 }
 scan sshd "$here/sshd" ./...
+scan netbirdd "$here/netbirdd" ./...
 scan caddy "$here/.work/caddy-$CADDY_VERSION" ./cmd/caddy
 scan cloudflared "$here/.work/cloudflared-$CLOUDFLARED_VERSION" ./cmd/cloudflared
 scan tailscaled "$here/.work/tailscale-$TAILSCALE_VERSION" -tags="$TAILSCALE_TAGS" ./cmd/tailscaled

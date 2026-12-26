@@ -10,6 +10,7 @@ are the patch files in `native/patches/`.
 | cloudflared | 2026.9.3 | Apache-2.0 | https://github.com/cloudflare/cloudflared |
 | Tailscale (tailscaled and CLI) | v1.102.5 | BSD-3-Clause | https://github.com/tailscale/tailscale |
 | llama.cpp (server and llama-bench, built by `native/build-llama.sh`; downloaded when local AI is turned on, not in the APK) | v0.5.0 (see `native/build-llama.sh`) | MIT | https://github.com/ggml-org/llama.cpp |
+| NetBird client (embedded in netbirdd) | v0.85.0 | BSD-3-Clause (client code only; netbirdd links none of the AGPL-3.0 management, signal or relay servers) | https://github.com/netbirdio/netbird |
 | PRoot (Termux fork) | 5.1.107.95 | GPL-2.0-or-later | https://github.com/termux/proot |
 | talloc | 2.4.3 | LGPL-3.0-or-later | https://talloc.samba.org |
 | FFmpeg | 9.0.2 (LGPL build, no GPL components enabled) | LGPL-2.1-or-later | https://ffmpeg.org |
