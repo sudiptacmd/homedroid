@@ -43,7 +43,7 @@ test('isponsorblocktv catalog entry is pinned by digest, headless, and handles .
   assert.ok(ispb, 'isponsorblocktv entry exists in apps.json');
   assert.equal(ispb.port, 0);
   assert.equal(ispb.openable, false);
-  assert.equal(ispb.setupNotice, true);
+  assert.equal(ispb.setupNotice, undefined, 'headless module uses notice pairing text, not first-visitor admin wizard banner');
   assert.deepEqual(ispb.arches, ['arm64', 'amd64']);
   assert.equal(ispb.update.kind, 'oci');
   assert.equal(
@@ -300,6 +300,7 @@ test('all required surfaces are wired in parity', () => {
   assert.match(fs.readFileSync(path.join(root, 'THIRD_PARTY.md'), 'utf8'), /isponsorblocktv\.png[\s\S]*GPL-3\.0/);
   assert.match(fs.readFileSync(path.join(root, 'app/src/main/assets/module-icons/LICENSES.txt'), 'utf8'), /isponsorblocktv\.png/);
   assert.match(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), /## iSponsorBlockTV/);
+  assert.match(fs.readFileSync(path.join(root, 'README.de.md'), 'utf8'), /## iSponsorBlockTV/);
   for (const f of ['site/index.html', 'site/faq/index.html', 'site/pt-br/index.html', 'site/ru/index.html', 'site/pt-br/faq/index.html', 'site/ru/faq/index.html', 'site/llms-full.txt']) {
     assert.match(fs.readFileSync(path.join(root, f), 'utf8'), /iSponsorBlockTV/, f);
   }

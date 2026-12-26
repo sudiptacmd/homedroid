@@ -1450,7 +1450,6 @@
     "description": "SponsorBlock client for YouTube TV apps. Runs silently in the background with no web UI or listening port, connecting outbound over HTTPS to YouTube and SponsorBlock. Pair manually with your TV link code from the Phone shell (SSH or Dashboard -> Terminal -> Phone shell): isponsorblocktv_pair <12-digit-code> [TV name]. Defaults keep skip_count_tracking, mute_ads and skip_ads off; edit config.json in the module data folder to change them.",
     "port": 0,
     "openable": false,
-    "setupNotice": true,
     "size": "≈ 95 MB",
     "arches": [
       "arm64",

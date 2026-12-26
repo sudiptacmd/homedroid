@@ -568,7 +568,7 @@ test('brightbean runs as one card over three supervised processes and protects c
   assert.deepEqual(connection.data, {port: 8020, username: 'admin@homedroid.local', password: 'mock-default-password'});
 });
 
-test('isponsorblocktv installs as one headless card with setup notice and no listening port', async t => {
+test('isponsorblocktv installs as one headless card without setup notice or listening port', async t => {
   const f = await fixture(t);
   const before = (await f.request('modules')).data.apps.find(a => a.id === 'isponsorblocktv');
   assert.equal(before.installed, false);
@@ -581,7 +581,7 @@ test('isponsorblocktv installs as one headless card with setup notice and no lis
   assert.deepEqual(mod.services, ['isponsorblocktv-server']);
   assert.equal(mod.port, 0);
   assert.equal(mod.openable, false);
-  assert.equal(mod.setupNotice, true);
+  assert.equal(mod.setupNotice, false);
   assert.equal(mod.hasConnection, false);
   assert.equal(mod.resources.ram, '35–65 MB');
   assert.equal(mod.resources.cpu, 'low');

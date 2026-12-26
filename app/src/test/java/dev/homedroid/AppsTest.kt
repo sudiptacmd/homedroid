@@ -329,7 +329,7 @@ class AppsTest {
         val ispb = byId.getValue("isponsorblocktv")
         assertEquals(0, ispb.port)
         assertFalse(ispb.openable)
-        assertTrue(ispb.setupNotice)
+        assertFalse(ispb.setupNotice)
         assertEquals(listOf("arm64", "amd64"), ispb.arches)
         assertEquals("oci", ispb.update.kind)
         assertTrue(ispb.images.getValue("server").startsWith("ghcr.io/dmunozv04/isponsorblocktv:v2.11.0@sha256:"))
