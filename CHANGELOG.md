@@ -3,6 +3,15 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## 2.1.1
+
+- Security: a device on your network could keep the dashboard from answering by holding many slow connections open; each address now gets a limited share.
+- Fix modules losing access to their files when the experimental chroot was turned off, and finish the switch later if it was interrupted (#394).
+- Chroot steps are kept in a log that survives a sudden restart, shown under "Root steps" in Diagnostics (#394).
+- 32-bit ARM: try another way to read the time when Alpine's clock is wrong (#258, unconfirmed on a device).
+
+See the [2.1.1 release notes](docs/releases/v2.1.1.md).
+
 ## 2.1.0
 
 - New: run your own containers from an image, a `docker run` command or a Compose file (#354 by @ParthibGupta).

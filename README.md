@@ -38,6 +38,9 @@ mock API data, not hardware benchmarks. Last updated: 25 December 2026.*
 
 ## What’s new
 
+**2.1.1** keeps the dashboard answering when a device on your network holds many slow connections open, and fixes modules losing
+access to their files when the experimental chroot is turned off. See the [2.1.1 release notes](docs/releases/v2.1.1.md).
+
 **2.1.0** stops services from getting stuck restarting after Android closes the app, puts the Syncthing and AdGuard Home pages
 behind the dashboard password, and adds API tokens, your own containers, Navidrome, HolyArrs, a module filter, and Ukrainian,
 Korean, German and Simplified Chinese. See the [2.1.0 release notes](docs/releases/v2.1.0.md).
