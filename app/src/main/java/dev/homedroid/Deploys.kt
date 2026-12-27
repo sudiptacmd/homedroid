@@ -307,7 +307,8 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
     )
 
     fun removeFiles(d: Deploy, alpine: Alpine) {
-        alpine.removeGuest("srv/${d.id}", "srv/.homedroid/${d.id}.upload", "srv/.homedroid/${d.id}.git")
+        alpine.removeGuest("srv/${d.id}", "srv/.homedroid/${d.id}.upload",
+            "srv/.homedroid/${d.id}.upload.old", "srv/.homedroid/${d.id}.git")
         File(alpine.root, "srv/.homedroid").listFiles { f -> f.name.startsWith("${d.id}.") }?.forEach { it.delete() }
         dataDir(d.id).deleteRecursively()
     }
