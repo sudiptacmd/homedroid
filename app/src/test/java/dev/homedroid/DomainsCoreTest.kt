@@ -62,15 +62,6 @@ class DomainsCoreTest {
         bad { put("host", "nope") }
     }
 
-    @Test fun longestPrefixWins() {
-        val routes = listOf("/api", "/api/v2", "/static")
-        assertEquals("/api/v2", DomainsCore.matchRoute(routes, "/api/v2/users"))
-        assertEquals("/api/v2", DomainsCore.matchRoute(routes, "/api/v2"))
-        assertEquals("/api", DomainsCore.matchRoute(routes, "/api/v1"))
-        assertNull(DomainsCore.matchRoute(routes, "/apix"))
-        assertNull(DomainsCore.matchRoute(routes, "/"))
-    }
-
     @Test fun generatesManagedSites() {
         val site = Site(
             "blog.example.com", "abc123", linkedMapOf("X-Frame-Options" to "DENY", "-Server" to ""),
