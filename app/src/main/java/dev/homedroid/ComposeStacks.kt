@@ -89,6 +89,7 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
             val sDir = stackDir(stack.id).also { it.mkdirs() }
             for (svc in stack.services) {
                 val imgDir = imageDir(stack.id, svc.name)
+                Oci.recover(imgDir)
                 if (!File(imgDir, Oci.CONFIG_FILE).isFile) continue
                 val image = ImageConfig.read(imgDir) ?: continue
                 val argv = ComposeCore.startCommand(svc, image)
