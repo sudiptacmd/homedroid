@@ -398,11 +398,12 @@ class ServerService : Service() {
     /** Forgets [app]'s saved Tailscale Serve/Funnel route; returns whether there was one. */
     private fun removeTailscaleRoute(app: AppDef): Boolean {
         val cfg = Config(this)
+        val dropApps = if (app.id == EngramCloudCore.APP_ID) setOf(app.id, EngramCloudCore.CLOUD_DAEMON) else setOf(app.id)
         var had = false
         cfg.editTailscaleAppRoutes { saved ->
             val routes = TailscaleServeCore.parseRoutes(saved)
-            had = routes.any { it.app == app.id }
-            if (had) TailscaleServeCore.routesJson(routes.filter { it.app != app.id }) else saved
+            had = routes.any { it.app in dropApps }
+            if (had) TailscaleServeCore.routesJson(routes.filterNot { it.app in dropApps }) else saved
         }
         return had
     }

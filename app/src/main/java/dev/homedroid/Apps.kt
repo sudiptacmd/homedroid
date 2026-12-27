@@ -102,11 +102,18 @@ class AppDef(
     /** Homedroid's login in front of the app's web page; null when the app is reached directly. */
     val gate: GateSpec? = null,
 ) {
-    /** Supervisor names of this app's processes. */
+    /** Supervisor names of this app's processes (including optional sub-daemons for stop/wipe/restart). */
     val serviceNames get() = when {
         services.isNotEmpty() -> services.map { "$id-${it.name}" }
         id == GentleShellCore.APP_ID -> listOf(GentleShellCore.SSH_DAEMON, GentleShellCore.SERVER_DAEMON)
+        id == EngramCloudCore.APP_ID -> EngramCloudCore.ALL_SERVICE_NAMES
         else -> listOf(id)
+    }
+
+    /** Currently configured daemon names for UI state aggregation and log listing. */
+    fun activeServiceNames(cfg: Config): List<String> = when (id) {
+        EngramCloudCore.APP_ID -> EngramCloudCore.activeServiceNames(cfg.engramCloudEnabled)
+        else -> serviceNames
     }
 
     /** Settings key and folder name for this app's data location. */

@@ -76,7 +76,7 @@ object ViewerAccessCore {
             val list = o.optJSONArray(key) ?: continue
             for (i in 0 until list.length()) list.optJSONObject(i)?.let { m ->
                 // Generated logins and setup details, Tailscale's sign-in link/key state, and pairing/connect codes.
-                listOf("notice", "setupNotice", "loginSetup", "tailscale", "t3code", "openmausbot").forEach(m::remove)
+                listOf("notice", "setupNotice", "loginSetup", "tailscale", "t3code", "openmausbot", "engramCloud").forEach(m::remove)
             }
         }
     }

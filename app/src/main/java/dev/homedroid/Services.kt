@@ -135,16 +135,26 @@ object Services {
                                 p.authorizedKeys.parentFile?.mkdirs()
                                 if (!p.authorizedKeys.exists()) p.authorizedKeys.writeText("")
                                 val sshBinds = baseBinds + tsBinds + (p.authorizedKeys.path to GentleShellCore.AUTHORIZED_KEYS_GUEST)
-                                add(Triple(GentleShellCore.SSH_DAEMON, GentleShellCore.sshBridgeCommand(), sshBinds))
-                                add(Triple(GentleShellCore.SERVER_DAEMON, GentleShellCore.serverCommand(c.gentleShellPhoneAccess), baseBinds + tsBinds))
+                                add(Triple(GentleShellCore.SSH_DAEMON, GentleShellCore.sshBridgeCommand(), sshBinds to app.env))
+                                add(Triple(GentleShellCore.SERVER_DAEMON, GentleShellCore.serverCommand(c.gentleShellPhoneAccess), (baseBinds + tsBinds) to app.env))
+                            }
+                        } else if (app.id == EngramCloudCore.APP_ID) {
+                            val cloudOn = c.engramCloudEnabled
+                            val secrets = if (cloudOn) EngramCloud.ensureSecrets(apps, app) else null
+                            val localEnv = EngramCloudCore.localEngramEnv(app.env, cloudOn, c.engramCloudLocalAutosync, secrets)
+                            add(Triple(app.id, EngramCloudCore.localEngramCommand(cloudOn), baseBinds to localEnv))
+                            if (cloudOn && secrets != null) {
+                                add(Triple(EngramCloudCore.POSTGRES_DAEMON, EngramCloudCore.postgresCommand(), baseBinds to EngramCloudCore.postgresEnv(secrets.pgPassword)))
+                                add(Triple(EngramCloudCore.CLOUD_DAEMON, EngramCloudCore.cloudServeCommand(), baseBinds to EngramCloudCore.cloudServeEnv(secrets, c.engramCloudAllowedProjects)))
                             }
                         } else {
                             val appBinds = if (app.id == "openmausbot") baseBinds + tsBinds else baseBinds
-                            add(Triple(app.id, app.run, appBinds))
+                            add(Triple(app.id, app.run, appBinds to app.env))
                         }
                     }
-                    for ((name, runCmd, binds) in runs) {
-                        add(Spec(name, waitFor(dir, alpine.daemonCommand(name, runCmd, app.env, binds)), procEnv))
+                    for ((name, runCmd, bindsAndEnv) in runs) {
+                        val (binds, env) = bindsAndEnv
+                        add(Spec(name, waitFor(dir, alpine.daemonCommand(name, runCmd, env, binds)), procEnv))
                     }
                 } else {
                     for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv))

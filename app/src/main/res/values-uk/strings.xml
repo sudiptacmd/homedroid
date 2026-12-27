@@ -712,4 +712,32 @@
     <string name="t3code_link">Посилання для під’єднання</string>
     <string name="t3code_working">Зачекайте…</string>
     <string name="t3code_not_running">Спершу запустіть T3 Code</string>
+    <string name="engram_cloud_row">Сервер Engram Cloud</string>
+    <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) і вебпанель</string>
+    <string name="engram_cloud_enabled">Engram Cloud увімкнено</string>
+    <string name="engram_cloud_disabled">Engram Cloud вимкнено</string>
+    <string name="engram_cloud_tailscale_supporting">Приватна HTTPS-адреса у вашому tailnet (:18080)</string>
+    <string name="engram_cloud_tailscale_enabled">Доступ Engram Cloud через Tailscale увімкнено</string>
+    <string name="engram_cloud_tailscale_disabled">Доступ Engram Cloud через Tailscale вимкнено</string>
+    <string name="engram_cloud_projects_row">Дозволені проєкти</string>
+    <string name="engram_cloud_projects_label">Список проєктів або *</string>
+    <string name="engram_cloud_projects_hint">Назви проєктів через кому (ENGRAM_CLOUD_ALLOWED_PROJECTS) або * для всіх. Почніть з одного тестового проєкту.</string>
+    <string name="engram_cloud_projects_invalid">Введіть * або назви проєктів через кому</string>
+    <string name="engram_cloud_projects_saved">Дозволені проєкти збережено</string>
+    <string name="engram_cloud_autosync_row">Синхронізувати Engram цього телефону</string>
+    <string name="engram_cloud_autosync_supporting">Увімкнути ENGRAM_CLOUD_AUTOSYNC=1 для локального engram serve</string>
+    <string name="engram_cloud_autosync_enabled">Автосинхронізацію телефону увімкнено</string>
+    <string name="engram_cloud_autosync_disabled">Автосинхронізацію телефону вимкнено</string>
+    <string name="engram_cloud_creds_row">Облікові дані й налаштування</string>
+    <string name="engram_cloud_creds_supporting">Скопіювати токени та команди CLI для іншого пристрою</string>
+    <string name="engram_cloud_creds_hint">Зберігайте ці токени поза git. Використовуйте токен синхронізації на пристроях і токен адміна для /dashboard.</string>
+    <string name="engram_cloud_sync_token">Токен синхронізації Engram Cloud</string>
+    <string name="engram_cloud_admin_token">Токен адміна Engram Cloud</string>
+    <string name="engram_cloud_setup_commands">Команди налаштування Engram Cloud</string>
+    <string name="engram_cloud_copy_token">Копіювати токен синхронізації</string>
+    <string name="engram_cloud_copy_admin">Копіювати токен адміна</string>
+    <string name="engram_cloud_copy_setup">Копіювати команди CLI</string>
+    <string name="engram_cloud_open_dashboard">Відкрити панель</string>
+    <string name="engram_cloud_rotate_token">Оновити токен синхронізації</string>
+    <string name="engram_cloud_rotated">Токен оновлено; Engram Cloud перезапускається</string>
 </resources>

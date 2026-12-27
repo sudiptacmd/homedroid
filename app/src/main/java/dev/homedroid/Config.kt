@@ -358,6 +358,22 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("gentle_shell_phone_access", false)
         set(v) = prefs.edit().putBoolean("gentle_shell_phone_access", v).apply()
 
+    /** Whether Gentle Engram also hosts an Engram Cloud server (`engram cloud serve` + PostgreSQL). */
+    var engramCloudEnabled: Boolean
+        get() = prefs.getBoolean("engram_cloud_enabled", false)
+        set(v) = prefs.edit().putBoolean("engram_cloud_enabled", v).apply()
+
+    /** Comma-separated project allowlist (or `*`) for `ENGRAM_CLOUD_ALLOWED_PROJECTS`. */
+    var engramCloudAllowedProjects: String
+        get() = prefs.getString("engram_cloud_allowed_projects", EngramCloudCore.DEFAULT_ALLOWED_PROJECTS)
+            ?.takeIf { it.isNotBlank() } ?: EngramCloudCore.DEFAULT_ALLOWED_PROJECTS
+        set(v) = prefs.edit().putString("engram_cloud_allowed_projects", v).apply()
+
+    /** Whether this phone's own local `gentle-engram` daemon (`engram serve`) auto-syncs with Engram Cloud. */
+    var engramCloudLocalAutosync: Boolean
+        get() = prefs.getBoolean("engram_cloud_local_autosync", false)
+        set(v) = prefs.edit().putBoolean("engram_cloud_local_autosync", v).apply()
+
     /** Another SSH server on the phone (Termux's, for one) may already hold 8022. */
     var sshPort: Int
         get() = prefs.getInt("ssh_port", DEFAULT_SSH_PORT).takeIf { validPort(it) } ?: DEFAULT_SSH_PORT

@@ -702,4 +702,32 @@
     <string name="t3code_link">配對連結</string>
     <string name="t3code_working">請稍候…</string>
     <string name="t3code_not_running">請先啟動 T3 Code</string>
+    <string name="engram_cloud_row">Engram Cloud 伺服器</string>
+    <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) 與 Web 面板</string>
+    <string name="engram_cloud_enabled">已啟用 Engram Cloud</string>
+    <string name="engram_cloud_disabled">已停用 Engram Cloud</string>
+    <string name="engram_cloud_tailscale_supporting">Tailnet 內的私有 HTTPS 位址 (:18080)</string>
+    <string name="engram_cloud_tailscale_enabled">已啟用 Engram Cloud 的 Tailscale 存取</string>
+    <string name="engram_cloud_tailscale_disabled">已停用 Engram Cloud 的 Tailscale 存取</string>
+    <string name="engram_cloud_projects_row">允許的專案</string>
+    <string name="engram_cloud_projects_label">專案清單或 *</string>
+    <string name="engram_cloud_projects_hint">以逗號分隔的專案名稱（ENGRAM_CLOUD_ALLOWED_PROJECTS），或使用 * 允許全部。建議先從一個測試專案開始。</string>
+    <string name="engram_cloud_projects_invalid">請輸入 * 或以逗號分隔的專案名稱</string>
+    <string name="engram_cloud_projects_saved">已儲存允許的專案</string>
+    <string name="engram_cloud_autosync_row">同步此手機的 Engram</string>
+    <string name="engram_cloud_autosync_supporting">在本機 engram serve 啟用 ENGRAM_CLOUD_AUTOSYNC=1</string>
+    <string name="engram_cloud_autosync_enabled">已啟用手機自動同步</string>
+    <string name="engram_cloud_autosync_disabled">已停用手機自動同步</string>
+    <string name="engram_cloud_creds_row">憑證與裝置設定</string>
+    <string name="engram_cloud_creds_supporting">複製權杖與 CLI 指令到其他裝置</string>
+    <string name="engram_cloud_creds_hint">請將權杖保存在 git 之外。各裝置使用同步權杖，登入 /dashboard 使用管理員權杖。</string>
+    <string name="engram_cloud_sync_token">Engram Cloud 同步權杖</string>
+    <string name="engram_cloud_admin_token">Engram Cloud 管理員權杖</string>
+    <string name="engram_cloud_setup_commands">Engram Cloud 設定指令</string>
+    <string name="engram_cloud_copy_token">複製同步權杖</string>
+    <string name="engram_cloud_copy_admin">複製管理員權杖</string>
+    <string name="engram_cloud_copy_setup">複製 CLI 設定指令</string>
+    <string name="engram_cloud_open_dashboard">開啟面板</string>
+    <string name="engram_cloud_rotate_token">輪替同步權杖</string>
+    <string name="engram_cloud_rotated">已輪替同步權杖，Engram Cloud 正在重新啟動</string>
 </resources>

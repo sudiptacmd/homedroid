@@ -702,4 +702,32 @@
     <string name="t3code_link">配对链接</string>
     <string name="t3code_working">请稍候…</string>
     <string name="t3code_not_running">请先启动 T3 Code</string>
+    <string name="engram_cloud_row">Engram Cloud 服务器</string>
+    <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) 和 Web 面板</string>
+    <string name="engram_cloud_enabled">已启用 Engram Cloud</string>
+    <string name="engram_cloud_disabled">已停用 Engram Cloud</string>
+    <string name="engram_cloud_tailscale_supporting">Tailnet 内的私有 HTTPS 地址 (:18080)</string>
+    <string name="engram_cloud_tailscale_enabled">已启用 Engram Cloud 的 Tailscale 访问</string>
+    <string name="engram_cloud_tailscale_disabled">已停用 Engram Cloud 的 Tailscale 访问</string>
+    <string name="engram_cloud_projects_row">允许的项目</string>
+    <string name="engram_cloud_projects_label">项目列表或 *</string>
+    <string name="engram_cloud_projects_hint">以逗号分隔的项目名（ENGRAM_CLOUD_ALLOWED_PROJECTS），或用 * 允许所有项目。建议先从一个测试项目开始。</string>
+    <string name="engram_cloud_projects_invalid">请输入 * 或以逗号分隔的项目名</string>
+    <string name="engram_cloud_projects_saved">已保存允许的项目</string>
+    <string name="engram_cloud_autosync_row">同步本机 Engram</string>
+    <string name="engram_cloud_autosync_supporting">在本机 engram serve 中启用 ENGRAM_CLOUD_AUTOSYNC=1</string>
+    <string name="engram_cloud_autosync_enabled">已启用本机自动同步</string>
+    <string name="engram_cloud_autosync_disabled">已停用本机自动同步</string>
+    <string name="engram_cloud_creds_row">凭据与设备配置</string>
+    <string name="engram_cloud_creds_supporting">复制令牌和 CLI 命令到其他设备</string>
+    <string name="engram_cloud_creds_hint">请勿将令牌提交到 git。各设备使用同步令牌，登录 /dashboard 使用管理员令牌。</string>
+    <string name="engram_cloud_sync_token">Engram Cloud 同步令牌</string>
+    <string name="engram_cloud_admin_token">Engram Cloud 管理员令牌</string>
+    <string name="engram_cloud_setup_commands">Engram Cloud 配置命令</string>
+    <string name="engram_cloud_copy_token">复制同步令牌</string>
+    <string name="engram_cloud_copy_admin">复制管理员令牌</string>
+    <string name="engram_cloud_copy_setup">复制 CLI 配置命令</string>
+    <string name="engram_cloud_open_dashboard">打开面板</string>
+    <string name="engram_cloud_rotate_token">轮换同步令牌</string>
+    <string name="engram_cloud_rotated">已轮换同步令牌，正在重启 Engram Cloud</string>
 </resources>

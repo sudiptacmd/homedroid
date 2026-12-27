@@ -1519,7 +1519,7 @@
   {
     "id": "gentle-engram",
     "name": "Gentle Engram",
-    "description": "Persistent Engram memory HTTP server on port 7437. Shared by Gentle Shell and usable standalone by MCP clients or coding agents over Tailscale.",
+    "description": "Persistent Engram memory HTTP server on port 7437, with optional self-hosted Engram Cloud sync server, PostgreSQL and web dashboard in Settings.",
     "port": 7437,
     "openable": false,
     "size": "≈ 15 MB",
@@ -1527,10 +1527,11 @@
       "arm64",
       "amd64"
     ],
-    "install": "# Engram persistent memory server (static Go binary, verified against checksums.txt).\napk add --no-cache ca-certificates curl\ncase \"$(apk --print-arch)\" in\n  aarch64) ENGRAM_ARCH=arm64 ;;\n  x86_64)  ENGRAM_ARCH=amd64 ;;\n  *) echo \"gentle-engram has no binary builds for this CPU\"; exit 1 ;;\nesac\nmkdir -p /root/.engram /usr/local/bin /usr/local/share\nENG_LATEST=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/Gentleman-Programming/engram/releases/latest)\nENG_VER=${ENG_LATEST##*/tag/v}\ncase \"$ENG_VER\" in \"\"|*/*) echo \"Could not resolve latest engram release ($ENG_LATEST)\"; exit 1 ;; esac\nTMP=$(mktemp -d /usr/local/share/gentle-engram-dl.XXXXXX)\ntrap 'rm -rf \"$TMP\"' EXIT\nif [ \"$(cat /usr/local/share/engram.version 2>/dev/null)\" != \"$ENG_VER\" ] || [ ! -x /usr/local/bin/engram ]; then\n  ENG_BASE=\"https://github.com/Gentleman-Programming/engram/releases/download/v$ENG_VER\"\n  ENG_ASSET=\"engram_${ENG_VER}_linux_${ENGRAM_ARCH}.tar.gz\"\n  curl -fsSL --retry 3 -o \"$TMP/$ENG_ASSET\" \"$ENG_BASE/$ENG_ASSET\"\n  curl -fsSL --retry 3 -o \"$TMP/engram-checksums.txt\" \"$ENG_BASE/checksums.txt\"\n  ENG_SUM=$(awk -v name=\"$ENG_ASSET\" '$2 == name || $2 == \"*\" name { print $1 }' \"$TMP/engram-checksums.txt\")\n  [ -n \"$ENG_SUM\" ] || { echo \"$ENG_ASSET missing from checksums.txt\"; exit 1; }\n  printf '%s  %s\\n' \"$ENG_SUM\" \"$TMP/$ENG_ASSET\" | sha256sum -c - >/dev/null\n  tar xzf \"$TMP/$ENG_ASSET\" -C \"$TMP\" engram\n  chmod 755 \"$TMP/engram\"\n  mv \"$TMP/engram\" /usr/local/bin/engram.new\n  mv /usr/local/bin/engram.new /usr/local/bin/engram\n  printf '%s' \"$ENG_VER\" > /usr/local/share/engram.version.new\n  mv /usr/local/share/engram.version.new /usr/local/share/engram.version\nfi",
+    "install": "# Engram persistent memory server (static Go binary, verified against checksums.txt).\napk add --no-cache ca-certificates curl postgresql su-exec\ncase \"$(apk --print-arch)\" in\n  aarch64) ENGRAM_ARCH=arm64 ;;\n  x86_64)  ENGRAM_ARCH=amd64 ;;\n  *) echo \"gentle-engram has no binary builds for this CPU\"; exit 1 ;;\nesac\nmkdir -p /root/.engram /usr/local/bin /usr/local/share\nENG_LATEST=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/Gentleman-Programming/engram/releases/latest)\nENG_VER=${ENG_LATEST##*/tag/v}\ncase \"$ENG_VER\" in \"\"|*/*) echo \"Could not resolve latest engram release ($ENG_LATEST)\"; exit 1 ;; esac\nTMP=$(mktemp -d /usr/local/share/gentle-engram-dl.XXXXXX)\ntrap 'rm -rf \"$TMP\"' EXIT\nif [ \"$(cat /usr/local/share/engram.version 2>/dev/null)\" != \"$ENG_VER\" ] || [ ! -x /usr/local/bin/engram ]; then\n  ENG_BASE=\"https://github.com/Gentleman-Programming/engram/releases/download/v$ENG_VER\"\n  ENG_ASSET=\"engram_${ENG_VER}_linux_${ENGRAM_ARCH}.tar.gz\"\n  curl -fsSL --retry 3 -o \"$TMP/$ENG_ASSET\" \"$ENG_BASE/$ENG_ASSET\"\n  curl -fsSL --retry 3 -o \"$TMP/engram-checksums.txt\" \"$ENG_BASE/checksums.txt\"\n  ENG_SUM=$(awk -v name=\"$ENG_ASSET\" '$2 == name || $2 == \"*\" name { print $1 }' \"$TMP/engram-checksums.txt\")\n  [ -n \"$ENG_SUM\" ] || { echo \"$ENG_ASSET missing from checksums.txt\"; exit 1; }\n  printf '%s  %s\\n' \"$ENG_SUM\" \"$TMP/$ENG_ASSET\" | sha256sum -c - >/dev/null\n  tar xzf \"$TMP/$ENG_ASSET\" -C \"$TMP\" engram\n  chmod 755 \"$TMP/engram\"\n  mv \"$TMP/engram\" /usr/local/bin/engram.new\n  mv /usr/local/bin/engram.new /usr/local/bin/engram\n  printf '%s' \"$ENG_VER\" > /usr/local/share/engram.version.new\n  mv /usr/local/share/engram.version.new /usr/local/share/engram.version\nfi",
     "uninstall": "rm -f /usr/local/bin/engram /usr/local/share/engram.version",
     "data": [
-      "/root/.engram"
+      "/root/.engram",
+      "/var/lib/engram-cloud/postgres"
     ],
     "run": [
       "/bin/sh",

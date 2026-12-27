@@ -213,7 +213,7 @@ class AppsActivity : MobileActivity() {
 
     private fun stageOf(app: AppDef, installed: Boolean, running: Map<String, Supervisor.Daemon>) =
         AppLibraryCore.stage(installed, cfg.isDisabled(app.id),
-            SupervisorCore.aggregateAppState(app.serviceNames.map { running[it]?.state?.name?.lowercase() }))
+            SupervisorCore.aggregateAppState(app.activeServiceNames(cfg).map { running[it]?.state?.name?.lowercase() }))
 
     private fun card(app: AppDef, index: Int): View {
         val box = design.card(padding = Space.MD)
@@ -352,8 +352,9 @@ class AppsActivity : MobileActivity() {
             if (installed) installedCount++
             val off = cfg.isDisabled(app.id)
             // A multi-service app is as healthy as its least healthy process.
-            val d = app.serviceNames.mapNotNull { running[it] }.maxByOrNull { it.state.severity() }
-                ?.takeIf { app.serviceNames.all { n -> running.containsKey(n) } }
+            val activeServices = app.activeServiceNames(cfg)
+            val d = activeServices.mapNotNull { running[it] }.maxByOrNull { it.state.severity() }
+                ?.takeIf { activeServices.all { n -> running.containsKey(n) } }
             val mine = busy && Jobs.title?.endsWith(app.name) == true
             val upd = if (installed) AppUpdates.statusFor(this, apps, alpine, app) else null
             if (installed && upd?.eligible == true) eligible += app
@@ -707,6 +708,167 @@ class AppsActivity : MobileActivity() {
         }
     }
 
+    /** Engram Cloud server, Tailscale private access, allowed projects, local autosync, and credentials. */
+    private fun engramCloudRows(app: AppDef, s: MobileUi.Sheet, g: MobileUi.GroupLayout) {
+        val paths = Paths(this)
+        fun dns() = if (cfg.tailscaleEnabled && EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes)) {
+            Tailscale(paths, cfg).status().optString("dnsName").takeIf { it.isNotBlank() }
+        } else null
+        lateinit var syncRows: (Boolean) -> Unit
+
+        val cloudRow = design.switchRow(
+            Icon.Cloud,
+            getString(R.string.engram_cloud_row),
+            getString(R.string.engram_cloud_row_supporting),
+            cfg.engramCloudEnabled,
+        ) { on ->
+            syncRows(true)
+            if (!on) {
+                cfg.engramCloudEnabled = false
+                cfg.engramCloudLocalAutosync = false
+                Thread({
+                    EngramCloud.clearTailscaleRoute(paths, cfg)
+                    ServerService.reconcile(applicationContext)
+                    ui.post {
+                        if (isFinishing || isDestroyed) return@post
+                        syncRows(false)
+                        design.snackbar(getString(R.string.engram_cloud_disabled), host = s.frame)
+                    }
+                }, "app-engram-cloud").apply { isDaemon = true; start() }
+            } else {
+                Thread({
+                    cfg.engramCloudEnabled = true
+                    EngramCloud.ensureSecrets(apps, app)
+                    ServerService.reconcile(applicationContext)
+                    ui.post {
+                        if (isFinishing || isDestroyed) return@post
+                        syncRows(false)
+                        design.snackbar(getString(R.string.engram_cloud_enabled), host = s.frame)
+                    }
+                }, "app-engram-cloud-enable").apply { isDaemon = true; start() }
+            }
+        }
+
+        val tailscaleRow = design.switchRow(
+            Icon.Globe,
+            "Tailscale",
+            getString(R.string.engram_cloud_tailscale_supporting),
+            cfg.engramCloudEnabled && EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes),
+        ) { on ->
+            syncRows(true)
+            Thread({
+                val err = EngramCloud.setTailscale(paths, cfg, on)
+                ui.post {
+                    if (isFinishing || isDestroyed) return@post
+                    syncRows(false)
+                    if (err != null) design.snackbar(err, host = s.frame)
+                    else design.snackbar(
+                        getString(if (on) R.string.engram_cloud_tailscale_enabled else R.string.engram_cloud_tailscale_disabled),
+                        host = s.frame,
+                    )
+                }
+            }, "app-engram-cloud-ts").apply { isDaemon = true; start() }
+        }
+
+        val projectsRow = design.listRow(
+            Icon.Layers,
+            getString(R.string.engram_cloud_projects_row),
+            cfg.engramCloudAllowedProjects,
+        ) {
+            val ask = design.sheet(getString(R.string.engram_cloud_projects_row), getString(R.string.engram_cloud_projects_hint))
+            val field = design.field(ask.body, getString(R.string.engram_cloud_projects_label), cfg.engramCloudAllowedProjects, hint = "test-sync")
+            ask.body.addView(design.button(getString(R.string.common_save), ButtonKind.Filled) {
+                val normalized = EngramCloudCore.normalizeAllowedProjects(field.value)
+                if (normalized == null) return@button field.error(getString(R.string.engram_cloud_projects_invalid))
+                cfg.engramCloudAllowedProjects = normalized
+                ServerService.reconcile(this)
+                ask.close()
+                syncRows(false)
+                design.snackbar(getString(R.string.engram_cloud_projects_saved), host = s.frame)
+            }, design.lp(top = Space.LG))
+            ask.show()
+        }
+
+        val autosyncRow = design.switchRow(
+            Icon.Refresh,
+            getString(R.string.engram_cloud_autosync_row),
+            getString(R.string.engram_cloud_autosync_supporting),
+            cfg.engramCloudEnabled && cfg.engramCloudLocalAutosync,
+        ) { on ->
+            cfg.engramCloudLocalAutosync = on
+            ServerService.reconcile(this)
+            syncRows(false)
+            design.snackbar(
+                getString(if (on) R.string.engram_cloud_autosync_enabled else R.string.engram_cloud_autosync_disabled),
+                host = s.frame,
+            )
+        }
+
+        val credsRow = design.listRow(
+            Icon.Key,
+            getString(R.string.engram_cloud_creds_row),
+            getString(R.string.engram_cloud_creds_supporting),
+        ) {
+            Thread({
+                val creds = EngramCloud.credentials(cfg, apps, app, dns())
+                ui.post {
+                    if (isFinishing || isDestroyed) return@post
+                    fun showCreds(c: EngramCloudCore.Credentials) {
+                        val cs = design.sheet(getString(R.string.engram_cloud_creds_row), getString(R.string.engram_cloud_creds_hint))
+                        cs.body.addView(design.text(c.serverUrl, TypeStyle.BodyMedium).apply { setTextIsSelectable(true) }, design.lp(top = Space.SM))
+                        cs.body.addView(design.button(getString(R.string.engram_cloud_copy_token), ButtonKind.Filled) {
+                            design.copy(getString(R.string.engram_cloud_sync_token), c.cloudToken, sensitive = true, host = cs.frame)
+                        }, design.lp(top = Space.MD))
+                        cs.body.addView(design.button(getString(R.string.engram_cloud_copy_admin), ButtonKind.Tonal) {
+                            design.copy(getString(R.string.engram_cloud_admin_token), c.adminToken, sensitive = true, host = cs.frame)
+                        }, design.lp(top = Space.SM))
+                        cs.body.addView(design.button(getString(R.string.engram_cloud_copy_setup), ButtonKind.Tonal) {
+                            design.copy(getString(R.string.engram_cloud_setup_commands), c.cliSetup, sensitive = true, host = cs.frame)
+                        }, design.lp(top = Space.SM))
+                        if (c.tailscaleUrl != null) {
+                            cs.body.addView(design.button(getString(R.string.engram_cloud_open_dashboard), ButtonKind.Outlined) {
+                                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(c.dashboardUrl))) }
+                            }, design.lp(top = Space.SM))
+                        }
+                        cs.body.addView(design.button(getString(R.string.engram_cloud_rotate_token), ButtonKind.Text) {
+                            Thread({
+                                EngramCloud.rotateSecrets(apps, app, rotateAdmin = false)
+                                ServerService.reconcile(applicationContext)
+                                ui.post {
+                                    if (isFinishing || isDestroyed) return@post
+                                    cs.close()
+                                    design.snackbar(getString(R.string.engram_cloud_rotated), host = s.frame)
+                                }
+                            }, "app-engram-cloud-rotate").apply { isDaemon = true; start() }
+                        }, design.lp(top = Space.SM))
+                        cs.show()
+                    }
+                    showCreds(creds)
+                }
+            }, "app-engram-cloud-creds").apply { isDaemon = true; start() }
+        }
+
+        syncRows = { busy ->
+            val on = cfg.engramCloudEnabled
+            val tsOn = on && EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes)
+            cloudRow.checked = on
+            cloudRow.setEnabled(!busy)
+            tailscaleRow.checked = tsOn
+            tailscaleRow.setEnabled(!busy && on)
+            tailscaleRow.view.alpha = if (on) 1f else 0.5f
+            projectsRow.setSupporting(cfg.engramCloudAllowedProjects)
+            projectsRow.setEnabled(!busy && on)
+            projectsRow.view.alpha = if (on) 1f else 0.5f
+            autosyncRow.checked = on && cfg.engramCloudLocalAutosync
+            autosyncRow.setEnabled(!busy && on)
+            autosyncRow.view.alpha = if (on) 1f else 0.5f
+            credsRow.setVisible(on)
+            credsRow.setEnabled(!busy && on)
+        }
+        syncRows(false)
+        for (view in listOf(cloudRow.view, tailscaleRow.view, projectsRow.view, autosyncRow.view, credsRow.view)) g.item(view)
+    }
+
     /** T3 Code's ways in, one switch each like on its dashboard card; Pair shows once there is an address to pair with. */
     private fun t3CodeRows(app: AppDef, s: MobileUi.Sheet, g: MobileUi.GroupLayout) {
         val paths = Paths(this)
@@ -874,6 +1036,7 @@ class AppsActivity : MobileActivity() {
             g.item(gss.view)
             g.item(phoneRow.view)
         }
+        if (app.id == EngramCloudCore.APP_ID) engramCloudRows(app, s, g)
         if (app.id == T3CodeCore.APP_ID) t3CodeRows(app, s, g)
         // Built inside the Minecraft branch, attached once the simple rows are in place.
         var advanced: LinearLayout? = null

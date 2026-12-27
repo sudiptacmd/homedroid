@@ -105,16 +105,17 @@ test('openmausbot run script idempotently seeds Obscura CDP config without clobb
   }
 });
 
-test('gentle-engram catalog module installs standalone Engram memory server', () => {
+test('gentle-engram catalog module installs standalone Engram memory server and Postgres for optional Cloud', () => {
   const app = catalog.find(a => a.id === 'gentle-engram');
   assert.ok(app, 'gentle-engram missing from apps.json');
   assert.equal(app.port, 7437);
   assert.equal(app.openable, false);
   assert.deepEqual(app.arches, ['arm64', 'amd64']);
   assert.deepEqual(app.update, {kind: 'manual'});
-  assert.deepEqual(app.data, ['/root/.engram']);
+  assert.deepEqual(app.data, ['/root/.engram', '/var/lib/engram-cloud/postgres']);
   assert.equal(app.env.ENGRAM_HOST, '127.0.0.1');
   assert.equal(app.env.ENGRAM_PORT, '7437');
+  assert.match(app.install, /postgresql su-exec/);
   assert.match(app.install, /Gentleman-Programming\/engram/);
   assert.match(app.install, /checksums\.txt/);
   assert.match(app.install, /sha256sum -c/);
@@ -164,6 +165,9 @@ test('openmausbot, gentle-engram and gentle-shell have resource estimates, glyph
   }
   assert.match(dashboard, /data-act="gsSettings"/);
   assert.match(dashboard, /modules\/gentle-shell\/server/);
+  assert.match(dashboard, /data-act="engramSettings"/);
+  assert.match(dashboard, /data-act="engramCredentials"/);
+  assert.match(dashboard, /modules\/gentle-engram\/cloud/);
 });
 
 test('openmausbotPairCopy has parity across all 6 dashboard locales and openmausbotInfo renders all states', () => {
@@ -438,4 +442,58 @@ test('T3 Connect asks for an email, replaces push and can be left', async () => 
   r = await t3Settings({}, ['tailscale', 'push'], {fail: 'tailscale'});
   assert.deepEqual(r.posts.map(x => x[0]), ['tailscale'], 'stops at the first failure');
   assert.deepEqual(r.toasts, [['Log in to Tailscale first', true]]);
+});
+
+test('engramCloudCardCopy has parity across all 7 locales and engramCloudInfo renders all states', () => {
+  const start = dashboard.indexOf('const engramCloudCardCopy = {');
+  const end = dashboard.indexOf('function tailscaleInfo(t) {', start);
+  assert.ok(start !== -1 && end > start, 'engramCloudCardCopy/engramCloudInfo block missing');
+  const snippet = dashboard.slice(start, end);
+  let activeLocale = 'en';
+  const ctx = vm.createContext({
+    moduleConnectionLocale: () => activeLocale,
+    icon: name => `<svg data-icon="${name}"></svg>`,
+    esc: s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+  });
+  vm.runInContext(`${snippet}\nthis.copy = engramCloudCardCopy; this.render = engramCloudInfo;`, ctx);
+
+  const locales = ['en', 'pt-BR', 'es', 'ar', 'ru', 'zh-TW', 'de'];
+  assert.deepEqual(Object.keys(ctx.copy).sort(), [...locales].sort());
+  const expectedKeys = Object.keys(ctx.copy.en).sort();
+  for (const loc of locales) {
+    assert.deepEqual(Object.keys(ctx.copy[loc]).sort(), expectedKeys, `locale ${loc} key mismatch`);
+    for (const k of expectedKeys) assert.ok(ctx.copy[loc][k].trim().length > 0, `empty ${loc}.${k}`);
+  }
+
+  assert.equal(ctx.render(null), '');
+  assert.equal(ctx.render({enabled: false}), '');
+
+  const running = ctx.render({
+    enabled: true,
+    tailscaleOn: true,
+    tailscaleUrl: 'https://homedroid.tail1234.ts.net:18080',
+    dashboardUrl: 'https://homedroid.tail1234.ts.net:18080/dashboard',
+    allowedProjects: 'test-sync,homedroid',
+    localAutosync: true,
+    postgresState: 'running',
+    cloudState: 'running',
+  });
+  assert.match(running, /Engram Cloud running/);
+  assert.match(running, /https:\/\/homedroid\.tail1234\.ts\.net:18080/);
+  assert.match(running, /href="https:\/\/homedroid\.tail1234\.ts\.net:18080\/dashboard"/);
+  assert.match(running, /<code translate="no">test-sync,homedroid<\/code>/);
+  assert.match(running, /data-act="engramCredentials"/);
+
+  activeLocale = 'es';
+  const localOnly = ctx.render({
+    enabled: true,
+    tailscaleOn: false,
+    allowedProjects: 'test-sync',
+    localAutosync: false,
+    postgresState: 'starting',
+    cloudState: 'starting',
+  });
+  assert.match(localOnly, /Iniciando Engram Cloud/);
+  assert.match(localOnly, /Solo local en el puerto 18080/);
+  assert.match(localOnly, /Conectar dispositivo/);
 });

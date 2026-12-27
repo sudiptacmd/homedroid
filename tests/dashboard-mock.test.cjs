@@ -1097,3 +1097,71 @@ test('the Homedroid login of a gated module can be turned off and on; others hav
   assert.equal((await f.request('modules/jellyfin/gate-off', 'POST')).status, 404);
   assert.equal((await f.request('modules/stalwart/gate-off', 'POST')).status, 404, 'the mail server keeps its own login only');
 });
+
+test('Gentle Engram Cloud: settings, Tailscale route, on-demand credentials, rotation, enroll, and viewer redaction', async t => {
+  const f = await fixture(t);
+  const mod = async () => (await f.request('modules')).data.apps.find(a => a.id === 'gentle-engram');
+  assert.equal((await f.request('modules/gentle-engram/cloud', 'POST', {enabled: true})).status, 404, 'not installed');
+
+  assert.equal((await f.request('modules/gentle-engram/install', 'POST')).status, 200);
+  await f.waitFor('job', d => !d.running);
+  await f.waitFor('modules', d => d.apps.find(a => a.id === 'gentle-engram')?.state === 'running');
+
+  const initial = await mod();
+  assert.deepEqual(initial.services, ['gentle-engram']);
+  assert.equal(initial.engramCloud.enabled, false);
+  assert.equal(initial.engramCloud.cloudToken, undefined);
+  assert.equal((await f.request('modules/gentle-engram/cloud/credentials')).status, 409);
+
+  // Reject unsafe project names
+  assert.equal((await f.request('modules/gentle-engram/cloud', 'POST', {enabled: true, allowedProjects: 'bad;rm'})).status, 400);
+  assert.equal((await f.request('modules/gentle-engram/cloud', 'POST', {enabled: true, allowedProjects: '*,a'})).status, 400);
+
+  // Enable Engram Cloud with Tailscale and custom project list
+  const on = await f.request('modules/gentle-engram/cloud', 'POST', {
+    enabled: true,
+    tailscaleOn: true,
+    allowedProjects: 'test-sync, homedroid',
+    localAutosync: false,
+  });
+  assert.equal(on.status, 200);
+  assert.equal(on.data.enabled, true);
+  assert.equal(on.data.tailscaleOn, true);
+  assert.equal(on.data.allowedProjects, 'test-sync,homedroid');
+  assert.match(on.data.tailscaleUrl, /^https:\/\/.*:18080$/);
+  assert.match(on.data.dashboardUrl, /^https:\/\/.*:18080\/dashboard$/);
+  assert.equal(on.data.cloudToken, undefined, 'polled status never includes tokens');
+
+  const afterOn = await mod();
+  assert.deepEqual(afterOn.services, ['gentle-engram', 'gentle-engram-postgres', 'gentle-engram-cloud']);
+  assert.equal(afterOn.engramCloud.cloudToken, undefined);
+
+  // On-demand credentials
+  const creds = await f.request('modules/gentle-engram/cloud/credentials');
+  assert.equal(creds.status, 200);
+  assert.equal(creds.headers.get('cache-control'), 'no-store');
+  assert.equal(creds.data.serverUrl, on.data.tailscaleUrl);
+  assert.equal(creds.data.sampleProject, 'test-sync');
+  assert.ok(creds.data.cloudToken.length >= 32);
+  assert.ok(creds.data.adminToken.length >= 32);
+  assert.match(creds.data.cliSetup, /engram cloud enroll 'test-sync'/);
+
+  // Rotate sync token keeps admin token unless rotateAdmin=true
+  const rot = await f.request('modules/gentle-engram/cloud/rotate', 'POST', {rotateAdmin: false});
+  assert.equal(rot.status, 200);
+  assert.notEqual(rot.data.cloudToken, creds.data.cloudToken);
+  assert.equal(rot.data.adminToken, creds.data.adminToken);
+
+  // Local project enroll validates input
+  assert.equal((await f.request('modules/gentle-engram/cloud/enroll', 'POST', {project: '*'})).status, 400);
+  const enrolled = await f.request('modules/gentle-engram/cloud/enroll', 'POST', {project: 'test-sync'});
+  assert.equal(enrolled.status, 200);
+  assert.equal(enrolled.data.project, 'test-sync');
+
+  // Turn off Engram Cloud removes Tailscale route and restores single service list
+  const off = await f.request('modules/gentle-engram/cloud', 'POST', {enabled: false});
+  assert.equal(off.status, 200);
+  assert.equal(off.data.enabled, false);
+  assert.equal(off.data.tailscaleOn, false);
+  assert.deepEqual((await mod()).services, ['gentle-engram']);
+});
