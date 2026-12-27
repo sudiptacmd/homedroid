@@ -21,6 +21,13 @@ class PortsCoreTest {
         assertTrue(PortsCore.available(8022, previous = null, reserved = reserved))
     }
 
+    @Test fun aModuleSecondListenerIsReservedToo() {
+        // Engram's Postgres and Cloud daemon, gentle-shell's Phone access, Repeater and the solver.
+        for (port in listOf(5434, 18080, 8443, 47471, 47472, 8282, 8283, 8284, 8191, 1053, 1055)) {
+            assertFalse("port $port must be reserved", PortsCore.available(port, previous = null, reserved = reserved))
+        }
+    }
+
     @Test fun aSavedListenerCanKeepItsOwnReservedPort() {
         assertTrue(PortsCore.available(4533, previous = 4533, reserved = reserved))
         assertFalse(PortsCore.available(18384, previous = 4533, reserved = reserved))
