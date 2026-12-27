@@ -50,6 +50,10 @@ test('the entrypoint wrapper skips dropping root@localhost and forwards server a
   execFileSync('/bin/sh', ['-ec', testScript, 'sh', ...service.args], {encoding: 'utf8'});
   const copied = fs.readFileSync(copy, 'utf8');
   assert.match(copied, /IF\(@@hostname='localhost','',@@hostname\)/);
+  assert.match(script, /MARIADB_USER_HOST/);
+  assert.match(script, /192\.168\.\%/);
+  assert.match(script, /homedroid'@'localhost'/);
+  assert.match(script, /homedroid'@'127\.0\.0\.1'/);
   assert.deepEqual(fs.readFileSync(argsFile, 'utf8').trim().split('\n'), ['mariadbd', ...service.args]);
 });
 
