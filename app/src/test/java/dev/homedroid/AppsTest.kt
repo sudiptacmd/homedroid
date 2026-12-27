@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(27, catalog.size)
+        assertEquals(28, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
@@ -285,6 +285,18 @@ class AppsTest {
         assertEquals("1", opencode.env["OPENCODE_DISABLE_FREE_MODELS"])
         assertTrue("the password stays out of the Spec env", !opencode.env.keys.any { it.contains("PASSWORD") })
 
+        val claude = byId.getValue("claude-code")
+        assertTrue("a command-line program", claude.isTool)
+        assertEquals("nothing to supervise", emptyList<String>(), claude.serviceNames)
+        assertEquals("claude", claude.command)
+        assertEquals(0, claude.port)
+        assertFalse(claude.openable)
+        assertEquals(listOf("arm64", "amd64"), claude.arches)
+        assertEquals("stamp", claude.update.kind)
+        assertTrue("it needs its helper", claude.install.contains("${Alpine.CODING_AGENTS} install claude-code"))
+        assertEquals(listOf("claude-code"), catalog.filter { it.isTool }.map { it.id })
+        assertNull(opencode.command)
+
         val brightbean = byId.getValue("brightbean")
         assertEquals(8020, brightbean.port)
         assertTrue(brightbean.openable)
@@ -343,5 +355,7 @@ class AppsTest {
         val apps = Apps.parse(json)
         assertEquals("oci", apps[0].update.kind)
         assertEquals("manual", apps[1].update.kind)
+        assertFalse(apps[1].isTool)
+        assertEquals(listOf("custom-plain"), apps[1].serviceNames)
     }
 }

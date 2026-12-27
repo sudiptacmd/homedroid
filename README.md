@@ -265,6 +265,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
+| Claude Code | Anthropic's coding agent, run as `claude` in the Alpine Linux terminal (64-bit phones) | none |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
@@ -334,6 +335,7 @@ device.
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
+| Claude Code | from 130 MB | medium | Uses nothing until you run claude; builds and tests it starts need more memory and CPU. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
@@ -639,6 +641,25 @@ list from models.dev and talks to the provider you choose. Its working folder is
 because it runs as the module's root user inside Alpine and can reach anything Alpine can. The
 module pins one opencode release (checked against its SHA-256) and **Update** installs the release
 the catalog pins.
+
+## Coding agent: Claude Code
+
+**Claude Code** is Anthropic's coding agent, a command-line program for 64-bit phones. It is the first
+module that is only a command: nothing runs until you start it, so it has no port and no on/off switch.
+Install the module, press **Open terminal** on its card (the Terminal page with **Alpine Linux**
+selected; `ssh` and then `alpine` works too), run `claude` and sign in once with your Claude account or
+an Anthropic API key. The download is about 150 MB and it takes about 300 MB installed.
+
+Know this before you use it:
+
+- **It edits files and runs commands on the phone and sends your code to Anthropic.** It runs as
+  Alpine's root user and reaches everything inside Alpine, including other modules' data. Neither a
+  project folder nor proot is a sandbox. It asks before each command unless you tell it otherwise, and
+  it refuses `--dangerously-skip-permissions` because it sees itself running as root.
+- Its sign-in and settings are kept in Alpine (`/root/.claude`) when you update or remove the module,
+  and are part of its backups, so treat those backups as secrets. **Clear data** deletes them.
+- Homedroid pins one release, checked against its SHA-256, and turns off Claude Code's own updater;
+  **Update** installs the release the catalog pins.
 
 ## Social media studio (BrightBean Studio)
 

@@ -17,7 +17,7 @@ const opencode = byId.opencode;
 
 test('every catalog module has its own port', () => {
   const seen = new Map();
-  for (const a of catalog) {
+  for (const a of catalog.filter(x => x.port)) { // 0: a command-line program, without a port
     assert.ok(!seen.has(a.port), `${a.id} and ${seen.get(a.port)} both use port ${a.port}`);
     seen.set(a.port, a.id);
   }
