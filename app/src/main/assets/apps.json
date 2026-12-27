@@ -1640,10 +1640,15 @@
             "/opt/t3code"
           ],
           [
+            "@data/links",
+            "/var/lib/homedroid-links"
+          ],
+          [
             "@storage",
             "/srv/projects"
           ]
-        ]
+        ],
+        "linkStore": "@data/links"
       }
     ],
     "storage": {

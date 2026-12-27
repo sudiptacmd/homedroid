@@ -305,8 +305,10 @@ test('t3code catalog module is configured as a Debian OCI service with verified 
     ['@image/root', '/mnt/image-root'],
     ['@data/t3', '/root/.t3'],
     ['@data/runtime', '/opt/t3code'],
+    ['@data/links', '/var/lib/homedroid-links'],
     ['@storage', '/srv/projects'],
   ]);
+  assert.equal(svc.linkStore, '@data/links', 'T3 Code deletes the folder it hard-links checkpoint objects from');
   assert.equal(svc.env.T3CODE_HOME, '/root/.t3');
   assert.equal(svc.env.T3CODE_HOST, '127.0.0.1');
   assert.equal(svc.env.T3CODE_PORT, '3773');

@@ -1,0 +1,27 @@
+--- a/src/extension/link2symlink/link2symlink.c
++++ b/src/extension/link2symlink/link2symlink.c
+@@ -599,6 +599,7 @@
+ 	int link_count;
+ 	int first_link = 1;
+ 	int intermediate_suffix = 1;
++	char unique_name[NAME_MAX + 1];
+ 
+ 	/* Note: this path was already canonicalized.  */
+ 	size = read_string(tracee, original, peek_reg(tracee, CURRENT, sysarg), PATH_MAX);
+@@ -638,6 +639,16 @@
+ 			name++;
+ 
+ 		if (get_l2s_directory()) {
++			/* Every directory of the rootfs shares this one, and
++			 * the search for a free suffix below stops at 999 and
++			 * then takes a used one: the 1000th "index.js" would
++			 * replace the contents of another file.  The backing
++			 * file keeps its inode, so its number is unique here.
++			 * Long names are cut to leave room for it.  */
++			snprintf(unique_name, sizeof(unique_name), "%llx.%.200s",
++				(unsigned long long) statl.st_ino, name);
++			name = unique_name;
++
+ 			/* "<l2s>/<PREFIX><name>" plus the four digits of the
+ 			 * suffix and the ".0002" of the final file.  The
+ 			 * bound used to be computed from the *directory* of

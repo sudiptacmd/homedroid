@@ -55,8 +55,8 @@ object Services {
         // Scratch/distroless images have no env: their variables travel through proot's own environment,
         // without the ones that would act on proot itself.
         val effectiveProcEnv =
-            if (svc.image != null && RootfsCore.envBinary(rootfs) == null) RootfsCore.hostSafeEnv(baseEnv + env) + procEnv
-            else procEnv
+            (if (svc.image != null && RootfsCore.envBinary(rootfs) == null) RootfsCore.hostSafeEnv(baseEnv + env) + procEnv
+            else procEnv) + Apps.linkStoreEnv(apps.dataDir(app), svc)
         return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), effectiveProcEnv)
     }
 

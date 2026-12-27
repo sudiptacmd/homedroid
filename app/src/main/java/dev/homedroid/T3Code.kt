@@ -250,7 +250,7 @@ object T3Code {
         return startPublishOnlyProcess(
             startProcess = {
                 ProcessBuilder(cmd).apply {
-                    environment().putAll(alpine.processEnv())
+                    environment().putAll(processEnv(alpine, apps, app))
                     redirectErrorStream(true)
                 }.start()
             },
@@ -639,6 +639,10 @@ object T3Code {
         )
     }
 
+    /** The same proot environment as the running server: both work on the same files. */
+    private fun processEnv(alpine: Alpine, apps: Apps, app: AppDef): Map<String, String> =
+        alpine.processEnv() + app.services.firstOrNull()?.let { Apps.linkStoreEnv(apps.dataDir(app), it) }.orEmpty()
+
     private fun exec(
         alpine: Alpine,
         apps: Apps,
@@ -650,7 +654,7 @@ object T3Code {
             ?: return ExecResult(-1, null, "T3 Code rootfs not installed")
         return try {
             val pb = ProcessBuilder(cmd)
-            pb.environment().putAll(alpine.processEnv())
+            pb.environment().putAll(processEnv(alpine, apps, app))
             val proc = pb.start()
             val outBuf = StringBuilder()
             val errBuf = StringBuilder()

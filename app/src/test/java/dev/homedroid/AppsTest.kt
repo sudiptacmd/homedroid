@@ -1,7 +1,9 @@
 package dev.homedroid
 
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
 
 class AppsTest {
@@ -442,5 +444,33 @@ class AppsTest {
             listOf("cyc-b", "cyc-a"),
             Apps.resolveInstallOrder(byId.getValue("cyc-a"), byId) { false }.map { it.id },
         )
+    }
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    private fun service(linkStore: String?, vararg binds: Pair<String, String>) =
+        ServiceDef("server", null, null, emptyList(), emptyMap(), binds.toList(), false, linkStore = linkStore)
+
+    @Test fun linkStoreIsCreatedAndGivenToProotByItsRealPath() {
+        val real = tmp.newFolder("data")
+        val alias = File(tmp.root, "user0")
+        java.nio.file.Files.createSymbolicLink(alias.toPath(), real.toPath())
+        val env = Apps.linkStoreEnv(File(alias, "t3code"), service("@data/links", "@data/links" to "/links"))
+        assertEquals(mapOf("PROOT_L2S_DIR" to File(real.canonicalFile, "t3code/links").path), env)
+        assertTrue(File(real, "t3code/links").isDirectory)
+    }
+
+    @Test fun linkStoreIsIgnoredWithoutABindToReachIt() {
+        val data = tmp.newFolder("data")
+        assertEquals(emptyMap<String, String>(), Apps.linkStoreEnv(data, service(null, "@data/links" to "/links")))
+        assertEquals(emptyMap<String, String>(), Apps.linkStoreEnv(data, service("@data/links", "@data/home" to "/root")))
+        assertEquals(emptyMap<String, String>(), Apps.linkStoreEnv(data, service("@storage", "@storage" to "/srv")))
+        assertEquals(0, data.list()!!.size)
+    }
+
+    @Test fun onlyT3CodeUsesALinkStore() {
+        val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
+        val stores = Apps.parse(file.readText()).flatMap { a -> a.services.mapNotNull { s -> s.linkStore?.let { a.id to it } } }
+        assertEquals(listOf("t3code" to "@data/links"), stores)
     }
 }

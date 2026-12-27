@@ -11,6 +11,10 @@ import java.io.File
  * [args] are appended to it. [binds] map "@data/<dir>" (kept in files/appdata/<app>/<dir>),
  * "@storage" (the app's data location), "@image/<dir>" (a folder of the image itself), or "@helpers" (Homedroid helper scripts) onto guest
  * paths. Env values may use {{secret}}, a random per-app password.
+ *
+ * [linkStore] is an "@data/<dir>" that is also in [binds]. proot fakes a hard link with symlinks to a
+ * hidden file next to the first name, so deleting that folder loses the contents of every other name.
+ * With a link store the contents live there instead (see [Apps.linkStoreEnv]).
  */
 class ServiceDef(
     val name: String,
@@ -22,6 +26,7 @@ class ServiceDef(
     val sysvipc: Boolean,
     val workdir: String? = null,
     val replaceCmdWithArgs: Boolean = false,
+    val linkStore: String? = null,
 )
 
 /** Declarative first-run login protection/setup driver for an app, e.g. "audiobookshelf". */
@@ -331,7 +336,20 @@ class Apps(ctx: Context, private val paths: Paths) {
                 (0 until a.length()).map { a.getJSONArray(it).let { b -> b.getString(0) to b.getString(1) } }
             }.orEmpty(),
             sysvipc = o.optBoolean("sysvipc"),
+            linkStore = o.optString("linkStore").ifEmpty { null },
         )
+
+        /**
+         * What proot's own environment needs for [svc]'s link store, whose folder is created in [dataDir].
+         * proot compares it with the real paths of its binds, and Android's /data/user/0 is a symlink.
+         */
+        fun linkStoreEnv(dataDir: File, svc: ServiceDef): Map<String, String> {
+            val store = svc.linkStore?.takeIf { s -> s.startsWith("@data/") && svc.binds.any { it.first == s } }
+                ?: return emptyMap()
+            val dir = File(dataDir, store.removePrefix("@data/"))
+            dir.mkdirs()
+            return mapOf("PROOT_L2S_DIR" to dir.canonicalPath)
+        }
 
         private fun JSONArray.strings() = (0 until length()).map(::getString)
 
