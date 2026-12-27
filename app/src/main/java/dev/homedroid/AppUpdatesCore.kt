@@ -466,9 +466,6 @@ object AppUpdatesCore {
         return ver to pyVer
     }
 
-    fun eligibleForUpdateAll(installedIds: List<String>, statuses: Map<String, UpdateInfo>): List<String> =
-        installedIds.filter { statuses[it]?.eligible == true }
-
     private val npmPackageCache = StatFileCache<String?>()
 
     internal fun clearCaches() {

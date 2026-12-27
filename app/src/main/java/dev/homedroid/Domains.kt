@@ -119,10 +119,6 @@ object DomainsCore {
         )
     }
 
-    /** The route prefix that serves [path]: the longest one equal to it or followed by "/". */
-    fun matchRoute(prefixes: Collection<String>, path: String): String? =
-        prefixes.filter { path == it || path.startsWith("$it/") }.maxByOrNull { it.length }
-
     /** Blocks proxying a domain/route target while a backing app still needs first-run login setup. */
     fun pendingLoginBlock(target: JSONObject, blockedApps: List<AppDef>): Upstream.Missing? {
         val blocked = when (target.optString("type")) {

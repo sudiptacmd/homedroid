@@ -29,11 +29,6 @@ object EngramCloud {
         }
     }
 
-    /** Returns persisted secrets if already created, without generating new ones (safe for read-only checks). */
-    fun existingSecrets(apps: Apps, app: AppDef): EngramCloudCore.Secrets? = synchronized(secretsLock) {
-        (EngramCloudCore.readSecretsFile(secretsFile(apps, app)) as? EngramCloudCore.SecretsFile.Loaded)?.secrets
-    }
-
     /**
      * Rotates the sync bearer token (and optionally the dashboard admin token), keeping Postgres
      * password, JWT secret, and token pepper intact. Returns null, changing nothing, on failure.
