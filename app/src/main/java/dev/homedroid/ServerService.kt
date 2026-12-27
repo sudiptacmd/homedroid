@@ -750,7 +750,7 @@ class ServerService : Service() {
                 if (routeRemoved) applyTailscaleAsync(paths)
                 val rc = alpine.run(app.uninstall, Jobs::line)
                 // Images are just programs; the app's data lives in appdata/ and is kept.
-                for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))
+                for (key in app.images.keys) removeImageDirs(alpine, apps.imageDir(app, key))
                 if (deleteData) wipe(app, apps, alpine, deleteLibrary)
                 if (rc == 0) null else "uninstall script exited with $rc"
             }
@@ -1039,9 +1039,7 @@ class ServerService : Service() {
             val alpine = Alpine(this, p)
             reconcileSync()
             for (svc in stack.services) {
-                val dir = stacks.imageDir(stack.id, svc.name)
-                alpine.removeGuestHost(dir)
-                alpine.removeGuestHost(File("${dir.path}.partial"))
+                removeImageDirs(alpine, stacks.imageDir(stack.id, svc.name))
             }
             if (deleteData) alpine.removeGuestHost(stacks.stackDir(stack.id))
             Jobs.line("Removed stack ${stack.name}")
@@ -1274,6 +1272,14 @@ class ServerService : Service() {
      * [deleteLibrary], the contents of its library folder. The library folder itself stays, as
      * it may be one the user picked.
      */
+    /**
+     * Removes an image and the folders a pull or a swap can leave beside it: a leftover `.partial`
+     * or `.old` would otherwise let [Oci.recover] bring a deleted image back on the next install.
+     */
+    private fun removeImageDirs(alpine: Alpine, dir: File) {
+        for (path in listOf(dir.path, "${dir.path}.partial", "${dir.path}.old")) alpine.removeGuestHost(File(path))
+    }
+
     private fun wipe(app: AppDef, apps: Apps, alpine: Alpine, deleteLibrary: Boolean) {
         val library = apps.libraryDir(app, Config(this), alpine)?.canonicalFile
         for (p in app.data) {

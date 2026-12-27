@@ -342,7 +342,11 @@ class Oci(
             if (File(dest, CONFIG_FILE).exists()) return
             synchronized(SWAP_LOCK) {
                 val old = oldDir(dest)
-                if (!File(dest, CONFIG_FILE).exists() && old.isDirectory && partialDir(dest).isDirectory) old.renameTo(dest)
+                if (!File(dest, CONFIG_FILE).exists() && old.isDirectory && partialDir(dest).isDirectory) {
+                    // Retried on every read, pull and stack start; said out loud so a disk that keeps
+                    // refusing it isn't silent.
+                    if (!old.renameTo(dest)) Jobs.line("Images: could not put ${dest.name} back after an interrupted pull")
+                }
             }
         }
 
