@@ -38,8 +38,10 @@ class FileListCoreTest {
 
     @Test fun emptyAndVanishedEntries() {
         assertTrue(FileListCore.list(emptyArray()).isEmpty())
-        val gone = File(tmp.root, "gone.txt") // listed, then deleted before it is checked
-        val out = FileListCore.list(arrayOf(gone))
+        File(tmp.root, "gone.txt").writeText("12345")
+        val listed = tmp.root.listFiles()!!
+        assertTrue(listed.single().delete()) // listed, then deleted before it is checked
+        val out = FileListCore.list(listed)
         assertEquals(listOf("gone.txt"), out.map { it.name })
         assertEquals(listOf(false), out.map { it.dir })
         assertEquals(0L, out[0].size)
