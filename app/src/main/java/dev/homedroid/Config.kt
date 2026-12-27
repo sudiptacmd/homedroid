@@ -4,6 +4,7 @@ import android.content.Context
 
 /** User settings, persisted in private SharedPreferences. */
 class Config(ctx: Context) {
+    private val appContext = ctx.applicationContext
     private val prefs = ctx.getSharedPreferences("config", Context.MODE_PRIVATE)
     /** Tokens and passwords, encrypted with a keystore key (older plaintext values move over on read). */
     private val secrets = SecretStore(prefs)
@@ -400,13 +401,22 @@ class Config(ctx: Context) {
         get() = prefs.getInt("ssh_port", DEFAULT_SSH_PORT).takeIf { validPort(it) } ?: DEFAULT_SSH_PORT
         set(v) {
             require(validPort(v)) { "port must be between 1024 and 65535" }
+            require(PortsCore.available(v, sshPort, reservedPorts())) { "port $v is already used" }
             prefs.edit().putInt("ssh_port", v).apply()
         }
     val webPort: Int get() = 8080
 
+    internal fun reservedPorts(): Set<Int> = synchronized(PORTS_LOCK) {
+        cachedReservedPorts ?: appContext.assets.open("apps.json").bufferedReader().use {
+            PortsCore.reservedPorts(it.readText())
+        }.also { cachedReservedPorts = it }
+    }
+
     companion object {
         private val ROUTES_LOCK = Any()
         private val MODULE_SETTINGS_LOCK = Any()
+        private val PORTS_LOCK = Any()
+        private var cachedReservedPorts: Set<Int>? = null
 
         const val DEFAULT_SSH_PORT = 8022
 

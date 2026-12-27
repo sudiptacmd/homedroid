@@ -387,10 +387,22 @@ class ClusterState(
     private val selfFingerprint: String,
     private val clock: () -> Long = System::currentTimeMillis,
     private val persist: (String) -> Unit = {},
+    private val persistRemoval: (String) -> Unit = persist,
 ) {
     class Pending(val peer: Peer, val code: String, val created: Long) {
-        @Volatile var state = "pending" // pending, approved, rejected
+        @Volatile var state = "pending" // pending, rejected
     }
+
+    internal class RemovalNotice(val id: String, val fingerprint: String)
+
+    /**
+     * A phone removed from the cluster, remembered so it isn't learned again from a member that
+     * still lists it. [stale] are the members not known to have forgotten it. [tell] is set on
+     * the phone where the user removed it, which keeps telling [stale] until they confirm.
+     */
+    private class Removal(val notice: RemovalNotice, val tell: Boolean, val stale: MutableSet<String>)
+
+    private val removals = LinkedHashMap<String, Removal>() // by removed id
 
     val id: String
     @Volatile var name: String; private set
@@ -403,6 +415,15 @@ class ClusterState(
         id = o.optString("id").takeIf(Peer.ID::matches) ?: ByteArray(8).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
         name = Peer.cleanName(o.optString("name"))
         o.optJSONArray("peers")?.let { a -> for (i in 0 until a.length()) Peer.from(a.getJSONObject(i))?.let { peers[it.id] = it } }
+        o.optJSONArray("removed")?.let { a ->
+            for (i in 0 until a.length()) {
+                val r = a.optJSONObject(i) ?: continue
+                val gone = r.optString("id").takeIf(Peer.ID::matches) ?: continue
+                val stale = r.optJSONArray("stale")
+                removals[gone] = Removal(RemovalNotice(gone, r.optString("fingerprint")), r.optBoolean("tell"),
+                    (0 until (stale?.length() ?: 0)).map { stale!!.optString(it) }.filter { it in peers }.toMutableSet())
+            }
+        }
         if (!o.has("id")) save()
     }
 
@@ -445,9 +466,8 @@ class ClusterState(
     @Synchronized fun approve(peerId: String): Peer? {
         expire(clock())
         val p = pending.values.firstOrNull { it.peer.id == peerId && it.state == "pending" } ?: return null
-        p.state = "approved"
-        add(p.peer)
-        save()
+        if (!add(p.peer)) return null
+        pending.remove(p.peer.fingerprint)
         return p.peer
     }
 
@@ -457,14 +477,21 @@ class ClusterState(
         return true
     }
 
-    /** Adds members a trusted phone told us about; returns the ones that were new. */
-    @Synchronized fun addMembers(members: JSONArray?): List<Peer> {
+    /**
+     * Adds members that member [from] told us about; returns the ones that were new. A removed
+     * phone comes back only if the announcement says the user just paired it ([paired]). Older
+     * versions don't say, so they are believed only once [from] is known to have forgotten it.
+     */
+    @Synchronized fun addMembers(members: JSONArray?, from: String? = null, paired: String? = null): List<Peer> {
+        if (from != null && from !in peers) return emptyList()
         val added = mutableListOf<Peer>()
         for (i in 0 until (members?.length() ?: 0)) {
             val p = Peer.from(members!!.optJSONObject(i) ?: continue) ?: continue
             if (p.id == id || p.fingerprint == selfFingerprint) continue
+            val gone = removals.values.filter { it.notice.id == p.id || it.notice.fingerprint == p.fingerprint }
+            if (gone.any { if (paired != null) paired != p.id else from == null || from in it.stale }) continue
             val known = peers[p.id]
-            if (known == null) { if (add(p)) added += p }
+            if (known == null) { if (insert(p)) added += p }
             else if (known.fingerprint == p.fingerprint) {
                 if (known.address.isEmpty() && p.address.isNotEmpty()) known.address = p.address
             }
@@ -473,19 +500,78 @@ class ClusterState(
         return added
     }
 
-    /** Adds [p] unless its id or certificate is already taken by another member. */
+    /** Adds [p], which the user just paired, unless its id or certificate is already taken by another member. */
     @Synchronized fun add(p: Peer): Boolean {
-        if (peers.values.any { it.fingerprint == p.fingerprint && it.id != p.id }) return false
-        val known = peers[p.id]
-        if (known != null && known.fingerprint != p.fingerprint) return false
-        peers[p.id] = p
+        if (!insert(p)) return false
         save()
         return true
     }
 
-    @Synchronized fun remove(peerId: String): Boolean = (peers.remove(peerId) != null).also { if (it) save() }
+    private fun insert(p: Peer): Boolean {
+        if (peers.values.any { it.fingerprint == p.fingerprint && it.id != p.id }) return false
+        val known = peers[p.id]
+        if (known != null && known.fingerprint != p.fingerprint) return false
+        peers[p.id] = p
+        removals.values.removeAll { it.notice.id == p.id || it.notice.fingerprint == p.fingerprint }
+        // A newcomer may have learned of a removed phone from a member that hasn't heard yet.
+        if (known == null) removals.values.forEach { it.stale.add(p.id) }
+        return true
+    }
 
-    @Synchronized fun clear() { peers.clear(); save() }
+    /**
+     * Removes [peerId] and remembers it. [by] is the member that asked, or null when the user
+     * did it on this phone. Returns whether it was a member.
+     */
+    @Synchronized fun remove(peerId: String, by: String? = null, fingerprint: String = ""): Boolean {
+        if (!Peer.ID.matches(peerId) || peerId == id || (by != null && by !in peers)) return false
+        val gone = peers[peerId]
+        if (by == null && gone == null) return false
+        if (gone != null && fingerprint.isNotEmpty() && gone.fingerprint != fingerprint) return false
+        peers.remove(peerId)
+        if (gone != null) pending.remove(gone.fingerprint)
+        removals.values.forEach { it.stale.remove(peerId) }
+
+        val previous = removals[peerId]
+        if (by == null || previous == null) {
+            removals[peerId] = Removal(
+                RemovalNotice(peerId, gone?.fingerprint ?: fingerprint), by == null, peers.keys.toMutableSet(),
+            )
+        }
+        if (by != null) removals.getValue(peerId).stale.remove(by)
+        pruneRemovals()
+        save(persistRemoval)
+        return gone != null
+    }
+
+    /** The removed phones that member [peerId] still has to be told about. */
+    @Synchronized internal fun removalsFor(peerId: String): List<RemovalNotice> =
+        removals.values.filter { it.tell && peerId in it.stale }.map { it.notice }
+
+    @Synchronized internal fun removalPending(notice: RemovalNotice, peer: Peer): Boolean =
+        peers[peer.id] === peer && removals[notice.id]?.let { it.notice === notice && peer.id in it.stale } == true
+
+    @Synchronized internal fun removalConfirmed(notice: RemovalNotice, peer: Peer) {
+        if (!removalPending(notice, peer)) return
+        removals.getValue(notice.id).stale.remove(peer.id)
+        pruneRemovals()
+        save(persistRemoval)
+    }
+
+    private fun pruneRemovals() {
+        val retained = removals.values.filter { !it.tell || it.stale.isEmpty() }
+        retained.take((retained.size - MAX_REMOVED).coerceAtLeast(0)).forEach { removals.remove(it.notice.id) }
+    }
+
+    /** Whether the one-off notice to the removed phone still applies. */
+    @Synchronized internal fun removed(peer: Peer): Boolean =
+        removals[peer.id]?.notice?.fingerprint == peer.fingerprint
+
+    @Synchronized fun clear() {
+        peers.clear()
+        removals.clear()
+        pending.clear()
+        save(persistRemoval)
+    }
 
     /**
      * Records where a member was last heard from; only saved when it changed. A loopback source
@@ -511,8 +597,14 @@ class ClusterState(
         pending.entries.removeAll { now - it.value.created > PAIR_TIMEOUT }
     }
 
-    @Synchronized private fun save() = persist(JSONObject().put("id", id).put("name", name)
-        .put("peers", JSONArray().apply { peers.values.forEach { put(it.toJson()) } }).toString())
+    private fun save(write: (String) -> Unit = persist) = write(JSONObject().put("id", id).put("name", name)
+        .put("peers", JSONArray().apply { peers.values.forEach { put(it.toJson()) } })
+        .put("removed", JSONArray().apply {
+            removals.values.forEach { r ->
+                put(JSONObject().put("id", r.notice.id).put("fingerprint", r.notice.fingerprint).put("tell", r.tell)
+                    .put("stale", JSONArray().apply { r.stale.forEach { put(it) } }))
+            }
+        }).toString())
 
     companion object {
         const val PORT = 8801
@@ -520,6 +612,7 @@ class ClusterState(
         const val PROTOCOL = 2
         const val PAIR_TIMEOUT = 3 * 60_000L
         private const val MAX_PENDING = 4
+        private const val MAX_REMOVED = 64
         private const val RATE_LIMIT = 5
         private const val RATE_WINDOW = 10 * 60_000L
 
