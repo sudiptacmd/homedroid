@@ -645,6 +645,12 @@
     <string name="apps_setup_login_err_unsupported">%1$s does not support login setup here</string>
     <string name="apps_setup_login_ready">%1$s login saved — now reachable on your network</string>
     <string name="apps_setup_login_restarting">%1$s login saved; finishing network startup</string>
+    <string name="mariadb_network_title">MariaDB – Network access</string>
+    <string name="mariadb_network_body">Choose where MariaDB can accept connections. This setting is applied during the first installation.</string>
+    <string name="mariadb_network_local">Local only</string>
+    <string name="mariadb_network_local_hint">This phone and local apps only (127.0.0.1).</string>
+    <string name="mariadb_network_lan">Local network</string>
+    <string name="mariadb_network_lan_hint">Also allow devices from 192.168.*.*. Other network ranges are not allowed.</string>
     <string name="job_progress_download">Downloading %1$s</string>
     <string name="job_progress_download_plain">Downloading</string>
     <string name="job_progress_packages_download">Downloading packages</string>
