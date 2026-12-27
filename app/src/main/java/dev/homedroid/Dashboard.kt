@@ -1117,8 +1117,11 @@ class Dashboard(private val ctx: Context) {
 
     private fun moduleAction(id: String, action: String, r: Request): Response {
         if (action == "gate-on" || action == "gate-off") {
-            if (apps.catalog.none { it.id == id && it.gate != null }) return Response.error(404, "This module has no Homedroid login")
-            cfg.gateOff = if (action == "gate-off") cfg.gateOff + id else cfg.gateOff - id
+            val app = apps.catalog.firstOrNull { it.id == id && it.gate != null }
+                ?: return Response.error(404, "This module has no Homedroid login")
+            if (!cfg.setModuleGateOff(id, action == "gate-off") { apps.isInstalled(app) }) {
+                return Response.error(409, "${app.name} isn't installed")
+            }
             return Response.ok()
         }
         if (id == "network") {
@@ -1211,7 +1214,9 @@ class Dashboard(private val ctx: Context) {
             "setup-login" -> return setupAppLogin(app, r)
             "start-after" -> return setStartAfter(app, r)
             "enable", "disable" -> {
-                cfg.setDisabled(app.id, action == "disable")
+                if (!cfg.setInstalledModuleDisabled(app.id, action == "disable") { apps.isInstalled(app) }) {
+                    return Response.error(409, "${app.name} isn't installed")
+                }
                 ServerService.reconcile(ctx)
             }
             else -> return Response.error(400, "unknown action $action")
