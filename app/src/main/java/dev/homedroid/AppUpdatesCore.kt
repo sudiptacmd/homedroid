@@ -472,6 +472,13 @@ object AppUpdatesCore {
         return null
     }
 
+    /**
+     * An `apk` result from the current Alpine branch of a rootfs whose target branch could not be
+     * read: an update it found is real, but "current" was never verified against the target.
+     */
+    fun unverifiedBranch(info: UpdateInfo, reason: String): UpdateInfo =
+        if (info.status == STATUS_CURRENT) info.copy(status = STATUS_ERROR, availableVersion = null, error = reason) else info
+
     fun checkNpm(installedVersion: String?, npmLatestJson: String, nowSec: Long = 0L): UpdateInfo {
         val inst = installedVersion?.trim()?.ifEmpty { null }
         val latest = runCatching { JSONObject(npmLatestJson).optString("version").trim() }.getOrNull()?.ifEmpty { null }
