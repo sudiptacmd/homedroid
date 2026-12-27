@@ -198,7 +198,10 @@ object Updater {
             l.optString("version"), installed(ctx).versionName.orEmpty(),
             l.optString("sums").takeIf { it.startsWith("https://") }, l.optString("apk").takeIf { it.startsWith("https://") },
         )?.let { return "App auto-update: $it" }
-        return installLatest(ctx, auto = true)?.let { "App auto-update: $it" }
+        val refused = installLatest(ctx, auto = true)
+        // Refused because a module job was running: not a reason to skip today's update.
+        if (refused != null && Jobs.busy) cfg.appAutoCheckedAt = 0L
+        return refused?.let { "App auto-update: $it" }
             ?: "App auto-update: installing Homedroid ${l.optString("version")}"
     }
 

@@ -100,6 +100,8 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
                 val body = r.json()
                 val added = state.addMembers(body.optJSONArray("members"), peer.id, body.optString("paired").takeIf(Peer.ID::matches))
                 sendRemovals(peer)
+                // A newcomer can have learned a removed phone from a member that hadn't heard yet.
+                added.forEach(::sendRemovals)
                 if (added.isNotEmpty()) Jobs.line("Cluster: ${peer.name} added ${added.joinToString { it.name }}")
                 Response.ok()
             }
@@ -110,8 +112,10 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
                 if (fingerprint.isNotEmpty() && !Peer.FP.matches(fingerprint)) return Response.error(400, "Invalid fingerprint")
                 if (id == state.id) {
                     if (fingerprint.isEmpty() || fingerprint == identity.fingerprint) state.clear()
-                } else {
-                    state.remove(id, by = peer.id, fingerprint = fingerprint)
+                } else if (!state.remove(id, by = peer.id, fingerprint = fingerprint)) {
+                    // Not a confirmation: an old sender may only know the id, and the phone here may already
+                    // carry another certificate. Logged instead of failing, so the sender doesn't retry forever.
+                    Jobs.line("Cluster: ignored a removal of $id from ${peer.name}")
                 }
                 Response.ok()
             }

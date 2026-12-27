@@ -602,13 +602,18 @@ class ServerService : Service() {
             autoModulesDay = day
             autoModulesAttempts = 0
             autoModulesRetryAt = null
+            // A check from an older day may never finish (an apk process that hangs); don't carry it over.
+            autoModulesChecking = false
         }
         // Admitted through Jobs.enqueue below, which counts queued jobs too.
         if (!running || Jobs.busy) return
         if (!autoModulesChecking) {
             if (autoModulesRetryAt?.let { now.isBefore(it) } == true) return
-            AppUpdates.maybeCheckAsync(this, force = true)
-            autoModulesChecking = true
+            val started = AppUpdates.maybeCheckAsync(this, force = true)
+            // A job that started since the check above means no check ran: look again next tick instead
+            // of settling the day with the cache the job just cleared.
+            if (!started && Jobs.busy) return
+            autoModulesChecking = started
         }
         if (AppUpdates.checking) return
         autoModulesChecking = false
@@ -750,7 +755,7 @@ class ServerService : Service() {
                 if (routeRemoved) applyTailscaleAsync(paths)
                 val rc = alpine.run(app.uninstall, Jobs::line)
                 // Images are just programs; the app's data lives in appdata/ and is kept.
-                for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))
+                for (key in app.images.keys) alpine.removeImageDirs(apps.imageDir(app, key))
                 if (deleteData) wipe(app, apps, alpine, deleteLibrary)
                 if (rc == 0) null else "uninstall script exited with $rc"
             }
@@ -1039,9 +1044,7 @@ class ServerService : Service() {
             val alpine = Alpine(this, p)
             reconcileSync()
             for (svc in stack.services) {
-                val dir = stacks.imageDir(stack.id, svc.name)
-                alpine.removeGuestHost(dir)
-                alpine.removeGuestHost(File("${dir.path}.partial"))
+                alpine.removeImageDirs(stacks.imageDir(stack.id, svc.name))
             }
             if (deleteData) alpine.removeGuestHost(stacks.stackDir(stack.id))
             Jobs.line("Removed stack ${stack.name}")

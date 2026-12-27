@@ -527,6 +527,7 @@ class ClusterState(
         val gone = peers[peerId]
         if (by == null && gone == null) return false
         if (gone != null && fingerprint.isNotEmpty() && gone.fingerprint != fingerprint) return false
+        val before = snapshot()
         peers.remove(peerId)
         if (gone != null) pending.remove(gone.fingerprint)
         removals.values.forEach { it.stale.remove(peerId) }
@@ -539,7 +540,7 @@ class ClusterState(
         }
         if (by != null) removals.getValue(peerId).stale.remove(by)
         pruneRemovals()
-        save(persistRemoval)
+        saveRemoval(before)
         return gone != null
     }
 
@@ -552,9 +553,39 @@ class ClusterState(
 
     @Synchronized internal fun removalConfirmed(notice: RemovalNotice, peer: Peer) {
         if (!removalPending(notice, peer)) return
+        val before = snapshot()
         removals.getValue(notice.id).stale.remove(peer.id)
         pruneRemovals()
-        save(persistRemoval)
+        saveRemoval(before)
+    }
+
+    /** What [save] would overwrite, kept so a failed write leaves memory and disk saying the same. */
+    private class Snapshot(
+        val peers: LinkedHashMap<String, Peer>,
+        val removals: LinkedHashMap<String, Removal>,
+        val pending: LinkedHashMap<String, Pending>,
+    )
+
+    private fun snapshot() = Snapshot(
+        LinkedHashMap(peers),
+        LinkedHashMap(removals.mapValues { Removal(it.value.notice, it.value.tell, it.value.stale.toMutableSet()) }),
+        LinkedHashMap(pending),
+    )
+
+    private fun restore(s: Snapshot) {
+        peers.clear(); peers.putAll(s.peers)
+        removals.clear(); removals.putAll(s.removals)
+        pending.clear(); pending.putAll(s.pending)
+    }
+
+    /** Writes the removal state; a failure puts the members back so nothing is claimed that wasn't saved. */
+    private fun saveRemoval(before: Snapshot) {
+        try {
+            save(persistRemoval)
+        } catch (e: IOException) {
+            restore(before)
+            throw e
+        }
     }
 
     private fun pruneRemovals() {
@@ -567,10 +598,11 @@ class ClusterState(
         removals[peer.id]?.notice?.fingerprint == peer.fingerprint
 
     @Synchronized fun clear() {
+        val before = snapshot()
         peers.clear()
         removals.clear()
         pending.clear()
-        save(persistRemoval)
+        saveRemoval(before)
     }
 
     /**

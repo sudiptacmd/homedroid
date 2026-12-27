@@ -1414,7 +1414,7 @@ class Dashboard(private val ctx: Context) {
                 return Response.error(409, e.message ?: "Could not delete")
             }
             alpine.removeGuestHost(apps.dataDir(app))
-            for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))
+            for (key in app.images.keys) alpine.removeImageDirs(apps.imageDir(app, key))
             // A later container may reuse the id: it must not inherit these choices.
             cfg.setDisabled(id, false)
             cfg.setStartAfter(id, emptyList())
@@ -1779,6 +1779,12 @@ class Dashboard(private val ctx: Context) {
         // Per-app Serve/Funnel routes; a body without the key keeps what Settings already saved.
         // Read, checked and saved under the routes lock: an uninstall or a data clear finishing meanwhile
         // must not have its route put back, or an app whose login just went published.
+        // Probing whether an app still needs its login reads Audiobookshelf's SQLite, and that has
+        // nothing to do with the routes: ask before taking the lock so an uninstall never waits on it.
+        val loginMissing = if (body.has("appRoutes")) {
+            apps.installed().filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
+                .associate { it.id to it.name }
+        } else emptyMap()
         var refused: String? = null
         if (body.has("appRoutes")) cfg.editTailscaleAppRoutes { saved ->
             val installedNow = apps.installed()
@@ -1799,8 +1805,7 @@ class Dashboard(private val ctx: Context) {
                 bodyRoutes,
                 ports,
                 existingRoutes,
-                installedNow.filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
-                    .associate { it.id to it.name },
+                loginMissing,
             )
             if (error != null) {
                 refused = error

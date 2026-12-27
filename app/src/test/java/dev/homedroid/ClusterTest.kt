@@ -323,8 +323,29 @@ class ClusterTest {
         state.add(x)
         assertThrows(java.io.IOException::class.java) { state.remove(x.id, by = a.id) }
         assertNotNull(ClusterState(saved, "f".repeat(64)).peer(x.id))
+        // Memory must say the same as the file: a refused write can't leave the phone half removed.
+        assertNotNull(state.peer(x.id))
         diskFull = false
         state.remove(x.id, by = a.id)
         assertNull(ClusterState(saved, "f".repeat(64)).peer(x.id))
+        assertNull(state.peer(x.id))
+    }
+
+    @Test fun clearingTheClusterKeepsItsMembersWhenTheWriteFails() {
+        var saved = "{}"
+        var diskFull = true
+        val state = ClusterState(saved, "f".repeat(64), persist = { saved = it }, persistRemoval = {
+            if (diskFull) throw java.io.IOException()
+            saved = it
+        })
+        val a = peer('a')
+        state.add(a)
+        assertThrows(java.io.IOException::class.java) { state.clear() }
+        assertSame(a, state.peer(a.id))
+        assertEquals(listOf(a.id), ClusterState(saved, "f".repeat(64)).peers().map { it.id })
+        diskFull = false
+        state.clear()
+        assertNull(state.peer(a.id))
+        assertTrue(ClusterState(saved, "f".repeat(64)).peers().isEmpty())
     }
 }
