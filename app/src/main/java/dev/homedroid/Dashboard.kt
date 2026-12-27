@@ -961,8 +961,10 @@ class Dashboard(private val ctx: Context) {
         val app = apps.catalog.firstOrNull { it.id == EngramCloudCore.APP_ID && apps.isInstalled(it) }
             ?: return Response.error(404, "Gentle Engram is not installed")
         if (!cfg.engramCloudEnabled) return Response.error(409, "Enable Engram Cloud in settings first")
+        val credentials = EngramCloud.credentials(cfg, apps, app, tailscaleDns())
+            ?: return Response.error(409, EngramCloudCore.SECRETS_UNAVAILABLE)
         return Response.json(
-            EngramCloud.credentials(cfg, apps, app, tailscaleDns()).toJson(),
+            credentials.toJson(),
             headers = mapOf("Cache-Control" to "no-store"),
         )
     }
@@ -974,9 +976,12 @@ class Dashboard(private val ctx: Context) {
         if (!cfg.engramCloudEnabled) return Response.error(409, "Enable Engram Cloud in settings first")
         val rotateAdmin = r.json().optBoolean("rotateAdmin", false)
         EngramCloud.rotateSecrets(apps, app, rotateAdmin = rotateAdmin)
+            ?: return Response.error(409, EngramCloudCore.SECRETS_UNAVAILABLE)
         ServerService.reconcile(ctx)
+        val credentials = EngramCloud.credentials(cfg, apps, app, tailscaleDns())
+            ?: return Response.error(409, EngramCloudCore.SECRETS_UNAVAILABLE)
         return Response.json(
-            EngramCloud.credentials(cfg, apps, app, tailscaleDns()).toJson(),
+            credentials.toJson(),
             headers = mapOf("Cache-Control" to "no-store"),
         )
     }

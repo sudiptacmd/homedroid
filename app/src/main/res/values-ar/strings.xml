@@ -751,4 +751,5 @@
     <string name="engram_cloud_open_dashboard">فتح لوحة التحكم</string>
     <string name="engram_cloud_rotate_token">تدوير رمز المزامنة</string>
     <string name="engram_cloud_rotated">تم تدوير الرمز؛ يُعاد تشغيل Engram Cloud</string>
+    <string name="engram_cloud_secrets_unavailable">تتعذّر قراءة أسرار Engram Cloud أو حفظها، لذلك لم يتغيّر شيء. استعدها من نسخة احتياطية، أو امسح بيانات Gentle Engram للبدء من جديد</string>
 </resources>

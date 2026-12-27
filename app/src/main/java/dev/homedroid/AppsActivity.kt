@@ -738,12 +738,12 @@ class AppsActivity : MobileActivity() {
             } else {
                 Thread({
                     cfg.engramCloudEnabled = true
-                    EngramCloud.ensureSecrets(apps, app)
+                    val ready = EngramCloud.ensureSecrets(apps, app) != null
                     ServerService.reconcile(applicationContext)
                     ui.post {
                         if (isFinishing || isDestroyed) return@post
                         syncRows(false)
-                        design.snackbar(getString(R.string.engram_cloud_enabled), host = s.frame)
+                        design.snackbar(getString(if (ready) R.string.engram_cloud_enabled else R.string.engram_cloud_secrets_unavailable), host = s.frame)
                     }
                 }, "app-engram-cloud-enable").apply { isDaemon = true; start() }
             }
@@ -837,18 +837,19 @@ class AppsActivity : MobileActivity() {
                         }
                         cs.body.addView(design.button(getString(R.string.engram_cloud_rotate_token), ButtonKind.Text) {
                             Thread({
-                                EngramCloud.rotateSecrets(apps, app, rotateAdmin = false)
-                                ServerService.reconcile(applicationContext)
+                                val rotated = EngramCloud.rotateSecrets(apps, app, rotateAdmin = false) != null
+                                if (rotated) ServerService.reconcile(applicationContext)
                                 ui.post {
                                     if (isFinishing || isDestroyed) return@post
                                     cs.close()
-                                    design.snackbar(getString(R.string.engram_cloud_rotated), host = s.frame)
+                                    design.snackbar(getString(if (rotated) R.string.engram_cloud_rotated else R.string.engram_cloud_secrets_unavailable), host = s.frame)
                                 }
                             }, "app-engram-cloud-rotate").apply { isDaemon = true; start() }
                         }, design.lp(top = Space.SM))
                         cs.show()
                     }
-                    showCreds(creds)
+                    if (creds == null) design.snackbar(getString(R.string.engram_cloud_secrets_unavailable), host = s.frame)
+                    else showCreds(creds)
                 }
             }, "app-engram-cloud-creds").apply { isDaemon = true; start() }
         }

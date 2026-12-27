@@ -735,4 +735,5 @@
     <string name="engram_cloud_open_dashboard">開啟面板</string>
     <string name="engram_cloud_rotate_token">輪替同步權杖</string>
     <string name="engram_cloud_rotated">已輪替同步權杖，Engram Cloud 正在重新啟動</string>
+    <string name="engram_cloud_secrets_unavailable">無法讀取或儲存 Engram Cloud 的密鑰，因此未做任何變更。請從備份還原，或清除 Gentle Engram 的資料以重新開始</string>
 </resources>

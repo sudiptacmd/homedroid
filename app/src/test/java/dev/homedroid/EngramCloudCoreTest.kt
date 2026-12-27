@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -8,9 +9,73 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+import java.nio.file.FileSystems
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 
 class EngramCloudCoreTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    @Test
+    fun `missing secrets file is created once, with no temporary file left`() {
+        val file = File(tmp.root, "data/cloud-secrets.json")
+        assertEquals(EngramCloudCore.SecretsFile.Missing, EngramCloudCore.readSecretsFile(file))
+
+        val created = EngramCloudCore.loadOrCreateSecrets(file)
+
+        assertEquals(created, EngramCloudCore.Secrets.fromJson(file.readText()))
+        assertFalse(File(file.path + ".tmp").exists())
+    }
+
+    @Test
+    fun `secrets file is readable only by its owner`() {
+        assumeTrue("posix" in FileSystems.getDefault().supportedFileAttributeViews())
+        val file = File(tmp.root, "cloud-secrets.json")
+        EngramCloudCore.loadOrCreateSecrets(file)
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file.toPath())))
+    }
+
+    @Test
+    fun `valid secrets file is returned without being rewritten`() {
+        val file = tmp.newFile("cloud-secrets.json")
+        val saved = EngramCloudCore.Secrets.generate()
+        val original = saved.toJson().toString().toByteArray()
+        file.writeBytes(original)
+
+        val loaded = EngramCloudCore.loadOrCreateSecrets(file) { throw AssertionError("must not generate") }
+
+        assertEquals(saved, loaded)
+        assertArrayEquals(original, file.readBytes())
+    }
+
+    @Test
+    fun `corrupt secrets file fails closed and keeps its bytes`() {
+        val valid = EngramCloudCore.Secrets.generate().toJson().toString()
+        val file = tmp.newFile("cloud-secrets.json")
+        for (raw in listOf("", "not json", "{}", valid.dropLast(20))) {
+            file.writeText(raw)
+            assertTrue(EngramCloudCore.readSecretsFile(file) is EngramCloudCore.SecretsFile.Corrupt)
+            assertThrows(IOException::class.java) {
+                EngramCloudCore.loadOrCreateSecrets(file) { throw AssertionError("must not generate") }
+            }
+            assertEquals(raw, file.readText())
+        }
+    }
+
+    @Test
+    fun `unreadable secrets path fails closed`() {
+        val path = tmp.newFolder("cloud-secrets.json")
+        assertThrows(IOException::class.java) { EngramCloudCore.loadOrCreateSecrets(path) }
+        assertTrue(path.isDirectory)
+    }
+
     @Test
     fun `activeServiceNames switches between local-only and cloud daemons`() {
         assertEquals(listOf("gentle-engram"), EngramCloudCore.activeServiceNames(false))

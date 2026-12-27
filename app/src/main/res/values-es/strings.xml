@@ -738,4 +738,5 @@
     <string name="engram_cloud_open_dashboard">Abrir panel</string>
     <string name="engram_cloud_rotate_token">Rotar token de sincronización</string>
     <string name="engram_cloud_rotated">Token rotado; Engram Cloud se está reiniciando</string>
+    <string name="engram_cloud_secrets_unavailable">Los secretos de Engram Cloud no se pueden leer ni guardar, así que no se ha cambiado nada. Restáuralos desde una copia de seguridad o borra los datos de Gentle Engram para empezar de nuevo</string>
 </resources>
