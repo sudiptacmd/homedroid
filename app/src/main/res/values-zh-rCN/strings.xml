@@ -675,4 +675,10 @@
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="mariadb_network_title">MariaDB－网络访问</string>
+    <string name="mariadb_network_body">选择 MariaDB 可以接受连接的位置。此设置会在首次安装时应用。</string>
+    <string name="mariadb_network_local">仅限本地</string>
+    <string name="mariadb_network_local_hint">仅限此手机和本地应用（127.0.0.1）。</string>
+    <string name="mariadb_network_lan">本地网络</string>
+    <string name="mariadb_network_lan_hint">也允许来自 192.168.*.* 的设备。不允许其他网络范围。</string>
 </resources>
