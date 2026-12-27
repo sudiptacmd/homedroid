@@ -136,12 +136,9 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
 
     private fun list(root: FileRoot, dir: File): Response {
         if (!dir.isDirectory) return Response.error(404, "no folder ${dir.name}")
-        val entries = dir.listFiles().orEmpty()
-            .sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
-            .map { f ->
-                JSONObject().put("name", f.name).put("dir", f.isDirectory)
-                    .put("size", if (f.isDirectory) 0 else f.length()).put("modified", f.lastModified())
-            }
+        val entries = FileListCore.list(dir.listFiles().orEmpty()).map { e ->
+            JSONObject().put("name", e.name).put("dir", e.dir).put("size", e.size).put("modified", e.modified)
+        }
         return Response.json(
             JSONObject().put("root", root.id).put("label", root.label)
                 .put("free", dir.usableSpace).put("entries", jsonArray(entries))
