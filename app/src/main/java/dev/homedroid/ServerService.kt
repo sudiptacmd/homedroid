@@ -661,12 +661,14 @@ class ServerService : Service() {
         val error = try {
             if (action == ACTION_CLEAR) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
+                // Before the wipe deletes the login, so a failed or killed clear can't leave the route saved.
+                if (app.authSetup != null) dropTailscaleRoute(app, paths)
                 withAppStopped(app) {
                     wipe(app, apps, alpine, deleteLibrary)
                     // Recreates the default settings the install script writes.
                     val rc = alpine.run(app.install, Jobs::line, progress = true)
                     if (rc == 0) null else "install script exited with $rc"
-                }.also { if (app.authSetup != null) dropTailscaleRoute(app, paths) }
+                }
             } else if (action == ACTION_UPDATE) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
                 // Single-app apk upgrades upgrade every apk package on disk and refresh global update
