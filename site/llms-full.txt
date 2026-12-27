@@ -76,6 +76,10 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - YTPTube: memory 135–400 MB, CPU medium. Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed.
 - opencode: memory 340–600 MB, CPU medium. Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise.
 - BrightBean Studio: memory 220–450 MB, CPU medium. PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly.
+- openmausbot: memory 120–260 MB, CPU low. Node.js server and Obscura headless browser stay resident; CPU rises briefly while running tools or live browser view.
+- gentle-engram: memory 15–110 MB, CPU low. Static Go memory server (~15–40 MB); enabling optional Engram Cloud adds PostgreSQL and engram cloud serve (~70–110 MB total).
+- gentle-shell: memory 65–200 MB, CPU medium. Gentle Shell Server and SSH bridge stay light at idle; active coding agent sessions raise memory and CPU use.
+- t3code: memory from 410 MB, CPU medium. About 410 MB idle, measured in an x86_64 container and not yet on a phone; running coding agents, the built-in browser (220–550 MB while pages are open) and the optional T3 Connect tunnel add more.
 
 ## Installing other Linux software
 Homedroid includes Alpine Linux. In the dashboard, open Terminal, choose Alpine Linux and install packages with apk (for example apk add python3 git); over SSH, run alpine first. Packages persist across restarts and Homedroid updates. Video: https://homedroid.seltiv.com/#packages
@@ -103,6 +107,10 @@ OpenTubeX Sync: 8180 (sync server for OpenTubeX; subscriptions, playlists, watch
 YTPTube: 8480 (64-bit phones; web interface for yt-dlp). The first person to open it creates the administrator account. Downloads go to the Downloads folder; yt-dlp is the version in the pinned image and changes only when you update the module. Anyone with the administrator login can run commands through yt-dlp options, so keep it on a trusted network or behind HTTPS via Domains or a tunnel.
 opencode: 4096 (64-bit phones; AI coding agent with a web interface, listening on 127.0.0.1 only). It edits files and runs commands on the phone and sends code to the AI provider you configure. Sign in as opencode with the generated password under Connection details, and reach it over Tailscale HTTPS set to Tailnet or a private domain, never Funnel. Its server refuses requests without that password (Homedroid has no login proxy in front of module pages). Free hosted models, session sharing, self-update and automations are turned off, so nothing is sent until you add a provider; its working folder is Projects and is not a sandbox.
 BrightBean Studio: 8020 (64-bit phones; social media scheduling, approvals, inbox and media library with PostgreSQL and a background worker inside the module). Uploaded media lives in the Media library folder (/var/lib/brightbean-studio/media). Sign in as admin@homedroid.local with the generated password shown under Connection details; open sign-up starts off (SIGNUP_MODE=invite).
+OpenMausBot: 8799 (64-bit phones; autonomous AI assistant with a web interface on loopback, reached over Homedroid's Tailscale module).
+Gentle Engram: 7437 (64-bit phones; persistent Engram memory HTTP server, with an optional self-hosted Engram Cloud sync server, PostgreSQL and web dashboard on 18080 from Settings).
+Gentle Shell: SSH bridge 2222 and remote server 47472 (64-bit phones; coding agent that installs Gentle Engram, reached over Tailscale with your Homedroid SSH keys).
+T3 Code: 3773 (64-bit phones; headless server for coding agents, reached over a private Tailscale address or T3 Connect). Its built-in browser runs without Chrome's sandbox, so use it only for your own apps and sites you trust. Unofficial Homedroid module, not affiliated with T3 Tools, Inc.
 Wi-Fi repeater: HTTP/HTTPS proxy 8282, PAC 8283, SOCKS5 8284 on the Wi-Fi Direct network, normally 192.168.49.1.
 Cluster: mutual TLS on 8801. Pair phones, manage services, move apps/data and copy files. No automatic general app failover.
 Homedroid Desktop: local control page 127.0.0.1:8891, MJPEG stream /stream. The computer connects to the phone on 8800.
