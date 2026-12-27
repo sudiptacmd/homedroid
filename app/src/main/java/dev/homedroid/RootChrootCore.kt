@@ -143,8 +143,6 @@ object RootChrootCore {
     /** `$0` is su, `$1` the launcher command up to the watch pid, `$2` the rest. `$$` becomes the su client's pid after `exec`. */
     const val WRAP = "exec \"\$0\" -c \"\$1 \$\$ \$2\""
 
-    fun launcherPath(filesDir: String) = "$filesDir/$DIR/$LAUNCHER_FILE"
-
     /** Shell command that signals the daemons named [names] ([signal] is TERM or KILL). */
     fun stopCommand(launcher: String, signal: String, names: Collection<String>): String =
         "/system/bin/sh ${RootCore.quote(launcher)} --stop $signal ${names.filter(::validName).joinToString(" ") { RootCore.quote(it) }}"

@@ -195,8 +195,6 @@ class MobileUi(val activity: Activity) {
     fun lp(w: Int = -1, h: Int = -2, weight: Float = 0f, top: Int = 0, bottom: Int = 0, start: Int = 0, end: Int = 0) =
         LinearLayout.LayoutParams(w, h, weight).apply { topMargin = dp(top); bottomMargin = dp(bottom); marginStart = dp(start); marginEnd = dp(end) }
 
-    fun spacer(heightDp: Int) = View(activity).apply { layoutParams = LinearLayout.LayoutParams(1, dp(heightDp)) }
-
     /** Tells accessibility services what kind of control a custom view is. */
     fun role(view: View, className: String, checked: Boolean? = null) {
         view.accessibilityDelegate = object : View.AccessibilityDelegate() {

@@ -19,10 +19,6 @@ object BurnIn {
     fun shouldStandby(enabled: Boolean, lastTouchMs: Long, nowMs: Long, minutes: Int): Boolean =
         enabled && nowMs - lastTouchMs >= minutes.coerceAtLeast(1) * 60_000L
 
-    /** Milliseconds until standby starts (0 if it's due); for scheduling the check. */
-    fun msUntilStandby(lastTouchMs: Long, nowMs: Long, minutes: Int): Long =
-        (lastTouchMs + minutes.coerceAtLeast(1) * 60_000L - nowMs).coerceAtLeast(0)
-
     /** Which drift step [nowMs] falls in; the position changes when this does. */
     fun step(sinceMs: Long, nowMs: Long): Long = ((nowMs - sinceMs).coerceAtLeast(0)) / MOVE_EVERY_MS
 
