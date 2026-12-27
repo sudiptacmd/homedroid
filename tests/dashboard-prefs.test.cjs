@@ -10,7 +10,7 @@ const html = fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 const layout = script.slice(script.indexOf('// ---- Layout'), script.indexOf('// ---- end Layout'));
 const L = vm.createContext({URL, console});
-vm.runInContext(layout + '\nthis.api = {PREFS_V, PREFS_MAX_BYTES, SKINS, LAYOUTS, PRESETS, WIDGET_TYPES, SIZES, defaultPrefs, sanitizePrefs, migratePrefs, resolveSkin, resolveAccent, ensureContrast, contrast, mixHex, onColor, orderNav, moveItem, widgetSpan, reflow, moveWidget, moveWidgetTo, resizeWidget, removeWidget, addWidget, rotateOrder, shiftOffset, idleMinutes, idleStage, driftPosition, wantsWakeLock, formatTemp, formatClock, applyPreset, prefsBytes, safeUrl, FONT_UI, FONT_HEAD, FONT_MONO};', L);
+vm.runInContext(layout + '\nthis.api = {PREFS_V, PREFS_MAX_BYTES, SKINS, LAYOUTS, PRESETS, WIDGET_TYPES, SIZES, defaultPrefs, sanitizePrefs, migratePrefs, resolveSkin, resolveAccent, ensureContrast, contrast, mixHex, onColor, orderNav, moveItem, moveWidget, resizeWidget, removeWidget, addWidget, rotateOrder, shiftOffset, idleMinutes, idleStage, driftPosition, wantsWakeLock, formatTemp, formatClock, applyPreset, prefsBytes, safeUrl, FONT_UI, FONT_HEAD, FONT_MONO};', L);
 const plain = x => x === undefined ? x : JSON.parse(JSON.stringify(x)); // results come from another realm: compare them as plain data
 const A = Object.fromEntries(Object.entries(L.api).map(([k, v]) => [k, typeof v === 'function' ? (...a) => plain(v(...a)) : plain(v)]));
 
@@ -80,11 +80,6 @@ test('accent colours are nudged to AA on the theme surface and get a readable fo
     assert.ok(A.contrast(r.onAccent, r.accent) >= 4.5, `${skin.id} ${hex} on-accent`);
   }
   assert.equal(A.resolveAccent(A.defaultPrefs(), A.SKINS[0]), null);
-});
-test('widget spans form a 12-column grid and collapse on narrow grids', () => {
-  assert.deepEqual(['S', 'M', 'L', 'XL'].map(s => A.widgetSpan(s)), [4, 6, 8, 12]);
-  assert.deepEqual(['S', 'M', 'L', 'XL'].map(s => A.widgetSpan(s, 2)), [1, 2, 2, 2]);
-  assert.equal(A.widgetSpan('XL', 4), 4); assert.equal(A.widgetSpan('bogus'), 6);
 });
 test('moving, resizing, adding and removing widgets', () => {
   const list = A.defaultPrefs().dash.list[0].widgets, ids = l => l.map(w => w.id);

@@ -50,10 +50,6 @@ object MacroLookCore {
         require(id is String && MacroAssetsCore.isId(id)) { "$k must be an asset id" }
         require(exists(id, kind)) { "Unknown $kind asset $id" }
     }
-    fun assetRef(o: JSONObject, k: String, kind: String, exists: (String, String) -> Boolean) = asset(o, k, kind, exists)
-    fun optionalColor(o: JSONObject, k: String) = color(o, k)
-    fun optionalInt(o: JSONObject, k: String, range: IntRange) = int(o, k, range)
-    fun optionalChoice(o: JSONObject, k: String, values: List<String>) = choice(o, k, values)
 
     /** Validates one (possibly partial) look object. [exists] answers "does this asset id of this kind exist". */
     fun validate(look: JSONObject, exists: (String, String) -> Boolean = { _, _ -> true }) {

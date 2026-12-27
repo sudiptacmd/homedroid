@@ -3641,29 +3641,8 @@ function moveItem(list, id, delta) {
 }
 
 // ---- Widget layout (12-column grid) ----
-/** Columns a widget takes on a grid of [cols] columns: S/M/L/XL are 4/6/8/12 of 12 and collapse on narrow screens. */
-function widgetSpan(size, cols = 12) {
-  const full = SIZES[size] || SIZES.M;
-  if (cols >= 12) return full;
-  if (cols <= 4) return size === 'S' && cols >= 2 ? Math.floor(cols / 2) : cols;
-  return Math.min(cols, Math.max(Math.ceil(full * cols / 12), size === 'S' ? Math.ceil(cols / 2) : 2));
-}
-/** Where each widget lands, in reading order, wrapping to a new row when it does not fit. */
-function reflow(widgets, cols = 12) {
-  let row = 0, col = 0; const out = [];
-  for (const w of widgets) {
-    const span = widgetSpan(w.size, cols);
-    if (col + span > cols) { row++; col = 0; }
-    out.push({id: w.id, row, col, span}); col += span;
-  }
-  return out;
-}
+// The span of a widget is CSS: `.wcard[data-size]` sets --span (and --span-m on narrow screens).
 function moveWidget(list, id, delta) { const ids = moveItem(list.map(w => w.id), id, delta); return ids.map(i => list.find(w => w.id === i)); }
-function moveWidgetTo(list, id, index) {
-  const i = list.findIndex(w => w.id === id); if (i < 0) return list.slice();
-  const out = list.slice(), [w] = out.splice(i, 1);
-  out.splice(Math.max(0, Math.min(out.length, index)), 0, w); return out;
-}
 const resizeWidget = (list, id, size) => SIZES[size] ? list.map(w => w.id === id ? {...w, size} : w) : list.slice();
 const removeWidget = (list, id) => list.filter(w => w.id !== id);
 function addWidget(list, type, cfg = {}) {
