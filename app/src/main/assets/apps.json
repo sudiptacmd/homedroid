@@ -958,7 +958,7 @@
         ],
         "args": [
           "--port=3307",
-          "--bind-address=0.0.0.0",
+          "--bind-address=127.0.0.1",
           "--innodb-use-native-aio=0",
           "--innodb-buffer-pool-size=64M",
           "--innodb-flush-method=fsync",
