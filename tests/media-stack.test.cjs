@@ -280,6 +280,19 @@ integration('link adds Movies and Shows libraries to Jellyfin', () => {
   }
 });
 
+integration('adding Jellyfin libraries waits for a pass that is already running', async () => {
+  const lock = path.join(root, 'var/lib/.media-stack.lock');
+  const holder = spawn('sh', ['-c', 'exec 9>"$1"; flock 9 && echo held && read _', 'sh', lock]);
+  await new Promise(resolve => holder.stdout.once('data', resolve));
+  let done = false;
+  const pass = run(['libraries']).then(r => { done = true; return r; });
+  await new Promise(resolve => setTimeout(resolve, 500));
+  const early = done;
+  holder.stdin.end('\n');
+  assert.equal((await pass).code, 0);
+  assert.equal(early, false, 'libraries ran while another pass held the lock');
+});
+
 integration('running link again changes nothing, and removed connections stay removed', async () => {
   stores.radarr['/rootfolder'].length = 0; // the user deleted Radarr's root folder
   stores.prowlarr['/applications'].pop(); // and Sonarr in Prowlarr
