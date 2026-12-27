@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(27, catalog.size)
+        assertEquals(28, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
