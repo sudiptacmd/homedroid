@@ -33,6 +33,7 @@ class Dashboard(private val ctx: Context) {
     private val cluster = Cluster(ctx) { r, peer -> route(r, peer) }
     private val network = NetworkTools(ctx, paths)
     private val ai = Ai(ctx)
+    private val usbSerial = UsbBridge(ctx)
     private val solver = Solver(ctx, cfg)
     private val wol = WakeOnLan(ctx, cfg)
     private val ir = IrBlaster(ctx, cfg)
@@ -54,6 +55,7 @@ class Dashboard(private val ctx: Context) {
         http.start()
         phoneInstance = this
         ai.start()
+        usbSerial.start()
         solver.start()
         routines.start()
         batteryGuard.start()
@@ -154,6 +156,7 @@ class Dashboard(private val ctx: Context) {
         portForwards.stop()
         ddns.stop()
         ai.stop()
+        usbSerial.stop()
         solver.stop()
         network.stop()
         databases.close()
