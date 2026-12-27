@@ -153,18 +153,23 @@ object AppUpdates {
                 val lines = mutableListOf<String>()
                 try {
                     // A rootfs still on an older Alpine branch is compared with the new branch's
-                    // indexes (nothing is changed on disk); if that fails, check its own branch.
-                    var rc = if (alpine.migrationPending()) {
+                    // indexes (nothing is changed on disk); if that fails, check its own branch, which can
+                    // still find updates but cannot say an app is up to date.
+                    val migrating = alpine.migrationPending()
+                    var migrationError: String? = null
+                    var rc = if (migrating) {
                         alpine.run(AlpineBranchCore.migrationCheckScript(alpine.migratedRepositories()), lines::add)
                     } else -1
                     if (rc != 0) {
+                        if (migrating) migrationError = lines.lastOrNull { it.isNotBlank() }?.trim() ?: "apk update exited with $rc"
                         lines.clear()
                         rc = alpine.run("apk update && apk version -l '<'", lines::add)
                     }
                     if (rc == 0) {
                         val upgradable = AppUpdatesCore.parseApkUpgradable(lines.joinToString("\n"), apkInstalled)
                         for (app in apkApps) {
-                            onlineCache[app.id] = AppUpdatesCore.checkApk(app.update.packages, apkInstalled, upgradable, nowSec)
+                            val info = AppUpdatesCore.checkApk(app.update.packages, apkInstalled, upgradable, nowSec)
+                            onlineCache[app.id] = migrationError?.let { AppUpdatesCore.unverifiedBranch(info, it) } ?: info
                         }
                     } else if (Jobs.running) {
                         restore(apkApps)

@@ -451,6 +451,13 @@ object AppUpdatesCore {
     fun eligibleForUpdateAll(installedIds: List<String>, statuses: Map<String, UpdateInfo>): List<String> =
         installedIds.filter { statuses[it]?.eligible == true }
 
+    /**
+     * An `apk` result from the current Alpine branch of a rootfs whose target branch could not be
+     * read: an update it found is real, but "current" was never verified against the target.
+     */
+    fun unverifiedBranch(info: UpdateInfo, reason: String): UpdateInfo =
+        if (info.status == STATUS_CURRENT) info.copy(status = STATUS_ERROR, availableVersion = null, error = reason) else info
+
     fun selectUpdateAllIds(eligibleIds: List<String>, requestedIds: Set<String>?): List<String> =
         eligibleIds.filter { requestedIds == null || it in requestedIds }
 
