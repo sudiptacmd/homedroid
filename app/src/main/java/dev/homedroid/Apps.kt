@@ -12,9 +12,9 @@ import java.io.File
  * "@storage" (the app's data location), "@image/<dir>" (a folder of the image itself), or "@helpers" (Homedroid helper scripts) onto guest
  * paths. Env values may use {{secret}}, a random per-app password.
  *
- * [linkStore] is an "@data/<dir>" that is also in [binds]. proot fakes a hard link with symlinks to a
+ * [linkStore] is an "@data/<dir>" outside [binds]. proot fakes a hard link with symlinks to a
  * hidden file next to the first name, so deleting that folder loses the contents of every other name.
- * With a link store the contents live there instead (see [Apps.linkStoreEnv]).
+ * With a link store the contents live there instead (see [Apps.linkStore]).
  */
 class ServiceDef(
     val name: String,
@@ -340,16 +340,16 @@ class Apps(ctx: Context, private val paths: Paths) {
         )
 
         /**
-         * What proot's own environment needs for [svc]'s link store, whose folder is created in [dataDir].
-         * proot compares it with the real paths of its binds, and Android's /data/user/0 is a symlink.
+         * [svc]'s link store in [dataDir], created if needed, by its real path (Android's /data/user/0 is a
+         * symlink). It must be bound at that same path: proot only follows its links from other binds then.
          */
-        fun linkStoreEnv(dataDir: File, svc: ServiceDef): Map<String, String> {
-            val store = svc.linkStore?.takeIf { s -> s.startsWith("@data/") && svc.binds.any { it.first == s } }
-                ?: return emptyMap()
-            val dir = File(dataDir, store.removePrefix("@data/"))
-            dir.mkdirs()
-            return mapOf("PROOT_L2S_DIR" to dir.canonicalPath)
+        fun linkStore(dataDir: File, svc: ServiceDef): File? {
+            val name = svc.linkStore?.takeIf { it.startsWith("@data/") } ?: return null
+            return File(dataDir, name.removePrefix("@data/")).also { it.mkdirs() }.canonicalFile
         }
+
+        /** What proot's own environment needs to use [store]. */
+        fun linkStoreEnv(store: File?): Map<String, String> = store?.let { mapOf("PROOT_L2S_DIR" to it.path) }.orEmpty()
 
         private fun JSONArray.strings() = (0 until length()).map(::getString)
 

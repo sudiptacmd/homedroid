@@ -43,10 +43,11 @@ object Services {
             File(path).mkdirs()
             path to guest
         }
+        val linkStore = Apps.linkStore(apps.dataDir(app), svc)
         val usesStorage = svc.binds.any { it.first == "@storage" }
         val baseEnv = image?.env ?: Alpine.BASE_ENV
         val command = alpine.daemonCommand(
-            "${app.id}-${svc.name}", argv, env, binds,
+            "${app.id}-${svc.name}", argv, env, binds + listOfNotNull(linkStore?.let { it.path to it.path }),
             rootfs = rootfs,
             workdir = svc.workdir?.takeIf { it.isNotEmpty() } ?: image?.workdir ?: "/root",
             baseEnv = baseEnv,
@@ -56,7 +57,7 @@ object Services {
         // without the ones that would act on proot itself.
         val effectiveProcEnv =
             (if (svc.image != null && RootfsCore.envBinary(rootfs) == null) RootfsCore.hostSafeEnv(baseEnv + env) + procEnv
-            else procEnv) + Apps.linkStoreEnv(apps.dataDir(app), svc)
+            else procEnv) + Apps.linkStoreEnv(linkStore)
         return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), effectiveProcEnv)
     }
 

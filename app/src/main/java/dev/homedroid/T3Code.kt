@@ -628,7 +628,7 @@ object T3Code {
                 else -> null
             }
             path?.let { it to guest }
-        }
+        } + listOfNotNull(Apps.linkStore(dataDir, svc)?.let { it.path to it.path })
         return alpine.command(
             argv = argv,
             env = svc.env,
@@ -641,7 +641,7 @@ object T3Code {
 
     /** The same proot environment as the running server: both work on the same files. */
     private fun processEnv(alpine: Alpine, apps: Apps, app: AppDef): Map<String, String> =
-        alpine.processEnv() + app.services.firstOrNull()?.let { Apps.linkStoreEnv(apps.dataDir(app), it) }.orEmpty()
+        alpine.processEnv() + Apps.linkStoreEnv(app.services.firstOrNull()?.let { Apps.linkStore(apps.dataDir(app), it) })
 
     private fun exec(
         alpine: Alpine,

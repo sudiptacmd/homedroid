@@ -448,23 +448,24 @@ class AppsTest {
 
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun service(linkStore: String?, vararg binds: Pair<String, String>) =
-        ServiceDef("server", null, null, emptyList(), emptyMap(), binds.toList(), false, linkStore = linkStore)
+    private fun service(linkStore: String?) =
+        ServiceDef("server", null, null, emptyList(), emptyMap(), emptyList(), false, linkStore = linkStore)
 
-    @Test fun linkStoreIsCreatedAndGivenToProotByItsRealPath() {
+    @Test fun linkStoreIsCreatedAndUsedByItsRealPath() {
         val real = tmp.newFolder("data")
         val alias = File(tmp.root, "user0")
         java.nio.file.Files.createSymbolicLink(alias.toPath(), real.toPath())
-        val env = Apps.linkStoreEnv(File(alias, "t3code"), service("@data/links", "@data/links" to "/links"))
-        assertEquals(mapOf("PROOT_L2S_DIR" to File(real.canonicalFile, "t3code/links").path), env)
-        assertTrue(File(real, "t3code/links").isDirectory)
+        val store = Apps.linkStore(File(alias, "t3code"), service("@data/links"))
+        assertEquals(File(real.canonicalFile, "t3code/links"), store)
+        assertTrue(store!!.isDirectory)
+        assertEquals(mapOf("PROOT_L2S_DIR" to store.path), Apps.linkStoreEnv(store))
     }
 
-    @Test fun linkStoreIsIgnoredWithoutABindToReachIt() {
+    @Test fun servicesWithoutALinkStoreKeepProotsDefault() {
         val data = tmp.newFolder("data")
-        assertEquals(emptyMap<String, String>(), Apps.linkStoreEnv(data, service(null, "@data/links" to "/links")))
-        assertEquals(emptyMap<String, String>(), Apps.linkStoreEnv(data, service("@data/links", "@data/home" to "/root")))
-        assertEquals(emptyMap<String, String>(), Apps.linkStoreEnv(data, service("@storage", "@storage" to "/srv")))
+        assertNull(Apps.linkStore(data, service(null)))
+        assertNull(Apps.linkStore(data, service("@storage")))
+        assertEquals(emptyMap<String, String>(), Apps.linkStoreEnv(null))
         assertEquals(0, data.list()!!.size)
     }
 

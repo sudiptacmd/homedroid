@@ -138,7 +138,7 @@ Things that don't work in an Android app sandbox, and how the catalog works arou
 - **No hard links.** proot fakes them, but tools that rely on them should be told not to
   (e.g. `UV_LINK_MODE=copy`, `git config core.createObject rename`). A program that links files out of
   a folder and then deletes that folder loses them: give its service a persistent
-  `"linkStore": "@data/links"` and bind that folder (see `t3code`).
+  `"linkStore": "@data/links"` (see `t3code`).
 - **No System V IPC.** Services that need it (PostgreSQL) set `"sysvipc": true`.
 - **No `/dev/ashmem`, no raw USB or Bluetooth devices, no ports below 1024.**
 - **Some `/proc` files are hidden.** Homedroid provides stand-ins for `stat`, `loadavg`, `uptime`,
