@@ -1414,7 +1414,7 @@ class Dashboard(private val ctx: Context) {
                 return Response.error(409, e.message ?: "Could not delete")
             }
             alpine.removeGuestHost(apps.dataDir(app))
-            for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))
+            for (key in app.images.keys) alpine.removeImageDirs(apps.imageDir(app, key))
             // A later container may reuse the id: it must not inherit these choices.
             cfg.setDisabled(id, false)
             cfg.setStartAfter(id, emptyList())

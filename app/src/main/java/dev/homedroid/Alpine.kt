@@ -379,6 +379,14 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     /** Deletes a host directory tree (such as an unpacked image) without following symlinks. */
     fun removeGuestHost(dir: File) = removeTree(dir)
 
+    /**
+     * Removes an image folder and the folders a pull or a swap can leave beside it. A surviving
+     * `.partial`/`.old` would let [Oci.recover] rename a deleted image back in on the next pull.
+     */
+    fun removeImageDirs(dir: File) {
+        for (path in listOf(dir.path, "${dir.path}.partial", "${dir.path}.old")) removeGuestHost(File(path))
+    }
+
     /** Network config for a rootfs (Alpine or an image); DNS servers change with the network. */
     fun prepareRootfs(dir: File, resolvConf: String = DnsConfig.resolvConf(dnsServers())) {
         // Images are untrusted: resolve their links inside the rootfs, and never write through one.
