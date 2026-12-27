@@ -79,16 +79,18 @@ object AppArchive {
                     data.writeByte('F'.code); data.writeUTF(name); data.writeInt(mode(path)); data.writeLong(attrs.lastModifiedTime().toMillis())
                     val size = attrs.size()
                     data.writeLong(size)
-                    Files.newInputStream(path).use { input ->
+                    val source = try { Files.newInputStream(path) } catch (e: IOException) { throw unreadable(name, e) }
+                    source.use { input ->
                         var left = size
                         while (left > 0) {
                             val n = input.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
-                            // A file that shrank while copying is padded; the app is stopped, so this is rare.
-                            if (n < 0) { buf.fill(0); while (left > 0) { val k = minOf(buf.size.toLong(), left).toInt(); data.write(buf, 0, k); left -= k }; break }
+                            // Padding or cutting would pass off a damaged copy as good, and a move deletes the original.
+                            if (n < 0) throw IOException("file changed while archiving: $name")
                             data.write(buf, 0, n)
                             left -= n
                             sent += n
                         }
+                        if (input.read() >= 0) throw IOException("file changed while archiving: $name")
                     }
                     progress(sent)
                 }
@@ -162,12 +164,16 @@ object AppArchive {
         return written
     }
 
-    /** Calls [visit] with each entry's stream name, root first, never following links. */
+    /**
+     * Calls [visit] with each entry's stream name, root first, never following links. Anything that
+     * can't be read fails the walk (except under a root's skip), so a partial copy is never taken as whole.
+     */
     private fun walk(roots: List<Root>, visit: (String, Path, BasicFileAttributes) -> Unit) {
         for (root in roots) {
             val base = root.dir.toPath()
             // A root may also be a single file (copying one file between phones).
-            if (!Files.exists(base, LinkOption.NOFOLLOW_LINKS)) continue
+            // notExists, not !exists: a root that can't even be looked up must fail, not be left out.
+            if (Files.notExists(base, LinkOption.NOFOLLOW_LINKS)) continue
             val skip = root.skip?.canonicalFile?.toPath()
             Files.walkFileTree(base, object : SimpleFileVisitor<Path>() {
                 override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
@@ -181,10 +187,22 @@ object AppArchive {
                     return FileVisitResult.CONTINUE
                 }
 
-                override fun visitFileFailed(file: Path, exc: IOException) = FileVisitResult.CONTINUE
+                // An unreadable folder lands here before preVisitDirectory, so the skip is checked again.
+                override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
+                    if (skip != null && file != base && file.toFile().canonicalFile.toPath() == skip) return FileVisitResult.CONTINUE
+                    throw unreadable(entry(root, base, file), exc)
+                }
+
+                override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+                    if (exc != null) throw unreadable(entry(root, base, dir), exc)
+                    return FileVisitResult.CONTINUE
+                }
             })
         }
     }
+
+    private fun unreadable(name: String, cause: IOException) =
+        IOException("could not read $name (${cause.javaClass.simpleName})", cause)
 
     private fun entry(root: Root, base: Path, p: Path): String {
         val rel = base.relativize(p).joinToString("/")
