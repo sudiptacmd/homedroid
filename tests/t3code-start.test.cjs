@@ -19,8 +19,8 @@ function phone(t) {
   // Debian's package tools: `missing` lists what is not installed, `calls` what was run. Offline, apt-get fails.
   put('missing', '');
   put('bin/dpkg-query', `${sh}shift 3\nfor p; do s=$(sed -n "s/^$p //p" '${at('missing')}'); echo "$p \${s:-installed}"; done\n`, 0o755);
-  put('bin/dpkg', `${sh}echo "dpkg $*" >> '${at('calls')}'\n`, 0o755);
-  put('bin/apt-get', `${sh}echo "apt-get $*" >> '${at('calls')}'\nif [ -e '${at('offline')}' ]; then echo 'E: no network' >&2; exit 100; fi
+  put('bin/dpkg', `${sh}echo "dpkg $*" >> '${at('calls')}'\nexit 1\n`, 0o755);
+  put('bin/apt-get', `${sh}echo "apt-get $*" >> '${at('calls')}'\nif [ -e '${at('offline')}' ]; then sleep 1; echo 'E: no network' >&2; exit 100; fi
 case "$*" in *install*) : > '${at('missing')}';; esac\necho 'Reading package lists...'\n`, 0o755);
   put('opt/t3', sh + 'exit 0\n', 0o755);
   put('opt/.version', '0.1.18');
@@ -77,36 +77,40 @@ test('a Codex cache that proot cannot delete does not stop the start', t => {
   assert.equal(p.has('home/.codex/.tmp'), false);
 });
 
-test("the packages T3 Code's browser needs are installed once", t => {
+const BROWSER = ['libnss3', 'libglib2.0-0', 'libatk1.0-0', 'libatk-bridge2.0-0', 'libatspi2.0-0', 'libdbus-1-3', 'libx11-6', 'libxcb1', 'libxcomposite1',
+  'libxdamage1', 'libxext6', 'libxfixes3', 'libxrandr2', 'libxkbcommon0', 'libgbm1', 'libasound2', 'libexpat1', 'fontconfig', 'fonts-liberation'];
+
+test("the packages T3 Code's browser needs are installed once, also next to a broken package of somebody else", t => {
   const p = phone(t);
   p.put('missing', 'libnss3 not-installed\n');
   const first = p.start();
   assert.equal(first.status, 0, first.stderr);
-  assert.match(first.stdout, /^Installing what T3 Code's browser needs\.\.\.\nSTARTED/m, 'a success adds nothing else to the log');
+  assert.match(first.stdout, /^Installing what T3 Code's browser needs\.\.\.$/m);
+  assert.match(first.stdout, /^T3 Code's browser has what it needs$/m);
+  assert.doesNotMatch(first.stdout, /Reading package lists/, 'a success adds nothing else to the log');
   const calls = p.read('calls').trim().split('\n');
   assert.equal(calls.length, 3);
   assert.match(calls[0], /^dpkg .*--configure -a$/, 'finishes an install that a killed app left half done');
   assert.match(calls[1], /^apt-get .*update$/);
-  assert.match(calls[2], /^apt-get .*install -y --no-install-recommends libnss3 .*libgbm1 .*fonts-liberation$/);
-  assert.equal(p.start().status, 0);
+  assert.equal(calls[2].split(' install -y --no-install-recommends ')[1], BROWSER.join(' '));
+  assert.doesNotMatch(p.start().stdout, /browser/);
   assert.equal(p.read('calls').trim().split('\n').length, 3, 'the next start runs no package tool');
 });
 
-test("a package that is only half installed is not taken for installed", t => {
+test('a package that is only half installed is not taken for installed', t => {
   const p = phone(t);
   p.put('missing', 'fonts-liberation half-configured\n');
   assert.equal(p.start().status, 0);
   assert.match(p.read('calls'), /install -y/);
 });
 
-test("without a network T3 Code starts without its browser's packages and tries again next time", t => {
+test("T3 Code never waits for its browser's packages, and a failure is tried again on the next start", t => {
   const p = phone(t);
   p.put('missing', 'libnss3 not-installed\n'); p.put('offline', '');
   const res = p.start();
   assert.equal(res.status, 0, res.stderr);
-  assert.match(res.stdout, /E: no network\nCould not install it; trying again on the next start\nSTARTED/);
+  assert.match(res.stdout, /STARTED [\s\S]*E: no network\nCould not install what T3 Code's browser needs; trying again on the next start\n$/);
   fs.rmSync(p.at('offline'));
-  const next = p.start();
-  assert.doesNotMatch(next.stdout, /Could not install it/);
+  assert.match(p.start().stdout, /T3 Code's browser has what it needs/);
   assert.equal(p.read('missing'), '');
 });
