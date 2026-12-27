@@ -108,10 +108,10 @@ object EngramCloud {
     }
 
     /** Enrolls one project in the phone's local Engram store (`engram cloud enroll <project>`). */
-    fun enrollLocalProject(alpine: Alpine, project: String): String? {
+    fun enrollLocalProject(alpine: Alpine, project: String, serverUrl: String = EngramCloudCore.LOCAL_URL): String? {
         val clean = EngramCloudCore.normalizeProject(project)
             ?: return "Enter a valid project name"
-        val argv = EngramCloudCore.enrollLocalCommand(clean)
+        val argv = EngramCloudCore.enrollLocalCommand(clean, serverUrl)
         val cmd = alpine.command(
             argv = argv,
             env = mapOf("HOME" to "/root", "ENGRAM_PORT" to "7437"),

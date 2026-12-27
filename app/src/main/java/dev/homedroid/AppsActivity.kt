@@ -793,9 +793,14 @@ class AppsActivity : MobileActivity() {
             Icon.Refresh,
             getString(R.string.engram_cloud_autosync_row),
             getString(R.string.engram_cloud_autosync_supporting),
-            cfg.engramCloudEnabled && cfg.engramCloudLocalAutosync,
+            cfg.engramCloudEnabled && EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes) && cfg.engramCloudLocalAutosync,
         ) { on ->
+            if (on && !EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes)) {
+                syncRows(false)
+                return@switchRow
+            }
             cfg.engramCloudLocalAutosync = on
+            if (on && !cfg.tailscaleProxy) cfg.tailscaleProxy = true
             ServerService.reconcile(this)
             syncRows(false)
             design.snackbar(
@@ -859,9 +864,9 @@ class AppsActivity : MobileActivity() {
             projectsRow.setSupporting(cfg.engramCloudAllowedProjects)
             projectsRow.setEnabled(!busy && on)
             projectsRow.view.alpha = if (on) 1f else 0.5f
-            autosyncRow.checked = on && cfg.engramCloudLocalAutosync
-            autosyncRow.setEnabled(!busy && on)
-            autosyncRow.view.alpha = if (on) 1f else 0.5f
+            autosyncRow.checked = on && tsOn && cfg.engramCloudLocalAutosync
+            autosyncRow.setEnabled(!busy && on && tsOn)
+            autosyncRow.view.alpha = if (on && tsOn) 1f else 0.5f
             credsRow.setVisible(on)
             credsRow.setEnabled(!busy && on)
         }

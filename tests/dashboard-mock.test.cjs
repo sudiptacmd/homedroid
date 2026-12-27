@@ -1113,9 +1113,10 @@ test('Gentle Engram Cloud: settings, Tailscale route, on-demand credentials, rot
   assert.equal(initial.engramCloud.cloudToken, undefined);
   assert.equal((await f.request('modules/gentle-engram/cloud/credentials')).status, 409);
 
-  // Reject unsafe project names
+  // Reject unsafe project names and phone autosync without Tailscale HTTPS
   assert.equal((await f.request('modules/gentle-engram/cloud', 'POST', {enabled: true, allowedProjects: 'bad;rm'})).status, 400);
   assert.equal((await f.request('modules/gentle-engram/cloud', 'POST', {enabled: true, allowedProjects: '*,a'})).status, 400);
+  assert.equal((await f.request('modules/gentle-engram/cloud', 'POST', {enabled: true, tailscaleOn: false, localAutosync: true})).status, 400);
 
   // Enable Engram Cloud with Tailscale and custom project list
   const on = await f.request('modules/gentle-engram/cloud', 'POST', {

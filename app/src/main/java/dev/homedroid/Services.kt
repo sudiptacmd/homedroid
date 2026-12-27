@@ -140,9 +140,11 @@ object Services {
                             }
                         } else if (app.id == EngramCloudCore.APP_ID) {
                             val cloudOn = c.engramCloudEnabled
+                            val localAutosync = cloudOn && c.engramCloudLocalAutosync && EngramCloudCore.tailnetOn(c.tailscaleAppRoutes)
                             val secrets = if (cloudOn) EngramCloud.ensureSecrets(apps, app) else null
-                            val localEnv = EngramCloudCore.localEngramEnv(app.env, cloudOn, c.engramCloudLocalAutosync, secrets)
-                            add(Triple(app.id, EngramCloudCore.localEngramCommand(cloudOn), baseBinds to localEnv))
+                            val localEnv = EngramCloudCore.localEngramEnv(app.env, cloudOn, localAutosync, secrets)
+                            val localBinds = if (localAutosync) baseBinds + tsBinds else baseBinds
+                            add(Triple(app.id, EngramCloudCore.localEngramCommand(cloudOn, localAutosync, Tailscale.PROXY_PORT), localBinds to localEnv))
                             if (cloudOn && secrets != null) {
                                 add(Triple(EngramCloudCore.POSTGRES_DAEMON, EngramCloudCore.postgresCommand(), baseBinds to EngramCloudCore.postgresEnv(secrets.pgPassword)))
                                 add(Triple(EngramCloudCore.CLOUD_DAEMON, EngramCloudCore.cloudServeCommand(), baseBinds to EngramCloudCore.cloudServeEnv(secrets, c.engramCloudAllowedProjects)))

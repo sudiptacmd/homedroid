@@ -5276,11 +5276,13 @@ async function engramCloudSettings() {
   const projectsInput = $('#ecProjects', form);
   const sync = () => {
     const on = isOn('enabled');
-    for (const key of ['tailscale', 'autosync']) {
-      if (!on) sw(key).setAttribute('aria-checked', 'false');
-      sw(key).disabled = !on;
-      $(`[data-ec-row="${key}"]`, form).style.opacity = on ? '1' : '0.5';
-    }
+    if (!on) sw('tailscale').setAttribute('aria-checked', 'false');
+    sw('tailscale').disabled = !on;
+    $('[data-ec-row="tailscale"]', form).style.opacity = on ? '1' : '0.5';
+    const canAutosync = on && isOn('tailscale');
+    if (!canAutosync) sw('autosync').setAttribute('aria-checked', 'false');
+    sw('autosync').disabled = !canAutosync;
+    $('[data-ec-row="autosync"]', form).style.opacity = canAutosync ? '1' : '0.5';
     projectsInput.disabled = !on;
     $('[data-ec-projects-wrap]', form).style.opacity = on ? '1' : '0.5';
   };

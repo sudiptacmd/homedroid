@@ -759,16 +759,18 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           if (!allowedProjects) fail(400, 'Enter * or comma-separated project names');
         }
         const nextTs = enabled && tailscaleOn;
+        if (enabled && localAutosync && !nextTs) fail(400, 'Turn on Tailscale private access for Engram Cloud first (Engram requires HTTPS for bearer tokens)');
         if (nextTs && !p.core.tailscale) fail(409, 'Turn on Tailscale first');
         const routes = {...(p.tailscale.appRoutes || {})};
         if (nextTs) routes['gentle-engram-cloud'] = 'tailnet';
         else delete routes['gentle-engram-cloud'];
         p.tailscale.appRoutes = routes;
+        if (enabled && localAutosync) p.tailscale.proxy = true;
         p.engramCloud = {
           ...(p.engramCloud || {}),
           enabled,
           allowedProjects,
-          localAutosync: enabled && localAutosync,
+          localAutosync: enabled && nextTs && localAutosync,
           cloudToken: enabled ? (p.engramCloud?.cloudToken || F.hex(32)) : p.engramCloud?.cloudToken || null,
           adminToken: enabled ? (p.engramCloud?.adminToken || F.hex(32)) : p.engramCloud?.adminToken || null,
           enrolled: p.engramCloud?.enrolled || [],

@@ -945,6 +945,7 @@ class Dashboard(private val ctx: Context) {
         cfg.engramCloudEnabled = next.enabled
         cfg.engramCloudAllowedProjects = next.allowedProjects
         cfg.engramCloudLocalAutosync = next.localAutosync
+        if (next.localAutosync && !cfg.tailscaleProxy) cfg.tailscaleProxy = true
         if (next.enabled) EngramCloud.ensureSecrets(apps, app)
         ServerService.reconcile(ctx)
         val daemonsByName = ServerService.supervisor?.daemons.orEmpty().associateBy { it.spec.name }
@@ -987,7 +988,10 @@ class Dashboard(private val ctx: Context) {
         if (cfg.isDisabled(app.id)) return Response.error(409, "Turn Gentle Engram on first")
         val project = EngramCloudCore.normalizeProject(r.json().optString("project"))
             ?: return Response.error(400, "Enter a valid project name")
-        EngramCloud.enrollLocalProject(alpine, project)?.let { return Response.error(502, it) }
+        val targetUrl = if (EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes)) {
+            EngramCloudCore.tailscaleUrl(tailscaleDns()) ?: EngramCloudCore.LOCAL_URL
+        } else EngramCloudCore.LOCAL_URL
+        EngramCloud.enrollLocalProject(alpine, project, targetUrl)?.let { return Response.error(502, it) }
         return Response.json(JSONObject().put("ok", true).put("project", project), headers = mapOf("Cache-Control" to "no-store"))
     }
 

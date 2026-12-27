@@ -21,6 +21,7 @@ object EngramCloudCore {
     const val POSTGRES_SOCKET_DIR = "/run/engram-cloud-postgres"
 
     const val CLOUD_PORT = 18080
+    const val TAILSCALE_PROXY_PORT = 1055
     const val LOCAL_URL = "http://127.0.0.1:$CLOUD_PORT"
     const val DEFAULT_ALLOWED_PROJECTS = "test-sync"
     const val MAX_PROJECTS_LEN = 2048
@@ -249,11 +250,16 @@ object EngramCloudCore {
         } else {
             current.localAutosync
         }
+        val effectiveTailscale = if (enabled) tailscaleOn else false
+        val effectiveAutosync = if (enabled && effectiveTailscale) localAutosync else false
+        if (enabled && localAutosync && !effectiveTailscale) {
+            throw IllegalArgumentException("Turn on Tailscale private access for Engram Cloud first (Engram requires HTTPS for bearer tokens)")
+        }
         return Settings(
             enabled = enabled,
-            tailscaleOn = if (enabled) tailscaleOn else false,
+            tailscaleOn = effectiveTailscale,
             allowedProjects = allowedProjects,
-            localAutosync = if (enabled) localAutosync else false,
+            localAutosync = effectiveAutosync,
         )
     }
 
@@ -344,24 +350,57 @@ object EngramCloudCore {
 
     /**
      * Command for the phone's local `engram serve` (:7437).
-     * When Cloud is enabled, persists `http://127.0.0.1:18080` in `~/.engram/cloud.json`
-     * (best-effort) so manual `engram sync --cloud` on the phone works right away.
+     * When [cloudEnabled] and [localAutosync] are both true, resolves this phone's Tailscale MagicDNS
+     * host from the bound tailscaled socket and starts autosync over `https://<host>:18080` through
+     * Tailscale's local HTTP proxy (`127.0.0.1:[tailscaleProxyPort]`), because Engram 3.9.0 requires
+     * HTTPS whenever `ENGRAM_CLOUD_TOKEN` is set.
      */
-    fun localEngramCommand(cloudEnabled: Boolean): List<String> = listOf(
+    fun localEngramCommand(
+        cloudEnabled: Boolean,
+        localAutosync: Boolean = false,
+        tailscaleProxyPort: Int = TAILSCALE_PROXY_PORT,
+    ): List<String> = listOf(
         "/bin/sh",
         "-ec",
         buildString {
             append("mkdir -p /root/.engram\n")
             append("bin=\$(command -v engram || true)\n")
             append("[ -n \"\$bin\" ] || { echo 'Missing engram binary: reinstall the module'; exit 1; }\n")
-            if (cloudEnabled) {
-                append("\"\$bin\" cloud config --server $LOCAL_URL >/dev/null 2>&1 || true\n")
+            if (cloudEnabled && localAutosync) {
+                append("ts_bin=${GentleShellCore.TAILSCALE_BIN_GUEST}/tailscale\n")
+                append("ts_sock=${GentleShellCore.TAILSCALE_DIR_GUEST}/tailscaled.sock\n")
+                append("ts_host=\"\"\n")
+                append("if [ -x \"\$ts_bin\" ]; then\n")
+                append("  i=0\n")
+                append("  while [ \"\$i\" -lt 75 ]; do\n")
+                append("    if [ -S \"\$ts_sock\" ]; then\n")
+                append("      ts_host=\$(\"\$ts_bin\" --socket=\"\$ts_sock\" status --json 2>/dev/null | grep -o '\"DNSName\":[[:space:]]*\"[^\"]*\"' | head -n 1 | sed 's/.*\"DNSName\":[[:space:]]*\"//;s/\"\$//;s/\\.\$//' || true)\n")
+                append("      [ -n \"\$ts_host\" ] && break\n")
+                append("    fi\n")
+                append("    sleep 0.2\n")
+                append("    i=\$((i + 1))\n")
+                append("  done\n")
+                append("fi\n")
+                append("if [ -n \"\$ts_host\" ]; then\n")
+                append("  export ENGRAM_CLOUD_SERVER=\"https://\${ts_host}:$CLOUD_PORT\"\n")
+                append("  export ENGRAM_CLOUD_AUTOSYNC=1\n")
+                append("  export HTTPS_PROXY=\"http://127.0.0.1:$tailscaleProxyPort\"\n")
+                append("  export NO_PROXY=\"127.0.0.1,localhost\"\n")
+                append("  \"\$bin\" cloud config --server \"\$ENGRAM_CLOUD_SERVER\" >/dev/null 2>&1 || true\n")
+                append("else\n")
+                append("  echo 'Engram local autosync skipped: Tailscale MagicDNS host not ready yet' >&2\n")
+                append("fi\n")
             }
             append("exec \"\$bin\" serve")
         },
     )
 
-    /** Environment for the phone's local `engram serve` (:7437), adding autosync vars only when opted in. */
+    /**
+     * Environment for the phone's local `engram serve` (:7437).
+     * Passes `ENGRAM_CLOUD_TOKEN` when opted into phone autosync; [localEngramCommand] sets
+     * `ENGRAM_CLOUD_SERVER` (HTTPS Tailscale URL), `ENGRAM_CLOUD_AUTOSYNC=1`, and `HTTPS_PROXY`
+     * at startup once Tailscale MagicDNS is resolved.
+     */
     fun localEngramEnv(
         baseEnv: Map<String, String>,
         cloudEnabled: Boolean,
@@ -370,24 +409,24 @@ object EngramCloudCore {
     ): Map<String, String> {
         if (!cloudEnabled || !localAutosync || secrets == null) return baseEnv
         return LinkedHashMap(baseEnv).apply {
-            put("ENGRAM_CLOUD_AUTOSYNC", "1")
-            put("ENGRAM_CLOUD_SERVER", LOCAL_URL)
             put("ENGRAM_CLOUD_TOKEN", secrets.cloudToken)
         }
     }
 
-    /** Command to enroll one local project on the phone against the local Engram Cloud server. */
-    fun enrollLocalCommand(project: String): List<String> {
+    /** Command to enroll one local project on the phone against [serverUrl] (HTTPS Tailscale URL when available). */
+    fun enrollLocalCommand(project: String, serverUrl: String = LOCAL_URL): List<String> {
         val clean = normalizeProject(project)
             ?: throw IllegalArgumentException("Enter a valid project name")
+        val targetUrl = serverUrl.trim().takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: LOCAL_URL
         return listOf(
             "/bin/sh",
             "-ec",
             "bin=\$(command -v engram || true)\n" +
                 "[ -n \"\$bin\" ] || { echo 'Missing engram binary: reinstall the module'; exit 1; }\n" +
-                "\"\$bin\" cloud config --server $LOCAL_URL\n" +
-                "\"\$bin\" cloud enroll -- \"\$1\"",
+                "\"\$bin\" cloud config --server \"\$1\"\n" +
+                "\"\$bin\" cloud enroll -- \"\$2\"",
             "sh",
+            targetUrl,
             clean,
         )
     }

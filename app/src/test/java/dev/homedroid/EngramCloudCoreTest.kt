@@ -97,6 +97,9 @@ class EngramCloudCoreTest {
         assertFalse(updated.localAutosync)
 
         assertThrows(IllegalArgumentException::class.java) {
+            EngramCloudCore.parseSettings("""{"enabled":true,"tailscaleOn":false,"localAutosync":true}""", EngramCloudCore.Settings())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
             EngramCloudCore.parseSettings("""{"enabled":"yes"}""", current)
         }
         assertThrows(IllegalArgumentException::class.java) {
@@ -135,16 +138,24 @@ class EngramCloudCoreTest {
     }
 
     @Test
-    fun `localEngramEnv enables autosync only when both cloud and localAutosync are on`() {
+    fun `localEngramEnv and localEngramCommand use HTTPS Tailscale URL and proxy when phone autosync is on`() {
         val base = mapOf("HOME" to "/root", "ENGRAM_PORT" to "7437")
         val s = EngramCloudCore.Secrets.generate()
         assertEquals(base, EngramCloudCore.localEngramEnv(base, cloudEnabled = false, localAutosync = true, secrets = s))
         assertEquals(base, EngramCloudCore.localEngramEnv(base, cloudEnabled = true, localAutosync = false, secrets = s))
 
         val synced = EngramCloudCore.localEngramEnv(base, cloudEnabled = true, localAutosync = true, secrets = s)
-        assertEquals("1", synced["ENGRAM_CLOUD_AUTOSYNC"])
-        assertEquals("http://127.0.0.1:18080", synced["ENGRAM_CLOUD_SERVER"])
         assertEquals(s.cloudToken, synced["ENGRAM_CLOUD_TOKEN"])
+        assertNull(synced["ENGRAM_CLOUD_SERVER"])
+
+        val cmd = EngramCloudCore.localEngramCommand(cloudEnabled = true, localAutosync = true).joinToString("\n")
+        assertTrue(cmd.contains("ENGRAM_CLOUD_SERVER=\"https://\${ts_host}:18080\""))
+        assertTrue(cmd.contains("ENGRAM_CLOUD_AUTOSYNC=1"))
+        assertTrue(cmd.contains("HTTPS_PROXY=\"http://127.0.0.1:1055\""))
+        assertTrue(cmd.contains("NO_PROXY=\"127.0.0.1,localhost\""))
+
+        val offCmd = EngramCloudCore.localEngramCommand(cloudEnabled = true, localAutosync = false).joinToString("\n")
+        assertFalse(offCmd.contains("ENGRAM_CLOUD_AUTOSYNC=1"))
     }
 
     @Test
@@ -207,7 +218,8 @@ class EngramCloudCoreTest {
         assertTrue(serve.contains("cloud serve"))
         assertTrue(serve.contains("pg_isready"))
 
-        val enroll = EngramCloudCore.enrollLocalCommand("test-sync")
+        val enroll = EngramCloudCore.enrollLocalCommand("test-sync", "https://homedroid.tail1234.ts.net:18080")
+        assertEquals("https://homedroid.tail1234.ts.net:18080", enroll[enroll.size - 2])
         assertEquals("test-sync", enroll.last())
         assertThrows(IllegalArgumentException::class.java) {
             EngramCloudCore.enrollLocalCommand("*")
