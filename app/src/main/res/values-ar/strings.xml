@@ -691,4 +691,10 @@
     <string name="battery_guard_not_charging_title">لم يُستأنف الشحن</string>
     <string name="battery_guard_not_charging_body">طلبت حماية البطارية من المقبس أن يعمل منذ %1$d دقائق ولا يزال الهاتف لا يشحن (%2$d%%). تأكد من أن المقبس يستجيب وأن الشاحن موصول بالكهرباء.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="mariadb_network_title">MariaDB – الوصول إلى الشبكة</string>
+    <string name="mariadb_network_body">اختر النطاق الذي يمكن لـ MariaDB قبول الاتصالات منه. يُطبّق هذا الإعداد أثناء التثبيت الأول.</string>
+    <string name="mariadb_network_local">محلي فقط</string>
+    <string name="mariadb_network_local_hint">هذا الهاتف والتطبيقات المحلية فقط (127.0.0.1).</string>
+    <string name="mariadb_network_lan">الشبكة المحلية</string>
+    <string name="mariadb_network_lan_hint">السماح أيضًا بالأجهزة من 192.168.*.*. لا يُسمح بنطاقات الشبكة الأخرى.</string>
 </resources>

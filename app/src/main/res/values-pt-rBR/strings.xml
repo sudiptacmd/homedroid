@@ -669,4 +669,10 @@
     <string name="battery_guard_not_charging_title">O carregamento não voltou</string>
     <string name="battery_guard_not_charging_body">A Proteção da bateria pediu para a tomada ligar há %1$d minutos e o celular ainda não está carregando (%2$d%%). Verifique se a tomada responde e se o carregador tem energia.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="mariadb_network_title">MariaDB – Acesso à rede</string>
+    <string name="mariadb_network_body">Escolha onde o MariaDB pode aceitar conexões. Esta configuração é aplicada durante a primeira instalação.</string>
+    <string name="mariadb_network_local">Somente local</string>
+    <string name="mariadb_network_local_hint">Somente este celular e os aplicativos locais (127.0.0.1).</string>
+    <string name="mariadb_network_lan">Rede local</string>
+    <string name="mariadb_network_lan_hint">Permitir também dispositivos de 192.168.*.*. Outras faixas de rede não são permitidas.</string>
 </resources>

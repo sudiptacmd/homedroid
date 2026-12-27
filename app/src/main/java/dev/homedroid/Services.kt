@@ -18,17 +18,23 @@ object Services {
     /** One process of a multi-service app, in its image's rootfs or in Alpine. */
     private fun serviceSpec(
         app: AppDef, svc: ServiceDef, apps: Apps, alpine: Alpine, p: Paths, storageDir: String?,
-        procEnv: Map<String, String>,
+        procEnv: Map<String, String>, c: Config,
     ): Spec {
         val rootfs = svc.image?.let { apps.imageDir(app, it) } ?: alpine.root
         val image = svc.image?.let { ImageConfig.read(rootfs) }
-        val argv = if (svc.replaceCmdWithArgs) {
+        val argv = (if (svc.replaceCmdWithArgs) {
             CustomAppsCore.resolveArgv(image?.entrypoint.orEmpty(), image?.cmd.orEmpty(), svc.run, svc.args)
         } else {
             (svc.run ?: image?.let { it.entrypoint + it.cmd }.orEmpty()) + svc.args
-        }.let { if (svc.replaceCmdWithArgs) CustomAppsCore.safeArgv(it) else it }
+        }.let { if (svc.replaceCmdWithArgs) CustomAppsCore.safeArgv(it) else it }).map { arg ->
+            if (app.id == "mariadb" && arg.startsWith("--bind-address="))
+                "--bind-address=" + if (c.mariadbNetworkMode == "lan") "0.0.0.0" else "127.0.0.1"
+            else arg
+        }
         val secret = if (svc.env.values.any { "{{secret}}" in it }) apps.secret(app) else ""
-        val env = svc.env.mapValues { it.value.replace("{{secret}}", secret) }
+        val env = svc.env.mapValues { it.value.replace("{{secret}}", secret) }.let { values ->
+            if (app.id == "mariadb") values + ("MARIADB_USER_HOST" to if (c.mariadbNetworkMode == "lan") "192.168.%" else "%") else values
+        }
         val binds = svc.binds.map { (host, guest) ->
             val path = when {
                 host == "@storage" -> storageDir ?: File(apps.dataDir(app), "storage").path
@@ -122,7 +128,7 @@ object Services {
                     val binds = if (dir != null) listOf(dir to app.storagePath!!) else emptyList()
                     add(Spec(app.id, waitFor(dir, alpine.daemonCommand(app.id, app.run, app.env, binds)), procEnv))
                 } else {
-                    for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv))
+                    for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv, c))
                 }
             }
         }

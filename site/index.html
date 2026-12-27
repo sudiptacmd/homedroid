@@ -370,6 +370,7 @@
 <span class="eyebrow">03 / HOME & NETWORK</span>
 <h3>Keep an eye on the house</h3>
 <p>Run Home Assistant and an Eclipse Mosquitto MQTT broker, use IPCam for live video and motion recordings, send Wake on LAN packets, send infrared codes from a phone that has an IR emitter, and diagnose connections with DNS, ping and port scans.</p>
+<p>Host MariaDB as a standalone SQL database on port 3307, with a generated application login and persistent data included in module backups.</p>
 <span class="feature-meta">Home Assistant · Mosquitto · IPCam · Wake on LAN · IR blaster</span>
 </article>
 <article class="feature">
@@ -652,6 +653,12 @@
 <td>110–150 MB</td>
 <td><span class="cpu low">low</span></td>
 <td>About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette.</td>
+</tr>
+<tr>
+<th scope="row">MariaDB</th>
+<td>about 100–180 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>A small database uses little CPU; queries, imports and backups increase load.</td>
 </tr>
 <tr>
 <th scope="row">Romm</th>

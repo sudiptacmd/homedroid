@@ -298,8 +298,22 @@ class AppsActivity : MobileActivity() {
         val actions = design.row()
         val install = design.button("Install", ButtonKind.Filled, compact = true) {
             design.haptic(box, Haptic.Confirm)
-            ServerService.install(this, app)
-            design.snackbar("Installing ${app.name}. You can leave this screen.")
+            if (app.id == "mariadb" && !File(apps.dataDir(app), "mysql").exists()) {
+                design.choose(
+                    getString(R.string.mariadb_network_title),
+                    listOf(
+                        getString(R.string.mariadb_network_local) to getString(R.string.mariadb_network_local_hint),
+                        getString(R.string.mariadb_network_lan) to getString(R.string.mariadb_network_lan_hint),
+                    ), 0, getString(R.string.mariadb_network_body),
+                ) { selected ->
+                    cfg.mariadbNetworkMode = if (selected == 1) "lan" else "local"
+                    ServerService.install(this, app)
+                    design.snackbar("Installing ${app.name}. You can leave this screen.")
+                }
+            } else {
+                ServerService.install(this, app)
+                design.snackbar("Installing ${app.name}. You can leave this screen.")
+            }
         }
         val open = design.button("Open", ButtonKind.Filled, compact = true) {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:${app.port}"))) }

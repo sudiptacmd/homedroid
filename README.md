@@ -260,6 +260,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Minecraft (Paper) | Minecraft Java Edition server on 64-bit phones | TCP 25565 |
 | n8n | Visual workflow automation with webhooks, schedules and API integrations | 5678 |
 | Node-RED | Low-code flow editor for IoT, MQTT and home automation | 1880 |
+| MariaDB | Standalone SQL database server; connect with a database client | 3307 |
 | Romm | ROM library for retro games with scraping and play in the browser (64-bit phones) | 8095 |
 | Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
@@ -268,6 +269,8 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
+
+**Standalone MariaDB:** During the first installation, choose **Local only** (default) or **Local network**. Local only listens on `127.0.0.1:3307`. Local network also accepts connections from `192.168.*.*`; MariaDB restricts the remote `homedroid` account to that address range and keeps separate loopback accounts for apps on the phone. Other source ranges are rejected by MariaDB authentication. Open **Connection details** on the module card for the generated password of the `homedroid` application user. The `root` account remains local-only. The choice is applied when the database is initialized; reinstalling while keeping the database preserves the original choice.
 
 Nothing you turn off needs to keep running. A foreground service supervises enabled processes,
 restarts failures with backoff, and keeps logs. Start-on-boot is optional.
@@ -329,6 +332,7 @@ device.
 | Minecraft (Paper) | up to 1 GB heap + Java overhead | high | World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings. |
 | n8n | 400–650 MB | medium | About 400 MB idle; rises while running workflows and code nodes. |
 | Node-RED | 110–150 MB | low | About 115 MB idle; rises with busy flows and extra palette nodes. Nodes that need native builds cannot be installed from the palette. |
+| MariaDB | about 100–180 MB | low | A small database uses little CPU; queries, imports and backups increase load. |
 | Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |

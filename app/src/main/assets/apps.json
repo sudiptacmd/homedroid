@@ -924,6 +924,62 @@
     }
   },
   {
+    "id": "mariadb",
+    "name": "MariaDB",
+    "description": "Standalone MariaDB database server. Creates the homedroid database and application user; the root account is local-only.",
+    "port": 3307,
+    "arches": ["arm64", "amd64"],
+    "size": "≈ 100 MB",
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "images": {
+      "server": "mariadb:12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021"
+    },
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "MARIADB_ROOT_PASSWORD": "{{secret}}",
+          "MARIADB_ROOT_HOST": "localhost",
+          "MARIADB_DATABASE": "homedroid",
+          "MARIADB_USER": "homedroid",
+          "MARIADB_USER_HOST": "%",
+          "MARIADB_PASSWORD": "{{secret}}",
+          "MARIADB_INITDB_SKIP_TZINFO": "1"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "d=/var/lib/mysql\n# MariaDB's entrypoint removes root@hostname during first initialization.\n# Under PRoot Android reports localhost; keep the local root account intact.\ne=/tmp/homedroid-mariadb-entrypoint.sh\nsed \"s/@@hostname,/IF(@@hostname='localhost','',@@hostname),/\" /usr/local/bin/docker-entrypoint.sh > \"$e\"\nchmod 755 \"$e\"\n# LAN mode creates local client accounts as well as a remote account restricted to 192.168.0.0/16.\nif [ \"${MARIADB_USER_HOST:-}\" = \"192.168.%\" ]; then\n  mkdir -p /docker-entrypoint-initdb.d\n  cat > /docker-entrypoint-initdb.d/zz-homedroid-local-user.sh <<'INIT'\n#!/bin/bash\nmariadb --protocol=socket -uroot -p\"$MARIADB_ROOT_PASSWORD\" <<SQL\nCREATE USER IF NOT EXISTS 'homedroid'@'localhost' IDENTIFIED BY '${MARIADB_PASSWORD}';\nCREATE USER IF NOT EXISTS 'homedroid'@'127.0.0.1' IDENTIFIED BY '${MARIADB_PASSWORD}';\nGRANT ALL PRIVILEGES ON homedroid.* TO 'homedroid'@'localhost';\nGRANT ALL PRIVILEGES ON homedroid.* TO 'homedroid'@'127.0.0.1';\nSQL\nINIT\n  chmod 755 /docker-entrypoint-initdb.d/zz-homedroid-local-user.sh\nfi\nexec \"$e\" mariadbd \"$@\"",
+          "sh"
+        ],
+        "args": [
+          "--port=3307",
+          "--bind-address=127.0.0.1",
+          "--innodb-use-native-aio=0",
+          "--innodb-buffer-pool-size=64M",
+          "--innodb-flush-method=fsync",
+          "--max-connections=30",
+          "--skip-name-resolve"
+        ],
+        "binds": [
+          ["@data/mysql", "/var/lib/mysql"]
+        ]
+      }
+    ],
+    "openable": false,
+    "connection": {
+      "username": "homedroid",
+      "passwordFile": "@data/.secret"
+    },
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
     "id": "romm",
     "name": "Romm",
     "description": "Self-hosted ROM library for retro games. Scrape box art and metadata, browse your collection by platform, and play in the browser. MariaDB runs alongside it, and the first visit creates your administrator account.",

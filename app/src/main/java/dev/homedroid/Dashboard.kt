@@ -1188,7 +1188,15 @@ class Dashboard(private val ctx: Context) {
                 if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
                 SetupNoticeCore.dismiss(apps.dataDir(app))
             }
-            "install" -> ServerService.install(ctx, app)
+            "install" -> {
+                if (app.id == "mariadb") {
+                    val body = try { r.json() } catch (_: Exception) { JSONObject() }
+                    val mode = body.optString("networkMode", "local")
+                    if (mode !in setOf("local", "lan")) return Response.error(400, "Unknown MariaDB network mode")
+                    if (!File(apps.dataDir(app), "mysql").exists()) cfg.mariadbNetworkMode = mode
+                }
+                ServerService.install(ctx, app)
+            }
             "update" -> {
                 if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
                 alpineMigrationRefusal(listOf(app), r.json())?.let { return it }

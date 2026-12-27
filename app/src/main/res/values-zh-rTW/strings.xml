@@ -675,4 +675,10 @@
     <string name="battery_guard_not_charging_title">尚未恢復充電</string>
     <string name="battery_guard_not_charging_body">電池保護在 %1$d 分鐘前要求插座開啟，但手機仍未充電（%2$d%%）。請確認插座有回應、充電器有電。</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="mariadb_network_title">MariaDB－網路存取</string>
+    <string name="mariadb_network_body">選擇 MariaDB 可以接受連線的位置。此設定會在首次安裝時套用。</string>
+    <string name="mariadb_network_local">僅限本機</string>
+    <string name="mariadb_network_local_hint">僅限此手機與本機應用程式（127.0.0.1）。</string>
+    <string name="mariadb_network_lan">區域網路</string>
+    <string name="mariadb_network_lan_hint">也允許來自 192.168.*.* 的裝置。不允許其他網路範圍。</string>
 </resources>
