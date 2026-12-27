@@ -298,7 +298,7 @@ class AppsActivity : MobileActivity() {
         val actions = design.row()
         val install = design.button("Install", ButtonKind.Filled, compact = true) {
             design.haptic(box, Haptic.Confirm)
-            if (app.id == "mariadb") {
+            if (app.id == "mariadb" && !File(apps.dataDir(app), "mysql").exists()) {
                 design.choose(
                     getString(R.string.mariadb_network_title),
                     listOf(
