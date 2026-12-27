@@ -1065,6 +1065,7 @@ class ServerService : Service() {
         val src = cluster?.state?.peer(from)
         Jobs.begin("Moving ${app.name} from ${src?.name ?: "another phone"}", app.name)
         var stoppedThere = false
+        var replacing = false
         val error = try {
             if (cluster == null || src == null) throw java.io.IOException("That phone left the cluster")
             fun call(method: String, path: String, body: org.json.JSONObject? = null): org.json.JSONObject {
@@ -1111,10 +1112,12 @@ class ServerService : Service() {
             val roots = apps.archiveRoots(app, cfg, alpine, library)
             val total = bytes + libraryBytes
             var shown = 0L
+            // Longer than the stop above: a backup of the app over there has to finish first.
+            val exportDeadline = System.currentTimeMillis() + 15 * 60_000
             while (true) {
                 val res = cluster.peerStream(src, "/api/modules/${app.id}/export?library=${if (library) 1 else 0}")
                 try {
-                    if (res.status == 409 && System.currentTimeMillis() < deadline) {
+                    if (res.status == 409 && System.currentTimeMillis() < exportDeadline) {
                         res.close()
                         Thread.sleep(1000)
                         continue
@@ -1122,6 +1125,7 @@ class ServerService : Service() {
                     if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} answered ${res.status}" })
                     // Held stopped, so turning it on meanwhile can't start it on half-copied data.
                     withAppStopped(app) {
+                        replacing = true
                         // Replace this phone's settings and database; a library is merged, never emptied.
                         for (p in app.data) alpine.removeGuest(p)
                         val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
@@ -1136,6 +1140,7 @@ class ServerService : Service() {
                     res.close()
                 }
             }
+            replacing = false
             Jobs.line("Copied ${mb(total)}")
 
             cfg.setDisabled(app.id, false)
@@ -1152,6 +1157,8 @@ class ServerService : Service() {
             }
             null
         } catch (e: Exception) {
+            // Turned on during the copy: keep it off, or the next reconcile starts it on partial data.
+            if (replacing) cfg.setDisabled(app.id, true)
             if (stoppedThere && cluster != null && src != null) {
                 Jobs.line("Turning ${app.name} back on on ${src.name}")
                 try { cluster.peerJson(src, "POST", "/api/modules/${app.id}/enable") } catch (_: Exception) {}
