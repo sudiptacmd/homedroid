@@ -684,4 +684,10 @@
     <string name="battery_guard_not_charging_title">Зарядка не возобновилась</string>
     <string name="battery_guard_not_charging_body">Защита батареи попросила розетку включиться %1$d мин назад, но телефон всё ещё не заряжается (%2$d%%). Проверьте, отвечает ли розетка и есть ли питание у зарядного устройства.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="mariadb_network_title">MariaDB — Доступ к сети</string>
+    <string name="mariadb_network_body">Выберите, откуда MariaDB может принимать подключения. Эта настройка применяется при первой установке.</string>
+    <string name="mariadb_network_local">Только локально</string>
+    <string name="mariadb_network_local_hint">Только этот телефон и локальные приложения (127.0.0.1).</string>
+    <string name="mariadb_network_lan">Локальная сеть</string>
+    <string name="mariadb_network_lan_hint">Также разрешить устройства из диапазона 192.168.*.*. Другие диапазоны сети запрещены.</string>
 </resources>
