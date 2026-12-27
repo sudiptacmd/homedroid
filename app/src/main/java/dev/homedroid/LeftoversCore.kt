@@ -292,9 +292,8 @@ object LeftoversCore {
             val record = Record(name, pid, stat.startTime, bootId)
             synchronized(LOCK) {
                 dir.mkdirs()
-                val tmp = File(dir, file(name).name + TMP)
-                tmp.writeText(formatRecord(record))
-                if (!tmp.renameTo(file(name))) throw java.io.IOException("couldn't save ${file(name)}")
+                // Reaches storage before the rename: a phone that resets must not leave a record of null bytes.
+                if (!writeDurably(file(name), formatRecord(record).toByteArray())) throw java.io.IOException("couldn't save ${file(name)}")
             }
             return record
         }

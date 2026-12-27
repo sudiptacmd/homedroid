@@ -90,6 +90,14 @@ class RootChrootCoreTest {
         assertTrue(some[0].contains("--stop TERM 'a'") && some[2].contains("--stop KILL 'a'"))
     }
 
+    @Test fun filesComeBackOnlyForDaemonsThatLeaveTheChroot() {
+        val root = { name: String -> Spec(name, listOf("/system/bin/sh", launcher, name)) }
+        val proot = { name: String -> Spec(name, listOf("/lib/libproot.so", name)) }
+        val stopped = listOf(root("valkey"), root("stays"), root("removed"), proot("plain"))
+        assertEquals(listOf("valkey"), RootChrootCore.handback(stopped, listOf(proot("valkey"), root("stays"), proot("plain"), proot("new"))))
+        assertEquals(emptyList<String>(), RootChrootCore.handback(emptyList(), listOf(proot("valkey"))))
+    }
+
     @Test fun chownOnlyTouchesWhatIsNotTheAppsAndStaysOnOneFilesystem() {
         val cmd = RootChrootCore.chownCommand(10293, listOf("/f/alpine", "/f/appdata"))
         assertTrue(cmd.contains("find '/f/alpine' '/f/appdata' -xdev ! -user 10293 -exec sh -c"))
