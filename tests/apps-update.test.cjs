@@ -154,3 +154,13 @@ test('the catalog never uses what is reserved for user containers', () => {
     assert.notEqual(app.update.kind, 'oci-remote', `${app.id}: oci-remote is only for user containers`);
   }
 });
+
+// AppUpdates is Android-coupled, so its polled paths are checked in the source.
+test('local update status carries no per-call time, so the /api/modules ETag can match', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app/src/main/java/dev/homedroid/AppUpdates.kt'), 'utf8');
+  for (const [from, to] of [['fun statusFor(', 'fun eligibleApps('], ['private fun stampStatus(', 'private fun mediaTargets(']]) {
+    const start = src.indexOf(from), end = src.indexOf(to, start);
+    assert.ok(start >= 0 && end > start, `${from} not found`);
+    assert.doesNotMatch(src.slice(start, end), /currentTimeMillis|nanoTime|nowSec|checkedAt\s*=/);
+  }
+});
