@@ -1,6 +1,9 @@
 package dev.homedroid
 
 import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 import java.security.SecureRandom
 
 /**
@@ -76,6 +79,55 @@ object EngramCloudCore {
             }
         }
     }
+
+    /** What is on disk where the Cloud secrets belong. Only [Missing] may be replaced with new ones. */
+    sealed class SecretsFile {
+        object Missing : SecretsFile()
+        data class Loaded(val secrets: Secrets) : SecretsFile()
+        /** Present but unreadable or invalid. [reason] never quotes the file's contents. */
+        data class Corrupt(val reason: String) : SecretsFile()
+    }
+
+    fun readSecretsFile(file: File): SecretsFile {
+        // notExists is false when presence can't be determined, so a stat error is never "missing".
+        if (Files.notExists(file.toPath())) return SecretsFile.Missing
+        val raw = try {
+            file.readText()
+        } catch (e: IOException) {
+            return SecretsFile.Corrupt("could not be read (${e.javaClass.simpleName})")
+        }
+        val secrets = Secrets.fromJson(raw) ?: return SecretsFile.Corrupt("is damaged or incomplete")
+        return SecretsFile.Loaded(secrets)
+    }
+
+    /** Atomically replaces [file] (0600, synced to disk). Throws [IOException], keeping the old file. */
+    fun writeSecretsFile(file: File, secrets: Secrets) {
+        file.parentFile?.mkdirs()
+        // [writeDurably] writes through this file, which keeps the owner-only mode set here.
+        val tmp = File(file.path + ".tmp")
+        tmp.delete()
+        tmp.createNewFile()
+        tmp.setReadable(false, false)
+        tmp.setReadable(true, true)
+        tmp.setWritable(false, false)
+        tmp.setWritable(true, true)
+        if (!writeDurably(file, secrets.toJson().toString(2).toByteArray())) {
+            tmp.delete()
+            throw IOException("Could not save ${file.name}")
+        }
+    }
+
+    /**
+     * Returns the saved secrets, creating them only when [file] does not exist. An existing file that
+     * can't be used throws [IOException] and is left as it is: new secrets would not match the
+     * Postgres database initialized with the old ones.
+     */
+    fun loadOrCreateSecrets(file: File, generate: () -> Secrets = { Secrets.generate() }): Secrets =
+        when (val saved = readSecretsFile(file)) {
+            is SecretsFile.Loaded -> saved.secrets
+            is SecretsFile.Corrupt -> throw IOException("${file.name} ${saved.reason}; left unchanged")
+            SecretsFile.Missing -> generate().also { writeSecretsFile(file, it) }
+        }
 
     data class Settings(
         val enabled: Boolean = false,
@@ -468,6 +520,24 @@ object EngramCloudCore {
             sampleProject = sample,
             cliSetup = cliSetup,
             mcpEnvSnippet = mcpEnv,
+        )
+    }
+
+    /** Shown in place of credentials when the saved secrets can't be used; carries no tokens. */
+    fun unavailableCredentials(): Credentials {
+        val message = "Engram Cloud secrets are unavailable: cloud-secrets.json could not be loaded or saved. " +
+            "It was not regenerated; restore it from a backup."
+        return Credentials(
+            serverUrl = message,
+            dashboardUrl = "",
+            localUrl = LOCAL_URL,
+            tailscaleUrl = null,
+            cloudToken = "",
+            adminToken = "",
+            allowedProjects = "",
+            sampleProject = "",
+            cliSetup = "# $message",
+            mcpEnvSnippet = "",
         )
     }
 

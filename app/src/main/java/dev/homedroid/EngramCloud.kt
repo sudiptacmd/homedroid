@@ -1,6 +1,7 @@
 package dev.homedroid
 
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -15,29 +16,42 @@ object EngramCloud {
     private fun secretsFile(apps: Apps, app: AppDef): File =
         File(apps.dataDir(app), SECRETS_FILE)
 
-    /** Reads existing cloud secrets or generates and persists a new set once (0600). */
-    fun ensureSecrets(apps: Apps, app: AppDef): EngramCloudCore.Secrets = synchronized(secretsLock) {
-        readSecretsLocked(apps, app) ?: EngramCloudCore.Secrets.generate().also { writeSecretsLocked(apps, app, it) }
+    /**
+     * Reads existing cloud secrets, creating them (0600) only if there are none. Returns null, and
+     * logs why, when they can't be loaded or saved; a damaged file is never replaced.
+     */
+    fun ensureSecrets(apps: Apps, app: AppDef): EngramCloudCore.Secrets? = synchronized(secretsLock) {
+        try {
+            EngramCloudCore.loadOrCreateSecrets(secretsFile(apps, app))
+        } catch (e: IOException) {
+            Jobs.line("Engram Cloud: ${e.message}")
+            null
+        }
     }
 
     /** Returns persisted secrets if already created, without generating new ones (safe for read-only checks). */
     fun existingSecrets(apps: Apps, app: AppDef): EngramCloudCore.Secrets? = synchronized(secretsLock) {
-        readSecretsLocked(apps, app)
+        (EngramCloudCore.readSecretsFile(secretsFile(apps, app)) as? EngramCloudCore.SecretsFile.Loaded)?.secrets
     }
 
     /**
      * Rotates the sync bearer token (and optionally the dashboard admin token), keeping Postgres
-     * password, JWT secret, and token pepper intact.
+     * password, JWT secret, and token pepper intact. Returns null, changing nothing, on failure.
      */
-    fun rotateSecrets(apps: Apps, app: AppDef, rotateAdmin: Boolean = false): EngramCloudCore.Secrets =
+    fun rotateSecrets(apps: Apps, app: AppDef, rotateAdmin: Boolean = false): EngramCloudCore.Secrets? =
         synchronized(secretsLock) {
-            val cur = readSecretsLocked(apps, app) ?: EngramCloudCore.Secrets.generate()
+            val cur = ensureSecrets(apps, app) ?: return@synchronized null
             val next = cur.copy(
                 cloudToken = EngramCloudCore.randomHex(32),
                 adminToken = if (rotateAdmin) EngramCloudCore.randomHex(32) else cur.adminToken,
             )
-            writeSecretsLocked(apps, app, next)
-            next
+            try {
+                EngramCloudCore.writeSecretsFile(secretsFile(apps, app), next)
+                next
+            } catch (e: IOException) {
+                Jobs.line("Engram Cloud: ${e.message}")
+                null
+            }
         }
 
     /** Turns Engram Cloud's private tailnet HTTPS address (:18080) on or off. Returns an error message or null. */
@@ -78,6 +92,11 @@ object EngramCloud {
         val enabled = cfg.engramCloudEnabled
         val tailnet = enabled && EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes)
         val dns = if (tailnet) tailscaleDns else null
+        val file = secretsFile(apps, app)
+        val saved = EngramCloudCore.readSecretsFile(file)
+        val broken = enabled && saved is EngramCloudCore.SecretsFile.Corrupt
+        fun state(daemon: String) =
+            if (broken) "error" else daemonsByName[daemon]?.state?.name?.lowercase() ?: "stopped"
         return EngramCloudCore.Status(
             enabled = enabled,
             tailscaleOn = tailnet,
@@ -87,10 +106,10 @@ object EngramCloud {
             allowedProjects = EngramCloudCore.normalizeAllowedProjects(cfg.engramCloudAllowedProjects)
                 ?: EngramCloudCore.DEFAULT_ALLOWED_PROJECTS,
             localAutosync = enabled && cfg.engramCloudLocalAutosync,
-            postgresState = daemonsByName[EngramCloudCore.POSTGRES_DAEMON]?.state?.name?.lowercase() ?: "stopped",
-            cloudState = daemonsByName[EngramCloudCore.CLOUD_DAEMON]?.state?.name?.lowercase() ?: "stopped",
+            postgresState = state(EngramCloudCore.POSTGRES_DAEMON),
+            cloudState = state(EngramCloudCore.CLOUD_DAEMON),
             port = EngramCloudCore.CLOUD_PORT,
-            hasCredentials = secretsFile(apps, app).isFile,
+            hasCredentials = saved is EngramCloudCore.SecretsFile.Loaded,
         )
     }
 
@@ -101,7 +120,7 @@ object EngramCloud {
         app: AppDef,
         tailscaleDns: String?,
     ): EngramCloudCore.Credentials {
-        val secrets = ensureSecrets(apps, app)
+        val secrets = ensureSecrets(apps, app) ?: return EngramCloudCore.unavailableCredentials()
         val tailnet = EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes)
         val dns = if (tailnet) tailscaleDns else null
         return EngramCloudCore.buildCredentials(secrets, cfg.engramCloudAllowedProjects, dns)
@@ -137,35 +156,6 @@ object EngramCloud {
                 ?: "Could not enroll project"
         } catch (e: Exception) {
             e.message ?: "Could not run engram cloud enroll"
-        }
-    }
-
-    private fun readSecretsLocked(apps: Apps, app: AppDef): EngramCloudCore.Secrets? {
-        val f = secretsFile(apps, app)
-        if (!f.isFile) return null
-        return runCatching { EngramCloudCore.Secrets.fromJson(f.readText()) }.getOrNull()
-    }
-
-    private fun writeSecretsLocked(apps: Apps, app: AppDef, secrets: EngramCloudCore.Secrets) {
-        val dir = apps.dataDir(app).also { it.mkdirs() }
-        val target = File(dir, SECRETS_FILE)
-        val tmp = File(dir, "$SECRETS_FILE.tmp")
-        tmp.delete()
-        tmp.createNewFile()
-        tmp.setReadable(false, false)
-        tmp.setReadable(true, true)
-        tmp.setWritable(false, false)
-        tmp.setWritable(true, true)
-        tmp.writeText(secrets.toJson().toString(2))
-        if (!tmp.renameTo(target)) {
-            target.delete()
-            target.createNewFile()
-            target.setReadable(false, false)
-            target.setReadable(true, true)
-            target.setWritable(false, false)
-            target.setWritable(true, true)
-            target.writeText(secrets.toJson().toString(2))
-            tmp.delete()
         }
     }
 }
