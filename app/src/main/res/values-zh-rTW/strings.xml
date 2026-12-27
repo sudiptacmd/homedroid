@@ -597,6 +597,12 @@
     <string name="apps_opencode_resource_note">請求之間幾乎閒置；當助理建置或索引專案、或執行指令時，CPU 與記憶體用量會上升。</string>
     <string name="apps_claude_code_description">Anthropic 的終端機 AI 程式設計助理。它會在這支手機上編輯檔案並執行指令，並把你的程式碼傳送給 Anthropic。請開啟 Alpine Linux 終端機，執行 claude，再以 Claude 帳號或 API 金鑰登入。它並非沙盒，可以存取 Alpine 內的所有內容。</string>
     <string name="apps_claude_code_resource_note">執行 claude 之前不佔用資源；它啟動的建置與測試需要更多記憶體和 CPU。</string>
+    <string name="apps_codex_description">OpenAI 的終端機 AI 程式設計助理。它會在這支手機上編輯檔案並執行指令，並把你的程式碼傳送給 OpenAI。請開啟 Alpine Linux 終端機，執行 codex，再以 ChatGPT 帳號或 API 金鑰登入。Codex 本身的指令沙盒在這裡無法運作，核准前請先看清楚每個指令。</string>
+    <string name="apps_codex_resource_note">執行 codex 之前不佔用資源；它啟動的建置與測試需要更多記憶體和 CPU。</string>
+    <string name="apps_antigravity_description">Google 的終端機 AI 程式設計助理。它會在這支手機上編輯檔案並執行指令，並把你的程式碼傳送給 Google。請開啟 Alpine Linux 終端機，執行 agy，再以 Google 帳號登入。它並非沙盒，可以存取 Alpine 內的所有內容。</string>
+    <string name="apps_antigravity_resource_note">執行 agy 之前不佔用資源；它啟動的建置與測試需要更多記憶體和 CPU。</string>
+    <string name="apps_t3code_description">供 Claude Code、Codex 等程式設計助理使用的網頁介面。請先安裝這些模組並登入。T3 Code 會在這支手機上編輯檔案並執行指令，各助理則會把你的程式碼傳送給各自的 AI 供應商。若要連接瀏覽器或 T3 Code App，請在 Alpine Linux 終端機執行 t3 pair。請讓模組保持私人：透過設為 Tailnet 的 Tailscale HTTPS（絕不要用 Funnel）或私人網域開啟。專案放在 Projects 資料夾，這只是預設位置，並非沙盒。</string>
+    <string name="apps_t3code_resource_note">會持續執行；每個開啟的助理工作階段都會另外佔用記憶體。</string>
     <string name="apps_command_hint">使用方式：開啟控制台的「終端機」，選擇 Alpine Linux，然後執行：%1$s</string>
     <string name="apps_brightbean_description">自架社群媒體排程、審核流程、收件匣與媒體庫，支援 10 個以上平台。請以「連線資訊」中的管理員帳號登入，並在第一次登入後變更密碼。首次安裝需要一些時間（約 450 MB，包含建置網頁資源）。</string>
     <string name="apps_brightbean_resource_note">PostgreSQL、Gunicorn 與背景 worker 會常駐記憶體；處理上傳媒體與排程貼文時會短暫提高 CPU 使用率。</string>

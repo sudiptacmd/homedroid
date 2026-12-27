@@ -6,6 +6,7 @@ What changed in each Homedroid release, newest first. Each release also has full
 ## Unreleased
 
 - New module: Claude Code, Anthropic’s coding agent, run as `claude` in the Alpine Linux terminal. It is the first module that is only a command, with nothing running in the background.
+- New modules: Codex and Antigravity CLI, coding agents for the Alpine Linux terminal, and T3 Code, a web interface for them.
 
 ## 2.1.1
 

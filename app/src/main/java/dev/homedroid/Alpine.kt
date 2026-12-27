@@ -506,7 +506,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         const val FFMPEG_SHIM = "/usr/local/lib/homedroid/ffmpeg"
         /** Installs and runs the media automation apps (Prowlarr, Radarr, Sonarr, Seerr). */
         const val MEDIA_STACK = "/usr/local/lib/homedroid/media-stack"
-        /** Installs the coding agent modules (Claude Code). */
+        /** Installs the coding agents (Claude Code, Codex, Antigravity, T3 Code) and runs T3 Code. */
         const val CODING_AGENTS = "/usr/local/lib/homedroid/coding-agents"
         const val AUDIOBOOKSHELF_BOOTSTRAP = "audiobookshelf-bootstrap.cjs"
 

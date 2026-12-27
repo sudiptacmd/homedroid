@@ -249,6 +249,9 @@ class AppsActivity : MobileActivity() {
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
             "claude-code" -> getString(R.string.apps_claude_code_description)
+            "codex" -> getString(R.string.apps_codex_description)
+            "antigravity" -> getString(R.string.apps_antigravity_description)
+            "t3code" -> getString(R.string.apps_t3code_description)
             "brightbean" -> getString(R.string.apps_brightbean_description)
             "holyarrs" -> getString(R.string.apps_holyarrs_description)
             else -> if (app.custom) app.description else appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
@@ -737,6 +740,9 @@ class AppsActivity : MobileActivity() {
                 "ytptube" -> getString(R.string.apps_ytptube_resource_note)
                 "opencode" -> getString(R.string.apps_opencode_resource_note)
                 "claude-code" -> getString(R.string.apps_claude_code_resource_note)
+                "codex" -> getString(R.string.apps_codex_resource_note)
+                "antigravity" -> getString(R.string.apps_antigravity_resource_note)
+                "t3code" -> getString(R.string.apps_t3code_resource_note)
                 "brightbean" -> getString(R.string.apps_brightbean_resource_note)
                 "holyarrs" -> getString(R.string.apps_holyarrs_resource_note)
                 else -> resources.note
