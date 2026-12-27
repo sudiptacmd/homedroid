@@ -43,6 +43,24 @@ object AppUpdatesCore {
             .put("checkedAt", checkedAt)
     }
 
+    /**
+     * Counts invalidations, so that a background check which started before one (an update, an
+     * uninstall) cannot write its older answer over the cache.
+     */
+    class CheckGenerations {
+        data class Token(val all: Long, val app: Long)
+
+        private var all = 0L
+        private val apps = HashMap<String, Long>()
+
+        /** [appId] null is every app. */
+        @Synchronized fun invalidate(appId: String?) {
+            if (appId == null) all++ else apps[appId] = (apps[appId] ?: 0L) + 1
+        }
+
+        @Synchronized fun token(appId: String) = Token(all, apps[appId] ?: 0L)
+    }
+
     data class MediaStackTarget(val version: String, val sha256: String)
 
     fun alpineArchFor(nativeLibDirName: String): String? = when (nativeLibDirName) {

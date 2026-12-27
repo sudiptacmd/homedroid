@@ -18,6 +18,7 @@ object AppUpdates {
     private val ONLINE_KINDS = setOf("apk", "pypi", "npm", "oci-remote")
 
     private val onlineCache = ConcurrentHashMap<String, AppUpdatesCore.UpdateInfo>()
+    private val generations = AppUpdatesCore.CheckGenerations()
     private val stampFileCache = StatFileCache<String?>()
     private val apkInstalledCache = StatFileCache<Map<String, String>>(maxEntries = 4)
     @Volatile var checking = false; private set
@@ -67,6 +68,7 @@ object AppUpdates {
 
     fun invalidate(appId: String? = null) {
         synchronized(this) {
+            generations.invalidate(appId)
             if (appId == null) onlineCache.clear() else onlineCache.remove(appId)
             stampFileCache.clear()
             apkInstalledCache.clear()
@@ -84,6 +86,7 @@ object AppUpdates {
         if (onlineInstalled.isEmpty() || Jobs.running) return false
 
         val previous = HashMap<String, AppUpdatesCore.UpdateInfo?>()
+        val tokens = HashMap<String, AppUpdatesCore.CheckGenerations.Token>()
         synchronized(this) {
             if (checking) return true
             if (Jobs.running) return false
@@ -96,6 +99,7 @@ object AppUpdates {
             for (app in onlineInstalled) {
                 val prev = onlineCache[app.id]
                 previous[app.id] = prev
+                tokens[app.id] = generations.token(app.id)
                 val instVer = prev?.installedVersion ?: when (app.update.kind) {
                     "apk" -> app.update.packages.firstOrNull()?.let { apkInstalled[it] }
                     "pypi" -> readPypiInstalled(alpine, app.update).first
@@ -115,7 +119,7 @@ object AppUpdates {
         Thread({
             var completed = false
             try {
-                completed = runOnlineChecks(appCtx, previous)
+                completed = runOnlineChecks(appCtx, previous, tokens)
             } finally {
                 synchronized(this) {
                     for ((id, prev) in previous) {
@@ -123,28 +127,40 @@ object AppUpdates {
                             if (prev != null) onlineCache[id] = prev else onlineCache.remove(id)
                         }
                     }
-                    if (completed) lastNetworkCheckMs = System.currentTimeMillis() else lastNetworkCheckMs = 0L
+                    // Something was invalidated meanwhile: its answer was dropped, so check again.
+                    val stale = tokens.any { (id, token) -> generations.token(id) != token }
+                    lastNetworkCheckMs = if (completed && !stale) System.currentTimeMillis() else 0L
                     checking = false
+                    if (stale) runCatching { maybeCheckAsync(appCtx) }
                 }
             }
         }, "app-update-check").apply { isDaemon = true; start() }
         return true
     }
 
-    private fun runOnlineChecks(ctx: Context, previous: Map<String, AppUpdatesCore.UpdateInfo?>): Boolean {
+    /** Stores a background check's answer unless [appId] was invalidated since it started. */
+    private fun publish(appId: String, token: AppUpdatesCore.CheckGenerations.Token?, info: AppUpdatesCore.UpdateInfo?) {
+        synchronized(this) {
+            if (token != generations.token(appId)) return
+            if (info != null) onlineCache[appId] = info else onlineCache.remove(appId)
+        }
+    }
+
+    private fun runOnlineChecks(
+        ctx: Context,
+        previous: Map<String, AppUpdatesCore.UpdateInfo?>,
+        tokens: Map<String, AppUpdatesCore.CheckGenerations.Token>,
+    ): Boolean {
         val paths = Paths(ctx)
         val apps = Apps(ctx, paths)
         val alpine = Alpine(ctx, paths)
-        val installed = apps.installed()
+        val installed = apps.installed().filter { it.id in tokens }
         val nowSec = System.currentTimeMillis() / 1000
         var completed = true
 
         fun restore(appsToRestore: List<AppDef>) {
             completed = false
-            for (app in appsToRestore) {
-                val prev = previous[app.id]
-                if (prev != null) onlineCache[app.id] = prev else onlineCache.remove(app.id)
-            }
+            for (app in appsToRestore) publish(app.id, tokens[app.id], previous[app.id])
         }
 
         val apkApps = installed.filter { it.update.kind == "apk" }
@@ -152,11 +168,11 @@ object AppUpdates {
             val apkInstalled = readApkInstalled(alpine)
             if (!alpine.installed) {
                 for (app in apkApps) {
-                    onlineCache[app.id] = AppUpdatesCore.UpdateInfo(
+                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(
                         status = AppUpdatesCore.STATUS_ERROR,
                         error = "Alpine is not installed",
                         checkedAt = nowSec,
-                    )
+                    ))
                 }
             } else if (Jobs.running) {
                 restore(apkApps)
@@ -180,7 +196,7 @@ object AppUpdates {
                         val upgradable = AppUpdatesCore.parseApkUpgradable(lines.joinToString("\n"), apkInstalled)
                         for (app in apkApps) {
                             val info = AppUpdatesCore.checkApk(app.update.packages, apkInstalled, upgradable, nowSec)
-                            onlineCache[app.id] = migrationError?.let { AppUpdatesCore.unverifiedBranch(info, it) } ?: info
+                            publish(app.id, tokens[app.id], migrationError?.let { AppUpdatesCore.unverifiedBranch(info, it) } ?: info)
                         }
                     } else if (Jobs.running) {
                         restore(apkApps)
@@ -188,12 +204,12 @@ object AppUpdates {
                         val reason = lines.lastOrNull { it.isNotBlank() }?.trim() ?: "apk update exited with $rc"
                         for (app in apkApps) {
                             val instVer = app.update.packages.firstOrNull()?.let { apkInstalled[it] }
-                            onlineCache[app.id] = AppUpdatesCore.UpdateInfo(
+                            publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(
                                 status = AppUpdatesCore.STATUS_ERROR,
                                 installedVersion = instVer,
                                 error = reason,
                                 checkedAt = nowSec,
-                            )
+                            ))
                         }
                     }
                 } catch (e: Exception) {
@@ -203,12 +219,12 @@ object AppUpdates {
                         val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                         for (app in apkApps) {
                             val instVer = app.update.packages.firstOrNull()?.let { apkInstalled[it] }
-                            onlineCache[app.id] = AppUpdatesCore.UpdateInfo(
+                            publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(
                                 status = AppUpdatesCore.STATUS_ERROR,
                                 installedVersion = instVer,
                                 error = reason,
                                 checkedAt = nowSec,
-                            )
+                            ))
                         }
                     }
                 }
@@ -224,7 +240,7 @@ object AppUpdates {
                 val (instVer, pyVer) = readPypiInstalled(alpine, app.update)
                 val pkg = app.update.packageName
                 if (pkg == null) {
-                    onlineCache[app.id] = AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, instVer, checkedAt = nowSec)
+                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, instVer, checkedAt = nowSec))
                     continue
                 }
                 try {
@@ -237,18 +253,18 @@ object AppUpdates {
                     try {
                         if (conn.responseCode != 200) throw IOException("PyPI returned HTTP ${conn.responseCode}")
                         val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-                        onlineCache[app.id] = AppUpdatesCore.checkPypi(instVer, body, pyVer, nowSec)
+                        publish(app.id, tokens[app.id], AppUpdatesCore.checkPypi(instVer, body, pyVer, nowSec))
                     } finally {
                         conn.disconnect()
                     }
                 } catch (e: Exception) {
                     val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-                    onlineCache[app.id] = AppUpdatesCore.UpdateInfo(
+                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(
                         status = AppUpdatesCore.STATUS_ERROR,
                         installedVersion = instVer,
                         error = reason,
                         checkedAt = nowSec,
-                    )
+                    ))
                 }
             }
         }
@@ -261,7 +277,7 @@ object AppUpdates {
                 val pkg = app.update.packageName
                 val instVer = AppUpdatesCore.readNpmInstalled(alpine.root, pkg)
                 if (pkg == null) {
-                    onlineCache[app.id] = AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, instVer, checkedAt = nowSec)
+                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, instVer, checkedAt = nowSec))
                     continue
                 }
                 try {
@@ -274,18 +290,18 @@ object AppUpdates {
                     try {
                         if (conn.responseCode != 200) throw IOException("npm registry returned HTTP ${conn.responseCode}")
                         val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-                        onlineCache[app.id] = AppUpdatesCore.checkNpm(instVer, body, nowSec)
+                        publish(app.id, tokens[app.id], AppUpdatesCore.checkNpm(instVer, body, nowSec))
                     } finally {
                         conn.disconnect()
                     }
                 } catch (e: Exception) {
                     val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-                    onlineCache[app.id] = AppUpdatesCore.UpdateInfo(
+                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(
                         status = AppUpdatesCore.STATUS_ERROR,
                         installedVersion = instVer,
                         error = reason,
                         checkedAt = nowSec,
-                    )
+                    ))
                 }
             }
         }
@@ -299,21 +315,21 @@ object AppUpdates {
                 val digests = app.images.keys.associateWith { key -> Oci.installedDigest(apps.imageDir(app, key)) }
                 val primaryVer = refs["server"]?.let(AppUpdatesCore::shortImageVersion)
                 if (arch == null) {
-                    onlineCache[app.id] = AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, primaryVer, checkedAt = nowSec)
+                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, primaryVer, checkedAt = nowSec))
                     continue
                 }
                 try {
                     val oci = Oci(arch, auth = customApps.registryAuth(app.id))
                     val remote = app.images.mapValues { (_, ref) -> oci.resolveDigest(ref) }
-                    onlineCache[app.id] = AppUpdatesCore.checkOciRemote(app.images, refs, digests, remote, nowSec)
+                    publish(app.id, tokens[app.id], AppUpdatesCore.checkOciRemote(app.images, refs, digests, remote, nowSec))
                 } catch (e: Exception) {
                     val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-                    onlineCache[app.id] = AppUpdatesCore.UpdateInfo(
+                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(
                         status = AppUpdatesCore.STATUS_ERROR,
                         installedVersion = primaryVer,
                         error = reason,
                         checkedAt = nowSec,
-                    )
+                    ))
                 }
             }
         }

@@ -262,6 +262,18 @@ class AppUpdatesCoreTest {
         assertEquals(outdated, AppUpdatesCore.unverifiedBranch(outdated, "fetch failed"))
     }
 
+    @Test fun invalidationOutdatesEarlierCheckTokens() {
+        val gen = AppUpdatesCore.CheckGenerations()
+        val a = gen.token("a")
+        val b = gen.token("b")
+        gen.invalidate("a")
+        assertNotEquals(a, gen.token("a"))
+        assertEquals(b, gen.token("b"))
+        gen.invalidate(null)
+        assertNotEquals(b, gen.token("b"))
+        assertEquals(gen.token("c"), gen.token("c"))
+    }
+
     @Test fun localEvaluationsSerializeIdenticallyAcrossPolls() {
         val images = mapOf("server" to "docker.io/library/nginx:1.27.0")
         val oci = { AppUpdatesCore.checkOci(images, images).toJson().toString() }
