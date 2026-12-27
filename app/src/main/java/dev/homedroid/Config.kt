@@ -311,9 +311,25 @@ class Config(ctx: Context) {
         set(v) = prefs.edit().putBoolean("mcp_write", v).apply()
 
     /** Apps whose Homedroid login (see [AppGate]) the user turned off. */
-    var gateOff: Set<String>
+    val gateOff: Set<String>
         get() = prefs.getStringSet("gate_off", null)?.toSet().orEmpty()
-        set(v) = prefs.edit().putStringSet("gate_off", v).apply()
+
+    fun setModuleGateOff(id: String, off: Boolean, installed: () -> Boolean): Boolean = synchronized(MODULE_SETTINGS_LOCK) {
+        if (!installed()) return@synchronized false
+        prefs.edit().putStringSet("gate_off", if (off) gateOff + id else gateOff - id).apply()
+        true
+    }
+
+    fun setInstalledModuleDisabled(id: String, off: Boolean, installed: () -> Boolean): Boolean = synchronized(MODULE_SETTINGS_LOCK) {
+        if (!installed()) return@synchronized false
+        setDisabled(id, off)
+        true
+    }
+
+    /** Drops run and gate overrides after the install marker has been removed. */
+    fun clearRemovedModuleSettings(id: String) = synchronized(MODULE_SETTINGS_LOCK) {
+        prefs.edit().remove("disabled.$id").putStringSet("gate_off", gateOff - id).apply()
+    }
 
     /** When the dashboard password was last used as a Bearer token (deprecated); 0 never. */
     var passwordBearerUsed: Long
@@ -398,6 +414,7 @@ class Config(ctx: Context) {
 
     companion object {
         private val ROUTES_LOCK = Any()
+        private val MODULE_SETTINGS_LOCK = Any()
         private val PORTS_LOCK = Any()
         private var cachedReservedPorts: Set<Int>? = null
 

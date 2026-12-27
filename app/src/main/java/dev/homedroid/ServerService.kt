@@ -108,18 +108,18 @@ class ServerService : Service() {
             }, "log-storage").apply { isDaemon = true; start() }
         }
 
-        fun install(ctx: Context, app: AppDef) = startJob(ctx, ACTION_INSTALL, app)
+        fun install(ctx: Context, app: AppDef, onlyIfIdle: Boolean = false) =
+            startJob(ctx, ACTION_INSTALL, app, onlyIfIdle = onlyIfIdle)
 
         /** Brings [app] to the newest version: its Alpine packages, images and install script. Data is kept. */
-        fun update(ctx: Context, app: AppDef) = startJob(ctx, ACTION_UPDATE, app)
+        fun update(ctx: Context, app: AppDef, onlyIfIdle: Boolean = false) =
+            startJob(ctx, ACTION_UPDATE, app, onlyIfIdle = onlyIfIdle)
 
         /** Updates each app in [ids] sequentially, pausing and restarting only the affected apps. */
-        fun updateAll(ctx: Context, ids: List<String>) {
-            if (ids.isEmpty()) return
-            ctx.startForegroundService(
-                Intent(ctx, ServerService::class.java).setAction(ACTION_UPDATE_ALL)
-                    .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids))
-            )
+        fun updateAll(ctx: Context, ids: List<String>, onlyIfIdle: Boolean = false): Boolean {
+            if (ids.isEmpty()) return false
+            return dispatchJob(ctx, Intent(ctx, ServerService::class.java).setAction(ACTION_UPDATE_ALL)
+                .putStringArrayListExtra(EXTRA_APPS, ArrayList(ids)), onlyIfIdle)
         }
 
         /** Backs up modules [ids] now, as one job queued behind any install or update running. */
@@ -138,40 +138,41 @@ class ServerService : Service() {
         }
 
         /** Removes [app]; with [deleteData] also its settings and database, with [deleteLibrary] its library. */
-        fun uninstall(ctx: Context, app: AppDef, deleteData: Boolean = false, deleteLibrary: Boolean = false) =
-            startJob(ctx, ACTION_UNINSTALL, app, deleteData, deleteLibrary)
+        fun uninstall(
+            ctx: Context, app: AppDef, deleteData: Boolean = false, deleteLibrary: Boolean = false,
+            onlyIfIdle: Boolean = false,
+        ) = startJob(ctx, ACTION_UNINSTALL, app, deleteData, deleteLibrary, onlyIfIdle)
 
         /** Resets [app] to a fresh install: settings and database go; the library only with [deleteLibrary]. */
-        fun clearData(ctx: Context, app: AppDef, deleteLibrary: Boolean) =
-            startJob(ctx, ACTION_CLEAR, app, true, deleteLibrary)
+        fun clearData(ctx: Context, app: AppDef, deleteLibrary: Boolean, onlyIfIdle: Boolean = false) =
+            startJob(ctx, ACTION_CLEAR, app, true, deleteLibrary, onlyIfIdle)
 
         private fun startJob(
             ctx: Context, action: String, app: AppDef, deleteData: Boolean = false, deleteLibrary: Boolean = false,
-        ) {
-            ctx.startForegroundService(
-                Intent(ctx, ServerService::class.java).setAction(action).putExtra(EXTRA_APP, app.id)
-                    .putExtra(EXTRA_DELETE_DATA, deleteData).putExtra(EXTRA_DELETE_LIBRARY, deleteLibrary)
-            )
-        }
+            onlyIfIdle: Boolean = false,
+        ) = dispatchJob(ctx, Intent(ctx, ServerService::class.java).setAction(action).putExtra(EXTRA_APP, app.id)
+            .putExtra(EXTRA_DELETE_DATA, deleteData).putExtra(EXTRA_DELETE_LIBRARY, deleteLibrary), onlyIfIdle)
 
         /** Takes over app or deployment [id] ([kind] "app" or "deploy") from cluster member [from]. */
-        fun move(ctx: Context, kind: String, id: String, from: String, library: Boolean, removeSource: Boolean) {
-            ctx.startForegroundService(
-                Intent(ctx, ServerService::class.java).setAction(ACTION_MOVE).putExtra(EXTRA_KIND, kind)
-                    .putExtra(EXTRA_APP, id).putExtra(EXTRA_FROM, from)
-                    .putExtra(EXTRA_DELETE_LIBRARY, library).putExtra(EXTRA_DELETE_DATA, removeSource)
-            )
-        }
+        fun move(ctx: Context, kind: String, id: String, from: String, library: Boolean, removeSource: Boolean) =
+            dispatchJob(ctx, Intent(ctx, ServerService::class.java).setAction(ACTION_MOVE).putExtra(EXTRA_KIND, kind)
+                .putExtra(EXTRA_APP, id).putExtra(EXTRA_FROM, from)
+                .putExtra(EXTRA_DELETE_LIBRARY, library).putExtra(EXTRA_DELETE_DATA, removeSource), onlyIfIdle = true)
 
         @Volatile private var current: ServerService? = null
 
+        private fun dispatchJob(ctx: Context, intent: Intent, onlyIfIdle: Boolean): Boolean {
+            if (onlyIfIdle) return current?.enqueueIntent(intent, onlyIfIdle = true) == true
+            return ctx.startForegroundService(intent) != null
+        }
+
         /** Runs [block] on the job queue, after any install or deploy already queued; null if the service is off. */
-        fun submitJob(block: () -> Unit): java.util.concurrent.Future<*>? =
-            current?.installer?.let { try { it.submit(block) } catch (_: java.util.concurrent.RejectedExecutionException) { null } }
+        fun submitJob(onlyIfIdle: Boolean = false, block: () -> Unit): java.util.concurrent.Future<*>? =
+            current?.enqueue(onlyIfIdle, block)
 
         /** Queues a deploy of [id] whose error (or null) can be waited for; null if the service is off. */
         fun deployJob(id: String): java.util.concurrent.Future<String?>? = current?.let { s ->
-            try { s.installer.submit<String?> { s.runDeployJob(id, true) } } catch (_: java.util.concurrent.RejectedExecutionException) { null }
+            s.enqueue { s.runDeployJob(id, true) }
         }
 
         fun deploy(ctx: Context, id: String) = startDeployJob(ctx, ACTION_DEPLOY, id)
@@ -197,11 +198,9 @@ class ServerService : Service() {
         }
 
         /** Installs Paper [version] with its required Java runtime and restarts Minecraft if enabled. */
-        fun switchMinecraftVersion(ctx: Context, version: String) {
-            ctx.startForegroundService(
-                Intent(ctx, ServerService::class.java).setAction(ACTION_MINECRAFT_VERSION).putExtra(EXTRA_VERSION, version)
-            )
-        }
+        fun switchMinecraftVersion(ctx: Context, version: String, onlyIfIdle: Boolean = false) =
+            dispatchJob(ctx, Intent(ctx, ServerService::class.java).setAction(ACTION_MINECRAFT_VERSION)
+                .putExtra(EXTRA_VERSION, version), onlyIfIdle)
 
         private fun startDeployJob(ctx: Context, action: String, id: String) {
             ctx.startForegroundService(
@@ -229,6 +228,10 @@ class ServerService : Service() {
     // App installs can take many minutes; they run beside the supervisor, one at a time.
     private val installer = Executors.newSingleThreadExecutor()
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
+
+    /** Adds [block] to the job queue; [Jobs.busy] stays true until it ends. */
+    private fun <T> enqueue(onlyIfIdle: Boolean = false, block: () -> T): java.util.concurrent.Future<T>? =
+        if (stopping) null else Jobs.enqueue(installer, onlyIfIdle, block)
     private var dashboard: Dashboard? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
@@ -258,6 +261,7 @@ class ServerService : Service() {
         multicastLock = getSystemService(WifiManager::class.java)
             .createMulticastLock("homedroid:discovery")
             .apply { setReferenceCounted(false); acquire() }
+        current = this
         dashboard = Dashboard(this).also {
             try {
                 it.start()
@@ -265,7 +269,6 @@ class ServerService : Service() {
                 Jobs.line("dashboard could not start: ${e.message}")
             }
         }
-        current = this
         // IPCam comes back if it was armed when the server last stopped.
         val process = android.app.ActivityManager.RunningAppProcessInfo()
         android.app.ActivityManager.getMyMemoryState(process)
@@ -289,57 +292,64 @@ class ServerService : Service() {
                 val forced = intent.getStringArrayListExtra(EXTRA_SERVICES).orEmpty().toSet()
                 worker.execute { reconcileNow(forced) }
             }
+            else -> if (intent != null) enqueueIntent(intent)
+        }
+        return START_STICKY
+    }
+
+    private fun enqueueIntent(intent: Intent, onlyIfIdle: Boolean = false): Boolean {
+        return when (intent.action) {
             ACTION_INSTALL, ACTION_UNINSTALL, ACTION_CLEAR, ACTION_UPDATE -> {
                 val id = intent.getStringExtra(EXTRA_APP)
                 val action = intent.action!!
                 val deleteData = intent.getBooleanExtra(EXTRA_DELETE_DATA, false)
                 val deleteLibrary = intent.getBooleanExtra(EXTRA_DELETE_LIBRARY, false)
-                installer.execute { runJob(id, action, deleteData, deleteLibrary) }
+                enqueue(onlyIfIdle) { runJob(id, action, deleteData, deleteLibrary) }
             }
             ACTION_UPDATE_ALL -> {
                 val ids = intent.getStringArrayListExtra(EXTRA_APPS).orEmpty()
-                installer.execute { runUpdateAllJob(ids) }
+                enqueue(onlyIfIdle) { runUpdateAllJob(ids) }
             }
             ACTION_MOVE -> {
-                val id = intent.getStringExtra(EXTRA_APP) ?: return START_STICKY
-                val from = intent.getStringExtra(EXTRA_FROM) ?: return START_STICKY
+                val id = intent.getStringExtra(EXTRA_APP) ?: return false
+                val from = intent.getStringExtra(EXTRA_FROM) ?: return false
                 // Reusing the extras: library to copy, and whether to remove it from the source.
                 val library = intent.getBooleanExtra(EXTRA_DELETE_LIBRARY, false)
                 val removeSource = intent.getBooleanExtra(EXTRA_DELETE_DATA, false)
-                if (intent.getStringExtra(EXTRA_KIND) == "deploy") installer.execute { runMoveDeploy(id, from, removeSource) }
-                else installer.execute { runMoveApp(id, from, library, removeSource) }
+                if (intent.getStringExtra(EXTRA_KIND) == "deploy") enqueue(onlyIfIdle) { runMoveDeploy(id, from, removeSource) }
+                else enqueue(onlyIfIdle) { runMoveApp(id, from, library, removeSource) }
             }
             ACTION_DEPLOY, ACTION_UNDEPLOY -> {
                 val id = intent.getStringExtra(EXTRA_DEPLOY)
                 val deploy = intent.action == ACTION_DEPLOY
-                installer.execute { runDeployJob(id, deploy) }
+                enqueue(onlyIfIdle) { runDeployJob(id, deploy) }
             }
             ACTION_STACK_DEPLOY -> {
                 val id = intent.getStringExtra(EXTRA_STACK)
                 val forcePull = intent.getBooleanExtra(EXTRA_FORCE_PULL, false)
-                installer.execute { runStackDeployJob(id, forcePull) }
+                enqueue(onlyIfIdle) { runStackDeployJob(id, forcePull) }
             }
             ACTION_STACK_REMOVE -> {
                 val id = intent.getStringExtra(EXTRA_STACK)
                 val deleteData = intent.getBooleanExtra(EXTRA_DELETE_DATA, false)
-                installer.execute { runStackRemoveJob(id, deleteData) }
+                enqueue(onlyIfIdle) { runStackRemoveJob(id, deleteData) }
             }
             ACTION_BACKUP -> {
                 val ids = intent.getStringArrayListExtra(EXTRA_APPS).orEmpty()
                 val scheduled = intent.getBooleanExtra(EXTRA_SCHEDULED, false)
-                installer.execute { runBackupJob(ids, scheduled) }
+                enqueue(onlyIfIdle) { runBackupJob(ids, scheduled) }
             }
             ACTION_RESTORE_BACKUP -> {
-                val id = intent.getStringExtra(EXTRA_APP) ?: return START_STICKY
-                val file = intent.getStringExtra(EXTRA_FILE) ?: return START_STICKY
-                installer.execute { runRestoreJob(id, file) }
+                val id = intent.getStringExtra(EXTRA_APP) ?: return false
+                val file = intent.getStringExtra(EXTRA_FILE) ?: return false
+                enqueue(onlyIfIdle) { runRestoreJob(id, file) }
             }
             ACTION_MINECRAFT_VERSION -> {
-                val version = intent.getStringExtra(EXTRA_VERSION) ?: return START_STICKY
-                installer.execute { runMinecraftVersionJob(version) }
+                val version = intent.getStringExtra(EXTRA_VERSION) ?: return false
+                enqueue(onlyIfIdle) { runMinecraftVersionJob(version) }
             }
-        }
-        return START_STICKY
+            else -> null
+        } != null
     }
 
     override fun onDestroy() {
@@ -347,7 +357,7 @@ class ServerService : Service() {
         stopping = true
         active = false
         if (current === this) current = null
-        installer.shutdownNow()
+        Jobs.shutdown(installer)
         scheduler.shutdownNow()
         worker.execute(::shutdown)
         CameraService.stop(this)
@@ -582,7 +592,7 @@ class ServerService : Service() {
         val cfg = Config(this)
         val day = AutoUpdateCore.dueDay(java.time.ZonedDateTime.now(), cfg.modulesAutoUpdate, cfg.modulesAutoLastDay)
         if (day == null) { autoModulesChecking = false; return }
-        if (!running || Jobs.running) return
+        if (!running || Jobs.busy) return
         if (!autoModulesChecking) {
             AppUpdates.maybeCheckAsync(this, force = true)
             autoModulesChecking = true
@@ -611,7 +621,7 @@ class ServerService : Service() {
     /** Redeploys auto-deploy apps whose branch has new commits. Never throws, so the schedule keeps running. */
     private fun checkAutoDeploys() {
         try {
-            if (Jobs.running) return
+            if (Jobs.busy) return
             val paths = Paths(this)
             val alpine = Alpine(this, paths)
             if (!alpine.installed) return
@@ -634,7 +644,7 @@ class ServerService : Service() {
                     }
                 } else {
                     autoDeployFailures.remove(d.id)
-                    if (result is GitDeploy.Poll.Redeploy) installer.execute { runDeployJob(d.id, true) }
+                    if (result is GitDeploy.Poll.Redeploy) enqueue { runDeployJob(d.id, true) }
                 }
             }
         } catch (e: Exception) {
@@ -709,6 +719,8 @@ class ServerService : Service() {
             } else {
                 // Stop it before deleting its files.
                 apps.markInstalled(app, false)
+                if (apps.isInstalled(app)) throw IOException("Could not remove the install marker for ${app.id}")
+                Config(this).clearRemovedModuleSettings(app.id)
                 val routeRemoved = removeTailscaleRoute(app)
                 reconcileSync()
                 if (routeRemoved) applyTailscaleAsync(paths)
@@ -756,7 +768,7 @@ class ServerService : Service() {
     private fun checkBackups() {
         if (stopping) return
         val due = runCatching { Backups(this).due() }.getOrDefault(emptyList())
-        if (due.isNotEmpty()) try { installer.execute { runBackupJob(due, true) } } catch (_: java.util.concurrent.RejectedExecutionException) {}
+        if (due.isNotEmpty()) enqueue { runBackupJob(due, true) }
     }
 
     /** Backs up [ids]; each module's own services are stopped only while its archive is written, and always started again. */

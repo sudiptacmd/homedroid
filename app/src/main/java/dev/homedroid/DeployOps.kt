@@ -50,6 +50,10 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
         if (!artifact.isFile) throw IOException("Upload the project first")
         val meta = File(alpine.root, "srv/.homedroid").apply { mkdirs() }
         val staged = File(meta, "${d.id}.upload")
+        val dir = File(alpine.root, "srv/${d.id}")
+        val old = File(meta, "${d.id}.upload.old")
+        val keep = listOf("node_modules", ".venv")
+        DirSwapCore.recover(dir, old, keep, alpine::removeGuestHost)
         alpine.removeGuestHost(staged)
         alpine.removeGuestHost(File(meta, "${d.id}.upload.hoist"))
         Jobs.line("Unpacking ${artifact.length() shr 10} KB")
@@ -59,13 +63,7 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
             alpine.removeGuestHost(staged)
             throw e
         }
-        val dir = File(alpine.root, "srv/${d.id}")
-        for (keep in listOf("node_modules", ".venv")) {
-            val old = File(dir, keep)
-            if (old.isDirectory && !File(staged, keep).exists()) old.renameTo(File(staged, keep))
-        }
-        alpine.removeGuestHost(dir)
-        if (!staged.renameTo(dir)) throw IOException("Couldn't move the project into place")
+        DirSwapCore.replace(staged, dir, old, keep, alpine::removeGuestHost)
         val digest = MessageDigest.getInstance("SHA-256")
         artifact.inputStream().use { input ->
             val buf = ByteArray(1 shl 16)
