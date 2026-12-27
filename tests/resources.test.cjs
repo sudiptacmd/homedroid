@@ -36,3 +36,14 @@ for (const [file, label] of [['README.md', 'README'], ['site/index.html', 'websi
     }
   });
 }
+
+test('llms-full.txt lists every catalog module with its memory and port', () => {
+  const llms = fs.readFileSync('site/llms-full.txt', 'utf8');
+  const section = title => llms.split(`\n## ${title}\n`)[1].split('\n## ')[0];
+  const memory = section('Memory and CPU per module').split('\n');
+  const services = section('Services and ports');
+  for (const a of catalog) {
+    assert.ok(memory.some(l => l.startsWith(`- ${a.id}: `) || l.startsWith(`- ${a.name}: `)), `${a.id} memory line`);
+    if (a.port) assert.match(services, new RegExp(`\\b${a.port}\\b`), `${a.id} port ${a.port}`);
+  }
+});

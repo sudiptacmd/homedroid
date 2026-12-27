@@ -103,7 +103,7 @@ XML
   radarr) mkdir -p "$R$MEDIA/Movies" "$R$MEDIA/Downloads" ;;
   sonarr) mkdir -p "$R$MEDIA/Shows" "$R$MEDIA/Downloads" ;;
   esac
-  jellyfin_libraries
+  libraries
 }
 
 # Jellyfin libraries for the folders Radarr and Sonarr fill. Each is added once, so a user who
@@ -367,6 +367,13 @@ link() {
   return 0
 }
 
+# jellyfin_libraries under the same lock as link, which calls it while already holding it.
+libraries() {
+  mkdir -p "$R/var/lib"
+  ( flock 9 && jellyfin_libraries ) 9>"$R/var/lib/.media-stack.lock"
+  return 0
+}
+
 link_now() {
   if up radarr; then
     once radarr qbittorrent add_qbittorrent radarr movieCategory radarr
@@ -475,7 +482,7 @@ run) run_app "$2" ;;
 link) link ;;
 tag) tag_pass ;;
 initial-login) initial_login "$2" ;;
-libraries) jellyfin_libraries ;;
+libraries) libraries ;;
 seerr-link) seerr_link ;;
 keys) keys ;;
 *) sed -n '4,10s/^# //p' "$0"; exit 2 ;;
