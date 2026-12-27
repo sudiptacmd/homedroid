@@ -253,6 +253,11 @@ class Config(ctx: Context) {
             if (dir == null) remove("storage.${app.storageKey}") else putString("storage.${app.storageKey}", dir)
         }.apply()
 
+    /** MariaDB first-install network scope: local (default) or lan (192.168.0.0/16). */
+    var mariadbNetworkMode: String
+        get() = prefs.getString("mariadb_network_mode", "local")!!.takeIf { it in setOf("local", "lan") } ?: "local"
+        set(v) { if (v in setOf("local", "lan")) prefs.edit().putString("mariadb_network_mode", v).apply() }
+
     /** Installed apps the user switched off; they stay installed but don't run. */
     fun isDisabled(id: String) = prefs.getBoolean("disabled.$id", false)
 
