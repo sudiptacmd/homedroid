@@ -530,9 +530,12 @@ const FUNNEL_PORTS = [8443, 10000];
  */
 function tailscaleServeRoutes(p) {
   const saved = p.tailscale.appRoutes || {};
-  const wanted = p.apps.filter(a => a.installed && a.def.port > 0 && ['tailnet', 'funnel'].includes(saved[a.def.id]))
-    .map(a => ({app: a.def.id, mode: saved[a.def.id], port: a.def.port}))
-    .sort((x, y) => x.app.localeCompare(y.app));
+  const geCloud = p.engramCloud?.enabled && p.apps.some(a => a.installed && a.def.id === 'gentle-engram') && saved['gentle-engram-cloud'] === 'tailnet';
+  const wanted = [
+    ...p.apps.filter(a => a.installed && a.def.port > 0 && ['tailnet', 'funnel'].includes(saved[a.def.id]))
+      .map(a => ({app: a.def.id, mode: saved[a.def.id], port: a.def.port})),
+    ...(geCloud ? [{app: 'gentle-engram-cloud', mode: 'tailnet', port: 18080}] : []),
+  ].sort((x, y) => x.app.localeCompare(y.app));
   const taken = new Set([443, ...wanted.filter(r => r.mode === 'tailnet').map(r => r.port)]);
   const routes = wanted.map(r => {
     if (r.mode !== 'funnel') return {...r, listen: r.port};
@@ -558,9 +561,17 @@ function tailscaleRouteConflicts(t, routes) {
  */
 function saveAppRoutes(p, body) {
   const known = new Map(p.apps.filter(a => a.installed && a.def.port > 0).map(a => [a.def.id, a.def]));
+  const geCloudOn = p.engramCloud?.enabled && known.has('gentle-engram');
+  if (geCloudOn && body && body['gentle-engram-cloud'] === 'funnel') {
+    return {routes: null, error: 'Engram Cloud can only be published inside your tailnet'};
+  }
   const next = {};
   for (const [app, mode] of Object.entries(body || {})) {
-    if (['tailnet', 'funnel'].includes(mode) && known.has(app)) next[app] = mode;
+    if (app === 'gentle-engram-cloud' && geCloudOn && mode === 'tailnet') next[app] = 'tailnet';
+    else if (['tailnet', 'funnel'].includes(mode) && known.has(app)) next[app] = mode;
+  }
+  if (geCloudOn && !(body && Object.prototype.hasOwnProperty.call(body, 'gentle-engram-cloud')) && (p.tailscale.appRoutes || {})['gentle-engram-cloud'] === 'tailnet') {
+    next['gentle-engram-cloud'] = 'tailnet';
   }
   if (Object.values(next).filter(mode => mode === 'funnel').length > FUNNEL_PORTS.length) {
     return {routes: null, error: 'Only two public app routes fit (ports 8443 and 10000)'};

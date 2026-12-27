@@ -6958,7 +6958,12 @@ function tailscaleInfo(t) {
     chips.push(`<span class="chip">${st.peersOnline} of ${st.peers} device${st.peers === 1 ? '' : 's'} online</span>`);
     if (st.serveUrl) chips.push(`<a class="chip" href="${esc(st.serveUrl)}" target="_blank" rel="noopener">${icon('external')}${t.serve === 'funnel' ? 'Public' : 'Tailnet'} HTTPS</a>`);
     // One chip per saved app route, linking straight at the app's own https address.
-    if (st.dnsName) (st.routes || []).forEach(r => chips.push(`<a class="chip" href="https://${esc(st.dnsName)}:${r.listen}" target="_blank" rel="noopener" title="https://${esc(st.dnsName)}:${r.listen}">${icon('external')}${esc((findMod(r.app) || {}).name || r.app)} ${esc(r.mode === 'funnel' ? copy.publicChip : copy.tailnetChip)}</a>`));
+    const routeName = id => id === 'gentle-engram-cloud' ? 'Engram Cloud' : ((findMod(id) || {}).name || id);
+    const routeHref = (host, r) => r.app === 'gentle-engram-cloud' ? `https://${host}:${r.listen}/dashboard` : `https://${host}:${r.listen}`;
+    if (st.dnsName) (st.routes || []).forEach(r => {
+      const href = routeHref(st.dnsName, r);
+      chips.push(`<a class="chip" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(href)}">${icon('external')}${esc(routeName(r.app))} ${esc(r.mode === 'funnel' ? copy.publicChip : copy.tailnetChip)}</a>`);
+    });
     if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
@@ -6971,12 +6976,16 @@ function tailscaleDialog(turnOn) {
   const t = findMod('tailscale').tailscale, dlg = $('#modal'), form = $('#modalForm');
   // Every installed app with a port of its own can get an https address (issue #120).
   const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
-  const routeApps = (modules?.apps || []).filter(a => a.installed && a.port);
+  const geCloud = (modules?.apps || []).find(a => a.id === 'gentle-engram' && a.installed && a.engramCloud?.enabled);
+  const routeApps = [
+    ...(modules?.apps || []).filter(a => a.installed && a.port),
+    ...(geCloud ? [{id: 'gentle-engram-cloud', name: 'Engram Cloud', port: 18080, tailnetOnly: true}] : []),
+  ];
   const routeMode = a => (t.appRoutes || {})[a.id] || 'off';
   const routeRow = a => {
     const mode = routeMode(a), opt = (value, label) => `<option value="${value}"${mode === value ? ' selected' : ''}>${esc(label)}</option>`;
     return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--text-sm)"><span translate="no">${esc(a.name)}</span>
-      <select name="route_${esc(a.id)}">${opt('off', copy.optOff)}${opt('tailnet', copy.optTailnet)}${opt('funnel', copy.optFunnel)}</select></label>`;
+      <select name="route_${esc(a.id)}">${opt('off', copy.optOff)}${opt('tailnet', copy.optTailnet)}${a.tailnetOnly ? '' : opt('funnel', copy.optFunnel)}</select></label>`;
   };
   form.innerHTML = `
     <div class="dlg-head"><h3 id="modalTitle">${turnOn ? 'Turn on Tailscale' : 'Tailscale settings'}</h3><button type="button" class="btn ghost sm" data-act="guide" data-id="tailscale">${icon('book')}Setup guide</button></div>

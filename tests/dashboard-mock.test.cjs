@@ -1158,6 +1158,16 @@ test('Gentle Engram Cloud: settings, Tailscale route, on-demand credentials, rot
   assert.equal(enrolled.status, 200);
   assert.equal(enrolled.data.project, 'test-sync');
 
+  // Tailscale settings can also inspect/toggle Engram Cloud (tailnet only; funnel is refused)
+  const tsBefore = (await f.request('tailscale')).data;
+  assert.equal(tsBefore.appRoutes['gentle-engram-cloud'], 'tailnet');
+  assert.ok(tsBefore.status.routes.some(r => r.app === 'gentle-engram-cloud' && r.listen === 18080));
+  assert.equal((await f.request('tailscale', 'POST', {appRoutes: {'gentle-engram-cloud': 'funnel'}})).status, 400);
+  assert.equal((await f.request('tailscale', 'POST', {appRoutes: {'gentle-engram-cloud': 'off'}})).status, 200);
+  assert.equal((await mod()).engramCloud.tailscaleOn, false);
+  assert.equal((await f.request('tailscale', 'POST', {appRoutes: {'gentle-engram-cloud': 'tailnet'}})).status, 200);
+  assert.equal((await mod()).engramCloud.tailscaleOn, true);
+
   // Turn off Engram Cloud removes Tailscale route and restores single service list
   const off = await f.request('modules/gentle-engram/cloud', 'POST', {enabled: false});
   assert.equal(off.status, 200);
