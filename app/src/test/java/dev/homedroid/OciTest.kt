@@ -268,4 +268,39 @@ class OciTest {
             mapOf("server" to "app:1@$d"), mapOf("server" to "app:1"), mapOf("server" to d), mapOf("server" to d), 1)
         assertEquals(AppUpdatesCore.STATUS_CURRENT, got.status)
     }
+
+    private fun image(path: String, ref: String) = File(tmp.root, path).apply {
+        mkdirs()
+        File(this, Oci.CONFIG_FILE).writeText("{}")
+        Oci.writeMeta(this, ref, "sha256:1234")
+    }
+
+    @Test fun replaceImageSwapsAndDeletesTheOldImageLast() {
+        val dest = image("app", "app:1")
+        val partial = image("app.partial", "app:2")
+        var completeWhenDeleting = false
+        Oci.replaceImage(partial, dest) {
+            if (it.exists()) completeWhenDeleting = Oci.installedRef(dest) == "app:2"
+            it.deleteRecursively()
+        }
+        assertTrue(completeWhenDeleting)
+        assertEquals("app:2", Oci.installedRef(dest))
+        assertFalse(File(tmp.root, "app.old").exists())
+    }
+
+    @Test fun recoverRestoresTheOldImageWhenAPullDiedBetweenTheRenames() {
+        image("app.old", "app:1")
+        image("app.partial", "app:2")
+        val dest = File(tmp.root, "app")
+        assertNotNull(ImageConfig.read(dest))
+        assertEquals("app:1", Oci.installedRef(dest))
+        assertFalse(File(tmp.root, "app.old").exists())
+    }
+
+    @Test fun recoverDoesNotBringBackARemovedImage() {
+        image("app.old", "app:1")
+        val dest = File(tmp.root, "app")
+        Oci.recover(dest)
+        assertFalse(dest.exists())
+    }
 }
