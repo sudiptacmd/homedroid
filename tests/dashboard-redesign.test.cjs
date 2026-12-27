@@ -1090,3 +1090,30 @@ test('start order: the card names what a module waits for, and the dialog saves 
   await cancelled;
   assert.equal(calls.length, 1);
 });
+test('the inspector poll reads only status and services, and paints what the overview would', async () => {
+  const slice = script.slice(script.indexOf('// ---- Split layout: the live inspector ----'), script.indexOf('// ---- Clocks:'));
+  const status = {battery: 80, batteryTemp: 31, charging: true, ramFreeMb: 1000, ramTotalMb: 4000, storageFreeMb: 5000, storageTotalMb: 20000, metrics: {cpu: 12, cpuTemp: null}};
+  const services = [{name: 'caddy', state: 'running'}, {name: '<x>', state: 'stopped'}];
+  const calls = [], painted = {};
+  let poll, failing = false;
+  const context = vm.createContext({
+    prefs: {layout: {shell: 'split'}, units: {temp: 'c'}}, authed: true, document: {hidden: false}, tab: 'modules', innerWidth: 1400,
+    setInterval: fn => { poll = fn; }, $: id => id, setHTML: (id, markup) => { painted[id] = markup; }, level: () => '', formatTemp: t => `${t}°`, esc: v => String(v).replace(/</g, '&lt;'),
+    api: async path => { calls.push(path); if (failing) throw new Error('offline'); return {status, services}[path]; },
+  });
+  vm.runInContext(slice, context);
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  poll(); await flush();
+  assert.deepEqual(calls, ['status', 'services']);
+  const polled = {...painted};
+  assert.match(polled['#inspServices'], /&lt;x>/);
+  context.overview = {status, services, modules: {}, deploys: []};
+  vm.runInContext('paintInspector(overview)', context); // the Overview page's path
+  assert.deepEqual(painted, polled);
+  // A failed request leaves the last painting in place.
+  failing = true; poll(); await flush();
+  assert.deepEqual(painted, polled);
+  // The Overview page feeds the inspector itself.
+  calls.length = 0; context.tab = 'overview'; poll(); await flush();
+  assert.deepEqual(calls, []);
+});
