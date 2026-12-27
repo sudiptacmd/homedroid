@@ -678,4 +678,6 @@
     <string name="battery_guard_not_charging_title">La carga no se ha reanudado</string>
     <string name="battery_guard_not_charging_body">La Protección de batería pidió al enchufe que se encendiera hace %1$d minutos y el teléfono sigue sin cargar (%2$d%%). Comprueba que el enchufe responde y que el cargador tiene corriente.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="home_https_fingerprint">Huella del certificado HTTPS (SHA-256)</string>
+    <string name="home_https_fingerprint_body">Antes de confiar en el certificado descargado del panel (Ajustes → HTTPS), comprueba que su huella coincide con esta.</string>
 </resources>

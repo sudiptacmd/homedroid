@@ -76,7 +76,7 @@ object DomainsCore {
                 val port = o.optInt("port", 0)
                 // Not Caddy's own port, and not the dashboard's: Caddy is a loopback client, so the
                 // dashboard would see every visitor as 127.0.0.1.
-                if (port !in 1..65535 || port in setOf(8080, 8800, 8801)) fail("Enter the local port the service listens on (not 8080, 8800 or 8801, Homedroid's own)")
+                if (port !in 1..65535 || port in setOf(8080, 8800, 8801, 8843)) fail("Enter the local port the service listens on (not 8080, 8800, 8801 or 8843, Homedroid's own)")
                 else Result.success(JSONObject().put("type", "port").put("port", port))
             }
             else -> fail("Unknown target type \"${type.take(20)}\"")

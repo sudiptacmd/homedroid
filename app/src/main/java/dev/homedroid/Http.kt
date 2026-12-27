@@ -18,6 +18,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
 
+
 class Request(
     val method: String,
     val path: String,
@@ -32,6 +33,8 @@ class Request(
     /** The request target as sent (path and query, not decoded), for proxies that pass it on. */
     val target: String = path,
     val version: String = "HTTP/1.1",
+    /** Arrived over TLS (the cluster port, or the dashboard's HTTPS port). */
+    val secure: Boolean = false,
 ) {
     /** True when this is the phone's own control panel; see [LoopbackTrustCore]. */
     val panel: Boolean by lazy { LoopbackTrustCore.isPanel(remote, cookie(LoopbackTrustCore.PANEL_COOKIE)) }
@@ -147,6 +150,18 @@ class Http(
     /** The address to listen on; every interface when null. */
     private val bindAddress: java.net.InetAddress? = null,
     /**
+     * Also answer TLS on this plain port (see [serve]): for apps' login gates, so a link with
+     * https:// works and the dashboard's HTTPS session reaches them. Ignored with [tls].
+     */
+    private val sniffTls: javax.net.ssl.SSLContext? = null,
+    /** Server socket settings with [tls]: the cluster's, which require a client certificate, unless given. */
+    private val configureTls: (javax.net.ssl.SSLServerSocket) -> Unit = ClusterTls::configureServer,
+    /**
+     * A TLS handshake's whole time limit, like the request headers' (8 s): the per-read timeout alone
+     * lets a client that sends a byte every few seconds hold the connection and its thread for ever.
+     */
+    private val handshakeMs: Long = 8_000,
+    /**
      * How many connections one address may have open, or 0 for no limit, so that one that opens many and sends or
      * reads slowly doesn't take every thread. At most a quarter of [threads]: a device often has an IPv4 and a few
      * IPv6 addresses. Streams, terminals and proxied apps stop counting once they start, as long views are normal
@@ -171,7 +186,7 @@ class Http(
     fun start() {
         val server = (tls?.serverSocketFactory?.createServerSocket() ?: ServerSocket()).apply {
             reuseAddress = true
-            (this as? javax.net.ssl.SSLServerSocket)?.let(ClusterTls::configureServer)
+            (this as? javax.net.ssl.SSLServerSocket)?.let(configureTls)
             bind(InetSocketAddress(bindAddress, port))
         }
         socket = server
@@ -213,18 +228,41 @@ class Http(
         clients.clear()
     }
 
-    private fun serve(client: Socket, slot: ConnectionLimit.Slot) = client.use {
-        client.soTimeout = 8_000
-        val peer = (client as? javax.net.ssl.SSLSocket)?.let {
+    private fun serve(accepted: Socket, slot: ConnectionLimit.Slot) = accepted.use {
+        accepted.soTimeout = 8_000
+        val tlsOptional = sniffTls ?: return@use serveOn(accepted, accepted.getInputStream(), slot, secure = accepted is javax.net.ssl.SSLSocket)
+        // This port also speaks TLS: a TLS handshake always starts with byte 0x16 (a handshake
+        // record), and no HTTP request does. The TLS layer (EngineTlsSocket) is given that byte back.
+        val raw = accepted.getInputStream()
+        val first = try { raw.read() } catch (_: IOException) { -1 }
+        if (first < 0) return@use
+        if (first != 0x16) return@use serveOn(accepted, java.io.SequenceInputStream(java.io.ByteArrayInputStream(byteArrayOf(first.toByte())), raw), slot, secure = false)
+        val tls = EngineTlsSocket(accepted, byteArrayOf(0x16), tlsOptional)
+        try {
+            withinHandshakeLimit(accepted) { tls.handshake() }
+            serveOn(tls, tls.getInputStream(), slot, secure = true)
+        } catch (_: Exception) {
+        } finally { tls.close() }
+    }
+
+    /** Runs [handshake], closing [socket] (which ends it with an exception) if it takes longer than [handshakeMs]. */
+    private fun withinHandshakeLimit(socket: Socket, handshake: () -> Unit) {
+        val guard = leases.schedule({ runCatching { socket.close() } }, handshakeMs, TimeUnit.MILLISECONDS)
+        try { handshake() } finally { guard.cancel(false) }
+        if (socket.isClosed) throw IOException("TLS handshake timed out")
+    }
+
+    private fun serveOn(client: Socket, rawInput: InputStream, slot: ConnectionLimit.Slot, secure: Boolean) {
+        val peer = if (tls == null) null else (client as? javax.net.ssl.SSLSocket)?.let {
             // Android's TLS socket throws java.lang.Error, not only IOException, when a handshake fails
             // (plain HTTP sent to a TLS port, a client that gives up mid-handshake).
-            try { it.startHandshake() } catch (_: Exception) { return@use }
+            try { withinHandshakeLimit(it) { it.startHandshake() } } catch (_: Exception) { return }
             ClusterTls.clientFingerprint(it)
         }
-        val input = BufferedInputStream(client.getInputStream())
+        val input = BufferedInputStream(rawInput)
         val response = try {
-            val request = read(input, client.inetAddress.hostAddress.orEmpty(), peer)
-                ?: return@use
+            val request = read(input, client.inetAddress.hostAddress.orEmpty(), peer, secure = secure)
+                ?: return
             client.soTimeout = 30_000
             try {
                 handler(request)
@@ -266,7 +304,7 @@ class Http(
         }
     }
 
-    internal fun read(input: InputStream, remote: String, peer: String? = null): Request? {
+    internal fun read(input: InputStream, remote: String, peer: String? = null, secure: Boolean = tls != null): Request? {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8)
         val requestLine = readLine(input, deadline) ?: return null
         val parts = requestLine.split(' ')
@@ -296,7 +334,7 @@ class Http(
         val query = target.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate {
             decode(it.substringBefore('=')) to decode(it.substringAfter('=', ""))
         }
-        return Request(parts[0], path, query, headers, input, length, remote, peer, target = target, version = parts[2])
+        return Request(parts[0], path, query, headers, input, length, remote, peer, target = target, version = parts[2], secure = secure)
     }
 
     private fun readLine(input: InputStream, deadline: Long): String? {

@@ -332,6 +332,11 @@ class Config(ctx: Context) {
 
     val dashboardPort: Int get() = 8800
 
+    /** Send browsers on the network to the dashboard's HTTPS port ([HttpsGateway.PORT]). */
+    var httpsOnly: Boolean
+        get() = prefs.getBoolean("https_only", false)
+        set(v) { prefs.edit().putBoolean("https_only", v).apply() }
+
     /** DNS servers for Alpine and apps, comma-separated; empty uses the network's (see [DnsConfig]). */
     var appsDns: String
         get() = prefs.getString("apps_dns", "")!!

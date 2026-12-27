@@ -684,4 +684,6 @@
     <string name="battery_guard_not_charging_title">Зарядка не возобновилась</string>
     <string name="battery_guard_not_charging_body">Защита батареи попросила розетку включиться %1$d мин назад, но телефон всё ещё не заряжается (%2$d%%). Проверьте, отвечает ли розетка и есть ли питание у зарядного устройства.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="home_https_fingerprint">Отпечаток сертификата HTTPS (SHA-256)</string>
+    <string name="home_https_fingerprint_body">Прежде чем доверять сертификату, скачанному из панели управления (Настройки → HTTPS), проверьте, что его отпечаток совпадает с этим.</string>
 </resources>

@@ -675,4 +675,6 @@
     <string name="battery_guard_not_charging_title">尚未恢復充電</string>
     <string name="battery_guard_not_charging_body">電池保護在 %1$d 分鐘前要求插座開啟，但手機仍未充電（%2$d%%）。請確認插座有回應、充電器有電。</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="home_https_fingerprint">HTTPS 憑證指紋（SHA-256）</string>
+    <string name="home_https_fingerprint_body">在信任從網頁控制台（設定 → HTTPS）下載的憑證之前，請確認其指紋與此相符。</string>
 </resources>

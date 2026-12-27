@@ -153,4 +153,20 @@ class AuthSecurityTest {
         catch (_: IOException) {}
     }
     private fun parse(raw: String) = Http(0) { Response.ok() }.read(ByteArrayInputStream(raw.toByteArray()), "peer")
+
+    @Test fun httpsAndPlainHttpSessionsUseTheirOwnCookieNames() {
+        // A browser holding a Secure cookie refuses a plain-HTTP Set-Cookie with the same name,
+        // so the two transports must never share one (cookies are per host, not per port).
+        val https = AuthSecurity.sessionCookie("t1", secure = true)
+        val http = AuthSecurity.sessionCookie("t2", secure = false)
+        assertTrue(https, https.startsWith("__Host-hd_session=t1;") && https.endsWith("; Secure") && "Path=/;" in https && "Domain" !in https)
+        assertTrue(http, http.startsWith("hd_session=t2;") && "Secure" !in http)
+        assertNotEquals(https.substringBefore('='), http.substringBefore('='))
+        assertFalse("the old name, possibly still Secure in browsers, is not reused", "homedroid_session" in https + http)
+        assertTrue(AuthSecurity.sessionCookie("", secure = true, maxAgeSeconds = 0).contains("Max-Age=0;"))
+        val jar = mapOf("__Host-hd_session" to "a", "hd_session" to "b", "homedroid_session" to "old")
+        assertEquals(listOf("a", "b"), AuthSecurity.sessionTokens(jar::get))
+        assertEquals(listOf("b"), AuthSecurity.sessionTokens(mapOf("hd_session" to "b")::get))
+        assertEquals(setOf("__Host-hd_session", "hd_session", "homedroid_session"), AuthSecurity.SESSION_COOKIES.toSet())
+    }
 }
