@@ -3,6 +3,7 @@ package dev.homedroid
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.time.DayOfWeek
@@ -262,15 +263,34 @@ object BackupsCore {
 
     /** The saved state, or the defaults for text that is missing or damaged. */
     fun parseState(text: String?): State = try {
-        val o = JSONObject(text ?: "")
+        readState(text ?: "")
+    } catch (_: Exception) {
+        State(DEFAULT, 0, emptyMap())
+    }
+
+    const val DAMAGED = "The saved backup settings file is damaged; nothing was changed"
+
+    /** Whether [file] holds something that can't be read back; a missing or empty one is just unused. */
+    fun damaged(file: File): Boolean = file.exists() && try {
+        val text = file.readText()
+        if (text.isNotBlank()) readState(text)
+        false
+    } catch (_: Exception) { true }
+
+    /** Replaces [file] atomically; throws [IOException] if that fails or the file there is [damaged]. */
+    fun saveState(file: File, state: State) {
+        if (damaged(file)) throw IOException(DAMAGED)
+        if (!writeDurably(file, state.toJson().toString().toByteArray())) throw IOException("Could not save the backup settings")
+    }
+
+    private fun readState(text: String): State {
+        val o = JSONObject(text)
         val raw = o.getJSONObject("settings")
         // Saved settings were valid when saved; a module that has left the catalog since is reported when its backup runs.
         val ids = raw.optJSONArray("modules")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter(::validModuleId)
         val s = settings(JSONObject(raw.toString()).put("modules", JSONArray(ids)).put("enabled", false), ids.toSet()).getOrThrow()
-        State(Settings(raw.optBoolean("enabled"), s.modules, s.destination, s.keep, s.library, s.schedule), o.optLong("lastSlot"),
+        return State(Settings(raw.optBoolean("enabled"), s.modules, s.destination, s.keep, s.library, s.schedule), o.optLong("lastSlot"),
             results(o.optJSONObject("results")), results(o.optJSONObject("restores")))
-    } catch (_: Exception) {
-        State(DEFAULT, 0, emptyMap())
     }
 
     private fun results(r: JSONObject?): Map<String, Result> =

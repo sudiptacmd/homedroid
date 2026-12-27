@@ -661,12 +661,19 @@ class ServerService : Service() {
         val error = try {
             if (action == ACTION_CLEAR) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
-                withAppStopped(app) {
-                    wipe(app, apps, alpine, deleteLibrary)
-                    // Recreates the default settings the install script writes.
-                    val rc = alpine.run(app.install, Jobs::line, progress = true)
-                    if (rc == 0) null else "install script exited with $rc"
-                }.also { if (app.authSetup != null) dropTailscaleRoute(app, paths) }
+                // Before the wipe deletes the login, so a failed or killed clear can't leave the route saved.
+                if (app.authSetup != null) dropTailscaleRoute(app, paths)
+                try {
+                    withAppStopped(app) {
+                        wipe(app, apps, alpine, deleteLibrary)
+                        // Recreates the default settings the install script writes.
+                        val rc = alpine.run(app.install, Jobs::line, progress = true)
+                        if (rc == 0) null else "install script exited with $rc"
+                    }
+                } finally {
+                    // Again: it could be saved once more while the login still existed.
+                    if (app.authSetup != null) dropTailscaleRoute(app, paths)
+                }
             } else if (action == ACTION_UPDATE) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
                 // Single-app apk upgrades upgrade every apk package on disk and refresh global update
@@ -757,22 +764,33 @@ class ServerService : Service() {
         Backups(this).run(ids, scheduled, pauseOnly())
     }
 
-    /** Runs a block with only that module's services stopped, and starts them again however it ends; a module turned off stays off. */
-    private fun pauseOnly(): (AppDef, () -> Unit) -> Unit {
-        val cfg = Config(this)
-        return { app, block ->
-            if (cfg.isDisabled(app.id)) block()
-            else try {
-                withAppStopped(app, block)
-            } finally {
-                runCatching { reconcileSync() }.onFailure { Jobs.line("Couldn't restart ${app.name}: ${it.message ?: it.javaClass.simpleName}") }
-            }
+    /**
+     * Runs a block with only that module's services stopped, and starts them again however it ends. A module
+     * turned off stays off, but is held too: turning it on meanwhile only takes effect once the block is done.
+     */
+    private fun pauseOnly(): (AppDef, () -> Unit) -> Unit = { app, block ->
+        try {
+            withAppStopped(app, block)
+        } finally {
+            runCatching { reconcileSync() }.onFailure { Jobs.line("Couldn't restart ${app.name}: ${it.message ?: it.javaClass.simpleName}") }
         }
     }
 
     private fun runRestoreJob(id: String, file: String) {
         val cfg = Config(this)
-        Backups(this).restore(id, file, pauseOnly(),
+        val pause = pauseOnly()
+        // A backup from before the login was created must not come back published without one.
+        val pauseAndCheckLogin = { app: AppDef, block: () -> Unit ->
+            pause(app) {
+                try {
+                    block()
+                } finally {
+                    val paths = Paths(this)
+                    if (!AppAuth.isLoginConfigured(Apps(this, paths), app)) dropTailscaleRoute(app, paths)
+                }
+            }
+        }
+        Backups(this).restore(id, file, pauseAndCheckLogin,
             install = { app ->
                 val paths = Paths(this)
                 installApp(app, Apps(this, paths), Alpine(this, paths), paths)?.let { throw java.io.IOException(it) }
@@ -945,7 +963,7 @@ class ServerService : Service() {
             } else {
                 emptySet()
             }
-            reconcileSupervisor(forceRestart = restartNames)
+            reconcileSync(forceRestart = restartNames)
             if (unusable.isNotEmpty()) err = "No usable start command: ${unusable.joinToString()}. Set command or entrypoint."
         } catch (e: Exception) {
             err = e.message ?: e.javaClass.simpleName
@@ -964,7 +982,7 @@ class ServerService : Service() {
         var err: String? = null
         try {
             val alpine = Alpine(this, p)
-            reconcileSupervisor()
+            reconcileSync()
             for (svc in stack.services) {
                 val dir = stacks.imageDir(stack.id, svc.name)
                 alpine.removeGuestHost(dir)
@@ -1066,6 +1084,7 @@ class ServerService : Service() {
         val src = cluster?.state?.peer(from)
         Jobs.begin("Moving ${app.name} from ${src?.name ?: "another phone"}", app.name)
         var stoppedThere = false
+        var replacing = false
         val error = try {
             if (cluster == null || src == null) throw java.io.IOException("That phone left the cluster")
             fun call(method: String, path: String, body: org.json.JSONObject? = null): org.json.JSONObject {
@@ -1112,28 +1131,35 @@ class ServerService : Service() {
             val roots = apps.archiveRoots(app, cfg, alpine, library)
             val total = bytes + libraryBytes
             var shown = 0L
+            // Longer than the stop above: a backup of the app over there has to finish first.
+            val exportDeadline = System.currentTimeMillis() + 15 * 60_000
             while (true) {
                 val res = cluster.peerStream(src, "/api/modules/${app.id}/export?library=${if (library) 1 else 0}")
                 try {
-                    if (res.status == 409 && System.currentTimeMillis() < deadline) {
+                    if (res.status == 409 && System.currentTimeMillis() < exportDeadline) {
                         res.close()
                         Thread.sleep(1000)
                         continue
                     }
                     if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} answered ${res.status}" })
-                    // Replace this phone's settings and database; a library is merged, never emptied.
-                    for (p in app.data) alpine.removeGuest(p)
-                    val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
-                    apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
-                    AppArchive.read(roots, res.body, foldersOnly = true) { done ->
-                        Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY)
-                        if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+                    // Held stopped, so turning it on meanwhile can't start it on half-copied data.
+                    withAppStopped(app) {
+                        replacing = true
+                        // Replace this phone's settings and database; a library is merged, never emptied.
+                        for (p in app.data) alpine.removeGuest(p)
+                        val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
+                        apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
+                        AppArchive.read(roots, res.body, foldersOnly = true) { done ->
+                            Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY)
+                            if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+                        }
                     }
                     break
                 } finally {
                     res.close()
                 }
             }
+            replacing = false
             Jobs.line("Copied ${mb(total)}")
 
             cfg.setDisabled(app.id, false)
@@ -1150,6 +1176,8 @@ class ServerService : Service() {
             }
             null
         } catch (e: Exception) {
+            // Turned on during the copy: keep it off, or the next reconcile starts it on partial data.
+            if (replacing) cfg.setDisabled(app.id, true)
             if (stoppedThere && cluster != null && src != null) {
                 Jobs.line("Turning ${app.name} back on on ${src.name}")
                 try { cluster.peerJson(src, "POST", "/api/modules/${app.id}/enable") } catch (_: Exception) {}

@@ -74,6 +74,17 @@ class UpdaterCoreTest {
         assertNull("a final beats its beta", UpdaterCore.autoInstallRefusal("1.4.0", "1.4.0-beta", sums, apk))
     }
 
+    @Test fun installIsRefusedWhileAJobRunsEvenWithAnIdleUpdater() {
+        val why = UpdaterCore.installRefusal(updaterBusy = false, jobRunning = true)
+        assertEquals("Another job is running; wait for it to finish", why)
+    }
+
+    @Test fun installIsAllowedOnlyWhenNothingElseIsRunning() {
+        assertNull(UpdaterCore.installRefusal(updaterBusy = false, jobRunning = false))
+        assertEquals("An update is already in progress", UpdaterCore.installRefusal(updaterBusy = true, jobRunning = false))
+        assertEquals("An update is already in progress", UpdaterCore.installRefusal(updaterBusy = true, jobRunning = true))
+    }
+
     @Test fun downgradeAndSignerChecks() {
         assertTrue(UpdaterCore.isDowngrade(93, 94))
         assertFalse(UpdaterCore.isDowngrade(94, 94))

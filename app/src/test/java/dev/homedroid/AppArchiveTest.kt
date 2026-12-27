@@ -10,6 +10,8 @@ import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.nio.file.Files
 
 class AppArchiveTest {
@@ -143,5 +145,70 @@ class AppArchiveTest {
         val out = ByteArrayOutputStream()
         AppArchive.write(listOf(AppArchive.Root("data1", src)), out)
         assertThrows(IOException::class.java) { AppArchive.read(listOf(AppArchive.Root("data0", tmp.newFolder("d0"))), ByteArrayInputStream(out.toByteArray())) }
+    }
+
+    /** Runs [change] once, when the first bytes of a large file leave the archive's buffer: mid-copy. */
+    private fun changingOutput(change: () -> Unit) = object : OutputStream() {
+        private var done = false
+        override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            if (!done) { done = true; change() }
+        }
+    }
+
+    private fun assertWriteFails(expected: String, roots: List<AppArchive.Root>, out: OutputStream = ByteArrayOutputStream()) {
+        val e = assertThrows(IOException::class.java) { AppArchive.write(roots, out) }
+        assertTrue(e.message, e.message!!.contains(expected))
+    }
+
+    @Test fun aFileThatShrinksWhileCopyingFailsInsteadOfBeingPadded() {
+        val f = File(tmp.newFolder("shrink"), "big.bin").apply { writeBytes(ByteArray(200_000) { 1 }) }
+        val out = changingOutput { RandomAccessFile(f, "rw").use { it.setLength(10) } }
+        assertWriteFails("file changed while archiving: data0/big.bin", listOf(AppArchive.Root("data0", f.parentFile)), out)
+    }
+
+    @Test fun aFileThatGrowsWhileCopyingFailsInsteadOfBeingCut() {
+        val f = File(tmp.newFolder("grow"), "big.bin").apply { writeBytes(ByteArray(200_000) { 1 }) }
+        val out = changingOutput { f.appendText("more") }
+        assertWriteFails("file changed while archiving: data0/big.bin", listOf(AppArchive.Root("data0", f.parentFile)), out)
+    }
+
+    @Test fun aRootThatCannotBeLookedUpFailsButAMissingOneIsLeftOut() {
+        // A path under a regular file fails for any user, root included.
+        val blocked = File(tmp.newFile("plain"), "child")
+        assertWriteFails("could not read data0", listOf(AppArchive.Root("data0", blocked)))
+        assertThrows(IOException::class.java) { AppArchive.size(listOf(AppArchive.Root("data0", blocked))) }
+        val out = ByteArrayOutputStream()
+        AppArchive.write(listOf(AppArchive.Root("data0", File(tmp.root, "missing"))), out)
+        assertEquals(emptySet<String>(), AppArchive.rootNames(ByteArrayInputStream(out.toByteArray())))
+    }
+
+    @Test fun anUnreadableFileOrFolderFailsTheArchive() {
+        for (folder in listOf(false, true)) {
+            val dir = tmp.newFolder("locked-$folder")
+            val locked = File(dir, "db/locked").apply {
+                parentFile.mkdirs()
+                if (folder) mkdirs() else writeText("x")
+            }
+            locked.setReadable(false, false)
+            try {
+                assumeTrue("permissions don't stop this user", !locked.canRead())
+                assertWriteFails("could not read data0/db/locked", listOf(AppArchive.Root("data0", dir)))
+            } finally {
+                locked.setReadable(true, false)
+            }
+        }
+    }
+
+    @Test fun anUnreadableSkippedFolderDoesNotFailTheArchive() {
+        val dir = tmp.newFolder("with-lib")
+        val lib = File(dir, "storage").apply { mkdirs() }
+        lib.setReadable(false, false)
+        try {
+            assumeTrue("permissions don't stop this user", !lib.canRead())
+            AppArchive.write(listOf(AppArchive.Root("appdata", dir, lib)), ByteArrayOutputStream())
+        } finally {
+            lib.setReadable(true, false)
+        }
     }
 }
