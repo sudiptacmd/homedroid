@@ -26,25 +26,26 @@ object AppUpdates {
 
     fun statusFor(ctx: Context, apps: Apps, alpine: Alpine, app: AppDef): AppUpdatesCore.UpdateInfo? {
         if (!apps.isInstalled(app)) return null
-        val nowSec = System.currentTimeMillis() / 1000
+        // Local evaluations carry no `checkedAt`: a per-call time would change the polled
+        // /api/modules body every second, so its ETag would never match.
         val spec = app.update
         return when (spec.kind) {
-            "manual" -> AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, checkedAt = nowSec)
+            "manual" -> AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN)
             "oci" -> {
                 val refs = app.images.keys.associateWith { key -> Oci.installedRef(apps.imageDir(app, key)) }
-                AppUpdatesCore.checkOci(app.images, refs, nowSec)
+                AppUpdatesCore.checkOci(app.images, refs)
             }
             "oci-remote" -> {
                 val refs = app.images.keys.associateWith { key -> Oci.installedRef(apps.imageDir(app, key)) }
                 // If the user edited the image ref locally, surface outdated immediately without network I/O.
-                val localCheck = AppUpdatesCore.checkOci(app.images, refs, nowSec)
+                val localCheck = AppUpdatesCore.checkOci(app.images, refs)
                 if (localCheck.status == AppUpdatesCore.STATUS_OUTDATED) localCheck
                 else onlineCache[app.id] ?: AppUpdatesCore.UpdateInfo(
                     status = if (checking) AppUpdatesCore.STATUS_CHECKING else AppUpdatesCore.STATUS_UNKNOWN,
                     installedVersion = localCheck.installedVersion,
                 )
             }
-            "stamp" -> stampStatus(ctx, alpine, app, spec, nowSec)
+            "stamp" -> stampStatus(ctx, alpine, app, spec)
             "apk" -> onlineCache[app.id] ?: AppUpdatesCore.UpdateInfo(
                 status = if (checking) AppUpdatesCore.STATUS_CHECKING else AppUpdatesCore.STATUS_UNKNOWN,
                 installedVersion = spec.packages.firstOrNull()?.let { readApkInstalled(alpine)[it] },
@@ -57,7 +58,7 @@ object AppUpdates {
                 status = if (checking) AppUpdatesCore.STATUS_CHECKING else AppUpdatesCore.STATUS_UNKNOWN,
                 installedVersion = AppUpdatesCore.readNpmInstalled(alpine.root, spec.packageName),
             )
-            else -> AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, checkedAt = nowSec)
+            else -> AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN)
         }
     }
 
@@ -319,7 +320,6 @@ object AppUpdates {
         alpine: Alpine,
         app: AppDef,
         spec: UpdateSpec,
-        nowSec: Long,
     ): AppUpdatesCore.UpdateInfo {
         val file = AppUpdatesCore.guestFile(alpine.root, spec.file)
         val installedStamp = if (alpine.installed && file != null) {
@@ -331,13 +331,13 @@ object AppUpdates {
             spec.source == "media-stack" -> {
                 val arch = AppUpdatesCore.alpineArchFor(Paths(ctx).libDir.name)
                 val target = arch?.let { mediaTargets(ctx)[app.id to it] }
-                    ?: return AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, checkedAt = nowSec)
+                    ?: return AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN)
                 target.sha256 to target.version
             }
             spec.target != null -> spec.target to null
-            else -> return AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, checkedAt = nowSec)
+            else -> return AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN)
         }
-        return AppUpdatesCore.checkStamp(installedStamp, expectedStamp, displayVersion, nowSec)
+        return AppUpdatesCore.checkStamp(installedStamp, expectedStamp, displayVersion)
     }
 
     private fun mediaTargets(ctx: Context): Map<Pair<String, String>, AppUpdatesCore.MediaStackTarget> {

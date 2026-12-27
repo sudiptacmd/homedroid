@@ -261,4 +261,15 @@ class AppUpdatesCoreTest {
         val unknown = AppUpdatesCore.checkNpm(null, """{"version":"0.1.211"}""", nowSec = 100L)
         assertEquals(AppUpdatesCore.STATUS_UNKNOWN, unknown.status)
     }
+
+    @Test fun localEvaluationsSerializeIdenticallyAcrossPolls() {
+        val images = mapOf("server" to "docker.io/library/nginx:1.27.0")
+        val oci = { AppUpdatesCore.checkOci(images, images).toJson().toString() }
+        val stamp = { AppUpdatesCore.checkStamp("v1", "v1").toJson().toString() }
+
+        assertEquals(0L, AppUpdatesCore.checkOci(images, images).checkedAt)
+        assertEquals(0L, AppUpdatesCore.checkStamp("v1", "v1").checkedAt)
+        assertEquals(oci(), oci())
+        assertEquals(stamp(), stamp())
+    }
 }
