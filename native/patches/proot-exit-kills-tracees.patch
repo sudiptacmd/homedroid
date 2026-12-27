@@ -1,0 +1,37 @@
+--- a/src/tracee/event.c
++++ b/src/tracee/event.c
+@@ -52,6 +52,10 @@
+ #include "attribute.h"
+ #include "compat.h"
+ 
++#ifndef PTRACE_O_EXITKILL
++#    define PTRACE_O_EXITKILL	0x00100000
++#endif
++
+ static bool seccomp_after_ptrace_enter = false;
+ static bool seccomp_ptrace_event_supported = false;
+ 
+@@ -530,9 +534,21 @@
+ 
+ 			deliver_sigtrap = true;
+ 
+-			/* Try to enable seccomp mode 2...  */
++			/* Try to enable seccomp mode 2...
++			 *
++			 * Homedroid: and have the kernel kill the tracees
++			 * if PRoot gets killed.  Their filtered syscalls
++			 * fail without a tracer, so those in a session of
++			 * their own, which a kill of PRoot's process group
++			 * doesn't reach, stayed behind: Chromium's kept a
++			 * CPU core busy each.  Before Linux 3.8 the option
++			 * is an error.  */
+ 			status = ptrace(PTRACE_SETOPTIONS, tracee->pid, NULL,
+-					default_ptrace_options | PTRACE_O_TRACESECCOMP);
++					default_ptrace_options | PTRACE_O_TRACESECCOMP
++					| PTRACE_O_EXITKILL);
++			if (status < 0)
++				status = ptrace(PTRACE_SETOPTIONS, tracee->pid, NULL,
++						default_ptrace_options | PTRACE_O_TRACESECCOMP);
+ 			if (status < 0) {
+ 				/* ... otherwise use default options only.  */
+ 				status = ptrace(PTRACE_SETOPTIONS, tracee->pid, NULL,

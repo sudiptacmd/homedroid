@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: 22
 
-      # tests/proot-proc-fd.test.cjs builds the patched proot for the runner and runs it.
+      # tests/proot-proc-fd.test.cjs and proot-exit-kill.test.cjs build the patched proot for the runner and run it.
       - name: Install talloc
         run: sudo apt-get update -q && sudo apt-get install -yq libtalloc-dev
 

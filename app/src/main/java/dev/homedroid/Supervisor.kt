@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
  *
  * Every daemon starts in its own session (setsid), and stops are sent to that whole process
  * group. Signalling only the direct child isn't enough: proot ignores SIGTERM, and killing it
- * orphans the program it was tracing.
+ * kills the program it was tracing, which then can't shut down cleanly.
  */
 class Supervisor internal constructor(
     private val logsDir: File,
