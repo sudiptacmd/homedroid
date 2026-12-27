@@ -516,6 +516,26 @@ test('opentubex-sync installs as one closed card without a web page or connectio
   assert.equal(mod.hasConnection, false);
   assert.equal(mod.resources.ram, '20–40 MB');
 });
+test('flow-sync exposes its beta warning and one-time admin token after install', async t => {
+  const f = await fixture(t);
+  const before = (await f.request('modules')).data.apps.find(a => a.id === 'flow-sync');
+  assert.equal(before.installed, false);
+  assert.equal(before.port, 8080);
+  assert.equal(before.openable, false);
+  assert.match(before.description, /beta/i);
+  assert.match(before.description, /cannot guarantee/i);
+  assert.equal((await f.request('modules/flow-sync/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'flow-sync')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'flow-sync');
+  assert.deepEqual(mod.services, ['flow-sync-server']);
+  assert.equal(mod.hasLoginNotice, true);
+  assert.match(mod.notice, /Flow Sync beta admin token/);
+  assert.match(mod.notice, /•{6}/);
+  assert.equal(mod.resources.ram, '60–100 MB (estimate)');
+  const notice = await f.request('modules/flow-sync/notice');
+  assert.match(notice.data.notice, /0123456789abcdef/);
+});
 test('ytptube installs as one card with a first-run notice and the downloads folder', async t => {
   const f = await fixture(t);
   const before = (await f.request('modules')).data.apps.find(a => a.id === 'ytptube');

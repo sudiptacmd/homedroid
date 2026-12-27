@@ -1240,6 +1240,57 @@
     }
   },
   {
+    "id": "flow-sync",
+    "name": "Flow Sync",
+    "description": "Flow Sync server for linked devices in Flow and Flow Desktop. It stores encrypted sync data. This is a beta server and Homedroid cannot guarantee that it will work. Use the admin token once in Flow to claim this instance; use HTTPS through a domain or tunnel when connecting from outside your trusted LAN.",
+    "port": 8080,
+    "openable": false,
+    "size": "≈ 60 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "ghcr.io/flow-tube/flow-sync:0.1.0-beta"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "run": [
+          "-e",
+          "const fs=require('node:fs');const crypto=require('node:crypto');const f='/data/admin_token';if(!fs.existsSync(f))fs.writeFileSync(f,crypto.randomBytes(32).toString('hex')+'\\n',{mode:0o600});process.env.FLOW_SYNC_ADMIN_TOKEN=fs.readFileSync(f,'utf8').trim();require('/app/node.cjs')"
+        ],
+        "env": {
+          "NODE_ENV": "production",
+          "PORT": "8080",
+          "FLOW_SYNC_DATA": "/data/flow-sync.db"
+        },
+        "binds": [
+          [
+            "@data",
+            "/data"
+          ]
+        ]
+      }
+    ],
+    "notice": {
+      "fields": {
+        "token": {
+          "file": "@data/admin_token"
+        }
+      },
+      "text": "Flow Sync beta admin token (use once in Flow to claim this instance): {token}"
+    },
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
     "id": "ytptube",
     "name": "YTPTube",
     "description": "Web interface for yt-dlp: queue downloads from YouTube and many other sites, make presets and scheduled tasks, and watch or download the results from your browser. Create your administrator account on first open. Downloads go to the Downloads folder; yt-dlp is the version bundled with the pinned image and changes only when you update the module. File actions in the browser (rename, delete) are off; set YTP_BROWSER_CONTROL_ENABLED=true in config/.env to allow them.",

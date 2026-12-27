@@ -55,6 +55,7 @@ const LOGIN_NOTICES = {
   qbittorrent: {password: 'Xk3pQ9mZ2vB7nL4tR8cW', text: 'Web UI login: admin / {password} (also used by the torrent command, Radarr, Sonarr and Prowlarr; if you change it in Tools → Options → Web UI, update those too)'},
   adguard: {password: 'hd7Tq2Lw', text: 'Web UI login: admin / {password} · DNS on port 1053; open the setup guide to point your devices at it'},
   syncthing: {password: 'st9Km4Px', text: "Web UI login: admin / {password} · show this phone's device ID under Actions → Show ID to pair your other devices"},
+  'flow-sync': {password: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', text: 'Flow Sync beta admin token (use once in Flow to claim this instance): {password}'},
 };
 const loginNotice = (id, masked) => LOGIN_NOTICES[id].text.replace('{password}', masked ? '\u2022\u2022\u2022\u2022\u2022\u2022' : LOGIN_NOTICES[id].password);
 const f = (name, size, ageDays = 3) => ({name, dir: false, size, modified: now() - ageDays * DAY - Math.floor(rand(0, DAY))});
