@@ -3,6 +3,7 @@ package dev.homedroid
 import android.content.Context
 import org.json.JSONArray
 import java.io.File
+import java.io.IOException
 
 /**
  * Persistence and Supervisor spec builder for user-defined OCI Compose stacks.
@@ -13,14 +14,8 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
     private val store = File(paths.root, "compose-stacks.json")
 
     fun all(): List<ComposeCore.StackDef> = synchronized(LOCK) {
-        stacksCache.get(store) { file ->
-            try {
-                val arr = JSONArray(file.readText())
-                (0 until arr.length()).map { ComposeCore.fromJson(arr.getJSONObject(it)) }
-            } catch (_: Exception) {
-                emptyList()
-            }
-        } ?: emptyList()
+        // For reading only: changes go through readStacks, which refuses a damaged file.
+        stacksCache.get(store) { file -> runCatching { readStacks(file) }.getOrDefault(emptyList()) } ?: emptyList()
     }
 
     fun get(id: String): ComposeCore.StackDef? = all().firstOrNull { it.id == id }
@@ -34,7 +29,7 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Stack name is required" }
         val services = ComposeCore.parseCompose(yaml)
-        val existing = all()
+        val existing = readStacks(store)
         val base = ComposeCore.slugify(cleanName)
         var id = base
         var n = 2
@@ -55,7 +50,7 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
     }
 
     fun update(id: String, yaml: String, name: String? = null): ComposeCore.StackDef = synchronized(LOCK) {
-        val existing = all()
+        val existing = readStacks(store)
         val cur = existing.firstOrNull { it.id == id } ?: throw NoSuchElementException("Unknown stack '$id'")
         val services = ComposeCore.parseCompose(yaml)
         val updated = cur.copy(
@@ -68,7 +63,7 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
     }
 
     fun setEnabled(id: String, enabled: Boolean): ComposeCore.StackDef = synchronized(LOCK) {
-        val existing = all()
+        val existing = readStacks(store)
         val cur = existing.firstOrNull { it.id == id } ?: throw NoSuchElementException("Unknown stack '$id'")
         val updated = cur.copy(enabled = enabled)
         save(existing.map { if (it.id == id) updated else it })
@@ -76,7 +71,7 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
     }
 
     fun remove(id: String): ComposeCore.StackDef? = synchronized(LOCK) {
-        val existing = all()
+        val existing = readStacks(store)
         val cur = existing.firstOrNull { it.id == id } ?: return null
         save(existing.filterNot { it.id == id })
         cur
@@ -124,20 +119,35 @@ class ComposeStacks(private val ctx: Context, private val paths: Paths) {
     }
 
     private fun save(stacks: List<ComposeCore.StackDef>) {
-        store.parentFile?.mkdirs()
-        val arr = JSONArray()
-        stacks.forEach { arr.put(ComposeCore.toJson(it)) }
-        val tmp = File(store.parentFile, "${store.name}.tmp")
-        tmp.writeText(arr.toString(2))
-        if (!tmp.renameTo(store)) {
-            store.writeText(arr.toString(2))
-            tmp.delete()
-        }
+        writeStacks(store, stacks)
         stacksCache.invalidate(store)
     }
 
     companion object {
         private val LOCK = Any()
         private val stacksCache = StatFileCache<List<ComposeCore.StackDef>>(maxEntries = 4)
+        private const val DAMAGED = "The saved Compose stacks file is damaged; nothing was changed"
+
+        /** Every stack in [store] (none if it is missing or empty). Throws [IllegalArgumentException] if damaged. */
+        internal fun readStacks(store: File): List<ComposeCore.StackDef> {
+            if (!store.exists()) return emptyList()
+            return try {
+                val text = store.readText()
+                if (text.isBlank()) return emptyList()
+                val arr = JSONArray(text)
+                (0 until arr.length()).map { ComposeCore.fromJson(arr.getJSONObject(it)) }
+            } catch (e: Exception) {
+                throw IllegalArgumentException(DAMAGED, e)
+            }
+        }
+
+        /** Replaces [store] atomically, never over a damaged one. */
+        internal fun writeStacks(store: File, stacks: List<ComposeCore.StackDef>) {
+            readStacks(store)
+            store.parentFile?.mkdirs()
+            val arr = JSONArray()
+            stacks.forEach { arr.put(ComposeCore.toJson(it)) }
+            if (!writeDurably(store, arr.toString(2).toByteArray())) throw IOException("Could not save ${store.name}")
+        }
     }
 }

@@ -136,9 +136,7 @@ class CustomApps(context: Context) {
 
     private fun writeRaw(list: List<CustomAppsCore.CustomAppConfig>) {
         val arr = JSONArray().apply { list.forEach { put(CustomAppsCore.toStoredJson(it)) } }
-        val tmp = File(file.parentFile, "custom-apps.json.tmp")
-        tmp.writeText(arr.toString())
-        if (!tmp.renameTo(file)) throw IOException("Could not save custom-apps.json")
+        if (!writeDurably(file, arr.toString().toByteArray())) throw IOException("Could not save custom-apps.json")
         cachedStamp = "${file.lastModified()}:${file.length()}"
         cachedList = list
     }
