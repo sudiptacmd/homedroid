@@ -602,13 +602,18 @@ class ServerService : Service() {
             autoModulesDay = day
             autoModulesAttempts = 0
             autoModulesRetryAt = null
+            // A check from an older day may never finish (an apk process that hangs); don't carry it over.
+            autoModulesChecking = false
         }
         // Admitted through Jobs.enqueue below, which counts queued jobs too.
         if (!running || Jobs.busy) return
         if (!autoModulesChecking) {
             if (autoModulesRetryAt?.let { now.isBefore(it) } == true) return
-            AppUpdates.maybeCheckAsync(this, force = true)
-            autoModulesChecking = true
+            val started = AppUpdates.maybeCheckAsync(this, force = true)
+            // A job that started since the check above means no check ran: look again next tick instead
+            // of settling the day with the cache the job just cleared.
+            if (!started && Jobs.busy) return
+            autoModulesChecking = started
         }
         if (AppUpdates.checking) return
         autoModulesChecking = false
