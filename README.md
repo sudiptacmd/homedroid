@@ -342,7 +342,7 @@ device.
 | OpenMausBot | 120–260 MB | low | Node.js harness and Obscura headless browser stay resident; CPU rises briefly while running tools or live browser view. |
 | Gentle Engram | 15–110 MB | low | Static Go memory server (~15–40 MB); enabling optional Engram Cloud adds PostgreSQL and engram cloud serve (~70–110 MB total). |
 | Gentle Shell | 65–200 MB | medium | Gentle Shell Server and SSH bridge stay light at idle; active coding agent sessions raise memory and CPU use. |
-| T3 Code | from 410 MB | medium | About 410 MB idle, measured in an x86_64 container and not yet on a phone; running coding agents, the built-in browser (200–380 MB while a page is open) and the optional T3 Connect tunnel add more. |
+| T3 Code | from 410 MB | medium | About 410 MB idle, measured in an x86_64 container and not yet on a phone; running coding agents, the built-in browser (220–550 MB while pages are open) and the optional T3 Connect tunnel add more. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -652,7 +652,7 @@ the catalog pins.
 
 Agents in **T3 Code** can open, use and check web pages in T3 Code's own browser, and you can watch it or take
 over from T3 Code. Homedroid adds the packages it needs (about 4 MB to download) when the module starts. T3 Code
-downloads the browser itself the first time it opens one (about 280 MB of storage). It takes 200–380 MB of memory
+downloads the browser itself the first time it opens one (about 280 MB of storage). It takes 220–550 MB of memory
 while a page is open.
 
 **This browser runs without Chrome's sandbox**, which can't start inside an Android app. A malicious page that
