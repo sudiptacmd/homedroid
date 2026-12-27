@@ -312,6 +312,7 @@ test('t3code catalog module is configured as a Debian OCI service with verified 
   assert.equal(svc.env.T3CODE_HOST, '127.0.0.1');
   assert.equal(svc.env.T3CODE_PORT, '3773');
   assert.equal(svc.env.IS_SANDBOX, '1');
+  assert.equal(svc.env.T3CODE_SERVER_BROWSER_SANDBOX, '0', "Chrome's sandbox cannot start as root, so T3 Code's browser would not either");
 
   const script = svc.run[2];
   assert.match(script, /^T3_VER=0\.1\.18$/m);

@@ -16,6 +16,12 @@ function phone(t) {
   const put = (p, text, mode) => { fs.mkdirSync(path.dirname(at(p)), {recursive: true}); fs.writeFileSync(at(p), text, {mode}); };
   const sh = '#!/bin/sh\n';
   put('bin/curl', sh + 'exit 22\n', 0o755);
+  // Debian's package tools: `missing` lists what is not installed, `calls` what was run. Offline, apt-get fails.
+  put('missing', '');
+  put('bin/dpkg-query', `${sh}shift 3\nfor p; do s=$(sed -n "s/^$p //p" '${at('missing')}'); echo "$p \${s:-installed}"; done\n`, 0o755);
+  put('bin/dpkg', `${sh}echo "dpkg $*" >> '${at('calls')}'\n`, 0o755);
+  put('bin/apt-get', `${sh}echo "apt-get $*" >> '${at('calls')}'\nif [ -e '${at('offline')}' ]; then echo 'E: no network' >&2; exit 100; fi
+case "$*" in *install*) : > '${at('missing')}';; esac\necho 'Reading package lists...'\n`, 0o755);
   put('opt/t3', sh + 'exit 0\n', 0o755);
   put('opt/.version', '0.1.18');
   fs.mkdirSync(at('image'), {recursive: true}); fs.mkdirSync(at('home'), {recursive: true});
@@ -69,4 +75,38 @@ test('a Codex cache that proot cannot delete does not stop the start', t => {
   assert.equal(res.status, 0, res.stderr);
   assert.equal(p.read('home/.codex/auth'), 'codex');
   assert.equal(p.has('home/.codex/.tmp'), false);
+});
+
+test("the packages T3 Code's browser needs are installed once", t => {
+  const p = phone(t);
+  p.put('missing', 'libnss3 not-installed\n');
+  const first = p.start();
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /^Installing what T3 Code's browser needs\.\.\.\nSTARTED/m, 'a success adds nothing else to the log');
+  const calls = p.read('calls').trim().split('\n');
+  assert.equal(calls.length, 3);
+  assert.match(calls[0], /^dpkg .*--configure -a$/, 'finishes an install that a killed app left half done');
+  assert.match(calls[1], /^apt-get .*update$/);
+  assert.match(calls[2], /^apt-get .*install -y --no-install-recommends libnss3 .*libgbm1 .*fonts-liberation$/);
+  assert.equal(p.start().status, 0);
+  assert.equal(p.read('calls').trim().split('\n').length, 3, 'the next start runs no package tool');
+});
+
+test("a package that is only half installed is not taken for installed", t => {
+  const p = phone(t);
+  p.put('missing', 'fonts-liberation half-configured\n');
+  assert.equal(p.start().status, 0);
+  assert.match(p.read('calls'), /install -y/);
+});
+
+test("without a network T3 Code starts without its browser's packages and tries again next time", t => {
+  const p = phone(t);
+  p.put('missing', 'libnss3 not-installed\n'); p.put('offline', '');
+  const res = p.start();
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /E: no network\nCould not install it; trying again on the next start\nSTARTED/);
+  fs.rmSync(p.at('offline'));
+  const next = p.start();
+  assert.doesNotMatch(next.stdout, /Could not install it/);
+  assert.equal(p.read('missing'), '');
 });

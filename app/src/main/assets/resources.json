@@ -42,5 +42,5 @@
   "openmausbot": {"ram": "120–260 MB", "cpu": "low", "note": "Node.js harness and Obscura headless browser stay resident; CPU rises briefly while running tools or live browser view."},
   "gentle-engram": {"ram": "15–110 MB", "cpu": "low", "note": "Static Go memory server (~15–40 MB); enabling optional Engram Cloud adds PostgreSQL and engram cloud serve (~70–110 MB total)."},
   "gentle-shell": {"ram": "65–200 MB", "cpu": "medium", "note": "Gentle Shell Server and SSH bridge stay light at idle; active coding agent sessions raise memory and CPU use."},
-  "t3code": {"ram": "from 410 MB", "cpu": "medium", "note": "About 410 MB idle, measured in an x86_64 container and not yet on a phone; running coding agents and the optional T3 Connect tunnel add more."}
+  "t3code": {"ram": "from 410 MB", "cpu": "medium", "note": "About 410 MB idle, measured in an x86_64 container and not yet on a phone; running coding agents, the built-in browser (200–380 MB while a page is open) and the optional T3 Connect tunnel add more."}
 }
