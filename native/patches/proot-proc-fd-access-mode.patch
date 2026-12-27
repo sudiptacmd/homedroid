@@ -1,0 +1,32 @@
+--- a/src/extension/fake_id0/fake_id0.c
++++ b/src/extension/fake_id0/fake_id0.c
+@@ -794,6 +794,7 @@
+ 			char fdinfo_path[64];
+ 			char line[64];
+ 			unsigned int existing_flags = 0;
++			struct stat target;
+ 			FILE *fdinfo;
+ 
+ 			snprintf(fdinfo_path, sizeof(fdinfo_path),
+@@ -808,6 +809,21 @@
+ 			}
+ 			if (existing_flags & O_PATH)
+ 				return 0;
++
++			/* Homedroid: dup() keeps the access mode too, so a
++			 * program that reopens its own writable file or memfd
++			 * read-only got a writable descriptor.  Chromium
++			 * checks that descriptor before it shares memory with
++			 * another process, and aborts.  Let the kernel reopen
++			 * regular files (memfds included): it answers with a
++			 * read-only descriptor, or with the error that the
++			 * program would get without PRoot.  Pipes, sockets,
++			 * ttys, and every request to write still need dup().  */
++			if ((peek_reg(tracee, CURRENT, SYSARG_3) & O_ACCMODE) == O_RDONLY
++			    && (existing_flags & O_ACCMODE) != O_RDONLY
++			    && stat(path, &target) == 0
++			    && S_ISREG(target.st_mode))
++				return 0;
+ 		}
+ 
+ 		set_sysnum(tracee, PR_dup);
