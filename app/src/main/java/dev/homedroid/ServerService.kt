@@ -719,6 +719,8 @@ class ServerService : Service() {
             } else {
                 // Stop it before deleting its files.
                 apps.markInstalled(app, false)
+                if (apps.isInstalled(app)) throw IOException("Could not remove the install marker for ${app.id}")
+                Config(this).clearRemovedModuleSettings(app.id)
                 val routeRemoved = removeTailscaleRoute(app)
                 reconcileSync()
                 if (routeRemoved) applyTailscaleAsync(paths)
