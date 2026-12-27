@@ -3320,7 +3320,7 @@ async function run(promise, done) {
  * Nested: when #modal is already open, the question opens its own transient <dialog> on
  * document.body, so the sheet underneath keeps its form, its onclose handler and its state.
  */
-function ask({title, text = '', html = '', confirm = 'OK', cancel = 'Cancel', locale = null, danger = false, checks = [], input = null}) {
+function ask({title, text = '', html = '', confirm = 'OK', cancel = 'Cancel', locale = null, danger = false, checks = [], input = null, choices = []}) {
   const main = $('#modal'), nested = !!main?.open;
   const langAttr = locale ? ` lang="${esc(locale)}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}"` : '';
   // #modal already carries aria-labelledby="modalTitle", so a nested question drops the id.
@@ -3328,6 +3328,7 @@ function ask({title, text = '', html = '', confirm = 'OK', cancel = 'Cancel', lo
     <div class="dlg-head"><h3${nested ? '' : ' id="modalTitle"'}>${esc(title)}</h3></div>
     <div class="dlg-body">
       ${text ? `<div>${esc(text)}</div>` : ''}${html}
+      ${choices.map((c, i) => '<label class="check"><input type="radio" name="choice" value="' + esc(c.value) + '"' + (i === 0 ? ' checked' : '') + '><span>' + esc(c.label) + (c.hint ? '<br><span class="hint">' + esc(c.hint) + '</span>' : '') + '</span></label>').join('')}
       ${checks.map((c, i) => `<label class="check"><input type="checkbox" name="c${i}"><span>${esc(c.label)}${c.hint ? `<br><span class="hint">${esc(c.hint)}</span>` : ''}</span></label>`).join('')}
       ${input ? `<label class="field">${esc(input.label)}<input name="value" value="${esc(input.value || '')}" placeholder="${esc(input.placeholder || '')}" type="${input.type || 'text'}" autocomplete="off" spellcheck="false"></label>` : ''}
     </div>
@@ -3352,6 +3353,7 @@ function ask({title, text = '', html = '', confirm = 'OK', cancel = 'Cancel', lo
       const result = dlg.returnValue !== 'ok' ? null : {
         checks: checks.map((_, i) => form.elements['c' + i].checked),
         value: input ? form.elements.value.value.trim() : '',
+        choice: choices.length ? form.querySelector('input[name="choice"]:checked')?.value || choices[0].value : '',
       };
       if (nested) dlg.remove();
       resolve(result);
@@ -7358,7 +7360,25 @@ const ACT = {
   },
   restartSvc: b => run(api(`services/${encodeURIComponent(b.dataset.svc)}/restart`, {method: 'POST'}), 'Restarting ' + b.dataset.name),
   toggleJob(b) { const el = b.closest('#jobBox, #depJob, #bkJob'); el._open = !el.querySelector('pre'); el._html = null; refresh(); },
-  install(b) { const x = findMod(b.dataset.id); run(api(`modules/${x.id}/install`, {method: 'POST'}), `Installing ${x.name}`); },
+  async install(b) {
+    const x = findMod(b.dataset.id);
+    let body;
+    if (x.id === 'mariadb') {
+      const de = (navigator.language || '').toLowerCase().startsWith('de');
+      const choice = await ask({
+        title: de ? 'MariaDB – Netzwerkerreichbarkeit' : 'MariaDB – Network access',
+        text: de ? 'Wo soll MariaDB erreichbar sein?' : 'Where should MariaDB be reachable?',
+        confirm: de ? 'Installieren' : 'Install',
+        choices: [
+          {value: 'local', label: de ? 'Nur lokal' : 'Local only', hint: de ? 'Nur dieses Handy und lokale Anwendungen (127.0.0.1).' : 'This phone and local apps only (127.0.0.1).'},
+          {value: 'lan', label: de ? 'Lokales Netzwerk' : 'Local network', hint: de ? 'Zusätzlich Geräte aus 192.168.*.*.' : 'Also devices from 192.168.*.*.'},
+        ],
+      });
+      if (!choice) return;
+      body = {networkMode: choice.choice};
+    }
+    run(api(`modules/${x.id}/install`, {method: 'POST', body}), `Installing ${x.name}`);
+  },
   modConnection: b => showModuleConnection(b.dataset.id),
   modNotice: b => showModuleNotice(b.dataset.id),
   dismissSetupNotice: b => run(api(`modules/${encodeURIComponent(b.dataset.id)}/dismiss-setup-notice`, {method: 'POST'}), ''),
