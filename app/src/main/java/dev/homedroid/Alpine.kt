@@ -117,7 +117,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         put("PROOT_LOADER", paths.exe("proot-loader"))
         File(paths.exe("proot-loader32")).takeIf { it.exists() }?.let { put("PROOT_LOADER_32", it.path) }
         put("PROOT_TMP_DIR", paths.tmp.path)
-        if (!seccompWorks()) put("PROOT_NO_SECCOMP", "1")
+        putAll(prootFlags())
     }
 
     /** One-line shell command that opens a login shell in Alpine, for the `alpine` alias. */
@@ -447,28 +447,22 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         return DnsConfig.servers(found, custom, ipv4)
     }
 
-    /**
-     * Android's app seccomp policy rejects fork(2) on ABIs that have it (x86_64, armv7), and
-     * musl uses it. proot rewrites it into clone(2), but only in plain ptrace mode, so probe
-     * whether the faster seccomp mode can fork here. It also reads the guest clock: 32-bit musl
-     * asks for the time with syscalls the phone may answer wrongly (#258), and the plain ptrace
-     * mode is the one where proot answers them itself before the phone's policy sees them.
-     */
-    private fun seccompWorks(): Boolean {
-        cachedSeccomp?.let { return it }
-        val ok = try {
-            val pb = ProcessBuilder(command(listOf("/bin/sh", "-c", "/bin/true; /bin/true; date +%s")))
-                .directory(paths.home).redirectErrorStream(true)
-            pb.environment()["PROOT_LOADER"] = paths.exe("proot-loader")
-            pb.environment()["PROOT_TMP_DIR"] = paths.tmp.path
-            val p = pb.start()
-            val out = String(p.inputStream.readBytes())
-            AlpineClockCore.probePassed(p.waitFor(), out, System.currentTimeMillis())
-        } catch (_: IOException) {
-            false
-        }
-        cachedSeccomp = ok
-        return ok
+    /** Probe fork and guest wall time once per process, preferring seccomp acceleration. */
+    private fun prootFlags(): Map<String, String> =
+        cachedProotFlags ?: AlpineClockCore.selectFlags(paths.libDir.name == "arm", ::probeProot)
+            .also { cachedProotFlags = it }
+
+    private fun probeProot(flags: Map<String, String>): Boolean = try {
+        val pb = ProcessBuilder(command(listOf("/bin/sh", "-c", "/bin/true; /bin/true; date +%s")))
+            .directory(paths.home).redirectErrorStream(true)
+        pb.environment()["PROOT_LOADER"] = paths.exe("proot-loader")
+        pb.environment()["PROOT_TMP_DIR"] = paths.tmp.path
+        pb.environment().putAll(flags)
+        val p = pb.start()
+        val out = String(p.inputStream.readBytes())
+        AlpineClockCore.probePassed(p.waitFor(), out, System.currentTimeMillis())
+    } catch (_: IOException) {
+        false
     }
 
     private fun arch(): String = when (File(ctx.applicationInfo.nativeLibraryDir).name) {
@@ -498,7 +492,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         private const val VERSION = AlpineBranchCore.TARGET_VERSION
 
         @Volatile
-        private var cachedSeccomp: Boolean? = null
+        private var cachedProotFlags: Map<String, String>? = null
 
         private val ANDROID_CA_DIRS = listOf("/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts")
         private val BINDS = listOf("/dev", "/proc", "/sys")

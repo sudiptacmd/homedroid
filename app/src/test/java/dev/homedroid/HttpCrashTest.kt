@@ -71,13 +71,22 @@ class HttpCrashTest {
         assertEquals(1, SafeJson.parse("{\"a\":1}").getInt("a"))
     }
 
-    @Test fun aTlsHandshakeHasATotalTimeLimit() {
+    /** The app gates' ports, which answer plain HTTP and TLS. */
+    @Test fun aTlsHandshakeHasATotalTimeLimit() = trickledHandshakeIsClosed { ssl ->
+        Http(0, bindAddress = InetAddress.getLoopbackAddress(), sniffTls = ssl, handshakeMs = 1_500) { Response.json(org.json.JSONObject()) }
+    }
+
+    /** The dashboard's HTTPS port, which only answers TLS. */
+    @Test fun aTlsHandshakeOnTheHttpsPortHasATotalTimeLimit() = trickledHandshakeIsClosed { ssl ->
+        Http(0, bindAddress = InetAddress.getLoopbackAddress(), tls = ssl, configureTls = TlsCore::configureBrowserServer, handshakeMs = 1_500) { Response.json(org.json.JSONObject()) }
+    }
+
+    private fun trickledHandshakeIsClosed(server: (javax.net.ssl.SSLContext) -> Http) {
         val now = System.currentTimeMillis()
         val ca = TlsCore.newAuthority("Handshake test", now)
         val k = TlsCore.newKeyPair()
         val cert = TlsCore.parse(TlsCore.issueServer(k.public, ca.intermediate, ca.key, listOf("127.0.0.1"), now))
-        val http = Http(0, bindAddress = InetAddress.getLoopbackAddress(),
-            sniffTls = TlsCore.sslContext(TlsCore.ServerKeys(arrayOf(cert, ca.intermediate), k.private)), handshakeMs = 1_500) { Response.json(org.json.JSONObject()) }
+        val http = server(TlsCore.sslContext(TlsCore.ServerKeys(arrayOf(cert, ca.intermediate), k.private)))
         http.start()
         try {
             Socket(InetAddress.getLoopbackAddress(), http.localPort).use { s ->

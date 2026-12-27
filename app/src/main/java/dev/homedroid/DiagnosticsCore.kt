@@ -39,6 +39,8 @@ object DiagnosticsCore {
         val job: Job?,
         val modules: List<Module>,
         val solverLog: List<String> = emptyList(),
+        /** Root steps noted by [RootAuditCore]; empty unless root features were used. */
+        val rootLog: List<String> = emptyList(),
         /** Logs kept in memory only: the report then has no history from before the last start. */
         val memoryOnlyLogs: Boolean = false,
     )
@@ -259,6 +261,10 @@ object DiagnosticsCore {
         }
         section("Cloudflare solver log")
         tail(report.solverLog, MAX_SERVICE_LINES).mapTo(out) { "  $it" }
+        if (report.rootLog.isNotEmpty()) {
+            section("Root steps")
+            tail(report.rootLog, MAX_SERVICE_LINES).mapTo(out) { "  $it" }
+        }
         return capBytes(out, maxBytes)
     }
 

@@ -93,7 +93,7 @@ class Root private constructor(context: Context) {
         try {
             worker.execute {
                 val s = connect() ?: return@execute
-                for (f in features) if (cfg.rootFeatureEnabled(f.id)) applyOne(s, f)
+                for (f in features) if (cfg.rootFeatureEnabled(f.id)) applyOne(s, f) else runCatching { f.settle(ctx, s) }
             }
         } catch (_: Exception) {}
     }

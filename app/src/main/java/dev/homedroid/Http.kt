@@ -161,13 +161,24 @@ class Http(
      * lets a client that sends a byte every few seconds hold the connection and its thread for ever.
      */
     private val handshakeMs: Long = 8_000,
+    /**
+     * How many connections one address may have open, or 0 for no limit, so that one that opens many and sends or
+     * reads slowly doesn't take every thread. At most a quarter of [threads]: a device often has an IPv4 and a few
+     * IPv6 addresses. Streams, terminals and proxied apps stop counting once they start, as long views are normal
+     * there (an app whose login is turned off can still be filled up that way, but only that app). Loopback isn't
+     * limited: tunnels and proxies on the phone bring everyone's requests from there.
+     */
+    private val perAddress: Int = 0,
     private val handler: (Request) -> Response,
 ) {
+    init { require(perAddress * 4 <= threads) { "one address may hold at most a quarter of the threads" } }
+
     private val pool = ThreadPoolExecutor(threads, threads, 30, TimeUnit.SECONDS, ArrayBlockingQueue(32))
         .apply { allowCoreThreadTimeOut(true) }
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val leases = Executors.newSingleThreadScheduledExecutor()
     private var socket: ServerSocket? = null
+    private val open = ConnectionLimit(perAddress)
 
     /** The port actually bound, e.g. when started on port 0. */
     val localPort get() = socket?.localPort ?: port
@@ -186,16 +197,22 @@ class Http(
                 } catch (_: IOException) {
                     break
                 }
+                val slot = open.enter(client.inetAddress)
+                if (slot == null) {
+                    try { client.close() } catch (_: IOException) {}
+                    continue
+                }
                 clients.add(client)
                 try {
                     pool.execute {
                         // An uncaught throwable on a pool thread takes down the whole app, so no
                         // connection may end with one (but running out of memory still does). A stack
                         // overflow is only this connection's: its stack is gone once it is caught.
-                        try { serve(client) } catch (e: OutOfMemoryError) { throw e } catch (_: Throwable) {
-                        } finally { clients.remove(client) }
+                        try { serve(client, slot) } catch (e: OutOfMemoryError) { throw e } catch (_: Throwable) {
+                        } finally { slot.leave(); clients.remove(client) }
                     }
                 } catch (_: RejectedExecutionException) {
+                    slot.leave()
                     clients.remove(client)
                     client.close()
                 }
@@ -211,19 +228,19 @@ class Http(
         clients.clear()
     }
 
-    private fun serve(accepted: Socket) = accepted.use {
+    private fun serve(accepted: Socket, slot: ConnectionLimit.Slot) = accepted.use {
         accepted.soTimeout = 8_000
-        val tlsOptional = sniffTls ?: return@use serveOn(accepted, accepted.getInputStream(), secure = accepted is javax.net.ssl.SSLSocket)
+        val tlsOptional = sniffTls ?: return@use serveOn(accepted, accepted.getInputStream(), slot, secure = accepted is javax.net.ssl.SSLSocket)
         // This port also speaks TLS: a TLS handshake always starts with byte 0x16 (a handshake
         // record), and no HTTP request does. The TLS layer (EngineTlsSocket) is given that byte back.
         val raw = accepted.getInputStream()
         val first = try { raw.read() } catch (_: IOException) { -1 }
         if (first < 0) return@use
-        if (first != 0x16) return@use serveOn(accepted, java.io.SequenceInputStream(java.io.ByteArrayInputStream(byteArrayOf(first.toByte())), raw), secure = false)
+        if (first != 0x16) return@use serveOn(accepted, java.io.SequenceInputStream(java.io.ByteArrayInputStream(byteArrayOf(first.toByte())), raw), slot, secure = false)
         val tls = EngineTlsSocket(accepted, byteArrayOf(0x16), tlsOptional)
         try {
             withinHandshakeLimit(accepted) { tls.handshake() }
-            serveOn(tls, tls.getInputStream(), secure = true)
+            serveOn(tls, tls.getInputStream(), slot, secure = true)
         } catch (_: Exception) {
         } finally { tls.close() }
     }
@@ -235,7 +252,7 @@ class Http(
         if (socket.isClosed) throw IOException("TLS handshake timed out")
     }
 
-    private fun serveOn(client: Socket, rawInput: InputStream, secure: Boolean) {
+    private fun serveOn(client: Socket, rawInput: InputStream, slot: ConnectionLimit.Slot, secure: Boolean) {
         val peer = if (tls == null) null else (client as? javax.net.ssl.SSLSocket)?.let {
             // Android's TLS socket throws java.lang.Error, not only IOException, when a handshake fails
             // (plain HTTP sent to a TLS port, a client that gives up mid-handshake).
@@ -263,6 +280,7 @@ class Http(
         }
         // An uncaught exception on any thread would take down the whole app.
         try {
+            if (response.raw != null || response.upgrade != null || response.stream != null) slot.leave()
             if (response.raw != null) {
                 response.raw.invoke(client, input, client.getOutputStream())
             } else if (response.upgrade != null) {

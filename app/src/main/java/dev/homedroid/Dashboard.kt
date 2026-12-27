@@ -29,11 +29,11 @@ class Dashboard(private val ctx: Context) {
     private val ssh = SshAdmin(paths, alpine)
     private val auth = AuthSecurity(cfg.dashboardAuth, persist = { cfg.dashboardAuth = it })
     // Room for live views and downloads forwarded to other phones, which hold a thread each.
-    private val http = Http(cfg.dashboardPort, threads = 32, handler = ::handle)
+    private val http = Http(cfg.dashboardPort, threads = 64, perAddress = 16, handler = ::handle)
     // HTTPS with this phone's own certificate authority (see HttpsGateway); null if it couldn't start.
     private val https = runCatching { HttpsGateway(ctx, paths) }.onFailure { Jobs.line("HTTPS: ${it.message}") }.getOrNull()
     private val httpsHttp = https?.let {
-        Http(HttpsGateway.PORT, tls = it.ssl, threads = 32, configureTls = TlsCore::configureBrowserServer, handler = ::handle)
+        Http(HttpsGateway.PORT, tls = it.ssl, threads = 64, perAddress = 16, configureTls = TlsCore::configureBrowserServer, handler = ::handle)
     }
     private val cluster = Cluster(ctx) { r, peer -> route(r, peer) }
     private val network = NetworkTools(ctx, paths)
@@ -828,6 +828,7 @@ class Dashboard(private val ctx: Context) {
                 DiagnosticsCore.Module(a.id, appState(JSONObject(), a).getString("state"), AppUpdates.statusFor(ctx, apps, alpine, a)?.status)
             },
             solverLog = solver.log.tail(DiagnosticsCore.MAX_SERVICE_LINES + 1),
+            rootLog = RootAudit.log(ctx).lines(),
             memoryOnlyLogs = LogStore.memoryOnly,
         )
         return Response(
