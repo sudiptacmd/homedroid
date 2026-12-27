@@ -33,6 +33,7 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 | audiobookshelf.png | [advplyr/audiobookshelf/client/static/icon.svg](https://github.com/advplyr/audiobookshelf/blob/1430c9fc642d586ff91c8d4cbed20aab2c47e473/client/static/icon.svg) | GPL-3.0 |
 | filex.png | [BRF-Tech/filex/web/public/favicon.svg](https://github.com/BRF-Tech/filex/blob/5c2050b950a1ff159228fcfcf77c08141843f048/web/public/favicon.svg) | MIT |
 | holyarrs.png | [HolyArrs/HolyArrs/app/frontend/static/brand/icon-192.png](https://github.com/HolyArrs/HolyArrs/blob/50f4248cdd8ed7c32efb3410d2651daaba9bbc11/app/frontend/static/brand/icon-192.png) | AGPL-3.0 |
+| stremio.png | [Stremio/stremio-web v6.3.2, images/icon_196x196.png](https://github.com/Stremio/stremio-web/tree/v6.3.2) | GPL-2.0 |
 | homeassistant.png | [home-assistant/frontend/public/static/icons/favicon-192x192.png](https://github.com/home-assistant/frontend/blob/fb36af8945d972744bc14c6b3c16bcd2e4e81995/public/static/icons/favicon-192x192.png) | Apache-2.0 |
 | immich.png | [immich-app/immich/design/immich-logo.svg](https://github.com/immich-app/immich/blob/97d81caa805c5ef512d7a4b838cf9abee49b3f05/design/immich-logo.svg) | AGPL-3.0 |
 | jellyfin.png | [jellyfin/jellyfin-ux/branding/SVG/icon-transparent.svg](https://github.com/jellyfin/jellyfin-ux/blob/69a2b7b1237732a134dd501ff55b9404cf2d1601/branding/SVG/icon-transparent.svg) | CC BY-SA 4.0 |

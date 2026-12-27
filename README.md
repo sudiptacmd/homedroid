@@ -266,6 +266,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
+| Stremio | Stremio's web app and streaming server; converts video your browser cannot play, on the CPU. No password (64-bit phones) | 8470 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Private / public remote access | Service-dependent |
 
@@ -335,6 +336,7 @@ device.
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
+| Stremio | 150–350 MB | high | Two small Node processes at rest; converting video for a browser uses every core and more memory. |
 
 Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM runs the file
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
@@ -662,6 +664,11 @@ or Shows library in Jellyfin. Homedroid connects the apps to each other and to q
 Jellyfin for you. qBittorrent's Web UI login (user `admin`) is on its module card; the apps use it
 for you. See the [media automation guide](docs/guides/media-automation.md). Indexers
 that sit behind a Cloudflare check are covered [below](#indexers-behind-a-cloudflare-check).
+
+**Stremio**: after installing, open port 8470 in a browser on your network and sign in with your own
+Stremio account. The web app points itself at the streaming server on the phone. Video the browser
+cannot play is converted on the CPU, so large or 4K files may stutter. There is no password, and the
+server also listens on port 11470, so use it only on a trusted network.
 
 **HolyArrs** is an all-in-one alternative to Radarr, Sonarr, Prowlarr and Seerr. Open port
 **6262** from its module card on a trusted network and make the owner account at once: the first

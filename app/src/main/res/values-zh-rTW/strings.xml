@@ -599,6 +599,8 @@
     <string name="apps_brightbean_resource_note">PostgreSQL、Gunicorn 與背景 worker 會常駐記憶體；處理上傳媒體與排程貼文時會短暫提高 CPU 使用率。</string>
     <string name="apps_holyarrs_description">Radarr、Sonarr、Prowlarr 與 Seerr 的多合一輕量替代方案：在單一應用中整合電影、影集、音樂、請求、字幕與下載管理。與 Jellyfin 及 qBittorrent/aria2 共用 Media 媒體庫資料夾。請勿讓它與 Radarr 或 Sonarr 管理相同的資料夾，否則彼此可能重新命名、取代或重複下載對方的檔案。請在可信任的網路上開啟頁面建立擁有者帳號。HolyArrs 一啟動就會連線至 api.holyarrs.com 並在該處註冊此安裝；該伺服器會按國家/地區統計安裝數。您可以在 HolyArrs 的 Settings &gt; General 中關閉「Count this install」，但只能在首次連線之後。</string>
     <string name="apps_holyarrs_resource_note">內建 SQLite 的單一 Go 應用；在搜尋、掃描媒體庫或解壓縮檔案時會使用較多資源。</string>
+    <string name="apps_stremio_description">在手機上執行 Stremio 網頁應用程式和串流伺服器：可在網路中的任何瀏覽器開啟，瀏覽器無法播放的影片由伺服器轉換。轉換使用 CPU。沒有密碼，請僅在可信任的網路中使用；伺服器也會監聽 11470 連接埠。</string>
+    <string name="apps_stremio_resource_note">閒置時為兩個小型 Node 程序；為瀏覽器轉換影片時會使用全部核心和更多記憶體。</string>
     <string name="settings_repeater_unsupported">這支手機不支援訊號延伸器所需的 Wi-Fi Direct 功能</string>
     <string name="settings_repeater_error">無法建立 Wi-Fi 網路。請查看服務記錄以瞭解詳細資訊。</string>
     <string name="module_navidrome_description">使用瀏覽器或 Subsonic 應用程式串流音樂。請在可信任的網路上建立第一個管理員帳號。</string>

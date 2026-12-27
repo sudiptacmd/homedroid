@@ -1443,5 +1443,35 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "stremio",
+    "name": "Stremio",
+    "description": "Stremio's web app and streaming server on your phone: open it from any browser on your network and the server converts video the browser cannot play. Conversion uses the CPU. There is no password, so use it only on a trusted network; the server also listens on port 11470.",
+    "port": 8470,
+    "size": "≈ 70 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "# Stremio publishes these files itself; both are pinned and checked against their SHA-256.\napk add --no-cache nodejs ffmpeg ca-certificates || exit 1\nrm -f /opt/stremio/.homedroid-build\nrm -rf /tmp/stremio-dl\nmkdir -p /tmp/stremio-dl /opt/stremio /var/lib/stremio\ncd /tmp/stremio-dl || exit 1\nwget -q -O server.js https://dl.strem.io/server/v4.25.2/desktop/server.js || { echo \"Download of the Stremio server failed\"; exit 1; }\nwget -q -O web.zip https://github.com/Stremio/stremio-web/releases/download/v6.3.2/stremio-web.zip || { echo \"Download of the Stremio web app failed\"; exit 1; }\necho \"325d8c9c570394f233e34863ace6ef85c52cbe077cda4e762141e6c8b7325bdc  server.js\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for server.js\"; exit 1; }\necho \"9c0bceebfd3388a6908e30e8ff9c6029288dc2f6b31637e001c7239f451366eb  web.zip\" | sha256sum -c - >/dev/null || { echo \"Checksum mismatch for stremio-web.zip\"; exit 1; }\nrm -rf /opt/stremio/web\nmkdir /opt/stremio/web && unzip -q web.zip -d /opt/stremio/web || exit 1\nmv server.js /opt/stremio/server.js\ncat > /opt/stremio/serve.js <<'SERVE_EOF'\n// Serves the Stremio web app and runs Stremio's streaming server beside it. Requests that are not\n// web app files are passed to the server, so the browser sees one origin and the server's own CORS\n// rules stay in force.\nconst http = require(\"http\"), fs = require(\"fs\"), path = require(\"path\"), { spawn } = require(\"child_process\");\nconst PORT = Number(process.env.PORT) || 8470;\nconst root = path.join(__dirname, \"web\", \"build\");\nconst types = { \".html\": \"text/html; charset=utf-8\", \".js\": \"text/javascript\", \".css\": \"text/css\", \".json\": \"application/json\",\n  \".webmanifest\": \"application/manifest+json\", \".wasm\": \"application/wasm\", \".svg\": \"image/svg+xml\", \".png\": \"image/png\",\n  \".jpg\": \"image/jpeg\", \".webp\": \"image/webp\", \".ico\": \"image/x-icon\", \".woff\": \"font/woff\", \".woff2\": \"font/woff2\", \".ttf\": \"font/ttf\" };\n\nconst server = spawn(process.execPath, [path.join(__dirname, \"server.js\")], { stdio: \"inherit\" });\nserver.on(\"exit\", (code) => process.exit(code || 1));\nfor (const s of [\"SIGTERM\", \"SIGINT\"]) process.on(s, () => { server.kill(); process.exit(0); });\n\n// The web app defaults to a streaming server on the viewing device. While it is still at that\n// default, point it here with the same action its Settings page uses.\nconst connect = `<script>setInterval(async function(){try{\nif(!window.core)return;\nvar s=(await window.core.getState(\"ctx\")).profile.settings;\nif(s.streamingServerUrl!==\"http://127.0.0.1:11470/\")return;\nawait window.core.dispatch({action:\"Ctx\",args:{action:\"UpdateSettings\",args:Object.assign({},s,{streamingServerUrl:location.origin+\"/\"})}},null,location.hash);\n}catch(e){}},2000);</script>`;\n\nfunction forward(req, res) {\n  const up = http.request({ host: \"127.0.0.1\", port: 11470, method: req.method, path: req.url, headers: req.headers }, (r) => {\n    res.writeHead(r.statusCode, r.headers);\n    r.pipe(res);\n  });\n  up.on(\"error\", () => { if (!res.headersSent) res.writeHead(502); res.end(); });\n  res.on(\"close\", () => up.destroy());\n  req.pipe(up);\n}\n\nhttp.createServer((req, res) => {\n  let p;\n  try { p = decodeURIComponent(req.url.split(\"?\")[0]); } catch { res.writeHead(400); return res.end(); }\n  const file = path.join(root, path.normalize(\"/\" + p), p.endsWith(\"/\") ? \"index.html\" : \"\");\n  fs.stat(file, (err, st) => {\n    if (err || !st.isFile() || (req.method !== \"GET\" && req.method !== \"HEAD\")) return forward(req, res);\n    if (file === path.join(root, \"index.html\")) {\n      res.writeHead(200, { \"content-type\": types[\".html\"], \"cache-control\": \"no-cache\" });\n      return res.end(fs.readFileSync(file, \"utf8\").replace(\"<head>\", () => \"<head>\" + connect));\n    }\n    res.writeHead(200, { \"content-type\": types[path.extname(file)] || \"application/octet-stream\", \"content-length\": st.size, \"cache-control\": \"no-cache\" });\n    fs.createReadStream(file).pipe(res);\n  });\n}).listen(PORT, \"0.0.0.0\", () => console.log(\"Stremio web app on port \" + PORT));\nSERVE_EOF\ncat > /opt/stremio/ffmpeg-compat <<'FFMPEG_EOF'\n#!/bin/sh\n# Stremio's server.js still passes -vsync, which current ffmpeg removed; rename it to -fps_mode.\nn=$#\nwhile [ \"$n\" -gt 0 ]; do\n  a=$1; shift; n=$((n-1))\n  [ \"$a\" = \"-vsync\" ] && a=-fps_mode\n  set -- \"$@\" \"$a\"\ndone\nexec /usr/bin/ffmpeg \"$@\"\nFFMPEG_EOF\nchmod +x /opt/stremio/ffmpeg-compat\nrm -rf /tmp/stremio-dl\necho '4.25.2+6.3.2-1' > /opt/stremio/.homedroid-build",
+    "uninstall": "rm -rf /opt/stremio",
+    "data": [
+      "/var/lib/stremio"
+    ],
+    "run": [
+      "/usr/bin/node",
+      "/opt/stremio/serve.js"
+    ],
+    "env": {
+      "HOME": "/var/lib/stremio",
+      "FFMPEG_BIN": "/opt/stremio/ffmpeg-compat",
+      "FFPROBE_BIN": "/usr/bin/ffprobe"
+    },
+    "update": {
+      "kind": "stamp",
+      "file": "/opt/stremio/.homedroid-build",
+      "target": "4.25.2+6.3.2-1"
+    }
   }
 ]

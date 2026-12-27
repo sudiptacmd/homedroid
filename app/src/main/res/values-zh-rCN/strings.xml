@@ -667,6 +667,8 @@
     <string name="module_navidrome_resources">直接播放只占用少量 CPU。扫描和转码占用更多。</string>
     <string name="apps_holyarrs_description">集 Radarr、Sonarr、Prowlarr 和 Seerr 于一身的媒体管理替代方案：在一个轻量应用中管理电影、剧集、音乐、求片、字幕和下载。与 Jellyfin 和 qBittorrent/aria2 共享 Media 媒体库文件夹。不要让它和 Radarr 或 Sonarr 管理相同的文件夹：它们可能重命名、替换或重新下载彼此的文件。请在受信任的网络上打开页面以创建所有者账号。HolyArrs 一启动就会连接 api.holyarrs.com 并在那里注册此安装；该服务器按国家/地区统计安装数量。你可以在 HolyArrs 的 Settings &gt; General 中关闭“Count this install”，但只能在首次连接之后。</string>
     <string name="apps_holyarrs_resource_note">内置 SQLite 的单一 Go 应用；搜索、扫描媒体库或解压文件时负载更高。</string>
+    <string name="apps_stremio_description">在手机上运行 Stremio 网页应用和流媒体服务器：可在网络中的任意浏览器打开，浏览器无法播放的视频由服务器转换。转换使用 CPU。没有密码，请仅在可信网络中使用；服务器还会监听 11470 端口。</string>
+    <string name="apps_stremio_resource_note">空闲时为两个小型 Node 进程；为浏览器转换视频时会占用全部核心和更多内存。</string>
     <string name="battery_guard_channel">电池保护</string>
     <string name="battery_guard_critical_title">电量 %1$d%%，且未在充电</string>
     <string name="battery_guard_critical_body">手机在没有供电的情况下电量即将耗尽。请立即检查充电器（如使用智能插座，也请检查插座），否则手机会关机，服务器也会随之停止。</string>
