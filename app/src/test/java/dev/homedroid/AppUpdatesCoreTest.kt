@@ -239,4 +239,15 @@ class AppUpdatesCoreTest {
         File(alpine, "opt/homeassistant/pyvenv.cfg").delete()
         assertEquals("2026.10.4" to "3.12", AppUpdatesCore.readPypiInstalled(alpine, "/opt/homeassistant", "homeassistant"))
     }
+
+    @Test fun localEvaluationsSerializeIdenticallyAcrossPolls() {
+        val images = mapOf("server" to "docker.io/library/nginx:1.27.0")
+        val oci = { AppUpdatesCore.checkOci(images, images).toJson().toString() }
+        val stamp = { AppUpdatesCore.checkStamp("v1", "v1").toJson().toString() }
+
+        assertEquals(0L, AppUpdatesCore.checkOci(images, images).checkedAt)
+        assertEquals(0L, AppUpdatesCore.checkStamp("v1", "v1").checkedAt)
+        assertEquals(oci(), oci())
+        assertEquals(stamp(), stamp())
+    }
 }
