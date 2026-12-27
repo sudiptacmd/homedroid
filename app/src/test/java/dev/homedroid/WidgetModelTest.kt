@@ -27,6 +27,7 @@ class WidgetModelTest {
             emptyMap(), emptyList(), emptyList())
         val deploy = Deploy("blog", "My blog", "https://x", "main", 3000, "auto", "", "", emptyMap(), false)
         assertEquals("SSH & SFTP", WidgetModel.label("sshd", emptyList(), emptyList()))
+        assertEquals("Web terminal", WidgetModel.label("sshd", emptyList(), emptyList(), sshEnabled = false))
         assertEquals("AI model", WidgetModel.label("ai-llama", emptyList(), emptyList()))
         assertEquals("Jellyfin", WidgetModel.label("jellyfin", listOf(single, app), emptyList()))
         assertEquals("Immich · server", WidgetModel.label("immich-server", listOf(single, app), emptyList()))

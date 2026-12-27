@@ -154,6 +154,9 @@
     <string name="state_stopped">已停止</string>
     <string name="state_retrying">重试中</string>
     <string name="service_ssh">SSH 与 SFTP</string>
+    <string name="service_web_terminal">网页终端</string>
+    <string name="home_ssh_off_short">SSH 与 SFTP 已关闭</string>
+    <string name="home_ssh_off_detail">SSH 与 SFTP 已关闭。此进程仅在 loopback 上运行，用于内置网页终端。</string>
     <string name="service_web">网站托管</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>

@@ -148,6 +148,9 @@
     <string name="state_stopped">Parado</string>
     <string name="state_retrying">Tentando de novo</string>
     <string name="service_ssh">SSH e SFTP</string>
+    <string name="service_web_terminal">Terminal web</string>
+    <string name="home_ssh_off_short">SSH e SFTP desligado</string>
+    <string name="home_ssh_off_detail">SSH e SFTP está desligado. Este processo roda apenas em loopback para o terminal web integrado.</string>
     <string name="service_web">Hospedagem web</string>
     <string name="service_cloudflare">Túnel Cloudflare</string>
     <string name="service_tailscale">Tailscale</string>
