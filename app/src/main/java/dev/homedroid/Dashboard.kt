@@ -1416,23 +1416,31 @@ class Dashboard(private val ctx: Context) {
         val serve = body.optString("serve", cfg.tailscaleServe)
         if (serve !in setOf("off", "tailnet", "funnel")) return Response.error(400, "Unknown Serve mode")
         // Per-app Serve/Funnel routes; a body without the key keeps what Settings already saved.
-        val appRoutes = if (body.has("appRoutes")) {
+        // Read, checked and saved under the routes lock: an uninstall or a data clear finishing meanwhile
+        // must not have its route put back, or an app whose login just went published.
+        var refused: String? = null
+        if (body.has("appRoutes")) cfg.editTailscaleAppRoutes { saved ->
+            val installedNow = apps.installed()
+            val existingRoutes = TailscaleServeCore.parseRoutes(saved)
+            val bodyRoutes = JSONObject((body.optJSONObject("appRoutes") ?: JSONObject()).toString())
             val (appRouteList, error) = TailscaleServeCore.validateAppRoutes(
-                body.optJSONObject("appRoutes") ?: JSONObject(),
-                apps.installed().filter { it.port > 0 }.associate { it.id to it.port },
-                TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes),
-                apps.installed().filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
+                bodyRoutes,
+                installedNow.filter { it.port > 0 }.associate { it.id to it.port },
+                existingRoutes,
+                installedNow.filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
                     .associate { it.id to it.name },
             )
-            if (error != null) return Response.error(400, error)
-            TailscaleServeCore.routesJson(appRouteList)
-        } else cfg.tailscaleAppRoutes
+            if (error != null) {
+                refused = error
+                saved
+            } else TailscaleServeCore.routesJson(appRouteList)
+        }
+        refused?.let { return Response.error(400, it) }
         cfg.tailscaleHostname = host
         cfg.tailscaleLoginServer = loginServer
         cfg.tailscaleRoutes = routes.joinToString(",")
         cfg.tailscaleTags = tags.joinToString(",")
         cfg.tailscaleServe = serve
-        cfg.tailscaleAppRoutes = appRoutes
         if (body.has("exitNode")) cfg.tailscaleExitNode = body.optBoolean("exitNode")
         if (body.has("proxy")) cfg.tailscaleProxy = body.optBoolean("proxy")
         // An empty key keeps the saved one; "clearAuthKey" forgets it.
