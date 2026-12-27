@@ -60,9 +60,11 @@ function download(req, res, url, name, data, type) {
   }
   send(res, data, 200, headers);
 }
-function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, stopMs = 1200} = {}) {
+const ASSETS_CACHE = new Map();
+function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, stopMs = 1200, startMs = 2500} = {}) {
   const cluster = F.createCluster(), timers = new Set(), extras = X.createExtras();
   const directShare = S.createDirectShare();
+  const bump = (p, name, restart = false) => F.bump(p, name, restart, startMs);
   const later = (fn, ms = delayMs) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
   const phones = () => [cluster.self, ...cluster.members];
   const phoneById = id => need(phones().find(p => p.id === id), 'No such phone');
@@ -138,7 +140,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         const wasOn = p.core[id];
         p.core[id] = on;
         if (wasOn && !on) F.halt(p, core.service, stopMs);
-        else if (!wasOn && on) F.bump(p, core.service);
+        else if (!wasOn && on) bump(p, core.service);
         if (id === 'tailscale') { const {appRoutes, ...safe} = b; Object.assign(p.tailscale, safe); if (appRoutes) saveTailscaleAppRoutes(p, appRoutes); }
         if (id === 'tunnel' && b.token) p.tunnelToken = b.token;
       }
@@ -162,7 +164,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return ok;
     }
     if (action === 'enable') {
-      if (a.installed && !a.enabled) F.serviceNames(a.def).forEach(n => F.bump(p, n));
+      if (a.installed && !a.enabled) F.serviceNames(a.def).forEach(n => bump(p, n));
       a.enabled = true;
       return ok;
     }
@@ -209,7 +211,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (confirm !== null && password !== confirm) fail(400, 'Passwords do not match');
       a.loginPending = false;
       a.notice = `Admin account created; ${a.def.name} is now reachable on your network.`;
-      F.serviceNames(a.def).forEach(n => F.bump(p, n));
+      F.serviceNames(a.def).forEach(n => bump(p, n));
       return {ok: true, configured: true, exposedToLan: true, ready: true};
     }
     if (!['install', 'update', 'remove', 'clear'].includes(action)) fail(404, 'Unknown module action');
@@ -231,7 +233,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
             dep.installed = true;
             dep.enabled = true;
             dep.update = {status: 'current', installedVersion: 'latest', availableVersion: 'latest', error: null, checkedAt: Math.floor(Date.now() / 1000)};
-            F.serviceNames(dep.def).forEach(n => F.bump(p, n));
+            F.serviceNames(dep.def).forEach(n => bump(p, n));
           }
         }
       }
@@ -257,7 +259,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         // No saved Serve/Funnel route may linger for a removed app.
         if (p.tailscale.appRoutes) delete p.tailscale.appRoutes[id];
       }
-      F.serviceNames(a.def).forEach(n => F.bump(p, n));
+      F.serviceNames(a.def).forEach(n => bump(p, n));
     });
   }
   function parent(root, rel, create = false) {
@@ -339,7 +341,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return send(res, {running: c.mic.running, rate: 16000, sequence, chunks: c.mic.running ? Array.from({length: Math.min(4, Math.max(0, sequence - after))}, (_, i) => ({sequence: sequence - i, pcm: F.pcm(1600, (sequence - i) * 1600).toString('base64')})).reverse() : []});
     }
     if (method === 'GET' && action === 'live/frame') {
-      await new Promise(resolve => later(resolve, 180));
+      await new Promise(resolve => later(resolve, Math.round(delayMs * 180 / 800)));
       if (!c.live && !c.monitor.id) return send(res, Buffer.alloc(0), 204);
       return send(res, F.frame(++c.frame, p.variant === 'self' ? 0 : 40), 200, {'Content-Type': 'image/png', 'X-Frame': String(c.frame)});
     }
@@ -384,7 +386,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       res.writeHead(200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Homedroid-Where': model.local ? 'local' : 'cloud', 'X-Homedroid-Model': model.name, 'X-Homedroid-Note': 'Simulated response for visual testing'});
       const words = 'This is a simulated reply from your Homedroid demo. **Your server is online.** You can manage services in Modules, browse Files, or check the Cluster for other phones. No message was sent to a cloud service.'.split(' ');
       let i = 0;
-      const tick = () => { if (res.destroyed) return; if (i === words.length) return res.end('data: [DONE]\n\n'); res.write('data: ' + JSON.stringify({choices: [{delta: {content: words[i++] + ' '}}]}) + '\n\n'); later(tick, 35); }; tick(); return;
+      const tick = () => { if (res.destroyed) return; if (i === words.length) return res.end('data: [DONE]\n\n'); res.write('data: ' + JSON.stringify({choices: [{delta: {content: words[i++] + ' '}}]}) + '\n\n'); later(tick, Math.round(delayMs * 35 / 800)); }; tick(); return;
     }
     if (action === 'settings') {
       if (b.localModel && !a.files.some(x => x.file === b.localModel)) fail(400, 'Download that model first');
@@ -501,8 +503,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (rel !== 'dashboard.html' && rel !== 'favicon.svg' && !moduleIcon && !/^(vendor|guides)\/[\w.-]+$/.test(rel)) fail(404, 'Not found');
       const filename = path.join(F.ASSETS, rel); if (!fs.existsSync(filename)) fail(404, 'Not found');
       const stat = fs.statSync(filename), key = stat.mtimeMs + ':' + stat.size;
-      let entry = assets.get(filename);
-      if (!entry || entry.key !== key) { const raw = fs.readFileSync(filename); entry = {key, raw, gzip: zlib.gzipSync(raw)}; assets.set(filename, entry); }
+      let entry = ASSETS_CACHE.get(filename);
+      if (!entry || entry.key !== key) { const raw = fs.readFileSync(filename); entry = {key, raw, gzip: zlib.gzipSync(raw)}; ASSETS_CACHE.set(filename, entry); }
       const etag = '"' + key + '"', headers = {'Content-Type': MIME[path.extname(filename)] || 'application/octet-stream', 'Content-Security-Policy': CSP, 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', ETag: etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding'};
       if (req.headers['if-none-match'] === etag) return send(res, Buffer.alloc(0), 304, headers);
       const gzip = /gzip/.test(req.headers['accept-encoding'] || ''); if (gzip) headers['Content-Encoding'] = 'gzip';
@@ -653,7 +655,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           a.updatedAt = Date.now();
           const ver = a.update?.availableVersion || a.update?.installedVersion || 'latest';
           a.update = {status: 'current', installedVersion: ver, availableVersion: ver, error: null, checkedAt: t};
-          F.serviceNames(a.def).forEach(n => F.bump(p, n));
+          F.serviceNames(a.def).forEach(n => bump(p, n));
         }
       }, lines);
       return send(res, {ok: true, ids: targets.map(a => a.def.id)});
@@ -780,7 +782,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           adminToken: enabled ? (p.engramCloud?.adminToken || F.hex(32)) : p.engramCloud?.adminToken || null,
           enrolled: p.engramCloud?.enrolled || [],
         };
-        if (enabled && a.enabled) { F.bump(p, 'gentle-engram-postgres', false); F.bump(p, 'gentle-engram-cloud', false); }
+        if (enabled && a.enabled) { bump(p, 'gentle-engram-postgres', false); bump(p, 'gentle-engram-cloud', false); }
         else { delete p.svc['gentle-engram-postgres']; delete p.svc['gentle-engram-cloud']; }
         return send(res, F.engramCloudJson(p), 200, {'Cache-Control': 'no-store'});
       }
@@ -919,7 +921,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         p.apps.push(entry);
         const installNow = !!b.install;
         if (installNow) {
-          job(p, `Installing ${cfg.name}`, () => { entry.installed = entry.enabled = true; F.serviceNames(entry.def).forEach(n => F.bump(p, n)); });
+          job(p, `Installing ${cfg.name}`, () => { entry.installed = entry.enabled = true; F.serviceNames(entry.def).forEach(n => bump(p, n)); });
         }
         return send(res, {ok: true, app: cfg, installing: installNow});
       }
@@ -939,7 +941,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         let updating = false;
         if (entry.installed && imageChanged && b.updateNow && !p.job.running) {
           updating = true;
-          job(p, `Updating ${next.name}`, () => { F.serviceNames(entry.def).forEach(n => F.bump(p, n)); });
+          job(p, `Updating ${next.name}`, () => { F.serviceNames(entry.def).forEach(n => bump(p, n)); });
         }
         return send(res, {ok: true, app: next, imageChanged, updating});
       }
@@ -1108,11 +1110,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     }
     if (s[0] === 'services' && s.length === 3) {
       if (method === 'GET' && s[2] === 'logs') return send(res, need(F.logs(p, s[1]), 'Service is not running'));
-      if (method === 'POST' && s[2] === 'restart') { need(F.daemon(p, s[1]), 'Service is not running'); F.bump(p, s[1], true); return send(res, ok); }
+      if (method === 'POST' && s[2] === 'restart') { need(F.daemon(p, s[1]), 'Service is not running'); bump(p, s[1], true); return send(res, ok); }
     }
     // Console pages: databases, documents, domains, logs, DDNS, firewall, MCP, deployment settings and hooks, MacroPads, desktop.
     if (['db', 'docs', 'domains', 'ddns', 'firewall', 'port-forwards', 'mcp', 'macropads', 'desktop', 'mail', 'repeater'].includes(s[0]) || (s[0] === 'deploys' && s.length >= 3 && ['settings', 'token', 'upload', 'pipeline', 'runs'].includes(s[2]))) {
-      const handled = await X.route(extras, p, s, method, b, raw, url, res, send, {later, stepMs: jobStepMs});
+      const handled = await X.route(extras, p, s, method, b, raw, url, res, send, {later, stepMs: jobStepMs, delayMs});
       if (handled !== false) return;
     }
     if (s[0] === 'deploys') {
@@ -1132,7 +1134,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         const from = phoneById(b.from), d = need(from.deploys.find(x => x.id === s[1]));
         return send(res, job(p, `Moving ${d.name}`, () => { p.deploys.push(structuredClone(d)); if (b.removeSource) from.deploys = from.deploys.filter(x => x !== d); }));
       }
-      if (method === 'POST' && s[2] === 'redeploy') { const d = need(p.deploys.find(x => x.id === s[1])); return send(res, job(p, `Deploying ${d.name}`, () => { d.commit = F.hex(40); d.error = null; F.bump(p, 'deploy-' + d.id); })); }
+      if (method === 'POST' && s[2] === 'redeploy') { const d = need(p.deploys.find(x => x.id === s[1])); return send(res, job(p, `Deploying ${d.name}`, () => { d.commit = F.hex(40); d.error = null; bump(p, 'deploy-' + d.id); })); }
       if (method === 'DELETE' && s.length === 2) { need(p.deploys.find(x => x.id === s[1])); p.deploys = p.deploys.filter(x => x.id !== s[1]); return send(res, ok); }
     }
     if (s[0] === 'ssh' && s.length === 2 && ['keys', 'sessions', 'history'].includes(s[1])) {
@@ -1288,7 +1290,6 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (action === 'terminal' && method === 'GET') return send(res, {error: 'WebSocket upgrade required'}, 426);
     unknown(req, res);
   }
-  const assets = new Map();
   function unknown(req, res) { log(`[dashboard-mock] Unhandled ${req.method} ${req.url}`); send(res, {error: 'No such mock endpoint'}, 404); }
   const server = http.createServer((req, res) => route(req, res).catch(e => {
     if (!e.code || typeof e.code !== 'number') log(e.stack);

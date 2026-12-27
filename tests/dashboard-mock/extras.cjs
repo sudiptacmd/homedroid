@@ -395,7 +395,7 @@ function runsState() {
     mk(30, 'passed', [st('Install', 'passed', 8100), st('Test', 'passed', 5400), st('Lint', 'passed', 2000)]),
   ];
 }
-function deployExtras(x, p, s, method, b, raw, url, res, send, later, stepMs) {
+function deployExtras(x, p, s, method, b, raw, url, res, send, later, stepMs, delayMs = 800) {
   const d = (p.deploys.find(v => v.id === s[1])) || fail(404, `no deployment ${s[1]}`), act = s[2], runs = (x.runs[d.id] ||= d.id === 'my-blog' ? runsState() : []);
   const json = () => F.deployJson(p, d);
   if (act === 'settings' && method === 'POST') {
@@ -425,7 +425,7 @@ function deployExtras(x, p, s, method, b, raw, url, res, send, later, stepMs) {
     if (!raw.length) fail(400, 'Send the .zip or .tar.gz as the request body');
     const commit = 'upload-' + crypto.createHash('sha256').update(raw).digest('hex').slice(0, 12);
     const apply = () => { d.commit = commit; d.error = null; };
-    if (url.searchParams.get('wait') === '1') return new Promise(r => later(() => { apply(); r(send(res, {ok: true, commit})); }, 900));
+    if (url.searchParams.get('wait') === '1') return new Promise(r => later(() => { apply(); r(send(res, {ok: true, commit})); }, delayMs * 900 / 800));
     later(apply); return send(res, {ok: true, queued: true});
   }
   if (act === 'pipeline' && method === 'POST') {
@@ -672,11 +672,11 @@ function mailRoute(x, p, rest, method, b, res, send, ctx) {
     if (!errs.valid) fail(400, Object.values(errs.steps.find(s => Object.keys(s).length))[0]);
     const first = !old;
     m.setup = {...body, domain: body.domain.trim().toLowerCase(), hostname: (body.hostname || 'mail.' + body.domain).trim().toLowerCase()};
-    m.forced = null; m.readyAt = Date.now() + (first ? 4500 : 2500);
+    m.forced = null; m.readyAt = Date.now() + (ctx.delayMs ?? 800) * (first ? 4500 : 2500) / 800;
     return send(res, mailStatus(x, p));
   }
   if (one === 'dns' && method === 'GET') return send(res, mailDns(x, p));
-  if (one === 'check' && method === 'POST') return new Promise(done => setTimeout(() => { try { done(send(res, mailCheck(x, p))); } catch (e) { done(send(res, {error: e.message}, e.code || 500)); } }, 900));
+  if (one === 'check' && method === 'POST') return new Promise(done => ctx.later(() => { try { done(send(res, mailCheck(x, p))); } catch (e) { done(send(res, {error: e.message}, e.code || 500)); } }, (ctx.delayMs ?? 800) * 900 / 800));
   if (one === 'clients' && method === 'GET') return send(res, mailClients(x, ctx.url.searchParams.get('user') || ''));
   if (rest[0] === 'accounts') {
     if (phase() !== 'ready') fail(409, 'The mail server isn\'t running');
@@ -703,7 +703,7 @@ function mailRoute(x, p, rest, method, b, res, send, ctx) {
   }
   if (one === 'certificate' && method === 'POST') {
     const problem = H.mailPemProblem(b.certificate, b.privateKey); if (problem) fail(400, problem);
-    m.certInstalled = true; m.readyAt = Date.now() + 2000; return send(res, ok);
+    m.certInstalled = true; m.readyAt = Date.now() + (ctx.delayMs ?? 800) * 2000 / 800; return send(res, ok);
   }
   return false;
 }
@@ -761,7 +761,7 @@ function repeaterRoute(x, rest, method, b, res, send, ctx) {
       if (!r.supported) { r.state = 'unsupported'; fail(409, 'This phone doesn\'t support Wi-Fi Direct, which the repeater needs.'); }
       if (!r.permission) { r.state = 'needs_permission'; fail(409, 'Allow "Nearby devices" in the Homedroid app (Settings, Wi-Fi repeater) so the phone can create the network.'); }
       r.state = 'starting'; r.message = 'Creating the Wi-Fi network…';
-      r.timer = later(() => { r.state = 'running'; r.message = ''; r.traffic = {bytesUp: 0, bytesDown: 0, connections: 0, totalConnections: 0}; r.clients = [{name: 'Sudipta\'s Pixel 7', mac: '9a:3f:21:c4:7b:08'}, {name: 'MacBook Air', mac: '4e:11:b9:60:d2:5c'}]; }, 1500);
+      r.timer = later(() => { r.state = 'running'; r.message = ''; r.traffic = {bytesUp: 0, bytesDown: 0, connections: 0, totalConnections: 0}; r.clients = [{name: 'Sudipta\'s Pixel 7', mac: '9a:3f:21:c4:7b:08'}, {name: 'MacBook Air', mac: '4e:11:b9:60:d2:5c'}]; }, (ctx.delayMs ?? 800) * 1500 / 800);
     } else { r.enabled = false; r.state = 'off'; r.message = ''; r.clients = []; }
   }
   return send(res, repeaterJson(x));
@@ -788,7 +788,7 @@ function route(x, p, s, method, b, raw, url, res, send, ctx) {
   if (area === 'firewall') return firewallRoute(x, rest, method, b, res, send);
   if (area === 'port-forwards') return pfRoute(x, rest, method, b, res, send);
   if (area === 'mcp') { x.auditLimit = url.searchParams.get('limit'); return mcpRoute(x, p, rest, method, b, res, send); }
-  if (area === 'deploys' && s.length >= 3 && ['settings', 'token', 'upload', 'pipeline', 'runs'].includes(s[2])) return deployExtras(x, p, s, method, b, raw, url, res, send, ctx.later, ctx.stepMs);
+  if (area === 'deploys' && s.length >= 3 && ['settings', 'token', 'upload', 'pipeline', 'runs'].includes(s[2])) return deployExtras(x, p, s, method, b, raw, url, res, send, ctx.later, ctx.stepMs, ctx.delayMs);
   if (area === 'mail') return mailRoute(x, p, rest, method, b, res, send, {...ctx, url});
   if (area === 'repeater') return repeaterRoute(x, rest, method, b, res, send, ctx);
   if (area === 'macropads' || area === 'desktop') return macroRoute(x, x.helpers, s.join('/'), method, b, res, send, raw, url, ctx);
