@@ -59,6 +59,15 @@ class ResumingInputStreamTest {
         assertEquals(6, offsets.size)
     }
 
+    @Test fun earlierProgressDoesNotKeepResettingTheLimit() {
+        // One good stretch of 2 MB, then a few bytes per connection: still only five more tries.
+        assertThrows(IOException::class.java) {
+            stream(data.size.toLong()) { from -> flaky(data, if (from == 0L) 2_000_000 else 10, true)(from) }.readBytes()
+        }
+        assertEquals(listOf(1000L, 2000L, 4000L, 8000L, 16000L), pauses)
+        assertEquals(listOf(0L, 2_000_000L, 2_000_010L, 2_000_020L, 2_000_030L, 2_000_040L), offsets)
+    }
+
     @Test fun enoughNewDataEndsARowOfDrops() {
         assertArrayEquals(data, stream(data.size.toLong(), flaky(data, 1 shl 19, true).let { slow ->
             { from -> if (from < (1 shl 20)) slow(from) else flaky(data, 1 shl 20, true)(from) }
