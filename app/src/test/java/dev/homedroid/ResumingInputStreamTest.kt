@@ -102,6 +102,31 @@ class ResumingInputStreamTest {
         assertEquals(listOf(0L), offsets)
     }
 
+    @Test fun closingWhileConnectingClosesTheNewConnection() {
+        var closes = 0
+        lateinit var s: ResumingInputStream
+        s = stream(10) { s.close(); object : InputStream() {
+            override fun read() = throw IOException("closed")
+            override fun close() { closes++ }
+        } }
+        assertThrows(IOException::class.java) { s.read() }
+        assertEquals(1, closes)
+        assertTrue(pauses.isEmpty())
+    }
+
+    @Test fun closingEndsTheWaitBetweenTries() {
+        val dropped = java.util.concurrent.CountDownLatch(1)
+        // The first waits add up to seconds; close() must not have to sit them out.
+        val s = ResumingInputStream(10, onDrop = { dropped.countDown() }) { throw IOException("offline") }
+        val reader = Thread { runCatching { s.read() } }.apply { start() }
+        dropped.await()
+        val start = System.nanoTime()
+        s.close()
+        reader.join(5000)
+        assertFalse(reader.isAlive)
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 900)
+    }
+
     @Test fun aGzipLayerSurvivesDropsAndACorruptOneIsStillRefused() {
         val gz = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(data) } }.toByteArray()
         val digest = "sha256:" + MessageDigest.getInstance("SHA-256").digest(gz).joinToString("") { "%02x".format(it) }

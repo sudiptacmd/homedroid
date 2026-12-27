@@ -2,6 +2,8 @@ package dev.homedroid
 
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * A download that survives dropped connections: when a read fails or the data ends before [size],
@@ -17,7 +19,8 @@ internal class ResumingInputStream(
     /** The full size, or 0 when unknown: then an early end can't be told from the real one. */
     private val size: Long,
     private val maxDrops: Int = 5,
-    private val pause: (Long) -> Unit = Thread::sleep,
+    /** Replaces the wait between tries in tests; by default [close] ends it early. */
+    private val pause: ((Long) -> Unit)? = null,
     private val onDrop: (offset: Long) -> Unit = {},
     private val open: (offset: Long) -> InputStream,
 ) : InputStream() {
@@ -26,6 +29,7 @@ internal class ResumingInputStream(
 
     @Volatile private var current: InputStream? = null
     @Volatile private var closed = false
+    private val closing = CountDownLatch(1)
     private var offset = 0L
     private var drops = 0
     private var progress = 0L
@@ -40,7 +44,11 @@ internal class ResumingInputStream(
         while (true) {
             if (closed) throw IOException("stream closed")
             try {
-                val input = current ?: open(offset).also { current = it }
+                val input = current ?: open(offset).also {
+                    current = it
+                    // Closed by another thread while connecting: close() didn't see this one.
+                    if (closed) it.close()
+                }
                 val n = input.read(b, off, len)
                 if (n >= 0) {
                     offset += n
@@ -58,7 +66,8 @@ internal class ResumingInputStream(
                 runCatching { current?.close() }
                 current = null
                 onDrop(offset)
-                pause(1000L shl (drops - 1))
+                val wait = 1000L shl (drops - 1)
+                pause?.invoke(wait) ?: closing.await(wait, TimeUnit.MILLISECONDS)
             }
         }
     }
@@ -68,6 +77,7 @@ internal class ResumingInputStream(
 
     override fun close() {
         closed = true
+        closing.countDown()
         current?.close()
     }
 

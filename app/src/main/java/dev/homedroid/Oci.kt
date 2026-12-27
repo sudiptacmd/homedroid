@@ -131,8 +131,6 @@ class Oci(
     /** The layer [digest], continued where it stopped if the connection drops; the caller checks the digest. */
     private fun blob(image: ImageRef, digest: String, size: Long, log: (String) -> Unit): InputStream =
         ResumingInputStream(size, onDrop = { at -> log("  connection lost at ${at shr 20} MB, continuing") }) { offset ->
-            // Registry tokens last minutes, so a long download may outlive its own: ask for a new one.
-            if (offset > 0) image.authHeader = null
             open(image, "blobs/$digest", "*/*", offset).first
         }
 
@@ -143,6 +141,7 @@ class Oci(
     private fun open(image: ImageRef, path: String, accept: String, offset: Long = 0): Pair<InputStream, String?> {
         var url = URL("https://${image.registry}/v2/${image.repo}/$path")
         var withAuth = true
+        var authenticated = false
         var retries = 0
         repeat(12) {
             val c = (url.openConnection() as HttpURLConnection).apply {
@@ -167,13 +166,15 @@ class Oci(
                 }
                 301, 302, 303, 307, 308 -> {
                     // Blob storage URLs are pre-signed; the registry token must not follow.
-                    url = RootfsCore.requireHttps(URL(url, c.getHeaderField("Location")))
+                    url = requireHttps(URL(url, c.getHeaderField("Location")))
                     withAuth = false
                     c.disconnect()
                 }
                 401 -> {
-                    if (image.authHeader != null || !withAuth) throw ResumingInputStream.Refused("${image.repo}: not authorized (check registry credentials)")
-                    val challenge = c.getHeaderField("WWW-Authenticate") ?: throw IOException("no auth challenge")
+                    // Registry tokens last minutes, so a long download can outlive its own: renew it once.
+                    if (authenticated || !withAuth) throw ResumingInputStream.Refused("${image.repo}: not authorized (check registry credentials)")
+                    val challenge = c.getHeaderField("WWW-Authenticate") ?: throw ResumingInputStream.Refused("no auth challenge")
+                    authenticated = true
                     image.authHeader = authenticate(challenge, image)
                     c.disconnect()
                 }
@@ -187,23 +188,30 @@ class Oci(
                 else -> throw ResumingInputStream.Refused("${image.repo} $path: HTTP $code")
             }
         }
-        throw IOException("too many redirects or retries for ${image.repo}")
+        throw ResumingInputStream.Refused("too many redirects or retries for ${image.repo}")
+    }
+
+    /** An insecure address is a final answer, not a dropped connection. */
+    private fun requireHttps(url: URL): URL = try {
+        RootfsCore.requireHttps(url)
+    } catch (e: IOException) {
+        throw ResumingInputStream.Refused(e.message ?: "not https")
     }
 
     private fun authenticate(challenge: String, image: ImageRef): String {
         val trimmed = challenge.trim()
         if (trimmed.startsWith("Basic", ignoreCase = true)) {
-            return auth?.basicHeader() ?: throw IOException("${image.repo}: registry requires login credentials")
+            return auth?.basicHeader() ?: throw ResumingInputStream.Refused("${image.repo}: registry requires login credentials")
         }
         return "Bearer " + token(trimmed, image)
     }
 
     private fun token(challenge: String, image: ImageRef): String {
         val params = Regex("""(\w+)="([^"]*)"""").findAll(challenge).associate { it.groupValues[1] to it.groupValues[2] }
-        val realm = params["realm"] ?: throw IOException("bad auth challenge")
+        val realm = params["realm"] ?: throw ResumingInputStream.Refused("bad auth challenge")
         val service = params["service"]?.let { "&service=$it" }.orEmpty()
         val scope = params["scope"] ?: "repository:${image.repo}:pull"
-        val tokenUrl = RootfsCore.requireHttps(URL("$realm?scope=$scope$service"))
+        val tokenUrl = requireHttps(URL("$realm?scope=$scope$service"))
         val c = (tokenUrl.openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = false
             connectTimeout = 20_000
@@ -211,7 +219,7 @@ class Oci(
             auth?.let { setRequestProperty("Authorization", it.basicHeader()) }
         }
         try {
-            if (c.responseCode != 200) throw IOException("token request failed: HTTP ${c.responseCode}")
+            if (c.responseCode != 200) throw ResumingInputStream.Refused("token request failed: HTTP ${c.responseCode}")
             val o = SafeJson.parse(c.inputStream.use { RootfsCore.readCapped(it, MAX_JSON).toString(Charsets.UTF_8) })
             return o.optString("token").ifEmpty { o.getString("access_token") }
         } finally {
