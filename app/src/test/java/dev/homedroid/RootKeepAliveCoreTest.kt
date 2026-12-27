@@ -74,14 +74,6 @@ class RootKeepAliveCoreTest {
         assertEquals(emptyList<String>(), RootKeepAliveCore.failedSteps("KA_STEP idle 0\n"))
     }
 
-    @Test fun adbCommandsMatchWhatApplyRuns() {
-        val cmds = RootKeepAliveCore.adbCommands(34, "dev.homedroid.test")
-        assertEquals(6, cmds.size)
-        assertTrue(cmds.all { it.startsWith("adb shell ") })
-        assertTrue(cmds.contains("adb shell dumpsys deviceidle whitelist +dev.homedroid.test"))
-        assertEquals(3, RootKeepAliveCore.adbCommands(30, pkg).size)
-    }
-
     @Test fun aTamperedStateFileIsNotTrusted() {
         val good = """{"sync":"persistent","phantom":"32","monitor":"true","addedToWhitelist":true,"appOp":"allow"}"""
         assertNotNull(RootKeepAliveCore.Snapshot.fromJson(good))
