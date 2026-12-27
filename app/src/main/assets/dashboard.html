@@ -3147,7 +3147,8 @@ const DASH = (() => {
     if (value == null || value === '') continue;
     if (/%\d/.test(key)) {
       const parts = key.split(/%\d/), order = [...key.matchAll(/%(\d)/g)].map(m => +m[1]);
-      patterns.push({re: new RegExp('^' + parts.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$'), order, weight: parts.join('').length, value});
+      patterns.push({re: new RegExp('^' + parts.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$'), order, weight: parts.join('').length, value,
+        head: parts[0], tail: parts[parts.length - 1], mid: parts.slice(1, -1).filter(Boolean)});
     } else exact.set(key, value);
   }
   patterns.sort((a, b) => b.weight - a.weight);
@@ -3159,13 +3160,19 @@ const DASH = (() => {
   };
   const fill = (value, args, real = args) => plural(value, real).replace(/%(\d)/g, (m, i) => args[i - 1] ?? m);
   /** The translation of one normalized English phrase, or null. */
+  const misses = new Set(); // phrases with no row: re-renders repeat them, so skip the pattern scan next time
   const lookup = (key, sub, real) => {
     if (exact.has(key)) return fill(exact.get(key), []);
+    if (misses.has(key)) return null;
     for (const p of patterns) {
+      // The literal parts must all be present for the anchored regex to match: reject misses cheaply
+      if (!key.startsWith(p.head) || !key.endsWith(p.tail) || !p.mid.every(s => key.includes(s))) continue;
       const m = p.re.exec(key); if (!m) continue;
       const args = []; p.order.forEach((n, i) => { args[n - 1] = sub ? sub(m[i + 1]) : m[i + 1]; });
       return fill(p.value, args, real || args);
     }
+    if (misses.size >= 20000) misses.clear(); // bounded: a huge table must not grow it forever
+    misses.add(key);
     return null;
   };
   let known = null;
