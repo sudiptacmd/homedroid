@@ -16,7 +16,21 @@ env:
   ABIS: arm64-v8a armeabi-v7a
 
 jobs:
-  # Tests and lint need no native binaries, so they run beside the APK build.
+  # Dashboard, catalog and helper tests need no Java/Gradle or native binaries.
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Dashboard behaviour and the media-stack helper (needs sh, curl and jq, all on the runner).
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Dashboard and helper tests
+        run: node --test tests/*.test.cjs
+
+  # Unit tests and lint share one Gradle daemon and debug compilation beside node-tests and the APK build.
   checks:
     runs-on: ubuntu-latest
     steps:
@@ -27,19 +41,11 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # Dashboard behaviour and the media-stack helper (needs sh, curl and jq, all on the runner).
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-
-      - name: Dashboard and helper tests
-        run: node --test tests/*.test.cjs
-
       # Caches the Gradle distribution, dependencies and build cache (written from main only).
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Unit tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug
+        run: ./gradlew testDebugUnitTest lintDebug --build-cache --max-workers="$(nproc)"
 
   apk:
     runs-on: ubuntu-latest
@@ -89,7 +95,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Build APKs
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease --build-cache --max-workers="$(nproc)"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
