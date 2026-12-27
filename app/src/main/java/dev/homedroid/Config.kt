@@ -374,6 +374,11 @@ class Config(ctx: Context) {
         get() = prefs.getBoolean("engram_cloud_local_autosync", false)
         set(v) = prefs.edit().putBoolean("engram_cloud_local_autosync", v).apply()
 
+    /** Whether T3 Code installs the optional Debian agent tools and phone environment guide. */
+    var t3CodeAgentToolsEnabled: Boolean
+        get() = prefs.getBoolean("t3code_agent_tools_enabled", false)
+        set(v) = prefs.edit().putBoolean("t3code_agent_tools_enabled", v).apply()
+
     /** Another SSH server on the phone (Termux's, for one) may already hold 8022. */
     var sshPort: Int
         get() = prefs.getInt("ssh_port", DEFAULT_SSH_PORT).takeIf { validPort(it) } ?: DEFAULT_SSH_PORT

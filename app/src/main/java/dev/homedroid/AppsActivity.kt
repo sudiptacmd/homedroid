@@ -947,6 +947,13 @@ class AppsActivity : MobileActivity() {
             }, design.lp(top = Space.LG))
             ask.show()
         }
+        val tools = design.switchRow(Icon.Terminal, getString(R.string.t3code_agent_tools), getString(R.string.t3code_agent_tools_supporting), cfg.t3CodeAgentToolsEnabled) { on ->
+            work({
+                T3Code.setAgentTools(alpine, apps, app, cfg, on, dns()) {
+                    ui.post { if (!isFinishing && !isDestroyed) show(last) }
+                }
+            })
+        }
         show = { st ->
             if (st != null) last = st
             val ready = st != null
@@ -959,11 +966,27 @@ class AppsActivity : MobileActivity() {
             if (ready) { push.checked = last.pushOn(); connect.checked = last.connectOn() }
             push.setEnabled(ready && tailnet && !last.connectOn() || ready && last.pushOn())
             connect.setEnabled(ready)
+            val (toolsOn, toolsState, toolsError) = T3Code.agentToolsSnapshot(apps, app, cfg.t3CodeAgentToolsEnabled)
+            tools.checked = toolsOn || !ready && tools.checked
+            tools.setEnabled(ready)
+            tools.row.setSupporting(
+                when {
+                    !ready -> getString(R.string.t3code_working)
+                    !toolsOn -> getString(R.string.t3code_agent_tools_supporting)
+                    toolsState == "installing" -> getString(R.string.t3code_agent_tools_installing)
+                    toolsState == "error" && !toolsError.isNullOrBlank() -> getString(R.string.t3code_agent_tools_error, toolsError)
+                    else -> getString(R.string.t3code_agent_tools_ready)
+                },
+            )
         }
-        for (view in listOf(tailscale.view, pair.view, push.view, connect.view)) g.item(view)
+        for (view in listOf(tailscale.view, pair.view, push.view, connect.view, tools.view)) g.item(view)
         val running = ServerService.supervisor?.daemons.orEmpty().any { it.spec.name == T3CodeCore.SERVICE_NAME && it.state == Supervisor.State.RUNNING }
         if (running) work({ T3Code.status(alpine, apps, app, dns()) })
-        else { show(null); tailscale.row.setSupporting(getString(R.string.t3code_not_running)) }
+        else {
+            show(null)
+            tailscale.row.setSupporting(getString(R.string.t3code_not_running))
+            tools.row.setSupporting(getString(R.string.t3code_agent_tools_supporting))
+        }
     }
 
     /** Less frequent and destructive actions for an installed app. */

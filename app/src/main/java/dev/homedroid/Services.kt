@@ -170,6 +170,7 @@ object Services {
                     }
                 } else {
                     val tailscaleProxy = c.tailscaleEnabled && c.tailscaleProxy
+                    if (app.id == T3CodeCore.APP_ID) T3Code.syncAgentToolsFiles(apps, app, c.t3CodeAgentToolsEnabled)
                     for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv, tailscaleProxy))
                 }
             }

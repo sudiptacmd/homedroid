@@ -16,6 +16,7 @@ object T3Code {
     private const val CACHE_TTL_MS = 15_000L
     private const val STATUS_TIMEOUT_SEC = 15L
     private const val ACTION_TIMEOUT_SEC = 25L
+    private const val TOOLS_TIMEOUT_SEC = 300L
     private const val PUBLISH_PROMPT_WAIT_MS = 12_000L
     private const val PUBLISH_FLOW_TIMEOUT_MS = 600_000L
 
@@ -29,6 +30,10 @@ object T3Code {
     private val refreshing = AtomicBoolean(false)
     private val publishProc = AtomicReference<Process?>(null)
     private val publishLock = Any()
+    private val agentToolsLock = Any()
+    private var agentToolsRunning = false
+    private var agentToolsGen = 0L
+    private var agentToolsLastError: String? = null
 
     /** Returns cached T3 Connect + pairing state immediately; triggers background refresh if stale. */
     fun cachedStatus(
@@ -115,11 +120,128 @@ object T3Code {
         return connectFor(alpine, apps, app, email, tailscaleDns)
     }
 
+    /** Keeps `/opt/t3code/agent-tools.sh` and its enabled flag in sync with [enabled] on disk. */
+    fun syncAgentToolsFiles(apps: Apps, app: AppDef, enabled: Boolean) = synchronized(agentToolsLock) {
+        syncAgentToolsFilesLocked(apps, app, enabled)
+    }
+
+    private fun syncAgentToolsFilesLocked(apps: Apps, app: AppDef, enabled: Boolean) {
+        val runtimeDir = File(apps.dataDir(app), "runtime").apply { mkdirs() }
+        val scriptFile = File(runtimeDir, T3CodeCore.AGENT_TOOLS_SCRIPT_NAME)
+        val want = T3CodeCore.agentToolsScript()
+        if (!scriptFile.isFile || runCatching { scriptFile.readText() }.getOrNull() != want) {
+            val tmp = File(runtimeDir, ".${T3CodeCore.AGENT_TOOLS_SCRIPT_NAME}.tmp")
+            tmp.writeText(want)
+            tmp.setExecutable(true, false)
+            if (!tmp.renameTo(scriptFile)) {
+                scriptFile.writeText(want)
+                scriptFile.setExecutable(true, false)
+                tmp.delete()
+            }
+        }
+        val flag = File(runtimeDir, T3CodeCore.AGENT_TOOLS_FLAG_NAME)
+        if (enabled) {
+            if (!flag.exists()) runCatching { flag.writeText("1\n") }
+        } else {
+            flag.delete()
+            File(runtimeDir, T3CodeCore.AGENT_TOOLS_ERROR_NAME).delete()
+        }
+    }
+
+    /** Non-blocking snapshot of Agent tools state for polled endpoints and settings sheets. */
+    fun agentToolsSnapshot(apps: Apps, app: AppDef, enabled: Boolean): Triple<Boolean, String?, String?> {
+        if (!enabled) return Triple(false, null, null)
+        val imageKey = app.services.firstOrNull()?.image ?: "server"
+        val ready = T3CodeCore.readAgentToolsReady(apps.imageDir(app, imageKey))
+        val runtimeDir = File(apps.dataDir(app), "runtime")
+        val diskErr = T3CodeCore.readAgentToolsError(runtimeDir)
+        val (running, memErr) = synchronized(agentToolsLock) { agentToolsRunning to agentToolsLastError }
+        val (state, error) = T3CodeCore.resolveAgentToolsState(
+            enabled = true,
+            installing = running,
+            readyOnDisk = ready,
+            lastError = memErr ?: diskErr,
+        )
+        return Triple(true, state, error)
+    }
+
+    /**
+     * Enables or disables optional Debian agent tools + phone guide without restarting `t3code-server`.
+     * Enabling runs `agent-tools.sh enable` asynchronously so slow networks never block HTTP or UI.
+     */
+    fun setAgentTools(
+        alpine: Alpine,
+        apps: Apps,
+        app: AppDef,
+        cfg: Config,
+        on: Boolean,
+        tailscaleDns: String?,
+        onFinished: () -> Unit = {},
+    ): T3CodeCore.Status {
+        val gen: Long
+        synchronized(agentToolsLock) {
+            cfg.t3CodeAgentToolsEnabled = on
+            syncAgentToolsFilesLocked(apps, app, on)
+            gen = ++agentToolsGen
+            agentToolsLastError = null
+            agentToolsRunning = on
+        }
+        if (!on) {
+            exec(alpine, apps, app, T3CodeCore.agentToolsCommand(false), STATUS_TIMEOUT_SEC)
+            return cachedStatus(alpine, apps, app, tailscaleDns).copy(
+                agentToolsOn = false,
+                agentToolsState = null,
+                agentToolsError = null,
+                error = null,
+            )
+        }
+        Thread({
+            var notify = false
+            try {
+                val res = exec(alpine, apps, app, T3CodeCore.agentToolsCommand(true), TOOLS_TIMEOUT_SEC)
+                synchronized(agentToolsLock) {
+                    if (agentToolsGen == gen) {
+                        agentToolsLastError = if (res.exitCode != 0) {
+                            val runtimeDir = File(apps.dataDir(app), "runtime")
+                            T3CodeCore.readAgentToolsError(runtimeDir)
+                                ?: res.errorMessage("Could not install agent tools")
+                        } else null
+                        agentToolsRunning = false
+                        notify = true
+                    }
+                }
+            } finally {
+                synchronized(agentToolsLock) {
+                    if (agentToolsGen == gen) {
+                        agentToolsRunning = false
+                        notify = true
+                    }
+                }
+                if (notify) runCatching(onFinished)
+            }
+        }, "homedroid-t3code-tools").apply {
+            isDaemon = true
+            start()
+        }
+        val (toolsOn, state, toolsErr) = agentToolsSnapshot(apps, app, true)
+        return cachedStatus(alpine, apps, app, tailscaleDns).copy(
+            agentToolsOn = toolsOn,
+            agentToolsState = state,
+            agentToolsError = toolsErr,
+            error = null,
+        )
+    }
+
     /** Clears cached status and cancels any in-flight publish-only sign-in process. */
     fun clearCache() {
         synchronized(publishLock) {
             publishProc.getAndSet(null)?.destroyForcibly()
             cache.updateAndGet { prev -> CacheEntry(generation = prev.generation + 1L) }
+        }
+        synchronized(agentToolsLock) {
+            agentToolsGen++
+            agentToolsRunning = false
+            agentToolsLastError = null
         }
     }
 

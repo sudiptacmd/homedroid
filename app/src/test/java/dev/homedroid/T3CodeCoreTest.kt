@@ -5,20 +5,27 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
+import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 class T3CodeCoreTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
 
     @After
     fun resetT3CodeCache() {
@@ -227,7 +234,7 @@ class T3CodeCoreTest {
         assertFalse(redacted.contains("ZZZ"))
         assertFalse(org.json.JSONObject(redacted).getJSONObject("modules").getJSONArray("apps").getJSONObject(0).has("t3code"))
         assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/t3code/connect", emptyMap()))
-        for (route in listOf("pair", "push", "tailscale")) assertFalse(route, ViewerAccessCore.allowed("POST", "/api/modules/t3code/$route", emptyMap()))
+        for (route in listOf("pair", "push", "tailscale", "agent-tools")) assertFalse(route, ViewerAccessCore.allowed("POST", "/api/modules/t3code/$route", emptyMap()))
     }
 
     /** Controllable fake Process for testing T3Code.startPublishOnlyProcess concurrency and timeouts. */
@@ -499,5 +506,142 @@ class T3CodeCoreTest {
         )
         // Idempotent when already present.
         assertEquals(added, T3CodeCore.withTailscaleProxyWait(added, t3codeRunning = true, tailscaleProxyEnabled = true, proxyPort = 1055))
+    }
+
+    @Test
+    fun `resolveAgentToolsState and Status toJson cover disabled, installing, ready, and error states`() {
+        assertEquals(null to null, T3CodeCore.resolveAgentToolsState(false, false, true, "old"))
+        assertEquals("installing" to null, T3CodeCore.resolveAgentToolsState(true, true, false, "old"))
+        assertEquals("ready" to null, T3CodeCore.resolveAgentToolsState(true, false, true, "old"))
+        assertEquals("error" to "no network", T3CodeCore.resolveAgentToolsState(true, false, false, "  no network  "))
+        assertEquals("installing" to null, T3CodeCore.resolveAgentToolsState(true, false, false, null))
+
+        val installing = T3CodeCore.Status(agentToolsOn = true, agentToolsState = "installing").toJson()
+        assertTrue(installing.getBoolean("agentToolsOn"))
+        assertEquals("installing", installing.getString("agentToolsState"))
+        assertFalse(installing.has("agentToolsError"))
+
+        val failed = T3CodeCore.Status(agentToolsOn = true, agentToolsState = "error", agentToolsError = "E: no network").toJson()
+        assertTrue(failed.getBoolean("agentToolsOn"))
+        assertEquals("error", failed.getString("agentToolsState"))
+        assertEquals("E: no network", failed.getString("agentToolsError"))
+    }
+
+    @Test
+    fun `agentToolsScript installs tools, links fd, wires managed guides, handles offline errors, and never overwrites user files`() {
+        assertFalse("guide must not break TOML literal string", T3CodeCore.AGENT_GUIDE.contains("'''"))
+        val root = tmp.newFolder("rootfs")
+        val mockBin = tmp.newFolder("mockbin")
+        val script = T3CodeCore.agentToolsScript()
+        assertTrue("script must start at column 0 with shebang", script.startsWith("#!/bin/sh\n"))
+        val scriptFile = File(root, "opt/t3code/${T3CodeCore.AGENT_TOOLS_SCRIPT_NAME}").apply {
+            parentFile!!.mkdirs()
+            writeText(script)
+            setExecutable(true)
+        }
+        val syntax = ProcessBuilder("/bin/sh", "-n", scriptFile.path).start()
+        assertEquals(0, syntax.waitFor())
+
+        val missingFile = File(tmp.root, "missing").apply { writeText("ripgrep not-installed\n") }
+        val callsFile = File(tmp.root, "calls")
+        val offlineFile = File(tmp.root, "offline")
+        val fdfind = File(root, "usr/bin/fdfind").apply {
+            parentFile!!.mkdirs()
+            writeText("#!/bin/sh\nexit 0\n")
+            setExecutable(true)
+        }
+        fun writeMock(name: String, body: String) = File(mockBin, name).apply {
+            writeText("#!/bin/sh\n$body\n")
+            setExecutable(true)
+        }
+        writeMock(
+            "dpkg-query",
+            """
+            shift 3
+            for p; do
+              s=${'$'}(sed -n "s/^${'$'}p //p" '${missingFile.path}')
+              echo "${'$'}p ${'$'}{s:-installed}"
+            done
+            """.trimIndent(),
+        )
+        writeMock("dpkg", "echo \"dpkg ${'$'}*\" >> '${callsFile.path}'\nexit 1")
+        writeMock(
+            "apt-get",
+            """
+            echo "apt-get ${'$'}*" >> '${callsFile.path}'
+            if [ -e '${offlineFile.path}' ]; then echo 'E: no network' >&2; exit 100; fi
+            case "${'$'}*" in *install*) : > '${missingFile.path}';; esac
+            """.trimIndent(),
+        )
+
+        fun runTools(arg: String): Int {
+            val pb = ProcessBuilder("/bin/sh", scriptFile.path, arg)
+            pb.environment()["HOMEDROID_AGENT_TOOLS_ROOT"] = root.path
+            pb.environment()["PATH"] = "${mockBin.path}:/usr/bin:/bin"
+            pb.redirectErrorStream(true)
+            val proc = pb.start()
+            proc.inputStream.readBytes()
+            return proc.waitFor()
+        }
+
+        val flag = File(root, "opt/t3code/${T3CodeCore.AGENT_TOOLS_FLAG_NAME}")
+        val runtimeDir = File(root, "opt/t3code")
+        flag.writeText("1\n")
+
+        // Offline failure records error and does not write ready stamp, but guide is written.
+        offlineFile.writeText("")
+        assertEquals(1, runTools("enable"))
+        assertFalse(T3CodeCore.readAgentToolsReady(root))
+        assertEquals("E: no network", T3CodeCore.readAgentToolsError(runtimeDir))
+        assertTrue(File(root, T3CodeCore.AGENT_TOOLS_GUIDE_REL).isFile)
+        assertTrue(Files.isSymbolicLink(File(root, "etc/claude-code/CLAUDE.md").toPath()))
+        val codexToml = File(root, "etc/codex/managed_config.toml")
+        assertTrue(codexToml.isFile)
+        assertTrue(codexToml.readText().startsWith(T3CodeCore.AGENT_TOOLS_MARKER))
+        assertTrue(codexToml.readText().contains("developer_instructions = '''"))
+
+        // Retry online succeeds, links fd, clears error, writes stamp.
+        offlineFile.delete()
+        assertEquals(0, runTools("enable"))
+        assertTrue(T3CodeCore.readAgentToolsReady(root))
+        assertNull(T3CodeCore.readAgentToolsError(runtimeDir))
+        assertEquals(fdfind.path, Files.readSymbolicLink(File(root, "usr/local/bin/fd").toPath()).toString())
+        val callsAfterInstall = callsFile.readLines().size
+        assertEquals(0, runTools("enable"))
+        assertEquals("second enable is a no-op", callsAfterInstall, callsFile.readLines().size)
+
+        // Disable while flag is still present (stale disable racing newer enable) keeps guide intact.
+        assertEquals(0, runTools("disable"))
+        assertTrue(T3CodeCore.readAgentToolsReady(root))
+        assertTrue(File(root, T3CodeCore.AGENT_TOOLS_GUIDE_REL).isFile)
+
+        // Disable removes only Homedroid-managed files once flag is removed.
+        flag.delete()
+        assertEquals(0, runTools("disable"))
+        assertFalse(T3CodeCore.readAgentToolsReady(root))
+        assertFalse(File(root, T3CodeCore.AGENT_TOOLS_GUIDE_REL).exists())
+        assertFalse(Files.exists(File(root, "etc/claude-code/CLAUDE.md").toPath()))
+        assertFalse(codexToml.exists())
+
+        // User-owned files and dangling symlinks in /etc/claude-code and /etc/codex are preserved.
+        val userClaude = File(root, "etc/claude-code/CLAUDE.md").apply { writeText("# custom user file\n") }
+        codexToml.writeText("# user managed config\nfoo = 1\n")
+        flag.writeText("1\n")
+        assertEquals(0, runTools("enable"))
+        assertEquals("# custom user file\n", userClaude.readText())
+        assertEquals("# user managed config\nfoo = 1\n", codexToml.readText())
+        flag.delete()
+        assertEquals(0, runTools("disable"))
+        assertEquals("# custom user file\n", userClaude.readText())
+        assertEquals("# user managed config\nfoo = 1\n", codexToml.readText())
+
+        codexToml.delete()
+        Files.createSymbolicLink(codexToml.toPath(), File(root, "nonexistent-user-target.toml").toPath())
+        flag.writeText("1\n")
+        assertEquals(0, runTools("enable"))
+        assertTrue(Files.isSymbolicLink(codexToml.toPath()))
+        flag.delete()
+        assertEquals(0, runTools("disable"))
+        assertTrue(Files.isSymbolicLink(codexToml.toPath()))
     }
 }

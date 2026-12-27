@@ -5212,6 +5212,7 @@ async function t3CodeSettings() {
       ${row('push', copy.pushTitle, copy.pushHint, t3.pushOn)}
       ${row('connect', copy.connectTitle, copy.connectHint, t3.connectOn)}
       <div class="field" data-t3-email><label for="t3Email">${esc(copy.emailLabel)}</label><input id="t3Email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+      ${row('agentTools', copy.toolsTitle, copy.toolsHint, t3.agentToolsOn)}
     </div>
     <div class="dlg-foot"><button class="btn primary" value="ok">${esc(copy.save)}</button><button class="btn" value="cancel" formnovalidate>${esc(copy.cancel)}</button></div></div>`;
   const sw = key => $(`[data-t3="${key}"]`, form), isOn = key => sw(key).getAttribute('aria-checked') === 'true';
@@ -5226,13 +5227,13 @@ async function t3CodeSettings() {
     $('[data-t3-email]', form).classList.toggle('hidden', !ask);
     email.required = ask;
   };
-  for (const key of ['tailscale', 'push', 'connect']) sw(key).onclick = () => { sw(key).setAttribute('aria-checked', String(!isOn(key))); sync(); };
+  for (const key of ['tailscale', 'push', 'connect', 'agentTools']) sw(key).onclick = () => { sw(key).setAttribute('aria-checked', String(!isOn(key))); sync(); };
   sync();
   dlg.returnValue = 'cancel';
   dlg.showModal();
   await new Promise(r => dlg.addEventListener('close', r, {once: true}));
   if (dlg.returnValue !== 'ok') return;
-  const want = {tailscale: isOn('tailscale'), push: isOn('push'), connect: isOn('connect')}, address = email.value.trim();
+  const want = {tailscale: isOn('tailscale'), push: isOn('push'), connect: isOn('connect'), agentTools: isOn('agentTools')}, address = email.value.trim();
   if (want.connect && !t3.connectOn && !address) { toast(copy.emailBad, true); return; }
   const post = async (name, body) => {
     const st = await api('modules/t3code/' + name, {method: 'POST', body, at: targetNode});
@@ -5245,6 +5246,7 @@ async function t3CodeSettings() {
     if (want.tailscale !== Boolean(t3.tailscaleOn)) await post('tailscale', {enabled: want.tailscale});
     if (want.connect && !t3.connectOn) await post('connect', {enabled: true, email: address});
     else if (want.push !== Boolean(t3.pushOn)) await post('push', {enabled: want.push});
+    if (want.agentTools !== Boolean(t3.agentToolsOn)) await post('agent-tools', {enabled: want.agentTools});
     toast(want.connect && !t3.connectOn ? copy.requestSent : copy.saved);
   } catch (e) { toast(e.message || copy.failed, true); }
 }
@@ -6348,6 +6350,10 @@ const t3codeCardCopy = {
     pushHint: 'Optional notifications in the T3 Code phone app, without a tunnel. Pair over Tailscale first: your T3 account will also list this phone under T3 Connect, and that route stays offline.',
     connectTitle: 'T3 Connect',
     connectHint: 'Reach this phone from any device signed in to your T3 account, without Tailscale. Uses T3’s own tunnel and includes notifications. You approve a code in T3 Code; no sign-in is stored here.',
+    toolsTitle: 'Agent tools',
+    toolsHint: 'Installs common CLI, Python and build tools from Debian (~52 MB download, ~200 MB disk) and adds a phone environment guide for coding agents.',
+    toolsInstalling: 'Installing agent tools in the background…',
+    toolsFailed: 'Could not install agent tools: %1',
     save: 'Save',
     saved: 'T3 Code settings saved',
     failed: 'Could not save T3 Code settings',
@@ -6381,6 +6387,10 @@ const t3codeCardCopy = {
     pushHint: 'Notificações opcionais no app T3 Code do celular, sem túnel. Pareie primeiro pelo Tailscale: sua conta T3 também vai listar este celular em T3 Connect, e essa rota fica offline.',
     connectTitle: 'T3 Connect',
     connectHint: 'Acesse este celular de qualquer dispositivo conectado à sua conta T3, sem Tailscale. Usa o túnel do próprio T3 e inclui notificações. Você aprova um código no T3 Code; nenhum login fica salvo aqui.',
+    toolsTitle: 'Ferramentas para agentes',
+    toolsHint: 'Instala ferramentas CLI, Python e de compilação do Debian (~52 MB de download, ~200 MB em disco) e adiciona um guia do ambiente deste celular para os agentes.',
+    toolsInstalling: 'Instalando ferramentas para agentes em segundo plano…',
+    toolsFailed: 'Não foi possível instalar as ferramentas para agentes: %1',
     save: 'Salvar',
     saved: 'Configurações do T3 Code salvas',
     failed: 'Não foi possível salvar as configurações do T3 Code',
@@ -6414,6 +6424,10 @@ const t3codeCardCopy = {
     pushHint: 'Notificaciones opcionales en la app móvil de T3 Code, sin túnel. Empareja antes por Tailscale: tu cuenta T3 también mostrará este teléfono en T3 Connect, y esa ruta queda sin conexión.',
     connectTitle: 'T3 Connect',
     connectHint: 'Accede a este teléfono desde cualquier dispositivo con tu cuenta T3, sin Tailscale. Usa el túnel propio de T3 e incluye notificaciones. Apruebas un código en T3 Code; aquí no se guarda ningún inicio de sesión.',
+    toolsTitle: 'Herramientas para agentes',
+    toolsHint: 'Instala herramientas CLI, Python y de compilación de Debian (~52 MB de descarga, ~200 MB en disco) y añade una guía del entorno de este teléfono para los agentes.',
+    toolsInstalling: 'Instalando herramientas para agentes en segundo plano…',
+    toolsFailed: 'No se pudieron instalar las herramientas para agentes: %1',
     save: 'Guardar',
     saved: 'Ajustes de T3 Code guardados',
     failed: 'No se pudieron guardar los ajustes de T3 Code',
@@ -6447,6 +6461,10 @@ const t3codeCardCopy = {
     pushHint: 'إشعارات اختيارية في تطبيق T3 Code للهاتف بدون نفق. أقرن عبر Tailscale أولًا: سيظهر هذا الهاتف أيضًا في حساب T3 ضمن T3 Connect، ويبقى ذلك المسار غير متصل.',
     connectTitle: 'T3 Connect',
     connectHint: 'الوصول إلى هذا الهاتف من أي جهاز مسجّل في حساب T3 بدون Tailscale. يستخدم نفق T3 الخاص ويشمل الإشعارات. توافق على رمز في T3 Code، ولا يُحفظ أي تسجيل دخول هنا.',
+    toolsTitle: 'أدوات الوكلاء',
+    toolsHint: 'تثبّت أدوات سطر الأوامر وPython والبناء من Debian (نحو 52 MB تنزيل و200 MB مساحة) وتضيف دليلًا لبيئة هذا الهاتف لوكلاء البرمجة.',
+    toolsInstalling: 'جارٍ تثبيت أدوات الوكلاء في الخلفية…',
+    toolsFailed: 'تعذّر تثبيت أدوات الوكلاء: %1',
     save: 'حفظ',
     saved: 'تم حفظ إعدادات T3 Code',
     failed: 'تعذّر حفظ إعدادات T3 Code',
@@ -6480,6 +6498,10 @@ const t3codeCardCopy = {
     pushHint: 'Необязательные уведомления в мобильном приложении T3 Code, без туннеля. Сначала подключитесь через Tailscale: аккаунт T3 тоже покажет этот телефон в T3 Connect, и этот маршрут останется офлайн.',
     connectTitle: 'T3 Connect',
     connectHint: 'Доступ к телефону с любого устройства с вашим аккаунтом T3, без Tailscale. Использует собственный туннель T3 и включает уведомления. Вы подтверждаете код в T3 Code; вход здесь не сохраняется.',
+    toolsTitle: 'Инструменты для агентов',
+    toolsHint: 'Устанавливает утилиты CLI, Python и сборки из Debian (~52 МБ загрузки, ~200 МБ на диске) и добавляет памятку о среде телефона для агентов.',
+    toolsInstalling: 'Установка инструментов для агентов в фоне…',
+    toolsFailed: 'Не удалось установить инструменты для агентов: %1',
     save: 'Сохранить',
     saved: 'Настройки T3 Code сохранены',
     failed: 'Не удалось сохранить настройки T3 Code',
@@ -6513,6 +6535,10 @@ const t3codeCardCopy = {
     pushHint: 'T3 Code 手機 App 的選用通知，不使用通道。請先透過 Tailscale 配對：您的 T3 帳號也會在 T3 Connect 列出這支手機，該路由會維持離線。',
     connectTitle: 'T3 Connect',
     connectHint: '不需 Tailscale，即可從任何登入 T3 帳號的裝置連線到這支手機。使用 T3 自己的通道並包含通知。您在 T3 Code 核准代碼；此處不會儲存登入資訊。',
+    toolsTitle: '代理工具',
+    toolsHint: '從 Debian 安裝常用 CLI、Python 與建置工具（下載約 52 MB、佔用約 200 MB），並為程式設計代理加入這支手機的環境指南。',
+    toolsInstalling: '正在背景安裝代理工具…',
+    toolsFailed: '無法安裝代理工具：%1',
     save: '儲存',
     saved: '已儲存 T3 Code 設定',
     failed: '無法儲存 T3 Code 設定',
@@ -6546,6 +6572,10 @@ const t3codeCardCopy = {
     pushHint: 'Optionale Benachrichtigungen in der T3-Code-App, ohne Tunnel. Kopple zuerst über Tailscale: Dein T3-Konto zeigt dieses Handy auch unter T3 Connect, und diese Route bleibt offline.',
     connectTitle: 'T3 Connect',
     connectHint: 'Erreiche dieses Handy ohne Tailscale von jedem Gerät mit deinem T3-Konto. Nutzt den eigenen Tunnel von T3 und enthält Benachrichtigungen. Du bestätigst einen Code in T3 Code; hier wird keine Anmeldung gespeichert.',
+    toolsTitle: 'Agenten-Werkzeuge',
+    toolsHint: 'Installiert CLI-, Python- und Build-Werkzeuge aus Debian (~52 MB Download, ~200 MB Speicher) und legt eine Handy-Umgebungsanleitung für Agenten an.',
+    toolsInstalling: 'Agenten-Werkzeuge werden im Hintergrund installiert…',
+    toolsFailed: 'Agenten-Werkzeuge konnten nicht installiert werden: %1',
     save: 'Speichern',
     saved: 'T3-Code-Einstellungen gespeichert',
     failed: 'T3-Code-Einstellungen konnten nicht gespeichert werden',
@@ -6584,6 +6614,11 @@ function t3codeInfo(t3) {
   }
   if (!t3.tailscaleOn && !t3.connectOn && !t3.publishAuthUrl) {
     parts.push(note('settings', esc(copy.choose), `<button type="button" class="btn primary sm" data-act="t3Settings">${esc(copy.settings)}</button>`));
+  }
+  if (t3.agentToolsOn && t3.agentToolsState === 'installing') {
+    parts.push(note('terminal', esc(copy.toolsInstalling)));
+  } else if (t3.agentToolsOn && t3.agentToolsState === 'error') {
+    parts.push(`<div class="notice" lang="${locale}"${dir}>${icon('alert')}<span>${esc(copy.toolsFailed.replace('%1', () => t3.agentToolsError || copy.failed))}</span></div>`);
   }
   if (t3.error) parts.push(`<div class="notice" lang="${locale}"${dir}>${icon('alert')}<span>${esc(t3.error)}</span></div>`);
   return parts.join('');

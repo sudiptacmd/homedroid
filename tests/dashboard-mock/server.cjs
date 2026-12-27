@@ -243,7 +243,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           p.openmausbot = {pairedCount: 0, code: null, expiresAt: null, url: null, autoMinted: false};
         }
         if (a.def.id === 't3code') {
-          p.t3code = {linked: false, desired: false, revoked: false, relayUrl: null, linkMode: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null, requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null, pairToken: null, pairExpiresAt: null, pairUrl: null};
+          p.t3code = {linked: false, desired: false, revoked: false, relayUrl: null, linkMode: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null, requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null, pairToken: null, pairExpiresAt: null, pairUrl: null, agentToolsOn: false, agentToolsState: null, agentToolsError: null};
         }
       }
       if (action === 'update') {
@@ -683,8 +683,8 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         const d = F.daemon(p, F.serviceNames(a.def)[0]);
         if (!d || d.state !== 'running') fail(409, "T3 Code isn't running");
       };
-      // One switch per way in, matching Dashboard.t3CodeSwitch.
-      if (['tailscale', 'push', 'connect'].includes(s[2]) && s.length === 3) {
+      // One switch per setting, matching Dashboard.t3CodeSwitch.
+      if (['tailscale', 'push', 'connect', 'agent-tools'].includes(s[2]) && s.length === 3) {
         requireRunning();
         if (typeof b.enabled !== 'boolean') fail(400, 'enabled must be true or false');
         const now = F.t3codeJson(p), t3 = p.t3code = {...(p.t3code || {})};
@@ -697,6 +697,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           if (b.enabled) routes.t3code = 'tailnet'; else delete routes.t3code;
           p.tailscale.appRoutes = routes;
           if (b.enabled) p.tailscale.proxy = true;
+        } else if (s[2] === 'agent-tools') {
+          t3.agentToolsOn = b.enabled;
+          t3.agentToolsState = b.enabled ? 'ready' : null;
+          t3.agentToolsError = null;
         } else if (s[2] === 'push') {
           if (b.enabled && now.connectOn) fail(502, 'T3 Connect already sends notifications');
           if (t3.linked) { if (t3.linkMode === 'publish_only') t3.publishAgentActivity = b.enabled; }

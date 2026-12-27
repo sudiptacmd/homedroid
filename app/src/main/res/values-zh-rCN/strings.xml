@@ -702,6 +702,11 @@
     <string name="t3code_link">配对链接</string>
     <string name="t3code_working">请稍候…</string>
     <string name="t3code_not_running">请先启动 T3 Code</string>
+    <string name="t3code_agent_tools">代理工具</string>
+    <string name="t3code_agent_tools_supporting">CLI、Python 与构建工具（约 52 MB）及这台手机的代理环境指南</string>
+    <string name="t3code_agent_tools_installing">正在后台安装代理工具…</string>
+    <string name="t3code_agent_tools_ready">已安装工具与手机环境指南</string>
+    <string name="t3code_agent_tools_error">安装失败：%1$s</string>
     <string name="engram_cloud_row">Engram Cloud 服务器</string>
     <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) 和 Web 面板</string>
     <string name="engram_cloud_enabled">已启用 Engram Cloud</string>

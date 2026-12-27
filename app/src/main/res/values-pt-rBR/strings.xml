@@ -696,6 +696,11 @@
     <string name="t3code_link">Link de pareamento</string>
     <string name="t3code_working">Um momento…</string>
     <string name="t3code_not_running">Inicie o T3 Code primeiro</string>
+    <string name="t3code_agent_tools">Ferramentas para agentes</string>
+    <string name="t3code_agent_tools_supporting">Ferramentas CLI, Python e de compilação (~52 MB) e um guia deste celular para agentes</string>
+    <string name="t3code_agent_tools_installing">Instalando ferramentas para agentes em segundo plano…</string>
+    <string name="t3code_agent_tools_ready">Ferramentas e guia do celular instalados</string>
+    <string name="t3code_agent_tools_error">Falha na instalação: %1$s</string>
     <string name="engram_cloud_row">Servidor Engram Cloud</string>
     <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) e painel web</string>
     <string name="engram_cloud_enabled">Engram Cloud ativado</string>

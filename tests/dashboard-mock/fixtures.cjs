@@ -166,7 +166,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
     gentleShellPhoneAccess: false,
     engramCloud: {enabled: false, allowedProjects: 'test-sync', localAutosync: false, cloudToken: null, adminToken: null, enrolled: []},
     openmausbot: {pairedCount: 0, code: null, expiresAt: null, url: null, autoMinted: false},
-    t3code: {linked: false, desired: false, revoked: false, relayUrl: null, linkMode: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null, requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null, pairToken: null, pairExpiresAt: null, pairUrl: null},
+    t3code: {linked: false, desired: false, revoked: false, relayUrl: null, linkMode: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null, requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null, pairToken: null, pairExpiresAt: null, pairUrl: null, agentToolsOn: false, agentToolsState: null, agentToolsError: null},
     updateChecking: false,
     alpineMigrationPending: self,
     // Per-service runtime state: {state, restarts, startingUntil}
@@ -496,6 +496,9 @@ function t3codeJson(p) {
     tailscaleOn,
     pushOn: !!t3.publishAuthUrl || !!t3.linked && t3.linkMode === 'publish_only' && !!t3.publishAgentActivity,
     connectOn: !!t3.linked && t3.linkMode !== 'publish_only' || ['pending', 'approved'].includes(t3.requestStatus),
+    agentToolsOn: !!t3.agentToolsOn,
+    ...(t3.agentToolsState ? {agentToolsState: t3.agentToolsState} : {}),
+    ...(t3.agentToolsError ? {agentToolsError: t3.agentToolsError} : {}),
     ...(t3.linkMode ? {linkMode: t3.linkMode} : {}),
     ...(tsDns ? {tailscaleUrl: `https://${tsDns}:3773`} : {}),
     ...(t3.relayUrl ? {relayUrl: t3.relayUrl} : {}),

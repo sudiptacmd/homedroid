@@ -114,3 +114,13 @@ test("T3 Code never waits for its browser's packages, and a failure is tried aga
   assert.match(p.start().stdout, /T3 Code's browser has what it needs/);
   assert.equal(p.read('missing'), '');
 });
+
+test('startup runs agent-tools.sh enable or disable in the background after browser packages', t => {
+  const p = phone(t);
+  p.put('opt/agent-tools.sh', `#!/bin/sh\necho "TOOLS:$1" >> '${p.at('tools.log')}'\n`, 0o755);
+  assert.equal(p.start().status, 0);
+  assert.equal(p.read('tools.log').trim(), 'TOOLS:disable', 'off by default when flag is absent');
+  p.put('opt/.agent-tools-enabled', '1\n');
+  assert.equal(p.start().status, 0);
+  assert.deepEqual(p.read('tools.log').trim().split('\n'), ['TOOLS:disable', 'TOOLS:enable']);
+});

@@ -712,6 +712,11 @@
     <string name="t3code_link">Посилання для під’єднання</string>
     <string name="t3code_working">Зачекайте…</string>
     <string name="t3code_not_running">Спершу запустіть T3 Code</string>
+    <string name="t3code_agent_tools">Інструменти для агентів</string>
+    <string name="t3code_agent_tools_supporting">Утиліти CLI, Python і збирання (~52 МБ) та пам’ятка про середовище телефону для агентів</string>
+    <string name="t3code_agent_tools_installing">Встановлення інструментів для агентів у фоні…</string>
+    <string name="t3code_agent_tools_ready">Інструменти та пам’ятку встановлено</string>
+    <string name="t3code_agent_tools_error">Помилка встановлення: %1$s</string>
     <string name="engram_cloud_row">Сервер Engram Cloud</string>
     <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) і вебпанель</string>
     <string name="engram_cloud_enabled">Engram Cloud увімкнено</string>

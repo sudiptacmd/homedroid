@@ -1058,11 +1058,11 @@ test('T3 Code: each switch turns one way in on or off, and pairing needs Tailsca
   await f.waitFor('job', d => !d.running);
   await f.waitFor('modules', d => d.apps.find(a => a.id === 't3code')?.state === 'running');
   const state = async () => (await f.request('modules')).data.apps.find(a => a.id === 't3code').t3code;
-  const flags = s => [s.tailscaleOn, s.pushOn, s.connectOn];
-  assert.deepEqual(flags(await state()), [false, false, false], 'everything is off after installing');
+  const flags = s => [s.tailscaleOn, s.pushOn, s.connectOn, s.agentToolsOn];
+  assert.deepEqual(flags(await state()), [false, false, false, false], 'everything is off after installing');
   assert.equal((await state()).tailscaleUrl, undefined);
   assert.equal((await post('pair', {})).status, 409);
-  for (const name of ['tailscale', 'push', 'connect']) assert.equal((await post(name, {enabled: 'yes'})).status, 400, name);
+  for (const name of ['tailscale', 'push', 'connect', 'agent-tools']) assert.equal((await post(name, {enabled: 'yes'})).status, 400, name);
 
   const on = await post('tailscale', {enabled: true});
   assert.equal(on.status, 200); assert.match(on.data.tailscaleUrl, /^https:\/\/.*:3773$/);
@@ -1079,10 +1079,19 @@ test('T3 Code: each switch turns one way in on or off, and pairing needs Tailsca
   }
   const link = await post('connect', {enabled: true, email: 'dev@example.com'});
   assert.match(link.data.requestCode, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-  assert.deepEqual(flags(await state()), [true, false, true]);
+  assert.deepEqual(flags(await state()), [true, false, true, false]);
   assert.equal((await post('push', {enabled: true})).status, 502);
-  assert.deepEqual(flags((await post('connect', {enabled: false})).data), [true, false, false]);
-  assert.deepEqual(flags((await post('tailscale', {enabled: false})).data), [false, false, false]);
+  const toolsOn = await post('agent-tools', {enabled: true});
+  assert.equal(toolsOn.status, 200);
+  assert.equal(toolsOn.data.agentToolsOn, true);
+  assert.equal(toolsOn.data.agentToolsState, 'ready');
+  assert.deepEqual(flags(await state()), [true, false, true, true]);
+  const toolsOff = await post('agent-tools', {enabled: false});
+  assert.equal(toolsOff.status, 200);
+  assert.equal(toolsOff.data.agentToolsOn, false);
+  assert.equal(toolsOff.data.agentToolsState, undefined);
+  assert.deepEqual(flags((await post('connect', {enabled: false})).data), [true, false, false, false]);
+  assert.deepEqual(flags((await post('tailscale', {enabled: false})).data), [false, false, false, false]);
 });
 
 test('the Homedroid login of a gated module can be turned off and on; others have none', async t => {

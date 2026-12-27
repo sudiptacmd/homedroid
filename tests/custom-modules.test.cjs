@@ -391,6 +391,9 @@ test('the T3 Code card shows only the ways in that are turned on', () => {
   assert.match(pending, /class="pair-code">WXYZ-9876</);
   assert.doesNotMatch(pending, /data-act="t3Pair"|t3Settings/);
   assert.ok(render({connectOn: true, linked: true, linkMode: 'managed'}).includes(copy.en.linked));
+  assert.ok(render({tailscaleOn: true, tailscaleUrl: 'https://phone.ts.net:3773', agentToolsOn: true, agentToolsState: 'installing'}).includes(copy.en.toolsInstalling));
+  assert.ok(render({tailscaleOn: true, tailscaleUrl: 'https://phone.ts.net:3773', agentToolsOn: true, agentToolsState: 'error', agentToolsError: 'no network'}).includes('no network'));
+  assert.doesNotMatch(render({tailscaleOn: true, tailscaleUrl: 'https://phone.ts.net:3773', agentToolsOn: true, agentToolsState: 'ready'}), /Installing agent tools|Could not install agent tools/);
   assert.match(dashboard, /x\.id === 't3code' && x\.installed && x\.enabled && x\.state === 'running' \? t3codeInfo\(x\.t3code\) : ''/);
 });
 
@@ -432,6 +435,10 @@ test('T3 Code settings post only what changed, and push needs Tailscale', async 
   assert.deepEqual(r.posts, [['tailscale', {enabled: false}], ['push', {enabled: false}]], 'turning Tailscale off takes push with it');
   r = await t3Settings({tailscaleOn: true}, ['tailscale'], {result: 'cancel'});
   assert.deepEqual(r.posts, []);
+  r = await t3Settings({}, ['agentTools']);
+  assert.deepEqual(r.posts, [['agent-tools', {enabled: true}]]);
+  r = await t3Settings({agentToolsOn: true}, ['agentTools']);
+  assert.deepEqual(r.posts, [['agent-tools', {enabled: false}]]);
 });
 
 test('T3 Connect asks for an email, replaces push and can be left', async () => {
