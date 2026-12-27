@@ -1,9 +1,11 @@
 package dev.homedroid
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 /** An address block; [addr] is 4 bytes for IPv4 and 16 for IPv6, with the host bits cleared. */
 class Cidr(val addr: ByteArray, val prefix: Int) {
@@ -149,6 +151,51 @@ object FirewallCore {
         return allows.isEmpty() || allows.any { it.cidr.contains(ip) }
     }
 
+    /** Marks the placeholder rules standing in for a damaged file; saving is refused while any is left. */
+    const val DAMAGED_NOTE = "firewall.json is damaged: remove both of these rules and save to replace it"
+
+    /**
+     * The rules in force. [damaged] means the file exists but couldn't be read in full: the rules are
+     * then deny-all placeholders, so Caddy and port forwards (which only see [rules]) close too.
+     */
+    class Loaded(val rules: List<Rule>, val damaged: Boolean = false) {
+        /** Like [FirewallCore.allows], but while damaged only the phone's own control panel gets in. */
+        fun allows(scope: String, ip: ByteArray?, trustedLocal: Boolean = false): Boolean =
+            if (damaged) trustedLocal && ip != null && loopback(ip)
+            else FirewallCore.allows(rules, scope, ip, trustedLocal)
+    }
+
+    /** A missing [file] means no rules; anything else that isn't a complete rule set counts as damaged. */
+    fun load(file: File): Loaded {
+        if (!file.exists()) return Loaded(emptyList())
+        return try {
+            val o = JSONObject(file.readText())
+            requireNotNull(o.optJSONArray("rules"))
+            Loaded(rules(o).getOrThrow())
+        } catch (_: Exception) {
+            Loaded(listOf("0.0.0.0/0", "::/0").map { Rule("deny", parseCidr(it)!!, "all", DAMAGED_NOTE) }, damaged = true)
+        }
+    }
+
+    /**
+     * Writes [next] to [file]. Replacing a damaged file is only allowed from the phone's own control panel ([panel]) and once
+     * the placeholder rules have been removed from [next]; the old bytes are kept in "<name>.damaged".
+     * Returns why not, or null after writing [next].
+     */
+    fun save(file: File, current: Loaded, next: List<Rule>, panel: Boolean): String? {
+        if (current.damaged) {
+            if (!panel || next.any { it.note == DAMAGED_NOTE }) return "$DAMAGED_NOTE (in the Homedroid app on the phone)"
+            try {
+                file.copyTo(File(file.path + ".damaged"), overwrite = true)
+            } catch (_: IOException) {
+                return "firewall.json is damaged and couldn't be copied aside; nothing was changed"
+            }
+        }
+        return if (writeDurably(file, toFile(next))) null else "Couldn't save the rules"
+    }
+
+    fun toFile(rules: List<Rule>): ByteArray = JSONObject().put("rules", JSONArray(rules.map { it.toJson() })).toString(2).toByteArray()
+
     /** The address the dashboard judges: the socket's. Forwarding headers are attacker-controlled on loopback. */
     fun clientIp(remote: String): ByteArray? = parseIp(remote)
 
@@ -181,19 +228,18 @@ object FirewallCore {
  */
 class Firewall(ctx: Context, private val onWebChange: () -> String?) {
     private val file = File(ctx.filesDir, "firewall.json")
-    @Volatile var rules: List<FirewallCore.Rule> = load()
-        private set
+    @Volatile private var loaded = FirewallCore.load(file).also {
+        if (it.damaged) Log.e("Firewall", "${file.path} is damaged: blocking everything except the phone's own control panel")
+    }
+    val rules: List<FirewallCore.Rule> get() = loaded.rules
 
-    private fun load(): List<FirewallCore.Rule> = try {
-        FirewallCore.rules(JSONObject(file.readText())).getOrDefault(emptyList())
-    } catch (_: Exception) { emptyList() }
-
-    fun allows(r: Request) = FirewallCore.allows(rules, "dashboard", FirewallCore.clientIp(r.remote), r.panel)
+    fun allows(r: Request) = loaded.allows("dashboard", FirewallCore.clientIp(r.remote), r.panel)
 
     fun json(r: Request): JSONObject = JSONObject()
         .put("rules", JSONArray(rules.map { it.toJson() }))
         .put("you", FirewallCore.clientIp(r.remote)?.let(FirewallCore::format) ?: JSONObject.NULL)
         .put("panel", r.panel)
+        .put("damaged", loaded.damaged)
 
     fun handle(r: Request, seg: List<String>): Response = when {
         r.method == "GET" && (seg.isEmpty() || seg == listOf("rules")) -> Response.json(json(r))
@@ -208,14 +254,16 @@ class Firewall(ctx: Context, private val onWebChange: () -> String?) {
             return Response.error(409, "These rules would block your own address (${you?.let(FirewallCore::format) ?: r.remote}) from the dashboard")
         }
         val webChanged = FirewallCore.caddyRules(next) != FirewallCore.caddyRules(rules)
-        val previous = rules
-        if (!writeDurably(file, JSONObject().put("rules", JSONArray(next.map { it.toJson() })).toString(2).toByteArray())) {
-            return Response.error(500, "Couldn't save the rules")
+        val previous = loaded
+        // A damaged file is put back byte for byte if Caddy rejects the new rules.
+        val previousBytes = if (previous.damaged) runCatching { file.readBytes() }.getOrNull() else FirewallCore.toFile(previous.rules)
+        FirewallCore.save(file, previous, next, r.panel)?.let {
+            return Response.error(if (previous.damaged) 409 else 500, it)
         }
-        rules = next
+        loaded = FirewallCore.Loaded(next)
         if (webChanged) onWebChange()?.let { error ->
-            rules = previous
-            writeDurably(file, JSONObject().put("rules", JSONArray(previous.map { it.toJson() })).toString(2).toByteArray())
+            loaded = previous
+            previousBytes?.let { writeDurably(file, it) }
             return Response.error(409, "Caddy rejected the web rules: $error")
         }
         return Response.json(json(r))
