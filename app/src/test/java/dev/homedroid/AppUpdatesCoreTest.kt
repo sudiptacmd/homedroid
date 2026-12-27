@@ -250,4 +250,16 @@ class AppUpdatesCoreTest {
         val outdated = AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_OUTDATED, "1.0-r0", "1.1-r0", checkedAt = 5L)
         assertEquals(outdated, AppUpdatesCore.unverifiedBranch(outdated, "fetch failed"))
     }
+
+    @Test fun invalidationOutdatesEarlierCheckTokens() {
+        val gen = AppUpdatesCore.CheckGenerations()
+        val a = gen.token("a")
+        val b = gen.token("b")
+        gen.invalidate("a")
+        assertNotEquals(a, gen.token("a"))
+        assertEquals(b, gen.token("b"))
+        gen.invalidate(null)
+        assertNotEquals(b, gen.token("b"))
+        assertEquals(gen.token("c"), gen.token("c"))
+    }
 }
