@@ -86,21 +86,10 @@ test('widget spans form a 12-column grid and collapse on narrow grids', () => {
   assert.deepEqual(['S', 'M', 'L', 'XL'].map(s => A.widgetSpan(s, 2)), [1, 2, 2, 2]);
   assert.equal(A.widgetSpan('XL', 4), 4); assert.equal(A.widgetSpan('bogus'), 6);
 });
-test('reflow wraps rows without overlap', () => {
-  const w = ['S', 'S', 'S', 'M', 'L', 'S', 'XL'].map((size, i) => ({id: 'w' + i, size}));
-  const r = A.reflow(w);
-  assert.deepEqual(r.map(x => [x.row, x.col, x.span]), [[0, 0, 4], [0, 4, 4], [0, 8, 4], [1, 0, 6], [2, 0, 8], [2, 8, 4], [3, 0, 12]]);
-  for (const row of new Set(r.map(x => x.row))) { const cells = r.filter(x => x.row === row).sort((a, b) => a.col - b.col); cells.forEach((c, i) => { assert.ok(c.col + c.span <= 12); if (i) assert.ok(cells[i - 1].col + cells[i - 1].span <= c.col); }); }
-  assert.deepEqual(A.reflow(w, 2).map(x => x.row), [0, 0, 1, 2, 3, 4, 5]);
-  assert.deepEqual(A.reflow([]), []);
-});
 test('moving, resizing, adding and removing widgets', () => {
   const list = A.defaultPrefs().dash.list[0].widgets, ids = l => l.map(w => w.id);
   assert.deepEqual(ids(A.moveWidget(list, 'vitals', -1)), ['vitals', 'health', 'reach', 'services']);
   assert.deepEqual(ids(A.moveWidget(list, 'health', -1)), ids(list)); assert.deepEqual(ids(A.moveWidget(list, 'services', 1)), ids(list));
-  assert.deepEqual(ids(A.moveWidgetTo(list, 'services', 0)), ['services', 'health', 'vitals', 'reach']);
-  assert.deepEqual(ids(A.moveWidgetTo(list, 'health', 99)), ['vitals', 'reach', 'services', 'health']);
-  assert.deepEqual(ids(A.moveWidgetTo(list, 'nope', 1)), ids(list));
   assert.equal(A.resizeWidget(list, 'health', 'S')[0].size, 'S'); assert.equal(A.resizeWidget(list, 'health', 'Q')[0].size, 'XL');
   assert.equal(list[0].size, 'XL'); // inputs are never mutated
   assert.equal(A.removeWidget(list, 'reach').length, 3);

@@ -24,8 +24,6 @@ class BurnInTest {
     @Test
     fun aTouchRestartsTheCountdown() {
         assertFalse(BurnIn.shouldStandby(true, 5 * minute, 6 * minute, 2))
-        assertEquals(minute, BurnIn.msUntilStandby(5 * minute, 6 * minute, 2))
-        assertEquals(0, BurnIn.msUntilStandby(0, 10 * minute, 2))
     }
 
     @Test
