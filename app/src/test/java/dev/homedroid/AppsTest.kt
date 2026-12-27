@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(27, catalog.size)
+        assertEquals(28, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
@@ -258,6 +258,21 @@ class AppsTest {
         assertEquals(sync.port.toString(), syncSvc.env["PORT"])
         assertEquals(listOf("@data/db" to "/app/data"), syncSvc.binds)
         assertTrue("the database must live in the bound data folder", syncSvc.env.getValue("DATABASE_URL").startsWith("/app/data/"))
+
+        val flowSync = byId.getValue("flow-sync")
+        assertFalse(flowSync.openable)
+        assertEquals(8080, flowSync.port)
+        assertEquals(listOf("arm64", "amd64"), flowSync.arches)
+        assertEquals("ghcr.io/flow-tube/flow-sync:0.1.0-beta", flowSync.images.getValue("server"))
+        assertEquals("oci", flowSync.update.kind)
+        assertEquals(listOf("flow-sync-server"), flowSync.serviceNames)
+        val flowSyncSvc = flowSync.services.single()
+        assertEquals(listOf("-e"), flowSyncSvc.run!!.take(1))
+        assertEquals("8080", flowSyncSvc.env["PORT"])
+        assertEquals("/data/flow-sync.db", flowSyncSvc.env["FLOW_SYNC_DATA"])
+        assertEquals(listOf("@data" to "/data"), flowSyncSvc.binds)
+        assertEquals("@data/admin_token", flowSync.noticeFields.single().path)
+        assertTrue(flowSyncSvc.run!!.last().contains("FLOW_SYNC_ADMIN_TOKEN"))
 
         val ytptube = byId.getValue("ytptube")
         assertTrue("YTPTube's own default port 8081 is qBittorrent's", ytptube.port != 8081)

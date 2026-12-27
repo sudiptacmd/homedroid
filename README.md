@@ -263,6 +263,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Romm | ROM library for retro games with scraping and play in the browser (64-bit phones) | 8095 |
 | Fireshare | Share game clips and videos as a browsable gallery with public links | 8010 |
 | OpenTubeX Sync | Sync server for OpenTubeX subscriptions, playlists, history and settings | 8180 |
+| Flow Sync (beta) | Encrypted linked-device sync for Flow and Flow Desktop; beta server, operation not guaranteed | 8080 |
 | YTPTube | Web interface for yt-dlp: queue, schedule and watch downloads from YouTube and other sites (64-bit phones) | 8480 |
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
@@ -332,6 +333,7 @@ device.
 | Romm | 450–800 MB | medium | MariaDB and the Python processes stay resident; scraping a new library keeps a core busy for a while. |
 | Fireshare | 200–400 MB | medium | About 200 MB idle; making thumbnails and transcoded previews after an upload keeps a core busy for a while. |
 | OpenTubeX Sync | 20–40 MB | low | About 21 MB idle; a sync uses a little CPU for a moment. |
+| Flow Sync (beta) | 60–100 MB (estimate) | low | Estimate for the beta Node.js server; Homedroid has not measured it. |
 | YTPTube | 135–400 MB | medium | Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed. |
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
@@ -595,6 +597,16 @@ sends the first five characters of a new password's SHA-1 hash to Have I Been Pw
 the channel and video details that clients submit against YouTube. The account database stays in the module's data
 folder. When an update brings database changes, the server first copies the database to
 `db.sqlite.pre-migration-<version>` next to it.
+
+## Flow Sync beta server
+
+Install **Flow Sync** to try the upstream linked-device server for [Flow](https://github.com/Flow-Tube/Flow)
+and [Flow Desktop](https://github.com/Flow-Tube/Flow-Desktop). This uses Flow Sync `0.1.0-beta`;
+it is beta software and Homedroid cannot guarantee that it will work. The server stores encrypted
+sync data and keeps its SQLite database in the module's persistent data folder. In Flow, choose the
+Flow server option, enter this phone's address on port 8080, and use the admin token shown on the
+module card once to claim the instance. Use a domain or tunnel with HTTPS when connecting outside a
+trusted local network. The server image supports arm64 and amd64.
 
 ## YouTube and other video downloads (YTPTube)
 

@@ -10,7 +10,7 @@ const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, '../app/src/main
 const withFields = catalog.filter(a => a.notice?.fields);
 
 test('credential apps declare file-backed notice fields', () => {
-  assert.deepEqual(withFields.map(a => a.id).sort(), ['adguard', 'aria2', 'qbittorrent', 'stalwart', 'syncthing']);
+  assert.deepEqual(withFields.map(a => a.id).sort(), ['adguard', 'aria2', 'flow-sync', 'qbittorrent', 'stalwart', 'syncthing']);
   for (const a of withFields) {
     assert.equal(a.notice.pattern, undefined, `${a.id}: no log pattern alongside fields`);
     for (const [n, f] of Object.entries(a.notice.fields)) {
@@ -33,4 +33,14 @@ test('the AdGuard password is read from its initial-password file', () => {
   assert.equal(a.notice.fields.password.file, '/var/lib/adguardhome/.initial-password');
   assert.match(a.install, /\.initial-password/);
   assert.doesNotMatch(a.run.join('\n'), /initial-password/);
+});
+
+test('Flow Sync stores a one-time claim token in its persistent data folder', () => {
+  const a = catalog.find(x => x.id === 'flow-sync');
+  assert.equal(a.notice.fields.token.file, '@data/admin_token');
+  assert.match(a.notice.text, /use once in Flow to claim/);
+  assert.deepEqual(a.services[0].binds, [['@data', '/data']]);
+  assert.match(a.services[0].run[1], /randomBytes\(32\)/);
+  assert.match(a.services[0].run[1], /FLOW_SYNC_ADMIN_TOKEN/);
+  assert.match(a.services[0].run[1], /require\('\/app\/node\.cjs'\)/);
 });
