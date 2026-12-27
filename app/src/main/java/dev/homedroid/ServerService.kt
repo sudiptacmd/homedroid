@@ -661,12 +661,19 @@ class ServerService : Service() {
         val error = try {
             if (action == ACTION_CLEAR) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
-                withAppStopped(app) {
-                    wipe(app, apps, alpine, deleteLibrary)
-                    // Recreates the default settings the install script writes.
-                    val rc = alpine.run(app.install, Jobs::line, progress = true)
-                    if (rc == 0) null else "install script exited with $rc"
-                }.also { if (app.authSetup != null) dropTailscaleRoute(app, paths) }
+                // Before the wipe deletes the login, so a failed or killed clear can't leave the route saved.
+                if (app.authSetup != null) dropTailscaleRoute(app, paths)
+                try {
+                    withAppStopped(app) {
+                        wipe(app, apps, alpine, deleteLibrary)
+                        // Recreates the default settings the install script writes.
+                        val rc = alpine.run(app.install, Jobs::line, progress = true)
+                        if (rc == 0) null else "install script exited with $rc"
+                    }
+                } finally {
+                    // Again: it could be saved once more while the login still existed.
+                    if (app.authSetup != null) dropTailscaleRoute(app, paths)
+                }
             } else if (action == ACTION_UPDATE) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
                 // Single-app apk upgrades upgrade every apk package on disk and refresh global update
@@ -772,7 +779,19 @@ class ServerService : Service() {
 
     private fun runRestoreJob(id: String, file: String) {
         val cfg = Config(this)
-        Backups(this).restore(id, file, pauseOnly(),
+        val pause = pauseOnly()
+        // A backup from before the login was created must not come back published without one.
+        val pauseAndCheckLogin = { app: AppDef, block: () -> Unit ->
+            pause(app) {
+                try {
+                    block()
+                } finally {
+                    val paths = Paths(this)
+                    if (!AppAuth.isLoginConfigured(Apps(this, paths), app)) dropTailscaleRoute(app, paths)
+                }
+            }
+        }
+        Backups(this).restore(id, file, pauseAndCheckLogin,
             install = { app ->
                 val paths = Paths(this)
                 installApp(app, Apps(this, paths), Alpine(this, paths), paths)?.let { throw java.io.IOException(it) }
