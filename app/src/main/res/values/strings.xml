@@ -705,4 +705,32 @@
     <string name="t3code_link">Pairing link</string>
     <string name="t3code_working">Working…</string>
     <string name="t3code_not_running">Start T3 Code first</string>
+    <string name="engram_cloud_row">Engram Cloud server</string>
+    <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) &amp; web dashboard</string>
+    <string name="engram_cloud_enabled">Engram Cloud enabled</string>
+    <string name="engram_cloud_disabled">Engram Cloud disabled</string>
+    <string name="engram_cloud_tailscale_supporting">Private HTTPS address on your tailnet (:18080)</string>
+    <string name="engram_cloud_tailscale_enabled">Engram Cloud Tailscale access enabled</string>
+    <string name="engram_cloud_tailscale_disabled">Engram Cloud Tailscale access disabled</string>
+    <string name="engram_cloud_projects_row">Allowed projects</string>
+    <string name="engram_cloud_projects_label">Project list or *</string>
+    <string name="engram_cloud_projects_hint">Comma-separated project names (ENGRAM_CLOUD_ALLOWED_PROJECTS), or * for all projects. Start with one test project first.</string>
+    <string name="engram_cloud_projects_invalid">Enter * or comma-separated project names</string>
+    <string name="engram_cloud_projects_saved">Allowed projects saved</string>
+    <string name="engram_cloud_autosync_row">Sync this phone\'s Engram</string>
+    <string name="engram_cloud_autosync_supporting">Enable ENGRAM_CLOUD_AUTOSYNC=1 on local engram serve</string>
+    <string name="engram_cloud_autosync_enabled">Phone autosync enabled</string>
+    <string name="engram_cloud_autosync_disabled">Phone autosync disabled</string>
+    <string name="engram_cloud_creds_row">Credentials &amp; device setup</string>
+    <string name="engram_cloud_creds_supporting">Copy tokens and CLI commands for another device</string>
+    <string name="engram_cloud_creds_hint">Keep these tokens out of git. Use the sync token on each device and the admin token for /dashboard.</string>
+    <string name="engram_cloud_sync_token">Engram Cloud sync token</string>
+    <string name="engram_cloud_admin_token">Engram Cloud admin token</string>
+    <string name="engram_cloud_setup_commands">Engram Cloud setup commands</string>
+    <string name="engram_cloud_copy_token">Copy sync token</string>
+    <string name="engram_cloud_copy_admin">Copy admin token</string>
+    <string name="engram_cloud_copy_setup">Copy CLI setup commands</string>
+    <string name="engram_cloud_open_dashboard">Open dashboard</string>
+    <string name="engram_cloud_rotate_token">Rotate sync token</string>
+    <string name="engram_cloud_rotated">Sync token rotated; Engram Cloud is restarting</string>
 </resources>

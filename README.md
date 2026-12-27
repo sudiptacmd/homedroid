@@ -267,7 +267,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | opencode | AI coding agent with a web interface, reached over Tailscale HTTPS or a private domain (64-bit phones) | 4096 |
 | BrightBean Studio | Social media scheduling, approvals, inbox and media library across 10+ platforms (64-bit phones) | 8020 |
 | OpenMausBot | Autonomous AI assistant harness with a web interface reached over Homedroid's Tailscale (64-bit phones) | 8799 |
-| Gentle Engram | Persistent Engram memory HTTP server shared by Gentle Shell and usable standalone over Tailscale (64-bit phones) | 7437 |
+| Gentle Engram | Persistent Engram memory HTTP server with optional self-hosted Engram Cloud sync server, PostgreSQL and web dashboard in Settings (64-bit phones) | 7437, 18080 |
 | Gentle Shell | Gentle Shell agent harness; automatically installs Gentle Engram and runs the SSH bridge and remote server (64-bit phones) | 2222, 47472 |
 | T3 Code | Headless T3 Code server in a Debian container, reached over a private Tailscale address (with optional mobile push) or T3 Connect; brings Node.js and GitHub CLI for the agents (64-bit phones) | 3773 |
 | Wi-Fi repeater | Wi-Fi Direct network with HTTP, SOCKS5 and PAC proxies | 8282, 8283, 8284 |
@@ -340,7 +340,7 @@ device.
 | opencode | 340–600 MB | medium | Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise. |
 | BrightBean Studio | 220–450 MB | medium | PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly. |
 | OpenMausBot | 120–260 MB | low | Node.js harness and Obscura headless browser stay resident; CPU rises briefly while running tools or live browser view. |
-| Gentle Engram | 15–40 MB | low | Static Go memory server; stays light at idle with brief CPU spikes during memory search or writes. |
+| Gentle Engram | 15–110 MB | low | Static Go memory server (~15–40 MB); enabling optional Engram Cloud adds PostgreSQL and engram cloud serve (~70–110 MB total). |
 | Gentle Shell | 65–200 MB | medium | Gentle Shell Server and SSH bridge stay light at idle; active coding agent sessions raise memory and CPU use. |
 | T3 Code | from 410 MB | medium | About 410 MB idle, measured in an x86_64 container and not yet on a phone; running coding agents and the optional T3 Connect tunnel add more. |
 

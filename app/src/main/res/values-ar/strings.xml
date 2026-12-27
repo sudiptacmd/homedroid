@@ -718,4 +718,32 @@
     <string name="t3code_link">رابط الإقران</string>
     <string name="t3code_working">لحظة…</string>
     <string name="t3code_not_running">شغّل T3 Code أولًا</string>
+    <string name="engram_cloud_row">خادم Engram Cloud</string>
+    <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) ولوحة ويب</string>
+    <string name="engram_cloud_enabled">تم تفعيل Engram Cloud</string>
+    <string name="engram_cloud_disabled">تم إيقاف Engram Cloud</string>
+    <string name="engram_cloud_tailscale_supporting">عنوان HTTPS خاص داخل شبكتك (:18080)</string>
+    <string name="engram_cloud_tailscale_enabled">تم تفعيل وصول Tailscale لـ Engram Cloud</string>
+    <string name="engram_cloud_tailscale_disabled">تم إيقاف وصول Tailscale لـ Engram Cloud</string>
+    <string name="engram_cloud_projects_row">المشاريع المسموح بها</string>
+    <string name="engram_cloud_projects_label">قائمة المشاريع أو *</string>
+    <string name="engram_cloud_projects_hint">أسماء مشاريع مفصولة بفواصل (ENGRAM_CLOUD_ALLOWED_PROJECTS) أو * للجميع. ابدأ بمشروع تجريبي.</string>
+    <string name="engram_cloud_projects_invalid">أدخل * أو أسماء مشاريع مفصولة بفواصل</string>
+    <string name="engram_cloud_projects_saved">تم حفظ المشاريع المسموح بها</string>
+    <string name="engram_cloud_autosync_row">مزامنة Engram على هذا الهاتف</string>
+    <string name="engram_cloud_autosync_supporting">تفعيل ENGRAM_CLOUD_AUTOSYNC=1 على engram serve المحلي</string>
+    <string name="engram_cloud_autosync_enabled">تم تفعيل المزامنة التلقائية للهاتف</string>
+    <string name="engram_cloud_autosync_disabled">تم إيقاف المزامنة التلقائية للهاتف</string>
+    <string name="engram_cloud_creds_row">بيانات الاعتماد والإعداد</string>
+    <string name="engram_cloud_creds_supporting">نسخ الرموز وأوامر CLI لجهاز آخر</string>
+    <string name="engram_cloud_creds_hint">احفظ هذه الرموز خارج git. استخدم رمز المزامنة على كل جهاز ورمز المسؤول لـ /dashboard.</string>
+    <string name="engram_cloud_sync_token">رمز مزامنة Engram Cloud</string>
+    <string name="engram_cloud_admin_token">رمز مسؤول Engram Cloud</string>
+    <string name="engram_cloud_setup_commands">أوامر إعداد Engram Cloud</string>
+    <string name="engram_cloud_copy_token">نسخ رمز المزامنة</string>
+    <string name="engram_cloud_copy_admin">نسخ رمز المسؤول</string>
+    <string name="engram_cloud_copy_setup">نسخ أوامر CLI</string>
+    <string name="engram_cloud_open_dashboard">فتح لوحة التحكم</string>
+    <string name="engram_cloud_rotate_token">تدوير رمز المزامنة</string>
+    <string name="engram_cloud_rotated">تم تدوير الرمز؛ يُعاد تشغيل Engram Cloud</string>
 </resources>

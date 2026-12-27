@@ -680,4 +680,32 @@
     <string name="t3code_link">페어링 링크</string>
     <string name="t3code_working">잠시만요…</string>
     <string name="t3code_not_running">먼저 T3 Code를 시작하세요</string>
+    <string name="engram_cloud_row">Engram Cloud 서버</string>
+    <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) 및 웹 대시보드</string>
+    <string name="engram_cloud_enabled">Engram Cloud 사용 설정됨</string>
+    <string name="engram_cloud_disabled">Engram Cloud 사용 중지됨</string>
+    <string name="engram_cloud_tailscale_supporting">tailnet 전용 비공개 HTTPS 주소 (:18080)</string>
+    <string name="engram_cloud_tailscale_enabled">Engram Cloud Tailscale 액세스 켜짐</string>
+    <string name="engram_cloud_tailscale_disabled">Engram Cloud Tailscale 액세스 꺼짐</string>
+    <string name="engram_cloud_projects_row">허용된 프로젝트</string>
+    <string name="engram_cloud_projects_label">프로젝트 목록 또는 *</string>
+    <string name="engram_cloud_projects_hint">쉼표로 구분된 프로젝트 이름(ENGRAM_CLOUD_ALLOWED_PROJECTS) 또는 모두 허용(*). 테스트 프로젝트 하나로 시작하세요.</string>
+    <string name="engram_cloud_projects_invalid">* 또는 쉼표로 구분된 프로젝트 이름을 입력하세요</string>
+    <string name="engram_cloud_projects_saved">허용된 프로젝트가 저장되었습니다</string>
+    <string name="engram_cloud_autosync_row">이 휴대폰의 Engram 동기화</string>
+    <string name="engram_cloud_autosync_supporting">로컬 engram serve에 ENGRAM_CLOUD_AUTOSYNC=1 설정</string>
+    <string name="engram_cloud_autosync_enabled">휴대폰 자동 동기화 켜짐</string>
+    <string name="engram_cloud_autosync_disabled">휴대폰 자동 동기화 꺼짐</string>
+    <string name="engram_cloud_creds_row">자격 증명 및 기기 설정</string>
+    <string name="engram_cloud_creds_supporting">다른 기기용 토큰과 CLI 명령 복사</string>
+    <string name="engram_cloud_creds_hint">이 토큰은 git 밖에 보관하세요. 각 기기에서는 동기화 토큰을, /dashboard에서는 관리자 토큰을 사용합니다.</string>
+    <string name="engram_cloud_sync_token">Engram Cloud 동기화 토큰</string>
+    <string name="engram_cloud_admin_token">Engram Cloud 관리자 토큰</string>
+    <string name="engram_cloud_setup_commands">Engram Cloud 설정 명령</string>
+    <string name="engram_cloud_copy_token">동기화 토큰 복사</string>
+    <string name="engram_cloud_copy_admin">관리자 토큰 복사</string>
+    <string name="engram_cloud_copy_setup">CLI 설정 명령 복사</string>
+    <string name="engram_cloud_open_dashboard">대시보드 열기</string>
+    <string name="engram_cloud_rotate_token">동기화 토큰 재발급</string>
+    <string name="engram_cloud_rotated">동기화 토큰이 재발급되었습니다. Engram Cloud를 다시 시작합니다</string>
 </resources>

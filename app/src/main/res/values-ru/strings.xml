@@ -711,4 +711,32 @@
     <string name="t3code_link">Ссылка для подключения</string>
     <string name="t3code_working">Подождите…</string>
     <string name="t3code_not_running">Сначала запустите T3 Code</string>
+    <string name="engram_cloud_row">Сервер Engram Cloud</string>
+    <string name="engram_cloud_row_supporting">PostgreSQL + engram cloud serve (:18080) и веб-панель</string>
+    <string name="engram_cloud_enabled">Engram Cloud включён</string>
+    <string name="engram_cloud_disabled">Engram Cloud отключён</string>
+    <string name="engram_cloud_tailscale_supporting">Приватный HTTPS-адрес в вашем tailnet (:18080)</string>
+    <string name="engram_cloud_tailscale_enabled">Доступ Engram Cloud через Tailscale включён</string>
+    <string name="engram_cloud_tailscale_disabled">Доступ Engram Cloud через Tailscale отключён</string>
+    <string name="engram_cloud_projects_row">Разрешённые проекты</string>
+    <string name="engram_cloud_projects_label">Список проектов или *</string>
+    <string name="engram_cloud_projects_hint">Имена проектов через запятую (ENGRAM_CLOUD_ALLOWED_PROJECTS) или * для всех. Начните с одного тестового проекта.</string>
+    <string name="engram_cloud_projects_invalid">Введите * или имена проектов через запятую</string>
+    <string name="engram_cloud_projects_saved">Разрешённые проекты сохранены</string>
+    <string name="engram_cloud_autosync_row">Синхронизировать Engram на телефоне</string>
+    <string name="engram_cloud_autosync_supporting">Включить ENGRAM_CLOUD_AUTOSYNC=1 для локального engram serve</string>
+    <string name="engram_cloud_autosync_enabled">Автосинхронизация телефона включена</string>
+    <string name="engram_cloud_autosync_disabled">Автосинхронизация телефона отключена</string>
+    <string name="engram_cloud_creds_row">Учётные данные и настройка</string>
+    <string name="engram_cloud_creds_supporting">Скопировать токены и команды CLI для другого устройства</string>
+    <string name="engram_cloud_creds_hint">Храните токены вне git. Используйте sync-токен на клиентах и admin-токен для /dashboard.</string>
+    <string name="engram_cloud_sync_token">Токен синхронизации Engram Cloud</string>
+    <string name="engram_cloud_admin_token">Admin-токен Engram Cloud</string>
+    <string name="engram_cloud_setup_commands">Команды настройки Engram Cloud</string>
+    <string name="engram_cloud_copy_token">Скопировать sync-токен</string>
+    <string name="engram_cloud_copy_admin">Скопировать admin-токен</string>
+    <string name="engram_cloud_copy_setup">Скопировать команды CLI</string>
+    <string name="engram_cloud_open_dashboard">Открыть панель</string>
+    <string name="engram_cloud_rotate_token">Сменить sync-токен</string>
+    <string name="engram_cloud_rotated">Токен обновлён; Engram Cloud перезапускается</string>
 </resources>

@@ -25,9 +25,13 @@ function catalog() {
   try { return JSON.parse(fs.readFileSync(path.join(ASSETS, 'apps.json'), 'utf8')); }
   catch (e) { return []; }
 }
-const serviceNames = a => a.services?.length
+const serviceNames = (a, p = null) => a.services?.length
   ? a.services.map(s => `${a.id}-${s.name}`)
-  : (a.id === 'gentle-shell' ? ['gentle-shell-ssh', 'gentle-shell-server'] : [a.id]);
+  : a.id === 'gentle-shell'
+    ? ['gentle-shell-ssh', 'gentle-shell-server']
+    : a.id === 'gentle-engram' && p?.engramCloud?.enabled
+      ? ['gentle-engram', 'gentle-engram-postgres', 'gentle-engram-cloud']
+      : [a.id];
 
 // The core modules from Dashboard.CORE, with their supervisor service names.
 const CORE = [
@@ -160,6 +164,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       plugins: [{name: 'EssentialsX.jar', enabled: true, sizeBytes: 2048}, {name: 'WorldEdit.jar', enabled: false, sizeBytes: 1024}]},
     gentleShellServer: true,
     gentleShellPhoneAccess: false,
+    engramCloud: {enabled: false, allowedProjects: 'test-sync', localAutosync: false, cloudToken: null, adminToken: null, enrolled: []},
     openmausbot: {pairedCount: 0, code: null, expiresAt: null, url: null, autoMinted: false},
     t3code: {linked: false, desired: false, revoked: false, relayUrl: null, linkMode: null, publishAgentActivity: false, publishAuthUrl: null, publishAuthCode: null, requestStatus: null, requestCode: null, requestFor: null, requestExpiresAt: null, pairToken: null, pairExpiresAt: null, pairUrl: null},
     updateChecking: false,
@@ -346,7 +351,7 @@ function status(p) {
 function serviceList(p) {
   const names = [];
   for (const c of CORE) if (p.core[c.id]) names.push(c.service);
-  for (const a of p.apps) if (a.installed && a.enabled) names.push(...serviceNames(a.def));
+  for (const a of p.apps) if (a.installed && a.enabled) names.push(...serviceNames(a.def, p));
   for (const dep of p.deploys) if (dep.commit) names.push('deploy-' + dep.id);
   if (p.ai.enabled && p.ai.localModel && p.ai.runtimeInstalled && !p.ai.benchmarking) names.push('ai-llama');
   return names;
@@ -432,6 +437,51 @@ function openmausbotJson(p) {
   };
 }
 
+function engramCloudJson(p) {
+  const ec = p.engramCloud || {enabled: false, allowedProjects: 'test-sync', localAutosync: false};
+  const enabled = !!ec.enabled;
+  const tailscaleOn = enabled && (p.tailscale.appRoutes || {})['gentle-engram-cloud'] === 'tailnet';
+  const tsDns = tailscaleOn && p.core.tailscale && !p.tailscale.loggedOut ? `${p.tailscale.hostname}.tail1234.ts.net` : null;
+  const pg = daemon(p, 'gentle-engram-postgres');
+  const cl = daemon(p, 'gentle-engram-cloud');
+  return {
+    enabled,
+    tailscaleOn,
+    ...(tsDns ? {tailscaleUrl: `https://${tsDns}:18080`, dashboardUrl: `https://${tsDns}:18080/dashboard`} : {}),
+    localUrl: 'http://127.0.0.1:18080',
+    allowedProjects: ec.allowedProjects || 'test-sync',
+    localAutosync: enabled && !!ec.localAutosync,
+    postgresState: pg ? pg.state : 'stopped',
+    cloudState: cl ? cl.state : 'stopped',
+    port: 18080,
+    hasCredentials: Boolean(ec.cloudToken && ec.adminToken),
+  };
+}
+
+function engramCloudCredentials(p) {
+  const ec = p.engramCloud = {enabled: false, allowedProjects: 'test-sync', localAutosync: false, enrolled: [], ...(p.engramCloud || {})};
+  if (!ec.cloudToken) ec.cloudToken = hex(32);
+  if (!ec.adminToken) ec.adminToken = hex(32);
+  const tailscaleOn = (p.tailscale.appRoutes || {})['gentle-engram-cloud'] === 'tailnet';
+  const tsDns = tailscaleOn && p.core.tailscale && !p.tailscale.loggedOut ? `${p.tailscale.hostname}.tail1234.ts.net` : null;
+  const tsUrl = tsDns ? `https://${tsDns}:18080` : null;
+  const serverUrl = tsUrl || 'http://127.0.0.1:18080';
+  const allowedProjects = ec.allowedProjects || 'test-sync';
+  const sampleProject = allowedProjects === '*' ? 'test-sync' : (allowedProjects.split(',')[0] || 'test-sync');
+  return {
+    serverUrl,
+    dashboardUrl: `${serverUrl}/dashboard`,
+    localUrl: 'http://127.0.0.1:18080',
+    ...(tsUrl ? {tailscaleUrl: tsUrl} : {}),
+    cloudToken: ec.cloudToken,
+    adminToken: ec.adminToken,
+    allowedProjects,
+    sampleProject,
+    cliSetup: `engram cloud config --server '${serverUrl}'\nexport ENGRAM_CLOUD_TOKEN='${ec.cloudToken}'\nengram cloud enroll '${sampleProject}'`,
+    mcpEnvSnippet: JSON.stringify({ENGRAM_CLOUD_SERVER: serverUrl, ENGRAM_CLOUD_TOKEN: ec.cloudToken, ENGRAM_CLOUD_AUTOSYNC: '1'}, null, 2),
+  };
+}
+
 function t3codeJson(p) {
   const t3 = p.t3code || {linked: false, desired: false, revoked: false};
   const t = now();
@@ -480,9 +530,12 @@ const FUNNEL_PORTS = [8443, 10000];
  */
 function tailscaleServeRoutes(p) {
   const saved = p.tailscale.appRoutes || {};
-  const wanted = p.apps.filter(a => a.installed && a.def.port > 0 && ['tailnet', 'funnel'].includes(saved[a.def.id]))
-    .map(a => ({app: a.def.id, mode: saved[a.def.id], port: a.def.port}))
-    .sort((x, y) => x.app.localeCompare(y.app));
+  const geCloud = p.engramCloud?.enabled && p.apps.some(a => a.installed && a.def.id === 'gentle-engram') && saved['gentle-engram-cloud'] === 'tailnet';
+  const wanted = [
+    ...p.apps.filter(a => a.installed && a.def.port > 0 && ['tailnet', 'funnel'].includes(saved[a.def.id]))
+      .map(a => ({app: a.def.id, mode: saved[a.def.id], port: a.def.port})),
+    ...(geCloud ? [{app: 'gentle-engram-cloud', mode: 'tailnet', port: 18080}] : []),
+  ].sort((x, y) => x.app.localeCompare(y.app));
   const taken = new Set([443, ...wanted.filter(r => r.mode === 'tailnet').map(r => r.port)]);
   const routes = wanted.map(r => {
     if (r.mode !== 'funnel') return {...r, listen: r.port};
@@ -508,9 +561,17 @@ function tailscaleRouteConflicts(t, routes) {
  */
 function saveAppRoutes(p, body) {
   const known = new Map(p.apps.filter(a => a.installed && a.def.port > 0).map(a => [a.def.id, a.def]));
+  const geCloudOn = p.engramCloud?.enabled && known.has('gentle-engram');
+  if (geCloudOn && body && body['gentle-engram-cloud'] === 'funnel') {
+    return {routes: null, error: 'Engram Cloud can only be published inside your tailnet'};
+  }
   const next = {};
   for (const [app, mode] of Object.entries(body || {})) {
-    if (['tailnet', 'funnel'].includes(mode) && known.has(app)) next[app] = mode;
+    if (app === 'gentle-engram-cloud' && geCloudOn && mode === 'tailnet') next[app] = 'tailnet';
+    else if (['tailnet', 'funnel'].includes(mode) && known.has(app)) next[app] = mode;
+  }
+  if (geCloudOn && !(body && Object.prototype.hasOwnProperty.call(body, 'gentle-engram-cloud')) && (p.tailscale.appRoutes || {})['gentle-engram-cloud'] === 'tailnet') {
+    next['gentle-engram-cloud'] = 'tailnet';
   }
   if (Object.values(next).filter(mode => mode === 'funnel').length > FUNNEL_PORTS.length) {
     return {routes: null, error: 'Only two public app routes fit (ports 8443 and 10000)'};
@@ -576,8 +637,11 @@ function modules(p) {
       o.gentleShellHasKeys = Boolean(p.ssh && Array.isArray(p.ssh.keys) && p.ssh.keys.length > 0);
       o.gentleShellPublicKey = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMockKey homedroid-gentle-shell';
     }
+    if (a.installed && def.id === 'gentle-engram') {
+      o.engramCloud = engramCloudJson(p);
+    }
     if (a.installed && def.gate) o.gate = {enabled: !a.gateOff, ungated: false};
-    o.services = serviceNames(def);
+    o.services = serviceNames(def, p);
     if (a.installed && a.enabled && def.id === 'minecraft' && !p.minecraft.eula) {
       // The run script exits on the EULA gate, so the supervisor reports a crash loop.
       return {...o, state: 'backoff', restarts: 3};
@@ -1117,7 +1181,7 @@ module.exports = {
   MACRO_ASSET_IDS, macroAssets, macroLooks,
   LOGIN_NOTICES, loginNotice, ASSETS, VERSION, CORE, AI_CATALOG, now, rand, pick, hex, clamp,
   createPhone, createCluster, startJob, installLines, jobProgress, MOCK_DOWNLOAD_BYTES, bump, halt, isStopping, walk, treeSize,
-  status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson, openmausbotJson, t3codeJson,
+  status, ALPINE_REFUSED, alpineMigration, services, serviceList, daemon, modules, job, diagnostics, deploys, deployJson, settings, logs, tailscaleJson, openmausbotJson, engramCloudJson, engramCloudCredentials, t3codeJson,
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,

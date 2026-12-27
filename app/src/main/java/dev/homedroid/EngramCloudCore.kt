@@ -1,0 +1,436 @@
+package dev.homedroid
+
+import org.json.JSONObject
+import java.security.SecureRandom
+
+/**
+ * Pure configuration, validation, command, and client-setup helpers for optional
+ * Engram Cloud hosting (`engram cloud serve` + Alpine PostgreSQL) inside `gentle-engram`.
+ * Kept Android-free so JVM unit tests run directly.
+ */
+object EngramCloudCore {
+    const val APP_ID = "gentle-engram"
+    const val POSTGRES_DAEMON = "gentle-engram-postgres"
+    const val CLOUD_DAEMON = "gentle-engram-cloud"
+    val ALL_SERVICE_NAMES = listOf(APP_ID, POSTGRES_DAEMON, CLOUD_DAEMON)
+
+    const val POSTGRES_PORT = 5434
+    const val POSTGRES_DB = "engram_cloud"
+    const val POSTGRES_USER = "engram"
+    const val POSTGRES_DATA_DIR = "/var/lib/engram-cloud/postgres"
+    const val POSTGRES_SOCKET_DIR = "/run/engram-cloud-postgres"
+
+    const val CLOUD_PORT = 18080
+    const val LOCAL_URL = "http://127.0.0.1:$CLOUD_PORT"
+    const val DEFAULT_ALLOWED_PROJECTS = "test-sync"
+    const val MAX_PROJECTS_LEN = 2048
+
+    val ROUTE = TailscaleServeCore.Route(CLOUD_DAEMON, "tailnet", CLOUD_PORT, CLOUD_PORT)
+
+    private val PROJECT_RE = Regex("^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+    private val HEX_CHARS = "0123456789abcdef".toCharArray()
+
+    data class Secrets(
+        val pgPassword: String,
+        val cloudToken: String,
+        val jwtSecret: String,
+        val adminToken: String,
+        val tokenPepper: String,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("pgPassword", pgPassword)
+            .put("cloudToken", cloudToken)
+            .put("jwtSecret", jwtSecret)
+            .put("adminToken", adminToken)
+            .put("tokenPepper", tokenPepper)
+
+        companion object {
+            fun generate(random: SecureRandom = SecureRandom()): Secrets {
+                val jwt = randomHex(32, random)
+                var pepper = randomHex(32, random)
+                while (pepper == jwt) pepper = randomHex(32, random)
+                return Secrets(
+                    pgPassword = randomHex(24, random),
+                    cloudToken = randomHex(32, random),
+                    jwtSecret = jwt,
+                    adminToken = randomHex(32, random),
+                    tokenPepper = pepper,
+                )
+            }
+
+            fun fromJson(raw: String): Secrets? = try {
+                val o = JSONObject(raw)
+                val pg = o.optString("pgPassword").trim()
+                val token = o.optString("cloudToken").trim()
+                val jwt = o.optString("jwtSecret").trim()
+                val admin = o.optString("adminToken").trim()
+                val pepper = o.optString("tokenPepper").trim()
+                if (
+                    pg.length < 16 || token.length < 16 || jwt.length < 32 ||
+                    admin.length < 16 || pepper.length < 32 || pepper == jwt
+                ) null
+                else Secrets(pg, token, jwt, admin, pepper)
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    data class Settings(
+        val enabled: Boolean = false,
+        val tailscaleOn: Boolean = false,
+        val allowedProjects: String = DEFAULT_ALLOWED_PROJECTS,
+        val localAutosync: Boolean = false,
+    )
+
+    /**
+     * Non-secret status returned inside polled `GET /api/modules`.
+     * Never includes bearer tokens, JWT secrets, or database passwords.
+     */
+    data class Status(
+        val enabled: Boolean = false,
+        val tailscaleOn: Boolean = false,
+        val tailscaleUrl: String? = null,
+        val dashboardUrl: String? = null,
+        val localUrl: String = LOCAL_URL,
+        val allowedProjects: String = DEFAULT_ALLOWED_PROJECTS,
+        val localAutosync: Boolean = false,
+        val postgresState: String = "stopped",
+        val cloudState: String = "stopped",
+        val port: Int = CLOUD_PORT,
+        val hasCredentials: Boolean = false,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("enabled", enabled)
+            .put("tailscaleOn", tailscaleOn)
+            .put("localUrl", localUrl)
+            .put("allowedProjects", allowedProjects)
+            .put("localAutosync", localAutosync)
+            .put("postgresState", postgresState)
+            .put("cloudState", cloudState)
+            .put("port", port)
+            .put("hasCredentials", hasCredentials)
+            .apply {
+                if (!tailscaleUrl.isNullOrBlank()) put("tailscaleUrl", tailscaleUrl)
+                if (!dashboardUrl.isNullOrBlank()) put("dashboardUrl", dashboardUrl)
+            }
+    }
+
+    /** Admin-only on-demand credentials + ready-to-copy client setup snippets (`Cache-Control: no-store`). */
+    data class Credentials(
+        val serverUrl: String,
+        val dashboardUrl: String,
+        val localUrl: String,
+        val tailscaleUrl: String?,
+        val cloudToken: String,
+        val adminToken: String,
+        val allowedProjects: String,
+        val sampleProject: String,
+        val cliSetup: String,
+        val mcpEnvSnippet: String,
+    ) {
+        fun toJson(): JSONObject = JSONObject()
+            .put("serverUrl", serverUrl)
+            .put("dashboardUrl", dashboardUrl)
+            .put("localUrl", localUrl)
+            .put("cloudToken", cloudToken)
+            .put("adminToken", adminToken)
+            .put("allowedProjects", allowedProjects)
+            .put("sampleProject", sampleProject)
+            .put("cliSetup", cliSetup)
+            .put("mcpEnvSnippet", mcpEnvSnippet)
+            .apply {
+                if (!tailscaleUrl.isNullOrBlank()) put("tailscaleUrl", tailscaleUrl)
+            }
+    }
+
+    fun randomHex(bytes: Int, random: SecureRandom = SecureRandom()): String {
+        val buf = ByteArray(bytes)
+        random.nextBytes(buf)
+        val out = CharArray(bytes * 2)
+        for (i in buf.indices) {
+            val v = buf[i].toInt() and 0xff
+            out[i * 2] = HEX_CHARS[v ushr 4]
+            out[i * 2 + 1] = HEX_CHARS[v and 0x0f]
+        }
+        return String(out)
+    }
+
+    /** Active daemon names supervised for `gentle-engram` given whether Cloud hosting is enabled. */
+    fun activeServiceNames(cloudEnabled: Boolean): List<String> =
+        if (cloudEnabled) ALL_SERVICE_NAMES else listOf(APP_ID)
+
+    /** PostgreSQL requires proot `--sysvipc` on Android kernels (which lack System V shmget). */
+    fun needsSysvipc(daemonName: String): Boolean = daemonName == POSTGRES_DAEMON
+
+    /** Whether Engram Cloud has its own HTTPS tailnet route saved in `tailscaleAppRoutes`. */
+    fun tailnetOn(routesJson: String): Boolean = ROUTE in TailscaleServeCore.parseRoutes(routesJson)
+
+    fun withTailnetRoute(routesJson: String, on: Boolean): String {
+        val others = TailscaleServeCore.parseRoutes(routesJson).filter { it.app != CLOUD_DAEMON }
+        return TailscaleServeCore.routesJson((if (on) others + ROUTE else others).sortedBy { it.app })
+    }
+
+    fun tailscaleUrl(tailscaleDns: String?, port: Int = CLOUD_PORT): String? {
+        val dns = tailscaleDns?.trim()?.trimEnd('.').orEmpty()
+        return if (dns.isEmpty()) null else "https://$dns:$port"
+    }
+
+    fun dashboardUrl(tailscaleDns: String?, port: Int = CLOUD_PORT): String? =
+        tailscaleUrl(tailscaleDns, port)?.let { "$it/dashboard" }
+
+    /**
+     * Validates and normalizes `ENGRAM_CLOUD_ALLOWED_PROJECTS`.
+     * Accepts `"*"` (all projects) or a comma/whitespace-separated list of project identifiers.
+     * Returns null when empty, too long, or containing unsafe characters.
+     */
+    fun normalizeAllowedProjects(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty() || trimmed.length > MAX_PROJECTS_LEN) return null
+        if (trimmed == "*") return "*"
+        val parts = trimmed.split(',', '\n', '\r', ' ', '\t')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (parts.isEmpty()) return null
+        if ("*" in parts) return if (parts.size == 1) "*" else null
+        if (parts.any { !PROJECT_RE.matches(it) }) return null
+        val joined = parts.joinToString(",")
+        return if (joined.length <= MAX_PROJECTS_LEN) joined else null
+    }
+
+    /** Validates one explicit project name for `engram cloud enroll <project>`. */
+    fun normalizeProject(raw: String?): String? {
+        val s = raw?.trim().orEmpty()
+        if (s.isEmpty() || s == "*" || !PROJECT_RE.matches(s)) return null
+        return s
+    }
+
+    /** First concrete project name from [allowedProjects], falling back to `test-sync` for `*`. */
+    fun sampleProject(allowedProjects: String): String {
+        val norm = normalizeAllowedProjects(allowedProjects) ?: return DEFAULT_ALLOWED_PROJECTS
+        if (norm == "*") return DEFAULT_ALLOWED_PROJECTS
+        return norm.substringBefore(',').ifEmpty { DEFAULT_ALLOWED_PROJECTS }
+    }
+
+    /**
+     * Parses `POST /api/modules/gentle-engram/cloud` JSON body, preserving omitted fields from [current].
+     * Throws [IllegalArgumentException] on invalid types or project allowlist values.
+     */
+    fun parseSettings(body: String, current: Settings = Settings()): Settings {
+        val json = try {
+            JSONObject(body)
+        } catch (_: Exception) {
+            throw IllegalArgumentException("Expected a JSON object")
+        }
+        val enabled = if (json.has("enabled")) {
+            json.opt("enabled") as? Boolean
+                ?: throw IllegalArgumentException("enabled must be true or false")
+        } else {
+            current.enabled
+        }
+        val tailscaleOn = if (json.has("tailscaleOn")) {
+            json.opt("tailscaleOn") as? Boolean
+                ?: throw IllegalArgumentException("tailscaleOn must be true or false")
+        } else {
+            current.tailscaleOn
+        }
+        val allowedProjects = if (json.has("allowedProjects")) {
+            val raw = json.opt("allowedProjects") as? String
+                ?: throw IllegalArgumentException("allowedProjects must be a string")
+            normalizeAllowedProjects(raw)
+                ?: throw IllegalArgumentException("Enter * or comma-separated project names (letters, digits, ., _, -, /, :)")
+        } else {
+            normalizeAllowedProjects(current.allowedProjects) ?: DEFAULT_ALLOWED_PROJECTS
+        }
+        val localAutosync = if (json.has("localAutosync")) {
+            json.opt("localAutosync") as? Boolean
+                ?: throw IllegalArgumentException("localAutosync must be true or false")
+        } else {
+            current.localAutosync
+        }
+        return Settings(
+            enabled = enabled,
+            tailscaleOn = if (enabled) tailscaleOn else false,
+            allowedProjects = allowedProjects,
+            localAutosync = if (enabled) localAutosync else false,
+        )
+    }
+
+    fun databaseUrl(pgPassword: String): String =
+        "postgres://$POSTGRES_USER:$pgPassword@127.0.0.1:$POSTGRES_PORT/$POSTGRES_DB?sslmode=disable"
+
+    /**
+     * Alpine PostgreSQL daemon command for Engram Cloud.
+     * Installs `postgresql` and `su-exec` on first start if missing (upgrade path for existing installs),
+     * initializes SCRAM-SHA-256 auth and database `engram_cloud`, and listens on loopback :5434 with
+     * `dynamic_shared_memory_type=mmap` for proot compatibility.
+     */
+    fun postgresCommand(): List<String> = listOf(
+        "/bin/sh",
+        "-ec",
+        "if ! command -v postgres >/dev/null 2>&1 || ! command -v initdb >/dev/null 2>&1 || ! command -v su-exec >/dev/null 2>&1; then\n" +
+            "  apk add --no-cache postgresql su-exec\n" +
+            "fi\n" +
+            "PGDATA=$POSTGRES_DATA_DIR\n" +
+            "SOCK=$POSTGRES_SOCKET_DIR\n" +
+            "rm -rf \"\$SOCK\"\n" +
+            "mkdir -p \"\$PGDATA\" \"\$SOCK\"\n" +
+            "chown -R postgres:postgres \"\$PGDATA\" \"\$SOCK\"\n" +
+            "chmod 700 \"\$PGDATA\" \"\$SOCK\"\n" +
+            "if [ ! -f \"\$PGDATA/.homedroid-db-ready\" ]; then\n" +
+            "  if [ ! -s \"\$PGDATA/PG_VERSION\" ]; then\n" +
+            "    pw=\$(mktemp /tmp/engram-pgpw.XXXXXX)\n" +
+            "    trap 'rm -f \"\$pw\"' EXIT\n" +
+            "    chmod 600 \"\$pw\"\n" +
+            "    printf '%s' \"\$POSTGRES_PASSWORD\" > \"\$pw\"\n" +
+            "    chown postgres:postgres \"\$pw\"\n" +
+            "    su-exec postgres initdb -D \"\$PGDATA\" -U $POSTGRES_USER --pwfile=\"\$pw\" --auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8\n" +
+            "    rm -f \"\$pw\"\n" +
+            "  fi\n" +
+            "  su-exec postgres pg_ctl -D \"\$PGDATA\" -o \"-c listen_addresses='' -c unix_socket_directories=\$SOCK -c dynamic_shared_memory_type=mmap\" -w start\n" +
+            "  PGPASSWORD=\"\$POSTGRES_PASSWORD\" su-exec postgres psql -h \"\$SOCK\" -U $POSTGRES_USER -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname='$POSTGRES_DB'\" | grep -q 1 || \\\n" +
+            "    PGPASSWORD=\"\$POSTGRES_PASSWORD\" su-exec postgres createdb -h \"\$SOCK\" -U $POSTGRES_USER $POSTGRES_DB\n" +
+            "  su-exec postgres pg_ctl -D \"\$PGDATA\" -m fast -w stop\n" +
+            "  touch \"\$PGDATA/.homedroid-db-ready\"\n" +
+            "fi\n" +
+            "exec su-exec postgres postgres -D \"\$PGDATA\" -c listen_addresses=127.0.0.1 -c port=$POSTGRES_PORT -c dynamic_shared_memory_type=mmap -c unix_socket_directories=\"\$SOCK\" -c shared_buffers=32MB -c max_connections=25",
+    )
+
+    fun postgresEnv(pgPassword: String): Map<String, String> = mapOf(
+        "HOME" to "/root",
+        "POSTGRES_PASSWORD" to pgPassword,
+    )
+
+    /**
+     * Engram Cloud server daemon command (`engram cloud serve`).
+     * Waits up to 60 s for local PostgreSQL on 127.0.0.1:5434 before launching so first-run `initdb`
+     * does not trigger unnecessary restart loops.
+     */
+    fun cloudServeCommand(): List<String> = listOf(
+        "/bin/sh",
+        "-ec",
+        "mkdir -p /root/.engram\n" +
+            "bin=\$(command -v engram || true)\n" +
+            "[ -n \"\$bin\" ] || { echo 'Missing engram binary: reinstall the module'; exit 1; }\n" +
+            "i=0\n" +
+            "while [ \"\$i\" -lt 120 ]; do\n" +
+            "  if command -v pg_isready >/dev/null 2>&1; then\n" +
+            "    pg_isready -h 127.0.0.1 -p $POSTGRES_PORT -U $POSTGRES_USER -d $POSTGRES_DB >/dev/null 2>&1 && break\n" +
+            "  elif command -v nc >/dev/null 2>&1; then\n" +
+            "    nc -z 127.0.0.1 $POSTGRES_PORT >/dev/null 2>&1 && break\n" +
+            "  fi\n" +
+            "  sleep 0.5\n" +
+            "  i=\$((i + 1))\n" +
+            "done\n" +
+            "exec \"\$bin\" cloud serve",
+    )
+
+    fun cloudServeEnv(secrets: Secrets, allowedProjects: String): Map<String, String> {
+        val projects = normalizeAllowedProjects(allowedProjects) ?: DEFAULT_ALLOWED_PROJECTS
+        return linkedMapOf(
+            "HOME" to "/root",
+            "ENGRAM_DATABASE_URL" to databaseUrl(secrets.pgPassword),
+            "ENGRAM_CLOUD_HOST" to "127.0.0.1",
+            "ENGRAM_PORT" to CLOUD_PORT.toString(),
+            "ENGRAM_CLOUD_TOKEN" to secrets.cloudToken,
+            "ENGRAM_JWT_SECRET" to secrets.jwtSecret,
+            "ENGRAM_CLOUD_ADMIN" to secrets.adminToken,
+            "ENGRAM_CLOUD_TOKEN_PEPPER" to secrets.tokenPepper,
+            "ENGRAM_CLOUD_ALLOWED_PROJECTS" to projects,
+            "GOMEMLIMIT" to "128MiB",
+        )
+    }
+
+    /**
+     * Command for the phone's local `engram serve` (:7437).
+     * When Cloud is enabled, persists `http://127.0.0.1:18080` in `~/.engram/cloud.json`
+     * (best-effort) so manual `engram sync --cloud` on the phone works right away.
+     */
+    fun localEngramCommand(cloudEnabled: Boolean): List<String> = listOf(
+        "/bin/sh",
+        "-ec",
+        buildString {
+            append("mkdir -p /root/.engram\n")
+            append("bin=\$(command -v engram || true)\n")
+            append("[ -n \"\$bin\" ] || { echo 'Missing engram binary: reinstall the module'; exit 1; }\n")
+            if (cloudEnabled) {
+                append("\"\$bin\" cloud config --server $LOCAL_URL >/dev/null 2>&1 || true\n")
+            }
+            append("exec \"\$bin\" serve")
+        },
+    )
+
+    /** Environment for the phone's local `engram serve` (:7437), adding autosync vars only when opted in. */
+    fun localEngramEnv(
+        baseEnv: Map<String, String>,
+        cloudEnabled: Boolean,
+        localAutosync: Boolean,
+        secrets: Secrets?,
+    ): Map<String, String> {
+        if (!cloudEnabled || !localAutosync || secrets == null) return baseEnv
+        return LinkedHashMap(baseEnv).apply {
+            put("ENGRAM_CLOUD_AUTOSYNC", "1")
+            put("ENGRAM_CLOUD_SERVER", LOCAL_URL)
+            put("ENGRAM_CLOUD_TOKEN", secrets.cloudToken)
+        }
+    }
+
+    /** Command to enroll one local project on the phone against the local Engram Cloud server. */
+    fun enrollLocalCommand(project: String): List<String> {
+        val clean = normalizeProject(project)
+            ?: throw IllegalArgumentException("Enter a valid project name")
+        return listOf(
+            "/bin/sh",
+            "-ec",
+            "bin=\$(command -v engram || true)\n" +
+                "[ -n \"\$bin\" ] || { echo 'Missing engram binary: reinstall the module'; exit 1; }\n" +
+                "\"\$bin\" cloud config --server $LOCAL_URL\n" +
+                "\"\$bin\" cloud enroll -- \"\$1\"",
+            "sh",
+            clean,
+        )
+    }
+
+    /** Builds ready-to-copy setup commands and MCP env snippet for another device (PC / laptop). */
+    fun buildCredentials(
+        secrets: Secrets,
+        allowedProjects: String,
+        tailscaleDns: String?,
+    ): Credentials {
+        val tsUrl = tailscaleUrl(tailscaleDns)
+        val serverUrl = tsUrl ?: LOCAL_URL
+        val dashUrl = "$serverUrl/dashboard"
+        val sample = sampleProject(allowedProjects)
+        val cliSetup = buildString {
+            append("# 1. Point Engram CLI to this server\n")
+            append("engram cloud config --server ").append(shellQuote(serverUrl)).append("\n\n")
+            append("# 2. Export the sync token (keep outside git)\n")
+            append("export ENGRAM_CLOUD_SERVER=").append(shellQuote(serverUrl)).append("\n")
+            append("export ENGRAM_CLOUD_TOKEN=").append(shellQuote(secrets.cloudToken)).append("\n\n")
+            append("# 3. Enroll a project and test manual sync first\n")
+            append("engram cloud enroll ").append(shellQuote(sample)).append("\n")
+            append("engram sync --cloud --project ").append(shellQuote(sample)).append("\n")
+            append("engram sync --cloud --status --project ").append(shellQuote(sample))
+        }
+        val mcpEnv = JSONObject()
+            .put("ENGRAM_CLOUD_SERVER", serverUrl)
+            .put("ENGRAM_CLOUD_TOKEN", secrets.cloudToken)
+            .put("ENGRAM_CLOUD_AUTOSYNC", "1")
+            .toString(2)
+        return Credentials(
+            serverUrl = serverUrl,
+            dashboardUrl = dashUrl,
+            localUrl = LOCAL_URL,
+            tailscaleUrl = tsUrl,
+            cloudToken = secrets.cloudToken,
+            adminToken = secrets.adminToken,
+            allowedProjects = normalizeAllowedProjects(allowedProjects) ?: DEFAULT_ALLOWED_PROJECTS,
+            sampleProject = sample,
+            cliSetup = cliSetup,
+            mcpEnvSnippet = mcpEnv,
+        )
+    }
+
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\"'\"'") + "'"
+}

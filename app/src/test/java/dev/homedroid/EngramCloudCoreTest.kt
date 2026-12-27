@@ -1,0 +1,216 @@
+package dev.homedroid
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EngramCloudCoreTest {
+    @Test
+    fun `activeServiceNames switches between local-only and cloud daemons`() {
+        assertEquals(listOf("gentle-engram"), EngramCloudCore.activeServiceNames(false))
+        assertEquals(
+            listOf("gentle-engram", "gentle-engram-postgres", "gentle-engram-cloud"),
+            EngramCloudCore.activeServiceNames(true),
+        )
+        assertTrue(EngramCloudCore.needsSysvipc("gentle-engram-postgres"))
+        assertFalse(EngramCloudCore.needsSysvipc("gentle-engram"))
+        assertFalse(EngramCloudCore.needsSysvipc("gentle-engram-cloud"))
+    }
+
+    @Test
+    fun `secrets generate distinct strong tokens and round-trip through JSON`() {
+        val s = EngramCloudCore.Secrets.generate()
+        assertEquals(48, s.pgPassword.length)
+        assertEquals(64, s.cloudToken.length)
+        assertEquals(64, s.jwtSecret.length)
+        assertEquals(64, s.adminToken.length)
+        assertEquals(64, s.tokenPepper.length)
+        assertNotEquals(s.jwtSecret, s.tokenPepper)
+        assertNotEquals(s.cloudToken, s.adminToken)
+
+        val parsed = EngramCloudCore.Secrets.fromJson(s.toJson().toString())
+        assertEquals(s, parsed)
+    }
+
+    @Test
+    fun `secrets reject short or colliding jwt and pepper values`() {
+        val s = EngramCloudCore.Secrets.generate()
+        assertNull(EngramCloudCore.Secrets.fromJson("not json"))
+        assertNull(EngramCloudCore.Secrets.fromJson(s.copy(tokenPepper = s.jwtSecret).toJson().toString()))
+        assertNull(EngramCloudCore.Secrets.fromJson(s.copy(cloudToken = "short").toJson().toString()))
+    }
+
+    @Test
+    fun `normalizeAllowedProjects accepts wildcard and deduplicated project slugs`() {
+        assertEquals("*", EngramCloudCore.normalizeAllowedProjects("*"))
+        assertEquals("*", EngramCloudCore.normalizeAllowedProjects("  *  "))
+        assertEquals("test-sync", EngramCloudCore.normalizeAllowedProjects("test-sync"))
+        assertEquals(
+            "homedroid,kanvas,org/app:1",
+            EngramCloudCore.normalizeAllowedProjects(" homedroid, kanvas\nhomedroid  org/app:1 "),
+        )
+        assertNull(EngramCloudCore.normalizeAllowedProjects(""))
+        assertNull(EngramCloudCore.normalizeAllowedProjects("   "))
+        assertNull(EngramCloudCore.normalizeAllowedProjects("*,homedroid"))
+        assertNull(EngramCloudCore.normalizeAllowedProjects("-leading-dash"))
+        assertNull(EngramCloudCore.normalizeAllowedProjects("bad;rm -rf /"))
+        assertNull(EngramCloudCore.normalizeAllowedProjects("a".repeat(EngramCloudCore.MAX_PROJECTS_LEN + 1)))
+    }
+
+    @Test
+    fun `normalizeProject rejects wildcard and unsafe names`() {
+        assertEquals("test-sync", EngramCloudCore.normalizeProject(" test-sync "))
+        assertNull(EngramCloudCore.normalizeProject("*"))
+        assertNull(EngramCloudCore.normalizeProject(""))
+        assertNull(EngramCloudCore.normalizeProject("-flag"))
+        assertNull(EngramCloudCore.normalizeProject("two words"))
+        assertNull(EngramCloudCore.normalizeProject("a;b"))
+    }
+
+    @Test
+    fun `parseSettings validates types and forces tailscale and autosync off when cloud is disabled`() {
+        val current = EngramCloudCore.Settings(
+            enabled = true,
+            tailscaleOn = true,
+            allowedProjects = "homedroid",
+            localAutosync = true,
+        )
+        val disabled = EngramCloudCore.parseSettings("""{"enabled":false}""", current)
+        assertFalse(disabled.enabled)
+        assertFalse(disabled.tailscaleOn)
+        assertFalse(disabled.localAutosync)
+        assertEquals("homedroid", disabled.allowedProjects)
+
+        val updated = EngramCloudCore.parseSettings(
+            """{"enabled":true,"tailscaleOn":true,"allowedProjects":"test-sync, homedroid","localAutosync":false}""",
+            EngramCloudCore.Settings(),
+        )
+        assertTrue(updated.enabled)
+        assertTrue(updated.tailscaleOn)
+        assertEquals("test-sync,homedroid", updated.allowedProjects)
+        assertFalse(updated.localAutosync)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            EngramCloudCore.parseSettings("""{"enabled":"yes"}""", current)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            EngramCloudCore.parseSettings("""{"allowedProjects":"bad;cmd"}""", current)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            EngramCloudCore.parseSettings("not-json", current)
+        }
+    }
+
+    @Test
+    fun `tailnet route helper adds and removes only gentle-engram-cloud`() {
+        val base = TailscaleServeCore.routesJson(listOf(T3CodeCore.ROUTE))
+        assertFalse(EngramCloudCore.tailnetOn(base))
+        val withCloud = EngramCloudCore.withTailnetRoute(base, true)
+        assertTrue(EngramCloudCore.tailnetOn(withCloud))
+        assertTrue(T3CodeCore.tailnetOn(withCloud))
+
+        val withoutCloud = EngramCloudCore.withTailnetRoute(withCloud, false)
+        assertFalse(EngramCloudCore.tailnetOn(withoutCloud))
+        assertTrue(T3CodeCore.tailnetOn(withoutCloud))
+    }
+
+    @Test
+    fun `cloudServeEnv wires Postgres DSN, auth tokens, pepper, and allowlist deterministically`() {
+        val s = EngramCloudCore.Secrets.generate()
+        val env = EngramCloudCore.cloudServeEnv(s, "homedroid, test-sync")
+        assertEquals("postgres://engram:${s.pgPassword}@127.0.0.1:5434/engram_cloud?sslmode=disable", env["ENGRAM_DATABASE_URL"])
+        assertEquals("127.0.0.1", env["ENGRAM_CLOUD_HOST"])
+        assertEquals("18080", env["ENGRAM_PORT"])
+        assertEquals(s.cloudToken, env["ENGRAM_CLOUD_TOKEN"])
+        assertEquals(s.jwtSecret, env["ENGRAM_JWT_SECRET"])
+        assertEquals(s.adminToken, env["ENGRAM_CLOUD_ADMIN"])
+        assertEquals(s.tokenPepper, env["ENGRAM_CLOUD_TOKEN_PEPPER"])
+        assertEquals("homedroid,test-sync", env["ENGRAM_CLOUD_ALLOWED_PROJECTS"])
+    }
+
+    @Test
+    fun `localEngramEnv enables autosync only when both cloud and localAutosync are on`() {
+        val base = mapOf("HOME" to "/root", "ENGRAM_PORT" to "7437")
+        val s = EngramCloudCore.Secrets.generate()
+        assertEquals(base, EngramCloudCore.localEngramEnv(base, cloudEnabled = false, localAutosync = true, secrets = s))
+        assertEquals(base, EngramCloudCore.localEngramEnv(base, cloudEnabled = true, localAutosync = false, secrets = s))
+
+        val synced = EngramCloudCore.localEngramEnv(base, cloudEnabled = true, localAutosync = true, secrets = s)
+        assertEquals("1", synced["ENGRAM_CLOUD_AUTOSYNC"])
+        assertEquals("http://127.0.0.1:18080", synced["ENGRAM_CLOUD_SERVER"])
+        assertEquals(s.cloudToken, synced["ENGRAM_CLOUD_TOKEN"])
+    }
+
+    @Test
+    fun `status JSON never leaks secrets and ViewerAccessCore strips engramCloud`() {
+        val st = EngramCloudCore.Status(
+            enabled = true,
+            tailscaleOn = true,
+            tailscaleUrl = "https://homedroid.tail1234.ts.net:18080",
+            dashboardUrl = "https://homedroid.tail1234.ts.net:18080/dashboard",
+            allowedProjects = "test-sync",
+            localAutosync = false,
+            postgresState = "running",
+            cloudState = "running",
+            hasCredentials = true,
+        ).toJson()
+        assertFalse(st.has("cloudToken"))
+        assertFalse(st.has("adminToken"))
+        assertFalse(st.has("jwtSecret"))
+        assertFalse(st.has("pgPassword"))
+
+        val modulesBody = JSONObject()
+            .put("core", org.json.JSONArray())
+            .put("apps", org.json.JSONArray().put(JSONObject().put("id", "gentle-engram").put("engramCloud", st)))
+            .toString()
+            .toByteArray()
+        val redacted = ViewerAccessCore.redact("/api/modules", modulesBody)
+        assertNotNull(redacted)
+        val parsed = JSONObject(String(redacted!!))
+        assertFalse(parsed.getJSONArray("apps").getJSONObject(0).has("engramCloud"))
+        assertFalse(ViewerAccessCore.allowed("GET", "/api/modules/gentle-engram/cloud/credentials", emptyMap()))
+        assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/gentle-engram/cloud", emptyMap()))
+        assertFalse(ViewerAccessCore.allowed("POST", "/api/modules/gentle-engram/cloud/rotate", emptyMap()))
+    }
+
+    @Test
+    fun `buildCredentials formats Tailscale URL, CLI setup, and MCP env snippet`() {
+        val s = EngramCloudCore.Secrets.generate()
+        val creds = EngramCloudCore.buildCredentials(s, "homedroid,test-sync", "homedroid.tail1234.ts.net.")
+        assertEquals("https://homedroid.tail1234.ts.net:18080", creds.serverUrl)
+        assertEquals("https://homedroid.tail1234.ts.net:18080/dashboard", creds.dashboardUrl)
+        assertEquals("homedroid", creds.sampleProject)
+        assertTrue(creds.cliSetup.contains("engram cloud config --server 'https://homedroid.tail1234.ts.net:18080'"))
+        assertTrue(creds.cliSetup.contains("engram cloud enroll 'homedroid'"))
+        assertTrue(creds.cliSetup.contains(s.cloudToken))
+        val mcp = JSONObject(creds.mcpEnvSnippet)
+        assertEquals("https://homedroid.tail1234.ts.net:18080", mcp.getString("ENGRAM_CLOUD_SERVER"))
+        assertEquals(s.cloudToken, mcp.getString("ENGRAM_CLOUD_TOKEN"))
+        assertEquals("1", mcp.getString("ENGRAM_CLOUD_AUTOSYNC"))
+    }
+
+    @Test
+    fun `postgres, cloud serve, and enroll commands include proot mmap and safe args`() {
+        val pg = EngramCloudCore.postgresCommand().joinToString("\n")
+        assertTrue(pg.contains("dynamic_shared_memory_type=mmap"))
+        assertTrue(pg.contains("scram-sha-256"))
+        assertTrue(pg.contains("port=5434"))
+        assertTrue(pg.contains("apk add --no-cache postgresql su-exec"))
+
+        val serve = EngramCloudCore.cloudServeCommand().joinToString("\n")
+        assertTrue(serve.contains("cloud serve"))
+        assertTrue(serve.contains("pg_isready"))
+
+        val enroll = EngramCloudCore.enrollLocalCommand("test-sync")
+        assertEquals("test-sync", enroll.last())
+        assertThrows(IllegalArgumentException::class.java) {
+            EngramCloudCore.enrollLocalCommand("*")
+        }
+    }
+}

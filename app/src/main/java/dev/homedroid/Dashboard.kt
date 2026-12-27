@@ -379,6 +379,10 @@ class Dashboard(private val ctx: Context) {
             r.method == "POST" && seg == listOf("modules", "minecraft", "plugin", "upload") -> minecraftPluginUpload(r)
             r.method == "POST" && seg == listOf("modules", "minecraft", "plugin", "delete") -> minecraftPluginDelete(r)
             r.method == "POST" && seg == listOf("modules", GentleShellCore.APP_ID, "server") -> gentleShellServer(r)
+            r.method == "POST" && seg == listOf("modules", EngramCloudCore.APP_ID, "cloud") -> engramCloudSave(r)
+            r.method == "GET" && seg == listOf("modules", EngramCloudCore.APP_ID, "cloud", "credentials") -> engramCloudCredentials()
+            r.method == "POST" && seg == listOf("modules", EngramCloudCore.APP_ID, "cloud", "rotate") -> engramCloudRotate(r)
+            r.method == "POST" && seg == listOf("modules", EngramCloudCore.APP_ID, "cloud", "enroll") -> engramCloudEnroll(r)
             r.method == "POST" && seg == listOf("modules", OpenMausBotCore.APP_ID, "pair") -> openMausBotPair()
             r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "tailscale") -> t3CodeTailscale(r)
             r.method == "POST" && seg == listOf("modules", T3CodeCore.APP_ID, "push") -> t3CodePush(r)
@@ -622,7 +626,7 @@ class Dashboard(private val ctx: Context) {
 
     /** Aggregate state of an app's processes: the least healthy one wins. */
     private fun appState(o: JSONObject, a: AppDef, daemons: Map<String, Supervisor.Daemon>? = null): JSONObject {
-        val ds = a.serviceNames.map { name -> if (daemons != null) daemons[name] else daemon(name) }
+        val ds = a.activeServiceNames(cfg).map { name -> if (daemons != null) daemons[name] else daemon(name) }
         o.put("state", SupervisorCore.aggregateAppState(ds.map { it?.state?.name?.lowercase() }))
         if (ds.any { it != null }) o.put("restarts", ds.filterNotNull().sumOf { it.restarts })
         return o
@@ -709,6 +713,9 @@ class Dashboard(private val ctx: Context) {
                     }
                     if (publicKey != null) o.put("gentleShellPublicKey", publicKey)
                 }
+                if (a.id == EngramCloudCore.APP_ID) {
+                    o.put("engramCloud", EngramCloud.status(cfg, apps, a, daemonsByName, tsDns).toJson())
+                }
                 if (a.id == OpenMausBotCore.APP_ID && !cfg.isDisabled(a.id) &&
                     daemonsByName[a.serviceNames.firstOrNull()]?.state == Supervisor.State.RUNNING
                 ) {
@@ -736,7 +743,7 @@ class Dashboard(private val ctx: Context) {
             // Generated logins are masked here: this list is polled every 5 s and relayed to peers. The
             // real text comes from GET /api/modules/<id>/notice when the user asks for it.
             if (installed && !cfg.isDisabled(a.id)) apps.fileNotice(a, alpine.root, mask = true)?.let { o.put("notice", it).put("hasLoginNotice", true) }
-            o.put("services", jsonArray(a.serviceNames))
+            o.put("services", jsonArray(a.activeServiceNames(cfg)))
             if (installed && a.gate != null) o.put("gate", JSONObject().put("enabled", a.id !in cfg.gateOff).put("ungated", a.id in ungated))
             appState(o, a, daemonsByName)
         })
@@ -913,6 +920,75 @@ class Dashboard(private val ctx: Context) {
                 .put("serverEnabled", settings.serverEnabled)
                 .put("phoneAccess", settings.phoneAccess)
         )
+    }
+
+    /** Saves Engram Cloud server settings (Postgres + engram cloud serve + optional Tailscale + local autosync). */
+    private fun engramCloudSave(r: Request): Response {
+        val app = apps.catalog.firstOrNull { it.id == EngramCloudCore.APP_ID && apps.isInstalled(it) }
+            ?: return Response.error(404, "Gentle Engram is not installed")
+        val current = EngramCloudCore.Settings(
+            enabled = cfg.engramCloudEnabled,
+            tailscaleOn = EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes),
+            allowedProjects = cfg.engramCloudAllowedProjects,
+            localAutosync = cfg.engramCloudLocalAutosync,
+        )
+        val next = try {
+            EngramCloudCore.parseSettings(String(r.body, Charsets.UTF_8), current)
+        } catch (e: IllegalArgumentException) {
+            return Response.error(400, e.message ?: "Invalid request")
+        }
+        if (!next.enabled) {
+            EngramCloud.clearTailscaleRoute(paths, cfg)
+        } else if (next.tailscaleOn != current.tailscaleOn) {
+            EngramCloud.setTailscale(paths, cfg, next.tailscaleOn)?.let { return Response.error(409, it) }
+        }
+        cfg.engramCloudEnabled = next.enabled
+        cfg.engramCloudAllowedProjects = next.allowedProjects
+        cfg.engramCloudLocalAutosync = next.localAutosync
+        if (next.enabled) EngramCloud.ensureSecrets(apps, app)
+        ServerService.reconcile(ctx)
+        val daemonsByName = ServerService.supervisor?.daemons.orEmpty().associateBy { it.spec.name }
+        return Response.json(
+            EngramCloud.status(cfg, apps, app, daemonsByName, tailscaleDns()).toJson(),
+            headers = mapOf("Cache-Control" to "no-store"),
+        )
+    }
+
+    /** Returns admin-only Engram Cloud sync/admin tokens and ready-to-copy client setup commands. */
+    private fun engramCloudCredentials(): Response {
+        val app = apps.catalog.firstOrNull { it.id == EngramCloudCore.APP_ID && apps.isInstalled(it) }
+            ?: return Response.error(404, "Gentle Engram is not installed")
+        if (!cfg.engramCloudEnabled) return Response.error(409, "Enable Engram Cloud in settings first")
+        return Response.json(
+            EngramCloud.credentials(cfg, apps, app, tailscaleDns()).toJson(),
+            headers = mapOf("Cache-Control" to "no-store"),
+        )
+    }
+
+    /** Rotates Engram Cloud's sync token (and optionally the admin dashboard token) and reconciles daemons. */
+    private fun engramCloudRotate(r: Request): Response {
+        val app = apps.catalog.firstOrNull { it.id == EngramCloudCore.APP_ID && apps.isInstalled(it) }
+            ?: return Response.error(404, "Gentle Engram is not installed")
+        if (!cfg.engramCloudEnabled) return Response.error(409, "Enable Engram Cloud in settings first")
+        val rotateAdmin = r.json().optBoolean("rotateAdmin", false)
+        EngramCloud.rotateSecrets(apps, app, rotateAdmin = rotateAdmin)
+        ServerService.reconcile(ctx)
+        return Response.json(
+            EngramCloud.credentials(cfg, apps, app, tailscaleDns()).toJson(),
+            headers = mapOf("Cache-Control" to "no-store"),
+        )
+    }
+
+    /** Enrolls one project in this phone's local Engram store against the local Engram Cloud server. */
+    private fun engramCloudEnroll(r: Request): Response {
+        val app = apps.catalog.firstOrNull { it.id == EngramCloudCore.APP_ID && apps.isInstalled(it) }
+            ?: return Response.error(404, "Gentle Engram is not installed")
+        if (!cfg.engramCloudEnabled) return Response.error(409, "Enable Engram Cloud in settings first")
+        if (cfg.isDisabled(app.id)) return Response.error(409, "Turn Gentle Engram on first")
+        val project = EngramCloudCore.normalizeProject(r.json().optString("project"))
+            ?: return Response.error(400, "Enter a valid project name")
+        EngramCloud.enrollLocalProject(alpine, project)?.let { return Response.error(502, it) }
+        return Response.json(JSONObject().put("ok", true).put("project", project), headers = mapOf("Cache-Control" to "no-store"))
     }
 
     /** Generates a new OpenMausBot pairing code on demand via its loopback API. */
@@ -1653,11 +1729,24 @@ class Dashboard(private val ctx: Context) {
         if (serve !in setOf("off", "tailnet", "funnel")) return Response.error(400, "Unknown Serve mode")
         // Per-app Serve/Funnel routes; a body without the key keeps what Settings already saved.
         val appRoutes = if (body.has("appRoutes")) {
+            val installedNow = apps.installed()
+            val existingRoutes = TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes)
+            val bodyRoutes = JSONObject((body.optJSONObject("appRoutes") ?: JSONObject()).toString())
+            val ports = installedNow.filter { it.port > 0 }.associate { it.id to it.port }.toMutableMap()
+            if (cfg.engramCloudEnabled && installedNow.any { it.id == EngramCloudCore.APP_ID }) {
+                if (bodyRoutes.optString(EngramCloudCore.CLOUD_DAEMON) == "funnel") {
+                    return Response.error(400, "Engram Cloud can only be published inside your tailnet")
+                }
+                ports[EngramCloudCore.CLOUD_DAEMON] = EngramCloudCore.CLOUD_PORT
+                if (!bodyRoutes.has(EngramCloudCore.CLOUD_DAEMON) && existingRoutes.any { it.app == EngramCloudCore.CLOUD_DAEMON }) {
+                    bodyRoutes.put(EngramCloudCore.CLOUD_DAEMON, "tailnet")
+                }
+            }
             val (appRouteList, error) = TailscaleServeCore.validateAppRoutes(
-                body.optJSONObject("appRoutes") ?: JSONObject(),
-                apps.installed().filter { it.port > 0 }.associate { it.id to it.port },
-                TailscaleServeCore.parseRoutes(cfg.tailscaleAppRoutes),
-                apps.installed().filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
+                bodyRoutes,
+                ports,
+                existingRoutes,
+                installedNow.filter { it.authSetup != null && !AppAuth.isLoginConfigured(apps, it) }
                     .associate { it.id to it.name },
             )
             if (error != null) return Response.error(400, error)

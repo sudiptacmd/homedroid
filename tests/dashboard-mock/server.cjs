@@ -734,6 +734,68 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       if (b.phoneAccess !== undefined) p.gentleShellPhoneAccess = b.phoneAccess;
       return send(res, {ok: true, serverEnabled: p.gentleShellServer, phoneAccess: !!p.gentleShellPhoneAccess});
     }
+    // Optional Engram Cloud hosting settings, credentials, rotation, and local enroll, matching Dashboard.kt.
+    if (s[0] === 'modules' && s[1] === 'gentle-engram' && s[2] === 'cloud') {
+      const a = need(p.apps.find(x => x.def.id === 'gentle-engram' && x.installed), 'Gentle Engram is not installed');
+      const projectRe = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
+      const normProjects = raw => {
+        const t = String(raw ?? '').trim();
+        if (!t || t.length > 2048) return null;
+        if (t === '*') return '*';
+        const parts = [...new Set(t.split(/[,\s]+/).map(x => x.trim()).filter(Boolean))];
+        if (!parts.length || (parts.includes('*') && parts.length > 1)) return null;
+        if (parts.some(x => x !== '*' && !projectRe.test(x))) return null;
+        return parts.join(',');
+      };
+      if (s.length === 3 && method === 'POST') {
+        const cur = F.engramCloudJson(p);
+        const enabled = b.enabled !== undefined ? (typeof b.enabled === 'boolean' ? b.enabled : fail(400, 'enabled must be true or false')) : cur.enabled;
+        const tailscaleOn = b.tailscaleOn !== undefined ? (typeof b.tailscaleOn === 'boolean' ? b.tailscaleOn : fail(400, 'tailscaleOn must be true or false')) : cur.tailscaleOn;
+        const localAutosync = b.localAutosync !== undefined ? (typeof b.localAutosync === 'boolean' ? b.localAutosync : fail(400, 'localAutosync must be true or false')) : cur.localAutosync;
+        let allowedProjects = cur.allowedProjects;
+        if (b.allowedProjects !== undefined) {
+          if (typeof b.allowedProjects !== 'string') fail(400, 'allowedProjects must be a string');
+          allowedProjects = normProjects(b.allowedProjects);
+          if (!allowedProjects) fail(400, 'Enter * or comma-separated project names');
+        }
+        const nextTs = enabled && tailscaleOn;
+        if (nextTs && !p.core.tailscale) fail(409, 'Turn on Tailscale first');
+        const routes = {...(p.tailscale.appRoutes || {})};
+        if (nextTs) routes['gentle-engram-cloud'] = 'tailnet';
+        else delete routes['gentle-engram-cloud'];
+        p.tailscale.appRoutes = routes;
+        p.engramCloud = {
+          ...(p.engramCloud || {}),
+          enabled,
+          allowedProjects,
+          localAutosync: enabled && localAutosync,
+          cloudToken: enabled ? (p.engramCloud?.cloudToken || F.hex(32)) : p.engramCloud?.cloudToken || null,
+          adminToken: enabled ? (p.engramCloud?.adminToken || F.hex(32)) : p.engramCloud?.adminToken || null,
+          enrolled: p.engramCloud?.enrolled || [],
+        };
+        if (enabled && a.enabled) { F.bump(p, 'gentle-engram-postgres', false); F.bump(p, 'gentle-engram-cloud', false); }
+        else { delete p.svc['gentle-engram-postgres']; delete p.svc['gentle-engram-cloud']; }
+        return send(res, F.engramCloudJson(p), 200, {'Cache-Control': 'no-store'});
+      }
+      if (s.length === 4 && s[3] === 'credentials' && method === 'GET') {
+        if (!p.engramCloud?.enabled) fail(409, 'Enable Engram Cloud in settings first');
+        return send(res, F.engramCloudCredentials(p), 200, {'Cache-Control': 'no-store'});
+      }
+      if (s.length === 4 && s[3] === 'rotate' && method === 'POST') {
+        if (!p.engramCloud?.enabled) fail(409, 'Enable Engram Cloud in settings first');
+        p.engramCloud.cloudToken = F.hex(32);
+        if (b.rotateAdmin) p.engramCloud.adminToken = F.hex(32);
+        return send(res, F.engramCloudCredentials(p), 200, {'Cache-Control': 'no-store'});
+      }
+      if (s.length === 4 && s[3] === 'enroll' && method === 'POST') {
+        if (!p.engramCloud?.enabled) fail(409, 'Enable Engram Cloud in settings first');
+        if (!a.enabled) fail(409, 'Turn Gentle Engram on first');
+        const proj = String(b.project || '').trim();
+        if (!proj || proj === '*' || !projectRe.test(proj)) fail(400, 'Enter a valid project name');
+        p.engramCloud.enrolled = [...new Set([...(p.engramCloud.enrolled || []), proj])];
+        return send(res, {ok: true, project: proj}, 200, {'Cache-Control': 'no-store'});
+      }
+    }
     // OCI Compose stacks API, matching Dashboard.kt.
     if (s[0] === 'stacks' && s.length === 1 && method === 'GET') {
       return send(res, {stacks: p.stacks || [], job: F.job(p)});

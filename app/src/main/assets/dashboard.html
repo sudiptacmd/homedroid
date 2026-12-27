@@ -5248,6 +5248,157 @@ async function t3CodeSettings() {
     toast(want.connect && !t3.connectOn ? copy.requestSent : copy.saved);
   } catch (e) { toast(e.message || copy.failed, true); }
 }
+async function engramCloudSettings() {
+  const targetNode = node, m = findMod('gentle-engram');
+  if (!m) return;
+  const ec = m.engramCloud || {};
+  const locale = moduleConnectionLocale(), copy = engramCloudCardCopy[locale] || engramCloudCardCopy.en;
+  const dir = locale === 'ar' ? ' dir="rtl"' : '';
+  const dlg = $('#modal'), form = $('#modalForm');
+  const row = (key, title, hint, on) => `<div class="row between" style="gap:12px" data-ec-row="${key}"><div><div id="ec-${key}" style="font-weight:600">${esc(title)}</div><div class="hint">${esc(hint)}</div></div>
+    <button type="button" class="switch" role="switch" aria-checked="${Boolean(on)}" aria-labelledby="ec-${key}" data-ec="${key}"></button></div>`;
+  form.innerHTML = `<div lang="${locale}"${dir}><div class="dlg-head"><h3 id="modalTitle">${esc(copy.settingsTitle)}</h3></div>
+    <div class="dlg-body" style="display:flex;flex-direction:column;gap:16px">
+      ${row('enabled', copy.cloudTitle, copy.cloudHint, ec.enabled)}
+      ${row('tailscale', copy.tsTitle, copy.tsHint, ec.tailscaleOn)}
+      <div class="field" data-ec-projects-wrap>
+        <label for="ecProjects">${esc(copy.projectsLabel)}</label>
+        <input id="ecProjects" type="text" translate="no" value="${esc(ec.allowedProjects || 'test-sync')}" placeholder="test-sync">
+        <div class="hint">${esc(copy.projectsHint)}</div>
+      </div>
+      ${row('autosync', copy.autosyncTitle, copy.autosyncHint, ec.localAutosync)}
+    </div>
+    <div class="dlg-foot">
+      <button class="btn primary" value="ok">${esc(copy.save)}</button>
+      <button class="btn" value="cancel" formnovalidate>${esc(copy.cancel)}</button>
+    </div></div>`;
+  const sw = key => $(`[data-ec="${key}"]`, form), isOn = key => sw(key).getAttribute('aria-checked') === 'true';
+  const projectsInput = $('#ecProjects', form);
+  const sync = () => {
+    const on = isOn('enabled');
+    for (const key of ['tailscale', 'autosync']) {
+      if (!on) sw(key).setAttribute('aria-checked', 'false');
+      sw(key).disabled = !on;
+      $(`[data-ec-row="${key}"]`, form).style.opacity = on ? '1' : '0.5';
+    }
+    projectsInput.disabled = !on;
+    $('[data-ec-projects-wrap]', form).style.opacity = on ? '1' : '0.5';
+  };
+  for (const key of ['enabled', 'tailscale', 'autosync']) sw(key).onclick = () => {
+    if (sw(key).disabled) return;
+    sw(key).setAttribute('aria-checked', String(!isOn(key)));
+    sync();
+  };
+  sync();
+  dlg.returnValue = 'cancel';
+  dlg.showModal();
+  await new Promise(r => dlg.addEventListener('close', r, {once: true}));
+  if (dlg.returnValue !== 'ok') return;
+  const enabled = isOn('enabled');
+  const tailscaleOn = enabled && isOn('tailscale');
+  const localAutosync = enabled && isOn('autosync');
+  const allowedProjects = projectsInput.value.trim() || 'test-sync';
+  try {
+    const st = await api('modules/gentle-engram/cloud', {
+      method: 'POST',
+      body: {enabled, tailscaleOn, allowedProjects, localAutosync},
+      at: targetNode,
+    });
+    const mod = findMod('gentle-engram');
+    if (mod && node === targetNode) { mod.engramCloud = st; drawModuleList(); }
+    toast(copy.saved);
+    refresh();
+  } catch (e) { toast(e.message || copy.failed, true); }
+}
+async function engramCloudCredentials() {
+  const targetNode = node;
+  const locale = moduleConnectionLocale(), copy = engramCloudCardCopy[locale] || engramCloudCardCopy.en;
+  const dir = locale === 'ar' ? ' dir="rtl"' : '';
+  let creds;
+  try { creds = await api('modules/gentle-engram/cloud/credentials', {at: targetNode}); }
+  catch (e) { toast(e.message || copy.credsFailed, true); return; }
+  const dlg = $('#modal'), form = $('#modalForm');
+  const copyBtn = (value, what, label) => `<button type="button" class="btn sm" data-ec-copy="${esc(value)}" data-ec-what="${esc(what)}">${icon('copy')}${esc(label)}</button>`;
+  const render = c => {
+    form.innerHTML = `<div lang="${locale}"${dir}><div class="dlg-head"><h3 id="modalTitle">${esc(copy.credsTitle)}</h3></div>
+      <div class="dlg-body" style="display:flex;flex-direction:column;gap:14px">
+        <div class="hint">${esc(copy.credsHint)}</div>
+        <div class="field">
+          <label>${esc(copy.serverUrlLabel)}</label>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <code translate="no" style="user-select:all;word-break:break-all">${esc(c.serverUrl)}</code>
+            ${copyBtn(c.serverUrl, copy.copiedUrl, copy.copy)}
+            <a class="btn sm" href="${esc(c.dashboardUrl)}" target="_blank" rel="noopener">${icon('external')}${esc(copy.openDash)}</a>
+          </div>
+        </div>
+        <div class="field">
+          <label>${esc(copy.syncTokenLabel)}</label>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <code translate="no" style="user-select:all;word-break:break-all">${esc(c.cloudToken)}</code>
+            ${copyBtn(c.cloudToken, copy.copiedToken, copy.copy)}
+          </div>
+        </div>
+        <div class="field">
+          <label>${esc(copy.adminTokenLabel)}</label>
+          <div class="row" style="gap:8px;flex-wrap:wrap">
+            <code translate="no" style="user-select:all;word-break:break-all">${esc(c.adminToken)}</code>
+            ${copyBtn(c.adminToken, copy.copiedAdmin, copy.copy)}
+          </div>
+        </div>
+        <div class="field">
+          <div class="row between" style="gap:8px">
+            <label>${esc(copy.cliSetupLabel)}</label>
+            ${copyBtn(c.cliSetup, copy.copiedSnippet, copy.copy)}
+          </div>
+          <pre translate="no" style="margin:4px 0 0;padding:10px;border-radius:8px;overflow:auto;font-size:12px">${esc(c.cliSetup)}</pre>
+        </div>
+        <div class="field">
+          <div class="row between" style="gap:8px">
+            <label>${esc(copy.mcpEnvLabel)}</label>
+            ${copyBtn(c.mcpEnvSnippet, copy.copiedSnippet, copy.copy)}
+          </div>
+          <pre translate="no" style="margin:4px 0 0;padding:10px;border-radius:8px;overflow:auto;font-size:12px">${esc(c.mcpEnvSnippet)}</pre>
+        </div>
+        <div class="field">
+          <label for="ecEnrollProject">${esc(copy.enrollLabel)}</label>
+          <div class="row" style="gap:8px">
+            <input id="ecEnrollProject" type="text" translate="no" value="${esc(c.sampleProject || 'test-sync')}" placeholder="test-sync" style="flex:1">
+            <button type="button" class="btn sm" data-ec-enroll>${esc(copy.enrollBtn)}</button>
+          </div>
+          <div class="hint">${esc(copy.enrollHint)}</div>
+        </div>
+      </div>
+      <div class="dlg-foot">
+        <button type="button" class="btn ghost danger" style="margin-right:auto" data-ec-rotate>${esc(copy.rotateBtn)}</button>
+        <button class="btn primary" value="ok" formnovalidate>${esc(copy.close)}</button>
+      </div></div>`;
+    for (const btn of $$('[data-ec-copy]', form)) btn.onclick = () => copyText(btn.dataset.ecCopy, btn.dataset.ecWhat);
+    const enrollBtn = $('[data-ec-enroll]', form);
+    enrollBtn.onclick = async () => {
+      const project = ($('#ecEnrollProject', form)?.value || '').trim();
+      if (!project) { toast(copy.enrollBad, true); return; }
+      enrollBtn.disabled = true;
+      try {
+        await api('modules/gentle-engram/cloud/enroll', {method: 'POST', body: {project}, at: targetNode});
+        toast(copy.enrolled.replace('%1', project));
+      } catch (e) { toast(e.message || copy.enrollFailed, true); }
+      finally { enrollBtn.disabled = false; }
+    };
+    const rotateBtn = $('[data-ec-rotate]', form);
+    rotateBtn.onclick = async () => {
+      rotateBtn.disabled = true;
+      try {
+        const next = await api('modules/gentle-engram/cloud/rotate', {method: 'POST', body: {rotateAdmin: false}, at: targetNode});
+        render(next);
+        toast(copy.rotated);
+      } catch (e) { toast(e.message || copy.rotateFailed, true); rotateBtn.disabled = false; }
+    };
+  };
+  render(creds);
+  dlg.returnValue = 'ok';
+  dlg.showModal();
+  await new Promise(r => dlg.addEventListener('close', r, {once: true}));
+}
 async function minecraftSettings() {
   const locale = moduleConnectionLocale(), copy = minecraftServerCopy[locale], dlg = $('#modal'), form = $('#modalForm');
   let server;
@@ -5436,6 +5587,7 @@ function modCard(x) {
     ${x.installed && x.gate?.enabled && x.gate.ungated ? `<div class="notice">${icon('alert')}<span>${esc(x.name)} is reached directly: its own settings keep it on port ${esc(x.port)}, so the Homedroid login isn't in front of it.</span></div>` : ''}
     ${x.id === 'tailscale' && x.enabled ? tailscaleInfo(x.tailscale) : ''}
     ${x.id === 'openmausbot' && x.installed && x.enabled && x.state === 'running' ? openmausbotInfo(x.openmausbot) : ''}
+    ${x.id === 'gentle-engram' && x.installed && x.enabled && x.engramCloud?.enabled ? engramCloudInfo(x.engramCloud) : ''}
     ${x.id === 'gentle-shell' && x.installed && x.enabled ? gentleShellInfo(x) : ''}
     ${x.id === 't3code' && x.installed && x.enabled && x.state === 'running' ? t3codeInfo(x.t3code) : ''}
     <div class="mod-foot">
@@ -5453,6 +5605,7 @@ function modCard(x) {
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="mcSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc(mcCopy.settings)}</button>` : ''}
+      ${x.id === 'gentle-engram' && x.installed ? `<button class="btn sm" lang="${locale}" data-act="engramSettings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc((engramCloudCardCopy[locale] || engramCloudCardCopy.en).settings)}</button>` : ''}
       ${x.id === 'gentle-shell' && x.installed ? `<button class="btn sm" data-act="gsSettings" ${busy ? 'disabled' : ''}>${icon('settings')}Settings</button>` : ''}
       ${x.id === 'openmausbot' && x.installed && x.enabled && x.state === 'running' ? `<button class="btn sm" lang="${locale}" data-act="ombPair" ${busy ? 'disabled' : ''}>${icon('key')}${esc((openmausbotPairCopy[locale] || openmausbotPairCopy.en).pair)}</button>` : ''}
       ${x.id === 't3code' && x.installed && x.enabled && x.state === 'running' ? `<button class="btn sm" lang="${locale}" data-act="t3Settings" ${busy ? 'disabled' : ''}>${icon('settings')}${esc((t3codeCardCopy[locale] || t3codeCardCopy.en).settings)}</button>` : ''}
@@ -6433,6 +6586,361 @@ function t3codeInfo(t3) {
   if (t3.error) parts.push(`<div class="notice" lang="${locale}"${dir}>${icon('alert')}<span>${esc(t3.error)}</span></div>`);
   return parts.join('');
 }
+const engramCloudCardCopy = {
+  en: {
+    settings: 'Settings',
+    settingsTitle: 'Engram Cloud settings',
+    cloudTitle: 'Engram Cloud server',
+    cloudHint: 'Runs engram cloud serve (port 18080) with local PostgreSQL (port 5434) and a web dashboard while keeping local SQLite memory on port 7437.',
+    tsTitle: 'Tailscale private access',
+    tsHint: 'Publishes Engram Cloud over HTTPS inside your tailnet only (never on the public internet) so your desktop and laptop can sync.',
+    projectsLabel: 'Allowed projects',
+    projectsHint: 'Comma-separated project names (ENGRAM_CLOUD_ALLOWED_PROJECTS), or * for all projects. Start with one test project first.',
+    autosyncTitle: 'Sync this phone\'s Engram',
+    autosyncHint: 'Sets ENGRAM_CLOUD_AUTOSYNC=1 on this phone\'s local engram serve daemon. Keep off until manual sync is tested.',
+    save: 'Save',
+    cancel: 'Cancel',
+    saved: 'Engram Cloud settings saved',
+    failed: 'Could not save Engram Cloud settings',
+    cloudRunning: 'Engram Cloud running',
+    cloudStarting: 'Engram Cloud starting…',
+    cloudStopped: 'Engram Cloud stopped',
+    projectsTag: 'Projects:',
+    localOnly: 'Local only on port 18080. Turn on Tailscale in Settings to sync other devices.',
+    tsWaiting: 'Tailscale is on for Engram Cloud, waiting for this phone\'s tailnet name.',
+    autosyncOn: 'Phone autosync on',
+    openDash: 'Dashboard',
+    connectBtn: 'Connect device',
+    credsTitle: 'Engram Cloud setup & credentials',
+    credsHint: 'Keep these tokens out of git. Use the Sync token on each device and the Admin token to sign in to /dashboard.',
+    credsFailed: 'Could not load Engram Cloud credentials',
+    serverUrlLabel: 'Cloud server URL',
+    syncTokenLabel: 'Sync token (ENGRAM_CLOUD_TOKEN)',
+    adminTokenLabel: 'Dashboard admin token (ENGRAM_CLOUD_ADMIN)',
+    cliSetupLabel: 'Desktop / laptop CLI setup (test manual sync first)',
+    mcpEnvLabel: 'MCP environment (enable autosync after manual test)',
+    enrollLabel: 'Enroll project on this phone',
+    enrollHint: 'Runs engram cloud enroll in this phone\'s local Engram store.',
+    enrollBtn: 'Enroll',
+    enrollBad: 'Enter a valid project name',
+    enrolled: 'Enrolled %1 on this phone',
+    enrollFailed: 'Could not enroll project',
+    rotateBtn: 'Rotate sync token',
+    rotated: 'Sync token rotated; Engram Cloud is restarting',
+    rotateFailed: 'Could not rotate sync token',
+    copy: 'Copy',
+    copiedUrl: 'Cloud URL copied',
+    copiedToken: 'Sync token copied',
+    copiedAdmin: 'Admin token copied',
+    copiedSnippet: 'Setup snippet copied',
+    close: 'Close',
+  },
+  'pt-BR': {
+    settings: 'Configurações',
+    settingsTitle: 'Configurações do Engram Cloud',
+    cloudTitle: 'Servidor Engram Cloud',
+    cloudHint: 'Executa engram cloud serve (porta 18080) com PostgreSQL local (porta 5434) e painel web, mantendo a memória SQLite local na porta 7437.',
+    tsTitle: 'Acesso privado via Tailscale',
+    tsHint: 'Publica o Engram Cloud em HTTPS apenas na sua tailnet (nunca na internet pública) para sincronizar desktop e notebook.',
+    projectsLabel: 'Projetos permitidos',
+    projectsHint: 'Nomes de projetos separados por vírgula (ENGRAM_CLOUD_ALLOWED_PROJECTS), ou * para todos. Comece com um projeto de teste.',
+    autosyncTitle: 'Sincronizar o Engram deste celular',
+    autosyncHint: 'Ativa ENGRAM_CLOUD_AUTOSYNC=1 no engram serve local deste celular. Mantenha desativado até testar a sincronização manual.',
+    save: 'Salvar',
+    cancel: 'Cancelar',
+    saved: 'Configurações do Engram Cloud salvas',
+    failed: 'Não foi possível salvar as configurações do Engram Cloud',
+    cloudRunning: 'Engram Cloud em execução',
+    cloudStarting: 'Engram Cloud iniciando…',
+    cloudStopped: 'Engram Cloud parado',
+    projectsTag: 'Projetos:',
+    localOnly: 'Apenas local na porta 18080. Ative o Tailscale nas Configurações para sincronizar outros dispositivos.',
+    tsWaiting: 'Tailscale ativado para o Engram Cloud, aguardando o endereço da tailnet deste celular.',
+    autosyncOn: 'Sincronização automática do celular ativa',
+    openDash: 'Painel',
+    connectBtn: 'Conectar dispositivo',
+    credsTitle: 'Configuração e credenciais do Engram Cloud',
+    credsHint: 'Mantenha estes tokens fora do git. Use o token de sincronização em cada dispositivo e o token Admin para entrar em /dashboard.',
+    credsFailed: 'Não foi possível carregar as credenciais do Engram Cloud',
+    serverUrlLabel: 'URL do servidor Cloud',
+    syncTokenLabel: 'Token de sincronização (ENGRAM_CLOUD_TOKEN)',
+    adminTokenLabel: 'Token admin do painel (ENGRAM_CLOUD_ADMIN)',
+    cliSetupLabel: 'Configuração CLI no desktop / notebook (teste manual primeiro)',
+    mcpEnvLabel: 'Ambiente MCP (ative autosync após o teste manual)',
+    enrollLabel: 'Inscrever projeto neste celular',
+    enrollHint: 'Executa engram cloud enroll no armazenamento local do Engram neste celular.',
+    enrollBtn: 'Inscrever',
+    enrollBad: 'Informe um nome de projeto válido',
+    enrolled: 'Projeto %1 inscrito neste celular',
+    enrollFailed: 'Não foi possível inscrever o projeto',
+    rotateBtn: 'Rotacionar token',
+    rotated: 'Token rotacionado; Engram Cloud reiniciando',
+    rotateFailed: 'Não foi possível rotacionar o token',
+    copy: 'Copiar',
+    copiedUrl: 'URL copiada',
+    copiedToken: 'Token copiado',
+    copiedAdmin: 'Token admin copiado',
+    copiedSnippet: 'Comandos copiados',
+    close: 'Fechar',
+  },
+  es: {
+    settings: 'Ajustes',
+    settingsTitle: 'Ajustes de Engram Cloud',
+    cloudTitle: 'Servidor Engram Cloud',
+    cloudHint: 'Ejecuta engram cloud serve (puerto 18080) con PostgreSQL local (puerto 5434) y panel web, manteniendo la memoria SQLite local en el puerto 7437.',
+    tsTitle: 'Acceso privado por Tailscale',
+    tsHint: 'Publica Engram Cloud por HTTPS solo dentro de tu tailnet (nunca en Internet pública) para sincronizar sobremesa y portátil.',
+    projectsLabel: 'Proyectos permitidos',
+    projectsHint: 'Nombres separados por comas (ENGRAM_CLOUD_ALLOWED_PROJECTS), o * para todos. Empieza con un proyecto de prueba.',
+    autosyncTitle: 'Sincronizar el Engram de este teléfono',
+    autosyncHint: 'Activa ENGRAM_CLOUD_AUTOSYNC=1 en el engram serve local de este teléfono. Déjalo desactivado hasta probar la sincronización manual.',
+    save: 'Guardar',
+    cancel: 'Cancelar',
+    saved: 'Ajustes de Engram Cloud guardados',
+    failed: 'No se pudieron guardar los ajustes de Engram Cloud',
+    cloudRunning: 'Engram Cloud en ejecución',
+    cloudStarting: 'Iniciando Engram Cloud…',
+    cloudStopped: 'Engram Cloud detenido',
+    projectsTag: 'Proyectos:',
+    localOnly: 'Solo local en el puerto 18080. Activa Tailscale en Ajustes para sincronizar otros dispositivos.',
+    tsWaiting: 'Tailscale activado para Engram Cloud, esperando el nombre tailnet de este teléfono.',
+    autosyncOn: 'Autosync del teléfono activado',
+    openDash: 'Panel',
+    connectBtn: 'Conectar dispositivo',
+    credsTitle: 'Configuración y credenciales de Engram Cloud',
+    credsHint: 'Guarda estos tokens fuera de git. Usa el token de sincronización en cada dispositivo y el token admin para entrar en /dashboard.',
+    credsFailed: 'No se pudieron cargar las credenciales de Engram Cloud',
+    serverUrlLabel: 'URL del servidor Cloud',
+    syncTokenLabel: 'Token de sincronización (ENGRAM_CLOUD_TOKEN)',
+    adminTokenLabel: 'Token admin del panel (ENGRAM_CLOUD_ADMIN)',
+    cliSetupLabel: 'Configuración CLI en sobremesa / portátil (prueba manual primero)',
+    mcpEnvLabel: 'Entorno MCP (activar autosync tras la prueba manual)',
+    enrollLabel: 'Inscribir proyecto en este teléfono',
+    enrollHint: 'Ejecuta engram cloud enroll en el almacenamiento local de Engram de este teléfono.',
+    enrollBtn: 'Inscribir',
+    enrollBad: 'Introduce un nombre de proyecto válido',
+    enrolled: 'Proyecto %1 inscrito en este teléfono',
+    enrollFailed: 'No se pudo inscribir el proyecto',
+    rotateBtn: 'Rotar token de sincronización',
+    rotated: 'Token rotado; Engram Cloud se está reiniciando',
+    rotateFailed: 'No se pudo rotar el token',
+    copy: 'Copiar',
+    copiedUrl: 'URL copiada',
+    copiedToken: 'Token copiado',
+    copiedAdmin: 'Token admin copiado',
+    copiedSnippet: 'Comandos copiados',
+    close: 'Cerrar',
+  },
+  'zh-TW': {
+    settings: '設定',
+    settingsTitle: 'Engram Cloud 設定',
+    cloudTitle: 'Engram Cloud 伺服器',
+    cloudHint: '執行 engram cloud serve（連接埠 18080）與本機 PostgreSQL（連接埠 5434）及 Web 面板，同時保留連接埠 7437 的本機 SQLite 記憶。',
+    tsTitle: 'Tailscale 私有存取',
+    tsHint: '僅在你的 tailnet 內以 HTTPS 發布 Engram Cloud（絕不公開至網際網路），供桌機與筆電同步。',
+    projectsLabel: '允許的專案',
+    projectsHint: '以逗號分隔的專案名稱（ENGRAM_CLOUD_ALLOWED_PROJECTS），或用 * 允許全部。建議先從一個測試專案開始。',
+    autosyncTitle: '同步此手機的 Engram',
+    autosyncHint: '為此手機本機 engram serve 啟用 ENGRAM_CLOUD_AUTOSYNC=1。建議先完成手動同步測試再開啟。',
+    save: '儲存',
+    cancel: '取消',
+    saved: '已儲存 Engram Cloud 設定',
+    failed: '無法儲存 Engram Cloud 設定',
+    cloudRunning: 'Engram Cloud 執行中',
+    cloudStarting: 'Engram Cloud 啟動中…',
+    cloudStopped: 'Engram Cloud 已停止',
+    projectsTag: '專案：',
+    localOnly: '僅限本機連接埠 18080。請在設定中啟用 Tailscale 以同步其他裝置。',
+    tsWaiting: '已為 Engram Cloud 啟用 Tailscale，正等待此手機的 tailnet 名稱。',
+    autosyncOn: '已啟用手機自動同步',
+    openDash: '面板',
+    connectBtn: '連接裝置',
+    credsTitle: 'Engram Cloud 設定與憑證',
+    credsHint: '請將這些權杖保存在 git 之外。各裝置使用同步權杖，登入 /dashboard 使用管理員權杖。',
+    credsFailed: '無法載入 Engram Cloud 憑證',
+    serverUrlLabel: 'Cloud 伺服器 URL',
+    syncTokenLabel: '同步權杖（ENGRAM_CLOUD_TOKEN）',
+    adminTokenLabel: '面板管理員權杖（ENGRAM_CLOUD_ADMIN）',
+    cliSetupLabel: '桌機 / 筆電 CLI 設定（先測試手動同步）',
+    mcpEnvLabel: 'MCP 環境變數（手動測試後啟用自動同步）',
+    enrollLabel: '在此手機註冊專案',
+    enrollHint: '在此手機的本機 Engram 資料庫執行 engram cloud enroll。',
+    enrollBtn: '註冊',
+    enrollBad: '請輸入有效的專案名稱',
+    enrolled: '已在此手機註冊 %1',
+    enrollFailed: '無法註冊專案',
+    rotateBtn: '輪替同步權杖',
+    rotated: '已輪替同步權杖，Engram Cloud 正在重新啟動',
+    rotateFailed: '無法輪替同步權杖',
+    copy: '複製',
+    copiedUrl: '已複製 URL',
+    copiedToken: '已複製同步權杖',
+    copiedAdmin: '已複製管理員權杖',
+    copiedSnippet: '已複製設定指令',
+    close: '關閉',
+  },
+  ar: {
+    settings: 'الإعدادات',
+    settingsTitle: 'إعدادات Engram Cloud',
+    cloudTitle: 'خادم Engram Cloud',
+    cloudHint: 'يشغّل engram cloud serve (المنفذ 18080) مع PostgreSQL محلي (المنفذ 5434) ولوحة ويب مع الإبقاء على ذاكرة SQLite المحلية على المنفذ 7437.',
+    tsTitle: 'وصول خاص عبر Tailscale',
+    tsHint: 'ينشر Engram Cloud عبر HTTPS داخل شبكتك الخاصة فقط (وليس على الإنترنت العام) لمزامنة أجهزتك.',
+    projectsLabel: 'المشاريع المسموح بها',
+    projectsHint: 'أسماء المشاريع مفصولة بفواصل (ENGRAM_CLOUD_ALLOWED_PROJECTS) أو * للجميع. ابدأ بمشروع تجريبي واحد.',
+    autosyncTitle: 'مزامنة Engram على هذا الهاتف',
+    autosyncHint: 'يفعّل ENGRAM_CLOUD_AUTOSYNC=1 على خادم Engram المحلي. أبقِه متوقفاً حتى تجرب المزامنة اليدوية.',
+    save: 'حفظ',
+    cancel: 'إلغاء',
+    saved: 'تم حفظ إعدادات Engram Cloud',
+    failed: 'تعذّر حفظ إعدادات Engram Cloud',
+    cloudRunning: 'Engram Cloud يعمل',
+    cloudStarting: 'جارٍ تشغيل Engram Cloud…',
+    cloudStopped: 'Engram Cloud متوقف',
+    projectsTag: 'المشاريع:',
+    localOnly: 'محلي فقط على المنفذ 18080. فعّل Tailscale في الإعدادات لمزامنة الأجهزة الأخرى.',
+    tsWaiting: 'Tailscale مفعّل لـ Engram Cloud، بانتظار عنوان الهاتف في الشبكة.',
+    autosyncOn: 'المزامنة التلقائية للهاتف مفعّلة',
+    openDash: 'لوحة التحكم',
+    connectBtn: 'ربط جهاز',
+    credsTitle: 'إعداد وبيانات اعتماد Engram Cloud',
+    credsHint: 'احفظ هذه الرموز خارج git. استخدم رمز المزامنة على كل جهاز ورمز المسؤول لتسجيل الدخول إلى /dashboard.',
+    credsFailed: 'تعذّر تحميل بيانات اعتماد Engram Cloud',
+    serverUrlLabel: 'عنوان خادم Cloud',
+    syncTokenLabel: 'رمز المزامنة (ENGRAM_CLOUD_TOKEN)',
+    adminTokenLabel: 'رمز مسؤول اللوحة (ENGRAM_CLOUD_ADMIN)',
+    cliSetupLabel: 'إعداد CLI على الحاسوب (جرّب المزامنة اليدوية أولاً)',
+    mcpEnvLabel: 'بيئة MCP (فعّل المزامنة التلقائية بعد الاختبار)',
+    enrollLabel: 'تسجيل مشروع على هذا الهاتف',
+    enrollHint: 'ينفّذ engram cloud enroll في تخزين Engram المحلي على الهاتف.',
+    enrollBtn: 'تسجيل',
+    enrollBad: 'أدخل اسم مشروع صالحاً',
+    enrolled: 'تم تسجيل %1 على هذا الهاتف',
+    enrollFailed: 'تعذّر تسجيل المشروع',
+    rotateBtn: 'تدوير رمز المزامنة',
+    rotated: 'تم تدوير الرمز؛ يُعاد تشغيل Engram Cloud',
+    rotateFailed: 'تعذّر تدوير الرمز',
+    copy: 'نسخ',
+    copiedUrl: 'تم نسخ العنوان',
+    copiedToken: 'تم نسخ رمز المزامنة',
+    copiedAdmin: 'تم نسخ رمز المسؤول',
+    copiedSnippet: 'تم نسخ الأوامر',
+    close: 'إغلاق',
+  },
+  ru: {
+    settings: 'Настройки',
+    settingsTitle: 'Настройки Engram Cloud',
+    cloudTitle: 'Сервер Engram Cloud',
+    cloudHint: 'Запускает engram cloud serve (порт 18080) с локальным PostgreSQL (порт 5434) и веб-панелью, сохраняя локальную SQLite-память на порту 7437.',
+    tsTitle: 'Приватный доступ через Tailscale',
+    tsHint: 'Публикует Engram Cloud по HTTPS только внутри вашего tailnet (без выхода в интернет) для синхронизации компьютеров.',
+    projectsLabel: 'Разрешённые проекты',
+    projectsHint: 'Имена проектов через запятую (ENGRAM_CLOUD_ALLOWED_PROJECTS) или * для всех. Начните с одного тестового проекта.',
+    autosyncTitle: 'Синхронизировать Engram на этом телефоне',
+    autosyncHint: 'Включает ENGRAM_CLOUD_AUTOSYNC=1 для локального engram serve на телефоне. Включайте после ручной проверки.',
+    save: 'Сохранить',
+    cancel: 'Отмена',
+    saved: 'Настройки Engram Cloud сохранены',
+    failed: 'Не удалось сохранить настройки Engram Cloud',
+    cloudRunning: 'Engram Cloud работает',
+    cloudStarting: 'Engram Cloud запускается…',
+    cloudStopped: 'Engram Cloud остановлен',
+    projectsTag: 'Проекты:',
+    localOnly: 'Только локально на порту 18080. Включите Tailscale в Настройках для других устройств.',
+    tsWaiting: 'Tailscale включён для Engram Cloud, ожидание имени телефона в tailnet.',
+    autosyncOn: 'Автосинхронизация телефона включена',
+    openDash: 'Панель',
+    connectBtn: 'Подключить устройство',
+    credsTitle: 'Настройка и учётные данные Engram Cloud',
+    credsHint: 'Храните токены вне git. Используйте Sync-токен на клиентах и Admin-токен для входа в /dashboard.',
+    credsFailed: 'Не удалось загрузить учётные данные Engram Cloud',
+    serverUrlLabel: 'URL сервера Cloud',
+    syncTokenLabel: 'Токен синхронизации (ENGRAM_CLOUD_TOKEN)',
+    adminTokenLabel: 'Токен администратора панели (ENGRAM_CLOUD_ADMIN)',
+    cliSetupLabel: 'Настройка CLI на ПК / ноутбуке (сначала проверьте вручную)',
+    mcpEnvLabel: 'Переменные MCP (включите autosync после проверки)',
+    enrollLabel: 'Подключить проект на этом телефоне',
+    enrollHint: 'Выполняет engram cloud enroll в локальном хранилище Engram на телефоне.',
+    enrollBtn: 'Подключить',
+    enrollBad: 'Введите корректное имя проекта',
+    enrolled: 'Проект %1 подключён на этом телефоне',
+    enrollFailed: 'Не удалось подключить проект',
+    rotateBtn: 'Сменить токен синхронизации',
+    rotated: 'Токен обновлён; Engram Cloud перезапускается',
+    rotateFailed: 'Не удалось сменить токен',
+    copy: 'Копировать',
+    copiedUrl: 'URL скопирован',
+    copiedToken: 'Токен скопирован',
+    copiedAdmin: 'Токен администратора скопирован',
+    copiedSnippet: 'Команды скопированы',
+    close: 'Закрыть',
+  },
+  de: {
+    settings: 'Einstellungen',
+    settingsTitle: 'Engram-Cloud-Einstellungen',
+    cloudTitle: 'Engram-Cloud-Server',
+    cloudHint: 'Startet engram cloud serve (Port 18080) mit lokalem PostgreSQL (Port 5434) und Web-Dashboard und behält das lokale SQLite auf Port 7437.',
+    tsTitle: 'Privater Zugriff über Tailscale',
+    tsHint: 'Veröffentlicht Engram Cloud per HTTPS nur in deinem Tailnet (nie im öffentlichen Internet), damit Desktop und Laptop synchronisieren können.',
+    projectsLabel: 'Erlaubte Projekte',
+    projectsHint: 'Kommagetrennte Projektnamen (ENGRAM_CLOUD_ALLOWED_PROJECTS) oder * für alle. Starte zuerst mit einem Testprojekt.',
+    autosyncTitle: 'Engram dieses Handys synchronisieren',
+    autosyncHint: 'Setzt ENGRAM_CLOUD_AUTOSYNC=1 für das lokale engram serve auf diesem Handy. Erst nach manuellem Test aktivieren.',
+    save: 'Speichern',
+    cancel: 'Abbrechen',
+    saved: 'Engram-Cloud-Einstellungen gespeichert',
+    failed: 'Engram-Cloud-Einstellungen konnten nicht gespeichert werden',
+    cloudRunning: 'Engram Cloud läuft',
+    cloudStarting: 'Engram Cloud startet…',
+    cloudStopped: 'Engram Cloud gestoppt',
+    projectsTag: 'Projekte:',
+    localOnly: 'Nur lokal auf Port 18080. Aktiviere Tailscale in den Einstellungen für andere Geräte.',
+    tsWaiting: 'Tailscale ist für Engram Cloud aktiv, warte auf den Tailnet-Namen dieses Handys.',
+    autosyncOn: 'Handy-Autosync aktiv',
+    openDash: 'Dashboard',
+    connectBtn: 'Gerät verbinden',
+    credsTitle: 'Engram-Cloud-Einrichtung & Zugangsdaten',
+    credsHint: 'Bewahre diese Token außerhalb von git auf. Nutze den Sync-Token auf jedem Gerät und den Admin-Token für /dashboard.',
+    credsFailed: 'Engram-Cloud-Zugangsdaten konnten nicht geladen werden',
+    serverUrlLabel: 'Cloud-Server-URL',
+    syncTokenLabel: 'Sync-Token (ENGRAM_CLOUD_TOKEN)',
+    adminTokenLabel: 'Dashboard-Admin-Token (ENGRAM_CLOUD_ADMIN)',
+    cliSetupLabel: 'CLI-Einrichtung auf Desktop / Laptop (zuerst manuell testen)',
+    mcpEnvLabel: 'MCP-Umgebung (Autosync nach manuellem Test aktivieren)',
+    enrollLabel: 'Projekt auf diesem Handy anmelden',
+    enrollHint: 'Führt engram cloud enroll im lokalen Engram-Speicher dieses Handys aus.',
+    enrollBtn: 'Anmelden',
+    enrollBad: 'Gib einen gültigen Projektnamen ein',
+    enrolled: '%1 auf diesem Handy angemeldet',
+    enrollFailed: 'Projekt konnte nicht angemeldet werden',
+    rotateBtn: 'Sync-Token erneuern',
+    rotated: 'Sync-Token erneuert; Engram Cloud startet neu',
+    rotateFailed: 'Sync-Token konnte nicht erneuert werden',
+    copy: 'Kopieren',
+    copiedUrl: 'Cloud-URL kopiert',
+    copiedToken: 'Sync-Token kopiert',
+    copiedAdmin: 'Admin-Token kopiert',
+    copiedSnippet: 'Befehle kopiert',
+    close: 'Schließen',
+  },
+};
+function engramCloudInfo(ec) {
+  if (!ec || !ec.enabled) return '';
+  const locale = moduleConnectionLocale(), copy = engramCloudCardCopy[locale] || engramCloudCardCopy.en;
+  const dir = locale === 'ar' ? ' dir="rtl"' : '';
+  const ready = ec.cloudState === 'running' && ec.postgresState === 'running';
+  const starting = ec.cloudState === 'starting' || ec.postgresState === 'starting';
+  const stateLabel = ready ? copy.cloudRunning : starting ? copy.cloudStarting : copy.cloudStopped;
+  const proj = `<span class="hint">${esc(copy.projectsTag)} <code translate="no">${esc(ec.allowedProjects || 'test-sync')}</code>${ec.localAutosync ? ` · ${esc(copy.autosyncOn)}` : ''}</span>`;
+  const actions = (ec.dashboardUrl ? `<a class="btn sm" href="${esc(ec.dashboardUrl)}" target="_blank" rel="noopener">${icon('external')}${esc(copy.openDash)}</a>` : '')
+    + `<button type="button" class="btn primary sm" data-act="engramCredentials">${icon('key')}${esc(copy.connectBtn)}</button>`;
+  const addr = ec.tailscaleOn && ec.tailscaleUrl
+    ? ` <code translate="no">${esc(ec.tailscaleUrl)}</code>`
+    : ec.tailscaleOn
+      ? ` <span class="hint">${esc(copy.tsWaiting)}</span>`
+      : ` <span class="hint">${esc(copy.localOnly)}</span>`;
+  return `<div class="notice info wrap" lang="${locale}"${dir}>${icon('cloud')}<span><b>${esc(stateLabel)}</b>${addr}<br>${proj}</span><div class="notice-actions">${actions}</div></div>`;
+}
 function tailscaleInfo(t) {
   const st = t?.status || {}, parts = [];
   const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
@@ -6450,7 +6958,12 @@ function tailscaleInfo(t) {
     chips.push(`<span class="chip">${st.peersOnline} of ${st.peers} device${st.peers === 1 ? '' : 's'} online</span>`);
     if (st.serveUrl) chips.push(`<a class="chip" href="${esc(st.serveUrl)}" target="_blank" rel="noopener">${icon('external')}${t.serve === 'funnel' ? 'Public' : 'Tailnet'} HTTPS</a>`);
     // One chip per saved app route, linking straight at the app's own https address.
-    if (st.dnsName) (st.routes || []).forEach(r => chips.push(`<a class="chip" href="https://${esc(st.dnsName)}:${r.listen}" target="_blank" rel="noopener" title="https://${esc(st.dnsName)}:${r.listen}">${icon('external')}${esc((findMod(r.app) || {}).name || r.app)} ${esc(r.mode === 'funnel' ? copy.publicChip : copy.tailnetChip)}</a>`));
+    const routeName = id => id === 'gentle-engram-cloud' ? 'Engram Cloud' : ((findMod(id) || {}).name || id);
+    const routeHref = (host, r) => r.app === 'gentle-engram-cloud' ? `https://${host}:${r.listen}/dashboard` : `https://${host}:${r.listen}`;
+    if (st.dnsName) (st.routes || []).forEach(r => {
+      const href = routeHref(st.dnsName, r);
+      chips.push(`<a class="chip" href="${esc(href)}" target="_blank" rel="noopener" title="${esc(href)}">${icon('external')}${esc(routeName(r.app))} ${esc(r.mode === 'funnel' ? copy.publicChip : copy.tailnetChip)}</a>`);
+    });
     if (t.exitNode) chips.push(`<span class="chip">Exit node</span>`);
   }
   if (st.error) parts.push(`<div class="notice">${icon('alert')}<span>${esc(st.error)}</span></div>`);
@@ -6463,12 +6976,16 @@ function tailscaleDialog(turnOn) {
   const t = findMod('tailscale').tailscale, dlg = $('#modal'), form = $('#modalForm');
   // Every installed app with a port of its own can get an https address (issue #120).
   const locale = moduleConnectionLocale(), copy = tailscaleServeCopy[locale] || tailscaleServeCopy.en;
-  const routeApps = (modules?.apps || []).filter(a => a.installed && a.port);
+  const geCloud = (modules?.apps || []).find(a => a.id === 'gentle-engram' && a.installed && a.engramCloud?.enabled);
+  const routeApps = [
+    ...(modules?.apps || []).filter(a => a.installed && a.port),
+    ...(geCloud ? [{id: 'gentle-engram-cloud', name: 'Engram Cloud', port: 18080, tailnetOnly: true}] : []),
+  ];
   const routeMode = a => (t.appRoutes || {})[a.id] || 'off';
   const routeRow = a => {
     const mode = routeMode(a), opt = (value, label) => `<option value="${value}"${mode === value ? ' selected' : ''}>${esc(label)}</option>`;
     return `<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:var(--text-sm)"><span translate="no">${esc(a.name)}</span>
-      <select name="route_${esc(a.id)}">${opt('off', copy.optOff)}${opt('tailnet', copy.optTailnet)}${opt('funnel', copy.optFunnel)}</select></label>`;
+      <select name="route_${esc(a.id)}">${opt('off', copy.optOff)}${opt('tailnet', copy.optTailnet)}${a.tailnetOnly ? '' : opt('funnel', copy.optFunnel)}</select></label>`;
   };
   form.innerHTML = `
     <div class="dlg-head"><h3 id="modalTitle">${turnOn ? 'Turn on Tailscale' : 'Tailscale settings'}</h3><button type="button" class="btn ghost sm" data-act="guide" data-id="tailscale">${icon('book')}Setup guide</button></div>
@@ -8123,6 +8640,8 @@ const ACT = {
     finally { if (b) b.disabled = false; }
   },
   t3Settings: () => t3CodeSettings(),
+  engramSettings: () => engramCloudSettings(),
+  engramCredentials: () => engramCloudCredentials(),
   async t3Pair(b) {
     const targetNode = node;
     if (b) b.disabled = true;
