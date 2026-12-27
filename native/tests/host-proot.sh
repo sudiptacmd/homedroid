@@ -24,10 +24,12 @@ echo "$PROOT_SHA256  $tarball" | sha256sum -c --quiet
 mkdir "$out/src"
 tar -xzf "$tarball" -C "$out/src" --strip-components=1
 
-# The same steps as build-proot.sh. The loader for 32-bit programs needs another compiler.
+# The same steps as build-proot.sh, plus signal.h first: glibc has its own SYS_SECCOMP, which
+# proot's compat.h must see. The loader for 32-bit programs needs another compiler.
 cd "$out/src/src"
 sed -i '1i #include <string.h>' extension/ashmem_memfd/ashmem_memfd.c
+find . -name '*.c' -not -path './loader/*' -exec sed -i '1i #include <signal.h>' {} +
 for p in "$here"/../patches/proot-*.patch; do patch -s -p1 -d .. < "$p"; done
 PROOT_UNBUNDLE_LOADER=/nonexistent CPPFLAGS="-DARG_MAX=131072" \
-  make -j"$(nproc)" HAS_LOADER_32BIT= proot >"$out/build.log" 2>&1 || { tail -40 "$out/build.log" >&2; exit 1; }
+  make -k -j"$(nproc)" HAS_LOADER_32BIT= proot >"$out/build.log" 2>&1 || { grep -A3 error "$out/build.log" >&2; exit 1; }
 cp proot loader/loader "$out/"
