@@ -47,18 +47,21 @@ class NetworkTools(private val ctx: Context, private val paths: Paths) {
             return Response.ok()
         }
         if (enabled) return Response.ok()
-        if (Jobs.running) return Response.error(409, "Another install is running")
         installing = true
-        Jobs.begin("Install Network tools")
-        Thread({
+        val queued = ServerService.submitJob(onlyIfIdle = true) {
             var error: String? = null
             try {
+                Jobs.begin("Install Network tools")
                 alpine.ensure(Jobs::line)
                 check(alpine.run("apk add --no-cache nmap iperf3 bind-tools whois traceroute iputils-ping curl", Jobs::line) == 0) { "Network package installation failed" }
                 if (!closed) prefs.edit().putBoolean("enabled", true).apply()
             } catch (e: Exception) { error = e.message ?: "Network package installation failed" }
             finally { installing = false; Jobs.finish(error) }
-        }, "network-install").start()
+        }
+        if (queued == null) {
+            installing = false
+            return Response.error(409, "Another install is running")
+        }
         return Response.ok()
     }
 
