@@ -9018,9 +9018,9 @@ function paintInspector(d) {
   setHTML($('#inspServices'), d.services.map(v => `<div class="insp-row"><span class="dot ${esc(v.state)}"></span><span class="ellipsis" translate="no">${esc(v.name)}</span><b class="hint">${esc(v.state)}</b></div>`).join(''));
 }
 let inspTimer = 0;
-setInterval(async () => { // the Overview page feeds it itself; elsewhere poll gently
+setInterval(() => { // the Overview page feeds it itself; elsewhere poll gently
   if (prefs.layout.shell !== 'split' || !authed || document.hidden || tab === 'overview' || innerWidth < 1181) return;
-  try { paintInspector(await api('overview')); } catch (e) {}
+  Promise.all([api('status'), api('services')]).then(([status, services]) => paintInspector({status, services})).catch(() => {});
 }, 8000);
 
 // ---- Clocks: kiosk header, screensaver, clock widgets ----
