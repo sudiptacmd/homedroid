@@ -1443,5 +1443,29 @@
       "username": "admin@homedroid.local",
       "passwordFile": "@data/brightbean/.homedroid-password"
     }
+  },
+  {
+    "id": "claude-code",
+    "name": "Claude Code",
+    "description": "Anthropic’s AI coding agent for the terminal. It edits files and runs commands on this phone and sends your code to Anthropic. Open the Alpine Linux terminal, run claude and sign in with your Claude account or an API key. It is not a sandbox: it can reach everything inside Alpine.",
+    "port": 0,
+    "openable": false,
+    "command": "claude",
+    "size": "≈ 330 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "install": "apk add --no-cache ca-certificates git bash ripgrep libgcc libstdc++\n/usr/local/lib/homedroid/coding-agents install claude-code",
+    "uninstall": "/usr/local/lib/homedroid/coding-agents remove claude-code",
+    "data": [
+      "/root/.claude"
+    ],
+    "run": [],
+    "update": {
+      "kind": "stamp",
+      "file": "/usr/local/share/claude-code.version",
+      "target": "2.1.358"
+    }
   }
 ]

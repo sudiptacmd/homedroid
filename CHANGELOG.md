@@ -3,6 +3,10 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## Unreleased
+
+- New module: Claude Code, Anthropic’s coding agent, run as `claude` in the Alpine Linux terminal. It is the first module that is only a command, with nothing running in the background.
+
 ## 2.1.1
 
 - Security: a device on your network could keep the dashboard from answering by holding many slow connections open; each address now gets a limited share.
