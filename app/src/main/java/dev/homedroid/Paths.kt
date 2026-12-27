@@ -53,7 +53,7 @@ class Paths(ctx: Context) {
             }
         }
         if (!caddyfile.exists()) caddyfile.writeText(CaddyConfigCore.default(caddyAdminSocket.path))
-        else CaddyConfigCore.migrate(caddyfile.readText(), caddyAdminSocket.path)?.let { caddyfile.writeText(it) }
+        else CaddyfileStore.update(caddyfile) { CaddyConfigCore.migrate(it, caddyAdminSocket.path) }
         File(www, "index.html").let { if (!it.exists()) it.writeText(DEFAULT_INDEX) }
         if (!authorizedKeys.exists()) authorizedKeys.writeText("")
     }
