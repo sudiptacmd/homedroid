@@ -8,6 +8,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 /**
  * Alpine Linux userland run through proot. Nothing is downloaded until something needs it.
@@ -241,23 +242,33 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
      * shims, which write progress lines this function turns into [Jobs] progress instead of log lines.
      * The programs, their arguments, output and exit codes are otherwise unchanged.
      */
-    fun run(script: String, log: (String) -> Unit, env: Map<String, String> = emptyMap(), progress: Boolean = false): Int {
+    /** Returned by [run] when [timeoutMs] expired and the process was killed. */
+    private val TIMEOUT_RC = 143
+
+    fun run(
+        script: String, log: (String) -> Unit, env: Map<String, String> = emptyMap(), progress: Boolean = false,
+        timeoutMs: Long = 0L,
+    ): Int {
         val seen = StringBuilder()
         val tee: (String) -> Unit = { line -> if (seen.length < 64 * 1024) seen.append(line).append('\n'); log(line) }
-        var rc = runOnce(script, tee, env, progress)
+        var rc = runOnce(script, tee, env, progress, timeoutMs)
         var stage = 0
-        while (rc != 0 && stage < 2 && AlpineTrustCore.runsApk(script) &&
+        // A timeout is not a trust problem: retrying it would just wait again.
+        while (rc != 0 && rc != TIMEOUT_RC && stage < 2 && AlpineTrustCore.runsApk(script) &&
             AlpineTrustCore.isTlsTrustError(seen.toString())
         ) {
             stage++
             if (!repairTrust(stage, log)) continue
             seen.setLength(0)
-            rc = runOnce(script, tee, env, progress)
+            rc = runOnce(script, tee, env, progress, timeoutMs)
         }
         return rc
     }
 
-    private fun runOnce(script: String, log: (String) -> Unit, env: Map<String, String>, progress: Boolean = false): Int {
+    private fun runOnce(
+        script: String, log: (String) -> Unit, env: Map<String, String>, progress: Boolean = false,
+        timeoutMs: Long = 0L,
+    ): Int {
         val argv = listOf("/bin/sh", "-euc", script)
         val cmd = if (!progress) command(argv, env) else command(
             argv,
@@ -274,8 +285,24 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         pb.environment().putAll(processEnv())
         val p = pb.start()
         p.outputStream.close()
-        p.inputStream.bufferedReader().forEachLine(sink)
-        return p.waitFor()
+        if (timeoutMs <= 0) {
+            p.inputStream.bufferedReader().forEachLine(sink)
+            return p.waitFor()
+        }
+        // Read on a thread so a process that never exits can't block the caller forever.
+        val reader = Thread({ runCatching { p.inputStream.bufferedReader().forEachLine(sink) } }, "alpine-run").apply {
+            isDaemon = true
+            start()
+        }
+        if (!p.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
+            p.destroy()
+            if (!p.waitFor(5, TimeUnit.SECONDS)) p.destroyForcibly()
+            reader.join(2_000)
+            log("gave up after ${timeoutMs / 1000}s")
+            return TIMEOUT_RC
+        }
+        reader.join(2_000)
+        return p.exitValue()
     }
 
     /**

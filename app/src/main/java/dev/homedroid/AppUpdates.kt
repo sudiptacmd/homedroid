@@ -15,6 +15,8 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object AppUpdates {
     private const val CHECK_EVERY_MS = 6 * 3600_000L
+    /** A mirror that never answers must not hold the update check (and its "checking" flag) forever. */
+    private const val CHECK_TIMEOUT_MS = 10 * 60_000L
     private val ONLINE_KINDS = setOf("apk", "pypi", "npm", "oci-remote")
 
     private val onlineCache = ConcurrentHashMap<String, AppUpdatesCore.UpdateInfo>()
@@ -185,12 +187,12 @@ object AppUpdates {
                     val migrating = alpine.migrationPending()
                     var migrationError: String? = null
                     var rc = if (migrating) {
-                        alpine.run(AlpineBranchCore.migrationCheckScript(alpine.migratedRepositories()), lines::add)
+                        alpine.run(AlpineBranchCore.migrationCheckScript(alpine.migratedRepositories()), lines::add, timeoutMs = CHECK_TIMEOUT_MS)
                     } else -1
                     if (rc != 0) {
                         if (migrating) migrationError = lines.lastOrNull { it.isNotBlank() }?.trim() ?: "apk update exited with $rc"
                         lines.clear()
-                        rc = alpine.run("apk update && apk version -l '<'", lines::add)
+                        rc = alpine.run("apk update && apk version -l '<'", lines::add, timeoutMs = CHECK_TIMEOUT_MS)
                     }
                     if (rc == 0) {
                         val upgradable = AppUpdatesCore.parseApkUpgradable(lines.joinToString("\n"), apkInstalled)

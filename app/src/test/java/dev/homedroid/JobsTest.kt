@@ -117,6 +117,8 @@ class JobsTest {
             Jobs.shutdown(executor)
             assertTrue(waiting.isCancelled)
             assertFalse(Jobs.busy)
+            // The caller was told "accepted", so the drop has to be visible somewhere.
+            assertTrue(Jobs.log.tail(5).any { "queued job" in it })
             assertNull(Jobs.enqueue(executor, onlyIfIdle = true) { fail("Rejected job ran") })
             assertFalse(Jobs.busy)
         } finally {

@@ -42,12 +42,16 @@ object Jobs {
 
     /** Releases tasks returned by shutdownNow that will never have their run method called. */
     fun shutdown(executor: ExecutorService) {
+        var dropped = 0
         for (task in executor.shutdownNow()) {
             if (task is QueuedJob<*>) {
                 task.cancel(false)
                 release()
+                dropped++
             }
         }
+        // The requester was told "accepted": leave a trace instead of the job vanishing.
+        if (dropped > 0) line("── stopped before ${dropped} queued job${if (dropped == 1) "" else "s"} could run")
     }
 
     @Synchronized private fun release() {
