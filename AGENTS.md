@@ -49,13 +49,21 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
    - Set `UV_LINK_MODE=copy` (because `proot` fakes hard links).
    - Reads `.dist-info/METADATA` and `pyvenv.cfg` locally, and checks `https://pypi.org/pypi/<package>/json` filtering releases by `requires_python` against the venv's Python version.
 
-5. **`manual` (Explicit escape hatch)**
+5. **`npm` (Global npm packages)**
+   ```json
+   "update": { "kind": "npm", "package": "<npm-package>" }
+   ```
+   - `install` must install that package with `npm install -g` (scoped names are allowed).
+   - Reads the installed version from the global `node_modules/<package>/package.json` in Alpine and
+     compares it with `https://registry.npmjs.org/<package>/latest`.
+
+6. **`manual` (Explicit escape hatch)**
    ```json
    "update": { "kind": "manual" }
    ```
    - Always reports `unknown`. Keeps the manual **Update** button enabled while excluding the app from `Update all`.
 
-6. **`oci-remote` (user containers only, never in `apps.json`)**
+7. **`oci-remote` (user containers only, never in `apps.json`)**
    - Set by `CustomAppsCore.toAppDef` for images the user adds. Their tags may move, so `"current"`
      is reported only after the registry's digest for the tag matched the one recorded at install;
      before a check it is `unknown`, a failed check is `error`, and an edited image reference is
@@ -67,7 +75,7 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
 
 1. **Never** add per-app `if (app.id == ...)` branches in `AppUpdates.kt`, `Dashboard.kt`, or `ServerService.kt`.
 2. **Never** report `"current"` (`Up to date`) unless the installed version/stamp was actually verified against the target.
-3. If multiple apps share a new ecosystem (for example, npm or Cargo), implement a new reusable driver in `AppUpdatesCore.kt` + `AppUpdates.kt`, unit-test it in `AppUpdatesCoreTest.kt`, and add its schema rules to `tests/apps-update.test.cjs`.
+3. If multiple apps share a new ecosystem (for example, Cargo), implement a new reusable driver in `AppUpdatesCore.kt` + `AppUpdates.kt`, unit-test it in `AppUpdatesCoreTest.kt`, and add its schema rules to `tests/apps-update.test.cjs`.
 4. If the app is a one-off whose upstream version cannot be safely verified on-device, declare `"update": { "kind": "manual" }` so users still have manual **Update** access without false warnings or broken `Update all` runs.
 
 ## Update Execution & UI Rules
@@ -137,6 +145,20 @@ When changing `apps.json`, `media-stack.sh`, or module endpoints:
   ```sh
   source tools/dev.sh && ./gradlew testDebugUnitTest compileDebugKotlin lintDebug
   ```
+- When changing `README.md`, `site/` or `tools/marketing/`, run the website check (links, metadata
+  and banned marketing words such as "harness"):
+  ```sh
+  node tools/marketing/check-site.mjs
+  ```
+- On a phone, keep `org.gradle.workers.max=2` (`gradle.properties`). If memory is tight, lower the
+  4 GB heap for that run with `-Dorg.gradle.jvmargs=-Xmx2g` instead of editing the file.
+
+## Working in a fork and with memory
+
+- In a fork, `gh` may have no default repository. Pass `-R <owner>/<repo>` (the fork for its own CI
+  runs, upstream for upstream pull requests); `git remote -v` and `gh repo view --json parent` name them.
+- With Engram, omit `project` on lookups unless you know the exact existing name. Never pass a
+  worktree or scratch directory name.
 
 ## Adding a module and opening a pull request
 

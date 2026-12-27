@@ -39,7 +39,7 @@
   "ytptube": {"ram": "135–400 MB", "cpu": "medium", "note": "Mostly idle between downloads; downloading, merging and converting with ffmpeg keep a core busy while a video is processed."},
   "opencode": {"ram": "340–600 MB", "cpu": "medium", "note": "Mostly idle between requests; while the agent builds or indexes a project or runs commands, CPU and memory use rise."},
   "brightbean": {"ram": "220–450 MB", "cpu": "medium", "note": "PostgreSQL, Gunicorn and the background worker stay resident; processing uploaded media and scheduled posts uses more CPU briefly."},
-  "openmausbot": {"ram": "120–260 MB", "cpu": "low", "note": "Node.js harness and Obscura headless browser stay resident; CPU rises briefly while running tools or live browser view."},
+  "openmausbot": {"ram": "120–260 MB", "cpu": "low", "note": "Node.js server and Obscura headless browser stay resident; CPU rises briefly while running tools or live browser view."},
   "gentle-engram": {"ram": "15–110 MB", "cpu": "low", "note": "Static Go memory server (~15–40 MB); enabling optional Engram Cloud adds PostgreSQL and engram cloud serve (~70–110 MB total)."},
   "gentle-shell": {"ram": "65–200 MB", "cpu": "medium", "note": "Gentle Shell Server and SSH bridge stay light at idle; active coding agent sessions raise memory and CPU use."},
   "t3code": {"ram": "from 410 MB", "cpu": "medium", "note": "About 410 MB idle, measured in an x86_64 container and not yet on a phone; running coding agents, the built-in browser (220–550 MB while pages are open) and the optional T3 Connect tunnel add more."}
