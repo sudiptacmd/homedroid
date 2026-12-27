@@ -1,5 +1,7 @@
 package dev.homedroid
 
+import android.database.DatabaseErrorHandler
+import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -119,6 +121,30 @@ object EngramCloud {
         val tailnet = EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes)
         val dns = if (tailnet) tailscaleDns else null
         return EngramCloudCore.buildCredentials(secrets, cfg.engramCloudAllowedProjects, dns)
+    }
+
+    /**
+     * The projects already enrolled for cloud sync, read from Engram's own store, or an empty list
+     * when it can't be read. Autosync re-enrolls them once the tunnel host is known, which repairs an
+     * enrollment made while Tailscale was down (it records the loopback http URL, which Engram then
+     * refuses to use with a bearer token).
+     */
+    fun enrolledProjects(alpine: Alpine): List<String> {
+        val db = File(alpine.root, "root/.engram/engram.db")
+        if (!db.isFile) return emptyList()
+        return try {
+            SQLiteDatabase.openDatabase(
+                db.path, null,
+                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+                DatabaseErrorHandler { },
+            ).use { d ->
+                d.rawQuery("SELECT project FROM sync_enrolled_projects", null).use { c ->
+                    buildList { while (c.moveToNext()) c.getString(0)?.let(::add) }
+                }
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     /** Enrolls one project in the phone's local Engram store (`engram cloud enroll <project>`). */
