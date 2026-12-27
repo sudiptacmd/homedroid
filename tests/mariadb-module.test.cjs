@@ -53,9 +53,9 @@ test('the entrypoint wrapper skips dropping root@localhost and forwards server a
   assert.deepEqual(fs.readFileSync(argsFile, 'utf8').trim().split('\n'), ['mariadbd', ...service.args]);
 });
 
-test('MariaDB binds a non-privileged TCP port and keeps data outside the image', () => {
+test('MariaDB binds only to localhost on a non-privileged TCP port', () => {
   assert.ok(service.args.includes('--port=3307'));
-  assert.ok(service.args.includes('--bind-address=0.0.0.0'));
+  assert.ok(service.args.includes('--bind-address=127.0.0.1'));
   assert.ok(service.args.includes('--innodb-use-native-aio=0'));
   assert.ok(!service.binds.some(([host]) => host === '@storage'));
 });
