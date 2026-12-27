@@ -13,7 +13,7 @@ object FileListCore {
      * stat'ed every file on every comparison (O(n log n) syscalls, slow on shared storage), and
      * a file changing mid-sort could break the comparator's contract.
      */
-    fun list(files: Array<File>): List<Entry> =
+    fun list(files: Array<out File>): List<Entry> =
         files.map { f ->
             val dir = f.isDirectory
             Entry(f.name, dir, if (dir) 0 else f.length(), f.lastModified())
