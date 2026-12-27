@@ -497,13 +497,13 @@ class Ai(context: Context) {
 
     /** Runs [work] as the dashboard's job (one at a time with installs), then restarts the model. */
     private fun job(title: String, work: () -> String?): Response {
-        if (Jobs.running) return Response.error(409, "Another job is running; wait for it to finish")
-        Jobs.begin(title)
-        Thread({
+        val queued = ServerService.submitJob(onlyIfIdle = true) {
+            Jobs.begin(title)
             val error = try { work() } catch (e: Exception) { e.message ?: e.toString() }
             Jobs.finish(error)
             if (cfg.enabled) ServerService.reconcile(ctx, forceRestart = setOf(SERVICE))
-        }, "ai-runtime").apply { isDaemon = true; start() }
+        }
+        if (queued == null) return Response.error(409, "Another job is running; wait for it to finish")
         return Response.ok()
     }
 
