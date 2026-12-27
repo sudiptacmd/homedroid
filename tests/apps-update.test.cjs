@@ -103,6 +103,14 @@ test('npm apps declare package matching install script', () => {
   for (const app of catalog.filter(a => a.update.kind === 'npm')) {
     assert.ok(app.update.package && /^(@[a-z0-9._-]+\/)?[a-z0-9._-]+$/.test(app.update.package), `${app.id} invalid npm package`);
     assert.ok(app.install.includes(app.update.package), `${app.id} install script must install ${app.update.package}`);
+    // Every package the script installs globally is checked, or "Up to date" would be a guess.
+    const installed = [...app.install.matchAll(/^\s*npm (?:install|i) (?=.*(?:-g|--global)\b)(.*)$/gm)]
+      .flatMap(m => m[1].split(/\s+/))
+      .filter(word => word && !word.startsWith('-'))
+      .map(word => word.replace(/(?<=.)@[^@/]*$/, ''));
+    const declared = [app.update.package, ...(app.update.extraPackages ?? [])];
+    assert.equal(new Set(declared).size, declared.length, `${app.id} lists an npm package twice`);
+    assert.deepEqual(installed.sort(), declared.sort(), `${app.id} update.package + extraPackages must match what npm installs`);
   }
 });
 

@@ -573,6 +573,10 @@ class ServerService : Service() {
 
     /** True from starting the module update check for a due window until its result is used (scheduler thread only). */
     private var autoModulesChecking = false
+    /** The window the failed-check count below belongs to, and when to check again (scheduler thread only). */
+    private var autoModulesDay: java.time.LocalDate? = null
+    private var autoModulesAttempts = 0
+    private var autoModulesRetryAt: java.time.ZonedDateTime? = null
 
     /** Once a minute: the daily automatic app update, then the automatic module update window. Failures are logged, never thrown. */
     private fun autoUpdateTick() {
@@ -590,19 +594,39 @@ class ServerService : Service() {
      */
     private fun autoUpdateModules() {
         val cfg = Config(this)
-        val day = AutoUpdateCore.dueDay(java.time.ZonedDateTime.now(), cfg.modulesAutoUpdate, cfg.modulesAutoLastDay)
+        val now = java.time.ZonedDateTime.now()
+        val schedule = cfg.modulesAutoUpdate
+        val day = AutoUpdateCore.dueDay(now, schedule, cfg.modulesAutoLastDay)
         if (day == null) { autoModulesChecking = false; return }
+        if (day != autoModulesDay) {
+            autoModulesDay = day
+            autoModulesAttempts = 0
+            autoModulesRetryAt = null
+        }
+        // Admitted through Jobs.enqueue below, which counts queued jobs too.
         if (!running || Jobs.busy) return
         if (!autoModulesChecking) {
+            if (autoModulesRetryAt?.let { now.isBefore(it) } == true) return
             AppUpdates.maybeCheckAsync(this, force = true)
             autoModulesChecking = true
         }
         if (AppUpdates.checking) return
         autoModulesChecking = false
-        cfg.modulesAutoLastDay = day.toString()
         val paths = Paths(this)
         val alpine = Alpine(this, paths)
-        val eligible = AppUpdates.eligibleApps(this, Apps(this, paths), alpine)
+        val apps = Apps(this, paths)
+        // A failed check says nothing about its app: try again within the window before settling the day.
+        val failed = apps.installed().filter { AppUpdates.statusFor(this, apps, alpine, it)?.status == AppUpdatesCore.STATUS_ERROR }
+        if (AutoUpdateCore.idsToUpdate(failed.map { it.id to it.update.kind }, alpine.migrationPending()).isNotEmpty()) {
+            val retry = AutoUpdateCore.retryAt(now, day, schedule, ++autoModulesAttempts)
+            if (retry != null) {
+                autoModulesRetryAt = retry
+                Jobs.line("Module auto-update: the update check failed, trying again in a while")
+                return
+            }
+        }
+        cfg.modulesAutoLastDay = day.toString()
+        val eligible = AppUpdates.eligibleApps(this, apps, alpine)
         val ids = AppUpdatesCore.selectUpdateAllIds(
             AutoUpdateCore.idsToUpdate(eligible.map { it.id to it.update.kind }, alpine.migrationPending()), null,
         )
@@ -764,10 +788,29 @@ class ServerService : Service() {
         block()
     }
 
+    /** Whether this service has settled what an earlier one left unfinished, and the last error logged (scheduler thread only). */
+    private var backupsSettled = false
+    private var backupScheduleError: String? = null
+
     /** Queues the scheduled backups that are due; each slot is marked handled first, so it runs once. */
     private fun checkBackups() {
         if (stopping) return
-        val due = runCatching { Backups(this).due() }.getOrDefault(emptyList())
+        val due = try {
+            val backups = Backups(this)
+            if (!backupsSettled) {
+                // A stopped service's backup may still be running; wait for it before calling anything interrupted.
+                if (Backups.running) return
+                backups.abandonPending()
+                backupsSettled = true
+            }
+            backups.due().also { backupScheduleError = null }
+        } catch (e: Exception) {
+            val reason = e.message ?: e.javaClass.simpleName
+            // Once per reason, not once a minute.
+            if (reason != backupScheduleError) Jobs.line("Scheduled backups: $reason")
+            backupScheduleError = reason
+            return
+        }
         if (due.isNotEmpty()) enqueue { runBackupJob(due, true) }
     }
 

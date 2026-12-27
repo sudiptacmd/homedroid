@@ -251,6 +251,40 @@ class AppUpdatesCoreTest {
         assertEquals(AppUpdatesCore.STATUS_UNKNOWN, unknown.status)
     }
 
+    @Test fun failedTargetBranchCheckNeverReportsCurrent() {
+        val current = AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_CURRENT, "1.0-r0", "1.0-r0", checkedAt = 5L)
+        val checked = AppUpdatesCore.unverifiedBranch(current, "fetch failed")
+        assertEquals(AppUpdatesCore.STATUS_ERROR, checked.status)
+        assertEquals("1.0-r0", checked.installedVersion)
+        assertNull(checked.availableVersion)
+        assertEquals("fetch failed", checked.error)
+        val outdated = AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_OUTDATED, "1.0-r0", "1.1-r0", checkedAt = 5L)
+        assertEquals(outdated, AppUpdatesCore.unverifiedBranch(outdated, "fetch failed"))
+    }
+
+    @Test fun invalidationOutdatesEarlierCheckTokens() {
+        val gen = AppUpdatesCore.CheckGenerations()
+        val a = gen.token("a")
+        val b = gen.token("b")
+        gen.invalidate("a")
+        assertNotEquals(a, gen.token("a"))
+        assertEquals(b, gen.token("b"))
+        gen.invalidate(null)
+        assertNotEquals(b, gen.token("b"))
+        assertEquals(gen.token("c"), gen.token("c"))
+    }
+
+    @Test fun severalNpmPackagesAreCurrentOnlyWhenAllAreVerified() {
+        val current = AppUpdatesCore.checkNpm("1.0.0", """{"version":"1.0.0"}""", nowSec = 1L)
+        val outdated = AppUpdatesCore.checkNpm("2.0.0", """{"version":"2.1.0"}""", nowSec = 1L)
+        val unknown = AppUpdatesCore.checkNpm(null, """{"version":"2.1.0"}""", nowSec = 1L)
+        val error = AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_ERROR, "3.0.0", error = "offline")
+        assertEquals(current, AppUpdatesCore.combineNpm(listOf(current, current)))
+        assertEquals(outdated, AppUpdatesCore.combineNpm(listOf(current, error, outdated)))
+        assertEquals(error, AppUpdatesCore.combineNpm(listOf(current, unknown, error)))
+        assertEquals(unknown, AppUpdatesCore.combineNpm(listOf(current, unknown)))
+    }
+
     @Test fun localEvaluationsSerializeIdenticallyAcrossPolls() {
         val images = mapOf("server" to "docker.io/library/nginx:1.27.0")
         val oci = { AppUpdatesCore.checkOci(images, images).toJson().toString() }

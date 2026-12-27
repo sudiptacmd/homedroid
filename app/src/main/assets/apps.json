@@ -1582,7 +1582,10 @@
     },
     "update": {
       "kind": "npm",
-      "package": "gentle-pi"
+      "package": "gentle-pi",
+      "extraPackages": [
+        "@earendil-works/pi-coding-agent"
+      ]
     }
   },
   {

@@ -133,7 +133,7 @@ test('gentle-shell catalog module installs gentle-shell, requires gentle-engram,
   assert.equal(app.port, 2222);
   assert.equal(app.openable, false);
   assert.deepEqual(app.arches, ['arm64', 'amd64']);
-  assert.deepEqual(app.update, {kind: 'npm', package: 'gentle-pi'});
+  assert.deepEqual(app.update, {kind: 'npm', package: 'gentle-pi', extraPackages: ['@earendil-works/pi-coding-agent']});
   assert.deepEqual(app.requires, ['gentle-engram']);
   assert.deepEqual(app.after, ['gentle-engram']);
   assert.deepEqual(app.data, ['/root/.gentle-shell']);

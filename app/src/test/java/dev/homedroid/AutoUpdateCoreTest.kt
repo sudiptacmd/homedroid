@@ -68,6 +68,15 @@ class AutoUpdateCoreTest {
         assertEquals(LocalDate.of(2026, 6, 10), AutoUpdateCore.dueDay(at(2026, 6, 10, 4, 0), s, "garbage"))
     }
 
+    @Test fun aFailedCheckIsRetriedWithinTheWindowOnly() {
+        val s = schedule()
+        val date = LocalDate.of(2026, 3, 2)
+        assertEquals(at(2026, 3, 2, 3, 15), AutoUpdateCore.retryAt(at(2026, 3, 2, 3, 0), date, s, 1))
+        assertNull(AutoUpdateCore.retryAt(at(2026, 3, 2, 3, 0), date, s, AutoUpdateCore.MAX_CHECK_ATTEMPTS))
+        assertNull(AutoUpdateCore.retryAt(at(2026, 3, 2, 4, 40), date, s, 1))
+        assertNotNull(AutoUpdateCore.retryAt(at(2026, 3, 2, 4, 39), date, s, 1))
+    }
+
     @Test fun onlyOnTheChosenDays() {
         val wed = at(2026, 6, 10, 4, 0) // 2026-06-10 is a Wednesday
         assertEquals(3, wed.dayOfWeek.value)

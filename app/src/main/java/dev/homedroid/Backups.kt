@@ -42,13 +42,13 @@ class Backups(context: Context) {
     private fun record(r: BackupsCore.Result): Unit = synchronized(lock) {
         val st = state()
         // Losing a result line is better than throwing on the installer thread.
-        try { save(BackupsCore.State(st.settings, st.lastSlot, st.results + (r.module to r), st.restores)) } catch (e: IOException) { Jobs.line(e.message ?: "") }
+        try { save(BackupsCore.State(st.settings, st.lastSlot, st.results + (r.module to r), st.restores, st.pending - r.module)) } catch (e: IOException) { Jobs.line(e.message ?: "") }
     }
 
     private fun recordRestore(r: BackupsCore.Result): Unit = synchronized(lock) {
         val st = state()
         // Losing a result line is better than throwing on the installer thread.
-        try { save(BackupsCore.State(st.settings, st.lastSlot, st.results, st.restores + (r.module to r))) } catch (e: IOException) { Jobs.line(e.message ?: "") }
+        try { save(BackupsCore.State(st.settings, st.lastSlot, st.results, st.restores + (r.module to r), st.pending)) } catch (e: IOException) { Jobs.line(e.message ?: "") }
     }
 
     /** The modules whose scheduled backup is due now; the slot is marked handled, so each runs once. */
@@ -56,8 +56,14 @@ class Backups(context: Context) {
         val st = state(); val s = st.settings
         if (!s.enabled || s.modules.isEmpty()) return emptyList()
         val slot = s.schedule.due(st.lastSlot, now, ZoneId.systemDefault()) ?: return emptyList()
-        save(BackupsCore.State(s, slot.toEpochMilli(), st.results, st.restores))
+        save(BackupsCore.State(s, slot.toEpochMilli(), st.results, st.restores, (st.pending + s.modules).distinct()))
         s.modules
+    }
+
+    /** Records as failed the scheduled backups an earlier run of the server never finished. */
+    fun abandonPending(now: Long = System.currentTimeMillis()): Unit = synchronized(lock) {
+        val st = state()
+        if (st.pending.isNotEmpty()) save(st.abandonPending(now))
     }
 
     // --- destination ----------------------------------------------------------------------
@@ -299,7 +305,7 @@ class Backups(context: Context) {
                     val st = state()
                     // Saving starts the clock from now: a slot that already passed isn't owed.
                     try {
-                        save(BackupsCore.State(BackupsCore.Settings(s.enabled, s.modules, dest, s.keep, s.library, s.schedule), System.currentTimeMillis(), st.results, st.restores))
+                        save(BackupsCore.State(BackupsCore.Settings(s.enabled, s.modules, dest, s.keep, s.library, s.schedule), System.currentTimeMillis(), st.results, st.restores, st.pending))
                     } catch (e: IOException) {
                         return Response.error(409, e.message ?: "Could not save the backup settings")
                     }
