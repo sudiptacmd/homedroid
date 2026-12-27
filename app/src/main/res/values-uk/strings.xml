@@ -685,4 +685,10 @@
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+    <string name="mariadb_network_title">MariaDB — Мережевий доступ</string>
+    <string name="mariadb_network_body">Виберіть, звідки MariaDB може приймати підключення. Це налаштування застосовується під час першого встановлення.</string>
+    <string name="mariadb_network_local">Лише локально</string>
+    <string name="mariadb_network_local_hint">Лише цей телефон і локальні програми (127.0.0.1).</string>
+    <string name="mariadb_network_lan">Локальна мережа</string>
+    <string name="mariadb_network_lan_hint">Також дозволити пристрої з діапазону 192.168.*.*. Інші діапазони мережі заборонені.</string>
 </resources>
