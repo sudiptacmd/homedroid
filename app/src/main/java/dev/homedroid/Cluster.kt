@@ -22,6 +22,7 @@ import java.io.OutputStream
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -43,9 +44,13 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
     val state = ClusterState(
         if (stateFile.exists()) stateFile.readText() else "{}", identity.fingerprint,
         persist = { s -> writeDurably(stateFile, s.toByteArray()) },
+        persistRemoval = { s ->
+            if (!writeDurably(stateFile, s.toByteArray())) throw IOException("Could not save cluster state")
+        },
     )
     private val http = Http(ClusterState.PORT, ClusterTls.server(identity), 48, perAddress = 12, handler = ::handle)
     private val pool = Executors.newFixedThreadPool(8) { r -> Thread(r, "cluster").apply { isDaemon = true } }
+    private val sendingRemovals = ConcurrentHashMap.newKeySet<String>()
     val discovery = Discovery(ctx, this)
 
     /** Pairing this phone started with another one, shown in the dashboard until dismissed. */
@@ -57,6 +62,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
         http.start()
         instance = this
         discovery.advertise()
+        state.peers().forEach(::sendRemovals)
     }
 
     fun stop() {
@@ -91,16 +97,26 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
         state.seen(peer, r.remote)
         return when {
             r.method == "POST" && r.path == "/cluster/members" -> {
-                val added = state.addMembers(r.json().optJSONArray("members"))
+                val body = r.json()
+                val added = state.addMembers(body.optJSONArray("members"), peer.id, body.optString("paired").takeIf(Peer.ID::matches))
+                sendRemovals(peer)
                 if (added.isNotEmpty()) Jobs.line("Cluster: ${peer.name} added ${added.joinToString { it.name }}")
                 Response.ok()
             }
             r.method == "POST" && r.path == "/cluster/remove" -> {
-                val id = r.json().optString("id")
-                if (id == state.id) state.clear() else state.remove(id)
+                val body = r.json()
+                val id = body.optString("id")
+                val fingerprint = body.optString("fingerprint")
+                if (fingerprint.isNotEmpty() && !Peer.FP.matches(fingerprint)) return Response.error(400, "Invalid fingerprint")
+                if (id == state.id) {
+                    if (fingerprint.isEmpty() || fingerprint == identity.fingerprint) state.clear()
+                } else {
+                    state.remove(id, by = peer.id, fingerprint = fingerprint)
+                }
                 Response.ok()
             }
             r.path.startsWith("/api/") -> {
+                sendRemovals(peer)
                 // Pairing and forwarding stay with the phone they happen on.
                 val first = r.path.removePrefix("/api/").substringBefore('/')
                 if (first in setOf("nodes", "cluster", "login", "logout")) Response.error(403, "Not available between phones")
@@ -183,40 +199,74 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
     private fun finishPairing(o: JSONObject, fp: String, members: JSONArray?) {
         val peer = Peer.from(JSONObject(o.toString()).put("fingerprint", fp))
         if (peer == null || !state.add(peer)) { o.put("state", "failed").put("error", "That phone's identity conflicts with another member"); return }
-        state.addMembers(members)
+        state.addMembers(members, from = peer.id)
         o.put("state", "approved")
         Jobs.line("Cluster: paired with ${peer.name}")
-        announceMembers()
+        announceMembers(peer.id)
     }
 
     fun cancelPairing() { outgoing = null }
 
-    /** Tells every member about every other member, so a new phone is known everywhere. */
-    private fun announceMembers() {
+    /** Tells every member about every other member, so the newly [paired] phone is known everywhere. */
+    private fun announceMembers(paired: String) {
         val members = JSONArray().put(selfMember())
         val peers = state.peers()
         peers.forEach { members.put(it.toJson()) }
-        val body = JSONObject().put("members", members)
+        val body = JSONObject().put("members", members).put("paired", paired)
         for (p in peers) pool.execute { call(p) { PeerHttp.json(identity, p.address, p.port, p.fingerprint, "POST", "/cluster/members", body) } }
     }
 
     fun approve(id: String): Boolean {
         val p = state.approve(id) ?: return false
         cancelNotification(p.id)
-        announceMembers()
+        announceMembers(p.id)
         return true
     }
 
     fun reject(id: String): Boolean = state.reject(id).also { cancelNotification(id) }
 
-    /** Removes [id] from the cluster on every phone, including that one if it's reachable. */
+    /**
+     * Removes [id] from the cluster on every phone, including that one if it's reachable now.
+     * Members that can't be told are told when they are next heard from (see [sendRemovals]).
+     */
     fun remove(id: String): Boolean {
         val target = state.peer(id) ?: return false
-        val body = JSONObject().put("id", id)
-        for (p in state.peers()) pool.execute { call(p) { PeerHttp.json(identity, p.address, p.port, p.fingerprint, "POST", "/cluster/remove", body) } }
-        state.remove(target.id)
+        if (!state.remove(target.id)) return false
+        // The removed phone is only asked once: asking later could undo a new pairing.
+        pool.execute {
+            if (state.removed(target)) notifyRemoval(target, target.id, target.fingerprint)
+        }
+        state.peers().forEach(::sendRemovals)
         return true
     }
+
+    /** Tells [p] about removals it hasn't confirmed yet. */
+    private fun sendRemovals(p: Peer) {
+        if (state.removalsFor(p.id).isEmpty() || !sendingRemovals.add(p.id)) return
+        try {
+            pool.execute {
+                try {
+                    for (notice in state.removalsFor(p.id)) {
+                        if (!state.removalPending(notice, p)) continue
+                        if (!notifyRemoval(p, notice.id, notice.fingerprint)) break
+                        state.removalConfirmed(notice, p)
+                    }
+                } catch (e: IOException) {
+                    Jobs.line("Cluster: ${e.message}")
+                } finally {
+                    sendingRemovals.remove(p.id)
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            sendingRemovals.remove(p.id)
+        }
+    }
+
+    private fun notifyRemoval(p: Peer, id: String, fingerprint: String): Boolean = call(p) {
+        val body = JSONObject().put("id", id).put("fingerprint", fingerprint)
+        val (status, _) = PeerHttp.json(identity, p.address, p.port, p.fingerprint, "POST", "/cluster/remove", body)
+        status == 200
+    } == true
 
     /** Leaves the cluster: the others forget this phone, and it forgets them. */
     fun leave() {
@@ -261,6 +311,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
                 try {
                     val (status, s) = PeerHttp.json(identity, p.address, p.port, p.fingerprint, "GET", "/api/status", timeoutMs = 3000, readTimeoutMs = 6000)
                     answered = true
+                    sendRemovals(p)
                     if (status != 200) throw IOException(s.optString("error", "status $status"))
                     state.seen(p, p.address, s.optJSONObject("node")?.put("model", s.optString("model")))
                     JSONObject().put("online", true).put("status", s)
@@ -305,6 +356,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
             p.port = port
             state.seen(p, address)
         }
+        sendRemovals(p)
     }
 
     // --- forwarding -----------------------------------------------------------------------
@@ -329,6 +381,7 @@ class Cluster(context: Context, private val route: (Request, Peer) -> Response) 
             return Response.error(502, "${p.name} isn't reachable right now (${e.message ?: e.javaClass.simpleName})")
         }
         state.seen(p, p.address)
+        sendRemovals(p)
         val back = RETURN.mapNotNull { h -> res.headers[h]?.let { canonical(h) to it } }.toMap()
         if (ws && res.status == 101) {
             return Response(101, ByteArray(0), "", back, upgrade = { input, output -> pipe(input, output, res) }, upgradeAuthorized = authorized)
