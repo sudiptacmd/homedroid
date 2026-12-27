@@ -176,13 +176,18 @@ test('QR: the SVG is a black-on-white square with a four-module quiet zone', () 
 const {createMockServer} = require('./dashboard-mock/server.cjs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function mock(t) {
-  const server = createMockServer({log() {}, delayMs: 10, jobStepMs: 1});
+  const server = createMockServer({log() {}, delayMs: 40, jobStepMs: 1, startMs: 40});
   await new Promise(r => server.listen(0, '127.0.0.1', r)); t.after(() => { server.closeAllConnections(); server.close(); });
   const base = `http://127.0.0.1:${server.address().port}`;
   return async (route, method = 'GET', body) => {
     const res = await fetch(base + '/api/' + route, {method, headers: {Authorization: 'Bearer demo', ...(body === undefined ? {} : {'Content-Type': 'application/json'})}, body: body === undefined ? undefined : JSON.stringify(body)});
     return {status: res.status, data: await res.json().catch(() => null)};
   };
+}
+async function waitFor(fn, ms = 3000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(10); }
+  assert.fail('timed out waiting for mock state');
 }
 const setup = {domain: 'example.org', hostname: '', mode: 'direct', address: '203.0.113.7', spfInclude: [], dmarcPolicy: 'none', reportEmail: '', relay: null};
 test('mock mail: not installed, install through Modules, then setup with the dashboard\'s own checks', async t => {
@@ -225,7 +230,8 @@ test('mock mail: accounts, passwords and the certificate', async t => {
   assert.equal((await r('mail/accounts/' + made.id, 'DELETE')).status, 200); assert.equal((await r('mail/accounts/' + made.id, 'DELETE')).status, 404);
   const cert = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----', key = '-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----';
   assert.equal((await r('mail/certificate', 'POST', {certificate: 'x', privateKey: key})).status, 400); assert.equal((await r('mail/certificate', 'POST', {certificate: cert, privateKey: cert})).status, 400);
-  assert.equal((await r('mail/certificate', 'POST', {certificate: cert, privateKey: key})).status, 200); await sleep(2100);
+  assert.equal((await r('mail/certificate', 'POST', {certificate: cert, privateKey: key})).status, 200);
+  await waitFor(async () => (await r('mail')).data.phase === 'ready');
   assert.equal((await r('mail/check', 'POST')).data.checks.find(x => x.id === 'tls').status, 'ok');
   assert.equal((await r('mail/_mock', 'POST', {phase: 'bogus'})).status, 400);
 });
@@ -238,8 +244,9 @@ test('mock repeater: switch, permission, settings and traffic', async t => {
   const regen = (await r('repeater', 'POST', {regenerate: true})).data; assert.notEqual(regen.network.passphrase, s.network.passphrase); assert.ok(H.repeaterPassOk(regen.network.passphrase));
   await r('repeater/_mock', 'POST', {state: 'needs_permission'}); const denied = await r('repeater', 'POST', {enabled: true}); assert.equal(denied.status, 409); assert.match(denied.data.error, /Nearby devices/);
   await r('repeater/_mock', 'POST', {state: 'unsupported'}); assert.equal((await r('repeater', 'POST', {enabled: true})).status, 409); assert.equal((await r('repeater')).data.state, 'unsupported');
-  const m = await mock(t); assert.equal((await m('repeater', 'POST', {enabled: true})).data.state, 'starting'); await sleep(1700);
-  const run = (await m('repeater')).data; assert.equal(run.state, 'running'); assert.equal(run.network.address, '192.168.49.1'); assert.equal(run.clients.count, 2); assert.equal(run.proxy.http, '192.168.49.1:8282'); assert.equal(run.proxy.pac, 'http://192.168.49.1:8283/proxy.pac');
+  const m = await mock(t); assert.equal((await m('repeater', 'POST', {enabled: true})).data.state, 'starting');
+  const run = await waitFor(async () => { const d = (await m('repeater')).data; return d.state === 'running' ? d : null; });
+  assert.equal(run.state, 'running'); assert.equal(run.network.address, '192.168.49.1'); assert.equal(run.clients.count, 2); assert.equal(run.proxy.http, '192.168.49.1:8282'); assert.equal(run.proxy.pac, 'http://192.168.49.1:8283/proxy.pac');
   const later = (await m('repeater')).data; assert.ok(later.traffic.bytesDown > run.traffic.bytesDown && later.traffic.bytesUp > run.traffic.bytesUp);
   assert.equal((await m('repeater', 'POST', {enabled: false})).data.state, 'off'); assert.equal((await m('repeater')).data.clients.count, 0);
 });

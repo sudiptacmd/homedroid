@@ -297,10 +297,10 @@ function isStopping(p, name) {
 }
 
 /** A service just (re)started: "starting" for a couple of seconds, then running. */
-function bump(p, name, restart = false) {
+function bump(p, name, restart = false, startMs = 2500) {
   const s = p.svc[name] ||= {state: 'running', restarts: 0};
   s.stoppingUntil = 0;
-  s.state = 'running'; s.startingUntil = now() + 2500;
+  s.state = 'running'; s.startingUntil = now() + startMs;
   if (restart) s.restarts++;
 }
 

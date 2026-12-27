@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const {createMockServer, CSP} = require('./dashboard-mock/server.cjs');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function fixture(t) {
-  const logs = [], server = createMockServer({log: s => logs.push(s), delayMs: 15, jobStepMs: 1, stopMs: 80});
+  const logs = [], server = createMockServer({log: s => logs.push(s), delayMs: 15, jobStepMs: 1, stopMs: 80, startMs: 15});
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -18,7 +18,7 @@ async function fixture(t) {
       const {status, data} = await request(route);
       assert.equal(status, 200, route);
       if (ready(data)) return data;
-      await sleep(15);
+      await sleep(5);
     } while (performance.now() < deadline);
     assert.fail(`${route} did not reach the expected state`);
   }
@@ -981,6 +981,19 @@ test('mock surfaces transient stopping state while a disabled service exits with
   const reEnabled = (await f.request('modules')).data.apps.find(a => a.id === 'jellyfin');
   assert.equal(reEnabled.enabled, true);
   assert.ok(['starting', 'running'].includes(reEnabled.state));
+});
+
+test('mock keeps mail and repeater startup states observable with scaled delays', async t => {
+  const f = await fixture(t);
+  const readyMail = await f.request('mail/_mock', 'POST', {phase: 'ready'});
+  assert.equal(readyMail.data.phase, 'ready');
+  const setup = await f.request('mail/setup', 'POST', readyMail.data.setup);
+  assert.equal(setup.data.phase, 'starting');
+  assert.equal((await f.waitFor('mail', data => data.phase === 'ready')).state, 'running');
+
+  const starting = await f.request('repeater', 'POST', {enabled: true});
+  assert.equal(starting.data.state, 'starting');
+  assert.equal((await f.waitFor('repeater', data => data.state === 'running')).enabled, true);
 });
 
 test('the Tailscale mock reports another VPN app holding a tailnet address, logged out or in', () => {
