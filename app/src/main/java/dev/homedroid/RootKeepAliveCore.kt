@@ -110,16 +110,4 @@ object RootKeepAliveCore {
             append(step("appops", "cmd appops set $p RUN_ANY_IN_BACKGROUND ${RootCore.quote(s.appOp ?: "default")}"))
         }
     }
-
-    /** The commands an unrooted user runs from a computer; the same ones [applyScript] runs. */
-    fun adbCommands(sdk: Int, pkg: String): List<String> = buildList {
-        if (hasPhantomLimit(sdk)) {
-            add("adb shell device_config set_sync_disabled_for_tests persistent")
-            add("adb shell device_config put activity_manager $PHANTOM_KEY $PHANTOM_MAX")
-            add("adb shell settings put global $MONITOR_KEY false")
-        }
-        add("adb shell dumpsys deviceidle whitelist +$pkg")
-        add("adb shell cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow")
-        add("adb shell am set-standby-bucket $pkg active")
-    }
 }

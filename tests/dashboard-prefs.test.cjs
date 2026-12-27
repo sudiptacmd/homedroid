@@ -10,7 +10,7 @@ const html = fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 const layout = script.slice(script.indexOf('// ---- Layout'), script.indexOf('// ---- end Layout'));
 const L = vm.createContext({URL, console});
-vm.runInContext(layout + '\nthis.api = {PREFS_V, PREFS_MAX_BYTES, SKINS, LAYOUTS, PRESETS, WIDGET_TYPES, SIZES, defaultPrefs, sanitizePrefs, migratePrefs, resolveSkin, resolveAccent, ensureContrast, contrast, mixHex, onColor, orderNav, moveItem, widgetSpan, reflow, moveWidget, moveWidgetTo, resizeWidget, removeWidget, addWidget, rotateOrder, shiftOffset, idleMinutes, idleStage, driftPosition, wantsWakeLock, formatTemp, formatClock, applyPreset, prefsBytes, safeUrl, FONT_UI, FONT_HEAD, FONT_MONO};', L);
+vm.runInContext(layout + '\nthis.api = {PREFS_V, PREFS_MAX_BYTES, SKINS, LAYOUTS, PRESETS, WIDGET_TYPES, SIZES, defaultPrefs, sanitizePrefs, migratePrefs, resolveSkin, resolveAccent, ensureContrast, contrast, mixHex, onColor, orderNav, moveItem, widgetSpan, moveWidget, resizeWidget, removeWidget, addWidget, rotateOrder, shiftOffset, idleMinutes, idleStage, driftPosition, wantsWakeLock, formatTemp, formatClock, applyPreset, prefsBytes, safeUrl, FONT_UI, FONT_HEAD, FONT_MONO};', L);
 const plain = x => x === undefined ? x : JSON.parse(JSON.stringify(x)); // results come from another realm: compare them as plain data
 const A = Object.fromEntries(Object.entries(L.api).map(([k, v]) => [k, typeof v === 'function' ? (...a) => plain(v(...a)) : plain(v)]));
 
