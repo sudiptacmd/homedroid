@@ -1193,7 +1193,7 @@ class Dashboard(private val ctx: Context) {
                     val body = try { r.json() } catch (_: Exception) { JSONObject() }
                     val mode = body.optString("networkMode", "local")
                     if (mode !in setOf("local", "lan")) return Response.error(400, "Unknown MariaDB network mode")
-                    cfg.mariadbNetworkMode = mode
+                    if (!File(apps.dataDir(app), "mysql").exists()) cfg.mariadbNetworkMode = mode
                 }
                 ServerService.install(ctx, app)
             }
