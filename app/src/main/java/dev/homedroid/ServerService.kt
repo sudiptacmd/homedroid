@@ -677,10 +677,29 @@ class ServerService : Service() {
         block()
     }
 
+    /** Whether this service has settled what an earlier one left unfinished, and the last error logged (scheduler thread only). */
+    private var backupsSettled = false
+    private var backupScheduleError: String? = null
+
     /** Queues the scheduled backups that are due; each slot is marked handled first, so it runs once. */
     private fun checkBackups() {
         if (stopping) return
-        val due = runCatching { Backups(this).due() }.getOrDefault(emptyList())
+        val due = try {
+            val backups = Backups(this)
+            if (!backupsSettled) {
+                // A stopped service's backup may still be running; wait for it before calling anything interrupted.
+                if (Backups.running) return
+                backups.abandonPending()
+                backupsSettled = true
+            }
+            backups.due().also { backupScheduleError = null }
+        } catch (e: Exception) {
+            val reason = e.message ?: e.javaClass.simpleName
+            // Once per reason, not once a minute.
+            if (reason != backupScheduleError) Jobs.line("Scheduled backups: $reason")
+            backupScheduleError = reason
+            return
+        }
         if (due.isNotEmpty()) try { installer.execute { runBackupJob(due, true) } } catch (_: java.util.concurrent.RejectedExecutionException) {}
     }
 

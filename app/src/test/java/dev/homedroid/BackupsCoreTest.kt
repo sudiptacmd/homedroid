@@ -176,6 +176,22 @@ class BackupsCoreTest {
         assertEquals(at(utc, 2026, 12, 9, 3), weekly(DayOfWeek.WEDNESDAY).latest(at(utc, 2026, 12, 16, 2, 59), utc))
     }
 
+    @Test fun unfinishedScheduledBackupsBecomeVisibleFailures() {
+        val ok = BackupsCore.Result("done", 1, true, null, "done.hdmove", 9, true)
+        val saved = BackupsCore.State(BackupsCore.DEFAULT, 5, mapOf("done" to ok), pending = listOf("lost"))
+        val loaded = BackupsCore.parseState(saved.toJson().toString())
+        assertEquals(listOf("lost"), loaded.pending)
+        val settled = loaded.abandonPending(7)
+        assertTrue(settled.pending.isEmpty())
+        assertEquals(5L, settled.lastSlot)
+        assertTrue(settled.results.getValue("done").ok)
+        val lost = settled.results.getValue("lost")
+        assertFalse(lost.ok)
+        assertEquals(BackupsCore.INTERRUPTED, lost.error)
+        assertEquals(7L, lost.time)
+        assertTrue(lost.scheduled)
+    }
+
     @Test fun dueRunsOnceAfterASlotAndNotBefore() {
         val s = daily(3)
         val saved = at(utc, 2026, 12, 16, 10).toEpochMilli() // settings saved at 10:00: today's 03:00 is not owed
