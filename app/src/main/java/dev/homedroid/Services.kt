@@ -154,7 +154,18 @@ object Services {
                             val secrets = if (cloudOn) EngramCloud.ensureSecrets(apps, app) else null
                             val localEnv = EngramCloudCore.localEngramEnv(app.env, cloudOn, localAutosync, secrets)
                             val localBinds = if (localAutosync) baseBinds + tsBinds else baseBinds
-                            add(Triple(app.id, EngramCloudCore.localEngramCommand(cloudOn, localAutosync, Tailscale.PROXY_PORT), localBinds to localEnv))
+                            // Re-enroll what is enrolled, so an enrollment made while Tailscale was
+                            // down (loopback http, which Engram won't send a token to) repairs itself.
+                            val enrolled = if (localAutosync) EngramCloud.enrolledProjects(alpine) else emptyList()
+                            add(
+                                Triple(
+                                    app.id,
+                                    EngramCloudCore.localEngramCommand(
+                                        cloudOn, localAutosync, Tailscale.PROXY_PORT, enrolled = enrolled,
+                                    ),
+                                    localBinds to localEnv,
+                                ),
+                            )
                             if (cloudOn && secrets != null) {
                                 add(Triple(EngramCloudCore.POSTGRES_DAEMON, EngramCloudCore.postgresCommand(), baseBinds to EngramCloudCore.postgresEnv(secrets.pgPassword)))
                                 add(Triple(EngramCloudCore.CLOUD_DAEMON, EngramCloudCore.cloudServeCommand(), baseBinds to EngramCloudCore.cloudServeEnv(secrets, c.engramCloudAllowedProjects)))

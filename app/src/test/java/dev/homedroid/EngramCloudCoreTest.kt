@@ -224,6 +224,25 @@ class EngramCloudCoreTest {
     }
 
     @Test
+    fun `autosync enrolls again the projects already enrolled, so a loopback url is repaired`() {
+        val lines = EngramCloudCore.enrollAgainLines(listOf("homedroid", "homedroid", "my project", "x;rm -rf /", "../etc"))
+        assertEquals(1, lines.size)
+        assertTrue(lines.single().contains("cloud enroll -- 'homedroid'"))
+
+        val cmd = EngramCloudCore.localEngramCommand(
+            cloudEnabled = true, localAutosync = true, enrolled = listOf("homedroid", "explorer"),
+        ).last()
+        assertTrue(cmd.contains("cloud config --server"))
+        assertTrue(cmd.indexOf("cloud config --server") < cmd.indexOf("cloud enroll -- 'homedroid'"))
+        assertTrue(cmd.contains("cloud enroll -- 'explorer'"))
+        // Names that aren't project names never reach the shell.
+        assertFalse(cmd.contains("rm -rf"))
+
+        val none = EngramCloudCore.localEngramCommand(cloudEnabled = true, localAutosync = true).last()
+        assertFalse(none.contains("cloud enroll"))
+    }
+
+    @Test
     fun `local engram starts without MagicDNS and is restarted once it resolves`() {
         assumeTrue(File("/bin/sh").canExecute())
         val dir = tmp.newFolder("autosync")

@@ -401,6 +401,17 @@ object EngramCloudCore {
     }
 
     /**
+     * `cloud enroll` for the [projects] already enrolled, run once the tunnel host is known. An
+     * enrollment made while Tailscale was down records the loopback http URL, and Engram refuses to
+     * send a bearer token over it, so that project stays unsyncable until it is enrolled again.
+     * Names that aren't valid project names never reach the shell.
+     */
+    internal fun enrollAgainLines(projects: List<String>): List<String> =
+        projects.mapNotNull(::normalizeProject).distinct().map {
+            "  \"\$bin\" cloud enroll -- ${shellQuote(it)} >/dev/null 2>&1 || true\n"
+        }
+
+    /**
      * Command for the phone's local `engram serve` (:7437).
      * When [cloudEnabled] and [localAutosync] are both true, resolves this phone's Tailscale MagicDNS
      * host from the bound tailscaled socket and starts autosync over `https://<host>:18080` through
@@ -413,6 +424,7 @@ object EngramCloudCore {
         tailscaleProxyPort: Int = TAILSCALE_PROXY_PORT,
         hostTries: Int = 75,
         hostRetrySeconds: Int = 60,
+        enrolled: List<String> = emptyList(),
     ): List<String> = listOf(
         "/bin/sh",
         "-ec",
@@ -443,6 +455,7 @@ object EngramCloudCore {
                 append("  export HTTPS_PROXY=\"http://127.0.0.1:$tailscaleProxyPort\"\n")
                 append("  export NO_PROXY=\"127.0.0.1,localhost\"\n")
                 append("  \"\$bin\" cloud config --server \"\$ENGRAM_CLOUD_SERVER\" >/dev/null 2>&1 || true\n")
+                enrollAgainLines(enrolled).forEach(::append)
                 append("else\n")
                 append("  echo 'Engram local autosync skipped: Tailscale MagicDNS host not ready yet' >&2\n")
                 // The server starts without autosync; once the host resolves, stop it so the
