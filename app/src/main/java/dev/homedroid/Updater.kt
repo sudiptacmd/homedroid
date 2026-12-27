@@ -205,6 +205,8 @@ object Updater {
     /** Installs an APK uploaded from the browser. */
     fun installUpload(ctx: Context, r: Request): String? {
         if (r.length <= 0 || r.length > 512L shl 20) return "Upload an APK of up to 512 MB"
+        // Refuse before touching the progress counters of an update that is already running.
+        UpdaterCore.installRefusal(busy, Jobs.running)?.let { return it }
         total = r.length
         return startJob(ctx, async = false) { apk ->
             apk.outputStream().use { if (!r.bodyTo(it)) throw IOException("upload interrupted") }
@@ -214,7 +216,7 @@ object Updater {
 
     private fun startJob(ctx: Context, async: Boolean = true, fetch: (File) -> Unit): String? {
         synchronized(this) {
-            if (busy) return "An update is already in progress"
+            UpdaterCore.installRefusal(busy, Jobs.running)?.let { return it }
             state = "downloading"; error = null; done = 0
         }
         val work = {
@@ -270,6 +272,12 @@ object Updater {
             session.openWrite("homedroid.apk", 0, apk.length()).use { out ->
                 apk.inputStream().use { it.copyTo(out) }
                 session.fsync(out)
+            }
+            // A job may have started during the download or upload; committing would kill it.
+            UpdaterCore.installRefusal(updaterBusy = false, jobRunning = Jobs.running)?.let {
+                session.abandon()
+                apk.delete()
+                throw IOException(it)
             }
             // The server comes back after the update even if it doesn't start on boot.
             Config(ctx).resumeAfterUpdate = ServerService.running
