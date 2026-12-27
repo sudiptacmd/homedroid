@@ -394,6 +394,43 @@ test('Vaultwarden setup guide renders all steps and module card shows Setup guid
   assert.doesNotMatch(card, />.*Open</);
   assert.match(modCtx.exports.modCard(jfApp), />.*Open</);
 });
+test('a command-line module offers the terminal instead of a switch, Open or Start order', () => {
+  const modSlice = script.slice(script.indexOf('// ---- Modules'), script.indexOf('const findMod ='));
+  const ctx = vm.createContext({esc: String, icon: () => '', badge: state => `<span class="badge">${state}</span>`, GUIDES: {}, navigator: {language: 'en'}, document: {documentElement: {}},
+    localStorage: {getItem: () => null}, appUrl: port => `http://phone:${port}`, tailscaleInfo: () => '', setHTML() {}, renderJob() {}, $: () => ({}), api: async () => ({}), node: null});
+  vm.runInContext(modSlice + '\nthis.exports = {modCard, modStage, setModules: m => { modules = m; }};', ctx);
+  const tool = {id: 'claude-code', name: 'Claude Code', description: 'desc', port: 0, openable: false, tool: true, command: 'claude', kind: 'app', installed: true, enabled: true, state: 'ready', update: {status: 'current'}};
+  // A server can name a command too, e.g. to pair a device; it keeps its switch and Start order.
+  const server = {...tool, id: 'webapp', name: 'Web app', port: 3773, tool: false, command: 'webapp pair', state: 'running'};
+  ctx.exports.setModules({job: {running: false}, core: [], apps: [tool, server]});
+  const card = ctx.exports.modCard(tool);
+  assert.match(card, /data-act="modTerminal"/);
+  assert.match(card, /translate="no">claude<\/span><\/span>/);
+  assert.match(card, /data-act="clearMod"/);
+  assert.doesNotMatch(card, /toggleMod|startOrder|target="_blank"|Port 0/);
+  assert.equal(ctx.exports.modStage(tool), 1, 'installed, not running');
+  assert.doesNotMatch(ctx.exports.modCard({...tool, installed: false, state: 'stopped'}), /modTerminal/);
+
+  const web = ctx.exports.modCard(server);
+  assert.match(web, /data-act="modTerminal"/);
+  assert.match(web, /toggleMod/);
+  assert.match(web, /startOrder/);
+  assert.equal(ctx.exports.modStage(server), 0);
+});
+test('Open terminal shows the Terminal page and connects to Alpine Linux once', () => {
+  const from = script.indexOf('  termKind(b) {'), body = script.slice(from, script.indexOf('  histKind(b)', from));
+  const calls = [], term = {kind: 'phone', ws: null};
+  const ctx = vm.createContext({term, location: {hash: ''}, setTimeout: f => f(), setSeg: b => calls.push('seg ' + b.dataset.kind),
+    $: () => ({dataset: {kind: 'alpine'}}), termStop: () => { calls.push('stop'); term.ws = null; }, termStart: () => { calls.push('start ' + term.kind); term.ws = {}; }});
+  vm.runInContext(`var ACT = {${body}}; ACT.modTerminal();`, ctx);
+  assert.equal(ctx.location.hash, '#ssh');
+  assert.deepEqual(calls, ['seg alpine', 'start alpine']);
+  vm.runInContext('ACT.modTerminal()', ctx);
+  assert.equal(calls.length, 2, 'an open Alpine terminal is left alone');
+  term.kind = 'phone';
+  vm.runInContext('ACT.modTerminal()', ctx);
+  assert.deepEqual(calls.slice(2), ['seg alpine', 'stop', 'start alpine'], 'a phone shell is switched over');
+});
 test('pending loginSetup shows Set up login, hides Open on both LAN and loopback, localizes copy, and submits setup-login', async () => {
   const modSlice = script.slice(script.indexOf('// ---- Modules'), script.indexOf('const findMod ='));
   const servicesSlice = script.slice(script.indexOf('function paintServices('), script.indexOf('function metricOf('));

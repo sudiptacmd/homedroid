@@ -231,7 +231,7 @@ class AppsActivity : MobileActivity() {
         }, design.lp(design.dp(40), design.dp(40), end = Space.SM))
         val words = design.column()
         words.addView(design.text(app.name, TypeStyle.TitleMedium).apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
-        words.addView(design.text(if (app.custom && app.port == 0) "" else if (app.custom) "Port ${app.port}" else "Port ${app.port} · ${app.size}", TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = 2))
+        words.addView(design.text(if (app.custom && app.port == 0) "" else if (app.custom) "Port ${app.port}" else if (app.isTool) app.size else "Port ${app.port} · ${app.size}", TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = 2))
         head.addView(words, design.lp(0, -2, 1f))
         val pill = design.pill()
         head.addView(pill.view, design.lp(-2, -2, start = Space.SM))
@@ -248,6 +248,10 @@ class AppsActivity : MobileActivity() {
             "opentubex-sync" -> getString(R.string.apps_opentubex_sync_description)
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
+            "claude-code" -> getString(R.string.apps_claude_code_description)
+            "codex" -> getString(R.string.apps_codex_description)
+            "antigravity" -> getString(R.string.apps_antigravity_description)
+            "t3code" -> getString(R.string.apps_t3code_description)
             "brightbean" -> getString(R.string.apps_brightbean_description)
             "holyarrs" -> getString(R.string.apps_holyarrs_description)
             else -> if (app.custom) app.description else appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
@@ -256,6 +260,9 @@ class AppsActivity : MobileActivity() {
             design.lp(top = Space.SM))
         if (app.custom) box.addView(design.text(getString(R.string.apps_custom_not_isolated), TypeStyle.BodySmall, p.onSurfaceVariant),
             design.lp(top = Space.XS))
+        app.command?.let {
+            box.addView(design.text(getString(R.string.apps_command_hint, it), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = Space.XS))
+        }
         ModuleResources.of(this, app.id)?.let { resources ->
             box.addView(design.text(resources.summary, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
@@ -350,7 +357,7 @@ class AppsActivity : MobileActivity() {
             val app = c.app
             val installed = apps.isInstalled(app)
             if (installed) installedCount++
-            val off = cfg.isDisabled(app.id)
+            val off = !app.isTool && cfg.isDisabled(app.id)
             // A multi-service app is as healthy as its least healthy process.
             val d = app.serviceNames.mapNotNull { running[it] }.maxByOrNull { it.state.severity() }
                 ?.takeIf { app.serviceNames.all { n -> running.containsKey(n) } }
@@ -709,7 +716,7 @@ class AppsActivity : MobileActivity() {
 
     /** Less frequent and destructive actions for an installed app. */
     private fun manageSheet(app: AppDef) {
-        val s = design.sheet(app.name, if (app.custom) (if (app.port > 0) "Port ${app.port}" else app.images["server"].orEmpty()) else "Port ${app.port} · ${app.size}")
+        val s = design.sheet(app.name, if (app.custom) (if (app.port > 0) "Port ${app.port}" else app.images["server"].orEmpty()) else if (app.isTool) app.size else "Port ${app.port} · ${app.size}")
         app.connection?.let { connection ->
             connection.password(alpine.root, apps.dataDir(app))?.let { password ->
                 s.body.addView(design.text(getString(R.string.apps_connection_details, app.port, connection.username, password), TypeStyle.BodyMedium).apply {
@@ -732,6 +739,10 @@ class AppsActivity : MobileActivity() {
                 "opentubex-sync" -> getString(R.string.apps_opentubex_sync_resource_note)
                 "ytptube" -> getString(R.string.apps_ytptube_resource_note)
                 "opencode" -> getString(R.string.apps_opencode_resource_note)
+                "claude-code" -> getString(R.string.apps_claude_code_resource_note)
+                "codex" -> getString(R.string.apps_codex_resource_note)
+                "antigravity" -> getString(R.string.apps_antigravity_resource_note)
+                "t3code" -> getString(R.string.apps_t3code_resource_note)
                 "brightbean" -> getString(R.string.apps_brightbean_resource_note)
                 "holyarrs" -> getString(R.string.apps_holyarrs_resource_note)
                 else -> resources.note
@@ -741,10 +752,10 @@ class AppsActivity : MobileActivity() {
         }
         val busy = Jobs.running
         val g = design.group(s.body)
-        val run = design.switchRow(Icon.Power, "Run this app", "When it's off, it stays installed but doesn't start", !cfg.isDisabled(app.id)) { on ->
+        // Nothing runs on its own in a tool, so there is nothing to switch off.
+        if (!app.isTool) g.item(design.switchRow(Icon.Power, "Run this app", "When it's off, it stays installed but doesn't start", !cfg.isDisabled(app.id)) { on ->
             setDisabled(app, !on)
-        }
-        g.item(run.view)
+        }.view)
         // Built inside the Minecraft branch, attached once the simple rows are in place.
         var advanced: LinearLayout? = null
         if (app.id == "minecraft") {

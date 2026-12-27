@@ -25,7 +25,9 @@ function catalog() {
   try { return JSON.parse(fs.readFileSync(path.join(ASSETS, 'apps.json'), 'utf8')); }
   catch (e) { return []; }
 }
-const serviceNames = a => a.services?.length ? a.services.map(s => `${a.id}-${s.name}`) : [a.id];
+/** AppDef.isTool: a command-line program with nothing to supervise. */
+const isTool = a => !a.services?.length && !a.run?.length;
+const serviceNames = a => isTool(a) ? [] : a.services?.length ? a.services.map(s => `${a.id}-${s.name}`) : [a.id];
 
 // The core modules from Dashboard.CORE, with their supervisor service names.
 const CORE = [
@@ -500,7 +502,7 @@ function modules(p) {
     const def = a.def;
     const shared = def.storage?.shared ? p.apps.filter(x => x !== a && x.installed && x.def.storage?.shared === def.storage.shared).map(x => x.def.name) : [];
     const o = {id: def.id, name: def.name, description: def.description, port: def.port, openable: def.openable !== false, size: def.size || '', kind: 'app',
-      installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared,
+      installed: a.installed, enabled: isTool(def) || a.enabled, tool: isTool(def), command: def.command ?? null, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared,
       custom: !!def.custom};
     if (def.custom) o.image = def.images?.server || '';
     o.setupNotice = a.installed && !!def.setupNotice && !a.setupNoticeDismissed;
@@ -526,6 +528,7 @@ function modules(p) {
       // The run script exits on the EULA gate, so the supervisor reports a crash loop.
       return {...o, state: 'backoff', restarts: 3};
     }
+    if (o.tool) return {...o, state: a.installed && a.enabled ? 'ready' : 'stopped'};
     const ds = o.services.map(n => daemon(p, n));
     if (ds.every(x => !x)) return {...o, state: 'stopped'};
     if (ds.some(x => !x || x.state === 'stopping')) {
