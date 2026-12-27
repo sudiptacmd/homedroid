@@ -586,6 +586,10 @@ class T3CodeCoreTest {
 
         val flag = File(root, "opt/t3code/${T3CodeCore.AGENT_TOOLS_FLAG_NAME}")
         val runtimeDir = File(root, "opt/t3code")
+        val agyProfileCfg = File(root, "root/.t3/userdata/providers/antigravity/prof1/config").apply { mkdirs() }
+        val agyGlobalPlugin = File(root, "root/.gemini/config/plugins/${T3CodeCore.AGENT_TOOLS_PLUGIN_NAME}")
+        val agyProfilePlugin = File(agyProfileCfg, "plugins/${T3CodeCore.AGENT_TOOLS_PLUGIN_NAME}")
+        val userGemini = File(root, "root/.gemini/GEMINI.md").apply { parentFile!!.mkdirs(); writeText("# user gemini\n") }
         flag.writeText("1\n")
 
         // Offline failure records error and does not write ready stamp, but guide is written.
@@ -595,6 +599,11 @@ class T3CodeCoreTest {
         assertEquals("E: no network", T3CodeCore.readAgentToolsError(runtimeDir))
         assertTrue(File(root, T3CodeCore.AGENT_TOOLS_GUIDE_REL).isFile)
         assertTrue(Files.isSymbolicLink(File(root, "etc/claude-code/CLAUDE.md").toPath()))
+        assertTrue(File(agyGlobalPlugin, "plugin.json").isFile)
+        assertTrue(Files.isSymbolicLink(File(agyGlobalPlugin, "rules/AGENTS.md").toPath()))
+        assertTrue(File(agyProfilePlugin, "plugin.json").isFile)
+        assertTrue(Files.isSymbolicLink(File(agyProfilePlugin, "rules/AGENTS.md").toPath()))
+        assertEquals("# user gemini\n", userGemini.readText())
         val codexToml = File(root, "etc/codex/managed_config.toml")
         assertTrue(codexToml.isFile)
         assertTrue(codexToml.readText().startsWith(T3CodeCore.AGENT_TOOLS_MARKER))
@@ -622,6 +631,9 @@ class T3CodeCoreTest {
         assertFalse(File(root, T3CodeCore.AGENT_TOOLS_GUIDE_REL).exists())
         assertFalse(Files.exists(File(root, "etc/claude-code/CLAUDE.md").toPath()))
         assertFalse(codexToml.exists())
+        assertFalse(agyGlobalPlugin.exists())
+        assertFalse(agyProfilePlugin.exists())
+        assertEquals("# user gemini\n", userGemini.readText())
 
         // User-owned files and dangling symlinks in /etc/claude-code and /etc/codex are preserved.
         val userClaude = File(root, "etc/claude-code/CLAUDE.md").apply { writeText("# custom user file\n") }

@@ -22,8 +22,9 @@ object T3CodeCore {
     const val BASE_DIR = "/root/.t3"
     const val RUNTIME_DIR = "/opt/t3code"
     const val T3_BIN = "$RUNTIME_DIR/t3"
-    const val AGENT_TOOLS_STAMP_VERSION = "1"
+    const val AGENT_TOOLS_STAMP_VERSION = "2"
     const val AGENT_TOOLS_MARKER = "# Managed by Homedroid T3 Code agent tools"
+    const val AGENT_TOOLS_PLUGIN_NAME = "homedroid-agent-tools"
     const val AGENT_TOOLS_GUIDE_REL = "etc/homedroid/t3code-agents.md"
     const val AGENT_TOOLS_STAMP_REL = "etc/homedroid/.agent-tools-ready"
     const val AGENT_TOOLS_SCRIPT_NAME = "agent-tools.sh"
@@ -433,6 +434,9 @@ object T3CodeCore {
             CLAUDE_FILE="${'$'}ROOT/etc/claude-code/CLAUDE.md"
             CODEX_DIR="${'$'}ROOT/etc/codex"
             CODEX_FILE="${'$'}ROOT/etc/codex/managed_config.toml"
+            AGY_PLUGIN="$AGENT_TOOLS_PLUGIN_NAME"
+            AGY_GLOBAL_PLUGINS="${'$'}ROOT/root/.gemini/config/plugins"
+            AGY_PROFILES_DIR="${'$'}ROOT/root/.t3/userdata/providers/antigravity"
             MARKER="$AGENT_TOOLS_MARKER"
             OPT_DIR="${'$'}ROOT$RUNTIME_DIR"
             FLAG_FILE="${'$'}OPT_DIR/$AGENT_TOOLS_FLAG_NAME"
@@ -440,6 +444,27 @@ object T3CodeCore {
             LOCK_FILE="${'$'}OPT_DIR/.apt.lock"
             USR_BIN="${'$'}ROOT/usr/bin"
             LOCAL_BIN="${'$'}ROOT/usr/local/bin"
+
+            write_agy_plugin() {
+              pdir="${'$'}1/${'$'}AGY_PLUGIN"
+              if [ -e "${'$'}pdir/rules/AGENTS.md" ] || [ -L "${'$'}pdir/rules/AGENTS.md" ]; then
+                if [ ! -L "${'$'}pdir/rules/AGENTS.md" ] || [ "${'$'}(readlink "${'$'}pdir/rules/AGENTS.md" 2>/dev/null || true)" != "${'$'}GUIDE_FILE" ]; then
+                  return 0
+                fi
+              fi
+              mkdir -p "${'$'}pdir/rules"
+              printf '{"name":"%s"}\n' "${'$'}AGY_PLUGIN" > "${'$'}pdir/plugin.json.tmp.${'$'}${'$'}"
+              mv -f "${'$'}pdir/plugin.json.tmp.${'$'}${'$'}" "${'$'}pdir/plugin.json"
+              ln -sfn "${'$'}GUIDE_FILE" "${'$'}pdir/rules/AGENTS.md"
+            }
+
+            remove_agy_plugin() {
+              pdir="${'$'}1/${'$'}AGY_PLUGIN"
+              if [ -L "${'$'}pdir/rules/AGENTS.md" ] && [ "${'$'}(readlink "${'$'}pdir/rules/AGENTS.md" 2>/dev/null || true)" = "${'$'}GUIDE_FILE" ]; then
+                rm -f "${'$'}pdir/rules/AGENTS.md" "${'$'}pdir/plugin.json"
+                rmdir "${'$'}pdir/rules" "${'$'}pdir" 2>/dev/null || true
+              fi
+            }
 
             write_guide() {
               mkdir -p "${'$'}GUIDE_DIR" "${'$'}CLAUDE_DIR" "${'$'}CODEX_DIR"
@@ -463,6 +488,14 @@ object T3CodeCore {
                 } > "${'$'}CODEX_FILE.tmp.${'$'}${'$'}"
                 mv -f "${'$'}CODEX_FILE.tmp.${'$'}${'$'}" "${'$'}CODEX_FILE"
               fi
+
+              write_agy_plugin "${'$'}AGY_GLOBAL_PLUGINS"
+              if [ -d "${'$'}AGY_PROFILES_DIR" ]; then
+                for prof in "${'$'}AGY_PROFILES_DIR"/*; do
+                  [ -d "${'$'}prof/config" ] || continue
+                  write_agy_plugin "${'$'}prof/config/plugins"
+                done
+              fi
             }
 
             remove_guide() {
@@ -472,6 +505,13 @@ object T3CodeCore {
               fi
               if [ -f "${'$'}CODEX_FILE" ] && [ ! -L "${'$'}CODEX_FILE" ] && [ "${'$'}(head -n 1 "${'$'}CODEX_FILE" 2>/dev/null || true)" = "${'$'}MARKER" ]; then
                 rm -f "${'$'}CODEX_FILE"
+              fi
+              remove_agy_plugin "${'$'}AGY_GLOBAL_PLUGINS"
+              if [ -d "${'$'}AGY_PROFILES_DIR" ]; then
+                for prof in "${'$'}AGY_PROFILES_DIR"/*; do
+                  [ -d "${'$'}prof/config/plugins" ] || continue
+                  remove_agy_plugin "${'$'}prof/config/plugins"
+                done
               fi
             }
 
