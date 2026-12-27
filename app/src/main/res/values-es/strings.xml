@@ -158,7 +158,7 @@
     <string name="service_ssh">SSH &amp; SFTP</string>
     <string name="service_web_terminal">Terminal web</string>
     <string name="home_ssh_off_short">SSH &amp; SFTP desactivado</string>
-    <string name="home_ssh_off_detail">SSH &amp; SFTP está desactivado. Este proceso se ejecuta solo en loopback para la terminal web integrada.</string>
+    <string name="home_ssh_off_detail">SSH &amp; SFTP está desactivado. Este proceso se ejecuta solo localmente para la terminal web integrada.</string>
     <string name="service_web">Alojamiento web</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>

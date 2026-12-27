@@ -156,7 +156,7 @@
     <string name="service_ssh">SSH 與 SFTP</string>
     <string name="service_web_terminal">網頁終端機</string>
     <string name="home_ssh_off_short">SSH 與 SFTP 已關閉</string>
-    <string name="home_ssh_off_detail">SSH 與 SFTP 已關閉。此程序僅在 loopback 上執行，用於內建網頁終端機。</string>
+    <string name="home_ssh_off_detail">SSH 與 SFTP 已關閉。此程序僅在本機執行，用於內建網頁終端機。</string>
     <string name="service_web">網站代管</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>

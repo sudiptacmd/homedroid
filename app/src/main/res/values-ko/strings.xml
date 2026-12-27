@@ -156,7 +156,7 @@
     <string name="service_ssh">SSH 및 SFTP</string>
     <string name="service_web_terminal">웹 터미널</string>
     <string name="home_ssh_off_short">SSH 및 SFTP 꺼짐</string>
-    <string name="home_ssh_off_detail">SSH 및 SFTP가 꺼져 있습니다. 이 프로세스는 내장 웹 터미널을 위해 loopback에서만 실행됩니다.</string>
+    <string name="home_ssh_off_detail">SSH 및 SFTP가 꺼져 있습니다. 이 프로세스는 내장 웹 터미널을 위해 로컬에서만 실행됩니다.</string>
     <string name="service_web">웹 호스팅</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>

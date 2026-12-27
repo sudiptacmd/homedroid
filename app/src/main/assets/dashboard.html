@@ -2086,6 +2086,9 @@ const DASH_ROWS = [
   ['Dashboard on port 8800, SSH and SFTP on 8022 · Tailscale names work from your tailnet', 'Painel na porta 8800, SSH e SFTP na 8022 · os nomes do Tailscale funcionam na sua tailnet', 'لوحة التحكم على المنفذ 8800 وSSH وSFTP على 8022 · تعمل أسماء Tailscale من شبكة tailnet الخاصة بك', 'Панель на порту 8800, SSH и SFTP на 8022 · имена Tailscale работают из вашей tailnet', 'Dashboard auf Port 8800, SSH und SFTP auf 8022 · Tailscale-Namen funktionieren aus deinem Tailnet'],
   ['running', 'em execução', 'يعمل', 'работает', 'läuft'],
   ['SSH & SFTP', 'SSH e SFTP', 'SSH وSFTP', 'SSH и SFTP', 'SSH und SFTP'],
+  ['SSH & SFTP off', 'SSH e SFTP desligado', '\u200FSSH وSFTP متوقف', 'SSH и SFTP выключен', 'SSH & SFTP aus'],
+  ['Dashboard on port 8800', 'Painel na porta 8800', 'لوحة التحكم على المنفذ 8800', 'Панель на порту 8800', 'Dashboard auf Port 8800'],
+  ['Dashboard on port 8800 · Tailscale names work from your tailnet', 'Painel na porta 8800 · os nomes do Tailscale funcionam na sua tailnet', 'لوحة التحكم على المنفذ 8800 · تعمل أسماء Tailscale من شبكة tailnet الخاصة بك', 'Панель на порту 8800 · имена Tailscale работают из вашей tailnet', 'Dashboard auf Port 8800 · Tailscale-Namen funktionieren aus deinem Tailnet'],
   ['Logs', 'Logs', 'السجلات', 'Журналы', 'Protokolle'],
   ['Restart', 'Reiniciar', 'إعادة التشغيل', 'Перезапустить', 'Neu starten'],
   ['Web hosting', 'Hospedagem web', 'استضافة الويب', 'Веб-хостинг', 'Web-Hosting'],
@@ -7987,11 +7990,14 @@ function paintVitals(el, d) {
 }
 function paintReach(el, d) {
   const s = d.status, ts = d.modules.core.find(x => x.id === 'tailscale')?.tailscale?.status;
+  const sshOn = d.modules.core.find(x => x.id === 'ssh')?.enabled !== false;
   const tsAddrs = ts?.state === 'Running' ? [ts.dnsName?.split('.')[0], ...(ts.ips || []).filter(ip => !ip.includes(':'))].filter(Boolean) : [];
+  const reachHint = (sshOn ? `Dashboard on port 8800, SSH and SFTP on ${sshPort()}` : 'Dashboard on port 8800')
+    + (tsAddrs.length ? ' · Tailscale names work from your tailnet' : '');
   setHTML($('#ovReach', el), s.ips.length || tsAddrs.length
     ? s.ips.map(ip => `<span class="mono">${esc(ip.includes(':') ? `[${ip}]` : ip)}</span>`).join('')
       + tsAddrs.map(a => `<span class="mono" title="Tailscale">${esc(a)}</span>`).join('')
-      + `<span class="hint" style="margin-left:4px">Dashboard on port 8800, SSH and SFTP on ${sshPort()}${tsAddrs.length ? ' · Tailscale names work from your tailnet' : ''}</span>`
+      + `<span class="hint" style="margin-left:4px">${reachHint}</span>`
     : '<span class="muted">No network connection</span>');
 }
 function paintServices(el, d) {
@@ -7999,7 +8005,14 @@ function paintServices(el, d) {
   setHTML($('#ovSvcHead', el), `Services · ${running} of ${services.length} running${crashing ? ' · <span style="color:var(--bad)">some keep crashing</span>' : ''}`);
   // Name each process after the module or deployment it belongs to.
   const owner = {};
-  m.core.forEach(x => owner[{ssh: 'sshd', web: 'caddy', tunnel: 'cloudflared', tailscale: 'tailscaled'}[x.id]] = {name: x.name, port: x.id === 'web' ? x.port : 0});
+  m.core.forEach(x => {
+    const off = x.id === 'ssh' && x.enabled === false;
+    owner[{ssh: 'sshd', web: 'caddy', tunnel: 'cloudflared', tailscale: 'tailscaled'}[x.id]] = {
+      name: off ? t('Web terminal') : x.name,
+      port: x.id === 'web' ? x.port : 0,
+      note: off ? t('SSH & SFTP off') : '',
+    };
+  });
   m.apps.forEach(x => (x.services || [x.id]).forEach((svc, i, all) => {
     const locked = !!x.loginSetup?.pending;
     owner[svc] = {name: all.length > 1 ? `${x.name} · ${svc.slice(x.id.length + 1)}` : x.name, port: i === all.length - 1 && x.openable !== false && !locked ? x.port : 0};
@@ -8011,7 +8024,7 @@ function paintServices(el, d) {
     return `<div class="item">
       <span class="dot ${esc(v.state)}" title="${esc(v.state)}"></span>
       <div class="grow"><div class="name ellipsis" translate="no">${esc(o.name)}</div>
-        <div class="hint">${esc(v.state)}${v.restarts ? ` · ${v.restarts} restart${v.restarts > 1 ? 's' : ''}` : ''}</div></div>
+        <div class="hint">${esc(v.state)}${o.note ? ` · ${esc(o.note)}` : ''}${v.restarts ? ` · ${v.restarts} restart${v.restarts > 1 ? 's' : ''}` : ''}</div></div>
       <div class="acts">
         ${o.port && v.state === 'running' ? `<a class="btn ghost sm icon" href="${appUrl(o.port)}" target="_blank" rel="noopener" title="Open :${o.port}" aria-label="Open">${icon('external')}</a>` : ''}
         <button class="btn ghost sm icon" data-act="logs" data-svc="${esc(v.name)}" data-name="${esc(o.name)}" title="Logs" aria-label="Logs">${icon('logs')}</button>

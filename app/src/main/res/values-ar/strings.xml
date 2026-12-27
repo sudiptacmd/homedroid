@@ -167,7 +167,7 @@
     <string name="service_ssh">\u200FSSH وSFTP</string>
     <string name="service_web_terminal">طرفية الويب</string>
     <string name="home_ssh_off_short">\u200FSSH وSFTP متوقف</string>
-    <string name="home_ssh_off_detail">SSH وSFTP متوقف. تعمل هذه العملية على loopback فقط لدعم طرفية الويب المدمجة.</string>
+    <string name="home_ssh_off_detail">\u200FSSH وSFTP متوقف. تعمل هذه العملية محلياً فقط لدعم طرفية الويب المدمجة.</string>
     <string name="service_web">استضافة الويب</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>

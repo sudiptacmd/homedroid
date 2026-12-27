@@ -162,7 +162,7 @@
     <string name="service_ssh">SSH и SFTP</string>
     <string name="service_web_terminal">Веб-терминал</string>
     <string name="home_ssh_off_short">SSH и SFTP выключен</string>
-    <string name="home_ssh_off_detail">SSH и SFTP выключен. Этот процесс работает только на loopback для встроенного веб-терминала.</string>
+    <string name="home_ssh_off_detail">SSH и SFTP выключен. Этот процесс работает только локально для встроенного веб-терминала.</string>
     <string name="service_web">Веб-хостинг</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>
