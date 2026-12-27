@@ -154,7 +154,7 @@ object Services {
                     }
                     for ((name, runCmd, bindsAndEnv) in runs) {
                         val (binds, env) = bindsAndEnv
-                        add(Spec(name, waitFor(dir, alpine.daemonCommand(name, runCmd, env, binds)), procEnv))
+                        add(Spec(name, waitFor(dir, alpine.daemonCommand(name, runCmd, env, binds, sysvipc = EngramCloudCore.needsSysvipc(name))), procEnv))
                     }
                 } else {
                     for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv))

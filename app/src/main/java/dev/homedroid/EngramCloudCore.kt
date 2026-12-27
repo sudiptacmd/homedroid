@@ -160,6 +160,9 @@ object EngramCloudCore {
     fun activeServiceNames(cloudEnabled: Boolean): List<String> =
         if (cloudEnabled) ALL_SERVICE_NAMES else listOf(APP_ID)
 
+    /** PostgreSQL requires proot `--sysvipc` on Android kernels (which lack System V shmget). */
+    fun needsSysvipc(daemonName: String): Boolean = daemonName == POSTGRES_DAEMON
+
     /** Whether Engram Cloud has its own HTTPS tailnet route saved in `tailscaleAppRoutes`. */
     fun tailnetOn(routesJson: String): Boolean = ROUTE in TailscaleServeCore.parseRoutes(routesJson)
 

@@ -18,6 +18,9 @@ class EngramCloudCoreTest {
             listOf("gentle-engram", "gentle-engram-postgres", "gentle-engram-cloud"),
             EngramCloudCore.activeServiceNames(true),
         )
+        assertTrue(EngramCloudCore.needsSysvipc("gentle-engram-postgres"))
+        assertFalse(EngramCloudCore.needsSysvipc("gentle-engram"))
+        assertFalse(EngramCloudCore.needsSysvipc("gentle-engram-cloud"))
     }
 
     @Test
