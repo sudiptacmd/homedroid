@@ -511,6 +511,15 @@ object AppUpdatesCore {
         )
     }
 
+    /**
+     * One status for an app made of several npm packages, [results] with the primary one first:
+     * outdated, failed or unverified in any of them wins, so "current" needs all of them.
+     */
+    fun combineNpm(results: List<UpdateInfo>): UpdateInfo =
+        listOf(STATUS_OUTDATED, STATUS_ERROR, STATUS_UNKNOWN)
+            .firstNotNullOfOrNull { status -> results.firstOrNull { it.status == status } }
+            ?: results.first()
+
     fun selectUpdateAllIds(eligibleIds: List<String>, requestedIds: Set<String>?): List<String> =
         eligibleIds.filter { requestedIds == null || it in requestedIds }
 

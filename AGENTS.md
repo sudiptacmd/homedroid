@@ -54,6 +54,8 @@ Choose the highest-priority driver that works cleanly inside unrooted Android/pr
    "update": { "kind": "npm", "package": "<npm-package>" }
    ```
    - `install` must install that package with `npm install -g` (scoped names are allowed).
+   - If `install` brings more global packages, list every other one in `"extraPackages"`: the app is
+     `current` only when all of them were verified.
    - Reads the installed version from the global `node_modules/<package>/package.json` in Alpine and
      compares it with `https://registry.npmjs.org/<package>/latest`.
 

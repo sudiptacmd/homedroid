@@ -274,6 +274,17 @@ class AppUpdatesCoreTest {
         assertEquals(gen.token("c"), gen.token("c"))
     }
 
+    @Test fun severalNpmPackagesAreCurrentOnlyWhenAllAreVerified() {
+        val current = AppUpdatesCore.checkNpm("1.0.0", """{"version":"1.0.0"}""", nowSec = 1L)
+        val outdated = AppUpdatesCore.checkNpm("2.0.0", """{"version":"2.1.0"}""", nowSec = 1L)
+        val unknown = AppUpdatesCore.checkNpm(null, """{"version":"2.1.0"}""", nowSec = 1L)
+        val error = AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_ERROR, "3.0.0", error = "offline")
+        assertEquals(current, AppUpdatesCore.combineNpm(listOf(current, current)))
+        assertEquals(outdated, AppUpdatesCore.combineNpm(listOf(current, error, outdated)))
+        assertEquals(error, AppUpdatesCore.combineNpm(listOf(current, unknown, error)))
+        assertEquals(unknown, AppUpdatesCore.combineNpm(listOf(current, unknown)))
+    }
+
     @Test fun localEvaluationsSerializeIdenticallyAcrossPolls() {
         val images = mapOf("server" to "docker.io/library/nginx:1.27.0")
         val oci = { AppUpdatesCore.checkOci(images, images).toJson().toString() }

@@ -275,34 +275,12 @@ object AppUpdates {
             val userAgent = "Homedroid/$versionName"
             for (app in npmApps) {
                 val pkg = app.update.packageName
-                val instVer = AppUpdatesCore.readNpmInstalled(alpine.root, pkg)
                 if (pkg == null) {
-                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, instVer, checkedAt = nowSec))
+                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN, checkedAt = nowSec))
                     continue
                 }
-                try {
-                    val conn = (URL("https://registry.npmjs.org/$pkg/latest").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15_000
-                        readTimeout = 30_000
-                        setRequestProperty("User-Agent", userAgent)
-                        setRequestProperty("Accept", "application/json")
-                    }
-                    try {
-                        if (conn.responseCode != 200) throw IOException("npm registry returned HTTP ${conn.responseCode}")
-                        val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-                        publish(app.id, tokens[app.id], AppUpdatesCore.checkNpm(instVer, body, nowSec))
-                    } finally {
-                        conn.disconnect()
-                    }
-                } catch (e: Exception) {
-                    val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-                    publish(app.id, tokens[app.id], AppUpdatesCore.UpdateInfo(
-                        status = AppUpdatesCore.STATUS_ERROR,
-                        installedVersion = instVer,
-                        error = reason,
-                        checkedAt = nowSec,
-                    ))
-                }
+                val results = (listOf(pkg) + app.update.extraPackages).map { checkNpmPackage(alpine, it, userAgent, nowSec) }
+                publish(app.id, tokens[app.id], AppUpdatesCore.combineNpm(results))
             }
         }
 
@@ -334,6 +312,33 @@ object AppUpdates {
             }
         }
         return completed
+    }
+
+    private fun checkNpmPackage(alpine: Alpine, pkg: String, userAgent: String, nowSec: Long): AppUpdatesCore.UpdateInfo {
+        val instVer = AppUpdatesCore.readNpmInstalled(alpine.root, pkg)
+        return try {
+            val conn = (URL("https://registry.npmjs.org/$pkg/latest").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("User-Agent", userAgent)
+                setRequestProperty("Accept", "application/json")
+            }
+            try {
+                if (conn.responseCode != 200) throw IOException("npm registry returned HTTP ${conn.responseCode}")
+                val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+                AppUpdatesCore.checkNpm(instVer, body, nowSec)
+            } finally {
+                conn.disconnect()
+            }
+        } catch (e: Exception) {
+            val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+            AppUpdatesCore.UpdateInfo(
+                status = AppUpdatesCore.STATUS_ERROR,
+                installedVersion = instVer,
+                error = reason,
+                checkedAt = nowSec,
+            )
+        }
     }
 
     private fun stampStatus(

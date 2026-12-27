@@ -55,6 +55,8 @@ class UpdateSpec(
     val target: String? = null,
     val source: String? = null,
     val packageName: String? = null,
+    /** Further global npm packages the install brings, checked along with [packageName]. */
+    val extraPackages: List<String> = emptyList(),
     val venv: String? = null,
 )
 
@@ -327,6 +329,7 @@ class Apps(ctx: Context, private val paths: Paths) {
                 target = o.optString("target").ifEmpty { null },
                 source = o.optString("source").ifEmpty { null },
                 packageName = o.optString("package").ifEmpty { null },
+                extraPackages = o.optJSONArray("extraPackages")?.strings().orEmpty(),
                 venv = o.optString("venv").ifEmpty { null },
             )
         }
