@@ -204,6 +204,65 @@ const shareCopy = {
     saveError: "Die Zieldatei konnte nicht geöffnet werden. Wähle einen anderen Speicherort und versuche es erneut.",
     progress: "{bytes} von {total} · {rate}/s",
   },
+  fa: {
+    title: 'Direct Share',
+    lead: 'این صفحه را روی هر دو دستگاه باز کنید، سپس گیرنده را انتخاب کنید.',
+    devices: 'دستگاه‌های در دسترس',
+    thisDevice: 'این دستگاه: {name}',
+    looking: 'در حال جست‌وجوی دستگاه‌ها…',
+    none: 'برنامه Direct Share را روی دستگاه دیگری در این شبکه باز کنید.',
+    busyPeer: '{name} مشغول است',
+    choosePeer: 'اتصال به {name}',
+    peerLeft: 'آن دستگاه مشغول است یا خارج شده است. دوباره تلاش کنید.',
+    computer: 'کامپیوتر {code}',
+    phone: 'گوشی {code}',
+    tablet: 'تبلت {code}',
+    browser: 'مرورگر {code}',
+    lanHttp: 'فایل‌ها حین انتقال رمزگذاری می‌شوند. در این صفحه HTTP، هویت دستگاه قابل تایید نیست. از آن در شبکه‌ای که به آن اعتماد دارید استفاده کنید.',
+    lanOnly: 'همان آدرس Direct Share را از شبکه محلی روی هر دو دستگاه باز کنید.',
+    create: 'ایجاد دعوت‌نامه',
+    join: 'پیوستن به انتقال',
+    disconnect: 'قطع اتصال',
+    dashboard: 'باز کردن داشبورد',
+    inviteLabel: 'لینک دعوت‌نامه یک‌بارمصرف',
+    copy: 'کپی لینک',
+    copied: 'دعوت‌نامه کپی شد.',
+    copyManually: 'لینک دعوت‌نامه را انتخاب و کپی کنید.',
+    https: 'این صفحه را از یک آدرس HTTPS معتبر باز کنید. از پروکسی معکوس HTTPS فعلی خود استفاده کنید یا آدرس HTTPS خصوصی داشبورد را با Tailscale فعال کنید.',
+    unsupported: 'این مرورگر از انتقال مستقیم فایل پشتیبانی نمی‌کند. یک مرورگر به‌روز امتحان کنید.',
+    signIn: 'از این آدرس وارد داشبورد شوید، سپس برای ایجاد دعوت‌نامه برگردید.',
+    inviteReady: 'این لینک را به صورت خصوصی برای دستگاه دیگر بفرستید. پس از پنج دقیقه منقضی می‌شود.',
+    inviteReceived: 'برای اتصال به مرورگر دیگر به این دعوت‌نامه بپیوندید.',
+    expired: 'این دعوت‌نامه منقضی شده یا قبلا استفاده شده است. لینک جدیدی درخواست کنید.',
+    busy: 'تعداد دعوت‌نامه‌های باز بیش از حد مجاز است. منتظر انقضای یک دعوت‌نامه بمانید و دوباره تلاش کنید.',
+    connecting: 'در حال یافتن مسیر مستقیم بین دستگاه‌ها…',
+    connected: 'اتصال رمزگذاری‌شده مستقیم فعال است.',
+    connectedTo: 'متصل به {name}.',
+    noPath: 'برقراری اتصال مستقیم ممکن نشد. بررسی کنید که هر دو دستگاه روی یک شبکه باشند و بتوانند به یکدیگر دسترسی داشته باشند.',
+    closed: 'اتصال بسته شد.',
+    offline: 'برای تکمیل جفت‌سازی دسترسی به Homedroid ممکن نشد. یک دعوت‌نامه جدید امتحان کنید.',
+    protocol: 'انتقال قطع شد. برای تلاش دوباره، مجددا متصل شوید.',
+    sendTitle: 'ارسال فایل‌ها',
+    receiveTitle: 'انتقال ورودی',
+    choose: 'انتخاب فایل‌ها',
+    send: 'ارسال',
+    batchName: '{count} فایل',
+    selectionLimit: 'در هر انتقال حداکثر {limit} فایل انتخاب کنید.',
+    accept: 'پذیرفتن',
+    decline: 'رد کردن',
+    download: 'دانلود {name}',
+    awaiting: 'در انتظار تایید دستگاه دیگر…',
+    finishing: 'در انتظار پایان ذخیره‌سازی در دستگاه دیگر…',
+    sent: 'توسط دستگاه دیگر دریافت شد.',
+    declined: 'دستگاه دیگر انتقال را رد کرد.',
+    saved: 'انتقال ذخیره شد.',
+    ready: 'انتقال دریافت شد و آماده دانلود است.',
+    clearDownloads: 'پاک کردن دانلودها',
+    downloadFirst: 'پس از پایان ذخیره دانلودهای قبلی، آن‌ها را پاک کنید.',
+    tooLarge: 'برای دریافت بیشتر از {limit}، برنامه Direct Share را از یک آدرس HTTPS معتبر در مرورگری با فضای ذخیره‌سازی دیسک باز کنید.',
+    saveError: 'باز کردن فایل مقصد ممکن نشد. مکان دیگری انتخاب کنید و دوباره تلاش کنید.',
+    progress: '{bytes} از {total} · {rate}/s',
+  },
 };
 
 const channelName = 'homedroid-direct-share-v1';
@@ -563,7 +622,7 @@ async function signalRequest(action, body = {}, {keepalive = false, signal} = {}
 }
 
 function directShare() {
-  const locale = /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : /^de(?:-|$)/i.test(navigator.language) ? 'de' : 'en';
+  const locale = /^pt(?:-|$)/i.test(navigator.language) ? 'pt-BR' : /^ar(?:-|$)/i.test(navigator.language) ? 'ar' : /^fa(?:-|$)/i.test(navigator.language) ? 'fa' : /^ru(?:-|$)/i.test(navigator.language) ? 'ru' : /^de(?:-|$)/i.test(navigator.language) ? 'de' : 'en';
   const copy = (key, values = {}) => shareCopy[locale][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
   const number = new Intl.NumberFormat(locale, {maximumFractionDigits: 1, numberingSystem: 'latn'});
   const byId = id => document.getElementById(id);
@@ -584,7 +643,7 @@ function directShare() {
     return `${number.format(bytes)} ${['B', 'KiB', 'MiB', 'GiB', 'TiB'][unit]}`;
   };
   document.documentElement.lang = locale;
-  document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.dir = (locale === 'ar' || locale === 'fa') ? 'rtl' : 'ltr';
   document.title = `${copy('title')} · Homedroid`;
   document.querySelectorAll('[data-copy]').forEach(node => { node.textContent = copy(node.dataset.copy); });
 

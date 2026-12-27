@@ -106,7 +106,7 @@ class GateCoreTest {
     }
 
     @Test fun theLoginPageIsCompleteInEveryLanguage() {
-        assertEquals(listOf("en", "pt-BR", "ar", "ru", "de", "es", "zh-TW", "zh-CN"), GateCore.COPY.map { it.lang })
+        assertEquals(listOf("en", "pt-BR", "ar", "ru", "de", "es", "zh-TW", "zh-CN", "fa"), GateCore.COPY.map { it.lang })
         val english = GateCore.COPY[0]
         for (c in GateCore.COPY) {
             val words = listOf(c.lead, c.password, c.logIn, c.wrong, c.locked)
@@ -132,5 +132,10 @@ class GateCoreTest {
         assertTrue("the wait is kept", page.contains(ar.locked.replace("%1", "42")))
         assertEquals("Неверный пароль", GateCore.error(GateCore.copy("ru"), "Incorrect password"))
         assertEquals("an unknown message stays as it is", "Odd", GateCore.error(GateCore.copy("ru"), "Odd"))
+        val fa = GateCore.copy("fa-IR,en;q=0.5")
+        assertEquals("fa", fa.lang)
+        val faPage = GateCore.loginPage("Syncthing", "/", "Too many password attempts. Try again in 42 seconds.", fa)
+        assertTrue(faPage.contains("lang=\"fa\" dir=\"rtl\""))
+        assertTrue("the Persian wait is kept", faPage.contains(fa.locked.replace("%1", "42")))
     }
 }

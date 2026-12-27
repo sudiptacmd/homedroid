@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_status_label">وضعیت Homedroid</string>
+    <string name="widget_clock_label">ساعت Dock</string>
+    <string name="widget_clock_description">ساعتی که وضعیت سرور شما را نشان می‌دهد. برای باز کردن حالت Dock ضربه بزنید.</string>
+    <string name="dock_dream_label">Homedroid Dock</string>
+</resources>

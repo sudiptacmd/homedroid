@@ -14,7 +14,7 @@ const names = src => [...src.matchAll(/^(?:async )?(?:function|const) (\w+)/gm)]
 const ctx = vm.createContext({});
 vm.runInContext(html.slice(a, b) + `\nthis.api = {${names(html.slice(a, b))}};`, ctx);
 const H = ctx.api, plain = x => JSON.parse(JSON.stringify(x));
-const COPY = H.rootCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de'];
+const COPY = H.rootCopy, EN = COPY.en, LOCALES = ['en', 'pt-BR', 'ar', 'ru', 'de', 'fa'];
 const FEATURES = ['keep-alive', 'ports', 'repeater-routing', 'disks', 'cpu', 'reboot', 'chroot'];
 const placeholders = text => [...String(text).matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
 
@@ -76,7 +76,7 @@ function rootPage(language, {status = STATUS(), fail, respond} = {}) {
     switchBtn: (act, on, label, extra = '') => `<button role="switch" aria-checked="${!!on}" aria-label="${label}" data-act="${act}" ${extra}></button>`,
     isOn: btn => btn.on, setSwitch: (btn, on) => { btn.on = on; }, toast: (m, bad = false) => toasts.push([m, bad]), refresh() {},
     ask: async o => { asks.push(o); return box.answer; }, formDialog: o => { dialogs.push(o); },
-    moduleConnectionLocale: () => /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : /^ru(?:-|$)/i.test(language) ? 'ru' : /^de(?:-|$)/i.test(language) ? 'de' : 'en',
+    moduleConnectionLocale: () => /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : /^fa(?:-|$)/i.test(language) ? 'fa' : /^ru(?:-|$)/i.test(language) ? 'ru' : /^de(?:-|$)/i.test(language) ? 'de' : 'en',
     registerPage() {}, ACT: {},
     api: async (path, o = {}) => {
       calls.push([path, o.method || 'GET', o.body]);

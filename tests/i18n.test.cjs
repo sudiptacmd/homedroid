@@ -173,6 +173,7 @@ const ADDED = [
   ["Korean", "values-ko", "ko", "KOREAN"],
   ["German", "values-de", "de", "GERMAN"],
   ["Simplified Chinese", "values-zh-rCN", "zh-CN", "SIMPLIFIED_CHINESE"],
+  ["Persian", "values-fa", "fa", "PERSIAN"],
 ];
 
 for (const [name, dir, locale, constant] of ADDED) {
@@ -213,6 +214,10 @@ test("Arabic is laid out right to left with digits that can be typed elsewhere",
   assert.match(core, /const val ARABIC_TAG = "ar-u-nu-latn"/);
   // Ports, addresses and commands stay in Western digits inside the Arabic copy too.
   for (const [key, body] of catalog(read(AR)).strings) assert.doesNotMatch(body, /[\u0660-\u0669]/, `${key} uses Arabic-Indic digits`);
+  assert.match(core, /const val PERSIAN_TAG = "fa-u-nu-latn"/);
+  for (const [key, body] of catalog(read(path.join(root, "app/src/main/res/values-fa/strings.xml"))).strings) {
+    assert.doesNotMatch(body, /[\u0660-\u0669\u06f0-\u06f9]/, `${key} uses non-Western digits`);
+  }
 });
 
 test("navigation uses the target activity as the selected tab identity", () => {
@@ -226,7 +231,7 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN, PERSIAN\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");

@@ -181,6 +181,7 @@
     <string name="settings_language_spanish">Español</string>
     <string name="settings_language_russian">Русский</string>
     <string name="settings_language_korean">한국어</string>
+    <string name="settings_language_persian">فارسی</string>
     <string name="settings_display">화면</string>
     <string name="settings_theme">테마</string>
     <string name="settings_theme_body">OLED 블랙은 전력을 아끼고 OLED 화면에 가장 부담이 적습니다</string>

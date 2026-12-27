@@ -25,7 +25,7 @@ const tags = s => (String(s).match(/<\/?[a-z0-9]+>/g) || []).sort().join(',');
 const cells = cell => typeof cell === 'string' ? [cell] : Object.values(cell);
 
 test('every catalogue row has one cell per locale, with the same placeholders and markup', () => {
-  assert.deepEqual([...base.DASH_LOCALES], ['pt-BR', 'ar', 'ru', 'de']);
+  assert.deepEqual([...base.DASH_LOCALES], ['pt-BR', 'ar', 'ru', 'de', 'fa']);
   assert.ok(base.DASH_ROWS.length > 800, 'the catalogue is populated');
   const seen = new Set();
   for (const row of base.DASH_ROWS) {
@@ -46,7 +46,7 @@ test('every catalogue row has one cell per locale, with the same placeholders an
 test('the dashboard language follows the saved choice or the browser, and unknown languages stay English', () => {
   const pick = (l, saved) => base.dashLocale(l, saved === undefined ? null : saved);
   assert.equal(pick('pt-BR'), 'pt-BR'); assert.equal(pick('pt-PT'), 'pt-BR');
-  assert.equal(pick('ar-EG'), 'ar'); assert.equal(pick('ru-RU'), 'ru');
+  assert.equal(pick('ar-EG'), 'ar'); assert.equal(pick('fa-IR'), 'fa'); assert.equal(pick('ru-RU'), 'ru');
   assert.equal(pick('de-DE'), 'de'); assert.equal(pick('de-AT'), 'de'); assert.equal(pick('de_CH'), 'de');
   assert.equal(pick('en-US'), 'en'); assert.equal(pick('fr'), 'en');
   // No Spanish or Traditional Chinese catalogue yet: they fall back to English instead of a partial page.
@@ -92,13 +92,15 @@ test('secondary dashboard catalogues resolve German browser locales', () => {
     assert.match(script.slice(copy, body), /^\s{4}de\s*:/m, token + ' has no German copy');
   }
 });
-test('Arabic switches to right to left; other locales stay left to right', () => {
-  const ar = load('ar'), ru = load('ru'), de = load('de'), en = load('en');
+test('Arabic and Persian switch to right to left; other locales stay left to right', () => {
+  const ar = load('ar'), fa = load('fa'), ru = load('ru'), de = load('de'), en = load('en');
   assert.equal(ar.documentElement.dir, 'rtl'); assert.equal(ar.documentElement.lang, 'ar');
+  assert.equal(fa.documentElement.dir, 'rtl'); assert.equal(fa.documentElement.lang, 'fa');
   assert.equal(ru.documentElement.dir, 'ltr'); assert.equal(ru.documentElement.lang, 'ru');
   assert.equal(de.documentElement.dir, 'ltr'); assert.equal(de.documentElement.lang, 'de');
   assert.equal(en.documentElement.lang, 'en'); assert.equal(en.observed.length, 0);
   assert.equal(ar.observed.length, 1, 'the translator watches the page');
+  assert.equal(fa.observed.length, 1, 'the translator watches the page in Persian');
 });
 
 test('page titles, navigation and section blurbs in the static markup all have rows', () => {

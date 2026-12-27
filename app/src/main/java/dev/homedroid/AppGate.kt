@@ -128,6 +128,8 @@ object GateCore {
             "密碼錯誤", "密碼嘗試次數過多。請在 %1 秒後再試。"),
         Copy("zh-CN", "请使用 Homedroid 控制台密码登录，密码显示在手机上的 Homedroid 应用中。", "密码", "登录",
             "密码错误", "密码尝试次数过多。请在 %1 秒后再试。"),
+        Copy("fa", "با رمز عبور داشبورد Homedroid که در برنامه Homedroid روی گوشی نمایش داده می‌شود وارد شوید.", "رمز عبور", "ورود",
+            "رمز عبور نادرست است", "تعداد تلاش‌های اشتباه رمز عبور زیاد بود. %1 ثانیه دیگر دوباره امتحان کنید."),
     )
 
     /** The first of the browser's languages the page is translated into; English otherwise. */
@@ -156,7 +158,7 @@ object GateCore {
 
     /** A self-contained page (no scripts, no outside resources) with the login form. */
     fun loginPage(app: String, next: String, error: String?, c: Copy = COPY[0]): String = """<!doctype html>
-<html lang="${c.lang}" dir="${if (c.lang == "ar") "rtl" else "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="${c.lang}" dir="${if (c.lang == "ar" || c.lang == "fa") "rtl" else "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><title>${esc(app)} · Homedroid</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:Canvas;color:CanvasText}
 form{width:min(340px,90vw);display:flex;flex-direction:column;gap:12px}h1{font-size:20px;margin:0}p{margin:0;opacity:.8}
