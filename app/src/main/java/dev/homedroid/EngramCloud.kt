@@ -140,7 +140,7 @@ object EngramCloud {
         return try {
             SQLiteDatabase.openDatabase(
                 db.path, null,
-                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLOCATORS,
+                SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
                 DatabaseErrorHandler { },
             ).use { d ->
                 d.rawQuery("SELECT project FROM sync_enrolled_projects", null).use { c ->
