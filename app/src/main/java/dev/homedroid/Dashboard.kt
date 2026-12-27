@@ -1293,7 +1293,20 @@ class Dashboard(private val ctx: Context) {
         if (!cfg.isDisabled(app.id) || app.serviceNames.any { daemon(it) != null }) {
             return Response.error(409, "Turn ${app.name} off on ${cluster.name} first")
         }
-        return Response(200, ByteArray(0), "application/octet-stream", stream = { AppArchive.write(roots, it) })
+        // A local job (restore, clear data) may be replacing these files.
+        if (PausedApps.contains(app.id)) return Response.error(409, "${app.name} is busy on ${cluster.name}")
+        return Response(200, ByteArray(0), "application/octet-stream", stream = { out ->
+            try {
+                PausedApps.during(listOf(app.id)) {
+                    // Turned on since the check above: cut the stream short rather than copy a live database.
+                    if (!cfg.isDisabled(app.id)) throw java.io.IOException("${app.name} was turned on")
+                    AppArchive.write(roots, out)
+                }
+            } finally {
+                // Turning it on during the copy was held back until now.
+                if (!cfg.isDisabled(app.id)) ServerService.reconcile(ctx)
+            }
+        })
     }
 
     /** Takes over app or deployment [id] from another phone; runs as a job on this phone. */
