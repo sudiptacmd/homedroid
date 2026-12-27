@@ -1,5 +1,9 @@
 package dev.homedroid
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit.SECONDS
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -77,5 +81,76 @@ class JobsTest {
         Jobs.finish(null)
         Jobs.begin("Moving deployment x")
         assertNull(Jobs.subject)
+    }
+
+    @Test fun idleAdmissionRefusesAnotherRequestBeforeTheJobStarts() {
+        val executor = Executors.newSingleThreadExecutor()
+        val unblock = CountDownLatch(1)
+        try {
+            executor.execute { try { unblock.await() } catch (_: InterruptedException) {} }
+            val accepted = Jobs.enqueue(executor, onlyIfIdle = true) {
+                Jobs.begin("Installing")
+                Jobs.finish(null)
+            }
+            assertNotNull(accepted)
+            assertFalse(Jobs.running)
+            assertTrue(Jobs.busy)
+            assertNull(Jobs.enqueue(executor, onlyIfIdle = true) { fail("Second job ran") })
+            unblock.countDown()
+            accepted!!.get(5, SECONDS)
+            executor.submit {}.get(5, SECONDS)
+            assertFalse(Jobs.busy)
+        } finally {
+            unblock.countDown()
+            Jobs.shutdown(executor)
+            assertTrue(executor.awaitTermination(5, SECONDS))
+        }
+    }
+
+    @Test fun rejectionAndShutdownReleaseJobsThatNeverRun() {
+        val executor = Executors.newSingleThreadExecutor()
+        val unblock = CountDownLatch(1)
+        try {
+            executor.execute { try { unblock.await() } catch (_: InterruptedException) {} }
+            val waiting = Jobs.enqueue(executor) { fail("Dropped job ran") }!!
+            assertTrue(Jobs.busy)
+            Jobs.shutdown(executor)
+            assertTrue(waiting.isCancelled)
+            assertFalse(Jobs.busy)
+            assertNull(Jobs.enqueue(executor, onlyIfIdle = true) { fail("Rejected job ran") })
+            assertFalse(Jobs.busy)
+        } finally {
+            unblock.countDown()
+            Jobs.shutdown(executor)
+            assertTrue(executor.awaitTermination(5, SECONDS))
+        }
+    }
+
+    @Test fun unexpectedFailureClearsRunningAndDoesNotReleaseTheNextJob() {
+        val executor = Executors.newSingleThreadExecutor()
+        val unblock = CountDownLatch(1)
+        val nextStarted = CountDownLatch(1)
+        try {
+            val failed = Jobs.enqueue(executor) {
+                Jobs.begin("Installing")
+                error("failed")
+            }!!
+            Jobs.enqueue(executor) {
+                nextStarted.countDown()
+                unblock.await()
+            }
+            assertThrows(ExecutionException::class.java) { failed.get(5, SECONDS) }
+            assertTrue(nextStarted.await(5, SECONDS))
+            assertFalse(Jobs.running)
+            assertEquals("failed", Jobs.error)
+            assertTrue(Jobs.busy)
+            unblock.countDown()
+            executor.submit {}.get(5, SECONDS)
+            assertFalse(Jobs.busy)
+        } finally {
+            unblock.countDown()
+            Jobs.shutdown(executor)
+            assertTrue(executor.awaitTermination(5, SECONDS))
+        }
     }
 }

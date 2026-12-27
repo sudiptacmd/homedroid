@@ -798,13 +798,13 @@ class Dashboard(private val ctx: Context) {
     }
 
     private fun checkModuleUpdates(): Response {
-        if (Jobs.running) return Response.error(409, "another install is running")
+        if (Jobs.busy) return Response.error(409, "another install is running")
         AppUpdates.maybeCheckAsync(ctx, force = true)
         return Response.json(modules())
     }
 
     private fun updateAllModules(r: Request): Response {
-        if (Jobs.running) return Response.error(409, "another install is running")
+        if (Jobs.busy) return Response.error(409, "another install is running")
         val requested = r.json().optJSONArray("ids")?.let { arr ->
             (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet()
         }?.takeIf { it.isNotEmpty() }
@@ -814,7 +814,7 @@ class Dashboard(private val ctx: Context) {
         )
         if (ids.isEmpty()) return Response.error(409, "No apps have updates available")
         alpineMigrationRefusal(apps.catalog.filter { it.id in ids }, r.json())?.let { return it }
-        ServerService.updateAll(ctx, ids)
+        if (!ServerService.updateAll(ctx, ids, onlyIfIdle = true)) return Response.error(409, "another install is running")
         return Response.json(JSONObject().put("ok", true).put("ids", jsonArray(ids)))
     }
 
@@ -966,13 +966,15 @@ class Dashboard(private val ctx: Context) {
     /** Queues a background job to install the chosen Paper release and matching Java runtime. */
     private fun minecraftVersion(r: Request): Response {
         minecraftApp() ?: return Response.error(404, "Minecraft is not installed")
-        if (Jobs.running) return Response.error(409, "Another job is already running")
+        if (Jobs.busy) return Response.error(409, "Another job is already running")
         val version = try {
             MinecraftCore.parseVersionRequest(r.json())
         } catch (e: IllegalArgumentException) {
             return Response.error(400, e.message ?: "Invalid Paper version")
         }
-        ServerService.switchMinecraftVersion(ctx, version)
+        if (!ServerService.switchMinecraftVersion(ctx, version, onlyIfIdle = true)) {
+            return Response.error(409, "Another job is already running")
+        }
         return Response.json(JSONObject().put("ok", true).put("version", version).put("job", true))
     }
 
@@ -1003,7 +1005,7 @@ class Dashboard(private val ctx: Context) {
         r.method == "POST" && seg.isEmpty() -> {
             val body = try { r.json() } catch (_: Exception) { return Response.error(400, "Invalid request body") }
             val installNow = body.optBoolean("install", false)
-            if (installNow && Jobs.running) return Response.error(409, "another install is running")
+            if (installNow && Jobs.busy) return Response.error(409, "another install is running")
             val registryPassword = if (body.has("registryPassword") && !body.isNull("registryPassword")) {
                 body.optString("registryPassword")
             } else null
@@ -1012,11 +1014,10 @@ class Dashboard(private val ctx: Context) {
             } catch (e: IllegalArgumentException) {
                 return Response.error(400, e.message ?: "Invalid custom container")
             }
-            if (installNow) {
-                ServerService.install(ctx, CustomAppsCore.toAppDef(created))
-            }
+            // Someone else may have started a job while the definition was saved; it then stays uninstalled.
+            val installing = installNow && ServerService.install(ctx, CustomAppsCore.toAppDef(created), onlyIfIdle = true)
             Response.json(
-                JSONObject().put("ok", true).put("app", CustomAppsCore.toEditableJson(created)).put("installing", installNow),
+                JSONObject().put("ok", true).put("app", CustomAppsCore.toEditableJson(created)).put("installing", installing),
                 headers = mapOf("Cache-Control" to "no-store"),
             )
         }
@@ -1045,10 +1046,8 @@ class Dashboard(private val ctx: Context) {
             var updating = false
             if (installed) {
                 if (imageChanged) AppUpdates.invalidate(id)
-                if (imageChanged && updateNow && !Jobs.running) {
-                    ServerService.update(ctx, app)
-                    updating = true
-                } else {
+                updating = imageChanged && updateNow && ServerService.update(ctx, app, onlyIfIdle = true)
+                if (!updating) {
                     // Also when the new image waits for a manual update: the other edits apply now.
                     ServerService.reconcile(ctx)
                 }
@@ -1066,7 +1065,7 @@ class Dashboard(private val ctx: Context) {
             if (apps.isInstalled(app)) {
                 return Response.error(409, "Remove ${existing.name} first before deleting its definition")
             }
-            if (Jobs.running) return Response.error(409, "another install is running")
+            if (Jobs.busy) return Response.error(409, "another install is running")
             try { customApps.delete(id) } catch (e: IllegalArgumentException) {
                 return Response.error(409, e.message ?: "Could not delete")
             }
@@ -1182,29 +1181,32 @@ class Dashboard(private val ctx: Context) {
             return Response.ok()
         }
         val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
-        if (Jobs.running && action in setOf("install", "update", "remove", "clear", "setup-login")) return Response.error(409, "another install is running")
+        val jobRefusal = { Response.error(409, "another install is running") }
+        if (Jobs.busy && action in setOf("install", "update", "remove", "clear", "setup-login")) return jobRefusal()
         when (action) {
             "dismiss-setup-notice" -> {
                 if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
                 SetupNoticeCore.dismiss(apps.dataDir(app))
             }
-            "install" -> ServerService.install(ctx, app)
+            "install" -> {
+                if (!ServerService.install(ctx, app, onlyIfIdle = true)) return jobRefusal()
+            }
             "update" -> {
                 if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
                 alpineMigrationRefusal(listOf(app), r.json())?.let { return it }
-                ServerService.update(ctx, app)
+                if (!ServerService.update(ctx, app, onlyIfIdle = true)) return jobRefusal()
             }
             "remove" -> r.json().let {
                 val library = it.optBoolean("deleteLibrary")
                 if (library && !LibraryDeleteCore.confirmed(it.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
-                ServerService.uninstall(ctx, app, it.optBoolean("deleteData") || library, library)
+                if (!ServerService.uninstall(ctx, app, it.optBoolean("deleteData") || library, library, onlyIfIdle = true)) return jobRefusal()
             }
             "clear" -> {
                 if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
                 val body = r.json()
                 val library = body.optBoolean("deleteLibrary")
                 if (library && !LibraryDeleteCore.confirmed(body.optString(LibraryDeleteCore.FIELD))) return Response.error(400, LibraryDeleteCore.REFUSED)
-                ServerService.clearData(ctx, app, library)
+                if (!ServerService.clearData(ctx, app, library, onlyIfIdle = true)) return jobRefusal()
             }
             "setup-login" -> return setupAppLogin(app, r)
             "start-after" -> return setStartAfter(app, r)
@@ -1313,7 +1315,7 @@ class Dashboard(private val ctx: Context) {
     private fun startMove(kind: String, id: String, r: Request): Response {
         val body = r.json()
         val from = cluster.state.peer(body.optString("from")) ?: return Response.error(404, "Pick a phone in the cluster to move it from")
-        if (Jobs.running) return Response.error(409, "Another job is running on ${cluster.name}; wait for it to finish")
+        if (Jobs.busy) return Response.error(409, "Another job is running on ${cluster.name}; wait for it to finish")
         if (kind == "modules") {
             val app = apps.catalog.firstOrNull { it.id == id } ?: return Response.error(404, "no module $id")
             // The other phone may define this id differently, so its data and library can't be matched safely.
@@ -1324,7 +1326,11 @@ class Dashboard(private val ctx: Context) {
             if (!Regex("[a-z0-9-]{1,64}").matches(id)) return Response.error(400, "invalid deployment")
             if (deploys.get(id) != null) return Response.error(409, "${cluster.name} already has a deployment called $id")
         }
-        ServerService.move(ctx, if (kind == "modules") "app" else "deploy", id, from.id, body.optBoolean("library"), body.optBoolean("removeSource"))
+        val queued = ServerService.move(
+            ctx, if (kind == "modules") "app" else "deploy", id, from.id,
+            body.optBoolean("library"), body.optBoolean("removeSource"),
+        )
+        if (!queued) return Response.error(409, "Another job is running on ${cluster.name}; wait for it to finish")
         return Response.ok()
     }
 
