@@ -22,6 +22,7 @@ class ImageConfig(
         private val configCache = StatFileCache<ImageConfig?>()
 
         fun read(rootfs: File): ImageConfig? {
+            Oci.recover(rootfs)
             val f = File(rootfs, Oci.CONFIG_FILE)
             return configCache.get(f) { file ->
                 val c = JSONObject(file.readText())
@@ -63,7 +64,8 @@ class Oci(
         val configDigest = manifest.getJSONObject("config").getString("digest")
         val config = fetchJson(image, "blobs/$configDigest", configDigest)
 
-        val partial = File(dest.path + ".partial")
+        recover(dest)
+        val partial = partialDir(dest)
         partial.deleteRecursivelyNoFollow()
         try {
             val tar = Tar(partial, oci = true)
@@ -96,10 +98,7 @@ class Oci(
             File(partial, CONFIG_FILE).apply { delete() }.writeText(config.getJSONObject("config").toString())
             File(partial, META_FILE).delete()
             writeMeta(partial, ref, resolvedDigest)
-            dest.deleteRecursivelyNoFollow()
-            if (!partial.renameTo(dest)) throw IOException("could not move image into place")
-            ImageConfig.invalidate(dest)
-            installedRefCache.invalidate(File(dest, META_FILE))
+            replaceImage(partial, dest) { it.deleteRecursivelyNoFollow() }
             log("  done")
         } catch (t: Throwable) {
             // A failed pull must not keep hundreds of MB on the phone.
@@ -316,6 +315,35 @@ class Oci(
             fun tagged(r: String) = r.substringBefore('@').let { n -> if (n.lastIndexOf(':') > n.lastIndexOf('/')) n else null }
             val a = tagged(installed); val b = tagged(expected)
             return if (a != null && b != null) a == b else installed == expected
+        }
+
+        private val SWAP_LOCK = Any()
+
+        private fun partialDir(dest: File) = File(dest.path + ".partial")
+
+        private fun oldDir(dest: File) = File(dest.path + ".old")
+
+        /** Puts the complete image [partial] at [dest], deleting the one it replaces only afterwards. */
+        internal fun replaceImage(partial: File, dest: File, delete: (File) -> Unit) {
+            val old = oldDir(dest)
+            // Outside the lock: deleting a leftover image can take long.
+            if (dest.exists()) delete(old)
+            synchronized(SWAP_LOCK) { DirSwapCore.swap(partial, dest, old, delete) }
+            ImageConfig.invalidate(dest)
+            installedRefCache.invalidate(File(dest, META_FILE))
+            delete(old)
+        }
+
+        /**
+         * Puts the previous image back if a pull died between moving it aside and moving the new one
+         * in. The .partial folder marks that moment, so a removed image is never brought back.
+         */
+        fun recover(dest: File) {
+            if (File(dest, CONFIG_FILE).exists()) return
+            synchronized(SWAP_LOCK) {
+                val old = oldDir(dest)
+                if (!File(dest, CONFIG_FILE).exists() && old.isDirectory && partialDir(dest).isDirectory) old.renameTo(dest)
+            }
         }
 
         const val CONFIG_FILE = ".homedroid-image.json"
