@@ -471,7 +471,7 @@ class AppsActivity : MobileActivity() {
     }
 
     private fun setDisabled(app: AppDef, off: Boolean) {
-        cfg.setDisabled(app.id, off)
+        if (!cfg.setInstalledModuleDisabled(app.id, off) { apps.isInstalled(app) }) return
         if (ServerService.running) ServerService.reconcile(this)
         design.snackbar(if (off) "${app.name} is off. It stays installed." else "Turning ${app.name} on…")
         refresh()

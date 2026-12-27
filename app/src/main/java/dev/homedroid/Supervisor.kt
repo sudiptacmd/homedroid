@@ -6,6 +6,7 @@ import android.system.Os
 import android.system.OsConstants.SIGKILL
 import android.system.OsConstants.SIGTERM
 import java.io.File
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
 /**
@@ -158,6 +159,8 @@ class Supervisor internal constructor(
         @Volatile private var record: LeftoversCore.Record? = null
         @Volatile private var stopping = false
         @Volatile private var restartRequested = false
+        /** Ends a backoff sleep early. An interrupt can't: it means stop. */
+        private val wake = Semaphore(0)
         private var thread: Thread? = null
 
         fun start() {
@@ -175,6 +178,7 @@ class Supervisor internal constructor(
             restartRequested = true
             log.add("! restart requested")
             if (!killGroup(force = false)) process?.destroy()
+            wake.release()
         }
 
         fun isAlive(): Boolean = thread?.isAlive == true || process?.isAlive == true
@@ -219,6 +223,9 @@ class Supervisor internal constructor(
             var backoff = MIN_BACKOFF_MS
             if (!stopping) waitForDependencies()
             while (!stopping) {
+                // The attempt about to start satisfies any request made before it.
+                restartRequested = false
+                wake.drainPermits()
                 val t0 = clockMs()
                 val rc = try {
                     runOnce()
@@ -228,7 +235,6 @@ class Supervisor internal constructor(
                 }
                 if (stopping) break
                 if (restartRequested) {
-                    restartRequested = false
                     backoff = MIN_BACKOFF_MS
                     continue
                 }
@@ -237,12 +243,12 @@ class Supervisor internal constructor(
                 restarts++
                 state = State.BACKOFF
                 log.add("! exited with $rc, restarting in ${backoff / 1000}s")
-                try {
-                    Thread.sleep(backoff)
+                val woken = try {
+                    wake.tryAcquire(backoff, TimeUnit.MILLISECONDS)
                 } catch (_: InterruptedException) {
                     break
                 }
-                backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
+                backoff = if (woken) MIN_BACKOFF_MS else (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
             }
             state = State.STOPPED
         }
@@ -275,6 +281,8 @@ class Supervisor internal constructor(
             // Best effort: without a record the daemon still runs, it just can't be found by one later.
             record = try { records?.add(spec.name, pgid) } catch (_: Exception) { null }
             if (stopping) signalStop()
+            // Asked while this process was being started, when there was nothing to signal yet.
+            else if (restartRequested && !killGroup(force = false)) p.destroy()
             state = State.RUNNING
             p.outputStream.close()
 
