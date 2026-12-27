@@ -464,4 +464,40 @@ class T3CodeCoreTest {
         assertEquals(listOf("serve", "--https=3773", "off"), TailscaleServeCore.offCommand(route))
         assertEquals(listOf("funnel", "--https=8443", "off"), TailscaleServeCore.offCommand(route.copy(mode = "funnel", listen = 8443)))
     }
+
+    @Test
+    fun `serverEnv wires Tailscale proxy and NODE_USE_ENV_PROXY only when enabled`() {
+        val base = linkedMapOf("HOME" to "/root", "T3CODE_PORT" to "3773")
+        val off = T3CodeCore.serverEnv(base, tailscaleProxyEnabled = false)
+        assertEquals(base, off)
+        assertNull(off["HTTPS_PROXY"])
+        assertNull(off["NODE_USE_ENV_PROXY"])
+
+        val on = T3CodeCore.serverEnv(base, tailscaleProxyEnabled = true, proxyPort = 1055)
+        assertEquals("/root", on["HOME"])
+        assertEquals("3773", on["T3CODE_PORT"])
+        assertEquals("http://127.0.0.1:1055", on["HTTP_PROXY"])
+        assertEquals("http://127.0.0.1:1055", on["HTTPS_PROXY"])
+        assertEquals("127.0.0.1,localhost,::1", on["NO_PROXY"])
+        assertEquals("1", on["NODE_USE_ENV_PROXY"])
+        // Must not mutate caller's map.
+        assertNull(base["HTTPS_PROXY"])
+    }
+
+    @Test
+    fun `withTailscaleProxyWait adds tailscaled proxy port wait only when active and deduplicates`() {
+        val existingWait = StartOrderCore.Wait("gentle-engram", 7437)
+        val base = mapOf(T3CodeCore.SERVICE_NAME to listOf(existingWait))
+
+        assertEquals(base, T3CodeCore.withTailscaleProxyWait(base, t3codeRunning = false, tailscaleProxyEnabled = true))
+        assertEquals(base, T3CodeCore.withTailscaleProxyWait(base, t3codeRunning = true, tailscaleProxyEnabled = false))
+
+        val added = T3CodeCore.withTailscaleProxyWait(base, t3codeRunning = true, tailscaleProxyEnabled = true, proxyPort = 1055)
+        assertEquals(
+            listOf(existingWait, StartOrderCore.Wait("tailscaled", 1055)),
+            added[T3CodeCore.SERVICE_NAME],
+        )
+        // Idempotent when already present.
+        assertEquals(added, T3CodeCore.withTailscaleProxyWait(added, t3codeRunning = true, tailscaleProxyEnabled = true, proxyPort = 1055))
+    }
 }

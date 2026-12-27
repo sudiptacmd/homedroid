@@ -696,6 +696,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           const routes = {...(p.tailscale.appRoutes || {})};
           if (b.enabled) routes.t3code = 'tailnet'; else delete routes.t3code;
           p.tailscale.appRoutes = routes;
+          if (b.enabled) p.tailscale.proxy = true;
         } else if (s[2] === 'push') {
           if (b.enabled && now.connectOn) fail(502, 'T3 Connect already sends notifications');
           if (t3.linked) { if (t3.linkMode === 'publish_only') t3.publishAgentActivity = b.enabled; }

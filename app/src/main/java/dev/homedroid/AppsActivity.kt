@@ -911,7 +911,12 @@ class AppsActivity : MobileActivity() {
             }
         }
         val tailscale = design.switchRow(Icon.Globe, "Tailscale", getString(R.string.t3code_tailscale_supporting), false) { on ->
-            work({ T3Code.setTailscale(paths, cfg, on)?.let { last.copy(error = it) } ?: last.copy(error = null) })
+            work({
+                val prevProxy = cfg.tailscaleProxy
+                val err = T3Code.setTailscale(paths, cfg, on)
+                if (err == null && cfg.tailscaleProxy != prevProxy) ServerService.reconcile(applicationContext)
+                err?.let { last.copy(error = it) } ?: last.copy(error = null)
+            })
         }
         val push = design.switchRow(Icon.Bell, getString(R.string.t3code_push), getString(R.string.t3code_push_supporting), false) { on ->
             work({

@@ -16,6 +16,8 @@ object T3CodeCore {
     const val APP_ID = "t3code"
     const val SERVICE_NAME = "t3code-server"
     const val DEFAULT_PORT = 3773
+    const val TAILSCALE_PROXY_PORT = 1055
+    const val NO_PROXY = "127.0.0.1,localhost,::1"
     const val BASE_DIR = "/root/.t3"
     const val RUNTIME_DIR = "/opt/t3code"
     const val T3_BIN = "$RUNTIME_DIR/t3"
@@ -241,6 +243,46 @@ object T3CodeCore {
     ): String? {
         val dns = tailscaleDns?.trim()?.trimEnd('.').orEmpty()
         return if (dns.isEmpty()) null else "https://$dns:$port"
+    }
+
+    /**
+     * Environment for `t3code-server`. Homedroid runs `tailscaled` in userspace mode without a
+     * kernel tun/MagicDNS resolver, so processes inside proot get `ENOTFOUND` for `*.ts.net`
+     * peers unless outbound HTTP/HTTPS goes through Tailscale's local proxy (`127.0.0.1:1055`)
+     * with `NODE_USE_ENV_PROXY=1` (honored by T3 Code's undici/PeerLinks dispatcher).
+     */
+    fun serverEnv(
+        baseEnv: Map<String, String>,
+        tailscaleProxyEnabled: Boolean,
+        proxyPort: Int = TAILSCALE_PROXY_PORT,
+    ): Map<String, String> {
+        if (!tailscaleProxyEnabled) return baseEnv
+        val proxyUrl = "http://127.0.0.1:$proxyPort"
+        return LinkedHashMap(baseEnv).apply {
+            put("HTTP_PROXY", proxyUrl)
+            put("HTTPS_PROXY", proxyUrl)
+            put("NO_PROXY", NO_PROXY)
+            put("NODE_USE_ENV_PROXY", "1")
+        }
+    }
+
+    /**
+     * Makes `t3code-server` wait for `tailscaled`'s local proxy port at startup whenever it is
+     * configured to route outbound requests through it, preventing boot races against `127.0.0.1:1055`.
+     */
+    fun withTailscaleProxyWait(
+        waits: Map<String, List<StartOrderCore.Wait>>,
+        t3codeRunning: Boolean,
+        tailscaleProxyEnabled: Boolean,
+        proxyPort: Int = TAILSCALE_PROXY_PORT,
+    ): Map<String, List<StartOrderCore.Wait>> {
+        if (!t3codeRunning || !tailscaleProxyEnabled) return waits
+        val tsWait = StartOrderCore.Wait("tailscaled", proxyPort)
+        val existing = waits[SERVICE_NAME].orEmpty()
+        if (tsWait in existing) return waits
+        return LinkedHashMap(waits).apply {
+            put(SERVICE_NAME, existing + tsWait)
+        }
     }
 
     /** Parses the HTTPS sign-in URL and optional device code printed by `t3 connect link --publish-only --headless`. */

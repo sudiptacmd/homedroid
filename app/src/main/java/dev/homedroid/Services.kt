@@ -18,7 +18,7 @@ object Services {
     /** One process of a multi-service app, in its image's rootfs or in Alpine. */
     private fun serviceSpec(
         app: AppDef, svc: ServiceDef, apps: Apps, alpine: Alpine, p: Paths, storageDir: String?,
-        procEnv: Map<String, String>,
+        procEnv: Map<String, String>, tailscaleProxy: Boolean = false,
     ): Spec {
         val rootfs = svc.image?.let { apps.imageDir(app, it) } ?: alpine.root
         val image = svc.image?.let { ImageConfig.read(rootfs) }
@@ -28,7 +28,10 @@ object Services {
             (svc.run ?: image?.let { it.entrypoint + it.cmd }.orEmpty()) + svc.args
         }.let { if (svc.replaceCmdWithArgs) CustomAppsCore.safeArgv(it) else it }
         val secret = if (svc.env.values.any { "{{secret}}" in it }) apps.secret(app) else ""
-        val env = svc.env.mapValues { it.value.replace("{{secret}}", secret) }
+        val resolvedEnv = svc.env.mapValues { it.value.replace("{{secret}}", secret) }
+        val env = if (app.id == T3CodeCore.APP_ID) {
+            T3CodeCore.serverEnv(resolvedEnv, tailscaleProxy, Tailscale.PROXY_PORT)
+        } else resolvedEnv
         val binds = svc.binds.map { (host, guest) ->
             val path = when {
                 host == "@storage" -> storageDir ?: File(apps.dataDir(app), "storage").path
@@ -69,10 +72,16 @@ object Services {
         val catalog = apps.catalog.associate { it.id to it.after }
         val user = known.associateWith { c.startAfter(it) }.filterValues { it.isNotEmpty() }
         val running = apps.installed().filterNot { c.isDisabled(it.id) || it.id in skipAppIds }
-        return StartOrderCore.waits(
+        val base = StartOrderCore.waits(
             StartOrderCore.effective(catalog, user, known),
             running.associate { it.id to it.serviceNames },
             apps.catalog.associate { it.id to it.port },
+        )
+        return T3CodeCore.withTailscaleProxyWait(
+            waits = base,
+            t3codeRunning = running.any { it.id == T3CodeCore.APP_ID },
+            tailscaleProxyEnabled = c.tailscaleEnabled && c.tailscaleProxy,
+            proxyPort = Tailscale.PROXY_PORT,
         )
     }
 
@@ -159,7 +168,8 @@ object Services {
                         add(Spec(name, waitFor(dir, alpine.daemonCommand(name, runCmd, env, binds, sysvipc = EngramCloudCore.needsSysvipc(name))), procEnv))
                     }
                 } else {
-                    for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv))
+                    val tailscaleProxy = c.tailscaleEnabled && c.tailscaleProxy
+                    for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv, tailscaleProxy))
                 }
             }
         }

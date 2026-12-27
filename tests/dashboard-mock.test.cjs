@@ -1066,6 +1066,7 @@ test('T3 Code: each switch turns one way in on or off, and pairing needs Tailsca
 
   const on = await post('tailscale', {enabled: true});
   assert.equal(on.status, 200); assert.match(on.data.tailscaleUrl, /^https:\/\/.*:3773$/);
+  assert.equal((await f.request('tailscale')).data.proxy, true, 'enabling T3 Code Tailscale turns on the local tailnet proxy');
   const pair = await post('pair', {});
   assert.match(pair.data.pairToken, /^[A-Z0-9]{12}$/); assert.match(pair.data.pairUrl, /:3773\/pair#token=/);
 

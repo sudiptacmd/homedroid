@@ -75,6 +75,9 @@ object T3Code {
             if (on) tailscale.publish(T3CodeCore.ROUTE, true)?.let { return it }
         }
         cfg.editTailscaleAppRoutes { T3CodeCore.withTailnetRoute(it, on) }
+        // Userspace tailscaled exposes MagicDNS/tailnet dialing to proot apps via its local proxy,
+        // which T3 Code needs to link and reach peer environments (*.ts.net).
+        if (on && !cfg.tailscaleProxy) cfg.tailscaleProxy = true
         return null
     }
 

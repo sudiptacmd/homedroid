@@ -1038,8 +1038,10 @@ class Dashboard(private val ctx: Context) {
 
     /** Settings → Tailscale: gives T3 Code its own address on the tailnet, or withdraws it. */
     private fun t3CodeTailscale(r: Request) = t3CodeSwitch(r) { app, on, _ ->
-        T3Code.setTailscale(paths, cfg, on)?.let { Response.error(409, it) }
-            ?: t3CodeAnswer(T3Code.cachedStatus(alpine, apps, app, t3CodeDns()).copy(error = null))
+        val prevProxy = cfg.tailscaleProxy
+        T3Code.setTailscale(paths, cfg, on)?.let { return@t3CodeSwitch Response.error(409, it) }
+        if (cfg.tailscaleProxy != prevProxy) ServerService.reconcile(ctx)
+        t3CodeAnswer(T3Code.cachedStatus(alpine, apps, app, t3CodeDns()).copy(error = null))
     }
 
     /** Settings → Mobile push: notifications through T3 Connect without its tunnel. */
