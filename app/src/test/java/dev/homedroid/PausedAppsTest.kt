@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 class PausedAppsTest {
     @Test fun holdsAppsOnlyWhileTheJobRuns() {
@@ -27,5 +30,25 @@ class PausedAppsTest {
             assertFalse(PausedApps.contains("syncthing"))
         }
         assertFalse(PausedApps.contains("adguard"))
+    }
+
+    @Test fun overlappingJobsKeepTheAppHeldUntilTheLastOneEnds() {
+        val inside = CountDownLatch(1)
+        val finish = CountDownLatch(1)
+        val export = thread { PausedApps.during(listOf("gitea")) { inside.countDown(); finish.await(10, TimeUnit.SECONDS) } }
+        assertTrue(inside.await(10, TimeUnit.SECONDS))
+        PausedApps.during(listOf("gitea")) {
+            // The first holder ends while this one is still copying.
+            finish.countDown()
+            export.join(10_000)
+            assertFalse(export.isAlive)
+            assertTrue(PausedApps.contains("gitea"))
+        }
+        assertFalse(PausedApps.contains("gitea"))
+    }
+
+    @Test fun anIdListedTwiceIsReleased() {
+        PausedApps.during(listOf("n8n", "n8n")) { assertTrue(PausedApps.contains("n8n")) }
+        assertTrue(PausedApps.snapshot().isEmpty())
     }
 }
