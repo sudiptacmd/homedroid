@@ -757,16 +757,15 @@ class ServerService : Service() {
         Backups(this).run(ids, scheduled, pauseOnly())
     }
 
-    /** Runs a block with only that module's services stopped, and starts them again however it ends; a module turned off stays off. */
-    private fun pauseOnly(): (AppDef, () -> Unit) -> Unit {
-        val cfg = Config(this)
-        return { app, block ->
-            if (cfg.isDisabled(app.id)) block()
-            else try {
-                withAppStopped(app, block)
-            } finally {
-                runCatching { reconcileSync() }.onFailure { Jobs.line("Couldn't restart ${app.name}: ${it.message ?: it.javaClass.simpleName}") }
-            }
+    /**
+     * Runs a block with only that module's services stopped, and starts them again however it ends. A module
+     * turned off stays off, but is held too: turning it on meanwhile only takes effect once the block is done.
+     */
+    private fun pauseOnly(): (AppDef, () -> Unit) -> Unit = { app, block ->
+        try {
+            withAppStopped(app, block)
+        } finally {
+            runCatching { reconcileSync() }.onFailure { Jobs.line("Couldn't restart ${app.name}: ${it.message ?: it.javaClass.simpleName}") }
         }
     }
 
@@ -945,7 +944,7 @@ class ServerService : Service() {
             } else {
                 emptySet()
             }
-            reconcileSupervisor(forceRestart = restartNames)
+            reconcileSync(forceRestart = restartNames)
             if (unusable.isNotEmpty()) err = "No usable start command: ${unusable.joinToString()}. Set command or entrypoint."
         } catch (e: Exception) {
             err = e.message ?: e.javaClass.simpleName
@@ -964,7 +963,7 @@ class ServerService : Service() {
         var err: String? = null
         try {
             val alpine = Alpine(this, p)
-            reconcileSupervisor()
+            reconcileSync()
             for (svc in stack.services) {
                 val dir = stacks.imageDir(stack.id, svc.name)
                 alpine.removeGuestHost(dir)
@@ -1121,13 +1120,16 @@ class ServerService : Service() {
                         continue
                     }
                     if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} answered ${res.status}" })
-                    // Replace this phone's settings and database; a library is merged, never emptied.
-                    for (p in app.data) alpine.removeGuest(p)
-                    val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
-                    apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
-                    AppArchive.read(roots, res.body, foldersOnly = true) { done ->
-                        Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY)
-                        if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+                    // Held stopped, so turning it on meanwhile can't start it on half-copied data.
+                    withAppStopped(app) {
+                        // Replace this phone's settings and database; a library is merged, never emptied.
+                        for (p in app.data) alpine.removeGuest(p)
+                        val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
+                        apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
+                        AppArchive.read(roots, res.body, foldersOnly = true) { done ->
+                            Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY)
+                            if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+                        }
                     }
                     break
                 } finally {
