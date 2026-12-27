@@ -29,7 +29,7 @@ try {
   --ff-serif: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
   --ff-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
   --font-sans: var(--ff-system); --font-head: var(--font-sans); --font-mono: var(--ff-mono);
-  --duration-fast: 120ms; --duration-normal: 200ms; --radius-lg: 16px; --r: 12px; --r-sm: 8px; --ease: cubic-bezier(.2,.7,.3,1);
+  --duration-fast: 120ms; --duration-normal: 200ms; --radius-lg: 20px; --r: 14px; --r-sm: 10px; --ease: cubic-bezier(.2,.7,.3,1);
 }
 /* Themes. Every theme sets the same tokens; everything else is derived below. Add a theme: copy a block, add it to SKINS in the Layout script. */
 :root, [data-skin] {
@@ -41,8 +41,8 @@ try {
   --k-audio-bg: color-mix(in srgb, var(--k-audio) 14%, var(--surface)); --k-archive-bg: color-mix(in srgb, var(--k-archive) 14%, var(--surface));
   --chart-1: var(--accent); --chart-2: var(--ok); --chart-3: var(--warn); --chart-4: var(--bad);
 }
-:root, [data-skin="homedroid-light"] { color-scheme: light; --bg: #f6f7f9; --surface: #ffffff; --surface-2: #fafbfc; --line: #e3e6eb; --line-2: #7d879a; --text: #15171c; --text-2: #4b5261; --muted: #596375; --accent: #4f46e5; --on-accent: #ffffff; --ok: #137035; --warn: #a84b08; --bad: #c62828; --on-danger: #ffffff; --code: #f1f3f6; --term-bg: #16181d; --term-fg: #e8eaf0; }
-[data-skin="homedroid-dark"] { color-scheme: dark; --bg: #101114; --surface: #18191e; --surface-2: #1e2026; --line: #30333d; --line-2: #6b7485; --text: #f0f1f5; --text-2: #b4bac6; --muted: #a0a8b8; --accent: #a6a2ff; --on-accent: #0a0d14; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --on-danger: #101114; --code: #10131a; --term-bg: #101114; --term-fg: #f0f1f5; }
+:root, [data-skin="homedroid-light"] { color-scheme: light; --bg: #f3f5f8; --surface: #ffffff; --surface-2: #f7f9fc; --line: #e2e8f0; --line-2: #78889c; --text: #131a26; --text-2: #465266; --muted: #5a6678; --accent: #4338ca; --on-accent: #ffffff; --ok: #137035; --warn: #a84b08; --bad: #c62828; --on-danger: #ffffff; --code: #eef2f7; --term-bg: #141920; --term-fg: #e8eaf0; }
+[data-skin="homedroid-dark"] { color-scheme: dark; --bg: #0d1015; --surface: #151a22; --surface-2: #1b222c; --line: #2a3240; --line-2: #76839a; --text: #edf1f7; --text-2: #b6c0d0; --muted: #97a3b5; --accent: #a5b4fc; --on-accent: #0d1226; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --on-danger: #101114; --code: #0f141c; --term-bg: #0d1015; --term-fg: #edf1f7; }
 [data-skin="oled"] { color-scheme: dark; --bg: #000000; --surface: #0b0b0d; --surface-2: #111114; --line: #25262c; --line-2: #6c6f7a; --text: #e8e9ee; --text-2: #aeb2bd; --muted: #9a9fac; --accent: #8cb4ff; --on-accent: #000000; --ok: #4ade80; --warn: #fbbf24; --bad: #ff7b7b; --on-danger: #000000; --code: #050506; --term-bg: #000000; --term-fg: #e8e9ee; }
 [data-skin="midnight"] { color-scheme: dark; --bg: #0a0f1f; --surface: #111a33; --surface-2: #16213f; --line: #26335a; --line-2: #6c7ba6; --text: #e9eeff; --text-2: #b3bfe0; --muted: #9eacd1; --accent: #7fa6ff; --on-accent: #06102a; --ok: #5be0a0; --warn: #ffc24d; --bad: #ff8585; --on-danger: #0a0f1f; --code: #0b1226; --term-bg: #0a0f1f; --term-fg: #e9eeff; }
 [data-skin="forest"] { color-scheme: dark; --bg: #0d1411; --surface: #141f1a; --surface-2: #19281f; --line: #28392f; --line-2: #6d8a78; --text: #e8f2ec; --text-2: #b0c6b8; --muted: #9bb2a3; --accent: #6fdc9a; --on-accent: #06180e; --ok: #6fdc9a; --warn: #f2c04b; --bad: #ff8a80; --on-danger: #0d1411; --code: #0a100d; --term-bg: #0a100d; --term-fg: #e8f2ec; }
@@ -150,7 +150,7 @@ h2 { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--muted); t
 .mod-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 8px; }
 .mod-tools .seg { flex-wrap: wrap; max-width: 100%; }
 
-.badge { display: inline-flex; align-items: center; gap: 6px; height: 21px; padding: 0 8px; border-radius: 99px; font-size: calc(12px * var(--fs)); font-weight: 550; background: var(--code); color: var(--muted); white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 10px; border-radius: 99px; font-size: calc(12px * var(--fs)); font-weight: 550; background: var(--code); color: var(--muted); white-space: nowrap; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .badge.plain::before { display: none; }
 .badge.running { background: var(--ok-soft); color: var(--ok); }
@@ -224,7 +224,7 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
 .seg[data-mc-presets] button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 6px 8px; }
 /* Minecraft settings: one crisp block per decision, in the order a phone has to make it. */
 .mc-section { display: flex; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-2); }
-.mc-section-title { margin: 0; font-size: calc(11.5px * var(--fs)); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mc-section-title { margin: 0; font-size: var(--text-xs); font-weight: 650; letter-spacing: -.01em; color: var(--muted); }
 /* The Advanced block hides everything a first run does not need, one tap away. */
 .mc-advanced { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
 .mc-advanced > summary { display: flex; align-items: center; gap: 10px; padding: 14px; list-style: none; cursor: pointer; }
@@ -359,7 +359,7 @@ dialog[open] { animation: pop .14s var(--ease); }
 .guide-body ol, .guide-body ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .guide-body p { margin: 0; }
 .guide-shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--code); }
-.guide-step { font-size: calc(12px * var(--fs)); font-weight: 650; color: var(--accent); text-transform: uppercase; letter-spacing: .07em; }
+.guide-step { font-size: var(--text-xs); font-weight: 650; color: var(--accent); letter-spacing: -.01em; }
 .guide-foot { display: flex; align-items: center; gap: 8px; padding: 16px 18px; }
 .guide-dots { flex: 1; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
 .guide-dots button { width: 8px; height: 8px; border-radius: 50%; border: 0; padding: 0; background: var(--line-2); cursor: pointer; }
@@ -466,12 +466,13 @@ body { font-family: var(--font-sans); }
 .side[data-more~="down"] .nav-more:not([hidden]) { display: grid; }
 @media (prefers-reduced-motion: no-preference) { .side[data-more~="down"] .nav-more svg { animation: navnudge 2.4s ease-in-out 3; } }
 @keyframes navnudge { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(3px); } }
-.nav-group { margin: 20px 10px 6px; font-size: calc(10px * var(--fs)); line-height: 16px; color: var(--muted); font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+.nav-group { margin: 20px 10px 6px; font-size: var(--text-xs); line-height: 18px; color: var(--muted); font-weight: 650; letter-spacing: -.01em; }
 .nav a { min-height: 36px; padding: 8px 10px; font-size: var(--text-sm); border: 1px solid transparent; }
-.nav a[aria-current="page"] { border-color: var(--line); background: var(--surface); color: var(--text); box-shadow: var(--elevation-1); }
+.nav a[aria-current="page"] { border-color: color-mix(in srgb, var(--accent) 32%, transparent); background: var(--accent-soft); color: var(--accent); box-shadow: none; }
 .nav a[aria-current="page"] svg { color: var(--accent); }
 .side-foot { padding: 12px 8px 0; flex-shrink: 0; }
-.top { display: flex; grid-column: 2; position: sticky; top: 0; height: 64px; z-index: 5; align-items: center; gap: 12px; padding: 0 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top { display: flex; grid-column: 2; position: sticky; top: 0; height: 64px; z-index: 5; align-items: center; gap: 12px; padding: 0 32px; background: color-mix(in srgb, var(--surface) 84%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); border-bottom: 1px solid var(--line); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .top { background: var(--surface); } }
 .top .brand { display: none; }
 #navToggle { display: none; }
 .top .nodesel { max-width: 280px; }
@@ -495,7 +496,7 @@ h3 { font-size: var(--text-lg); letter-spacing: -.02em; margin: 0 0 16px; }
 .mod .desc { line-height: 1.65; }
 .mod-foot { border-top: 1px solid var(--line); padding-top: 16px; gap: 8px; }
 .avatar { border-radius: 12px; width: 40px; height: 40px; }
-.btn { height: 36px; font-size: var(--text-sm); transition: background var(--duration-fast), border-color var(--duration-fast); }
+.btn { height: 36px; font-size: var(--text-sm); font-weight: 600; transition: background var(--duration-fast), border-color var(--duration-fast); }
 .btn.primary { box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
 .btn.sm { height: 32px; }
 .btn.danger.solid, .toast.bad, .live-badge { color: var(--on-danger); }
@@ -727,7 +728,7 @@ html[data-solo] [data-act="customize"] { display: none !important; }
 #dock a svg.i { width: 24px; height: 24px; }
 #dock a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
 #focusMenu { position: fixed; top: 14px; right: 14px; z-index: 20; align-items: center; gap: 8px; background: var(--surface); box-shadow: var(--shadow); }
-#inspector .insp-head { font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+#inspector .insp-head { font-size: var(--text-xs); font-weight: 650; letter-spacing: -.01em; color: var(--muted); }
 #inspector .insp-row { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); min-width: 0; }
 #inspector .insp-row b { margin-left: auto; font-variant-numeric: tabular-nums; }
 #inspector .meter { margin: 2px 0 8px; }
@@ -912,7 +913,7 @@ label.check.slim { padding: 6px 10px; white-space: nowrap; }
 .once .copyline { background: var(--surface); }
 .once > .row svg.i { color: var(--warn); }
 .facts { margin: 0; display: grid; gap: 14px 24px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
-.facts dt { font-size: var(--text-xs); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 2px; }
+.facts dt { font-size: var(--text-xs); color: var(--muted); font-weight: 600; margin-bottom: 2px; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .dtable { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .dtable th { text-align: left; font-size: var(--text-xs); font-weight: 600; color: var(--muted); padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; }
@@ -1080,19 +1081,19 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--ba
 .mode-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); flex: none; background: var(--surface); }
 .mode[aria-checked="true"] .mode-dot { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 4px, var(--surface) 5px); }
 .mode-sum { color: var(--text-2); font-size: var(--text-sm); line-height: 1.55; }
-.mode-need { font-size: var(--text-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
+.mode-need { font-size: var(--text-xs); font-weight: 600; color: var(--muted); margin-top: 4px; }
 .plainlist { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text-2); font-size: var(--text-sm); line-height: 1.55; }
 .mode .plainlist { font-size: var(--text-xs); }
 .grid2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); align-items: start; }
 .mrow { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); min-height: 40px; }
 .mrow:first-of-type { border-top: 0; }
-.mrow .ml { color: var(--muted); font-size: var(--text-xs); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.mrow .ml { color: var(--muted); font-size: var(--text-xs); font-weight: 600; }
 .mrow .mv { overflow-wrap: anywhere; min-width: 0; user-select: all; }
 .mrow .mv.masked { letter-spacing: .12em; color: var(--muted); user-select: none; }
 .mrow .mv:has(.seg) { user-select: none; }
 .ports { display: grid; }
 .portrow { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: var(--text-sm); min-width: 0; }
-.portrow.phead { border-top: 0; font-size: var(--text-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding-top: 0; }
+.portrow.phead { border-top: 0; font-size: var(--text-xs); font-weight: 600; color: var(--muted); padding-top: 0; }
 .portrow .dot { flex: none; width: 9px; height: 9px; }
 .portrow.phead::before { content: ""; width: 9px; flex: none; }
 .pn { white-space: nowrap; flex: none; }
@@ -3393,8 +3394,8 @@ addEventListener('scroll', closeMenu, true);
 // tests/dashboard-prefs.test.cjs can run it on its own. Rendering is in "Appearance" below.
 const PREFS_V = 1, PREFS_MAX_BYTES = 256 * 1024;
 const SKINS = [
-  {id: 'homedroid-dark', name: 'Homedroid Dark', dark: true, bg: '#101114', surface: '#18191e', text: '#f0f1f5', accent: '#a6a2ff'},
-  {id: 'homedroid-light', name: 'Homedroid Light', dark: false, bg: '#f6f7f9', surface: '#ffffff', text: '#15171c', accent: '#4f46e5'},
+  {id: 'homedroid-dark', name: 'Homedroid Dark', dark: true, bg: '#0d1015', surface: '#151a22', text: '#edf1f7', accent: '#a5b4fc'},
+  {id: 'homedroid-light', name: 'Homedroid Light', dark: false, bg: '#f3f5f8', surface: '#ffffff', text: '#131a26', accent: '#4338ca'},
   {id: 'oled', name: 'OLED Black', dark: true, bg: '#000000', surface: '#0b0b0d', text: '#e8e9ee', accent: '#8cb4ff'},
   {id: 'midnight', name: 'Midnight Blue', dark: true, bg: '#0a0f1f', surface: '#111a33', text: '#e9eeff', accent: '#7fa6ff'},
   {id: 'forest', name: 'Forest', dark: true, bg: '#0d1411', surface: '#141f1a', text: '#e8f2ec', accent: '#6fdc9a'},
