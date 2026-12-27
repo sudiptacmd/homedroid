@@ -254,11 +254,25 @@ object BackupsCore {
         }
     }
 
-    /** Everything saved between runs: settings, the last handled slot, and each module's last result. */
-    class State(val settings: Settings, val lastSlot: Long, val results: Map<String, Result>, val restores: Map<String, Result> = emptyMap()) {
+    const val INTERRUPTED = "The scheduled backup was interrupted before it finished"
+
+    /**
+     * Everything saved between runs: settings, the last handled slot, each module's last result, and
+     * the [pending] modules: those of a handled slot that have no result yet.
+     */
+    class State(
+        val settings: Settings, val lastSlot: Long, val results: Map<String, Result>,
+        val restores: Map<String, Result> = emptyMap(), val pending: List<String> = emptyList(),
+    ) {
+        /** For a fresh process: nothing will run what is still pending, so record it as failed. */
+        fun abandonPending(now: Long) = State(
+            settings, lastSlot, results + pending.associateWith { Result(it, now, false, INTERRUPTED, null, 0, true) }, restores,
+        )
+
         fun toJson(): JSONObject = JSONObject().put("settings", settings.toJson()).put("lastSlot", lastSlot)
             .put("results", JSONObject().also { r -> results.values.forEach { r.put(it.module, it.toJson()) } })
             .put("restores", JSONObject().also { r -> restores.values.forEach { r.put(it.module, it.toJson()) } })
+            .put("pending", JSONArray(pending))
     }
 
     /** The saved state, or the defaults for text that is missing or damaged. */
@@ -290,7 +304,8 @@ object BackupsCore {
         val ids = raw.optJSONArray("modules")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter(::validModuleId)
         val s = settings(JSONObject(raw.toString()).put("modules", JSONArray(ids)).put("enabled", false), ids.toSet()).getOrThrow()
         return State(Settings(raw.optBoolean("enabled"), s.modules, s.destination, s.keep, s.library, s.schedule), o.optLong("lastSlot"),
-            results(o.optJSONObject("results")), results(o.optJSONObject("restores")))
+            results(o.optJSONObject("results")), results(o.optJSONObject("restores")),
+            o.optJSONArray("pending")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter(::validModuleId))
     }
 
     private fun results(r: JSONObject?): Map<String, Result> =
