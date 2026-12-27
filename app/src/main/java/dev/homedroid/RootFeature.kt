@@ -28,6 +28,12 @@ interface RootFeature {
 
     fun revert(ctx: Context, shell: RootShell, settings: JSONObject): RootCore.Outcome
 
+    /**
+     * Called instead of [apply] while the feature is off, whenever root is available: finishes what a [revert] cut
+     * short (by a reboot, say) left undone. Must be cheap when there is nothing to do. Never restarts anything.
+     */
+    fun settle(ctx: Context, shell: RootShell) {}
+
     /** Extra, cached fields for GET /api/root (for example detected hardware). Never blocks. */
     fun status(ctx: Context, settings: JSONObject): JSONObject = JSONObject()
 

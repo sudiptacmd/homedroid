@@ -108,7 +108,7 @@ class Ai(context: Context) {
 
     @Synchronized fun start() {
         if (!cfg.enabled || router != null) return
-        router = Http(AiCore.PORT, threads = 8, handler = ::handleApi).also {
+        router = Http(AiCore.PORT, threads = 32, perAddress = 8, handler = ::handleApi).also {
             try { it.start() } catch (e: IOException) { Jobs.line("AI: port ${AiCore.PORT} could not open: ${e.message}"); router = null }
         }
     }
