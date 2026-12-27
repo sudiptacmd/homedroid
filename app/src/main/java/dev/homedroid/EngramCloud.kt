@@ -113,14 +113,14 @@ object EngramCloud {
         )
     }
 
-    /** Admin-only on-demand credentials + ready-to-copy client setup snippets. */
+    /** Admin-only on-demand credentials + ready-to-copy client setup snippets; null if the secrets are unavailable. */
     fun credentials(
         cfg: Config,
         apps: Apps,
         app: AppDef,
         tailscaleDns: String?,
-    ): EngramCloudCore.Credentials {
-        val secrets = ensureSecrets(apps, app) ?: return EngramCloudCore.unavailableCredentials()
+    ): EngramCloudCore.Credentials? {
+        val secrets = ensureSecrets(apps, app) ?: return null
         val tailnet = EngramCloudCore.tailnetOn(cfg.tailscaleAppRoutes)
         val dns = if (tailnet) tailscaleDns else null
         return EngramCloudCore.buildCredentials(secrets, cfg.engramCloudAllowedProjects, dns)

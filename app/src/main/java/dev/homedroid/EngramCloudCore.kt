@@ -523,23 +523,9 @@ object EngramCloudCore {
         )
     }
 
-    /** Shown in place of credentials when the saved secrets can't be used; carries no tokens. */
-    fun unavailableCredentials(): Credentials {
-        val message = "Engram Cloud secrets are unavailable: cloud-secrets.json could not be loaded or saved. " +
-            "It was not regenerated; restore it from a backup."
-        return Credentials(
-            serverUrl = message,
-            dashboardUrl = "",
-            localUrl = LOCAL_URL,
-            tailscaleUrl = null,
-            cloudToken = "",
-            adminToken = "",
-            allowedProjects = "",
-            sampleProject = "",
-            cliSetup = "# $message",
-            mcpEnvSnippet = "",
-        )
-    }
+    /** Why there are no credentials to show or rotate; carries no secrets. */
+    const val SECRETS_UNAVAILABLE = "Engram Cloud's secrets can't be read or saved, so nothing was changed. " +
+        "Restore them from a backup, or clear Gentle Engram's data to start over"
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\"'\"'") + "'"
 }

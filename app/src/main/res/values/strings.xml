@@ -738,4 +738,5 @@
     <string name="engram_cloud_open_dashboard">Open dashboard</string>
     <string name="engram_cloud_rotate_token">Rotate sync token</string>
     <string name="engram_cloud_rotated">Sync token rotated; Engram Cloud is restarting</string>
+    <string name="engram_cloud_secrets_unavailable">Engram Cloud\'s secrets can\'t be read or saved, so nothing was changed. Restore them from a backup, or clear Gentle Engram\'s data to start over</string>
 </resources>

@@ -735,4 +735,5 @@
     <string name="engram_cloud_open_dashboard">打开面板</string>
     <string name="engram_cloud_rotate_token">轮换同步令牌</string>
     <string name="engram_cloud_rotated">已轮换同步令牌，正在重启 Engram Cloud</string>
+    <string name="engram_cloud_secrets_unavailable">无法读取或保存 Engram Cloud 的密钥，因此未做任何更改。请从备份中恢复，或清除 Gentle Engram 的数据以重新开始</string>
 </resources>

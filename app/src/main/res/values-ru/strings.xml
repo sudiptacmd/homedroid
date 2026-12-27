@@ -744,4 +744,5 @@
     <string name="engram_cloud_open_dashboard">Открыть панель</string>
     <string name="engram_cloud_rotate_token">Сменить sync-токен</string>
     <string name="engram_cloud_rotated">Токен обновлён; Engram Cloud перезапускается</string>
+    <string name="engram_cloud_secrets_unavailable">Секреты Engram Cloud не удаётся прочитать или сохранить, поэтому ничего не изменено. Восстановите их из резервной копии или очистите данные Gentle Engram, чтобы начать заново</string>
 </resources>

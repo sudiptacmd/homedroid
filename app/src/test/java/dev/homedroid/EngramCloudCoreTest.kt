@@ -77,14 +77,6 @@ class EngramCloudCoreTest {
     }
 
     @Test
-    fun `unavailable credentials carry no tokens`() {
-        val creds = EngramCloudCore.unavailableCredentials()
-        assertEquals("", creds.cloudToken)
-        assertEquals("", creds.adminToken)
-        assertEquals("", creds.mcpEnvSnippet)
-    }
-
-    @Test
     fun `activeServiceNames switches between local-only and cloud daemons`() {
         assertEquals(listOf("gentle-engram"), EngramCloudCore.activeServiceNames(false))
         assertEquals(

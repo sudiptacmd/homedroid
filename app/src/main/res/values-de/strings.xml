@@ -738,4 +738,5 @@
     <string name="engram_cloud_open_dashboard">Dashboard öffnen</string>
     <string name="engram_cloud_rotate_token">Sync-Token erneuern</string>
     <string name="engram_cloud_rotated">Sync-Token erneuert; Engram Cloud startet neu</string>
+    <string name="engram_cloud_secrets_unavailable">Die Geheimnisse von Engram Cloud können nicht gelesen oder gespeichert werden, daher wurde nichts geändert. Stelle sie aus einem Backup wieder her oder lösche die Daten von Gentle Engram, um neu zu beginnen</string>
 </resources>
