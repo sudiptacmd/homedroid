@@ -78,3 +78,43 @@ test('a successful Home Assistant update drops the old venv', { skip: !posix }, 
   assert.equal(ha.hass(), 'new');
 });
 
+// --- BrightBean's database ------------------------------------------------------------------
+
+function brightbean(t) {
+  const box = sandbox(t, {
+    'su-exec': 'shift; exec "$@"',
+    chown: ':',
+    initdb: 'echo initdb >> "$ROOT/calls"; echo 17 > "$2/PG_VERSION"',
+    pg_ctl: ':',
+    psql: '[ ! -e "$ROOT/db" ] || echo 1',
+    createdb: 'echo createdb >> "$ROOT/calls"; [ -z "${FAIL_CREATEDB:-}" ] || exit 1; [ ! -e "$ROOT/db" ] || exit 1; : > "$ROOT/db"',
+    postgres: 'echo serve >> "$ROOT/calls"',
+  });
+  const script = app('brightbean').services.find(s => s.name === 'db').run[2]
+    .replaceAll('/var/lib/brightbean-studio/postgres', box.file('pg'))
+    .replaceAll('/run/brightbean-postgres', box.file('sock'));
+  const start = env => box.run(script, { POSTGRES_PASSWORD: 'x', ...env });
+  const calls = () => fs.readFileSync(box.file('calls'), 'utf8').trim().split('\n');
+  return { ...box, start, calls };
+}
+
+test('BrightBean creates its database again after dying between initdb and createdb', { skip: !posix }, t => {
+  const db = brightbean(t);
+  assert.notEqual(db.start({ FAIL_CREATEDB: '1' }).status, 0);
+  const res = db.start();
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(db.calls(), ['initdb', 'createdb', 'createdb', 'serve']);
+  assert.ok(fs.existsSync(db.file('pg/.homedroid-db-ready')));
+});
+
+test('an existing BrightBean database without the marker is kept', { skip: !posix }, t => {
+  const db = brightbean(t);
+  db.write('pg/PG_VERSION', '17\n');
+  db.write('pg/base/rows', 'data');
+  db.write('db');
+  const res = db.start();
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(db.calls(), ['serve']);
+  assert.equal(fs.readFileSync(db.file('pg/base/rows'), 'utf8'), 'data');
+  assert.ok(fs.existsSync(db.file('pg/.homedroid-db-ready')));
+});
