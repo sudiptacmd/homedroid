@@ -3353,7 +3353,7 @@ function ask({title, text = '', html = '', confirm = 'OK', cancel = 'Cancel', lo
       const result = dlg.returnValue !== 'ok' ? null : {
         checks: checks.map((_, i) => form.elements['c' + i].checked),
         value: input ? form.elements.value.value.trim() : '',
-        choice: choices.length ? form.querySelector('input[name="choice"]:checked')?.value || choices[0].value : '',
+        ...(choices.length ? {choice: form.querySelector('input[name="choice"]:checked')?.value || choices[0].value} : {}),
       };
       if (nested) dlg.remove();
       resolve(result);
