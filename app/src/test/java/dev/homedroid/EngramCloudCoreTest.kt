@@ -224,6 +224,34 @@ class EngramCloudCoreTest {
     }
 
     @Test
+    fun `local engram starts without MagicDNS and is restarted once it resolves`() {
+        assumeTrue(File("/bin/sh").canExecute())
+        val dir = tmp.newFolder("autosync")
+        fun tool(name: String, body: String) = File(dir, name).apply { writeText("#!/bin/sh\n$body\n"); setExecutable(true) }
+        tool("tailscale", "[ ! -e '${dir.path}/ready' ] || echo '\"DNSName\": \"phone.example.ts.net.\"'")
+        tool("engram", "[ \"\$1\" != serve ] || { echo serving; exec sleep 30; }")
+        val script = EngramCloudCore.localEngramCommand(true, true, hostTries = 1, hostRetrySeconds = 1).last()
+            .replace(GentleShellCore.TAILSCALE_BIN_GUEST, dir.path)
+            .replace(GentleShellCore.TAILSCALE_DIR_GUEST, dir.path)
+            .replace("/root/.engram", "${dir.path}/data")
+            .replace("-S \"\$ts_sock\"", "-e \"\$ts_sock\"")
+        val out = File(dir, "out")
+        val builder = ProcessBuilder("/bin/sh", "-ec", script).redirectErrorStream(true).redirectOutput(out)
+        builder.environment()["PATH"] = dir.path + ":" + builder.environment()["PATH"]
+        val process = builder.start()
+        try {
+            assertFalse("must keep serving without MagicDNS", process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(out.readText(), out.readText().contains("serving"))
+            File(dir, "tailscaled.sock").createNewFile()
+            File(dir, "ready").createNewFile()
+            assertTrue(out.readText(), process.waitFor(15, java.util.concurrent.TimeUnit.SECONDS))
+            assertNotEquals(0, process.exitValue())
+        } finally {
+            process.destroyForcibly()
+        }
+    }
+
+    @Test
     fun `status JSON never leaks secrets and ViewerAccessCore strips engramCloud`() {
         val st = EngramCloudCore.Status(
             enabled = true,

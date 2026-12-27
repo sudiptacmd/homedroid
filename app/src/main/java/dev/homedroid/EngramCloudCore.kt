@@ -411,6 +411,8 @@ object EngramCloudCore {
         cloudEnabled: Boolean,
         localAutosync: Boolean = false,
         tailscaleProxyPort: Int = TAILSCALE_PROXY_PORT,
+        hostTries: Int = 75,
+        hostRetrySeconds: Int = 60,
     ): List<String> = listOf(
         "/bin/sh",
         "-ec",
@@ -421,14 +423,16 @@ object EngramCloudCore {
             if (cloudEnabled && localAutosync) {
                 append("ts_bin=${GentleShellCore.TAILSCALE_BIN_GUEST}/tailscale\n")
                 append("ts_sock=${GentleShellCore.TAILSCALE_DIR_GUEST}/tailscaled.sock\n")
+                append("ts_lookup() {\n")
+                append("  [ -x \"\$ts_bin\" ] && [ -S \"\$ts_sock\" ] || return 0\n")
+                append("  ts_host=\$(\"\$ts_bin\" --socket=\"\$ts_sock\" status --json 2>/dev/null | grep -o '\"DNSName\":[[:space:]]*\"[^\"]*\"' | head -n 1 | sed 's/.*\"DNSName\":[[:space:]]*\"//;s/\"\$//;s/\\.\$//' || true)\n")
+                append("}\n")
                 append("ts_host=\"\"\n")
                 append("if [ -x \"\$ts_bin\" ]; then\n")
                 append("  i=0\n")
-                append("  while [ \"\$i\" -lt 75 ]; do\n")
-                append("    if [ -S \"\$ts_sock\" ]; then\n")
-                append("      ts_host=\$(\"\$ts_bin\" --socket=\"\$ts_sock\" status --json 2>/dev/null | grep -o '\"DNSName\":[[:space:]]*\"[^\"]*\"' | head -n 1 | sed 's/.*\"DNSName\":[[:space:]]*\"//;s/\"\$//;s/\\.\$//' || true)\n")
-                append("      [ -n \"\$ts_host\" ] && break\n")
-                append("    fi\n")
+                append("  while [ \"\$i\" -lt $hostTries ]; do\n")
+                append("    ts_lookup\n")
+                append("    [ -n \"\$ts_host\" ] && break\n")
                 append("    sleep 0.2\n")
                 append("    i=\$((i + 1))\n")
                 append("  done\n")
@@ -441,6 +445,19 @@ object EngramCloudCore {
                 append("  \"\$bin\" cloud config --server \"\$ENGRAM_CLOUD_SERVER\" >/dev/null 2>&1 || true\n")
                 append("else\n")
                 append("  echo 'Engram local autosync skipped: Tailscale MagicDNS host not ready yet' >&2\n")
+                // The server starts without autosync; once the host resolves, stop it so the
+                // supervisor starts it again with autosync. `$$` stays its pid through exec.
+                append("  (\n")
+                append("    while kill -0 \$\$ 2>/dev/null; do\n")
+                append("      sleep $hostRetrySeconds\n")
+                append("      ts_lookup\n")
+                append("      if [ -n \"\$ts_host\" ]; then\n")
+                append("        echo 'Engram local autosync: Tailscale is ready, restarting to turn it on' >&2\n")
+                append("        kill \$\$\n")
+                append("        break\n")
+                append("      fi\n")
+                append("    done\n")
+                append("  ) &\n")
                 append("fi\n")
             }
             append("exec \"\$bin\" serve")
