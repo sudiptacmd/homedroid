@@ -675,4 +675,33 @@
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_ukrainian">Українська</string>
+
+    <!-- Dock weather tile: settings, lookup dialog, the tile's own words. -->
+    <string name="dock_weather_section">天气</string>
+    <string name="dock_weather_city">城市</string>
+    <string name="dock_weather_city_empty">选择城市</string>
+    <string name="dock_weather_note">天气磁贴显示温度、湿度、风和降雨概率。只有你选择的城市会发送到 Open-Meteo；此手机的位置信息绝不会离开手机。请在“磁贴”中开启该磁贴。</string>
+    <string name="dock_weather_dialog_title">天气城市</string>
+    <string name="dock_weather_hint">城市</string>
+    <string name="dock_weather_lookup">查找</string>
+    <string name="dock_weather_looking_up">正在查找…</string>
+    <string name="dock_weather_enter_city">请输入城市</string>
+    <string name="dock_weather_no_place">未找到名为 %1$s 的地点</string>
+    <string name="dock_weather_choose_city">请在 Dock 设置中选择城市</string>
+    <string name="dock_weather_waiting">正在等待 %1$s</string>
+    <string name="dock_weather_rain">降雨 %1$d%%</string>
+    <string name="dock_weather_wind">%1$d km/h</string>
+    <string name="dock_weather_precip">%1$.1f mm</string>
+    <string name="dock_weather_condition_clear">晴</string>
+    <string name="dock_weather_condition_mostly_clear">大部晴朗</string>
+    <string name="dock_weather_condition_partly_cloudy">多云</string>
+    <string name="dock_weather_condition_overcast">阴</string>
+    <string name="dock_weather_condition_fog">雾</string>
+    <string name="dock_weather_condition_drizzle">毛毛雨</string>
+    <string name="dock_weather_condition_rain">雨</string>
+    <string name="dock_weather_condition_snow">雪</string>
+    <string name="dock_weather_condition_showers">阵雨</string>
+    <string name="dock_weather_condition_snow_showers">阵雪</string>
+    <string name="dock_weather_condition_thunderstorm">雷暴</string>
+    <string name="dock_weather_condition_unknown">未知</string>
 </resources>

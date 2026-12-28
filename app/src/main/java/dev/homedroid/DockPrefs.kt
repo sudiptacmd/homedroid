@@ -96,6 +96,30 @@ class DockPrefs(ctx: Context) {
     /** Everything the display schedule needs. */
     fun care() = DockCore.Care(oledCare, dimText, if (oledCare) autoDim else 0, night, nightStart, nightEnd, screenOff, offStart, offEnd)
 
+    // ---- Weather: a city for the weather tile, kept as coordinates so no lookup runs on each refresh.
+
+    /** Empty until the user looks up a city; the phone's location is never used. */
+    var weatherPlace: String
+        get() = prefs.getString("weather_place", "")!!
+        set(v) = prefs.edit().putString("weather_place", v).apply()
+
+    var weatherLat: Double
+        get() = prefs.getString("weather_lat", null)?.toDoubleOrNull() ?: 0.0
+        set(v) = prefs.edit().putString("weather_lat", v.toString()).apply()
+
+    var weatherLon: Double
+        get() = prefs.getString("weather_lon", null)?.toDoubleOrNull() ?: 0.0
+        set(v) = prefs.edit().putString("weather_lon", v.toString()).apply()
+
+    /** Where the weather tile reads from; null until a city is set. */
+    fun place(): DockCore.Place? =
+        if (weatherPlace.isBlank()) null else DockCore.Place(weatherPlace, weatherLat, weatherLon)
+
+    fun setPlace(p: DockCore.Place) {
+        prefs.edit().putString("weather_place", p.name).putString("weather_lat", p.lat.toString())
+            .putString("weather_lon", p.lon.toString()).apply()
+    }
+
     /** Offer Dock mode when the phone is plugged in (see [DockLauncher]). */
     var openOnCharge: Boolean
         get() = prefs.getBoolean("open_on_charge", false)

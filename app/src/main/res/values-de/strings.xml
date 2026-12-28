@@ -678,4 +678,33 @@
     <string name="settings_language_ukrainian">Українська</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+
+    <!-- Dock weather tile: settings, lookup dialog, the tile's own words. -->
+    <string name="dock_weather_section">Wetter</string>
+    <string name="dock_weather_city">Stadt</string>
+    <string name="dock_weather_city_empty">Stadt oder Ort wählen</string>
+    <string name="dock_weather_note">Temperatur, Luftfeuchtigkeit, Wind und Regenwahrscheinlichkeit auf der Kachel „Wetter“. Nur die von dir gewählte Stadt wird an Open-Meteo gesendet; der Standort dieses Handys verlässt es nie. Schalte die Kachel unter „Kacheln“ ein.</string>
+    <string name="dock_weather_dialog_title">Wetterstadt</string>
+    <string name="dock_weather_hint">Stadt oder Ort</string>
+    <string name="dock_weather_lookup">Suchen</string>
+    <string name="dock_weather_looking_up">Wird gesucht…</string>
+    <string name="dock_weather_enter_city">Gib eine Stadt oder einen Ort ein</string>
+    <string name="dock_weather_no_place">Kein Ort namens %1$s gefunden</string>
+    <string name="dock_weather_choose_city">Wähle eine Stadt in den Dock-Einstellungen</string>
+    <string name="dock_weather_waiting">Warte auf %1$s</string>
+    <string name="dock_weather_rain">Regen %1$d%%</string>
+    <string name="dock_weather_wind">%1$d km/h</string>
+    <string name="dock_weather_precip">%1$.1f mm</string>
+    <string name="dock_weather_condition_clear">Klar</string>
+    <string name="dock_weather_condition_mostly_clear">Meist klar</string>
+    <string name="dock_weather_condition_partly_cloudy">Teilweise bewölkt</string>
+    <string name="dock_weather_condition_overcast">Bedeckt</string>
+    <string name="dock_weather_condition_fog">Nebel</string>
+    <string name="dock_weather_condition_drizzle">Nieselregen</string>
+    <string name="dock_weather_condition_rain">Regen</string>
+    <string name="dock_weather_condition_snow">Schnee</string>
+    <string name="dock_weather_condition_showers">Schauer</string>
+    <string name="dock_weather_condition_snow_showers">Schneeschauer</string>
+    <string name="dock_weather_condition_thunderstorm">Gewitter</string>
+    <string name="dock_weather_condition_unknown">Unbekannt</string>
 </resources>
