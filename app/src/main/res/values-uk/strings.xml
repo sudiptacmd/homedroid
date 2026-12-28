@@ -685,4 +685,36 @@
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+    <string name="settings_schedule">Розклад сервера</string>
+    <string name="settings_schedule_body">Призупиняти сервер або вибрані модулі в тихі години</string>
+    <string name="settings_schedule_sheet_body">Зупиняється та запускається автоматично через будильники Android (без root). Модулі, вимкнені вручну, залишаються вимкненими.</string>
+    <string name="settings_schedule_off">Вимк.</string>
+    <string name="settings_schedule_value">%1$s–%2$s</string>
+    <string name="settings_schedule_server_summary">Увесь сервер · %1$s</string>
+    <string name="settings_schedule_quiet_now">%1$s · Тихі години активні</string>
+    <string name="settings_schedule_enabled">Увімкнути тихі години</string>
+    <string name="settings_schedule_mode">Що призупиняти</string>
+    <string name="settings_schedule_mode_server">Увесь сервер</string>
+    <string name="settings_schedule_mode_modules">Вибрані модулі</string>
+    <string name="settings_schedule_stop">Час зупинки (24 години)</string>
+    <string name="settings_schedule_start">Час запуску (24 години)</string>
+    <string name="settings_schedule_days">Дні</string>
+    <string name="settings_schedule_modules">Модулі</string>
+    <string name="settings_schedule_no_modules">Модулі ще не встановлено</string>
+    <string name="settings_schedule_time_error">Введіть час, наприклад 23:00</string>
+    <string name="settings_schedule_same_time_error">Час зупинки та запуску має відрізнятися</string>
+    <string name="settings_schedule_days_error">Виберіть принаймні один день</string>
+    <string name="settings_schedule_modules_error">Виберіть принаймні один модуль</string>
+    <string name="settings_schedule_saved">Розклад сервера збережено</string>
+    <string name="settings_schedule_exact_alarm_note">Дозвіл на точні будильники вимкнено; Android може затримувати заплановані зупинки та запуски.</string>
+    <string name="settings_schedule_exact_alarm_btn">Дозволити точні будильники</string>
+    <string name="schedule_channel_name">Розклад сервера</string>
+    <string name="schedule_notify_start_blocked_title">Запланований запуск потребує уваги</string>
+    <string name="schedule_notify_start_blocked_body">Android заблокував запуск Homedroid у фоні. Відкрийте застосунок, щоб запустити сервер.</string>
+    <plurals name="settings_schedule_modules_summary">
+        <item quantity="one">%1$d модуль · %2$s</item>
+        <item quantity="few">%1$d модулі · %2$s</item>
+        <item quantity="many">%1$d модулів · %2$s</item>
+        <item quantity="other">%1$d модуля · %2$s</item>
+    </plurals>
 </resources>

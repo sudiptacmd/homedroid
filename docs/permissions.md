@@ -37,7 +37,8 @@ shown only while the permission is not already granted.
 | `WAKE_LOCK` | Keep the CPU on while servers run. | Always-on server. | Install-time. |
 | `USE_BIOMETRIC`, `USE_FINGERPRINT` (Android 9 and older) | Optional fingerprint or face unlock for the app lock. | App lock. | Only used if you turn the lock on. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | Run the server as a foreground service with a notification. | Always-on server. | Install-time. |
-| `RECEIVE_BOOT_COMPLETED` | Start the server after the phone boots. | "Start on boot". | Install-time; it only starts the server if you left it enabled, and it does not start anything else. The receiver is not exported and ignores every action except boot completed and its own package being replaced. |
+| `RECEIVE_BOOT_COMPLETED` | Start the server after the phone boots and keep quiet-hours alarms armed across reboots, app updates, clock and time-zone changes. | "Start on boot" and Server schedule. | Install-time; it only starts the server if you left it enabled and not inside a server quiet window, and it does not start anything else. The receiver is not exported and ignores every action except boot completed, package replaced, time set and time-zone changed. |
+| `SCHEDULE_EXACT_ALARM` (Android 12+) | Fire scheduled server or module quiet-hours stops and starts on time. | Settings, Server schedule. | Special access on Android 12+; never requested unless you turn on a server schedule. If denied, Homedroid falls back to inexact alarms (`setAndAllowWhileIdle`). |
 | `POST_NOTIFICATIONS` | Show the server's status notification and alerts. | Always-on server. | Prompted on Android 13+. No disclosure screen: it only shows Homedroid's own status. |
 | `TRANSMIT_IR` | Send infrared codes through the phone's IR blaster. | IR blaster module. | Install-time; has no effect on phones without an IR blaster. |
 
@@ -49,12 +50,12 @@ exemption, install packages, all files access) are unchanged. What changed:
 
 - `READ_EXTERNAL_STORAGE` now has `maxSdkVersion="29"`. `Storage.kt` asks for it only below Android 11
   (together with `WRITE_EXTERNAL_STORAGE`); on Android 11 and newer the app uses `MANAGE_EXTERNAL_STORAGE`.
-- `BootReceiver` is `exported="false"`. Boot and package-replaced broadcasts come from the system, which
+- `BootReceiver` is `exported="false"`. Boot, package-replaced, time-set and time-zone broadcasts come from the system, which
   can deliver to a non-exported receiver, and the receiver also checks the action.
 - Exported components that remain, and why: `MainActivity` (launcher), the `DockSettings` alias (the
   screen saver's settings gear, started by the system), `DockDream` (protected by `BIND_DREAM_SERVICE`) and
   the two app widget providers (called by the launcher; they only handle the app widget actions).
-  Everything else (other activities, services, `UpdateReceiver`, `ClusterReceiver`) is `exported="false"`.
+  Everything else (other activities, services, `ScheduleReceiver`, `UpdateReceiver`, `ClusterReceiver`) is `exported="false"`.
 - Backups: `allowBackup="false"`, and `data_extraction_rules.xml` excludes every domain (files, databases,
   shared preferences, external) from cloud backup and device transfer, so keys, tokens and `SecretStore`
   contents are never copied off the phone by Android.

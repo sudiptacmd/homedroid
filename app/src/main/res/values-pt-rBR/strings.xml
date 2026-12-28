@@ -669,4 +669,34 @@
     <string name="battery_guard_not_charging_title">O carregamento não voltou</string>
     <string name="battery_guard_not_charging_body">A Proteção da bateria pediu para a tomada ligar há %1$d minutos e o celular ainda não está carregando (%2$d%%). Verifique se a tomada responde e se o carregador tem energia.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="settings_schedule">Agenda do servidor</string>
+    <string name="settings_schedule_body">Pausar o servidor ou módulos selecionados no horário de silêncio</string>
+    <string name="settings_schedule_sheet_body">Para e reinicia automaticamente com alarmes do Android (sem root). Módulos desativados por você continuam desligados.</string>
+    <string name="settings_schedule_off">Desativado</string>
+    <string name="settings_schedule_value">%1$s–%2$s</string>
+    <string name="settings_schedule_server_summary">Servidor inteiro · %1$s</string>
+    <string name="settings_schedule_quiet_now">%1$s · Horário de silêncio ativo</string>
+    <string name="settings_schedule_enabled">Ativar horário de silêncio</string>
+    <string name="settings_schedule_mode">O que pausar</string>
+    <string name="settings_schedule_mode_server">Servidor inteiro</string>
+    <string name="settings_schedule_mode_modules">Módulos selecionados</string>
+    <string name="settings_schedule_stop">Horário de parada (24 horas)</string>
+    <string name="settings_schedule_start">Horário de início (24 horas)</string>
+    <string name="settings_schedule_days">Dias</string>
+    <string name="settings_schedule_modules">Módulos</string>
+    <string name="settings_schedule_no_modules">Nenhum módulo instalado ainda</string>
+    <string name="settings_schedule_time_error">Informe um horário como 23:00</string>
+    <string name="settings_schedule_same_time_error">Os horários de parada e início devem ser diferentes</string>
+    <string name="settings_schedule_days_error">Escolha pelo menos um dia</string>
+    <string name="settings_schedule_modules_error">Escolha pelo menos um módulo</string>
+    <string name="settings_schedule_saved">Agenda do servidor salva</string>
+    <string name="settings_schedule_exact_alarm_note">A permissão de alarme exato está desativada; o Android pode atrasar paradas e reinícios agendados.</string>
+    <string name="settings_schedule_exact_alarm_btn">Permitir alarmes exatos</string>
+    <string name="schedule_channel_name">Agenda do servidor</string>
+    <string name="schedule_notify_start_blocked_title">Reinício agendado requer atenção</string>
+    <string name="schedule_notify_start_blocked_body">O Android bloqueou a inicialização do Homedroid em segundo plano. Abra o app para iniciar o servidor.</string>
+    <plurals name="settings_schedule_modules_summary">
+        <item quantity="one">%1$d módulo · %2$s</item>
+        <item quantity="other">%1$d módulos · %2$s</item>
+    </plurals>
 </resources>

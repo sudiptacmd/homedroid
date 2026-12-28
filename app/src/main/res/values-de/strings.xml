@@ -678,4 +678,34 @@
     <string name="settings_language_ukrainian">Українська</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+    <string name="settings_schedule">Serverzeitplan</string>
+    <string name="settings_schedule_body">Server oder ausgewählte Module während Ruhezeiten pausieren</string>
+    <string name="settings_schedule_sheet_body">Stoppt und startet automatisch über Android-Alarme (ohne Root). Manuell deaktivierte Module bleiben aus.</string>
+    <string name="settings_schedule_off">Aus</string>
+    <string name="settings_schedule_value">%1$s–%2$s</string>
+    <string name="settings_schedule_server_summary">Gesamter Server · %1$s</string>
+    <string name="settings_schedule_quiet_now">%1$s · Ruhezeit aktiv</string>
+    <string name="settings_schedule_enabled">Ruhezeiten aktivieren</string>
+    <string name="settings_schedule_mode">Was pausiert wird</string>
+    <string name="settings_schedule_mode_server">Gesamter Server</string>
+    <string name="settings_schedule_mode_modules">Ausgewählte Module</string>
+    <string name="settings_schedule_stop">Stoppzeit (24 Stunden)</string>
+    <string name="settings_schedule_start">Startzeit (24 Stunden)</string>
+    <string name="settings_schedule_days">Tage</string>
+    <string name="settings_schedule_modules">Module</string>
+    <string name="settings_schedule_no_modules">Noch keine Module installiert</string>
+    <string name="settings_schedule_time_error">Gib eine Zeit wie 23:00 ein</string>
+    <string name="settings_schedule_same_time_error">Stopp- und Startzeit müssen verschieden sein</string>
+    <string name="settings_schedule_days_error">Wähle mindestens einen Tag</string>
+    <string name="settings_schedule_modules_error">Wähle mindestens ein Modul</string>
+    <string name="settings_schedule_saved">Serverzeitplan gespeichert</string>
+    <string name="settings_schedule_exact_alarm_note">Die Berechtigung für genaue Alarme ist aus; Android kann geplante Stopps und Starts verzögern.</string>
+    <string name="settings_schedule_exact_alarm_btn">Genaue Alarme erlauben</string>
+    <string name="schedule_channel_name">Serverzeitplan</string>
+    <string name="schedule_notify_start_blocked_title">Geplanter Serverstart erfordert Aufmerksamkeit</string>
+    <string name="schedule_notify_start_blocked_body">Android hat den Hintergrundstart von Homedroid blockiert. Öffne die App, um den Server zu starten.</string>
+    <plurals name="settings_schedule_modules_summary">
+        <item quantity="one">%1$d Modul · %2$s</item>
+        <item quantity="other">%1$d Module · %2$s</item>
+    </plurals>
 </resources>

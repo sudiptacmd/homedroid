@@ -1,7 +1,7 @@
 'use strict';
 // The read-only "viewer" login as the phone enforces it: mirrors ViewerAccessCore.kt (tests/viewer-access.test.cjs
 // keeps the endpoint list in step with it). Deny by default: only these GETs, plus signing out.
-const READ_ONLY_GET = new Set(['status', 'overview', 'modules', 'job', 'services', 'deploys', 'settings', 'update', 'session']);
+const READ_ONLY_GET = new Set(['status', 'overview', 'modules', 'job', 'services', 'deploys', 'settings', 'update', 'schedule', 'session']);
 const WORK_QUERY = {modules: 'check', update: 'refresh'};
 
 /** `pathname` is the full request path, `searchParams` its URLSearchParams. */

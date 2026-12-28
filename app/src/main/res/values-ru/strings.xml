@@ -684,4 +684,36 @@
     <string name="battery_guard_not_charging_title">Зарядка не возобновилась</string>
     <string name="battery_guard_not_charging_body">Защита батареи попросила розетку включиться %1$d мин назад, но телефон всё ещё не заряжается (%2$d%%). Проверьте, отвечает ли розетка и есть ли питание у зарядного устройства.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="settings_schedule">Расписание сервера</string>
+    <string name="settings_schedule_body">Приостанавливать сервер или выбранные модули в тихие часы</string>
+    <string name="settings_schedule_sheet_body">Останавливается и запускается автоматически через будильники Android (без root). Модули, отключённые вручную, остаются выключенными.</string>
+    <string name="settings_schedule_off">Выкл.</string>
+    <string name="settings_schedule_value">%1$s–%2$s</string>
+    <string name="settings_schedule_server_summary">Весь сервер · %1$s</string>
+    <string name="settings_schedule_quiet_now">%1$s · Тихие часы активны</string>
+    <string name="settings_schedule_enabled">Включить тихие часы</string>
+    <string name="settings_schedule_mode">Что приостанавливать</string>
+    <string name="settings_schedule_mode_server">Весь сервер</string>
+    <string name="settings_schedule_mode_modules">Выбранные модули</string>
+    <string name="settings_schedule_stop">Время остановки (24 часа)</string>
+    <string name="settings_schedule_start">Время запуска (24 часа)</string>
+    <string name="settings_schedule_days">Дни</string>
+    <string name="settings_schedule_modules">Модули</string>
+    <string name="settings_schedule_no_modules">Модули ещё не установлены</string>
+    <string name="settings_schedule_time_error">Введите время, например 23:00</string>
+    <string name="settings_schedule_same_time_error">Время остановки и запуска должно различаться</string>
+    <string name="settings_schedule_days_error">Выберите хотя бы один день</string>
+    <string name="settings_schedule_modules_error">Выберите хотя бы один модуль</string>
+    <string name="settings_schedule_saved">Расписание сервера сохранено</string>
+    <string name="settings_schedule_exact_alarm_note">Разрешение на точные будильники выключено; Android может задерживать остановку и запуск по расписанию.</string>
+    <string name="settings_schedule_exact_alarm_btn">Разрешить точные будильники</string>
+    <string name="schedule_channel_name">Расписание сервера</string>
+    <string name="schedule_notify_start_blocked_title">Запланированный запуск требует внимания</string>
+    <string name="schedule_notify_start_blocked_body">Android запретил запуск Homedroid в фоне. Откройте приложение, чтобы запустить сервер.</string>
+    <plurals name="settings_schedule_modules_summary">
+        <item quantity="one">%1$d модуль · %2$s</item>
+        <item quantity="few">%1$d модуля · %2$s</item>
+        <item quantity="many">%1$d модулей · %2$s</item>
+        <item quantity="other">%1$d модуля · %2$s</item>
+    </plurals>
 </resources>

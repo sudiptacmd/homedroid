@@ -217,6 +217,7 @@ class ServerService : Service() {
     override fun onCreate() {
         super.onCreate()
         active = true
+        ServerSchedule.clearPausedBySchedule(this)
         // Install and update output survives the app being killed or updated, unless the user
         // keeps logs in memory only; set that before anything logs.
         LogStore.setMemoryOnly(Config(this).memoryOnlyLogs)
@@ -347,11 +348,12 @@ class ServerService : Service() {
         refreshAlpine(paths, alpine)
         alpine.refreshShellRc()
         val gated = syncDomainsAndGate(paths, alpine, cfg)
+        val skip = gated + PausedApps.snapshot() + ServerSchedule.pausedModules(this)
         val next = Supervisor(
-            paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
+            paths, Services.enabled(this, paths, cfg, skipAppIds = skip),
             rootSignal = RootChroot.stopHook(this), onExit = RootChroot.exitHook(this),
             beforeStart = RootChroot.handbackHook(this),
-            startWaits = Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
+            startWaits = Services.startWaits(this, paths, cfg, skipAppIds = skip),
         )
         if (stopping) return
         ownedSupervisor = next
@@ -458,8 +460,9 @@ class ServerService : Service() {
         refreshAlpine(paths, alpine)
         val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
-        val desired = Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot())
-        val plan = sv.reconcile(desired, forceRestart, Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()))
+        val skip = gated + PausedApps.snapshot() + ServerSchedule.pausedModules(this)
+        val desired = Services.enabled(this, paths, cfg, skipAppIds = skip)
+        val plan = sv.reconcile(desired, forceRestart, Services.startWaits(this, paths, cfg, skipAppIds = skip))
         Root.get(this).refresh()
         if (cfg.tailscaleEnabled && plan.toStart.any { it.name == "tailscaled" }) {
             Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
@@ -693,7 +696,7 @@ class ServerService : Service() {
     private fun pauseOnly(): (AppDef, () -> Unit) -> Unit {
         val cfg = Config(this)
         return { app, block ->
-            if (cfg.isDisabled(app.id)) block()
+            if (cfg.isDisabled(app.id) || app.id in ServerSchedule.pausedModules(this)) block()
             else try {
                 withAppStopped(app, block)
             } finally {
@@ -735,7 +738,7 @@ class ServerService : Service() {
             e.message ?: e.toString()
         }
         Jobs.finish(error)
-        if (error == null && apps.isInstalled(app) && !Config(this).isDisabled(app.id)) {
+        if (error == null && apps.isInstalled(app) && !Config(this).isDisabled(app.id) && app.id !in ServerSchedule.pausedModules(this)) {
             supervisor?.daemons?.filter { it.spec.name in app.serviceNames }?.forEach { it.restart() }
         }
     }

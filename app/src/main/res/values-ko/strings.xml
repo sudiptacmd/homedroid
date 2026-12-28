@@ -653,4 +653,33 @@
     <string name="settings_language_ukrainian">Українська</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+    <string name="settings_schedule">서버 일정</string>
+    <string name="settings_schedule_body">방해 금지 시간대에 서버 또는 선택한 모듈을 일시 중지합니다</string>
+    <string name="settings_schedule_sheet_body">Android 알람으로 자동 중지 및 다시 시작합니다(루트 불필요). 직접 끈 모듈은 꺼진 상태로 유지됩니다.</string>
+    <string name="settings_schedule_off">끄기</string>
+    <string name="settings_schedule_value">%1$s–%2$s</string>
+    <string name="settings_schedule_server_summary">전체 서버 · %1$s</string>
+    <string name="settings_schedule_quiet_now">%1$s · 조용한 시간 활성</string>
+    <string name="settings_schedule_enabled">조용한 시간 사용</string>
+    <string name="settings_schedule_mode">중지 대상</string>
+    <string name="settings_schedule_mode_server">전체 서버</string>
+    <string name="settings_schedule_mode_modules">선택한 모듈</string>
+    <string name="settings_schedule_stop">중지 시간(24시간)</string>
+    <string name="settings_schedule_start">시작 시간(24시간)</string>
+    <string name="settings_schedule_days">요일</string>
+    <string name="settings_schedule_modules">모듈</string>
+    <string name="settings_schedule_no_modules">설치된 모듈이 아직 없습니다</string>
+    <string name="settings_schedule_time_error">23:00 형식으로 시간을 입력하세요</string>
+    <string name="settings_schedule_same_time_error">중지 시간과 시작 시간은 서로 달라야 합니다</string>
+    <string name="settings_schedule_days_error">요일을 하나 이상 선택하세요</string>
+    <string name="settings_schedule_modules_error">모듈을 하나 이상 선택하세요</string>
+    <string name="settings_schedule_saved">서버 일정을 저장했습니다</string>
+    <string name="settings_schedule_exact_alarm_note">정확한 알람 권한이 꺼져 있어 Android가 예약된 중지 및 시작을 지연할 수 있습니다.</string>
+    <string name="settings_schedule_exact_alarm_btn">정확한 알람 허용</string>
+    <string name="schedule_channel_name">서버 일정</string>
+    <string name="schedule_notify_start_blocked_title">예약된 서버 시작을 확인하세요</string>
+    <string name="schedule_notify_start_blocked_body">Android가 백그라운드에서 Homedroid 시작을 차단했습니다. 앱을 열어 서버를 시작하세요.</string>
+    <plurals name="settings_schedule_modules_summary">
+        <item quantity="other">모듈 %1$d개 · %2$s</item>
+    </plurals>
 </resources>

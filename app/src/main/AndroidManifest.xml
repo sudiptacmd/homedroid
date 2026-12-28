@@ -31,6 +31,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Dock mode: opening over the lock screen when the phone is plugged in (see DockLauncher). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -137,8 +138,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <receiver android:name=".ScheduleReceiver" android:exported="false" />
 
         <receiver android:name=".Updater$UpdateReceiver" android:exported="false" />
         <receiver android:name=".ClusterReceiver" android:exported="false" />

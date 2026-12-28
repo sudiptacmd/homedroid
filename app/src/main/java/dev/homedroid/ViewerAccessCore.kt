@@ -28,7 +28,7 @@ object ViewerAccessCore {
      */
     private val READ_ONLY_GET = setOf(
         listOf("status"), listOf("overview"), listOf("modules"), listOf("job"), listOf("services"),
-        listOf("deploys"), listOf("settings"), listOf("update"), listOf("session"),
+        listOf("deploys"), listOf("settings"), listOf("update"), listOf("schedule"), listOf("session"),
     )
 
     /** True when a viewer session may make this request. [path] is the full request path without the query. */
