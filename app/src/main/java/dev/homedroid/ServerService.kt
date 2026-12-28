@@ -17,6 +17,7 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
@@ -55,6 +56,14 @@ class ServerService : Service() {
         private const val AUTO_DEPLOY_MINUTES = 5L
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
+        private const val STORAGE_CHANNEL = "storage"
+        // Notification ids 1-3 belong to the server's own foreground notice, CameraService (2) and
+        // Updater (2, 3, the latter cancelled by MainActivity at launch); the guards sit above
+        // DockLauncher (4100) and BatteryGuard (4200) so none of them can overwrite another.
+        private const val STORAGE_NOTIFICATION_ID = 4300
+        private const val MEMORY_CHANNEL = "memory"
+        private const val MEMORY_NOTIFICATION_ID = 4301
+        private const val PANIC_STOP_NOTIFICATION_ID = 4302
         // Keep stop/start ordered even if Android creates a new service while the old one stops.
         @Volatile private var workerThread: Thread? = null
         private val worker = Executors.newSingleThreadExecutor { runnable ->
@@ -207,6 +216,35 @@ class ServerService : Service() {
     // App installs can take many minutes; they run beside the supervisor, one at a time.
     private val installer = Executors.newSingleThreadExecutor()
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
+
+    // Resource guard: per-resource notification state (the level last notified and when), so each
+    // warning repeats at most every ResourceGuardCore.REPEAT_MS while it stays full and clears once
+    // that resource is back below WARN_PCT. RAM and storage are guarded side by side.
+    private class GuardNotice(
+        val label: String, val channelNameRes: Int, val channelId: String, val notifyId: Int,
+        val warnTitle: Int, val warnBody: Int, val critTitle: Int, val critBody: Int,
+    ) {
+        var level: ResourceGuardCore.Level? = null
+        var at = 0L
+    }
+    private val memoryNotice = GuardNotice(
+        "Memory", R.string.memory_guard_channel, MEMORY_CHANNEL, MEMORY_NOTIFICATION_ID,
+        R.string.memory_guard_warn_title, R.string.memory_guard_warn_body,
+        R.string.memory_guard_critical_title, R.string.memory_guard_critical_body,
+    )
+    private val storageNotice = GuardNotice(
+        "Storage", R.string.storage_guard_channel, STORAGE_CHANNEL, STORAGE_NOTIFICATION_ID,
+        R.string.storage_guard_warn_title, R.string.storage_guard_warn_body,
+        R.string.storage_guard_critical_title, R.string.storage_guard_critical_body,
+    )
+    // Resource guard: the last level seen per resource. The tick stores them so the self-rescheduling
+    // loop can pick the next delay (RAM near its limit is re-checked far more often).
+    @Volatile private var ramLevel = ResourceGuardCore.Level.OK
+    @Volatile private var storageLevel = ResourceGuardCore.Level.OK
+    // Where the RAM panic restart stands (armed / cooling down), so a phone hovering at the threshold
+    // restarts the marked modules once per episode instead of on every crossing.
+    @Volatile private var panicState = ResourceGuardCore.PanicState()
+
     private var dashboard: Dashboard? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
@@ -258,6 +296,9 @@ class ServerService : Service() {
         scheduler.scheduleWithFixedDelay(::checkBackups, 45, BACKUP_CHECK_SECONDS, TimeUnit.SECONDS)
         // Opt-in automatic updates (both off by default); stops with the service like the other schedules.
         scheduler.scheduleWithFixedDelay(::autoUpdateTick, 90, 60, TimeUnit.SECONDS)
+        // Resource guard: warns before the phone's RAM or storage fills up and refuses installs and updates when critically full.
+        // Self-rescheduling rather than fixed-delay, so a critically full phone is re-checked every 15 s.
+        scheduler.schedule(::resourceGuardLoop, 30, TimeUnit.SECONDS)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -601,6 +642,8 @@ class ServerService : Service() {
         )
         var restartServices: Set<String> = app.serviceNames.toSet()
         val error = try {
+            // A phone that runs out of RAM or storage mid-write can die; installs and updates stop before that.
+            if (install || action == ACTION_UPDATE) newWorkRefusal()?.let { throw java.io.IOException(it) }
             if (action == ACTION_CLEAR) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
                 withAppStopped(app) {
@@ -748,6 +791,12 @@ class ServerService : Service() {
         val installed = apps.installed()
         val targets = installed.filter { it.id in requested }
         if (targets.isEmpty()) return
+        // The batch also runs unattended (auto-update, phone app), so it guards itself like single jobs.
+        newWorkRefusal()?.let {
+            Jobs.begin("Updating ${targets.size} app${if (targets.size == 1) "" else "s"}")
+            Jobs.finish(it)
+            return
+        }
         val alpine = Alpine(this, paths)
         Jobs.begin("Updating ${targets.size} app${if (targets.size == 1) "" else "s"}")
         val succeeded = mutableListOf<String>()
@@ -773,16 +822,23 @@ class ServerService : Service() {
                         apkUpgradeError = e.message ?: e.toString()
                     }
                 }
+                var pausedReason: String? = null
                 targets.forEachIndexed { index, app ->
                     Jobs.step("Updating (${index + 1}/${targets.size}): ${app.name}", app.name)
-                    val err = if (app.update.kind == "apk" && apkUpgradeError != null) {
-                        Jobs.line("Skipped ${app.name}: $apkUpgradeError")
-                        apkUpgradeError
-                    } else {
-                        try {
-                            installApp(app, apps, alpine, paths)
-                        } catch (e: Exception) {
-                            e.message ?: e.toString()
+                    // The batch can cross the line itself: stop handing out new work mid-run, with one clear reason.
+                    if (pausedReason == null) newWorkRefusal()?.let { pausedReason = it; Jobs.line("Resource guard: $it") }
+                    val err = when {
+                        pausedReason != null -> pausedReason
+                        app.update.kind == "apk" && apkUpgradeError != null -> {
+                            Jobs.line("Skipped ${app.name}: $apkUpgradeError")
+                            apkUpgradeError
+                        }
+                        else -> {
+                            try {
+                                installApp(app, apps, alpine, paths)
+                            } catch (e: Exception) {
+                                e.message ?: e.toString()
+                            }
                         }
                     }
                     if (err == null) {
@@ -1090,6 +1146,161 @@ class ServerService : Service() {
             // Daemons flush their own logs as they exit; this writes the job log's last lines.
             LogStore.flushAll()
         }
+    }
+
+    /**
+     * Refusal message when new installs/updates must pause because RAM or storage is critically
+     * full; null when work may proceed. An unreadable reading never blocks, like [ResourceGuardCore].
+     */
+    private fun newWorkRefusal(): String? {
+        val d = runCatching { Device(this) }.getOrNull() ?: return null
+        val memory = ResourceGuardCore.blocksNewWork(ResourceGuardCore.level(d.ramFreeMb, d.ramTotalMb))
+        val storage = ResourceGuardCore.blocksNewWork(ResourceGuardCore.level(d.storageFreeMb, d.storageTotalMb))
+        return if (memory || storage) ResourceGuardCore.blockedMessage(memory, storage) else null
+    }
+
+    /**
+     * Resource guard loop: one tick, then the next check scheduled at the interval the levels just seen
+     * warrant ([ResourceGuardCore.nextCheckSeconds]). Scheduled here rather than with a fixed delay so
+     * a throw inside the tick cannot cancel the schedule for good; the next check is always queued.
+     */
+    private fun resourceGuardLoop() {
+        try {
+            resourceGuardTick()
+        } finally {
+            if (!stopping && !scheduler.isShutdown) {
+                try {
+                    scheduler.schedule(
+                        ::resourceGuardLoop,
+                        ResourceGuardCore.nextCheckSeconds(ramLevel, storageLevel),
+                        TimeUnit.SECONDS,
+                    )
+                } catch (_: RejectedExecutionException) {
+                    // The service is going away; the next start schedules its own first check.
+                }
+            }
+        }
+    }
+
+    /** Resource guard tick: warns while RAM or storage is WARN/CRITICAL full, blocks new work at CRITICAL, and
+     *  restarts the modules the user marked when RAM is critically full and the panic state allows it. Never
+     *  throws out of the loop: a bad reading or a failing notification is logged and the next tick still runs. */
+    private fun resourceGuardTick() {
+        if (stopping) return
+        runCatching {
+            val d = Device(this)
+            ramLevel = ResourceGuardCore.level(d.ramFreeMb, d.ramTotalMb)
+            storageLevel = ResourceGuardCore.level(d.storageFreeMb, d.storageTotalMb)
+            guardResource(d.ramFreeMb, d.ramTotalMb, memoryNotice)
+            guardResource(d.storageFreeMb, d.storageTotalMb, storageNotice)
+            panicStep(ramLevel)
+        }.onFailure { Jobs.line("Resource guard: ${it.message ?: it.javaClass.simpleName}") }
+    }
+
+    /** One resource's guard step: notify on WARN/CRITICAL (throttled), clear the notice at OK. */
+    private fun guardResource(freeMb: Long, totalMb: Long, n: GuardNotice) {
+        val level = ResourceGuardCore.level(freeMb, totalMb)
+        if (level == ResourceGuardCore.Level.OK) {
+            if (n.level != null) {
+                n.level = null
+                runCatching { getSystemService(NotificationManager::class.java)?.cancel(n.notifyId) }
+                Jobs.line("${n.label} guard: back below ${ResourceGuardCore.WARN_PCT}% used again")
+            }
+            return
+        }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!ResourceGuardCore.shouldNotify(level, n.level, n.at, now)) return
+        n.level = level
+        n.at = now
+        val pct = ResourceGuardCore.usedPct(freeMb, totalMb)?.let { String.format(java.util.Locale.US, "%.0f", it) } ?: "?"
+        val freeGb = String.format(java.util.Locale.US, "%.1f", freeMb / 1024.0)
+        Jobs.line("${n.label} guard: " + (if (level == ResourceGuardCore.Level.CRITICAL) "critically " else "") +
+            "full ($pct% used, $freeGb GB free)" + if (ResourceGuardCore.blocksNewWork(level)) "; new installs and updates are paused" else "")
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel(n.channelId, getString(n.channelNameRes), NotificationManager.IMPORTANCE_HIGH))
+        val (title, body) = when (level) {
+            ResourceGuardCore.Level.CRITICAL -> getString(n.critTitle) to getString(n.critBody, pct, freeGb)
+            else -> getString(n.warnTitle) to getString(n.warnBody, pct, freeGb)
+        }
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val tap = open?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+        nm.notify(n.notifyId, Notification.Builder(this, n.channelId)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .apply { tap?.let { setContentIntent(it) } }
+            .build())
+    }
+
+    /**
+     * RAM panic restart: memory is critically full, so restart the installed modules the user marked to free the
+     * memory their processes hold before the phone restarts. A restart kills what is eating RAM — an Immich
+     * transcode with its Postgres and Valkey behind it, for example — and brings the module back up, so it stays
+     * available instead of being switched off.
+     * The Homedroid server and dashboard keep running; only the marked modules cycle.
+     *
+     * [ResourceGuardCore.decidePanicRestart] owns the hysteresis and the cooldown, so dipping to WARN and back does
+     * not restart anything and one mark cannot be cycled more than once per [ResourceGuardCore.PANIC_COOLDOWN_MS].
+     * Modules that are off, paused by a job, or not actually running hold no memory to free and are skipped, so a
+     * module whose daemons are already down is not restarted over and over while RAM stays critically full.
+     */
+    private fun panicStep(level: ResourceGuardCore.Level) {
+        // Only a critical reading can restart anything, and reading the catalog costs disk I/O on every tick.
+        val targets = if (level == ResourceGuardCore.Level.CRITICAL) panicTargets() else emptyList()
+        val decision = ResourceGuardCore.decidePanicRestart(
+            level, panicState, targets.isNotEmpty(), android.os.SystemClock.elapsedRealtime(),
+        )
+        panicState = decision.next
+        if (!decision.trigger) return
+        val services = targets.flatMap { it.services }
+        val names = targets.map { it.name }
+        if (services.isEmpty() || names.isEmpty()) return
+        Jobs.line("Resource guard: RAM critically full; restarting ${names.joinToString()} to free memory")
+        // Queued on the worker that owns the supervisor instead of startForegroundService, which this
+        // scheduler thread would have to post back through the main thread anyway.
+        worker.execute { reconcileNow(services.toSet()) }
+        notifyPanicRestart(names.joinToString())
+    }
+
+    /** A module the panic restart may cycle: its display name and only the services of it that are running. */
+    private class PanicTarget(val name: String, val services: List<String>)
+
+    /** The installed modules whose running services the panic restart may cycle right now, in catalog order. */
+    private fun panicTargets(): List<PanicTarget> {
+        val cfg = Config(this)
+        val installed = Apps(this, Paths(this)).installed()
+        val ids = installed.map { it.id }
+        val servicesById = installed.associate { it.id to it.serviceNames }
+        val running = supervisor?.daemons.orEmpty().map { it.spec.name }.toSet()
+        val targets = ResourceGuardCore.panicStopTargets(
+            ids,
+            ids.filter { cfg.isDisabled(it) }.toSet(),
+            ids.filter { cfg.panicStop(it) }.toSet(),
+            PausedApps.snapshot(),
+            running,
+        ) { servicesById[it].orEmpty() }
+        val byId = installed.associateBy { it.id }
+        return targets.mapNotNull { id ->
+            val runningHere = servicesById[id].orEmpty().filter { it in running }
+            byId[id]?.let { app -> runningHere.takeIf { it.isNotEmpty() }?.let { PanicTarget(app.name, it) } }
+        }
+    }
+
+    /** Tells the user the panic restart cycled [names] to save the phone, on the memory channel so it sits beside the RAM warning. */
+    private fun notifyPanicRestart(names: String) {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel(MEMORY_CHANNEL, getString(R.string.memory_guard_channel), NotificationManager.IMPORTANCE_HIGH))
+        val body = getString(R.string.panic_stop_body, names)
+        val open = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val tap = open?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+        nm.notify(PANIC_STOP_NOTIFICATION_ID, Notification.Builder(this, MEMORY_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(getString(R.string.panic_stop_title))
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
+            .apply { tap?.let { setContentIntent(it) } }
+            .build())
     }
 
     private fun startInForeground() {

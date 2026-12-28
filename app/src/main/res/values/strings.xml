@@ -677,5 +677,17 @@
     <string name="battery_guard_critical_body">The phone is running low without power. Check the charger now, and the smart plug if you use one, or the phone will switch off and take the server with it.</string>
     <string name="battery_guard_not_charging_title">Charging hasn\'t resumed</string>
     <string name="battery_guard_not_charging_body">Battery guard asked the plug to switch on %1$d minutes ago and the phone still isn\'t charging (%2$d%%). Check that the plug answers and the charger has power.</string>
+    <string name="storage_guard_channel">Storage</string>
+    <string name="storage_guard_warn_title">Storage almost full</string>
+    <string name="storage_guard_warn_body">%1$s%% used, %2$s GB free. Free up space before the phone fills up.</string>
+    <string name="storage_guard_critical_title">Storage critically full</string>
+    <string name="storage_guard_critical_body">%1$s%% used, %2$s GB free. New installs and updates are paused until you free space.</string>
+    <string name="memory_guard_channel">Memory</string>
+    <string name="memory_guard_warn_title">Memory almost full</string>
+    <string name="memory_guard_warn_body">%1$s%% used, %2$s GB free. Free up memory before the phone slows down or restarts.</string>
+    <string name="memory_guard_critical_title">Memory critically full</string>
+    <string name="memory_guard_critical_body">%1$s%% used, %2$s GB free. The phone may restart. New installs and updates are paused until you free memory.</string>
+    <string name="panic_stop_title">Restarted to save your phone</string>
+    <string name="panic_stop_body">Restarted %1$s to free memory — your phone was about to restart. Give it a moment to come back up.</string>
     <string name="settings_language_ukrainian">Українська</string>
 </resources>

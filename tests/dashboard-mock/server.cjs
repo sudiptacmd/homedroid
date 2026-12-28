@@ -166,6 +166,11 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       a.enabled = true;
       return ok;
     }
+    if (action === 'panic-stop') {
+      // Marks the module the RAM panic restart may relaunch when memory turns critically full; just a flag, nothing restarts here.
+      a.panicStop = b.on === true;
+      return ok;
+    }
     if (action === 'start-after') {
       // Mirrors StartOrderCore.check: known modules only, not itself, no cycle with the catalog's and the others' lists.
       if (!a.installed) fail(409, `${a.def.name} isn't installed`);

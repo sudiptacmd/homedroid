@@ -1025,3 +1025,14 @@ test('the Homedroid login of a gated module can be turned off and on; others hav
   assert.equal((await f.request('modules/jellyfin/gate-off', 'POST')).status, 404);
   assert.equal((await f.request('modules/stalwart/gate-off', 'POST')).status, 404, 'the mail server keeps its own login only');
 });
+
+test('the panic stop flag is marked per module and comes back in the module list', async t => {
+  const f = await fixture(t);
+  const find = async id => (await f.request('modules')).data.apps.find(a => a.id === id);
+  assert.equal((await find('jellyfin')).panicStop, false); // off by default
+  assert.equal((await f.request('modules/jellyfin/panic-stop', 'POST', {on: true})).status, 200);
+  assert.equal((await find('jellyfin')).panicStop, true); // marked
+  assert.equal((await f.request('modules/jellyfin/panic-stop', 'POST', {on: false})).status, 200);
+  assert.equal((await find('jellyfin')).panicStop, false); // unmarked
+  assert.equal((await f.request('modules/nope/panic-stop', 'POST', {on: true})).status, 404); // unknown module
+});
