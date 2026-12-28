@@ -228,6 +228,67 @@ test('renderModules triggers ?check=1 once per selected phone and retries after 
   assert.equal(element('#modCore').html, 'alpha|Zulu|');
   assert.deepEqual(calls, ['modules?check=1', 'modules?check=1', 'modules', 'modules?check=1', 'modules']);
 });
+test('the module card shows the panic restart toggle with its on/off state', () => {
+  const start = script.indexOf('// ---- Modules');
+  const end = script.indexOf('const findMod =', start);
+  const ctx = vm.createContext({
+    esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])),
+    icon: () => '', badge: () => '', GUIDES: {}, appUrl: p => `http://h:${p}`,
+    tailscaleInfo: () => '', setHTML() {}, renderJob() {}, $: () => ({}), api: async () => ({}), node: null,
+  });
+  vm.runInContext(script.slice(start, end) + '\nthis.exports = {modCard};', ctx);
+  const card = panic => vm.runInContext(`modules = {job: {running: false}}; modCard({id: 't3code', name: 'T3 Code', description: 'desc', port: 8090, kind: 'app', installed: true, enabled: true, panicStop: ${panic}})`, ctx);
+  const off = card(false);
+  assert.match(off, /data-act="panicStopMod" data-id="t3code"/);
+  assert.match(off, /Panic restart: off/);
+  assert.doesNotMatch(off, /Panic stop/); // the copy says restart: the module comes back up right away
+  const on = card(true);
+  assert.match(on, /data-act="panicStopMod" data-id="t3code"/);
+  assert.match(on, /Panic restart: on/);
+  // The tooltip is the catalogue key, not loose copy: the card text must match its DASH_ROWS row exactly.
+  const title = 'Restart this module when RAM turns critically full so the phone does not restart; it comes back up right away.';
+  assert.ok(off.includes(`title="${title}"`), 'the card carries the catalogue tooltip');
+  const rows = script.slice(script.indexOf('const DASH_ROWS = ['), script.indexOf('// ---- rows end'));
+  assert.ok(rows.includes(`['${title}',`), 'the tooltip is a DASH_ROWS key so every locale translates it');
+});
+
+test('panicStopMod marks a module for the RAM panic restart through the phone', async () => {
+  const start = script.indexOf('  async panicStopMod(b)');
+  const end = script.indexOf('\n  modGate:', start);
+  assert.ok(start > 0 && end > start);
+  const methods = script.slice(start, end);
+  const load = api => {
+    const calls = [], toasts = [];
+    const ctx = vm.createContext({
+      findMod: id => ({id, name: 'T3 Code', panicStop: false}),
+      toast: (msg, bad) => toasts.push({msg, bad: !!bad}),
+      t: (english, ...args) => english.replace(/%(\d)/g, (m, i) => args[i - 1] ?? m),
+      refresh: () => {},
+      run: async (promise, done) => { try { await promise; if (done) toasts.push({msg: done, bad: false}); return true; } catch (e) { toasts.push({msg: e.message, bad: true}); return false; } },
+      api: async (path, options) => { calls.push({path, options}); return api(path, options, calls); },
+    });
+    vm.runInContext(`const ACT = {${methods}}; this.ACT = ACT;`, ctx);
+    return {ctx, calls, toasts};
+  };
+
+  const ok = load(async () => ({}));
+  const b = {disabled: false, dataset: {id: 't3code'}};
+  await ok.ctx.ACT.panicStopMod(b);
+  assert.equal(ok.calls.length, 1);
+  assert.equal(ok.calls[0].path, 'modules/t3code/panic-stop');
+  assert.equal(ok.calls[0].options.method, 'POST');
+  assert.equal(ok.calls[0].options.body.on, true); // panicStop was false, so it gets marked
+  assert.equal(ok.toasts[0].msg, 'Marking T3 Code for panic restart');
+  assert.equal(b.disabled, false); // the awaited action leaves the button usable again
+
+  // A failed phone call must not leave the button dead either.
+  const bad = load(async () => { throw new Error('Offline'); });
+  const b2 = {disabled: false, dataset: {id: 't3code'}};
+  await bad.ctx.ACT.panicStopMod(b2);
+  assert.deepEqual(bad.toasts, [{msg: 'Offline', bad: true}]);
+  assert.equal(b2.disabled, false);
+});
+
 test('checkModUpdates and updateAllMods call expected APIs, prompt cleanly and recover button state', async () => {
   const start = script.indexOf('  async checkModUpdates(b)');
   const end = script.indexOf('\n  toggleMod,', start);

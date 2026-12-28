@@ -146,6 +146,7 @@ function createPhone({id, name, model, ips, variant = 'self', online = true, and
       def: a,
       installed: self ? ['jellyfin', 'qbittorrent', 'adguard', 'homeassistant', 'minecraft'].includes(a.id) : a.id === 'adguard',
       enabled: true,
+      panicStop: false,
       loginPending: Boolean(a.authSetup),
       notice: null,
       storageDir: a.storage?.label === 'Media library' && self ? '/storage/7A1B-22F0/Homedroid/Media' : null,
@@ -608,7 +609,7 @@ function modules(p) {
     const def = a.def;
     const shared = def.storage?.shared ? p.apps.filter(x => x !== a && x.installed && x.def.storage?.shared === def.storage.shared).map(x => x.def.name) : [];
     const o = {id: def.id, name: def.name, description: def.description, port: def.port, openable: def.openable !== false, size: def.size || '', kind: 'app',
-      installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared,
+      installed: a.installed, enabled: a.enabled, panicStop: !!a.panicStop, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared,
       custom: !!def.custom};
     if (def.custom) o.image = def.images?.server || '';
     o.setupNotice = a.installed && !!def.setupNotice && !a.setupNoticeDismissed;

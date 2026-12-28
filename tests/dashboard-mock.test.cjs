@@ -1199,3 +1199,14 @@ test('Gentle Engram Cloud: settings, Tailscale route, on-demand credentials, rot
   assert.equal(off.data.tailscaleOn, false);
   assert.deepEqual((await mod()).services, ['gentle-engram']);
 });
+
+test('the panic stop flag is marked per module and comes back in the module list', async t => {
+  const f = await fixture(t);
+  const find = async id => (await f.request('modules')).data.apps.find(a => a.id === id);
+  assert.equal((await find('jellyfin')).panicStop, false); // off by default
+  assert.equal((await f.request('modules/jellyfin/panic-stop', 'POST', {on: true})).status, 200);
+  assert.equal((await find('jellyfin')).panicStop, true); // marked
+  assert.equal((await f.request('modules/jellyfin/panic-stop', 'POST', {on: false})).status, 200);
+  assert.equal((await find('jellyfin')).panicStop, false); // unmarked
+  assert.equal((await f.request('modules/nope/panic-stop', 'POST', {on: true})).status, 404); // unknown module
+});

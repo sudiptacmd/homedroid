@@ -679,6 +679,7 @@ class Dashboard(private val ctx: Context) {
                 .put("kind", "app")
                 .put("installed", installed)
                 .put("enabled", !cfg.isDisabled(a.id))
+                .put("panicStop", cfg.panicStop(a.id))
                 .put("storageLabel", a.storageLabel ?: JSONObject.NULL)
                 .put("storageDir", cfg.storageDir(a) ?: JSONObject.NULL)
                 .put("sharedWith", jsonArray(sharedWith))
@@ -886,6 +887,14 @@ class Dashboard(private val ctx: Context) {
 
     private fun updateAllModules(r: Request): Response {
         if (Jobs.busy) return Response.error(409, "another install is running")
+        // A phone that runs out of RAM or storage mid-write can die; the batch stops before that, like single installs.
+        // Unreadable readings never block (ResourceGuardCore), so a failed snapshot proceeds as before.
+        val refusal = runCatching { Device.snapshot(ctx) }.map { d ->
+            val memory = ResourceGuardCore.blocksNewWork(ResourceGuardCore.level(d.ramFreeMb, d.ramTotalMb))
+            val storage = ResourceGuardCore.blocksNewWork(ResourceGuardCore.level(d.storageFreeMb, d.storageTotalMb))
+            if (memory || storage) ResourceGuardCore.blockedMessage(memory, storage) else null
+        }.getOrNull()
+        refusal?.let { return Response.error(507, it) }
         val requested = r.json().optJSONArray("ids")?.let { arr ->
             (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotEmpty() } }.toSet()
         }?.takeIf { it.isNotEmpty() }
@@ -1534,6 +1543,12 @@ class Dashboard(private val ctx: Context) {
             "dismiss-setup-notice" -> {
                 if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
                 SetupNoticeCore.dismiss(apps.dataDir(app))
+            }
+            "panic-stop" -> {
+                // Marks (or unmarks) the module the RAM panic restart may cycle when memory turns critically full.
+                // Just a flag: nothing restarts here, the guard tick reads it the next time RAM is critical.
+                val body = runCatching { r.json() }.getOrNull() ?: return Response.error(400, "Invalid request body")
+                cfg.setPanicStop(app.id, body.optBoolean("on"))
             }
             "install" -> {
                 if (!ServerService.install(ctx, app, onlyIfIdle = true)) return jobRefusal()

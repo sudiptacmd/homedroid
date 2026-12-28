@@ -259,6 +259,11 @@ class Config(ctx: Context) {
 
     fun setDisabled(id: String, off: Boolean) = prefs.edit().putBoolean("disabled.$id", off).apply()
 
+    /** Modules the RAM panic restart may cycle when memory turns critically full; opt-in per module, off by default. */
+    fun panicStop(id: String) = prefs.getBoolean("panic_stop.$id", false)
+
+    fun setPanicStop(id: String, on: Boolean) = prefs.edit().putBoolean("panic_stop.$id", on).apply()
+
     /** Modules [id] waits for before it starts (the user's choice, on top of the catalog's); see [StartOrderCore]. */
     fun startAfter(id: String): List<String> = StartOrderCore.parse(prefs.getString("startafter.$id", null))
 
