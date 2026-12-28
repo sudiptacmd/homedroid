@@ -683,5 +683,17 @@
     <string name="battery_guard_critical_body">Заряд на исходе, а питание не поступает. Проверьте зарядное устройство сейчас (и умную розетку, если пользуетесь ею), иначе телефон выключится, а вместе с ним и сервер.</string>
     <string name="battery_guard_not_charging_title">Зарядка не возобновилась</string>
     <string name="battery_guard_not_charging_body">Защита батареи попросила розетку включиться %1$d мин назад, но телефон всё ещё не заряжается (%2$d%%). Проверьте, отвечает ли розетка и есть ли питание у зарядного устройства.</string>
+    <string name="storage_guard_channel">Хранилище</string>
+    <string name="storage_guard_warn_title">Хранилище почти заполнено</string>
+    <string name="storage_guard_warn_body">Занято %1$s%%, свободно %2$s ГБ. Освободите место, пока телефон не заполнился.</string>
+    <string name="storage_guard_critical_title">Хранилище критически заполнено</string>
+    <string name="storage_guard_critical_body">Занято %1$s%%, свободно %2$s ГБ. Новые установки и обновления приостановлены, пока вы не освободите место.</string>
+    <string name="memory_guard_channel">Память</string>
+    <string name="memory_guard_warn_title">Память почти заполнена</string>
+    <string name="memory_guard_warn_body">Занято %1$s%%, свободно %2$s ГБ. Освободите память, пока телефон не начал тормозить или не перезагрузился.</string>
+    <string name="memory_guard_critical_title">Память критически заполнена</string>
+    <string name="memory_guard_critical_body">Занято %1$s%%, свободно %2$s ГБ. Телефон может перезагрузиться. Новые установки и обновления приостановлены, пока вы не освободите память.</string>
+    <string name="panic_stop_title">Перезапущено, чтобы спасти телефон</string>
+    <string name="panic_stop_body">%1$s перезапущен, чтобы освободить память — телефон был на грани перезагрузки. Дайте ему минуту, чтобы вернуться.</string>
     <string name="settings_language_ukrainian">Українська</string>
 </resources>
