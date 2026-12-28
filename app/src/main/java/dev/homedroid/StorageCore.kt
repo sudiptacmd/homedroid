@@ -56,8 +56,8 @@ object StorageCore {
     /** A known UUID can be probed even if the parent grants search but not directory listing. */
     fun scanMediaRw(mediaRwDir: File, knownNames: List<String> = emptyList(), mountNames: () -> List<String> = { emptyList() }): List<File> = try {
         val parent = mediaRwDir.canonicalFile
-        val listed = parent.list()
-        (listed?.toList() ?: mountNames()).plus(knownNames).asSequence()
+        val listed = parent.list()?.toList().orEmpty()
+        (listed + mountNames() + knownNames).asSequence()
             .filter(::isVolumeDirName).distinct().sorted().map { File(parent, it) }.filter { dir ->
                 dir.isDirectory && dir.canRead() && dir.canExecute() && try { dir.canonicalFile == dir } catch (_: IOException) { false }
             }.toList()
@@ -69,7 +69,12 @@ object StorageCore {
      * [declared] volumes plus any [scanned] folder not already covered at the same path.
      * Scanned extras are assumed to be removable USB drives.
      */
-    fun merge(declared: List<VolumeCandidate>, scanned: List<File>, rawMounts: List<File> = emptyList()): List<VolumeCandidate> {
+    fun merge(
+        declared: List<VolumeCandidate>,
+        scanned: List<File>,
+        rawMounts: List<File> = emptyList(),
+        hasSpace: (File) -> Boolean = { it.totalSpace > 0L },
+    ): List<VolumeCandidate> {
         val out = declared.toMutableList()
         val known = declared.map { canonical(it.root) }.toMutableSet()
         for (dir in scanned) {
@@ -82,7 +87,8 @@ object StorageCore {
             } else {
                 val declaredVolume = out[sameVolume]
                 val publicRoot = declaredVolume.root
-                if (!publicRoot.isDirectory || !publicRoot.canRead() || !publicRoot.canExecute()) {
+                val publicUnusable = !publicRoot.isDirectory || !publicRoot.canRead() || !publicRoot.canExecute()
+                if (publicUnusable || (!hasSpace(publicRoot) && hasSpace(dir))) {
                     out[sameVolume] = usbDrive(dir, declaredVolume.description)
                 }
             }
