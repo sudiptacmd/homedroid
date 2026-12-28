@@ -49,17 +49,41 @@ function strayBraces(re) {
   return bad;
 }
 
-// The pattern of a Regex("...") or Pattern.compile("...") call, as the regex engine sees it.
-function regexLiterals(line) {
+// Each Regex(...) or Pattern.compile(...) call in a Kotlin source whose first argument is a string
+// literal, ordinary ("...") or raw ("""..."""), on one line or several. Returns the pattern as the
+// regex engine sees it and the line the call starts on. Patterns built with Kotlin templates are
+// skipped, since their final text is only known at run time.
+function regexLiterals(source) {
   const out = [];
-  const call = /(?:Regex|Pattern\.compile)\(\s*"((?:[^"\\]|\\.)*)"/g;
+  const call = /(?:Regex|Pattern\.compile)\(\s*(?:"""([\s\S]*?)"""(?!")|"((?:[^"\\\n]|\\.)*)")/g;
   let m;
-  while ((m = call.exec(line)) !== null) {
-    if (/\$(\{|[A-Za-z_])/.test(m[1])) continue; // Kotlin string templates are skipped
-    out.push(m[1].replace(/\\(.)/g, '$1'));
+  while ((m = call.exec(source)) !== null) {
+    const raw = m[1] !== undefined;
+    const body = raw ? m[1] : m[2];
+    if (/\$(\{|[A-Za-z_])/.test(body)) continue;
+    const line = source.slice(0, m.index).split('\n').length;
+    out.push({line, re: raw ? body : body.replace(/\\(.)/g, '$1')});
   }
   return out;
 }
+
+test('regexLiterals reads raw and multiline Regex calls', () => {
+  const src = [
+    'val a = Regex("\\\\{(\\\\d{1,9})}$")',
+    'val b = Regex("""[_.\\-]+""")',
+    'val c = Regex(',
+    '    "^x{2}$",',
+    ')',
+    'val d = Regex("""(?i)(a)(\\s+|=)"(?:[^"\\\\]|\\\\.)*"""")',
+    'val e = Regex("$prefix}")',
+  ].join('\n');
+  assert.deepEqual(regexLiterals(src), [
+    {line: 1, re: '\\{(\\d{1,9})}$'},
+    {line: 2, re: '[_.\\-]+'},
+    {line: 3, re: '^x{2}$'},
+    {line: 6, re: '(?i)(a)(\\s+|=)"(?:[^"\\\\]|\\\\.)*"'},
+  ]);
+});
 
 test('strayBraces finds only a "}" that does not close a quantifier', () => {
   assert.deepEqual(strayBraces('\\{(\\d{1,9})}'), [11]);
@@ -70,11 +94,9 @@ test('strayBraces finds only a "}" that does not close a quantifier', () => {
 test('no Kotlin regex has a "}" that does not close a quantifier (crashes under Android ICU)', () => {
   const bad = [];
   for (const f of files) {
-    fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
-      for (const re of regexLiterals(line)) {
-        if (strayBraces(re).length) bad.push(`${path.relative(root, f)}:${i + 1}`);
-      }
-    });
+    for (const {line, re} of regexLiterals(fs.readFileSync(f, 'utf8'))) {
+      if (strayBraces(re).length) bad.push(`${path.relative(root, f)}:${line}`);
+    }
   }
   assert.deepEqual(bad, []);
 });
