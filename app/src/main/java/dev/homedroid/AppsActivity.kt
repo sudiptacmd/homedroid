@@ -213,7 +213,7 @@ class AppsActivity : MobileActivity() {
 
     private fun stageOf(app: AppDef, installed: Boolean, running: Map<String, Supervisor.Daemon>) =
         AppLibraryCore.stage(installed, cfg.isDisabled(app.id),
-            SupervisorCore.aggregateAppState(app.activeServiceNames(cfg).map { running[it]?.state?.name?.lowercase() }))
+            SupervisorCore.aggregateAppState(apps.activeServiceNames(app, cfg, alpine).map { running[it]?.state?.name?.lowercase() }))
 
     private fun card(app: AppDef, index: Int): View {
         val box = design.card(padding = Space.MD)
@@ -239,6 +239,7 @@ class AppsActivity : MobileActivity() {
 
         val description = when (app.id) {
             "mosquitto" -> getString(R.string.apps_mosquitto_description)
+            "postgresql" -> getString(R.string.apps_postgresql_description)
             "filex" -> getString(R.string.apps_filex_description)
             "minecraft" -> getString(R.string.apps_minecraft_description)
             "n8n" -> getString(R.string.apps_n8n_description)
@@ -353,7 +354,7 @@ class AppsActivity : MobileActivity() {
             if (installed) installedCount++
             val off = cfg.isDisabled(app.id)
             // A multi-service app is as healthy as its least healthy process.
-            val activeServices = app.activeServiceNames(cfg)
+            val activeServices = apps.activeServiceNames(app, cfg, alpine)
             val d = activeServices.mapNotNull { running[it] }.maxByOrNull { it.state.severity() }
                 ?.takeIf { activeServices.all { n -> running.containsKey(n) } }
             val mine = busy && Jobs.title?.endsWith(app.name) == true
@@ -740,6 +741,10 @@ class AppsActivity : MobileActivity() {
                 Thread({
                     cfg.engramCloudEnabled = true
                     val ready = EngramCloud.ensureSecrets(apps, app) != null
+                    // Record the shared server on this explicit toggle, never from status polling.
+                    if (EngramCloud.postgresMode(apps, cfg, alpine, app) == EngramCloudCore.PostgresMode.SHARED) {
+                        EngramCloud.markSharedPostgres(apps, app)
+                    }
                     ServerService.reconcile(applicationContext)
                     ui.post {
                         if (isFinishing || isDestroyed) return@post
@@ -1007,6 +1012,7 @@ class AppsActivity : MobileActivity() {
                 "navidrome" -> getString(R.string.module_navidrome_resources)
                 "audiobookshelf" -> getString(R.string.module_audiobookshelf_resources)
                 "mosquitto" -> getString(R.string.apps_mosquitto_resource_note)
+                "postgresql" -> getString(R.string.apps_postgresql_resource_note)
                 "filex" -> getString(R.string.apps_filex_resource_note)
                 "minecraft" -> getString(R.string.apps_minecraft_resource_note)
                 "n8n" -> getString(R.string.apps_n8n_resource_note)

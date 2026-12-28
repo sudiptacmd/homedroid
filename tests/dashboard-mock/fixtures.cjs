@@ -25,12 +25,35 @@ function catalog() {
   try { return JSON.parse(fs.readFileSync(path.join(ASSETS, 'apps.json'), 'utf8')); }
   catch (e) { return []; }
 }
+/**
+ * Engram Cloud reuses the catalog's postgresql module when it is installed and on
+ * (EngramCloudCore.postgresMode): it then has no PostgreSQL daemon of its own, and it stays there
+ * once it moved even while the module is paused.
+ */
+function sharedPostgres(p) {
+  const ec = p?.engramCloud || {};
+  if (!ec.enabled) return false;
+  if (ec.dedicated) return false;
+  if (ec.sharedSticky) return true;
+  const pg = (p?.apps || []).find(a => a.def.id === 'postgresql');
+  return !!(pg && pg.installed && pg.enabled);
+}
+/**
+ * Whether the shared module is actually there to serve Cloud. `Services.enabled` leaves the Cloud
+ * daemon out while `postgresql` is paused or uninstalled, so only local `engram serve` is supervised.
+ */
+function sharedPostgresReady(p) {
+  const pg = (p?.apps || []).find(a => a.def.id === 'postgresql');
+  return !!(pg && pg.installed && pg.enabled);
+}
 const serviceNames = (a, p = null) => a.services?.length
   ? a.services.map(s => `${a.id}-${s.name}`)
   : a.id === 'gentle-shell'
     ? ['gentle-shell-ssh', 'gentle-shell-server']
     : a.id === 'gentle-engram' && p?.engramCloud?.enabled
-      ? ['gentle-engram', 'gentle-engram-postgres', 'gentle-engram-cloud']
+      ? (sharedPostgres(p)
+          ? (sharedPostgresReady(p) ? ['gentle-engram', 'gentle-engram-cloud'] : ['gentle-engram'])
+          : ['gentle-engram', 'gentle-engram-postgres', 'gentle-engram-cloud'])
       : [a.id];
 
 // The core modules from Dashboard.CORE, with their supervisor service names.
@@ -443,7 +466,9 @@ function engramCloudJson(p) {
   const enabled = !!ec.enabled;
   const tailscaleOn = enabled && (p.tailscale.appRoutes || {})['gentle-engram-cloud'] === 'tailnet';
   const tsDns = tailscaleOn && p.core.tailscale && !p.tailscale.loggedOut ? `${p.tailscale.hostname}.tail1234.ts.net` : null;
-  const pg = daemon(p, 'gentle-engram-postgres');
+  const shared = sharedPostgres(p);
+  const sharedInstalled = (p?.apps || []).some(a => a.def.id === 'postgresql' && a.installed);
+  const pg = daemon(p, shared ? 'postgresql-server' : 'gentle-engram-postgres');
   const cl = daemon(p, 'gentle-engram-cloud');
   return {
     enabled,
@@ -452,10 +477,13 @@ function engramCloudJson(p) {
     localUrl: 'http://127.0.0.1:18080',
     allowedProjects: ec.allowedProjects || 'test-sync',
     localAutosync: enabled && !!ec.localAutosync,
-    postgresState: pg ? pg.state : 'stopped',
+    // Paused and uninstalled are different answers: pausing keeps the data, uninstalling removed the
+    // server it lived in (EngramCloud.status distinguishes them the same way).
+    postgresState: shared && !sharedInstalled ? 'uninstalled' : pg ? pg.state : 'stopped',
     cloudState: cl ? cl.state : 'stopped',
     port: 18080,
     hasCredentials: Boolean(ec.cloudToken && ec.adminToken),
+    sharedPostgres: shared,
   };
 }
 
@@ -1189,5 +1217,5 @@ module.exports = {
   minecraftServer, minecraftState, minecraftLoad, minecraftVersions, MINECRAFT_PRESETS, PAPER_VERSIONS, paperJavaForVersion,
   tailscaleServeRoutes, tailscaleRouteConflicts, saveAppRoutes, FUNNEL_PORTS,
   aiJson, aiModels, aiAlias, routinesJson, briefingOptions, nextRun, wolJson, batteryGuardJson, rootJson, ROOT_MOCK, ROOT_FEATURE_IDS, maskUrl, networkJson, cameraJson, cameraState, irJson, irParse, updateJson,
-  frame, pcm, wav, crc32, serviceNames,
+  frame, pcm, wav, crc32, serviceNames, sharedPostgres, sharedPostgresReady,
 };

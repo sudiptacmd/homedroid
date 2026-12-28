@@ -64,6 +64,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - aria2: memory 10–30 MB, CPU low. Grows with the number of active torrents; no web page of its own to keep in memory.
 - holyarrs: memory 90–200 MB, CPU low. Single Go app with SQLite; busier during searches, library scans or archive extraction.
 - mosquitto: memory 5–15 MB, CPU low. Memory use grows with connected devices and queued messages.
+- postgresql: memory 30–120 MB, CPU low. About 30 MB idle with 32 MB shared_buffers; grows with active connections and queries.
 - seerr: memory 190–300 MB, CPU low. Mostly idle; looks up movies and shows when you browse.
 - minecraft: memory up to 1 GB heap + Java overhead, CPU high. World generation raises CPU use. The default 1 GB heap is configurable.
 - homeassistant: memory 300–500 MB, CPU medium. Depends on your integrations; low for most homes.
@@ -104,6 +105,7 @@ Jellyseerr (Seerr): 5055 (arm64 and x86_64). Search and request page that feeds 
 HolyArrs: 6262. All-in-one alternative to Radarr, Sonarr, Prowlarr and Seerr; the first visitor becomes the owner. It contacts api.holyarrs.com as soon as it starts and registers the install there, which counts installs by country; "Count this install" (Settings > General) can only be turned off after that first contact.
 Eclipse Mosquitto: 18830. Password-protected MQTT broker for Home Assistant and other smart home devices.
 MongoDB: 27017 (64-bit phones). Document database for the apps and scripts you run yourself; sign in as root with the password under Connection details, authentication is always on, so use a client on a trusted network or over Tailscale.
+PostgreSQL: 5432. Relational SQL database for the apps and scripts you run yourself. Always authenticated with SCRAM-SHA-256; sign in as postgres with the password under Connection details. Gentle Engram Cloud reuses this server instead of running its own PostgreSQL when the module is installed and on.
 Immich: 2283. Photo and video backup; machine learning disabled.
 qBittorrent: 8081. Shared Media folder with Jellyfin.
 Home Assistant: 8123. Network/cloud integrations; no USB Zigbee/Z-Wave radios or Bluetooth access from the Linux app.

@@ -153,6 +153,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       return ok;
     }
     const a = need(p.apps.find(x => x.def.id === id), 'No such module');
+    // Engram Cloud's daemon exists only while the shared `postgresql` module can serve it, so
+    // pausing or removing that module stops it the way Services.enabled would.
+    const dropSharedCloud = () => {
+      if (id !== 'postgresql' || !p.engramCloud?.enabled) return;
+      if (p.engramCloud.sharedSticky || F.sharedPostgres(p)) F.halt(p, 'gentle-engram-cloud', stopMs);
+    };
     if (action === 'gate-on' || action === 'gate-off') {
       if (!a.def.gate) fail(404, 'This module has no Homedroid login');
       a.gateOff = action === 'gate-off';
@@ -161,6 +167,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (action === 'disable') {
       if (a.installed && a.enabled) F.serviceNames(a.def).forEach(n => F.halt(p, n, stopMs));
       a.enabled = false;
+      dropSharedCloud();
       return ok;
     }
     if (action === 'enable') {
@@ -231,6 +238,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     return job(p, `${verb} ${a.def.name}`, () => {
       if (action === 'update' && a.def.update?.kind === 'apk') p.alpineMigrationPending = false;
       a.installed = action !== 'remove'; if (action === 'install') a.enabled = true;
+      if (action === 'remove') dropSharedCloud();
       if (action === 'install' && Array.isArray(a.def.requires)) {
         for (const depId of a.def.requires) {
           const dep = p.apps.find(x => x.def.id === depId);
@@ -787,8 +795,14 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           adminToken: enabled ? (p.engramCloud?.adminToken || F.hex(32)) : p.engramCloud?.adminToken || null,
           enrolled: p.engramCloud?.enrolled || [],
         };
-        if (enabled && a.enabled) { bump(p, 'gentle-engram-postgres', false); bump(p, 'gentle-engram-cloud', false); }
-        else { delete p.svc['gentle-engram-postgres']; delete p.svc['gentle-engram-cloud']; }
+        const shared = enabled && F.sharedPostgres(p);
+        if (shared) p.engramCloud.sharedSticky = true;
+        // The Cloud daemon only exists while the shared module can serve it (Services.enabled).
+        const ready = !shared || F.sharedPostgresReady(p);
+        if (enabled && a.enabled) {
+          if (!shared) bump(p, 'gentle-engram-postgres', false);
+          if (ready) bump(p, 'gentle-engram-cloud', false);
+        } else { delete p.svc['gentle-engram-postgres']; delete p.svc['gentle-engram-cloud']; }
         return send(res, F.engramCloudJson(p), 200, {'Cache-Control': 'no-store'});
       }
       if (s.length === 4 && s[3] === 'credentials' && method === 'GET') {

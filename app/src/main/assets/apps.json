@@ -571,6 +571,50 @@
     }
   },
   {
+    "id": "postgresql",
+    "name": "PostgreSQL",
+    "description": "Relational SQL database on port 5432, for the apps and scripts you run yourself. Sign in as postgres with the password under Connection details. Authentication is always on with SCRAM-SHA-256; Gentle Engram Cloud can also reuse this server instead of running a second PostgreSQL instance.",
+    "port": 5432,
+    "size": "≈ 35 MB",
+    "openable": false,
+    "connection": {
+      "username": "postgres",
+      "passwordFile": "@data/.secret"
+    },
+    "install": "apk add --no-cache postgresql18 postgresql18-client su-exec",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "sysvipc": true,
+        "env": {
+          "POSTGRES_PASSWORD": "{{secret}}"
+        },
+        "binds": [
+          [
+            "@data/pgdata",
+            "/var/lib/homedroid-postgresql"
+          ]
+        ],
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "for c in postgres initdb pg_ctl psql createdb su-exec; do\n  command -v \"$c\" >/dev/null 2>&1 || { echo \"PostgreSQL is missing the $c command: reinstall this module from Modules\"; exit 1; }\ndone\nPGDATA=/var/lib/homedroid-postgresql\nSOCK=/run/homedroid-postgresql\nrm -rf \"$SOCK\"\nmkdir -p \"$PGDATA\" \"$SOCK\"\nchown -R postgres:postgres \"$PGDATA\" \"$SOCK\"\nchmod 700 \"$PGDATA\" \"$SOCK\"\npw=\nhba=\nsqlf=\nstarted=\n# Every temporary server, password file and SQL file goes away on every exit path, and the real\n# server replaces this shell through exec, so its own shutdown is left to the supervisor.\ncleanup() {\n  [ -z \"$pw\" ] || rm -f \"$pw\"\n  [ -z \"$hba\" ] || rm -f \"$hba\"\n  [ -z \"$sqlf\" ] || rm -f \"$sqlf\"\n  if [ -n \"$started\" ]; then su-exec postgres pg_ctl -D \"$PGDATA\" -m fast -w stop >/dev/null 2>&1 || true; fi\n}\ntrap cleanup EXIT\nif [ ! -f \"$PGDATA/.homedroid-auth\" ]; then\n  if [ -z \"${POSTGRES_PASSWORD:-}\" ]; then\n    echo 'PostgreSQL needs its generated password: reinstall this module from Modules'\n    exit 1\n  fi\n  if [ ! -s \"$PGDATA/PG_VERSION\" ]; then\n    pw=$(mktemp /tmp/homedroid-pgpw.XXXXXX)\n    chmod 600 \"$pw\"\n    printf '%s' \"$POSTGRES_PASSWORD\" > \"$pw\"\n    chown postgres:postgres \"$pw\"\n    su-exec postgres initdb -D \"$PGDATA\" -U postgres --pwfile=\"$pw\" --auth-host=scram-sha-256 --auth-local=scram-sha-256 --encoding=UTF8\n    rm -f \"$pw\"\n    pw=\n  fi\n  # Every connection needs a password, and there is no `peer` line anywhere: unrooted proot's\n  # SO_PEERCRED answers with this phone's own Android app UID (10234 and the like), never the\n  # fake `postgres` uid, so a `peer` line could only ever lock Homedroid out of its own database.\n  cat > \"$PGDATA/pg_hba.conf\" <<'HBA'\n# Managed by Homedroid: every connection needs a password.\nlocal   all             all                                     scram-sha-256\nhost    all             all             127.0.0.1/32            scram-sha-256\nhost    all             all             ::1/128                 scram-sha-256\nhost    all             all             0.0.0.0/0               scram-sha-256\nhost    all             all             ::/0                    scram-sha-256\nHBA\n  # The bootstrap server below listens on the private 0700 socket only and is never reachable over\n  # TCP, so its own short-lived HBA may trust the local socket. It is passed as a file so the real\n  # $PGDATA/pg_hba.conf above keeps asking for a password even while it runs.\n  hba=$(mktemp /tmp/homedroid-pghba.XXXXXX)\n  chmod 600 \"$hba\"\n  printf 'local all postgres trust\\n' > \"$hba\"\n  chown postgres:postgres \"$hba\"\n  su-exec postgres pg_ctl -D \"$PGDATA\" -o \"-c listen_addresses='' -c unix_socket_directories=$SOCK -c dynamic_shared_memory_type=mmap -c hba_file=$hba\" -w start\n  started=1\n  # The password must never appear in psql's argv (ps would show it to every process in proot),\n  # so it is written single-quote-escaped into a 0600 file that only postgres can read.\n  sqlf=$(mktemp /tmp/homedroid-pgsql.XXXXXX)\n  chmod 600 \"$sqlf\"\n  pw_sql=$(printf '%s' \"$POSTGRES_PASSWORD\" | sed \"s/'/''/g\")\n  printf \"ALTER USER postgres WITH PASSWORD '%s';\\n\" \"$pw_sql\" > \"$sqlf\"\n  chown postgres:postgres \"$sqlf\"\n  su-exec postgres psql -h \"$SOCK\" -U postgres -d postgres -v ON_ERROR_STOP=1 -f \"$sqlf\"\n  rm -f \"$sqlf\"\n  sqlf=\n  if [ \"$(su-exec postgres psql -h \"$SOCK\" -U postgres -d postgres -tAc \"SELECT 1 FROM pg_database WHERE datname='homedroid'\")\" != \"1\" ]; then\n    su-exec postgres createdb -h \"$SOCK\" -U postgres homedroid\n  fi\n  su-exec postgres pg_ctl -D \"$PGDATA\" -m fast -w stop\n  started=\n  rm -f \"$hba\"\n  hba=\n  printf 'initialized by Homedroid\\n' > \"$PGDATA/.homedroid-auth\"\nfi\n# A data folder from an older install may still trust host connections: make it ask for a password,\n# including the hostssl and hostnossl variants. The optional (ssl|nossl) group is capture 2, so the\n# prefix is \\1 and the whitespace (or end of line) after `trust` is \\3.\nif grep -Eq '^host(ssl|nossl)?[[:space:]].*[[:space:]]trust([[:space:]]|$)' \"$PGDATA/pg_hba.conf\"; then\n  sed -E 's/^(host(ssl|nossl)?[[:space:]].*[[:space:]])trust([[:space:]]|$)/\\1scram-sha-256\\3/' \"$PGDATA/pg_hba.conf\" > \"$PGDATA/pg_hba.conf.homedroid\"\n  cat \"$PGDATA/pg_hba.conf.homedroid\" > \"$PGDATA/pg_hba.conf\"\n  rm -f \"$PGDATA/pg_hba.conf.homedroid\"\n  echo 'Homedroid: pg_hba.conf now requires a password on every host connection'\nfi\nexec su-exec postgres postgres -D \"$PGDATA\" -c listen_addresses='*' -c port=5432 -c dynamic_shared_memory_type=mmap -c unix_socket_directories=\"$SOCK\" -c shared_buffers=32MB -c max_connections=40 -c work_mem=2MB -c maintenance_work_mem=16MB"
+        ]
+      }
+    ],
+    "update": {
+      "kind": "apk",
+      "packages": [
+        "postgresql18",
+        "postgresql18-client",
+        "su-exec"
+      ]
+    }
+  },
+  {
     "id": "immich",
     "name": "Immich",
     "description": "Photo and video backup with the Immich phone apps. Face and object recognition are off: too heavy for phones.",

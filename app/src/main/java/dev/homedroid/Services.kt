@@ -167,8 +167,33 @@ object Services {
                                 ),
                             )
                             if (cloudOn && secrets != null) {
-                                add(Triple(EngramCloudCore.POSTGRES_DAEMON, EngramCloudCore.postgresCommand(), baseBinds to EngramCloudCore.postgresEnv(secrets.pgPassword)))
-                                add(Triple(EngramCloudCore.CLOUD_DAEMON, EngramCloudCore.cloudServeCommand(), baseBinds to EngramCloudCore.cloudServeEnv(secrets, c.engramCloudAllowedProjects)))
+                                // Cloud reuses the catalog's PostgreSQL module when it is installed and
+                                // on; otherwise it keeps its own database on :5434.
+                                val mode = EngramCloud.postgresMode(apps, c, alpine, app)
+                                if (mode == EngramCloudCore.PostgresMode.DEDICATED) {
+                                    add(Triple(EngramCloudCore.POSTGRES_DAEMON, EngramCloudCore.postgresCommand(), baseBinds to EngramCloudCore.postgresEnv(secrets.pgPassword)))
+                                    add(Triple(EngramCloudCore.CLOUD_DAEMON, EngramCloudCore.cloudServeCommand(), baseBinds to EngramCloudCore.cloudServeEnv(secrets, c.engramCloudAllowedProjects)))
+                                } else {
+                                    val pgApp = apps.catalog.firstOrNull { it.id == EngramCloudCore.SHARED_POSTGRES_APP_ID }
+                                    if (pgApp != null && apps.isInstalled(pgApp) && !c.isDisabled(pgApp.id) && pgApp.id !in skipAppIds) {
+                                        // The module's admin password arrives as a bound 0600 file, never as an
+                                        // `env -i` argument: proot exposes those in /proc/<pid>/cmdline.
+                                        apps.secret(pgApp)
+                                        val pgSecret = java.io.File(apps.dataDir(pgApp), ".secret")
+                                        add(
+                                            Triple(
+                                                EngramCloudCore.CLOUD_DAEMON,
+                                                EngramCloudCore.cloudServeCommand(EngramCloudCore.SHARED_POSTGRES_PORT, sharedPostgres = true),
+                                                (baseBinds + (pgSecret.path to EngramCloudCore.SHARED_POSTGRES_SECRET_GUEST)) to
+                                                    EngramCloudCore.cloudServeEnv(
+                                                        secrets,
+                                                        c.engramCloudAllowedProjects,
+                                                        sharedPostgres = true,
+                                                    ),
+                                            ),
+                                        )
+                                    }
+                                }
                             }
                         } else {
                             val appBinds = if (app.id == "openmausbot") baseBinds + tsBinds else baseBinds

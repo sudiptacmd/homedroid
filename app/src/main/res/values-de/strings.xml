@@ -449,6 +449,8 @@
     <string name="apps_no_matches">Keine passenden Apps</string>
     <string name="apps_mosquitto_description">MQTT-Broker für Home Assistant, Zigbee2MQTT und andere Smart-Home-Geräte.</string>
     <string name="apps_mosquitto_resource_note">Der Speicherverbrauch wächst mit verbundenen Geräten und wartenden Nachrichten.</string>
+    <string name="apps_postgresql_description">Relationale SQL-Datenbank auf Port 5432 für Apps und Skripte, die du selbst betreibst. Melde dich als postgres mit dem Passwort unter „Verbindungsdaten“ an; jede Verbindung braucht ein Passwort (SCRAM-SHA-256). Gentle Engram Cloud kann diesen Server nutzen, statt einen eigenen PostgreSQL zu starten.</string>
+    <string name="apps_postgresql_resource_note">Im Leerlauf etwa 30 MB bei 32 MB shared_buffers; bei aktiven Verbindungen und Abfragen steigt der Bedarf.</string>
     <string name="apps_minecraft_description">Betreibe einen Minecraft-Java-Edition-Server mit Paper. Wähle eine Paper-Version, akzeptiere die Minecraft-EULA im Verwaltungsfenster und tritt diesem Handy auf Port 25565 mit einem passenden Java-Edition-Client bei.</string>
     <string name="apps_minecraft_resource_note">Die Weltgenerierung erhöht die CPU-Last. Der Java-Heap beträgt standardmäßig 1 GB; ändere ihn in den Servereinstellungen.</string>
     <string name="minecraft_eula_row">Minecraft-EULA akzeptieren</string>

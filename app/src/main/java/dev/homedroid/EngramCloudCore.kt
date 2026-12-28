@@ -23,6 +23,188 @@ object EngramCloudCore {
     const val POSTGRES_DATA_DIR = "/var/lib/engram-cloud/postgres"
     const val POSTGRES_SOCKET_DIR = "/run/engram-cloud-postgres"
 
+    /**
+     * The catalog's own PostgreSQL module, reused for Engram Cloud when it is installed and on.
+     * Its service is `postgresql-server` (see [SHARED_POSTGRES_DAEMON]) and its admin login is
+     * the module's generated secret.
+     */
+    const val SHARED_POSTGRES_APP_ID = "postgresql"
+    const val SHARED_POSTGRES_DAEMON = "postgresql-server"
+    const val SHARED_POSTGRES_PORT = 5432
+    const val SHARED_POSTGRES_ADMIN_USER = "postgres"
+
+    /**
+     * The module's admin password, bound into the Cloud daemon as a file. It must never travel as an
+     * environment variable: `Alpine.command` passes `env -i KEY=VALUE` on proot's command line, so
+     * `ps` would read the password out of `/proc/<pid>/cmdline`.
+     */
+    const val SHARED_POSTGRES_SECRET_GUEST = "/run/engram-cloud-pg-admin-secret"
+
+    /** Marker in Gentle Engram's data folder: Cloud already lives in the shared PostgreSQL. */
+    const val SHARED_POSTGRES_MARKER = ".pg-shared"
+
+    /**
+     * TEMPORARY one-shot migration of an existing dedicated `PGDATA` into the shared module.
+     * Engram's own database password is bound into the migration as a 0600 file here, never as an
+     * `env -i` argument (proot exposes those in `/proc/<pid>/cmdline`).
+     */
+    const val MIGRATION_USER_SECRET_GUEST = "/run/engram-cloud-migrate-user-secret"
+
+    /** Private socket folder of the short-lived legacy server the migration starts to dump from. */
+    const val MIGRATION_SOCKET_DIR = "/run/engram-cloud-migrate-pg"
+
+    /** Where Engram Cloud keeps its database: the shared module, or its own daemon. */
+    enum class PostgresMode { SHARED, DEDICATED }
+
+    /**
+     * Chooses the database Engram Cloud uses. Existing Engram Cloud data always wins (its `PGDATA`
+     * keeps running), and once Cloud has moved to the shared server it stays there even while the
+     * `postgresql` module is paused, so its projects are not split across two empty databases.
+     */
+    fun postgresMode(
+        sharedModuleInstalled: Boolean,
+        sharedModuleEnabled: Boolean,
+        sharedMarkerExists: Boolean,
+        legacyDataExists: Boolean,
+    ): PostgresMode = when {
+        legacyDataExists -> PostgresMode.DEDICATED
+        sharedMarkerExists -> PostgresMode.SHARED
+        sharedModuleInstalled && sharedModuleEnabled -> PostgresMode.SHARED
+        else -> PostgresMode.DEDICATED
+    }
+
+    /**
+     * TEMPORARY: whether an Engram Cloud that still lives in its own `PGDATA` should be moved into
+     * the shared `postgresql` module now. Every condition must hold, and a Cloud that is already on
+     * the shared server (marker present) is never migrated again, so this is safe to ask repeatedly.
+     */
+    fun shouldAutoMigrateToSharedPostgres(
+        cloudEnabled: Boolean,
+        engramInstalled: Boolean,
+        engramEnabled: Boolean,
+        sharedPgInstalled: Boolean,
+        sharedPgEnabled: Boolean,
+        legacyDataExists: Boolean,
+        sharedMarkerExists: Boolean,
+    ): Boolean =
+        cloudEnabled && engramInstalled && engramEnabled &&
+            sharedPgInstalled && sharedPgEnabled &&
+            legacyDataExists && !sharedMarkerExists
+
+    /** Folder the migrated `PGDATA` is kept in: it is moved, never deleted. */
+    fun migratedBackupDirName(epochSec: Long): String = "postgres.migrated-$epochSec"
+
+    /**
+     * TEMPORARY one-shot migration of the dedicated Engram Cloud database into the shared
+     * `postgresql` module on [targetPort], written to be reverted with a single `git revert`.
+     *
+     * It dumps `engram_cloud` out of the legacy `PGDATA` with a short-lived local-only server and
+     * restores it into the shared server as `engram`, which then owns the database. Secrets never
+     * travel in argv: both passwords come from bound 0600 files, and the `ALTER ROLE` that sets
+     * Engram's password reaches psql through a 0600 `-f` file. An `engram_cloud` that already holds
+     * tables on the target stops the migration instead of being overwritten, and a failure before
+     * the restore finished drops a database this run created, so a retry starts from the same state.
+     * The legacy `PGDATA` is only left untouched; the caller renames it away after a zero exit.
+     */
+    fun migrateToSharedPostgresCommand(targetPort: Int = SHARED_POSTGRES_PORT): List<String> = listOf(
+        "/bin/sh",
+        "-ec",
+        buildString {
+            append("for c in postgres pg_ctl pg_dump pg_restore pg_isready psql su-exec; do\n")
+            append("  command -v \"\$c\" >/dev/null 2>&1 || { echo \"Engram Cloud migration is missing the \$c command: reinstall the modules from Modules\"; exit 1; }\n")
+            append("done\n")
+            append("LEGACY=$POSTGRES_DATA_DIR\n")
+            append("SOCK=$MIGRATION_SOCKET_DIR\n")
+            append("DUMP=\$(mktemp /tmp/engram-mig-dump.XXXXXX)\n")
+            append("TMP_HBA=\$(mktemp /tmp/engram-mig-hba.XXXXXX)\n")
+            append("TMP_SQL=\$(mktemp /tmp/engram-mig-sql.XXXXXX)\n")
+            append("legacy_started=\n")
+            append("created_db=\n")
+            append("migrated=\n")
+            append("admin_pw=\n")
+            append("engram_pw=\n")
+            // Every temporary server, socket, dump and SQL file goes away on every exit path.
+            append("cleanup() {\n")
+            append("  if [ -n \"\$legacy_started\" ]; then\n")
+            append("    su-exec postgres pg_ctl -D \"\$LEGACY\" -m fast -w stop >/dev/null 2>&1 || true\n")
+            append("  fi\n")
+            append("  if [ -z \"\$migrated\" ] && [ -n \"\$created_db\" ] && [ -n \"\${admin_pw:-}\" ]; then\n")
+            append("    PGPASSWORD=\"\$admin_pw\" psql -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER -d postgres -c \"DROP DATABASE IF EXISTS $POSTGRES_DB\" >/dev/null 2>&1 || true\n")
+            append("  fi\n")
+            append("  rm -rf \"\$SOCK\" \"\$DUMP\" \"\$TMP_HBA\" \"\$TMP_SQL\"\n")
+            append("}\n")
+            append("trap cleanup EXIT\n")
+            append("chmod 600 \"\$TMP_HBA\" \"\$TMP_SQL\"\n")
+            // Bound 0600 files, never `env -i` values: proot hides nothing in /proc/<pid>/cmdline.
+            append("[ -r $SHARED_POSTGRES_SECRET_GUEST ] || { echo 'Missing the postgresql module password: reinstall that module'; exit 1; }\n")
+            append("admin_pw=\$(tr -d '\\r\\n' < $SHARED_POSTGRES_SECRET_GUEST)\n")
+            append("[ -n \"\$admin_pw\" ] || { echo 'The postgresql module password is empty: reinstall that module'; exit 1; }\n")
+            append("[ -r $MIGRATION_USER_SECRET_GUEST ] || { echo 'Missing Engram Cloud database password: reinstall Gentle Engram'; exit 1; }\n")
+            append("engram_pw=\$(tr -d '\\r\\n' < $MIGRATION_USER_SECRET_GUEST)\n")
+            append("[ -n \"\$engram_pw\" ] || { echo 'Engram Cloud database password is empty: reinstall Gentle Engram'; exit 1; }\n")
+            // The module may still be initializing its database: wait up to 90 s.
+            append("i=0\n")
+            append("while [ \"\$i\" -lt 180 ]; do\n")
+            append("  if pg_isready -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER >/dev/null 2>&1; then\n")
+            append("    break\n")
+            append("  fi\n")
+            append("  sleep 0.5\n")
+            append("  i=\$((i + 1))\n")
+            append("done\n")
+            append("if [ \"\$i\" -ge 180 ]; then\n")
+            append("  echo 'Shared PostgreSQL on 127.0.0.1:$targetPort is not ready: start the postgresql module and try again'\n")
+            append("  exit 1\n")
+            append("fi\n")
+            append("PGPASSWORD=\"\$admin_pw\" psql -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 -c \"SELECT 1\" >/dev/null || { echo 'Could not sign in to the shared PostgreSQL: check the postgresql module'; exit 1; }\n")
+            // Never overwrite data another install already restored into the shared server.
+            append("target_db_exists=\$(PGPASSWORD=\"\$admin_pw\" psql -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 -tAc \"SELECT 1 FROM pg_database WHERE datname='$POSTGRES_DB'\")\n")
+            append("if [ \"\$target_db_exists\" = \"1\" ]; then\n")
+            append("  target_rows=\$(PGPASSWORD=\"\$admin_pw\" psql -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER -d $POSTGRES_DB -v ON_ERROR_STOP=1 -tAc \"SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema')\")\n")
+            append("  if [ \"\$target_rows\" != \"0\" ]; then\n")
+            append("    echo 'Engram Cloud migration skipped: engram_cloud on shared PostgreSQL already contains data'\n")
+            append("    exit 1\n")
+            append("  fi\n")
+            append("fi\n")
+            // Dump the legacy database from a short-lived server that listens on a private socket only.
+            append("rm -rf \"\$SOCK\"\n")
+            append("mkdir -p \"\$SOCK\"\n")
+            append("chown postgres:postgres \"\$SOCK\"\n")
+            append("chmod 700 \"\$SOCK\"\n")
+            append("chown -R postgres:postgres \"\$LEGACY\"\n")
+            append("chmod 700 \"\$LEGACY\"\n")
+            // The real pg_hba.conf asks for a password this shell does not have: the temporary one
+            // trusts the private socket instead, so no password travels on a command line.
+            append("printf 'local all engram trust\\n' > \"\$TMP_HBA\"\n")
+            append("chmod 600 \"\$TMP_HBA\"\n")
+            append("chown postgres:postgres \"\$TMP_HBA\"\n")
+            append("chown postgres:postgres \"\$DUMP\"\n")
+            append("su-exec postgres pg_ctl -D \"\$LEGACY\" -o \"-c listen_addresses='' -c unix_socket_directories=\$SOCK -c hba_file=\$TMP_HBA -c dynamic_shared_memory_type=mmap\" -w start\n")
+            append("legacy_started=1\n")
+            append("legacy_tables=\$(su-exec postgres psql -h \"\$SOCK\" -U $POSTGRES_USER -d $POSTGRES_DB -v ON_ERROR_STOP=1 -tAc \"SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema')\")\n")
+            append("su-exec postgres pg_dump -h \"\$SOCK\" -U $POSTGRES_USER -Fc --no-owner --no-privileges -f \"\$DUMP\" $POSTGRES_DB\n")
+            append("su-exec postgres pg_ctl -D \"\$LEGACY\" -m fast -w stop\n")
+            append("legacy_started=\n")
+            append("[ -s \"\$DUMP\" ] || { echo 'The dump of the old Engram Cloud database is empty: nothing was changed'; exit 1; }\n")
+            // Role and database on the shared server. The password only ever reaches psql through the file.
+            append("pw_sql=\$(printf '%s' \"\$engram_pw\" | sed \"s/'/''/g\")\n")
+            append("printf \"ALTER ROLE $POSTGRES_USER WITH LOGIN PASSWORD '%s';\\n\" \"\$pw_sql\" > \"\$TMP_SQL\"\n")
+            append("role=\$(PGPASSWORD=\"\$admin_pw\" psql -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 -tAc \"SELECT 1 FROM pg_roles WHERE rolname='$POSTGRES_USER'\")\n")
+            append("[ \"\$role\" = \"1\" ] || PGPASSWORD=\"\$admin_pw\" psql -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 -c \"CREATE ROLE $POSTGRES_USER LOGIN\"\n")
+            append("PGPASSWORD=\"\$admin_pw\" psql -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 -f \"\$TMP_SQL\"\n")
+            append("if [ \"\$target_db_exists\" != \"1\" ]; then\n")
+            append("  PGPASSWORD=\"\$admin_pw\" psql -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 -c \"CREATE DATABASE $POSTGRES_DB OWNER $POSTGRES_USER\"\n")
+            append("  created_db=1\n")
+            append("else\n")
+            append("  PGPASSWORD=\"\$admin_pw\" psql -h 127.0.0.1 -p $targetPort -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 -c \"ALTER DATABASE $POSTGRES_DB OWNER TO $POSTGRES_USER\"\n")
+            append("fi\n")
+            append("PGPASSWORD=\"\$engram_pw\" pg_restore -h 127.0.0.1 -p $targetPort -U $POSTGRES_USER -d $POSTGRES_DB --no-owner --no-privileges --exit-on-error \"\$DUMP\"\n")
+            append("target_tables=\$(PGPASSWORD=\"\$engram_pw\" psql -h 127.0.0.1 -p $targetPort -U $POSTGRES_USER -d $POSTGRES_DB -v ON_ERROR_STOP=1 -tAc \"SELECT count(*) FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema')\")\n")
+            append("[ \"\$target_tables\" = \"\$legacy_tables\" ] || { echo \"Engram Cloud migration verification failed: expected \$legacy_tables tables, found \$target_tables\"; exit 1; }\n")
+            append("migrated=1\n")
+            append("echo \"Engram Cloud migrated \$target_tables tables to shared PostgreSQL\"\n")
+        },
+    )
+
     const val CLOUD_PORT = 18080
     const val TAILSCALE_PROXY_PORT = 1055
     const val LOCAL_URL = "http://127.0.0.1:$CLOUD_PORT"
@@ -152,6 +334,8 @@ object EngramCloudCore {
         val cloudState: String = "stopped",
         val port: Int = CLOUD_PORT,
         val hasCredentials: Boolean = false,
+        /** Engram Cloud runs on the `postgresql` module instead of its own PostgreSQL daemon. */
+        val sharedPostgres: Boolean = false,
     ) {
         fun toJson(): JSONObject = JSONObject()
             .put("enabled", enabled)
@@ -163,6 +347,7 @@ object EngramCloudCore {
             .put("cloudState", cloudState)
             .put("port", port)
             .put("hasCredentials", hasCredentials)
+            .put("sharedPostgres", sharedPostgres)
             .apply {
                 if (!tailscaleUrl.isNullOrBlank()) put("tailscaleUrl", tailscaleUrl)
                 if (!dashboardUrl.isNullOrBlank()) put("dashboardUrl", dashboardUrl)
@@ -209,9 +394,24 @@ object EngramCloudCore {
         return String(out)
     }
 
-    /** Active daemon names supervised for `gentle-engram` given whether Cloud hosting is enabled. */
-    fun activeServiceNames(cloudEnabled: Boolean): List<String> =
-        if (cloudEnabled) ALL_SERVICE_NAMES else listOf(APP_ID)
+    /**
+     * Active daemon names supervised for `gentle-engram` given whether Cloud hosting is enabled and
+     * whether it reuses the `postgresql` module (then it has no PostgreSQL daemon of its own).
+     *
+     * [sharedPostgresReady] is false while that module is paused or uninstalled: `Services.enabled`
+     * intentionally leaves the Cloud daemon out then, and the local `engram serve` on :7437 keeps
+     * running, so tracking the Cloud daemon would leave the card stuck on "stopped"/"stopping".
+     */
+    fun activeServiceNames(
+        cloudEnabled: Boolean,
+        sharedPostgres: Boolean = false,
+        sharedPostgresReady: Boolean = true,
+    ): List<String> = when {
+        !cloudEnabled -> listOf(APP_ID)
+        sharedPostgres && sharedPostgresReady -> listOf(APP_ID, CLOUD_DAEMON)
+        sharedPostgres -> listOf(APP_ID)
+        else -> ALL_SERVICE_NAMES
+    }
 
     /** PostgreSQL requires proot `--sysvipc` on Android kernels (which lack System V shmget). */
     fun needsSysvipc(daemonName: String): Boolean = daemonName == POSTGRES_DAEMON
@@ -315,8 +515,8 @@ object EngramCloudCore {
         )
     }
 
-    fun databaseUrl(pgPassword: String): String =
-        "postgres://$POSTGRES_USER:$pgPassword@127.0.0.1:$POSTGRES_PORT/$POSTGRES_DB?sslmode=disable"
+    fun databaseUrl(pgPassword: String, port: Int = POSTGRES_PORT): String =
+        "postgres://$POSTGRES_USER:$pgPassword@127.0.0.1:$port/$POSTGRES_DB?sslmode=disable"
 
     /**
      * Alpine PostgreSQL daemon command for Engram Cloud.
@@ -362,33 +562,88 @@ object EngramCloudCore {
 
     /**
      * Engram Cloud server daemon command (`engram cloud serve`).
-     * Waits up to 60 s for local PostgreSQL on 127.0.0.1:5434 before launching so first-run `initdb`
+     * Waits up to 60 s for local PostgreSQL on 127.0.0.1 before launching so first-run `initdb`
      * does not trigger unnecessary restart loops.
+     *
+     * With [sharedPostgres] the database is the `postgresql` module on [SHARED_POSTGRES_PORT]: the
+     * `engram` role and `engram_cloud` database are provisioned there idempotently. The module's
+     * admin password is read from the file bound at [SHARED_POSTGRES_SECRET_GUEST] (never from the
+     * environment), Engram's own password is taken from `ENGRAM_DATABASE_URL`, and both reach psql
+     * only through a 0600 `-f` file, so neither appears in `ps` output. Provisioning runs under
+     * `set -e` without `|| true`: a psql that cannot connect or authenticate stops the daemon
+     * instead of letting it start against a database it cannot reach.
      */
-    fun cloudServeCommand(): List<String> = listOf(
+    fun cloudServeCommand(port: Int = POSTGRES_PORT, sharedPostgres: Boolean = false): List<String> = listOf(
         "/bin/sh",
         "-ec",
-        "mkdir -p /root/.engram\n" +
-            "bin=\$(command -v engram || true)\n" +
-            "[ -n \"\$bin\" ] || { echo 'Missing engram binary: reinstall the module'; exit 1; }\n" +
-            "i=0\n" +
-            "while [ \"\$i\" -lt 120 ]; do\n" +
-            "  if command -v pg_isready >/dev/null 2>&1; then\n" +
-            "    pg_isready -h 127.0.0.1 -p $POSTGRES_PORT -U $POSTGRES_USER -d $POSTGRES_DB >/dev/null 2>&1 && break\n" +
-            "  elif command -v nc >/dev/null 2>&1; then\n" +
-            "    nc -z 127.0.0.1 $POSTGRES_PORT >/dev/null 2>&1 && break\n" +
-            "  fi\n" +
-            "  sleep 0.5\n" +
-            "  i=\$((i + 1))\n" +
-            "done\n" +
-            "exec \"\$bin\" cloud serve",
+        buildString {
+            append("mkdir -p /root/.engram\n")
+            append("bin=\$(command -v engram || true)\n")
+            append("[ -n \"\$bin\" ] || { echo 'Missing engram binary: reinstall the module'; exit 1; }\n")
+            append("i=0\n")
+            append("while [ \"\$i\" -lt 120 ]; do\n")
+            append("  if command -v pg_isready >/dev/null 2>&1; then\n")
+            append(
+                if (sharedPostgres) "    pg_isready -h 127.0.0.1 -p $port -U $SHARED_POSTGRES_ADMIN_USER >/dev/null 2>&1 && break\n"
+                else "    pg_isready -h 127.0.0.1 -p $port -U $POSTGRES_USER -d $POSTGRES_DB >/dev/null 2>&1 && break\n",
+            )
+            append("  elif command -v nc >/dev/null 2>&1; then\n")
+            append("    nc -z 127.0.0.1 $port >/dev/null 2>&1 && break\n")
+            append("  fi\n")
+            append("  sleep 0.5\n")
+            append("  i=\$((i + 1))\n")
+            append("done\n")
+            if (sharedPostgres) {
+                append("if ! command -v psql >/dev/null 2>&1; then\n")
+                append("  echo 'Missing psql: reinstall Gentle Engram (it needs the PostgreSQL client)'\n")
+                append("  exit 1\n")
+                append("fi\n")
+                // Bound 0600 file, never an `env -i` argument: proot exposes those in /proc/<pid>/cmdline.
+                append("[ -r $SHARED_POSTGRES_SECRET_GUEST ] || { echo 'Missing the postgresql module password: reinstall that module'; exit 1; }\n")
+                append("admin_pw=\$(tr -d '\\r\\n' < $SHARED_POSTGRES_SECRET_GUEST)\n")
+                append("[ -n \"\$admin_pw\" ] || { echo 'The postgresql module password is empty: reinstall that module'; exit 1; }\n")
+                append("engram_pw=\$(printf '%s' \"\$ENGRAM_DATABASE_URL\" | sed -n 's|^postgres://[^:]*:\\([^@]*\\)@.*|\\1|p')\n")
+                append("[ -n \"\$engram_pw\" ] || { echo 'Engram Cloud has no database password'; exit 1; }\n")
+                append("export PGPASSWORD=\"\$admin_pw\"\n")
+                append("cloud_sql() {\n")
+                append("  psql -h 127.0.0.1 -p $port -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 \"\$@\"\n")
+                append("}\n")
+                append("role=\$(cloud_sql -tAc \"SELECT 1 FROM pg_roles WHERE rolname='$POSTGRES_USER'\")\n")
+                append("[ \"\$role\" = \"1\" ] || cloud_sql -c \"CREATE ROLE $POSTGRES_USER LOGIN\"\n")
+                // The role's password is single-quote-escaped into a 0600 file, so psql never sees it in argv.
+                append("pw_sql=\$(printf '%s' \"\$engram_pw\" | sed \"s/'/''/g\")\n")
+                append("sqlf=\$(mktemp /tmp/homedroid-engram-role.XXXXXX)\n")
+                append("chmod 600 \"\$sqlf\"\n")
+                append("trap 'rm -f \"\$sqlf\"' EXIT\n")
+                append("printf \"ALTER ROLE $POSTGRES_USER WITH LOGIN PASSWORD '%s';\\n\" \"\$pw_sql\" > \"\$sqlf\"\n")
+                append("cloud_sql -f \"\$sqlf\"\n")
+                append("rm -f \"\$sqlf\"\n")
+                append("trap - EXIT\n")
+                append("db=\$(cloud_sql -tAc \"SELECT 1 FROM pg_database WHERE datname='$POSTGRES_DB'\")\n")
+                append("[ \"\$db\" = \"1\" ] || cloud_sql -c \"CREATE DATABASE $POSTGRES_DB OWNER $POSTGRES_USER\"\n")
+                // Engram itself only needs its own password; the module's admin password stays here.
+                append("unset admin_pw engram_pw pw_sql PGPASSWORD\n")
+            }
+            append("exec \"\$bin\" cloud serve")
+        },
     )
 
-    fun cloudServeEnv(secrets: Secrets, allowedProjects: String): Map<String, String> {
+    /**
+     * Environment for the Cloud daemon. Deliberately carries no database password beyond the one
+     * inside `ENGRAM_DATABASE_URL`: `env -i` values are readable from proot's `/proc/<pid>/cmdline`.
+     */
+    fun cloudServeEnv(
+        secrets: Secrets,
+        allowedProjects: String,
+        sharedPostgres: Boolean = false,
+    ): Map<String, String> {
         val projects = normalizeAllowedProjects(allowedProjects) ?: DEFAULT_ALLOWED_PROJECTS
         return linkedMapOf(
             "HOME" to "/root",
-            "ENGRAM_DATABASE_URL" to databaseUrl(secrets.pgPassword),
+            "ENGRAM_DATABASE_URL" to databaseUrl(
+                secrets.pgPassword,
+                if (sharedPostgres) SHARED_POSTGRES_PORT else POSTGRES_PORT,
+            ),
             "ENGRAM_CLOUD_HOST" to "127.0.0.1",
             "ENGRAM_PORT" to CLOUD_PORT.toString(),
             "ENGRAM_CLOUD_TOKEN" to secrets.cloudToken,
