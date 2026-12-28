@@ -42,8 +42,8 @@ function makeFilesHarness(initialStored = {}) {
     return elements.get(sel);
   };
   const toggleBtns = [
-    Object.assign(makeEl(), {dataset: {view: 'list'}}),
-    Object.assign(makeEl(), {dataset: {view: 'grid'}}),
+    Object.assign(makeEl(), {dataset: {filesView: 'list'}}),
+    Object.assign(makeEl(), {dataset: {filesView: 'grid'}}),
   ];
   const sortHeaders = ['name', 'size', 'modified'].map(sort => Object.assign(makeEl(), {dataset: {sort}, textContent: sort}));
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -120,7 +120,7 @@ test('Files view renders lazy thumbnails for allowlisted raster/video only and e
   assert.equal(h.el('#fGrid').innerHTML, '');
 
   // Switch to grid view and confirm preference persists.
-  h.ACT_FILES.filesView({dataset: {view: 'grid'}});
+  h.ACT_FILES.filesView({dataset: {filesView: 'grid'}});
   assert.equal(h.storeMap.get('filesView'), 'grid');
   assert.equal(h.el('#fBox .ftable').classList.contains('hidden'), true);
   assert.equal(h.el('#fGrid').classList.contains('hidden'), false);
@@ -156,8 +156,10 @@ test('Files thumbnail error listener removes broken img elements without inline 
 test('Files view preserves saved grid preference on load and translates toggle labels in all 5 locales', () => {
   const h = makeFilesHarness({filesView: 'grid'});
   assert.equal(h.files.view, 'grid');
-  assert.match(html, /data-act="filesView" data-view="list"/);
-  assert.match(html, /data-act="filesView" data-view="grid"/);
+  assert.match(html, /data-act="filesView" data-files-view="list"/);
+  assert.match(html, /data-act="filesView" data-files-view="grid"/);
+  assert.doesNotMatch(html, /data-act="filesView"[^>]*\bdata-view=/, 'must not collide with page router [data-view]');
+  assert.match(html, /class="file-grid hidden" id="fGrid"/, 'must not collide with form-grid .fgrid');
   assert.match(html, /\['View', 'Visualização', 'العرض', 'Вид', 'Ansicht'\]/);
   assert.match(html, /\['List view', 'Visualização em lista', 'عرض القائمة', 'Вид списком', 'Listenansicht'\]/);
   assert.match(html, /\['Grid view', 'Visualização em grade', 'عرض الشبكة', 'Вид сеткой', 'Rasteransicht'\]/);

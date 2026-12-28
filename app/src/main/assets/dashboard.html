@@ -302,7 +302,7 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
 .ficon.video { background: var(--k-video-bg); color: var(--k-video); } .ficon.image { background: var(--k-image-bg); color: var(--k-image); }
 .ficon.audio { background: var(--k-audio-bg); color: var(--k-audio); } .ficon.archive { background: var(--k-archive-bg); color: var(--k-archive); }
 .fthumb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; padding: 12px; }
+.file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; padding: 12px; }
 .fcard { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
 .fcard:hover { background: var(--surface-2); border-color: var(--line-2); }
 .fcard-media { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: calc(var(--r-sm) - 2px); display: grid; place-items: center; background: var(--code); color: var(--muted); text-decoration: none; }
@@ -315,7 +315,7 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
 .fcard-foot { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .fcard-meta { color: var(--muted); font-size: calc(12px * var(--fs)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-variant-numeric: tabular-nums; }
 .fcard-acts { display: inline-flex; gap: 2px; flex: none; }
-.fgrid .empty { grid-column: 1 / -1; }
+.file-grid .empty { grid-column: 1 / -1; }
 .ftable .acts { display: inline-flex; gap: 2px; opacity: 0; transition: opacity .1s; }
 .ftable tr:hover .acts, .ftable tr:focus-within .acts { opacity: 1; }
 @media (hover: none) { .ftable .acts { opacity: 1; } }
@@ -331,7 +331,9 @@ pre { margin: 0; background: var(--code); border-radius: var(--r-sm); padding: 1
   .ftable td:first-child { width: 100%; max-width: 0; }
   .ftable .c-acts { width: 46px; }
   .ftable td { padding: 6px 8px 6px 12px; }
-  .fgrid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; padding: 8px; }
+  .file-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; padding: 8px; }
+  .file-grid .fcard-foot { flex-wrap: wrap; gap: 2px; }
+  .file-grid .fcard-meta { flex-basis: 100%; }
   .toolbar .lbl { display: none; }
 }
 
@@ -1671,8 +1673,8 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
         <span class="hint" id="fFree"></span>
         <div class="grow"></div>
         <div class="seg" role="group" aria-label="View">
-          <button type="button" data-act="filesView" data-view="list" aria-pressed="true" title="List view" aria-label="List view"><svg class="i"><use href="#i-list"/></svg></button>
-          <button type="button" data-act="filesView" data-view="grid" aria-pressed="false" title="Grid view" aria-label="Grid view"><svg class="i"><use href="#i-grid"/></svg></button>
+          <button type="button" data-act="filesView" data-files-view="list" aria-pressed="true" title="List view" aria-label="List view"><svg class="i"><use href="#i-list"/></svg></button>
+          <button type="button" data-act="filesView" data-files-view="grid" aria-pressed="false" title="Grid view" aria-label="Grid view"><svg class="i"><use href="#i-grid"/></svg></button>
         </div>
         <button class="btn" data-act="mkdir" title="New folder"><svg class="i"><use href="#i-folder-plus"/></svg><span class="lbl">New folder</span></button>
         <button class="btn" data-act="pickDir" title="Upload a folder"><svg class="i"><use href="#i-folder"/></svg><span class="lbl">Upload folder</span></button>
@@ -1690,7 +1692,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
           </tr></thead>
           <tbody id="fRows"></tbody>
         </table>
-        <div class="fgrid hidden" id="fGrid"></div>
+        <div class="file-grid hidden" id="fGrid"></div>
       </div>
       <div class="hint" style="margin-top:10px">Drop files or folders on the list to upload them into the open folder. Folders download as zip files.</div>
     </section>
@@ -6510,7 +6512,7 @@ function drawFiles() {
   const {sort, desc, view} = files, dir = desc ? -1 : 1, isGrid = view === 'grid';
   const list = [...files.entries].sort((a, b) => (b.dir - a.dir) ||
     dir * (sort === 'name' ? a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}) : a[sort] - b[sort]));
-  $$('[data-act="filesView"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === (isGrid ? 'grid' : 'list'))));
+  $$('[data-act="filesView"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filesView === (isGrid ? 'grid' : 'list'))));
   $('#fBox .ftable').classList.toggle('hidden', isGrid);
   $('#fGrid').classList.toggle('hidden', !isGrid);
   $$('.ftable th[data-sort]').forEach(th => th.dataset.label ??= th.textContent);
@@ -7495,7 +7497,7 @@ const ACT = {
     items.push({icon: 'trash', label: 'Delete…', danger: true, run: () => removeFile(p, dir)});
     openMenu(b, items);
   },
-  filesView(b) { files.view = b.dataset.view === 'grid' ? 'grid' : 'list'; store('filesView', files.view); drawFiles(); },
+  filesView(b) { files.view = b.dataset.filesView === 'grid' ? 'grid' : 'list'; store('filesView', files.view); drawFiles(); },
   pickFiles: () => $('#fPick').click(),
   pickDir: () => $('#fPickDir').click(),
   cancelUploads() { files.uploads.forEach(u => { if (u.state === 'waiting') u.state = 'cancelled'; }); files.active?.xhr?.abort(); drawTray(); },
