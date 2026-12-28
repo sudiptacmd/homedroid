@@ -741,6 +741,10 @@ class AppsActivity : MobileActivity() {
                 Thread({
                     cfg.engramCloudEnabled = true
                     val ready = EngramCloud.ensureSecrets(apps, app) != null
+                    // Record the shared server on this explicit toggle, never from status polling.
+                    if (EngramCloud.postgresMode(apps, cfg, alpine, app) == EngramCloudCore.PostgresMode.SHARED) {
+                        EngramCloud.markSharedPostgres(apps, app)
+                    }
                     ServerService.reconcile(applicationContext)
                     ui.post {
                         if (isFinishing || isDestroyed) return@post

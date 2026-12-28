@@ -890,6 +890,10 @@ the file is one of that module's backups and that the phone's CPU can run it, in
 current state as a `.pre-restore.hdmove` file next to the backups (never trimmed), then replaces the module's settings, database and
 library. Backups are plain files on your drive, not encrypted: keep the drive private. A backup on the phone's own drive is not a copy kept on another device.
 
+When Gentle Engram Cloud reuses the **PostgreSQL** module instead of running its own database, its `engram_cloud`
+database belongs to that module: it is backed up and restored with **PostgreSQL**'s data folder, not inside Gentle
+Engram's own archive. Back up both, or move them together.
+
 ## Module start order
 
 Some modules need another one to be ready. A module can be set to start after others: it waits, on its first start, until each of

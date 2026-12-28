@@ -956,7 +956,14 @@ class Dashboard(private val ctx: Context) {
         cfg.engramCloudAllowedProjects = next.allowedProjects
         cfg.engramCloudLocalAutosync = next.localAutosync
         if (next.localAutosync && !cfg.tailscaleProxy) cfg.tailscaleProxy = true
-        if (next.enabled) EngramCloud.ensureSecrets(apps, app)
+        if (next.enabled) {
+            EngramCloud.ensureSecrets(apps, app)
+            // Record the shared server only on this explicit write, never while polling status: a
+            // paused `postgresql` module must stay the Cloud database instead of a second empty one.
+            if (EngramCloud.postgresMode(apps, cfg, alpine, app) == EngramCloudCore.PostgresMode.SHARED) {
+                EngramCloud.markSharedPostgres(apps, app)
+            }
+        }
         ServerService.reconcile(ctx)
         val daemonsByName = ServerService.supervisor?.daemons.orEmpty().associateBy { it.spec.name }
         return Response.json(

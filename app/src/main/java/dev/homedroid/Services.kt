@@ -174,19 +174,22 @@ object Services {
                                     add(Triple(EngramCloudCore.POSTGRES_DAEMON, EngramCloudCore.postgresCommand(), baseBinds to EngramCloudCore.postgresEnv(secrets.pgPassword)))
                                     add(Triple(EngramCloudCore.CLOUD_DAEMON, EngramCloudCore.cloudServeCommand(), baseBinds to EngramCloudCore.cloudServeEnv(secrets, c.engramCloudAllowedProjects)))
                                 } else {
-                                    EngramCloud.markSharedPostgres(apps, app)
                                     val pgApp = apps.catalog.firstOrNull { it.id == EngramCloudCore.SHARED_POSTGRES_APP_ID }
                                     if (pgApp != null && apps.isInstalled(pgApp) && !c.isDisabled(pgApp.id) && pgApp.id !in skipAppIds) {
-                                        val pgSecret = apps.secret(pgApp)
+                                        // The module's admin password arrives as a bound 0600 file, never as an
+                                        // `env -i` argument: proot exposes those in /proc/<pid>/cmdline.
+                                        apps.secret(pgApp)
+                                        val pgSecret = java.io.File(apps.dataDir(pgApp), ".secret")
                                         add(
                                             Triple(
                                                 EngramCloudCore.CLOUD_DAEMON,
                                                 EngramCloudCore.cloudServeCommand(EngramCloudCore.SHARED_POSTGRES_PORT, sharedPostgres = true),
-                                                baseBinds to EngramCloudCore.cloudServeEnv(
-                                                    secrets,
-                                                    c.engramCloudAllowedProjects,
-                                                    sharedAdminPassword = pgSecret,
-                                                ),
+                                                (baseBinds + (pgSecret.path to EngramCloudCore.SHARED_POSTGRES_SECRET_GUEST)) to
+                                                    EngramCloudCore.cloudServeEnv(
+                                                        secrets,
+                                                        c.engramCloudAllowedProjects,
+                                                        sharedPostgres = true,
+                                                    ),
                                             ),
                                         )
                                     }

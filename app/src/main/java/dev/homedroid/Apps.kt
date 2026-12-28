@@ -159,15 +159,19 @@ class Apps(ctx: Context, private val paths: Paths) {
     /**
      * Daemon names supervised for [app] right now: an app whose Cloud hosting reuses the shared
      * PostgreSQL has no PostgreSQL daemon of its own, and tracking a daemon that never starts would
-     * leave its card showing "stopping" forever.
+     * leave its card showing "stopping" forever. The Cloud daemon is likewise only supervised while
+     * that module is installed and on: pausing it keeps local `engram serve` (:7437) running, so the
+     * card must not wait for a Cloud daemon that `Services.enabled` leaves out.
      */
     fun activeServiceNames(app: AppDef, cfg: Config, alpine: Alpine): List<String> =
         if (app.id != EngramCloudCore.APP_ID) {
             app.activeServiceNames(cfg)
         } else {
+            val pgApp = catalog.firstOrNull { it.id == EngramCloudCore.SHARED_POSTGRES_APP_ID }
             EngramCloudCore.activeServiceNames(
                 cfg.engramCloudEnabled,
                 sharedPostgres = EngramCloud.postgresMode(this, cfg, alpine, app) == EngramCloudCore.PostgresMode.SHARED,
+                sharedPostgresReady = pgApp != null && isInstalled(pgApp) && !cfg.isDisabled(pgApp.id),
             )
         }
 

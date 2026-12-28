@@ -446,7 +446,7 @@
     <string name="apps_no_matches">没有匹配的应用</string>
     <string name="apps_mosquitto_description">供 Home Assistant、Zigbee2MQTT 和其他智能家居设备使用的 MQTT Broker。</string>
     <string name="apps_mosquitto_resource_note">内存用量会随连接设备和排队消息数增加。</string>
-    <string name="apps_postgresql_description">用于你自己运行的应用和脚本的关系型 SQL 数据库，端口 5432。用「连接信息」中的密码以 postgres 登录；每个连接都需要密码（SCRAM-SHA-256）。</string>
+    <string name="apps_postgresql_description">用于你自己运行的应用和脚本的关系型 SQL 数据库，端口 5432。用「连接信息」中的密码以 postgres 登录；每个连接都需要密码（SCRAM-SHA-256）。Gentle Engram Cloud 可以复用此服务器，而无需再运行自己的 PostgreSQL。</string>
     <string name="apps_postgresql_resource_note">在 32 MB shared_buffers 下空闲时约 30 MB；连接和查询增多时占用上升。</string>
     <string name="apps_minecraft_description">使用 Paper 搭建 Minecraft Java Edition 服务器。选择 Paper 版本，从管理面板接受 Minecraft EULA，然后使用版本匹配的 Java Edition 客户端连接到这部手机的端口 25565。</string>
     <string name="apps_minecraft_resource_note">生成世界时会增加 CPU 用量。Java Heap 默认为 1 GB；可在服务器设置中更改。</string>

@@ -33,6 +33,13 @@ object EngramCloudCore {
     const val SHARED_POSTGRES_PORT = 5432
     const val SHARED_POSTGRES_ADMIN_USER = "postgres"
 
+    /**
+     * The module's admin password, bound into the Cloud daemon as a file. It must never travel as an
+     * environment variable: `Alpine.command` passes `env -i KEY=VALUE` on proot's command line, so
+     * `ps` would read the password out of `/proc/<pid>/cmdline`.
+     */
+    const val SHARED_POSTGRES_SECRET_GUEST = "/run/engram-cloud-pg-admin-secret"
+
     /** Marker in Gentle Engram's data folder: Cloud already lives in the shared PostgreSQL. */
     const val SHARED_POSTGRES_MARKER = ".pg-shared"
 
@@ -248,10 +255,19 @@ object EngramCloudCore {
     /**
      * Active daemon names supervised for `gentle-engram` given whether Cloud hosting is enabled and
      * whether it reuses the `postgresql` module (then it has no PostgreSQL daemon of its own).
+     *
+     * [sharedPostgresReady] is false while that module is paused or uninstalled: `Services.enabled`
+     * intentionally leaves the Cloud daemon out then, and the local `engram serve` on :7437 keeps
+     * running, so tracking the Cloud daemon would leave the card stuck on "stopped"/"stopping".
      */
-    fun activeServiceNames(cloudEnabled: Boolean, sharedPostgres: Boolean = false): List<String> = when {
+    fun activeServiceNames(
+        cloudEnabled: Boolean,
+        sharedPostgres: Boolean = false,
+        sharedPostgresReady: Boolean = true,
+    ): List<String> = when {
         !cloudEnabled -> listOf(APP_ID)
-        sharedPostgres -> listOf(APP_ID, CLOUD_DAEMON)
+        sharedPostgres && sharedPostgresReady -> listOf(APP_ID, CLOUD_DAEMON)
+        sharedPostgres -> listOf(APP_ID)
         else -> ALL_SERVICE_NAMES
     }
 
@@ -408,9 +424,12 @@ object EngramCloudCore {
      * does not trigger unnecessary restart loops.
      *
      * With [sharedPostgres] the database is the `postgresql` module on [SHARED_POSTGRES_PORT]: the
-     * `engram` role and `engram_cloud` database are provisioned there idempotently, using the
-     * module's admin password ([cloudServeEnv] passes it as `ENGRAM_PG_ADMIN_PASSWORD`) and passing
-     * Engram's own password to psql as a variable, never interpolated into SQL.
+     * `engram` role and `engram_cloud` database are provisioned there idempotently. The module's
+     * admin password is read from the file bound at [SHARED_POSTGRES_SECRET_GUEST] (never from the
+     * environment), Engram's own password is taken from `ENGRAM_DATABASE_URL`, and both reach psql
+     * only through a 0600 `-f` file, so neither appears in `ps` output. Provisioning runs under
+     * `set -e` without `|| true`: a psql that cannot connect or authenticate stops the daemon
+     * instead of letting it start against a database it cannot reach.
      */
     fun cloudServeCommand(port: Int = POSTGRES_PORT, sharedPostgres: Boolean = false): List<String> = listOf(
         "/bin/sh",
@@ -437,34 +456,52 @@ object EngramCloudCore {
                 append("  echo 'Missing psql: reinstall Gentle Engram (it needs the PostgreSQL client)'\n")
                 append("  exit 1\n")
                 append("fi\n")
-                append("export PGPASSWORD=\"\$ENGRAM_PG_ADMIN_PASSWORD\"\n")
+                // Bound 0600 file, never an `env -i` argument: proot exposes those in /proc/<pid>/cmdline.
+                append("[ -r $SHARED_POSTGRES_SECRET_GUEST ] || { echo 'Missing the postgresql module password: reinstall that module'; exit 1; }\n")
+                append("admin_pw=\$(tr -d '\\r\\n' < $SHARED_POSTGRES_SECRET_GUEST)\n")
+                append("[ -n \"\$admin_pw\" ] || { echo 'The postgresql module password is empty: reinstall that module'; exit 1; }\n")
+                append("engram_pw=\$(printf '%s' \"\$ENGRAM_DATABASE_URL\" | sed -n 's|^postgres://[^:]*:\\([^@]*\\)@.*|\\1|p')\n")
+                append("[ -n \"\$engram_pw\" ] || { echo 'Engram Cloud has no database password'; exit 1; }\n")
+                append("export PGPASSWORD=\"\$admin_pw\"\n")
                 append("cloud_sql() {\n")
                 append("  psql -h 127.0.0.1 -p $port -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 \"\$@\"\n")
                 append("}\n")
-                append("role=\$(cloud_sql -tAc \"SELECT 1 FROM pg_roles WHERE rolname='$POSTGRES_USER'\" || true)\n")
+                append("role=\$(cloud_sql -tAc \"SELECT 1 FROM pg_roles WHERE rolname='$POSTGRES_USER'\")\n")
                 append("[ \"\$role\" = \"1\" ] || cloud_sql -c \"CREATE ROLE $POSTGRES_USER LOGIN\"\n")
-                append("cloud_sql -v pw=\"\$ENGRAM_PG_PASSWORD\" <<'SQL'\n")
-                append("ALTER ROLE $POSTGRES_USER WITH LOGIN PASSWORD :'pw';\n")
-                append("SQL\n")
-                append("db=\$(cloud_sql -tAc \"SELECT 1 FROM pg_database WHERE datname='$POSTGRES_DB'\" || true)\n")
+                // The role's password is single-quote-escaped into a 0600 file, so psql never sees it in argv.
+                append("pw_sql=\$(printf '%s' \"\$engram_pw\" | sed \"s/'/''/g\")\n")
+                append("sqlf=\$(mktemp /tmp/homedroid-engram-role.XXXXXX)\n")
+                append("chmod 600 \"\$sqlf\"\n")
+                append("trap 'rm -f \"\$sqlf\"' EXIT\n")
+                append("printf \"ALTER ROLE $POSTGRES_USER WITH LOGIN PASSWORD '%s';\\n\" \"\$pw_sql\" > \"\$sqlf\"\n")
+                append("cloud_sql -f \"\$sqlf\"\n")
+                append("rm -f \"\$sqlf\"\n")
+                append("trap - EXIT\n")
+                append("db=\$(cloud_sql -tAc \"SELECT 1 FROM pg_database WHERE datname='$POSTGRES_DB'\")\n")
                 append("[ \"\$db\" = \"1\" ] || cloud_sql -c \"CREATE DATABASE $POSTGRES_DB OWNER $POSTGRES_USER\"\n")
                 // Engram itself only needs its own password; the module's admin password stays here.
-                append("unset ENGRAM_PG_ADMIN_PASSWORD ENGRAM_PG_PASSWORD PGPASSWORD\n")
+                append("unset admin_pw engram_pw pw_sql PGPASSWORD\n")
             }
             append("exec \"\$bin\" cloud serve")
         },
     )
 
+    /**
+     * Environment for the Cloud daemon. Deliberately carries no database password beyond the one
+     * inside `ENGRAM_DATABASE_URL`: `env -i` values are readable from proot's `/proc/<pid>/cmdline`.
+     */
     fun cloudServeEnv(
         secrets: Secrets,
         allowedProjects: String,
-        sharedAdminPassword: String? = null,
+        sharedPostgres: Boolean = false,
     ): Map<String, String> {
         val projects = normalizeAllowedProjects(allowedProjects) ?: DEFAULT_ALLOWED_PROJECTS
-        val shared = sharedAdminPassword != null
         return linkedMapOf(
             "HOME" to "/root",
-            "ENGRAM_DATABASE_URL" to databaseUrl(secrets.pgPassword, if (shared) SHARED_POSTGRES_PORT else POSTGRES_PORT),
+            "ENGRAM_DATABASE_URL" to databaseUrl(
+                secrets.pgPassword,
+                if (sharedPostgres) SHARED_POSTGRES_PORT else POSTGRES_PORT,
+            ),
             "ENGRAM_CLOUD_HOST" to "127.0.0.1",
             "ENGRAM_PORT" to CLOUD_PORT.toString(),
             "ENGRAM_CLOUD_TOKEN" to secrets.cloudToken,
@@ -473,13 +510,7 @@ object EngramCloudCore {
             "ENGRAM_CLOUD_TOKEN_PEPPER" to secrets.tokenPepper,
             "ENGRAM_CLOUD_ALLOWED_PROJECTS" to projects,
             "GOMEMLIMIT" to "128MiB",
-        ).apply {
-            // Only the provisioning snippet reads these; it unsets them before starting Engram.
-            if (sharedAdminPassword != null) {
-                put("ENGRAM_PG_ADMIN_PASSWORD", sharedAdminPassword)
-                put("ENGRAM_PG_PASSWORD", secrets.pgPassword)
-            }
-        }
+        )
     }
 
     /**

@@ -240,6 +240,25 @@ class EngramCloudCoreTest {
     }
 
     @Test
+    fun `activeServiceNames stops tracking the Cloud daemon while the shared module is away`() {
+        // Services.enabled leaves the Cloud daemon out while `postgresql` is paused or uninstalled,
+        // so the local engram serve on :7437 is the only daemon left to report.
+        assertEquals(
+            listOf("gentle-engram"),
+            EngramCloudCore.activeServiceNames(
+                cloudEnabled = true,
+                sharedPostgres = true,
+                sharedPostgresReady = false,
+            ),
+        )
+        // The readiness flag only matters for the shared layout.
+        assertEquals(
+            EngramCloudCore.ALL_SERVICE_NAMES,
+            EngramCloudCore.activeServiceNames(cloudEnabled = true, sharedPostgres = false, sharedPostgresReady = false),
+        )
+    }
+
+    @Test
     fun `databaseUrl takes the shared module port`() {
         val s = EngramCloudCore.Secrets.generate()
         assertEquals(
@@ -253,20 +272,32 @@ class EngramCloudCoreTest {
     }
 
     @Test
-    fun `shared cloud serve provisions the module on 5432 without interpolating the password`() {
+    fun `shared cloud serve provisions the module on 5432 without putting a password in argv`() {
         val shared = EngramCloudCore.cloudServeCommand(EngramCloudCore.SHARED_POSTGRES_PORT, sharedPostgres = true).joinToString("\n")
         assertTrue(shared.contains("pg_isready -h 127.0.0.1 -p 5432 -U postgres"))
         assertFalse(shared.contains("5434"))
         assertTrue(shared.contains("psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -v ON_ERROR_STOP=1"))
         assertTrue(shared.contains("SELECT 1 FROM pg_roles WHERE rolname='engram'"))
         assertTrue(shared.contains("CREATE ROLE engram LOGIN"))
-        // The password only ever reaches psql as a variable, so it cannot break out of a string.
-        assertTrue(shared.contains("-v pw=\"\$ENGRAM_PG_PASSWORD\""))
-        assertTrue(shared.contains("ALTER ROLE engram WITH LOGIN PASSWORD :'pw';"))
+        // The admin password comes from its bound file, not from an `env -i` argument.
+        assertTrue(shared.contains("tr -d '\\r\\n' < ${EngramCloudCore.SHARED_POSTGRES_SECRET_GUEST}"))
+        assertFalse(shared.contains("ENGRAM_PG_ADMIN_PASSWORD"))
+        // Engram's own password is read out of the DSN, escaped, and only ever given to psql in a file.
+        assertTrue(shared.contains("sed -n 's|^postgres://[^:]*:\\([^@]*\\)@.*|\\1|p'"))
+        assertTrue(shared.contains("pw_sql=\$(printf '%s' \"\$engram_pw\" | sed \"s/'/''/g\")"))
+        assertTrue(shared.contains("cloud_sql -f \"\$sqlf\""))
+        assertTrue(shared.contains("trap 'rm -f \"\$sqlf\"' EXIT"))
+        assertTrue(shared.contains("ALTER ROLE engram WITH LOGIN PASSWORD '%s';"))
+        assertFalse("psql must never carry a password in argv", shared.contains("-v pw="))
+        assertFalse("psql must never receive the password inline", shared.contains("PASSWORD '\$engram_pw'"))
         assertTrue(shared.contains("CREATE DATABASE engram_cloud OWNER engram"))
+        // Provisioning must fail loudly instead of starting Engram against a database it cannot reach.
+        val provisioning = shared.substringAfter("cloud_sql() {")
+        assertFalse("no swallowed psql failure", provisioning.contains("|| true"))
+        assertFalse(shared.contains("ENGRAM_PG_PASSWORD"))
         // Engram starts without the module's admin password.
-        assertTrue(shared.contains("unset ENGRAM_PG_ADMIN_PASSWORD ENGRAM_PG_PASSWORD PGPASSWORD"))
-        assertTrue(shared.indexOf("unset ENGRAM_PG_ADMIN_PASSWORD") < shared.indexOf("exec \"\$bin\" cloud serve"))
+        assertTrue(shared.contains("unset admin_pw engram_pw pw_sql PGPASSWORD"))
+        assertTrue(shared.indexOf("unset admin_pw") < shared.indexOf("exec \"\$bin\" cloud serve"))
         assertTrue(shared.contains("cloud serve"))
 
         // Dedicated mode keeps its own port and never touches the module's role or database.
@@ -274,16 +305,19 @@ class EngramCloudCoreTest {
         assertTrue(dedicated.contains("pg_isready -h 127.0.0.1 -p 5434 -U engram -d engram_cloud"))
         assertFalse(dedicated.contains("CREATE ROLE"))
         assertFalse(dedicated.contains("ENGRAM_PG_ADMIN_PASSWORD"))
+        assertFalse(dedicated.contains(EngramCloudCore.SHARED_POSTGRES_SECRET_GUEST))
     }
 
     @Test
-    fun `cloudServeEnv points at the shared module and carries its admin password only for setup`() {
+    fun `cloudServeEnv points at the shared module and carries no password outside the DSN`() {
         val s = EngramCloudCore.Secrets.generate()
-        val shared = EngramCloudCore.cloudServeEnv(s, "test-sync", sharedAdminPassword = "module-secret")
+        val shared = EngramCloudCore.cloudServeEnv(s, "test-sync", sharedPostgres = true)
         assertEquals("postgres://engram:${s.pgPassword}@127.0.0.1:5432/engram_cloud?sslmode=disable", shared["ENGRAM_DATABASE_URL"])
-        assertEquals("module-secret", shared["ENGRAM_PG_ADMIN_PASSWORD"])
-        assertEquals(s.pgPassword, shared["ENGRAM_PG_PASSWORD"])
         assertEquals(s.cloudToken, shared["ENGRAM_CLOUD_TOKEN"])
+        // `env -i` values land in proot's command line, so neither password may be shipped as one.
+        assertNull(shared["ENGRAM_PG_ADMIN_PASSWORD"])
+        assertNull(shared["ENGRAM_PG_PASSWORD"])
+        assertTrue(shared.keys.none { it.startsWith("ENGRAM_PG_") })
 
         val dedicated = EngramCloudCore.cloudServeEnv(s, "test-sync")
         assertEquals("postgres://engram:${s.pgPassword}@127.0.0.1:5434/engram_cloud?sslmode=disable", dedicated["ENGRAM_DATABASE_URL"])

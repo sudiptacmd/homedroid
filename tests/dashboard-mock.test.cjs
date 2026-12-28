@@ -442,6 +442,27 @@ test('PostgreSQL keeps its generated password out of polled status and shares it
   assert.equal(on.data.sharedPostgres, true);
   const engram = (await f.request('modules')).data.apps.find(a => a.id === 'gentle-engram');
   assert.deepEqual(engram.services, ['gentle-engram', 'gentle-engram-cloud']);
+
+  // Pausing the shared module keeps Cloud on it (sticky), drops the Cloud daemon from supervision and
+  // leaves the local engram serve on :7437 running instead of a card stuck on "stopped".
+  assert.equal((await f.request('modules/postgresql/disable', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const paused = (await f.request('modules')).data.apps.find(a => a.id === 'gentle-engram');
+  assert.equal(paused.engramCloud.sharedPostgres, true, 'the shared database stays recorded while paused');
+  assert.deepEqual(paused.services, ['gentle-engram']);
+  assert.equal(paused.state, 'running');
+  const cloud = await f.waitFor('modules', d => d.apps.find(a => a.id === 'gentle-engram')?.engramCloud.cloudState === 'stopped');
+  assert.equal(cloud.apps.find(a => a.id === 'gentle-engram').engramCloud.postgresState, 'stopped');
+  assert.equal(cloud.apps.find(a => a.id === 'postgresql').state, 'stopped');
+
+  // Uninstalling it is a different answer: the server the Cloud database lived in is gone.
+  assert.equal((await f.request('modules/postgresql/remove', 'POST', {})).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const removed = await f.waitFor('modules', d => d.apps.find(a => a.id === 'gentle-engram')?.engramCloud.postgresState === 'uninstalled');
+  const ge = removed.apps.find(a => a.id === 'gentle-engram');
+  assert.equal(ge.engramCloud.sharedPostgres, true);
+  assert.deepEqual(ge.services, ['gentle-engram']);
+  assert.equal(ge.state, 'running');
 });
 
 test('generated module logins are masked in polled status and read on demand', async t => {

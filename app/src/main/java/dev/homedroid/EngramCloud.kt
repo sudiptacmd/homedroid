@@ -127,13 +127,17 @@ object EngramCloud {
         // While the shared module is paused, report the PostgreSQL module's own daemon, which is
         // where the data waits for it, instead of a Cloud daemon that is intentionally not running.
         val mode = postgresMode(apps, cfg, alpine, app)
+        val sharedApp = apps.catalog.firstOrNull { it.id == EngramCloudCore.SHARED_POSTGRES_APP_ID }
+        // Paused and uninstalled are not the same thing: the data still waits in a paused module,
+        // while uninstalling it removed the server the Cloud database lived in.
+        val sharedInstalled = sharedApp != null && apps.isInstalled(sharedApp)
         val pgDaemon = if (mode == EngramCloudCore.PostgresMode.SHARED) {
             EngramCloudCore.SHARED_POSTGRES_DAEMON
         } else {
             EngramCloudCore.POSTGRES_DAEMON
         }
-        fun state(daemon: String) =
-            if (broken) "error" else daemonsByName[daemon]?.state?.name?.lowercase() ?: "stopped"
+        fun daemonState(daemon: String) = daemonsByName[daemon]?.state?.name?.lowercase() ?: "stopped"
+        fun state(daemon: String) = if (broken) "error" else daemonState(daemon)
         return EngramCloudCore.Status(
             enabled = enabled,
             tailscaleOn = tailnet,
@@ -143,7 +147,7 @@ object EngramCloud {
             allowedProjects = EngramCloudCore.normalizeAllowedProjects(cfg.engramCloudAllowedProjects)
                 ?: EngramCloudCore.DEFAULT_ALLOWED_PROJECTS,
             localAutosync = enabled && cfg.engramCloudLocalAutosync,
-            postgresState = state(pgDaemon),
+            postgresState = if (mode == EngramCloudCore.PostgresMode.SHARED && !sharedInstalled) "uninstalled" else state(pgDaemon),
             cloudState = state(EngramCloudCore.CLOUD_DAEMON),
             port = EngramCloudCore.CLOUD_PORT,
             hasCredentials = saved is EngramCloudCore.SecretsFile.Loaded,

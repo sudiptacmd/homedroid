@@ -106,9 +106,34 @@ class AppsTest {
         assertTrue(pgScript.contains("--pwfile="))
         val hba = pgScript.substringAfter("cat > \"\$PGDATA/pg_hba.conf\"").substringBefore("\nHBA")
         assertTrue("the script writes its own pg_hba.conf", hba.isNotEmpty())
+        assertFalse("host lines must never trust", Regex("(?m)^host(ssl|nossl)?.*\\btrust\\b").containsMatchIn(hba))
         assertFalse("host lines must never trust", Regex("(?m)^host.*\\btrust\\b").containsMatchIn(hba))
+        // `peer` compares the kernel UID, which under unrooted proot is this phone's Android app UID
+        // and never the fake `postgres` one, so a `peer` line only locks Homedroid out.
+        assertFalse("no local peer line", Regex("(?m)^local.*\\bpeer\\b").containsMatchIn(hba))
         assertTrue(Regex("(?m)^local\\s+all\\s+all\\s+scram-sha-256$").containsMatchIn(hba))
         assertTrue(Regex("(?m)^host\\s+all\\s+all\\s+0\\.0\\.0\\.0/0\\s+scram-sha-256$").containsMatchIn(hba))
+        assertTrue(Regex("(?m)^host\\s+all\\s+all\\s+::1/128\\s+scram-sha-256$").containsMatchIn(hba))
+        // The bootstrap server trusts the local socket through its own short-lived HBA file, so the
+        // permanent one never has to, and the password reaches psql through a 0600 file, not argv.
+        assertTrue(pgScript.contains("hba=\$(mktemp /tmp/homedroid-pghba.XXXXXX)"))
+        assertTrue(pgScript.contains("printf 'local all postgres trust\\n' > \"\$hba\""))
+        assertTrue(pgScript.contains("-c hba_file=\$hba"))
+        // Both temporary files are removed on every path: after the bootstrap stop and in cleanup().
+        assertTrue(pgScript.contains("[ -z \"\$hba\" ] || rm -f \"\$hba\""))
+        assertTrue(pgScript.contains("  rm -f \"\$hba\"\n  hba=\n"))
+        assertTrue(pgScript.contains("[ -z \"\$sqlf\" ] || rm -f \"\$sqlf\""))
+        assertTrue(pgScript.contains("sqlf=\$(mktemp /tmp/homedroid-pgsql.XXXXXX)"))
+        assertTrue(pgScript.contains("psql -h \"\$SOCK\" -U postgres -d postgres -v ON_ERROR_STOP=1 -f \"\$sqlf\""))
+        assertTrue(pgScript.contains("pw_sql=\$(printf '%s' \"\$POSTGRES_PASSWORD\" | sed \"s/'/''/g\")"))
+        assertFalse("the password never goes through psql variables", pgScript.contains("-v pw="))
+        // The pre-exec hardening of an older data folder covers host, hostssl and hostnossl.
+        assertTrue(
+            pgScript.contains(
+                "grep -Eq '^host(ssl|nossl)?[[:space:]].*[[:space:]]trust([[:space:]]|$)' \"\$PGDATA/pg_hba.conf\"",
+            ),
+        )
+        assertTrue(pgScript.contains("'s/^(host(ssl|nossl)?[[:space:]].*[[:space:]])trust([[:space:]]|$)/\\1scram-sha-256\\3/'"))
         // gentle-engram may share these packages, so removing the module leaves them installed.
         assertEquals("true", postgresql.uninstall)
         val ids = catalog.map { it.id }.toSet()

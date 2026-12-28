@@ -473,7 +473,7 @@
     <string name="apps_empty_installed_body">اختر تطبيقًا من المكتبة للبدء. يستمر التثبيت في الخلفية.</string>
     <string name="apps_mosquitto_description">وسيط MQTT لأنظمة Home Assistant وZigbee2MQTT وأجهزة المنزل الذكي الأخرى.</string>
     <string name="apps_mosquitto_resource_note">يزداد استخدام الذاكرة مع عدد الأجهزة المتصلة والرسائل في قائمة الانتظار.</string>
-    <string name="apps_postgresql_description">قاعدة بيانات SQL علائقية على المنفذ 5432 للتطبيقات والسكربتات التي تشغّلها بنفسك. سجّل الدخول باسم postgres وكلمة المرور الظاهرة في بيانات الاتصال؛ وكل اتصال يتطلب كلمة مرور (SCRAM-SHA-256).</string>
+    <string name="apps_postgresql_description">قاعدة بيانات SQL علائقية على المنفذ 5432 للتطبيقات والسكربتات التي تشغّلها بنفسك. سجّل الدخول باسم postgres وكلمة المرور الظاهرة في بيانات الاتصال؛ وكل اتصال يتطلب كلمة مرور (SCRAM-SHA-256). ويمكن لـ Gentle Engram Cloud إعادة استخدام هذا الخادم بدل تشغيل خادم PostgreSQL خاص به.</string>
     <string name="apps_postgresql_resource_note">نحو 30 MB في وضع الخمول مع 32 MB من shared_buffers؛ ويرتفع مع الاتصالات والاستعلامات النشطة.</string>
     <string name="apps_connection_details">المنفذ %1$d\nاسم المستخدم %2$s\nكلمة المرور الافتراضية %3$s</string>
     <string name="settings_repeater_unsupported">لا يدعم هذا الهاتف ميزة Wi-Fi Direct التي يحتاج إليها المكرّر</string>

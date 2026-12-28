@@ -466,7 +466,7 @@
     <string name="apps_empty_installed_body">Выберите приложение в библиотеке. Установка идёт в фоне.</string>
     <string name="apps_mosquitto_description">Брокер MQTT для Home Assistant, Zigbee2MQTT и других устройств умного дома.</string>
     <string name="apps_mosquitto_resource_note">Потребление памяти растёт с числом подключённых устройств и сообщений в очереди.</string>
-    <string name="apps_postgresql_description">Реляционная база данных SQL на порту 5432 для ваших собственных приложений и скриптов. Войдите как postgres с паролем из «Данных подключения»; каждое подключение требует пароля (SCRAM-SHA-256).</string>
+    <string name="apps_postgresql_description">Реляционная база данных SQL на порту 5432 для ваших собственных приложений и скриптов. Войдите как postgres с паролем из «Данных подключения»; каждое подключение требует пароля (SCRAM-SHA-256). Gentle Engram Cloud может использовать этот сервер вместо собственного PostgreSQL.</string>
     <string name="apps_postgresql_resource_note">Около 30 MB в простое при 32 MB shared_buffers; растёт при активных подключениях и запросах.</string>
     <string name="apps_minecraft_description">Хостите сервер Minecraft Java Edition на Paper. Выберите версию Paper, примите EULA Minecraft в панели управления и заходите на этот телефон по порту 25565 из клиента Java Edition.</string>
     <string name="apps_minecraft_resource_note">Генерация мира нагружает ЦП. Куча Java по умолчанию 1 ГБ; меняется в настройках сервера.</string>
