@@ -99,11 +99,12 @@ object DdnsCore {
 
 /**
  * Dynamic DNS: keeps DuckDNS names and Cloudflare A/AAAA records pointed at the phone's
- * public address. Entries live in ddns.json; every five minutes the address is looked up and
+ * public address. Entries live in ddns.json (encrypted at rest, see [SealedFile]); every five minutes the address is looked up and
  * entries whose address changed (or whose last update failed) are updated.
  */
 class Ddns(ctx: Context) {
-    private val file = File(ctx.filesDir, "ddns.json")
+    // Holds the DuckDNS and Cloudflare API tokens: encrypted at rest.
+    private val file = SealedFile(File(ctx.filesDir, "ddns.json"))
     private val rnd = SecureRandom()
     // Held across the network calls of a tick; the entries' own lock (this) is not, or the
     // dashboard's DDNS page would hang for as long as the address lookups time out.
@@ -111,11 +112,11 @@ class Ddns(ctx: Context) {
     private val timer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "ddns").apply { isDaemon = true } }
 
     @Synchronized private fun load(): MutableList<JSONObject> = try {
-        JSONObject(file.readText()).getJSONArray("entries").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.toMutableList() }
+        JSONObject(String(file.read()!!, Charsets.UTF_8)).getJSONArray("entries").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.toMutableList() }
     } catch (_: Exception) { mutableListOf() }
 
     @Synchronized private fun save(list: List<JSONObject>) =
-        writeDurably(file, JSONObject().put("entries", JSONArray(list)).toString(2).toByteArray())
+        file.write(JSONObject().put("entries", JSONArray(list)).toString(2).toByteArray())
 
     fun start() { timer.scheduleWithFixedDelay({ runCatching { tick(false) } }, 30, 300, TimeUnit.SECONDS) }
 

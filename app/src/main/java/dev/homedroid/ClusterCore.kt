@@ -58,19 +58,25 @@ class ClusterIdentity private constructor(val key: PrivateKey, val cert: X509Cer
     val fingerprint: String = fingerprint(cert)
 
     companion object {
-        fun load(dir: File): ClusterIdentity {
+        /**
+         * The phone's identity from [dir], made on first use. The key is encrypted at rest
+         * ([SealedFile]); if it can't be read any more (the keystore was reset), a new identity is
+         * made and the other phones have to pair with this one again.
+         */
+        fun load(dir: File, keyFile: SealedFile = SealedFile(File(dir, "key.pk8"))): ClusterIdentity {
             dir.mkdirs()
-            val keyFile = File(dir, "key.pk8")
             val certFile = File(dir, "cert.der")
-            if (!keyFile.exists() || !certFile.exists()) {
-                val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-                val der = selfSigned(pair.public.encoded, pair.private)
-                // Certificate first, so a crash never leaves a key without its certificate.
-                writeDurably(certFile, der)
-                writeDurably(keyFile, pair.private.encoded)
+            val stored = if (certFile.exists()) keyFile.read() else null
+            if (stored != null) {
+                val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(stored))
+                return ClusterIdentity(key, parse(certFile.readBytes()))
             }
-            val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(keyFile.readBytes()))
-            return ClusterIdentity(key, parse(certFile.readBytes()))
+            if (keyFile.exists()) Jobs.line("Cluster: this phone's key could not be read; made a new one, so pair the other phones again")
+            val pair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+            // Certificate first, so a crash never leaves a key without its certificate.
+            writeDurably(certFile, selfSigned(pair.public.encoded, pair.private))
+            keyFile.write(pair.private.encoded)
+            return ClusterIdentity(pair.private, parse(certFile.readBytes()))
         }
 
         fun parse(der: ByteArray) =

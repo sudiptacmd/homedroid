@@ -10,15 +10,17 @@ import org.junit.rules.TemporaryFolder
 class ClusterTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun identity(name: String) = ClusterIdentity.load(tmp.newFolder(name))
+    private val sealer = TestSealer()
+    private fun load(dir: java.io.File) = ClusterIdentity.load(dir, SealedFile(java.io.File(dir, "key.pk8"), sealer) {})
+    private fun identity(name: String) = load(tmp.newFolder(name))
 
     @Test fun identityIsSelfSignedAndStable() {
         val dir = tmp.newFolder("id")
-        val a = ClusterIdentity.load(dir)
+        val a = load(dir)
         a.cert.verify(a.cert.publicKey)
         a.cert.checkValidity()
         assertTrue(Peer.FP.matches(a.fingerprint))
-        assertEquals(a.fingerprint, ClusterIdentity.load(dir).fingerprint)
+        assertEquals(a.fingerprint, load(dir).fingerprint)
         assertNotEquals(a.fingerprint, identity("other").fingerprint)
     }
 
