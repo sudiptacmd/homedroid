@@ -349,7 +349,7 @@ object RoutineText {
             }
             val l = line.toString("ISO-8859-1").removeSuffix("\r")
             text.append(l)
-            val m = Regex("\\{(\\d{1,9})}$").find(l) ?: return ImapResponse(text.toString(), literals)
+            val m = Regex("\\{(\\d{1,9})\\}$").find(l) ?: return ImapResponse(text.toString(), literals)
             val n = m.groupValues[1].toInt()
             size += n
             if (size > max) throw IOException("IMAP response too large")
