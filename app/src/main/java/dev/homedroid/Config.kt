@@ -266,6 +266,54 @@ class Config(ctx: Context) {
             if (ids.isEmpty()) remove("startafter.$id") else putString("startafter.$id", StartOrderCore.encode(ids))
         }.apply()
 
+    /** Whether a catalog module's declared env field is saved (checks presence without decrypting secrets). */
+    fun hasModuleEnv(appId: String, field: ModuleEnvCore.EnvField): Boolean {
+        val k = ModuleEnvCore.storageKey(appId, field.key)
+        return if (field.secret) secrets.has(k) else !prefs.getString(k, null).isNullOrEmpty()
+    }
+
+    /** Saved values for a catalog module's declared [fields] (only call when launching daemons, never on status polls). */
+    fun moduleEnv(appId: String, fields: List<ModuleEnvCore.EnvField>): Map<String, String> = buildMap {
+        for (f in fields) {
+            val k = ModuleEnvCore.storageKey(appId, f.key)
+            val v = if (f.secret) secrets.get(k) else prefs.getString(k, null)
+            if (!v.isNullOrEmpty()) put(f.key, v)
+        }
+    }
+
+    /** Applies validated set/clear updates for a catalog module's declared [fields]. */
+    fun updateModuleEnv(appId: String, fields: List<ModuleEnvCore.EnvField>, plan: ModuleEnvCore.UpdatePlan) {
+        val byKey = fields.associateBy { it.key }
+        val plainEdit = prefs.edit()
+        var plainChanged = false
+        for (key in plan.toClear) {
+            val f = byKey[key] ?: continue
+            val k = ModuleEnvCore.storageKey(appId, key)
+            if (f.secret) secrets.remove(k)
+            else { plainEdit.remove(k); plainChanged = true }
+        }
+        for ((key, value) in plan.toSet) {
+            val f = byKey[key] ?: continue
+            val k = ModuleEnvCore.storageKey(appId, key)
+            if (f.secret) secrets.put(k, value)
+            else { plainEdit.putString(k, value); plainChanged = true }
+        }
+        if (plainChanged) plainEdit.apply()
+    }
+
+    /** Removes all stored environment fields for a catalog module (e.g. when deleting app data). */
+    fun clearModuleEnv(appId: String, fields: List<ModuleEnvCore.EnvField>) {
+        if (fields.isEmpty()) return
+        val plainEdit = prefs.edit()
+        var plainChanged = false
+        for (f in fields) {
+            val k = ModuleEnvCore.storageKey(appId, f.key)
+            if (f.secret) secrets.remove(k)
+            else { plainEdit.remove(k); plainChanged = true }
+        }
+        if (plainChanged) plainEdit.apply()
+    }
+
     /** Password for the web dashboard, generated on first use. */
     var dashboardPassword: String
         // An unreadable one is not replaced: no password matches "" until the keystore recovers

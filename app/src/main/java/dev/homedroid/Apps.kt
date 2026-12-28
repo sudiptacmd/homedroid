@@ -99,6 +99,8 @@ class AppDef(
     val custom: Boolean = false,
     /** Homedroid's login in front of the app's web page; null when the app is reached directly. */
     val gate: GateSpec? = null,
+    /** Declarative configurable environment/secret fields from assets/apps.json. */
+    val envFields: List<ModuleEnvCore.EnvField> = emptyList(),
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -189,9 +191,21 @@ class Apps(ctx: Context, private val paths: Paths) {
             val arr = JSONArray(json)
             return (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
+                val id = o.getString("id")
                 val images = o.optJSONObject("images")?.toMap().orEmpty()
+                val appEnv = o.optJSONObject("env")?.toMap().orEmpty()
+                val services = o.optJSONArray("services")?.let { a -> (0 until a.length()).map { service(a.getJSONObject(it)) } }.orEmpty()
+                val envFields = ModuleEnvCore.parseFields(
+                    o.optJSONArray("envFields"),
+                    services.map { it.name }.toSet(),
+                    id,
+                )
+                for (f in envFields) {
+                    val targets = if (services.isEmpty()) listOf(appEnv) else services.filter { f.services.isEmpty() || it.name in f.services }.map { it.env }
+                    require(targets.none { f.key in it }) { "$id: envFields key ${f.key} collides with hardcoded env" }
+                }
                 AppDef(
-                    id = o.getString("id"),
+                    id = id,
                     name = o.getString("name"),
                     description = o.getString("description"),
                     port = o.getInt("port"),
@@ -200,7 +214,7 @@ class Apps(ctx: Context, private val paths: Paths) {
                     uninstall = o.optString("uninstall", "true"),
                     data = o.optJSONArray("data")?.strings().orEmpty(),
                     run = o.getJSONArray("run").let { a -> (0 until a.length()).map(a::getString) },
-                    env = o.optJSONObject("env")?.toMap().orEmpty(),
+                    env = appEnv,
                     storagePath = o.optJSONObject("storage")?.getString("path"),
                     storageLabel = o.optJSONObject("storage")?.optString("label"),
                     storageShared = o.optJSONObject("storage")?.optString("shared")?.ifEmpty { null },
@@ -208,7 +222,7 @@ class Apps(ctx: Context, private val paths: Paths) {
                     noticeText = o.optJSONObject("notice")?.getString("text"),
                     noticeFields = noticeFields(o.optJSONObject("notice")?.optJSONObject("fields")),
                     images = images,
-                    services = o.optJSONArray("services")?.let { a -> (0 until a.length()).map { service(a.getJSONObject(it)) } }.orEmpty(),
+                    services = services,
                     arches = o.optJSONArray("arches")?.strings().orEmpty(),
                     update = updateSpec(o.optJSONObject("update"), images),
                     openable = o.optBoolean("openable", true),
@@ -220,12 +234,13 @@ class Apps(ctx: Context, private val paths: Paths) {
                     },
                     gate = o.optJSONObject("gate")?.let { g ->
                         val internal = g.getInt("internalPort")
-                        require(internal in 1024..65535 && internal != o.getInt("port")) { "${o.getString("id")}: gate.internalPort must be another port above 1023" }
+                        require(internal in 1024..65535 && internal != o.getInt("port")) { "$id: gate.internalPort must be another port above 1023" }
                         val auth = g.getString("auth")
                         val file = g.getString("authFile")
-                        require(auth in GateAuthCore.KINDS && file.startsWith("/") && ".." !in file.split('/')) { "${o.getString("id")}: unknown gate.auth or gate.authFile" }
+                        require(auth in GateAuthCore.KINDS && file.startsWith("/") && ".." !in file.split('/')) { "$id: unknown gate.auth or gate.authFile" }
                         GateSpec(internal, auth, file, g.optBoolean("rewriteHost", false))
                     },
+                    envFields = envFields,
                 )
             }
         }

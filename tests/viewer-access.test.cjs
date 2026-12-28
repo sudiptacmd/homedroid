@@ -51,6 +51,7 @@ test('a viewer may read the dashboard and nothing else', async t => {
     ['settings', {method: 'POST', body: {password: 'a-brand-new-password', currentPassword: 'viewer-demo-1'}}],
     ['settings/viewer-password', {method: 'POST', body: {currentPassword: 'viewer-demo-1', clear: true}}],
     ['modules/update-all', {method: 'POST', body: {}}], ['modules/jellyfin/install', {method: 'POST', body: {}}],
+    ['modules/romm/env', {method: 'POST', body: {values: {IGDB_CLIENT_ID: 'x'}}}],
     ['services/web/restart', {method: 'POST'}], ['server/restart', {method: 'POST'}], ['deploys', {method: 'POST', body: {}}],
     ['deploys/x', {method: 'DELETE'}], ['ui/prefs', {method: 'PUT', body: {}}], ['cluster/leave', {method: 'POST'}], ['login', {method: 'PUT', body: {}}],
   ];
@@ -77,7 +78,7 @@ test('answers for a viewer carry no secrets', async t => {
     assert.ok(!text.includes('viewer-demo-1') && !text.includes('"demo"'), route);
   }
   const overview = (await f.call('overview', {cookie: viewer.cookie})).data;
-  for (const m of [...overview.modules.apps, ...overview.modules.core]) for (const k of ['notice', 'setupNotice', 'loginSetup', 'tailscale']) assert.ok(!(k in m), `${m.id} ${k}`);
+  for (const m of [...overview.modules.apps, ...overview.modules.core]) for (const k of ['notice', 'setupNotice', 'loginSetup', 'tailscale', 'envFields']) assert.ok(!(k in m), `${m.id} ${k}`);
   for (const d of overview.deploys) for (const k of ['env', 'repo', 'build', 'start', 'hooks', 'hasToken', 'hasWebhookSecret']) assert.ok(!(k in d), `${d.id} ${k}`);
   assert.ok(!JSON.stringify(overview).includes('vpnConflict'));
   assert.deepEqual(overview.modules.job.log, []);

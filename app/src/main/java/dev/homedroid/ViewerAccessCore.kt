@@ -76,7 +76,7 @@ object ViewerAccessCore {
             val list = o.optJSONArray(key) ?: continue
             for (i in 0 until list.length()) list.optJSONObject(i)?.let { m ->
                 // Generated logins and setup details, and Tailscale's sign-in link and key state.
-                listOf("notice", "setupNotice", "loginSetup", "tailscale").forEach(m::remove)
+                listOf("notice", "setupNotice", "loginSetup", "tailscale", "envFields").forEach(m::remove)
             }
         }
     }

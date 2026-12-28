@@ -88,6 +88,11 @@ class SecretStore(private val prefs: SharedPreferences, private val sealer: Secr
         plain
     }
 
+    /** True when a value (encrypted or legacy plaintext) is stored under [name], without decrypting it. */
+    fun has(name: String): Boolean = synchronized(LOCK) {
+        !prefs.getString("$name.enc", null).isNullOrEmpty() || !prefs.getString(name, null).isNullOrEmpty()
+    }
+
     /** Stored encrypted but can't be read now (keystore trouble): callers must not replace it. */
     fun unreadable(name: String): Boolean = synchronized(LOCK) {
         prefs.getString("$name.enc", null)?.let { SecretEnvelope.open(sealer, it) == null && prefs.getString(name, null) == null } == true

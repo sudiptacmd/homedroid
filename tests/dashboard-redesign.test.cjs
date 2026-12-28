@@ -1090,3 +1090,86 @@ test('start order: the card names what a module waits for, and the dialog saves 
   await cancelled;
   assert.equal(calls.length, 1);
 });
+
+test('module envFields: card shows button/chip only when declared, dialog omits untouched fields and clears safely', async () => {
+  const start = script.indexOf('// ---- Modules'), end = script.indexOf('const findMod =', start);
+  const eStart = script.indexOf('// ---- Module env ---'), eEnd = script.indexOf('// ---- End module env ---', eStart);
+  assert.ok(eStart > 0 && eEnd > eStart && end > start);
+  const calls = [], toasts = [];
+  const inputs = new Map();
+  const clearBoxes = new Map();
+  const form = {
+    innerHTML: '',
+    replaceChildren() { this.innerHTML = ''; },
+    querySelector(sel) {
+      const mClear = /^\[data-env-clear="([^"]+)"\]$/.exec(sel);
+      if (mClear) return clearBoxes.get(mClear[1]) || null;
+      const mName = /^\[name="([^"]+)"\]$/.exec(sel);
+      if (mName) return inputs.get(mName[1]) || null;
+      return null;
+    },
+    querySelectorAll(sel) {
+      return sel === '[data-env-clear]' ? [...clearBoxes.values()] : [];
+    },
+  };
+  const dialog = {showModal() { this.open = true; }};
+  const romm = {
+    id: 'romm', name: 'Romm', kind: 'app', installed: true, enabled: true, state: 'running',
+    envFields: [
+      {key: 'IGDB_CLIENT_ID', label: 'IGDB Client ID', secret: false, configured: true, hint: 'Twitch ID', url: 'https://docs.romm.app/5.5.0/getting-started/metadata-providers/'},
+      {key: 'IGDB_CLIENT_SECRET', label: 'IGDB Client Secret', secret: true, configured: true},
+      {key: 'MOBYGAMES_API_KEY', label: 'MobyGames API key', secret: true, configured: false, url: 'javascript:alert(1)'},
+    ],
+  };
+  const plain = {id: 'jellyfin', name: 'Jellyfin', kind: 'app', installed: true, enabled: true, state: 'running'};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;'),
+    icon: () => '', badge: () => '', GUIDES: {}, navigator: {language: 'en'},
+    toast: (m, bad) => toasts.push([m, !!bad]),
+    $: s => s === '#modal' ? dialog : form,
+    api: async (path, options) => {
+      calls.push({path, options});
+      return {ok: true, changed: true, envFields: romm.envFields.map(f => ({...f, configured: f.key !== 'IGDB_CLIENT_ID'}))};
+    },
+    refresh: () => {},
+    findMod: id => id === 'romm' ? romm : plain,
+  });
+  vm.runInContext(script.slice(start, end), ctx);
+  vm.runInContext(script.slice(eStart, eEnd), ctx);
+  vm.runInContext('modules = {job: {running: false}, core: [], apps: []}', ctx);
+  const rommCard = vm.runInContext(`modCard(${JSON.stringify(romm)})`, ctx);
+  assert.match(rommCard, /data-act="modEnv" data-id="romm"/);
+  assert.match(rommCard, /Keys &amp; settings/);
+  assert.match(rommCard, /<span>Configured<\/span> <span translate="no">\(2\/3\)<\/span>/);
+  const plainCard = vm.runInContext(`modCard(${JSON.stringify(plain)})`, ctx);
+  assert.doesNotMatch(plainCard, /data-act="modEnv"/);
+  assert.doesNotMatch(plainCard, /Keys &amp; settings/);
+
+  // Dialog renders https docs link, drops unsafe javascript: URL, never echoes values, uses password input for secrets.
+  inputs.set('IGDB_CLIENT_ID', {value: ''});
+  inputs.set('IGDB_CLIENT_SECRET', {value: ''});
+  inputs.set('MOBYGAMES_API_KEY', {value: 'new-moby-key'});
+  clearBoxes.set('IGDB_CLIENT_ID', {dataset: {envClear: 'IGDB_CLIENT_ID'}, checked: true});
+  clearBoxes.set('IGDB_CLIENT_SECRET', {dataset: {envClear: 'IGDB_CLIENT_SECRET'}, checked: false});
+  const pending = vm.runInContext(`editModuleEnv('romm')`, ctx);
+  assert.match(form.innerHTML, /type="password"/);
+  assert.match(form.innerHTML, /Leave blank to keep current value/);
+  assert.match(form.innerHTML, /href="https:\/\/docs\.romm\.app\/5\.5\.0\/getting-started\/metadata-providers\/"/);
+  assert.doesNotMatch(form.innerHTML, /javascript:alert/);
+  dialog.returnValue = 'ok'; dialog.onclose();
+  await pending;
+  assert.equal(form.innerHTML, '', 'form cleared on close');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].path, 'modules/romm/env');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].options.body)), {
+    values: {MOBYGAMES_API_KEY: 'new-moby-key'},
+    clear: ['IGDB_CLIENT_ID'],
+  });
+  assert.deepEqual(toasts, [['Module settings saved', false]]);
+
+  // Cancelling sends nothing.
+  const cancelled = vm.runInContext(`editModuleEnv('romm')`, ctx);
+  dialog.returnValue = 'cancel'; dialog.onclose();
+  await cancelled;
+  assert.equal(calls.length, 1);
+});

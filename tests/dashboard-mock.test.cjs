@@ -1025,3 +1025,52 @@ test('the Homedroid login of a gated module can be turned off and on; others hav
   assert.equal((await f.request('modules/jellyfin/gate-off', 'POST')).status, 404);
   assert.equal((await f.request('modules/stalwart/gate-off', 'POST')).status, 404, 'the mail server keeps its own login only');
 });
+
+test('module envFields: redacted GET, partial POST save/clear, strict validation, and data wipe', async t => {
+  const f = await fixture(t);
+  const find = async id => (await f.request('modules')).data.apps.find(a => a.id === id);
+  const before = await find('romm');
+  assert.equal(before.envFields.length, 7);
+  assert.ok(before.envFields.every(e => e.configured === false && !('value' in e)));
+  assert.equal((await f.request('modules/romm/env', 'POST', {values: {IGDB_CLIENT_ID: 'cid'}})).status, 409, 'must be installed');
+  assert.equal((await f.request('modules/jellyfin/env', 'POST', {values: {FOO: 'bar'}})).status, 404, 'no envFields declared');
+
+  await f.request('modules/romm/install', 'POST');
+  while ((await f.request('job')).data.running) await new Promise(r => setTimeout(r, 20));
+
+  const saved = await f.request('modules/romm/env', 'POST', {
+    values: {IGDB_CLIENT_ID: 'client-123', IGDB_CLIENT_SECRET: 'top-secret-xyz'},
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.headers.get('cache-control'), 'no-store');
+  assert.equal(saved.data.changed, true);
+  assert.ok(!JSON.stringify(saved.data).includes('top-secret-xyz'));
+  assert.ok(!JSON.stringify(saved.data).includes('client-123'));
+  assert.equal(saved.data.envFields.find(e => e.key === 'IGDB_CLIENT_ID').configured, true);
+  assert.equal(saved.data.envFields.find(e => e.key === 'IGDB_CLIENT_SECRET').configured, true);
+  assert.equal(saved.data.envFields.find(e => e.key === 'MOBYGAMES_API_KEY').configured, false);
+
+  // Polled GET /api/modules never returns values.
+  const listed = await find('romm');
+  assert.ok(!JSON.stringify(listed).includes('top-secret-xyz'));
+  assert.ok(!JSON.stringify(listed).includes('client-123'));
+  assert.equal(listed.envFields.find(e => e.key === 'IGDB_CLIENT_SECRET').configured, true);
+
+  // Omitted keys stay set; clearing one removes only that key.
+  const cleared = await f.request('modules/romm/env', 'POST', {clear: ['IGDB_CLIENT_ID']});
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.data.envFields.find(e => e.key === 'IGDB_CLIENT_ID').configured, false);
+  assert.equal(cleared.data.envFields.find(e => e.key === 'IGDB_CLIENT_SECRET').configured, true);
+
+  // Validation errors reject bad payloads and never echo secrets.
+  assert.equal((await f.request('modules/romm/env', 'POST', {values: {LD_PRELOAD: '/bad.so'}})).status, 400);
+  const badNewline = await f.request('modules/romm/env', 'POST', {values: {MOBYGAMES_API_KEY: 'never-leak\nline2'}});
+  assert.equal(badNewline.status, 400);
+  assert.ok(!JSON.stringify(badNewline.data).includes('never-leak'));
+  assert.equal((await f.request('modules/romm/env', 'POST', {values: {MOBYGAMES_API_KEY: 'abc'}, clear: ['MOBYGAMES_API_KEY']})).status, 400);
+
+  // Clearing module data wipes stored envFields.
+  await f.request('modules/romm/clear', 'POST', {});
+  while ((await f.request('job')).data.running) await new Promise(r => setTimeout(r, 20));
+  assert.ok((await find('romm')).envFields.every(e => e.configured === false));
+});

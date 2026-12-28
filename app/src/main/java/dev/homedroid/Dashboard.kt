@@ -638,6 +638,9 @@ class Dashboard(private val ctx: Context) {
                 .put("setupNotice", SetupNoticeCore.visible(a.setupNotice, installed, apps.dataDir(a)))
                 .put("custom", a.custom)
             if (a.custom) o.put("image", a.images["server"] ?: "")
+            if (a.envFields.isNotEmpty()) {
+                o.put("envFields", ModuleEnvCore.toApiJson(a.envFields) { cfg.hasModuleEnv(a.id, it) })
+            }
             var mcState: MinecraftCore.State? = null
             if (installed) {
                 AppUpdates.statusFor(ctx, apps, alpine, a)?.let { o.put("update", it.toJson()) }
@@ -1208,6 +1211,7 @@ class Dashboard(private val ctx: Context) {
             }
             "setup-login" -> return setupAppLogin(app, r)
             "start-after" -> return setStartAfter(app, r)
+            "env" -> return saveModuleEnv(app, r)
             "enable", "disable" -> {
                 cfg.setDisabled(app.id, action == "disable")
                 ServerService.reconcile(ctx)
@@ -1215,6 +1219,37 @@ class Dashboard(private val ctx: Context) {
             else -> return Response.error(400, "unknown action $action")
         }
         return Response.ok()
+    }
+
+    /**
+     * Saves or clears declarative `envFields` for [app] (secrets encrypted via [Config]/[SecretStore]).
+     * Never returns or logs values; only reconciles when something changed.
+     */
+    private fun saveModuleEnv(app: AppDef, r: Request): Response {
+        if (app.envFields.isEmpty()) return Response.error(404, "${app.name} has no configurable settings")
+        if (!apps.isInstalled(app)) return Response.error(409, "${app.name} isn't installed")
+        val body = try {
+            r.json()
+        } catch (_: Exception) {
+            return Response.error(400, "Invalid request body")
+        }
+        val plan = try {
+            ModuleEnvCore.parseUpdate(app.envFields, body)
+        } catch (e: IllegalArgumentException) {
+            return Response.error(400, e.message ?: "Invalid setting")
+        }
+        val changed = plan.toSet.isNotEmpty() || plan.toClear.isNotEmpty()
+        if (changed) {
+            cfg.updateModuleEnv(app.id, app.envFields, plan)
+            ServerService.reconcile(ctx)
+        }
+        return Response.json(
+            JSONObject()
+                .put("ok", true)
+                .put("changed", changed)
+                .put("envFields", ModuleEnvCore.toApiJson(app.envFields) { cfg.hasModuleEnv(app.id, it) }),
+            headers = mapOf("Cache-Control" to "no-store"),
+        )
     }
 
     /**
