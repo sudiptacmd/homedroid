@@ -63,7 +63,20 @@ class AppsTest {
         // Both servers run with the metrics collector off: it wrote about 18 KB to flash every second.
         val mongodScript = mongodbServer.run!!.last()
         assertTrue(mongodScript.contains("diagnosticDataCollectionEnabled=false"))
-        assertEquals(2, mongodScript.split("\n").count { it.contains("mongod --dbpath") && it.contains("\$FTDC") })
+        val mongodLines = mongodScript.split("\n").filter { it.contains("mongod --dbpath") }
+        assertEquals(2, mongodLines.size)
+        assertEquals(2, mongodLines.count { it.contains("\$FTDC") })
+        // Neither server opens a Unix socket: /tmp inside the jail is not a shared, durable place.
+        assertEquals(2, mongodLines.count { it.contains("--nounixsocket") })
+        // Every failure path stops and reaps the temporary server instead of leaving it behind.
+        assertTrue(mongodScript.contains("trap cleanup EXIT"))
+        assertTrue(mongodScript.contains("wait \"\$init\" 2>/dev/null || true"))
+        assertFalse(mongodScript.split("\n").any { it.trim() == "kill \"\$init\" 2>/dev/null" })
+        // mongosh gets a throwaway home outside the data folder, with telemetry off.
+        assertTrue(mongodScript.contains("/tmp/homedroid-mongosh"))
+        assertTrue(mongodScript.contains("enableTelemetry"))
+        assertTrue(mongodScript.contains("HOME=\"\$mhome\" mongosh"))
+        assertTrue(mongodScript.contains("MONGO_ROOT_PASSWORD is empty"))
         assertEquals("root", mongodb.connection?.username)
         assertEquals("@data/.secret", mongodb.connection?.passwordPath)
 
