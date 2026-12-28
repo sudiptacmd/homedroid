@@ -51,4 +51,14 @@ object LlamaBackendsCore {
         if (Files.isSymbolicLink(p)) return try { Files.readSymbolicLink(p) == src.absoluteFile.toPath() && src.exists() } catch (_: Exception) { false }
         return link.isFile && link.length() == src.length() && link.lastModified() == src.lastModified()
     }
+
+    /**
+     * Arguments for `llama-bench`, adding `-t <threads>` when [threads] > 0 so benchmarks match
+     * `llama-server`'s thread count instead of defaulting to all cores on big.LITTLE SoCs (#277).
+     */
+    fun benchArgs(modelPath: String, threads: Int = 0, extraArgs: List<String> = emptyList()): List<String> = buildList {
+        addAll(listOf("-m", modelPath, "-p", "128", "-n", "48", "-r", "2", "-o", "json"))
+        if (threads > 0) addAll(listOf("-t", threads.toString()))
+        addAll(extraArgs)
+    }
 }
