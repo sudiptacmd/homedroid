@@ -10,7 +10,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(31, catalog.size)
+        assertEquals(32, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
@@ -43,6 +43,29 @@ class AppsTest {
         assertEquals("apk", mosquitto.update.kind)
         assertEquals(listOf("mosquitto", "mosquitto-clients"), mosquitto.update.packages)
         assertEquals("homedroid", mosquitto.connection?.username)
+
+        val mongodb = byId.getValue("mongodb")
+        assertEquals(27017, mongodb.port)
+        assertFalse(mongodb.openable)
+        assertEquals("oci", mongodb.update.kind)
+        assertEquals(
+            "mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208",
+            mongodb.images.getValue("server"),
+        )
+        // The root account is made on the first start; every start after that serves with auth.
+        val mongodbServer = mongodb.services.single()
+        assertEquals("server", mongodbServer.image)
+        assertEquals("{{secret}}", mongodbServer.env["MONGO_ROOT_PASSWORD"])
+        assertEquals(mapOf("@data/db" to "/data/db"), mongodbServer.binds.toMap())
+        assertEquals(listOf("/bin/bash", "-ec"), mongodbServer.run?.take(2))
+        assertTrue(mongodbServer.run!!.last().contains("--auth"))
+        assertTrue(mongodbServer.run!!.last().contains(".homedroid-auth"))
+        // Both servers run with the metrics collector off: it wrote about 18 KB to flash every second.
+        val mongodScript = mongodbServer.run!!.last()
+        assertTrue(mongodScript.contains("diagnosticDataCollectionEnabled=false"))
+        assertEquals(2, mongodScript.split("\n").count { it.contains("mongod --dbpath") && it.contains("\$FTDC") })
+        assertEquals("root", mongodb.connection?.username)
+        assertEquals("@data/.secret", mongodb.connection?.passwordPath)
 
         assertEquals(listOf("mosquitto"), byId.getValue("homeassistant").after)
         assertEquals(emptyList<String>(), byId.getValue("mosquitto").after)
