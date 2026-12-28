@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(27, catalog.size)
+        assertEquals(28, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
@@ -41,6 +41,42 @@ class AppsTest {
         assertEquals("apk", mosquitto.update.kind)
         assertEquals(listOf("mosquitto", "mosquitto-clients"), mosquitto.update.packages)
         assertEquals("homedroid", mosquitto.connection?.username)
+
+        val mongodb = byId.getValue("mongodb")
+        assertEquals(27017, mongodb.port)
+        assertFalse(mongodb.openable)
+        assertEquals("oci", mongodb.update.kind)
+        assertEquals(
+            "mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208",
+            mongodb.images.getValue("server"),
+        )
+        // The root account is made on the first start; every start after that serves with auth.
+        val mongodbServer = mongodb.services.single()
+        assertEquals("server", mongodbServer.image)
+        assertEquals("{{secret}}", mongodbServer.env["MONGO_ROOT_PASSWORD"])
+        assertEquals(mapOf("@data/db" to "/data/db"), mongodbServer.binds.toMap())
+        assertEquals(listOf("/bin/bash", "-ec"), mongodbServer.run?.take(2))
+        assertTrue(mongodbServer.run!!.last().contains("--auth"))
+        assertTrue(mongodbServer.run!!.last().contains(".homedroid-auth"))
+        // Both servers run with the metrics collector off: it wrote about 18 KB to flash every second.
+        val mongodScript = mongodbServer.run!!.last()
+        assertTrue(mongodScript.contains("diagnosticDataCollectionEnabled=false"))
+        val mongodLines = mongodScript.split("\n").filter { it.contains("mongod --dbpath") }
+        assertEquals(2, mongodLines.size)
+        assertEquals(2, mongodLines.count { it.contains("\$FTDC") })
+        // Neither server opens a Unix socket: /tmp inside the jail is not a shared, durable place.
+        assertEquals(2, mongodLines.count { it.contains("--nounixsocket") })
+        // Every failure path stops and reaps the temporary server instead of leaving it behind.
+        assertTrue(mongodScript.contains("trap cleanup EXIT"))
+        assertTrue(mongodScript.contains("wait \"\$init\" 2>/dev/null || true"))
+        assertFalse(mongodScript.split("\n").any { it.trim() == "kill \"\$init\" 2>/dev/null" })
+        // mongosh gets a throwaway home outside the data folder, with telemetry off.
+        assertTrue(mongodScript.contains("/tmp/homedroid-mongosh"))
+        assertTrue(mongodScript.contains("enableTelemetry"))
+        assertTrue(mongodScript.contains("HOME=\"\$mhome\" mongosh"))
+        assertTrue(mongodScript.contains("MONGO_ROOT_PASSWORD is empty"))
+        assertEquals("root", mongodb.connection?.username)
+        assertEquals("@data/.secret", mongodb.connection?.passwordPath)
 
         assertEquals(listOf("mosquitto"), byId.getValue("homeassistant").after)
         assertEquals(emptyList<String>(), byId.getValue("mosquitto").after)

@@ -78,3 +78,8 @@ user installs the corresponding app, and remain under their own licenses:
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
 - HolyArrs release binary (AGPL-3.0): https://github.com/HolyArrs/HolyArrs
+- MongoDB container image: https://www.mongodb.com. **MongoDB Server is not open source**: it is
+  under the Server Side Public License (SSPL-1.0), which is not an OSI-approved license and adds
+  obligations for anyone offering it as a service. Homedroid does not bundle or redistribute it;
+  the image is pulled from its registry when you install the module, and you accept MongoDB's
+  license terms by using it.
