@@ -325,8 +325,9 @@ object RemoteBackupCore {
         }
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
-            isExpandEntityReferences = false
-            isXIncludeAware = false
+            try { isExpandEntityReferences = false } catch (_: UnsupportedOperationException) {}
+            // Android's Expat/Harmony DocumentBuilderFactory throws UnsupportedOperationException on setXIncludeAware.
+            try { isXIncludeAware = false } catch (_: UnsupportedOperationException) {}
             try { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) } catch (_: Exception) {}
             try { setFeature("http://xml.org/sax/features/external-general-entities", false) } catch (_: Exception) {}
             try { setFeature("http://xml.org/sax/features/external-parameter-entities", false) } catch (_: Exception) {}
