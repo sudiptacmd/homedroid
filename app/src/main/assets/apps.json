@@ -1478,7 +1478,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "mkdir -p /run/postgresql /run/umami-postgres \"${PGDATA:-/var/lib/postgresql/data}\"\nif [ \"$(id -u)\" = '0' ]; then\n  chown postgres:postgres /run/umami-postgres\nfi\nchmod 700 /run/umami-postgres\n# Loopback is not a trust boundary: tighten any trust rule in an existing pg_hba.conf to scram-sha-256.\nh=\"${PGDATA:-/var/lib/postgresql/data}/pg_hba.conf\"\nif [ -f \"$h\" ] && grep -Eq '^host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128|all)[[:space:]]+trust' \"$h\"; then\n  sed -E 's,^(host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128|all)[[:space:]]+)trust,\\1scram-sha-256,' \"$h\" > \"$h.homedroid\" &&\n    cat \"$h.homedroid\" > \"$h\"\n  rm -f \"$h.homedroid\"\n  echo 'Homedroid: pg_hba.conf now requires scram-sha-256 on loopback'\nfi\nexec /usr/local/bin/docker-entrypoint.sh \"$@\"",
+          "mkdir -p /run/postgresql /run/umami-postgres \"${PGDATA:-/var/lib/postgresql/data}\"\nif [ \"$(id -u)\" = '0' ]; then\n  chown postgres:postgres /run/postgresql /run/umami-postgres\nfi\nchmod 700 /run/postgresql /run/umami-postgres\n# Loopback is not a trust boundary: tighten any trust rule in an existing pg_hba.conf to scram-sha-256.\nh=\"${PGDATA:-/var/lib/postgresql/data}/pg_hba.conf\"\nif [ -f \"$h\" ] && grep -Eq '^host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128|all)[[:space:]]+trust' \"$h\"; then\n  sed -E 's,^(host[[:space:]].*(127[.]0[.]0[.]1/32|::1/128|all)[[:space:]]+)trust,\\1scram-sha-256,' \"$h\" > \"$h.homedroid\" &&\n    cat \"$h.homedroid\" > \"$h\"\n  rm -f \"$h.homedroid\"\n  echo 'Homedroid: pg_hba.conf now requires scram-sha-256 on loopback'\nfi\nexec /usr/local/bin/docker-entrypoint.sh \"$@\"",
           "sh",
           "postgres"
         ],
@@ -1488,7 +1488,7 @@
           "-c",
           "port=5434",
           "-c",
-          "unix_socket_directories=/run/umami-postgres",
+          "unix_socket_directories=/run/umami-postgres,/run/postgresql",
           "-c",
           "dynamic_shared_memory_type=mmap",
           "-c",

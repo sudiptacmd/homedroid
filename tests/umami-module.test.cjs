@@ -178,7 +178,7 @@ test('umami postgres wrapper tightens trust rules and preserves loopback hardeni
   assert.ok(pg.args.includes('listen_addresses=127.0.0.1'));
   assert.ok(pg.args.includes('port=5434'));
   assert.ok(pg.args.includes('dynamic_shared_memory_type=mmap'));
-  assert.ok(pg.args.includes('unix_socket_directories=/run/umami-postgres'));
+  assert.ok(pg.args.includes('unix_socket_directories=/run/umami-postgres,/run/postgresql'));
   assert.deepEqual(pg.binds, [['@data/postgres', '/var/lib/postgresql/data']]);
 
   const shCheck = spawnSync('/bin/sh', ['-n'], {input: pg.run[2], encoding: 'utf8'});
