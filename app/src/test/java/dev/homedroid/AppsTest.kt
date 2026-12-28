@@ -349,7 +349,7 @@ class AppsTest {
         assertTrue(umamiPg.args.contains("listen_addresses=127.0.0.1"))
         assertTrue(umamiPg.args.contains("port=5434"))
         assertTrue(umamiPg.args.contains("dynamic_shared_memory_type=mmap"))
-        assertTrue(umamiPg.args.contains("unix_socket_directories=/run/umami-postgres"))
+        assertTrue(umamiPg.args.contains("unix_socket_directories=/run/umami-postgres,/run/postgresql"))
         assertTrue(umamiPg.binds.contains("@data/postgres" to "/var/lib/postgresql/data"))
         val umamiServer = umami.services.single { it.name == "server" }
         assertEquals("3001", umamiServer.env["PORT"])
