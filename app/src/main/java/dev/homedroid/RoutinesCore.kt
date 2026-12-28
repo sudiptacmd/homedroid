@@ -333,6 +333,9 @@ object RoutineText {
     /** One IMAP response: its text with each {n} literal left as the marker, and the literals' bytes in order. */
     class ImapResponse(val text: String, val literals: List<ByteArray>)
 
+    /** Matches an IMAP literal length marker at the end of a line; closing brace escaped for Android ICU. */
+    internal val IMAP_LITERAL = Regex("\\{(\\d{1,9})\\}$")
+
     /** Reads one IMAP response, however many lines its literals span; null at the end of the stream. */
     fun imapResponse(input: InputStream, max: Int = 1 shl 20): ImapResponse? {
         val text = StringBuilder()
@@ -349,7 +352,7 @@ object RoutineText {
             }
             val l = line.toString("ISO-8859-1").removeSuffix("\r")
             text.append(l)
-            val m = Regex("\\{(\\d{1,9})}$").find(l) ?: return ImapResponse(text.toString(), literals)
+            val m = IMAP_LITERAL.find(l) ?: return ImapResponse(text.toString(), literals)
             val n = m.groupValues[1].toInt()
             size += n
             if (size > max) throw IOException("IMAP response too large")
