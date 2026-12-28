@@ -1352,6 +1352,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
   <main id="mainContent" tabindex="-1">
     <div id="loadStatus" role="status"></div>
     <div class="notice info wrap node-banner hidden" id="nodeBanner" role="status"></div>
+    <div class="notice wrap hidden" id="guardBanner" role="status"></div>
     <section data-view="cluster" class="hidden">
       <div class="page-head">
         <div class="grow"><h1>Cluster</h1><div class="sub">Several phones, one dashboard. Each phone runs its own modules; manage any of them from here.</div></div>
@@ -3148,6 +3149,15 @@ const DASH_ROWS = [
   ['never used', 'nunca usado', 'لم يُستخدم قط', 'ещё не использовался', 'nie verwendet'],
   ['Revoke %1', 'Revogar %1', 'إلغاء %1', 'Отозвать %1', 'Widerrufen: %1'],
   ['Revoke %1?', 'Revogar %1?', 'إلغاء %1؟', 'Отозвать %1?', '%1 widerrufen?'],
+  ['Storage is %1% full — only %2 of %3 GB free. Free up space before the phone fills up.', 'O armazenamento está %1% cheio — restam só %2 de %3 GB. Libere espaço antes que o celular encha.', 'التخزين ممتلئ %1% — بقي %2 فقط من %3 غيغابايت. أفرِغ مساحة قبل أن يمتلئ الهاتف.', 'Хранилище заполнено на %1% — свободно всего %2 из %3 ГБ. Освободите место, пока телефон не заполнился.', 'Speicher ist zu %1% voll — nur noch %2 von %3 GB frei. Schaffe Platz, bevor das Handy vollläuft.'],
+  ['Storage is %1% full — only %2 of %3 GB free. New installs and updates are paused until you free up space.', 'O armazenamento está %1% cheio — restam só %2 de %3 GB. Novas instalações e atualizações estão pausadas até você liberar espaço.', 'التخزين ممتلئ %1% — بقي %2 فقط من %3 غيغابايت. يتم إيقاف التثبيت والتحديثات الجديدة حتى تُفرغ مساحة.', 'Хранилище заполнено на %1% — свободно всего %2 из %3 ГБ. Новые установки и обновления приостановлены, пока вы не освободите место.', 'Speicher ist zu %1% voll — nur noch %2 von %3 GB frei. Neue Installationen und Aktualisierungen sind pausiert, bis du Platz schaffst.'],
+  ['Memory is %1% full — only %2 of %3 GB free. Free up memory before the phone slows down or restarts.', 'A memória está %1% cheia — restam só %2 de %3 GB. Libere memória antes que o celular trave ou reinicie.', 'الذاكرة ممتلئة %1% — بقي %2 فقط من %3 غيغابايت. أفرِغ الذاكرة قبل أن يبطئ الهاتف أو يُعاد تشغيله.', 'Память заполнена на %1% — свободно всего %2 из %3 ГБ. Освободите память, пока телефон не начал тормозить или не перезагрузился.', 'RAM ist zu %1% voll — nur noch %2 von %3 GB frei. Gib Speicher frei, bevor das Handy lahmt oder neu startet.'],
+  ['Memory is %1% full — only %2 of %3 GB free. The phone may restart. New installs and updates are paused until you free up memory.', 'A memória está %1% cheia — restam só %2 de %3 GB. O celular pode reiniciar. Novas instalações e atualizações estão pausadas até você liberar memória.', 'الذاكرة ممتلئة %1% — بقي %2 فقط من %3 غيغابايت. قد يُعاد تشغيل الهاتف. يتم إيقاف التثبيت والتحديثات الجديدة حتى تُفرغ الذاكرة.', 'Память заполнена на %1% — свободно всего %2 из %3 ГБ. Телефон может перезагрузиться. Новые установки и обновления приостановлены, пока вы не освободите память.', 'RAM ist zu %1% voll — nur noch %2 von %3 GB frei. Das Handy kann neu starten. Neue Installationen und Aktualisierungen sind pausiert, bis du Speicher freigibst.'],
+  ['Panic restart: on', 'Reinício de pânico: ligado', 'إعادة التشغيل الطارئ: مفعّل', 'Аварийный перезапуск: вкл', 'Not-Neustart: ein'],
+  ['Panic restart: off', 'Reinício de pânico: desligado', 'إعادة التشغيل الطارئ: متوقف', 'Аварийный перезапуск: выкл', 'Not-Neustart: aus'],
+  ['Marking %1 for panic restart', 'Marcando %1 para reinício de pânico', 'تفعيل إعادة التشغيل الطارئ لـ %1', 'Включаю аварийный перезапуск для %1', 'Markiere %1 für Not-Neustart'],
+  ['Unmarking %1 for panic restart', 'Desmarcando %1 do reinício de pânico', 'إلغاء إعادة التشغيل الطارئ لـ %1', 'Отключаю аварийный перезапуск для %1', 'Entferne Not-Neustart für %1'],
+  ['Restart this module when RAM turns critically full so the phone does not restart; it comes back up right away.', 'Reinicia este módulo quando a RAM ficar criticamente cheia para o celular não reiniciar; ele volta logo em seguida.', 'يعيد تشغيل هذه الوحدة عند الامتلاء الحرج للذاكرة حتى لا يُعاد تشغيل الهاتف؛ تعود فورًا.', 'Перезапускает этот модуль, когда память критически заполнена, чтобы телефон не перезагрузился; он сразу возвращается в строй.', 'Startet dieses Modul neu, wenn der RAM kritisch voll ist, damit das Handy nicht neu startet; es kommt sofort zurück.'],
 // ---- rows end
 ];
 /** The dashboard language: the saved choice (localStorage hd.lang) or the browser's, if a catalogue exists for it. */
@@ -3870,13 +3880,14 @@ async function refresh() {
   const ms = (busyJob || (tab === 'modules' && modules?.updateChecking)) && tab !== 'files' ? 1500 : POLL[tab];
   if (ms) pollTimer = setTimeout(refresh, ms);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(pollTimer); else refresh(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(pollTimer); clearTimeout(guardTimer); guardTimer = null; guardSeq++; } else { refresh(); guardTick(); } });
 
 function showLogin() {
   setSidebar(false, false);
   stopListening(); settingsLoaded = false; modCheckedNode = Symbol();
   ['#currentPassword', '#newPassword', '#confirmPassword'].forEach(id => $(id).value = '');
   authed = false; clearTimeout(pollTimer); setRole('admin');
+  clearTimeout(guardTimer); guardTimer = null; guardSeq++; $('#guardBanner')?.classList.add('hidden');
   $('#appView').classList.add('hidden'); $('#loginView').classList.remove('hidden');
   $('#password').focus();
 }
@@ -3884,6 +3895,7 @@ function showApp(status) {
   if (status?.role) setRole(status.role); // a page reload keeps the role the phone gave this login
   authed = true;
   api('update', {local: true}).then(showUpdatePill).catch(() => {});
+  guardTick();
   syncPrefs();
   $('#loginView').classList.add('hidden'); $('#appView').classList.remove('hidden');
   // A phone remembered from last time may have left the cluster: check before showing it.
@@ -3900,6 +3912,61 @@ $('#loginForm').onsubmit = async e => {
 function noteJob(job) {
   busyJob = !!job?.running;
   $$('[data-jobdot]').forEach(c => c.classList.toggle('hidden', !busyJob));
+}
+// ---- Resource guard banner -----------------------------------------------------------
+// The phone's RAM and storage can fill up with module data, deploys, checkouts and agent sessions;
+// a phone that runs out of either mid-write can die and take the server with it. The banner warns at
+// the same shares the server enforces (ResourceGuardCore: warn at 90% used, refuse new installs and
+// updates at 95%), on the worst of the two, on the phone this dashboard manages, so there is time to
+// free memory or space before the phone gives out.
+const GUARD_WARN_PCT = 90, GUARD_CRITICAL_PCT = 95;
+const GUARD_COPY = {
+  memory: {
+    warn: 'Memory is %1% full — only %2 of %3 GB free. Free up memory before the phone slows down or restarts.',
+    critical: 'Memory is %1% full — only %2 of %3 GB free. The phone may restart. New installs and updates are paused until you free up memory.',
+  },
+  storage: {
+    warn: 'Storage is %1% full — only %2 of %3 GB free. Free up space before the phone fills up.',
+    critical: 'Storage is %1% full — only %2 of %3 GB free. New installs and updates are paused until you free up space.',
+  },
+};
+/** Exact used share of a resource, or null when the reading is unusable — like ResourceGuardCore.usedPct. */
+function guardUsedPct(freeMb, totalMb) {
+  if (typeof freeMb !== 'number' || typeof totalMb !== 'number' || !Number.isFinite(freeMb) || !Number.isFinite(totalMb)) return null;
+  if (totalMb <= 0 || freeMb < 0) return null;
+  const used = Math.min(Math.max(totalMb - freeMb, 0), totalMb);
+  return 100 * used / totalMb;
+}
+function noteGuard(s) {
+  const box = $('#guardBanner');
+  // Worst resource only: the one closest to its ceiling is what to act on first. An unreadable read
+  // counts as -1, so a usable resource always wins over a missing one.
+  const ram = guardUsedPct(s?.ramFreeMb, s?.ramTotalMb);
+  const storage = guardUsedPct(s?.storageFreeMb, s?.storageTotalMb);
+  const pick = (ram === null ? -1 : ram) >= (storage === null ? -1 : storage)
+    ? {pct: ram, kind: 'memory', free: s?.ramFreeMb, total: s?.ramTotalMb}
+    : {pct: storage, kind: 'storage', free: s?.storageFreeMb, total: s?.storageTotalMb};
+  if (pick.pct === null || pick.pct < GUARD_WARN_PCT) { box.classList.add('hidden'); return; }
+  // Compare the exact share against the thresholds; round only for display.
+  const used = Math.round(pick.pct);
+  const critical = pick.pct >= GUARD_CRITICAL_PCT;
+  box.classList.toggle('bad', critical);
+  box.classList.remove('hidden');
+  setHTML(box, `${icon('alert')}<span>${t(GUARD_COPY[pick.kind][critical ? 'critical' : 'warn'], used, gb(pick.free), gb(pick.total))}</span>`);
+}
+let guardTimer = null, guardSeq = 0;
+/** Polls GET /api/status every minute for the banner; the server caches the reading, so this stays cheap. */
+async function guardTick() {
+  clearTimeout(guardTimer); guardTimer = null;
+  const my = ++guardSeq;
+  if (!authed || document.hidden) return; // visibilitychange restarts it when the page comes back
+  try {
+    const s = await api('status');
+    if (my !== guardSeq || !authed) return;
+    noteGuard(s);
+  } catch (e) { /* the next tick tries again */ }
+  if (my !== guardSeq || !authed || document.hidden) return;
+  guardTimer = setTimeout(guardTick, 60000);
 }
 // ---- Job progress ----------------------------------------------------------------------
 // The bar under a running install or update: what is downloading and how much of it (GET /api/job's
@@ -5614,6 +5681,7 @@ function modCard(x) {
       ${x.kind === 'app' && x.installed ? `
         ${x.id === 'minecraft' ? '' : modUpdateBtn(x, busy)}
         ${x.custom ? `<button class="btn ghost sm" data-act="editCustomMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('edit')}Edit</button>` : ''}
+        <button class="btn ghost sm" data-act="panicStopMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''} title="Restart this module when RAM turns critically full so the phone does not restart; it comes back up right away.">${icon('shield')}${x.panicStop ? 'Panic restart: on' : 'Panic restart: off'}</button>
         <button class="btn ghost sm" style="margin-left:auto" data-act="startOrder" data-id="${esc(x.id)}">${icon('settings')}Start order</button>
         <button class="btn ghost sm" data-act="clearMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>Clear data</button>
         <button class="btn ghost sm danger" data-act="removeMod" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('trash')}Remove</button>` : ''}
@@ -8043,7 +8111,7 @@ function setNode(id) {
   modules = null; modCheckedNode = Symbol(); settingsLoaded = false; knownCaptures = null; files.root = null; files.path = '';
   Object.values(hist).forEach(a => a.length = 0);
   $('#cameraSettings').dataset.cameras = ''; $('#cameraControls').dataset.markup = ''; delete $('#cameraQuota').dataset.loaded;
-  nodeError = null; drawNodes();
+  nodeError = null; drawNodes(); $('#guardBanner')?.classList.add('hidden'); guardTick();
   if (tab === 'files') location.hash = '#files'; else refresh();
 }
 $$('[data-nodesel]').forEach(sel => sel.onchange = () => setNode(sel.value));
@@ -8655,6 +8723,13 @@ const ACT = {
   setupAppLogin,
   clearMod: b => clearMod(findMod(b.dataset.id)),
   removeMod: b => removeMod(findMod(b.dataset.id)),
+  async panicStopMod(b) {
+    const x = findMod(b.dataset.id), on = !x.panicStop;
+    b.disabled = true;
+    try {
+      await run(api(`modules/${x.id}/panic-stop`, {method: 'POST', body: {on}}), t(on ? 'Marking %1 for panic restart' : 'Unmarking %1 for panic restart', x.name));
+    } finally { b.disabled = false; }
+  },
   modGate: b => modGate(findMod(b.dataset.id)),
   startOrder: b => startOrderEdit(b.dataset.id),
   mcEula: () => minecraftEula(),
