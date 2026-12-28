@@ -248,6 +248,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | AdGuard Home | DNS filtering, blocklists and query logs | UI 3000, DNS 1053 |
 | Eclipse Mosquitto | Password-protected MQTT broker for Home Assistant and other smart home devices | 18830 |
 | MongoDB | Document database with authentication always on, for the apps and scripts you run (64-bit phones) | 27017 |
+| PostgreSQL | Relational SQL database for the apps and scripts you run yourself; every connection needs a password | 5432 |
 | Network tools | Discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, speed tests | 8800 |
 | Wake on LAN | Magic packets for saved computers | 8800 |
 | Battery guard | Switches a smart plug so a plugged-in phone's battery stays between two levels | 8800 |
@@ -328,6 +329,7 @@ device.
 | AdGuard Home | 40–100 MB | low | Bigger blocklists use more memory. |
 | Eclipse Mosquitto | 5–15 MB (estimate) | low | Depends on connected devices and queued messages. |
 | MongoDB | 150–400 MB | low | About 150 MB idle with a 256 MB cache; documents and index builds use more until the cache fills. |
+| PostgreSQL | 30–120 MB (estimate) | low | About 30 MB idle with 32 MB shared_buffers; grows with active connections and queries. |
 | Mail (Stalwart) | 80–200 MB | low | Spam checks add a little for each message. |
 | Syncthing | 40–150 MB | medium | Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while. |
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |

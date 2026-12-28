@@ -18,6 +18,37 @@ object EngramCloud {
     private fun secretsFile(apps: Apps, app: AppDef): File =
         File(apps.dataDir(app), SECRETS_FILE)
 
+    /** Marker that Cloud already keeps its database in the shared `postgresql` module. */
+    private fun sharedMarker(apps: Apps, app: AppDef): File =
+        File(apps.dataDir(app), EngramCloudCore.SHARED_POSTGRES_MARKER)
+
+    /**
+     * Whether Engram Cloud uses the catalog's `postgresql` module or its own PostgreSQL daemon.
+     * Engram Cloud's existing `PGDATA` always keeps its own daemon, so user data is never orphaned.
+     */
+    fun postgresMode(apps: Apps, cfg: Config, alpine: Alpine, app: AppDef): EngramCloudCore.PostgresMode {
+        val shared = apps.catalog.firstOrNull { it.id == EngramCloudCore.SHARED_POSTGRES_APP_ID }
+        return EngramCloudCore.postgresMode(
+            sharedModuleInstalled = shared != null && apps.isInstalled(shared),
+            sharedModuleEnabled = !cfg.isDisabled(EngramCloudCore.SHARED_POSTGRES_APP_ID),
+            sharedMarkerExists = sharedMarker(apps, app).exists(),
+            legacyDataExists = File(alpine.root, "${EngramCloudCore.POSTGRES_DATA_DIR}/PG_VERSION").isFile,
+        )
+    }
+
+    /**
+     * Records that Cloud uses the shared PostgreSQL. It stays recorded while the `postgresql`
+     * module is paused, so pausing it never starts a second, empty database on :5434.
+     */
+    fun markSharedPostgres(apps: Apps, app: AppDef) {
+        val marker = sharedMarker(apps, app)
+        if (marker.exists()) return
+        runCatching {
+            marker.parentFile?.mkdirs()
+            marker.writeText("Engram Cloud uses the postgresql module\n")
+        }
+    }
+
     /**
      * Reads existing cloud secrets, creating them (0600) only if there are none. Returns null, and
      * logs why, when they can't be loaded or saved; a damaged file is never replaced.
@@ -83,6 +114,7 @@ object EngramCloud {
         cfg: Config,
         apps: Apps,
         app: AppDef,
+        alpine: Alpine,
         daemonsByName: Map<String, Supervisor.Daemon>,
         tailscaleDns: String?,
     ): EngramCloudCore.Status {
@@ -92,6 +124,14 @@ object EngramCloud {
         val file = secretsFile(apps, app)
         val saved = EngramCloudCore.readSecretsFile(file)
         val broken = enabled && saved is EngramCloudCore.SecretsFile.Corrupt
+        // While the shared module is paused, report the PostgreSQL module's own daemon, which is
+        // where the data waits for it, instead of a Cloud daemon that is intentionally not running.
+        val mode = postgresMode(apps, cfg, alpine, app)
+        val pgDaemon = if (mode == EngramCloudCore.PostgresMode.SHARED) {
+            EngramCloudCore.SHARED_POSTGRES_DAEMON
+        } else {
+            EngramCloudCore.POSTGRES_DAEMON
+        }
         fun state(daemon: String) =
             if (broken) "error" else daemonsByName[daemon]?.state?.name?.lowercase() ?: "stopped"
         return EngramCloudCore.Status(
@@ -103,10 +143,11 @@ object EngramCloud {
             allowedProjects = EngramCloudCore.normalizeAllowedProjects(cfg.engramCloudAllowedProjects)
                 ?: EngramCloudCore.DEFAULT_ALLOWED_PROJECTS,
             localAutosync = enabled && cfg.engramCloudLocalAutosync,
-            postgresState = state(EngramCloudCore.POSTGRES_DAEMON),
+            postgresState = state(pgDaemon),
             cloudState = state(EngramCloudCore.CLOUD_DAEMON),
             port = EngramCloudCore.CLOUD_PORT,
             hasCredentials = saved is EngramCloudCore.SecretsFile.Loaded,
+            sharedPostgres = mode == EngramCloudCore.PostgresMode.SHARED,
         )
     }
 

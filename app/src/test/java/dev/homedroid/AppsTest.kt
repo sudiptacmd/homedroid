@@ -10,7 +10,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(32, catalog.size)
+        assertEquals(33, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
@@ -82,6 +82,35 @@ class AppsTest {
 
         assertEquals(listOf("mosquitto"), byId.getValue("homeassistant").after)
         assertEquals(emptyList<String>(), byId.getValue("mosquitto").after)
+
+        val postgresql = byId.getValue("postgresql")
+        assertEquals(5432, postgresql.port)
+        assertFalse(postgresql.openable)
+        assertEquals("apk", postgresql.update.kind)
+        assertEquals(listOf("postgresql18", "postgresql18-client", "su-exec"), postgresql.update.packages)
+        assertEquals("postgres", postgresql.connection?.username)
+        assertEquals("@data/.secret", postgresql.connection?.passwordPath)
+        // Alpine's postgresql18 builds cover every CPU Homedroid runs on.
+        assertEquals(emptyList<String>(), postgresql.arches)
+        assertEquals(emptyList<String>(), postgresql.data)
+        assertTrue(postgresql.run.isEmpty())
+        val pgServer = postgresql.services.single()
+        assertEquals("server", pgServer.name)
+        assertTrue(pgServer.sysvipc)
+        assertEquals(listOf("@data/pgdata" to "/var/lib/homedroid-postgresql"), pgServer.binds)
+        assertEquals("{{secret}}", pgServer.env["POSTGRES_PASSWORD"])
+        val pgScript = pgServer.run!!.last()
+        assertTrue(pgScript.contains("--auth-host=scram-sha-256"))
+        assertTrue(pgScript.contains("dynamic_shared_memory_type=mmap"))
+        assertTrue(pgScript.contains("listen_addresses='*'"))
+        assertTrue(pgScript.contains("--pwfile="))
+        val hba = pgScript.substringAfter("cat > \"\$PGDATA/pg_hba.conf\"").substringBefore("\nHBA")
+        assertTrue("the script writes its own pg_hba.conf", hba.isNotEmpty())
+        assertFalse("host lines must never trust", Regex("(?m)^host.*\\btrust\\b").containsMatchIn(hba))
+        assertTrue(Regex("(?m)^local\\s+all\\s+all\\s+scram-sha-256$").containsMatchIn(hba))
+        assertTrue(Regex("(?m)^host\\s+all\\s+all\\s+0\\.0\\.0\\.0/0\\s+scram-sha-256$").containsMatchIn(hba))
+        // gentle-engram may share these packages, so removing the module leaves them installed.
+        assertEquals("true", postgresql.uninstall)
         val ids = catalog.map { it.id }.toSet()
         val edges = catalog.associate { it.id to it.after }
         assertTrue(edges.values.flatten().all { it in ids })

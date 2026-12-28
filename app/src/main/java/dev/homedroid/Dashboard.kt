@@ -627,7 +627,7 @@ class Dashboard(private val ctx: Context) {
 
     /** Aggregate state of an app's processes: the least healthy one wins. */
     private fun appState(o: JSONObject, a: AppDef, daemons: Map<String, Supervisor.Daemon>? = null): JSONObject {
-        val ds = a.activeServiceNames(cfg).map { name -> if (daemons != null) daemons[name] else daemon(name) }
+        val ds = apps.activeServiceNames(a, cfg, alpine).map { name -> if (daemons != null) daemons[name] else daemon(name) }
         o.put("state", SupervisorCore.aggregateAppState(ds.map { it?.state?.name?.lowercase() }))
         if (ds.any { it != null }) o.put("restarts", ds.filterNotNull().sumOf { it.restarts })
         return o
@@ -716,7 +716,7 @@ class Dashboard(private val ctx: Context) {
                     if (publicKey != null) o.put("gentleShellPublicKey", publicKey)
                 }
                 if (a.id == EngramCloudCore.APP_ID) {
-                    o.put("engramCloud", EngramCloud.status(cfg, apps, a, daemonsByName, tsDns).toJson())
+                    o.put("engramCloud", EngramCloud.status(cfg, apps, a, alpine, daemonsByName, tsDns).toJson())
                 }
                 if (a.id == OpenMausBotCore.APP_ID && !cfg.isDisabled(a.id) &&
                     daemonsByName[a.serviceNames.firstOrNull()]?.state == Supervisor.State.RUNNING
@@ -745,7 +745,7 @@ class Dashboard(private val ctx: Context) {
             // Generated logins are masked here: this list is polled every 5 s and relayed to peers. The
             // real text comes from GET /api/modules/<id>/notice when the user asks for it.
             if (installed && !cfg.isDisabled(a.id)) apps.fileNotice(a, alpine.root, mask = true)?.let { o.put("notice", it).put("hasLoginNotice", true) }
-            o.put("services", jsonArray(a.activeServiceNames(cfg)))
+            o.put("services", jsonArray(apps.activeServiceNames(a, cfg, alpine)))
             if (installed && a.gate != null) o.put("gate", JSONObject().put("enabled", a.id !in cfg.gateOff).put("ungated", a.id in ungated))
             appState(o, a, daemonsByName)
         })
@@ -960,7 +960,7 @@ class Dashboard(private val ctx: Context) {
         ServerService.reconcile(ctx)
         val daemonsByName = ServerService.supervisor?.daemons.orEmpty().associateBy { it.spec.name }
         return Response.json(
-            EngramCloud.status(cfg, apps, app, daemonsByName, tailscaleDns()).toJson(),
+            EngramCloud.status(cfg, apps, app, alpine, daemonsByName, tailscaleDns()).toJson(),
             headers = mapOf("Cache-Control" to "no-store"),
         )
     }

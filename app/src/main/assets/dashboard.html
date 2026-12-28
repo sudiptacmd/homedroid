@@ -4066,7 +4066,7 @@ const MODULE_LOGOS = new Set([
 ]);
 const MODULE_GLYPHS = new Map([
   ['ai', 'sparkle'], ['aria2', 'download'], ['camera', 'camera'], ['gentle-engram', 'sparkle'], ['gentle-shell', 'terminal'], ['mongodb', 'db'], ['n8n', 'flow'], ['network', 'net'],
-  ['ir', 'ir'], ['openmausbot', 'sparkle'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['t3code', 'terminal'], ['tunnel', 'cloud'],
+  ['ir', 'ir'], ['openmausbot', 'sparkle'], ['postgresql', 'db'], ['repeater', 'wifi'], ['solver', 'shield'], ['ssh', 'terminal'], ['t3code', 'terminal'], ['tunnel', 'cloud'],
   ['web', 'globe'], ['wol', 'power'],
 ]);
 const VIDEO_GUIDES = {tailscale: 'remote-access', tunnel: 'remote-access', adguard: 'adguard', mail: 'mail', stalwart: 'mail', prowlarr: 'media-automation', radarr: 'media-automation', sonarr: 'media-automation', seerr: 'media-automation', ai: 'ai', repeater: 'wifi-repeater', mcp: 'mcp', desktop: 'desktop'};
@@ -4164,6 +4164,13 @@ const localizedModules = {
       noticeReady: 'Аккаунт администратора создан; Audiobookshelf теперь доступен в вашей сети.',
     },
     de: {description: 'Streame Hörbücher und Podcasts und synchronisiere deinen Hörfortschritt zwischen Geräten.', note: 'Direkte Wiedergabe benötigt wenig CPU. Bibliotheksscans und Audiokonvertierung können mehr Leistung beanspruchen.', noticeSetup: 'Ersteinrichtung erforderlich – Port 13378 bleibt geschlossen, bis du die Administrator-Anmeldung in Homedroid eingerichtet hast.', noticeReady: 'Administratorkonto erstellt; Audiobookshelf ist jetzt in deinem Netzwerk erreichbar.'},
+  },
+  postgresql: {
+    en: {description: 'Relational SQL database on port 5432 for the apps and scripts you run yourself. Sign in as postgres with the password under Connection details; every connection needs a password (SCRAM-SHA-256). Gentle Engram Cloud can reuse this server instead of running its own PostgreSQL.', note: 'About 30 MB idle with 32 MB shared_buffers; grows with active connections and queries.'},
+    'pt-BR': {description: 'Banco de dados SQL relacional na porta 5432 para os apps e scripts que você mesmo executa. Entre como postgres com a senha em Dados de conexão; toda conexão exige senha (SCRAM-SHA-256). O Gentle Engram Cloud pode reutilizar este servidor em vez de rodar um PostgreSQL próprio.', note: 'Cerca de 30 MB ocioso com 32 MB de shared_buffers; cresce com conexões e consultas ativas.'},
+    ar: {description: 'قاعدة بيانات SQL علائقية على المنفذ 5432 للتطبيقات والسكربتات التي تشغّلها بنفسك. سجّل الدخول باسم postgres وكلمة المرور الظاهرة في بيانات الاتصال؛ وكل اتصال يتطلب كلمة مرور (SCRAM-SHA-256). ويمكن لـ Gentle Engram Cloud إعادة استخدام هذا الخادم بدل تشغيل خادم PostgreSQL خاص به.', note: 'نحو 30 MB في وضع الخمول مع 32 MB من shared_buffers؛ ويرتفع مع الاتصالات والاستعلامات النشطة.'},
+    ru: {description: 'Реляционная база данных SQL на порту 5432 для ваших собственных приложений и скриптов. Войдите как postgres с паролем из «Данных подключения»; каждое подключение требует пароля (SCRAM-SHA-256). Gentle Engram Cloud может использовать этот сервер вместо собственного PostgreSQL.', note: 'Около 30 MB в простое при 32 MB shared_buffers; растёт при активных подключениях и запросах.'},
+    de: {description: 'Relationale SQL-Datenbank auf Port 5432 für Apps und Skripte, die du selbst betreibst. Melde dich als postgres mit dem Passwort unter „Verbindungsdaten“ an; jede Verbindung braucht ein Passwort (SCRAM-SHA-256). Gentle Engram Cloud kann diesen Server nutzen, statt einen eigenen PostgreSQL zu starten.', note: 'Im Leerlauf etwa 30 MB bei 32 MB shared_buffers; bei aktiven Verbindungen und Abfragen steigt der Bedarf.'},
   },
   filex: {
     en: {description: 'Share files with links and file requests, manage accounts with per-folder access, and use WebDAV.', note: 'Indexing and thumbnail generation increase CPU use after large uploads.'},

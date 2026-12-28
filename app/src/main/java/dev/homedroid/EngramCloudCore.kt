@@ -23,6 +23,39 @@ object EngramCloudCore {
     const val POSTGRES_DATA_DIR = "/var/lib/engram-cloud/postgres"
     const val POSTGRES_SOCKET_DIR = "/run/engram-cloud-postgres"
 
+    /**
+     * The catalog's own PostgreSQL module, reused for Engram Cloud when it is installed and on.
+     * Its service is `postgresql-server` (see [SHARED_POSTGRES_DAEMON]) and its admin login is
+     * the module's generated secret.
+     */
+    const val SHARED_POSTGRES_APP_ID = "postgresql"
+    const val SHARED_POSTGRES_DAEMON = "postgresql-server"
+    const val SHARED_POSTGRES_PORT = 5432
+    const val SHARED_POSTGRES_ADMIN_USER = "postgres"
+
+    /** Marker in Gentle Engram's data folder: Cloud already lives in the shared PostgreSQL. */
+    const val SHARED_POSTGRES_MARKER = ".pg-shared"
+
+    /** Where Engram Cloud keeps its database: the shared module, or its own daemon. */
+    enum class PostgresMode { SHARED, DEDICATED }
+
+    /**
+     * Chooses the database Engram Cloud uses. Existing Engram Cloud data always wins (its `PGDATA`
+     * keeps running), and once Cloud has moved to the shared server it stays there even while the
+     * `postgresql` module is paused, so its projects are not split across two empty databases.
+     */
+    fun postgresMode(
+        sharedModuleInstalled: Boolean,
+        sharedModuleEnabled: Boolean,
+        sharedMarkerExists: Boolean,
+        legacyDataExists: Boolean,
+    ): PostgresMode = when {
+        legacyDataExists -> PostgresMode.DEDICATED
+        sharedMarkerExists -> PostgresMode.SHARED
+        sharedModuleInstalled && sharedModuleEnabled -> PostgresMode.SHARED
+        else -> PostgresMode.DEDICATED
+    }
+
     const val CLOUD_PORT = 18080
     const val TAILSCALE_PROXY_PORT = 1055
     const val LOCAL_URL = "http://127.0.0.1:$CLOUD_PORT"
@@ -152,6 +185,8 @@ object EngramCloudCore {
         val cloudState: String = "stopped",
         val port: Int = CLOUD_PORT,
         val hasCredentials: Boolean = false,
+        /** Engram Cloud runs on the `postgresql` module instead of its own PostgreSQL daemon. */
+        val sharedPostgres: Boolean = false,
     ) {
         fun toJson(): JSONObject = JSONObject()
             .put("enabled", enabled)
@@ -163,6 +198,7 @@ object EngramCloudCore {
             .put("cloudState", cloudState)
             .put("port", port)
             .put("hasCredentials", hasCredentials)
+            .put("sharedPostgres", sharedPostgres)
             .apply {
                 if (!tailscaleUrl.isNullOrBlank()) put("tailscaleUrl", tailscaleUrl)
                 if (!dashboardUrl.isNullOrBlank()) put("dashboardUrl", dashboardUrl)
@@ -209,9 +245,15 @@ object EngramCloudCore {
         return String(out)
     }
 
-    /** Active daemon names supervised for `gentle-engram` given whether Cloud hosting is enabled. */
-    fun activeServiceNames(cloudEnabled: Boolean): List<String> =
-        if (cloudEnabled) ALL_SERVICE_NAMES else listOf(APP_ID)
+    /**
+     * Active daemon names supervised for `gentle-engram` given whether Cloud hosting is enabled and
+     * whether it reuses the `postgresql` module (then it has no PostgreSQL daemon of its own).
+     */
+    fun activeServiceNames(cloudEnabled: Boolean, sharedPostgres: Boolean = false): List<String> = when {
+        !cloudEnabled -> listOf(APP_ID)
+        sharedPostgres -> listOf(APP_ID, CLOUD_DAEMON)
+        else -> ALL_SERVICE_NAMES
+    }
 
     /** PostgreSQL requires proot `--sysvipc` on Android kernels (which lack System V shmget). */
     fun needsSysvipc(daemonName: String): Boolean = daemonName == POSTGRES_DAEMON
@@ -315,8 +357,8 @@ object EngramCloudCore {
         )
     }
 
-    fun databaseUrl(pgPassword: String): String =
-        "postgres://$POSTGRES_USER:$pgPassword@127.0.0.1:$POSTGRES_PORT/$POSTGRES_DB?sslmode=disable"
+    fun databaseUrl(pgPassword: String, port: Int = POSTGRES_PORT): String =
+        "postgres://$POSTGRES_USER:$pgPassword@127.0.0.1:$port/$POSTGRES_DB?sslmode=disable"
 
     /**
      * Alpine PostgreSQL daemon command for Engram Cloud.
@@ -362,33 +404,67 @@ object EngramCloudCore {
 
     /**
      * Engram Cloud server daemon command (`engram cloud serve`).
-     * Waits up to 60 s for local PostgreSQL on 127.0.0.1:5434 before launching so first-run `initdb`
+     * Waits up to 60 s for local PostgreSQL on 127.0.0.1 before launching so first-run `initdb`
      * does not trigger unnecessary restart loops.
+     *
+     * With [sharedPostgres] the database is the `postgresql` module on [SHARED_POSTGRES_PORT]: the
+     * `engram` role and `engram_cloud` database are provisioned there idempotently, using the
+     * module's admin password ([cloudServeEnv] passes it as `ENGRAM_PG_ADMIN_PASSWORD`) and passing
+     * Engram's own password to psql as a variable, never interpolated into SQL.
      */
-    fun cloudServeCommand(): List<String> = listOf(
+    fun cloudServeCommand(port: Int = POSTGRES_PORT, sharedPostgres: Boolean = false): List<String> = listOf(
         "/bin/sh",
         "-ec",
-        "mkdir -p /root/.engram\n" +
-            "bin=\$(command -v engram || true)\n" +
-            "[ -n \"\$bin\" ] || { echo 'Missing engram binary: reinstall the module'; exit 1; }\n" +
-            "i=0\n" +
-            "while [ \"\$i\" -lt 120 ]; do\n" +
-            "  if command -v pg_isready >/dev/null 2>&1; then\n" +
-            "    pg_isready -h 127.0.0.1 -p $POSTGRES_PORT -U $POSTGRES_USER -d $POSTGRES_DB >/dev/null 2>&1 && break\n" +
-            "  elif command -v nc >/dev/null 2>&1; then\n" +
-            "    nc -z 127.0.0.1 $POSTGRES_PORT >/dev/null 2>&1 && break\n" +
-            "  fi\n" +
-            "  sleep 0.5\n" +
-            "  i=\$((i + 1))\n" +
-            "done\n" +
-            "exec \"\$bin\" cloud serve",
+        buildString {
+            append("mkdir -p /root/.engram\n")
+            append("bin=\$(command -v engram || true)\n")
+            append("[ -n \"\$bin\" ] || { echo 'Missing engram binary: reinstall the module'; exit 1; }\n")
+            append("i=0\n")
+            append("while [ \"\$i\" -lt 120 ]; do\n")
+            append("  if command -v pg_isready >/dev/null 2>&1; then\n")
+            append(
+                if (sharedPostgres) "    pg_isready -h 127.0.0.1 -p $port -U $SHARED_POSTGRES_ADMIN_USER >/dev/null 2>&1 && break\n"
+                else "    pg_isready -h 127.0.0.1 -p $port -U $POSTGRES_USER -d $POSTGRES_DB >/dev/null 2>&1 && break\n",
+            )
+            append("  elif command -v nc >/dev/null 2>&1; then\n")
+            append("    nc -z 127.0.0.1 $port >/dev/null 2>&1 && break\n")
+            append("  fi\n")
+            append("  sleep 0.5\n")
+            append("  i=\$((i + 1))\n")
+            append("done\n")
+            if (sharedPostgres) {
+                append("if ! command -v psql >/dev/null 2>&1; then\n")
+                append("  echo 'Missing psql: reinstall Gentle Engram (it needs the PostgreSQL client)'\n")
+                append("  exit 1\n")
+                append("fi\n")
+                append("export PGPASSWORD=\"\$ENGRAM_PG_ADMIN_PASSWORD\"\n")
+                append("cloud_sql() {\n")
+                append("  psql -h 127.0.0.1 -p $port -U $SHARED_POSTGRES_ADMIN_USER -d postgres -v ON_ERROR_STOP=1 \"\$@\"\n")
+                append("}\n")
+                append("role=\$(cloud_sql -tAc \"SELECT 1 FROM pg_roles WHERE rolname='$POSTGRES_USER'\" || true)\n")
+                append("[ \"\$role\" = \"1\" ] || cloud_sql -c \"CREATE ROLE $POSTGRES_USER LOGIN\"\n")
+                append("cloud_sql -v pw=\"\$ENGRAM_PG_PASSWORD\" <<'SQL'\n")
+                append("ALTER ROLE $POSTGRES_USER WITH LOGIN PASSWORD :'pw';\n")
+                append("SQL\n")
+                append("db=\$(cloud_sql -tAc \"SELECT 1 FROM pg_database WHERE datname='$POSTGRES_DB'\" || true)\n")
+                append("[ \"\$db\" = \"1\" ] || cloud_sql -c \"CREATE DATABASE $POSTGRES_DB OWNER $POSTGRES_USER\"\n")
+                // Engram itself only needs its own password; the module's admin password stays here.
+                append("unset ENGRAM_PG_ADMIN_PASSWORD ENGRAM_PG_PASSWORD PGPASSWORD\n")
+            }
+            append("exec \"\$bin\" cloud serve")
+        },
     )
 
-    fun cloudServeEnv(secrets: Secrets, allowedProjects: String): Map<String, String> {
+    fun cloudServeEnv(
+        secrets: Secrets,
+        allowedProjects: String,
+        sharedAdminPassword: String? = null,
+    ): Map<String, String> {
         val projects = normalizeAllowedProjects(allowedProjects) ?: DEFAULT_ALLOWED_PROJECTS
+        val shared = sharedAdminPassword != null
         return linkedMapOf(
             "HOME" to "/root",
-            "ENGRAM_DATABASE_URL" to databaseUrl(secrets.pgPassword),
+            "ENGRAM_DATABASE_URL" to databaseUrl(secrets.pgPassword, if (shared) SHARED_POSTGRES_PORT else POSTGRES_PORT),
             "ENGRAM_CLOUD_HOST" to "127.0.0.1",
             "ENGRAM_PORT" to CLOUD_PORT.toString(),
             "ENGRAM_CLOUD_TOKEN" to secrets.cloudToken,
@@ -397,7 +473,13 @@ object EngramCloudCore {
             "ENGRAM_CLOUD_TOKEN_PEPPER" to secrets.tokenPepper,
             "ENGRAM_CLOUD_ALLOWED_PROJECTS" to projects,
             "GOMEMLIMIT" to "128MiB",
-        )
+        ).apply {
+            // Only the provisioning snippet reads these; it unsets them before starting Engram.
+            if (sharedAdminPassword != null) {
+                put("ENGRAM_PG_ADMIN_PASSWORD", sharedAdminPassword)
+                put("ENGRAM_PG_PASSWORD", secrets.pgPassword)
+            }
+        }
     }
 
     /**

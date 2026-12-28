@@ -424,6 +424,8 @@
     <string name="apps_no_matches">일치하는 앱 없음</string>
     <string name="apps_mosquitto_description">Home Assistant, Zigbee2MQTT 등 스마트홈 기기를 위한 MQTT 브로커입니다.</string>
     <string name="apps_mosquitto_resource_note">연결된 기기와 대기 중인 메시지가 많을수록 메모리를 더 씁니다.</string>
+    <string name="apps_postgresql_description">직접 실행하는 앱과 스크립트를 위한 포트 5432의 관계형 SQL 데이터베이스입니다. 연결 정보의 비밀번호로 postgres 계정에 로그인하세요. 모든 연결에는 비밀번호가 필요합니다(SCRAM-SHA-256).</string>
+    <string name="apps_postgresql_resource_note">32 MB shared_buffers 기준으로 유휴 시 약 30 MB이며, 연결과 쿼리가 늘면 사용량이 늘어납니다.</string>
     <string name="apps_minecraft_description">Paper로 Minecraft Java Edition 서버를 운영합니다. Paper 버전을 고르고 관리 창에서 Minecraft EULA에 동의한 뒤, 버전이 맞는 Java Edition 클라이언트로 이 휴대폰의 25565 포트에 접속하세요.</string>
     <string name="apps_minecraft_resource_note">월드를 생성할 때 CPU를 많이 씁니다. Java 힙은 기본 1GB이며 서버 설정에서 바꿀 수 있습니다.</string>
     <string name="minecraft_eula_row">Minecraft EULA 동의</string>

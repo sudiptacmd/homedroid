@@ -156,6 +156,21 @@ class Apps(ctx: Context, private val paths: Paths) {
     /** A random password for [app], created on first use. */
     fun secret(app: AppDef): String = readOrCreateSecret(File(dataDir(app).also { it.mkdirs() }, ".secret"))
 
+    /**
+     * Daemon names supervised for [app] right now: an app whose Cloud hosting reuses the shared
+     * PostgreSQL has no PostgreSQL daemon of its own, and tracking a daemon that never starts would
+     * leave its card showing "stopping" forever.
+     */
+    fun activeServiceNames(app: AppDef, cfg: Config, alpine: Alpine): List<String> =
+        if (app.id != EngramCloudCore.APP_ID) {
+            app.activeServiceNames(cfg)
+        } else {
+            EngramCloudCore.activeServiceNames(
+                cfg.engramCloudEnabled,
+                sharedPostgres = EngramCloud.postgresMode(this, cfg, alpine, app) == EngramCloudCore.PostgresMode.SHARED,
+            )
+        }
+
     /** The folder with [app]'s library (media, photos), wherever the user put it; null if it has none. */
     fun libraryDir(app: AppDef, cfg: Config, alpine: Alpine): File? {
         val path = app.storagePath ?: return null

@@ -787,8 +787,12 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           adminToken: enabled ? (p.engramCloud?.adminToken || F.hex(32)) : p.engramCloud?.adminToken || null,
           enrolled: p.engramCloud?.enrolled || [],
         };
-        if (enabled && a.enabled) { bump(p, 'gentle-engram-postgres', false); bump(p, 'gentle-engram-cloud', false); }
-        else { delete p.svc['gentle-engram-postgres']; delete p.svc['gentle-engram-cloud']; }
+        const shared = enabled && F.sharedPostgres(p);
+        if (shared) p.engramCloud.sharedSticky = true;
+        if (enabled && a.enabled) {
+          if (!shared) bump(p, 'gentle-engram-postgres', false);
+          bump(p, 'gentle-engram-cloud', false);
+        } else { delete p.svc['gentle-engram-postgres']; delete p.svc['gentle-engram-cloud']; }
         return send(res, F.engramCloudJson(p), 200, {'Cache-Control': 'no-store'});
       }
       if (s.length === 4 && s[3] === 'credentials' && method === 'GET') {

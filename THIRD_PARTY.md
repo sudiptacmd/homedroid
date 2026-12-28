@@ -83,3 +83,5 @@ user installs the corresponding app, and remain under their own licenses:
   obligations for anyone offering it as a service. Homedroid does not bundle or redistribute it;
   the image is pulled from its registry when you install the module, and you accept MongoDB's
   license terms by using it.
+- PostgreSQL, installed from Alpine's `postgresql18` packages (PostgreSQL License, MIT-like):
+  https://www.postgresql.org/about/licence/ and https://git.alpinelinux.org/aports/tree/main/postgresql18
