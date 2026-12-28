@@ -645,6 +645,8 @@
     <string name="module_navidrome_resources">직접 스트리밍은 CPU를 적게 사용합니다. 검색(스캔)과 트랜스코딩은 더 많이 사용합니다.</string>
     <string name="apps_holyarrs_description">Radarr, Sonarr, Prowlarr, Seerr를 대신하는 올인원 미디어 스택입니다. 영화, TV 프로그램, 음악, 요청, 자막, 다운로드 관리를 가벼운 앱 하나에서 처리합니다. Media 라이브러리 폴더를 Jellyfin, qBittorrent/aria2와 함께 씁니다. Radarr나 Sonarr와 같은 폴더를 관리하게 하지 마세요. 서로의 파일 이름을 바꾸거나 교체하거나 다시 다운로드할 수 있습니다. 신뢰하는 네트워크에서 페이지를 열어 소유자 계정을 만드세요. HolyArrs는 시작하자마자 api.holyarrs.com에 접속해 이 설치를 등록하며, 해당 서버는 국가별 설치 수를 집계합니다. HolyArrs의 Settings &gt; General에서 “Count this install”을 끌 수 있지만, 첫 접속 이후에만 가능합니다.</string>
     <string name="apps_holyarrs_resource_note">SQLite를 쓰는 단일 Go 앱입니다. 검색, 라이브러리 스캔, 압축 해제 중에는 더 바빠집니다.</string>
+    <string name="apps_mongodb_description">MongoDB 와이어 프로토콜을 쓰는 문서 데이터베이스로, 직접 실행하는 앱과 스크립트를 위해 27017번 포트에서 동작합니다. 연결 정보에 있는 비밀번호로 root 계정에 로그인하세요. 앱에 39비트 주소 공간만 주는 64비트 휴대폰에서는 8.0이 시작되지 않으므로 MongoDB 7.0으로 고정합니다.</string>
+    <string name="apps_mongodb_resource_note">256 MB 캐시에서 유휴 시 약 150 MB를 쓰며, 문서와 인덱스 생성은 캐시가 찰 때까지 더 씁니다.</string>
     <string name="battery_guard_channel">배터리 보호</string>
     <string name="battery_guard_critical_title">배터리 %1$d%%, 충전되지 않음</string>
     <string name="battery_guard_critical_body">전원 없이 배터리가 얼마 남지 않았습니다. 지금 충전기와, 스마트 플러그를 쓴다면 플러그도 확인하세요. 그러지 않으면 휴대폰이 꺼지고 서버도 함께 중단됩니다.</string>

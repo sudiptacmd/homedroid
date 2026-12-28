@@ -503,6 +503,52 @@
     "update": { "kind": "apk", "packages": ["mosquitto", "mosquitto-clients"] }
   },
   {
+    "id": "mongodb",
+    "name": "MongoDB",
+    "description": "Document database speaking the MongoDB wire protocol on port 27017, for the apps and scripts you run yourself. Sign in as root with the password under Connection details. MongoDB 7.0 stays pinned because 8.0 cannot start on 64-bit phones that give apps a 39-bit address space.",
+    "port": 27017,
+    "size": "≈ 850 MB",
+    "openable": false,
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "mongo:7.0.50@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208"
+    },
+    "install": "true",
+    "uninstall": "true",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "MONGO_ROOT_PASSWORD": "{{secret}}"
+        },
+        "binds": [
+          [
+            "@data/db",
+            "/data/db"
+          ]
+        ],
+        "run": [
+          "/bin/bash",
+          "-ec",
+          "db=/data/db\nmkdir -p \"$db\"\n# Diagnostics (FTDC) records server metrics every second: 18 KB/s measured here, about 1.5 GB of\n# flash writes a day plus the wake-ups, on a phone that only has to serve queries. Both servers below\n# run with it off; nothing an app can query depends on it.\nFTDC='--setParameter diagnosticDataCollectionEnabled=false'\n# One exit path for every failure: stop the temporary server and wait for it, so WiredTiger releases\n# its locks before the process goes away, and drop mongosh's throwaway home. Both are empty once the\n# first start is done, and exec replaces this shell, so the trap never runs on the authenticated path.\ninit=\nmhome=\ncleanup() {\n  if [ -n \"${init:-}\" ]; then\n    kill \"$init\" 2>/dev/null || true\n    wait \"$init\" 2>/dev/null || true\n  fi\n  rm -rf \"${mhome:-}\"\n}\ntrap cleanup EXIT\n# First start only: MongoDB has no accounts yet, so a temporary server on loopback (started here\n# without auth, never reachable from the network) creates the root user with the app's generated\n# password; if a data folder already has a root user, its password is set to that same one. Every\n# start after the marker exists serves with --auth and never touches the accounts again.\nif [ ! -f \"$db/.homedroid-auth\" ]; then\n  command -v mongosh >/dev/null || { echo 'Homedroid: this image has no mongosh; reinstall MongoDB' >&2; exit 1; }\n  mongod --dbpath \"$db\" --port 27018 --bind_ip 127.0.0.1 --wiredTigerCacheSizeGB 0.25 --nounixsocket $FTDC >\"$db/.homedroid-init.log\" 2>&1 &\n  init=$!\n  ready=\n  # Wait for the port (a plain TCP probe, no extra process) instead of starting mongosh in a loop:\n  # mongod only listens once it is ready, and this runs under proot, where starting one is slow.\n  for _ in $(seq 1 240); do\n    kill -0 \"$init\" 2>/dev/null || break\n    if (exec 3<>/dev/tcp/127.0.0.1/27018) 2>/dev/null; then ready=1; break; fi\n    sleep 0.5\n  done\n  if [ -z \"$ready\" ]; then\n    echo 'Homedroid: MongoDB did not start. Last lines of its first-run log:' >&2\n    tail -n 20 \"$db/.homedroid-init.log\" >&2\n    exit 1\n  fi\n  # mongosh writes its own state under $HOME, which is the data folder here: give it a throwaway home\n  # outside the database, with its telemetry off, so nothing is added to the app's data.\n  mhome=/tmp/homedroid-mongosh\n  mkdir -p \"$mhome/.mongodb/mongosh\"\n  printf '{\"enableTelemetry\":false}\\n' > \"$mhome/.mongodb/mongosh/config\"\n  if ! HOME=\"$mhome\" mongosh --quiet --port 27018 --norc --eval 'const a = db.getSiblingDB(\"admin\"); const pwd = process.env.MONGO_ROOT_PASSWORD; if (!pwd) throw new Error(\"MONGO_ROOT_PASSWORD is empty\"); a.runCommand({usersInfo: {user: \"root\", db: \"admin\"}}).users.length ? a.updateUser(\"root\", {pwd}) : a.createUser({user: \"root\", pwd, roles: [{role: \"root\", db: \"admin\"}]});'; then\n    echo 'Homedroid: could not set up the MongoDB root account; see the message above' >&2\n    exit 1\n  fi\n  rm -rf \"$mhome\"\n  mhome=\n  kill \"$init\"\n  wait \"$init\" || true\n  init=\n  printf 'root account set up by Homedroid\\n' > \"$db/.homedroid-auth\"\nfi\nexec mongod --dbpath \"$db\" --port 27017 --bind_ip_all --auth --nounixsocket --wiredTigerCacheSizeGB 0.25 $FTDC"
+        ]
+      }
+    ],
+    "connection": {
+      "username": "root",
+      "passwordFile": "@data/.secret"
+    },
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
     "id": "immich",
     "name": "Immich",
     "description": "Photo and video backup with the Immich phone apps. Face and object recognition are off: too heavy for phones.",
