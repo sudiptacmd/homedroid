@@ -369,8 +369,8 @@
 <article class="feature">
 <span class="eyebrow">03 / HOME & NETWORK</span>
 <h3>Keep an eye on the house</h3>
-<p>Run Home Assistant and an Eclipse Mosquitto MQTT broker, use IPCam for live video and motion recordings, send Wake on LAN packets, send infrared codes from a phone that has an IR emitter, and diagnose connections with DNS, ping and port scans.</p>
-<span class="feature-meta">Home Assistant · Mosquitto · IPCam · Wake on LAN · IR blaster</span>
+<p>Run Home Assistant and an Eclipse Mosquitto MQTT broker, keep a password-protected PostgreSQL server for your own apps and scripts, use IPCam for live video and motion recordings, send Wake on LAN packets, send infrared codes from a phone that has an IR emitter, and diagnose connections with DNS, ping and port scans.</p>
+<span class="feature-meta">Home Assistant · Mosquitto · PostgreSQL · IPCam · Wake on LAN · IR blaster</span>
 </article>
 <article class="feature">
 <span class="eyebrow">04 / REMOTE ACCESS</span>
@@ -612,6 +612,12 @@
 <td>5–15 MB (estimate)</td>
 <td><span class="cpu low">low</span></td>
 <td>Password-protected MQTT broker for Home Assistant and other smart home devices, on port 18830.</td>
+</tr>
+<tr>
+<th scope="row">PostgreSQL</th>
+<td>30–120 MB</td>
+<td><span class="cpu low">low</span></td>
+<td>Relational SQL database for your own apps and scripts, on port 5432. Every connection needs a password.</td>
 </tr>
 <tr>
 <th scope="row">Mail (Stalwart)</th>

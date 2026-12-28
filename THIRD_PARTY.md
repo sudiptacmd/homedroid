@@ -78,3 +78,5 @@ user installs the corresponding app, and remain under their own licenses:
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
 - HolyArrs release binary (AGPL-3.0): https://github.com/HolyArrs/HolyArrs
+- PostgreSQL, installed from Alpine's `postgresql18` packages (PostgreSQL License, MIT-like):
+  https://www.postgresql.org/about/licence/ and https://git.alpinelinux.org/aports/tree/main/postgresql18

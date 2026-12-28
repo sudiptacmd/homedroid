@@ -98,6 +98,62 @@ test('Romm and Immich pass the Valkey password to their clients', () => {
   assert.equal(byId.immich.services.find(s => s.name === 'server').env.REDIS_PASSWORD, '{{secret}}');
 });
 
+test('the postgresql module never trusts a connection and never uses peer or psql variables', () => {
+  const pg = byId.postgresql.services.find(s => s.name === 'server');
+  const sh = pg.run.join('\n');
+  assert.equal(pg.env.POSTGRES_PASSWORD, '{{secret}}');
+  assert.match(sh, /--auth-local=scram-sha-256/);
+
+  // The permanent pg_hba.conf Homedroid writes: passwords everywhere, and no `peer` line, because
+  // SO_PEERCRED under unrooted proot answers with this phone's Android app UID, never `postgres`.
+  const hba = sh.slice(sh.indexOf('cat > "$PGDATA/pg_hba.conf"')).split('\nHBA')[0];
+  assert.ok(hba.length > 100, 'the script writes its own pg_hba.conf');
+  assert.doesNotMatch(hba, /^host(ssl|nossl)?.*\btrust\b/m, 'no host line may trust');
+  assert.doesNotMatch(hba, /^local.*\bpeer\b/m, 'no local line may use peer');
+  assert.match(hba, /^local\s+all\s+all\s+scram-sha-256$/m);
+  assert.match(hba, /^host\s+all\s+all\s+0\.0\.0\.0\/0\s+scram-sha-256$/m);
+  assert.match(hba, /^host\s+all\s+all\s+::1\/128\s+scram-sha-256$/m);
+
+  // The bootstrap server gets its own throwaway HBA that trusts only the private 0700 socket, so the
+  // real file above keeps asking for a password even while the bootstrap runs.
+  assert.match(sh, /hba=\$\(mktemp \/tmp\/homedroid-pghba\.XXXXXX\)/);
+  assert.match(sh, /printf 'local all postgres trust\\n' > "\$hba"/);
+  assert.match(sh, /-c hba_file=\$hba/);
+  assert.match(sh, /\[ -z "\$hba" \] \|\| rm -f "\$hba"/, 'cleanup() deletes the temporary HBA');
+  assert.match(sh, /\n  rm -f "\$hba"\n  hba=\n/, 'the temporary HBA is deleted right after the bootstrap server stops');
+
+  // The password never reaches psql's argv: it is single-quote-escaped into a 0600 file.
+  assert.match(sh, /sqlf=\$\(mktemp \/tmp\/homedroid-pgsql\.XXXXXX\)/);
+  assert.match(sh, /\[ -z "\$sqlf" \] \|\| rm -f "\$sqlf"/, 'cleanup() deletes the temporary SQL file');
+  assert.ok(sh.includes(`pw_sql=$(printf '%s' "$POSTGRES_PASSWORD" | sed "s/'/''/g")`), 'the password is single-quote-escaped for SQL');
+  assert.match(sh, /psql -h "\$SOCK" -U postgres -d postgres -v ON_ERROR_STOP=1 -f "\$sqlf"/);
+  assert.doesNotMatch(sh, /-v pw=/);
+
+  // Hardening an older data folder covers host, hostssl and hostnossl trust lines.
+  assert.match(sh, /grep -Eq '\^host\(ssl\|nossl\)\?\[\[:space:\]\]\.\*\[\[:space:\]\]trust\(\[\[:space:\]\]\|\$\)' "\$PGDATA\/pg_hba\.conf"/);
+  const rule = /sed -E 's\/(.*)\/(.*)\/'/.exec(sh);
+  assert.ok(rule, 'the hardening rewrite is a sed -E substitution');
+  const [, from, to] = rule;
+  const re = new RegExp(from.replace(/\[\[:space:\]\]/g, '\\s').replace(/\\([0-9])/g, '$$$1'), 'm');
+  const replace = to.replace(/\\([0-9])/g, '$$$1');
+  const fix = line => line.replace(re, replace);
+  for (const host of ['host', 'hostssl', 'hostnossl']) {
+    assert.equal(
+      fix(`${host}    all             all             0.0.0.0/0               trust`),
+      `${host}    all             all             0.0.0.0/0               scram-sha-256`,
+      `${host} trust is rewritten`,
+    );
+    assert.equal(
+      fix(`${host}    all             all             0.0.0.0/0               scram-sha-256`),
+      `${host}    all             all             0.0.0.0/0               scram-sha-256`,
+      `${host} scram lines are left alone`,
+    );
+  }
+  // A word that only starts with "trust" is not a trust rule.
+  assert.equal(fix('host all all all trusting'), 'host all all all trusting');
+  assert.equal(fix('local   all             all                                     peer'), 'local   all             all                                     peer', 'the rewrite is host-only');
+});
+
 test('Immich Postgres refuses password-less loopback, for new and existing data folders', () => {
   const pg = byId.immich.services.find(s => s.name === 'postgres');
   assert.match(pg.env.POSTGRES_INITDB_ARGS, /--auth-host=scram-sha-256/);
