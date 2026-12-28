@@ -161,7 +161,8 @@ object WidgetPrefs {
 class StatusWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = refreshAsync(this, context)
 
-    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = refreshAsync(this, context)
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
+        refreshAsync(this, context, overriddenId = id, overriddenOptions = options)
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) = WidgetPrefs.delete(context, appWidgetIds)
 
@@ -231,9 +232,20 @@ class StatusWidget : AppWidgetProvider() {
         internal fun preview(ctx: Context, d: Data, config: WidgetCore.Config, size: WidgetModel.Size): RemoteViews =
             layout(ctx, d, config, size, rows = 4)
 
-        internal fun refreshAsync(receiver: AppWidgetProvider, context: Context) {
+        internal fun refreshAsync(
+            receiver: AppWidgetProvider,
+            context: Context,
+            overriddenId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
+            overriddenOptions: Bundle? = null,
+        ) {
             val pending = receiver.goAsync()
-            Thread({ try { refresh(context) } finally { pending.finish() } }, "widget").start()
+            Thread({
+                try {
+                    refresh(context, overriddenId = overriddenId, overriddenOptions = overriddenOptions)
+                } finally {
+                    pending.finish()
+                }
+            }, "widget").start()
         }
 
         /**
@@ -241,7 +253,12 @@ class StatusWidget : AppWidgetProvider() {
          * placed launcher widget is saved before [AppWidgetManager.getAppWidgetIds] lists it);
          * does nothing (and asks no phones) when none is placed. Slow: not on the main thread.
          */
-        fun refresh(context: Context, extraId: Int = AppWidgetManager.INVALID_APPWIDGET_ID) {
+        fun refresh(
+            context: Context,
+            extraId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
+            overriddenId: Int = AppWidgetManager.INVALID_APPWIDGET_ID,
+            overriddenOptions: Bundle? = null,
+        ) {
             val ctx = context.applicationContext
             val ids = buildSet {
                 addAll(ids(ctx).toList())
@@ -254,7 +271,7 @@ class StatusWidget : AppWidgetProvider() {
             for (id in ids) {
                 val config = WidgetPrefs.load(ctx, id)
                 val showMetrics = config.metrics.isNotEmpty()
-                val options = manager.getAppWidgetOptions(id)
+                val options = if (id == overriddenId && overriddenOptions != null) overriddenOptions else manager.getAppWidgetOptions(id)
                 val views = if (Build.VERSION.SDK_INT >= 31) {
                     val rows = WidgetCore.largeRows(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 300), showMetrics, config.showActions)
                     RemoteViews(WidgetModel.Size.entries.associate { SizeF(it.minWidth.toFloat(), it.minHeight.toFloat()) to layout(ctx, d, config, it, rows) })
@@ -307,7 +324,17 @@ class StatusWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.widget_action, intent)
         }
 
+        private fun applyTileColor(ctx: Context, v: RemoteViews, valueId: Int, color: Int?) {
+            // Explicitly reset cleared alert colors so launcher reapply() drops stale tints while keeping API 31+ day/night colors dynamic.
+            when {
+                color != null -> v.setTextColor(valueId, color)
+                Build.VERSION.SDK_INT >= 31 -> v.setColor(valueId, "setTextColor", R.color.widget_on_surface)
+                else -> v.setTextColor(valueId, ctx.getColor(R.color.widget_on_surface))
+            }
+        }
+
         private fun applyMetrics(
+            ctx: Context,
             v: RemoteViews,
             d: Data,
             config: WidgetCore.Config,
@@ -322,8 +349,7 @@ class StatusWidget : AppWidgetProvider() {
                 if (tile != null) {
                     v.setTextViewText(valueId, tile.value)
                     v.setTextViewText(labelId, tile.label)
-                    // Leave XML color untouched when tile.color is null so dynamic day/night colors adapt.
-                    if (tile.color != null) v.setTextColor(valueId, tile.color)
+                    applyTileColor(ctx, v, valueId, tile.color)
                 }
             }
         }
@@ -336,7 +362,7 @@ class StatusWidget : AppWidgetProvider() {
             if (tile != null) {
                 setTextViewText(R.id.m_battery, tile.value)
                 setTextViewText(R.id.m_battery_label, tile.label)
-                if (tile.color != null) setTextColor(R.id.m_battery, tile.color)
+                applyTileColor(ctx, this, R.id.m_battery, tile.color)
             }
             setOnClickPendingIntent(android.R.id.background, appIntent(ctx))
         }
@@ -345,7 +371,7 @@ class StatusWidget : AppWidgetProvider() {
             pill(this, d.status)
             setTextViewText(R.id.widget_name, d.name)
             // Keep the weighted metrics strip present when empty so the footer stays pinned to the bottom.
-            applyMetrics(this, d, config, MEDIUM_SLOTS, hideStripWhenEmpty = false)
+            applyMetrics(ctx, this, d, config, MEDIUM_SLOTS, hideStripWhenEmpty = false)
             if (layout == R.layout.widget_status) {
                 val summary = WidgetCore.mediumSummary(d.running, d.services, config.services)
                 if (summary == null && !config.showActions) {
@@ -364,7 +390,7 @@ class StatusWidget : AppWidgetProvider() {
         private fun large(ctx: Context, d: Data, config: WidgetCore.Config, rows: Int) = RemoteViews(ctx.packageName, R.layout.widget_status_large).apply {
             pill(this, d.status)
             setTextViewText(R.id.widget_name, d.name)
-            applyMetrics(this, d, config, LARGE_SLOTS, hideStripWhenEmpty = true)
+            applyMetrics(ctx, this, d, config, LARGE_SLOTS, hideStripWhenEmpty = true)
             // Other cluster phones get rows too; this phone is already the header.
             val others = d.phones.filter { it.name != d.name }
             val showServices = config.services != WidgetCore.ServicesMode.NONE
