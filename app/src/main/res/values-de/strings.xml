@@ -283,7 +283,7 @@
     <string name="settings_all_modules">Alle Module</string>
     <string name="settings_all_modules_body">KI, Kamera und erweiterte Netzwerkoptionen</string>
     <string name="settings_backups">Modul-Backups</string>
-    <string name="settings_backups_body">Ausgewählte Module nach Zeitplan in einen Ordner oder auf ein USB-Laufwerk sichern</string>
+    <string name="settings_backups_body">Ausgewählte Module in einen Ordner, auf ein USB-Laufwerk oder einen WebDAV-/SFTP-Server sichern</string>
     <string name="settings_port_forwarding">Portweiterleitung</string>
     <string name="settings_port_forwarding_body">Einen Port des Handys an ein Gerät in deinem Netzwerk weiterleiten</string>
     <string name="settings_mcp">MCP-Server</string>

@@ -20,7 +20,7 @@ function load(language) {
   class MutationObserver { observe() {} takeRecords() { return []; } }
   const ctx = vm.createContext({navigator: {language}, localStorage: {getItem: () => null}, MutationObserver, Intl, Date,
     document: {documentElement: {lang: 'en', dir: 'ltr'}, body, title: 'Homedroid'}});
-  vm.runInContext(`${copySection}\n${helpers}\nthis.api = {DASH, t, bkSplit, bkBody, bkProblem, bkDayName, bkAgo, bkWhen};`, ctx);
+  vm.runInContext(`${copySection}\n${helpers}\nthis.api = {DASH, t, bkSplit, bkBody, bkRemoteBody, bkSecretsBody, bkRemoteProblem, bkProblem, bkDayName, bkAgo, bkWhen};`, ctx);
   return ctx.api;
 }
 const EN = load('en');
@@ -33,7 +33,7 @@ test('markers are present and the page is wired into the dashboard', () => {
   assert.match(html, /<a title="Backups" href="#backups" data-tab="backups">/);
   assert.match(html, /<section data-view="backups" class="hidden">/);
   for (const id of ['bkHead', 'bkJob', 'bkForm', 'bkResults', 'bkHow']) assert.ok(html.includes(`id="${id}"`), id);
-  for (const act of ['bkSave', 'bkRevert', 'bkRun', 'bkFiles', 'bkRestore']) { assert.ok(html.includes(`data-act="${act}"`), act); assert.match(pageCode, new RegExp(`\\b${act}\\b`), act); }
+  for (const act of ['bkSave', 'bkRevert', 'bkRun', 'bkFiles', 'bkRestore', 'bkTestRemote']) { assert.ok(html.includes(`data-act="${act}"`), act); assert.match(pageCode, new RegExp(`\\b${act}\\b`), act); }
   assert.ok(html.includes("registerPage('backups', renderBackups, 4000);"));
   assert.ok(html.includes('<symbol id="i-archive"'));
   assert.ok(html.includes("'#jobBox, #depJob, #bkJob'"), 'the job log can be folded here');
@@ -78,7 +78,7 @@ test('every phrase the page can show has a row in all four languages', () => {
   for (const m of pageCode.matchAll(/^\s+'([A-Z][^']{20,300})'[,\]]/gm)) add(m[1]);
   for (const k of ['Backups', 'Next backup', 'Back up now', 'Schedule', 'Backups kept for each module', 'Show backups', 'Restore', 'Restore started', 'Type the module’s name to confirm']) add(k);
   assert.ok(found.size > 35, `found ${found.size} phrases`);
-  for (const junk of ['bad', 'info', 'warn', '']) found.delete(junk);
+  for (const junk of ['bad', 'info', 'warn', 'good', '', 'WebDAV', 'SFTP', 'SHA256:...']) found.delete(junk);
   const missing = [...found].filter(s => !EN.DASH.has(s));
   assert.deepEqual(missing, []);
   for (const [language, locale] of LOCALES.slice(1)) {
@@ -87,7 +87,7 @@ test('every phrase the page can show has a row in all four languages', () => {
     for (const s of found) {
       if (/%\d/.test(s)) continue;
       const hit = l.DASH.lookup(l.DASH.norm(s), null);
-      assert.ok(hit && (hit !== s || ['Manual', 'Backups'].includes(s)), `${locale}: "${s}"`);
+      assert.ok(hit && (hit !== s || ['Manual', 'Backups', 'WebDAV', 'SFTP', 'Host', 'Port', 'Passphrase'].includes(s)), `${locale}: "${s}"`);
     }
   }
 });
@@ -394,4 +394,126 @@ test('mock: a module that is not installed has no backup to restore', async t =>
   assert.ok(spare);
   // No file is listed for it, so the restore is refused.
   assert.equal((await m.request('backups/restore', 'POST', {module: spare.id, file: 'x', confirm: spare.name})).status, 404);
+});
+
+test('remote validation, secret scoping, and Test Connection / remote-restore UI', async () => {
+  assert.equal(EN.bkRemoteProblem({kind: 'webdav', webdavUrl: 'https://nas.local/dav'}), '');
+  assert.match(EN.bkRemoteProblem({kind: 'webdav', webdavUrl: ''}), /WebDAV URL/);
+  assert.match(EN.bkRemoteProblem({kind: 'webdav', webdavUrl: 'ftp://nas/dav'}), /http:\/\/ or https:\/\//);
+  assert.match(EN.bkRemoteProblem({kind: 'webdav', webdavUrl: 'https://u:p@nas/dav'}), /fields below/);
+  assert.match(EN.bkRemoteProblem({kind: 'sftp', sftpHost: '', sftpPort: 22, sftpUser: 'u'}), /host name/);
+  assert.match(EN.bkRemoteProblem({kind: 'sftp', sftpHost: 'nas', sftpPort: 70000, sftpUser: 'u'}), /1 and 65535/);
+  assert.match(EN.bkRemoteProblem({kind: 'sftp', sftpHost: 'nas', sftpPort: 22, sftpUser: ''}), /SFTP username/);
+  assert.match(EN.bkRemoteProblem({kind: 'sftp', sftpHost: 'nas', sftpPort: 22, sftpUser: 'u', sftpHostKeyFingerprint: 'MD5:xx'}), /SHA256/);
+  assert.match(EN.bkRemoteProblem({kind: 'none', keepLocal: false}), /offsite destination/);
+  assert.match(EN.bkRemoteProblem({kind: 'none', encrypt: true}, {}, false), /at least 8 characters/);
+  assert.equal(EN.bkRemoteProblem({kind: 'none', encrypt: true}, {}, true), '');
+  assert.match(EN.bkRemoteProblem({kind: 'none', encrypt: true}, {passphrase: 'short'}, true), /at least 8 characters/);
+  assert.deepEqual(plain(EN.bkSecretsBody({webdavPassword: 'pw', clearSftpKey: false, passphrase: '', clearPassphrase: true})), {webdavPassword: 'pw', clearPassphrase: true});
+
+  const p = page('en', {
+    settings: {
+      remote: {kind: 'webdav', webdavUrl: 'http://nas.local/dav', webdavUser: 'alice', webdavPath: 'hd',
+        sftpHost: '', sftpPort: 22, sftpUser: '', sftpPath: '', sftpAuthMode: 'password', sftpHostKeyFingerprint: '',
+        encrypt: true, keepLocal: true, wifiOnly: true, chargingOnly: false},
+    },
+    results: {
+      jellyfin: {module: 'jellyfin', time: Date.now() - 60_000, ok: true, error: null, file: 'jellyfin-20261216T033000Z.hdmove.enc', bytes: 25165824, scheduled: true, uploadOk: true, encrypted: true, localKept: false},
+      filex: {module: 'filex', time: Date.now() - 60_000, ok: false, error: 'Saved locally, upload failed: HTTP 507', file: 'filex-20261216T033000Z.hdmove.enc', bytes: 1024, scheduled: false, uploadOk: false, uploadError: 'HTTP 507', encrypted: true, localKept: true},
+    },
+  });
+  p.state.secrets = {webdavPassword: true, sftpPassword: false, sftpPrivateKey: false, passphrase: false};
+  p.state.constraints = {onWifi: false, charging: true, wifiOnly: true, chargingOnly: false, waitingFor: 'Waiting for Wi-Fi'};
+  await p.P.renderBackups();
+  assert.match(p.nodes['#bkHead'].innerHTML, /Waiting for Wi-Fi/);
+  assert.match(p.nodes['#bkResults'].innerHTML, /Uploaded/);
+  assert.match(p.nodes['#bkResults'].innerHTML, /Upload failed/);
+  assert.match(p.nodes['#bkResults'].innerHTML, /Encrypted/);
+  assert.match(p.nodes['#bkResults'].innerHTML, /Remote only/);
+  assert.match(p.nodes['#bkResults'].innerHTML, /Saved locally/);
+  assert.match(p.nodes['#bkForm'].innerHTML, /Keep a copy of this passphrase off the phone/);
+  assert.match(p.nodes['#bkForm'].innerHTML, /HTTP sends credentials/);
+
+  // Encrypted restore with no saved passphrase asks for passphrase first, then module confirmation.
+  p.box.answer = {value: 'super-secret-pass'};
+  const prevAsk = p.box.ask;
+  const seenAsks = [];
+  p.box.ask = async o => { seenAsks.push(o); return seenAsks.length === 1 ? {value: 'super-secret-pass'} : {value: 'Jellyfin'}; };
+  await p.ACT.bkRestore({dataset: {id: 'jellyfin', file: 'jellyfin-20261216T033000Z.hdmove.enc', source: 'remote'}});
+  assert.equal(seenAsks.length, 2);
+  assert.equal(seenAsks[0].input.type, 'password');
+  assert.deepEqual(plain(p.calls.findLast(c => c[0] === 'backups/restore')), ['backups/restore', 'POST', {
+    module: 'jellyfin', file: 'jellyfin-20261216T033000Z.hdmove.enc', confirm: 'Jellyfin', source: 'remote', passphrase: 'super-secret-pass',
+  }]);
+  p.box.ask = prevAsk;
+});
+
+test('mock: offsite WebDAV/SFTP config, secrets isolation, remote-test, upload failure safety, and remote encrypted restore', async t => {
+  const m = await mock(t);
+  const webdav = {
+    ...SAVE,
+    destination: '/storage/7A1B-22F0/Backups',
+    remote: {kind: 'webdav', webdavUrl: 'https://nas.local/dav', webdavUser: 'alice', webdavPath: 'phone', encrypt: true, keepLocal: false, wifiOnly: true, chargingOnly: false},
+    secrets: {webdavPassword: 'pw1', passphrase: 'correct horse battery'},
+  };
+  // Missing passphrase when encrypt is true is refused.
+  assert.equal((await m.request('backups', 'POST', {...webdav, secrets: {webdavPassword: 'pw1'}})).status, 400);
+  // Short passphrase refused.
+  assert.equal((await m.request('backups', 'POST', {...webdav, secrets: {webdavPassword: 'pw1', passphrase: 'short'}})).status, 400);
+  // Valid save stores secrets without ever echoing them back.
+  const saved = await m.request('backups', 'POST', webdav);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.data.secrets.webdavPassword, true);
+  assert.equal(saved.data.secrets.passphrase, true);
+  assert.equal(JSON.stringify(saved.data).includes('pw1'), false);
+  assert.equal(JSON.stringify(saved.data).includes('correct horse battery'), false);
+  assert.equal(saved.data.encExt, 'hdmove.enc');
+
+  // Changing WebDAV origin clears saved WebDAV password automatically.
+  const moved = await m.request('backups', 'POST', {...webdav, remote: {...webdav.remote, webdavUrl: 'https://other.local/dav'}, secrets: {}});
+  assert.equal(moved.status, 200);
+  assert.equal(moved.data.secrets.webdavPassword, false);
+  assert.equal(moved.data.secrets.passphrase, true);
+
+  // Remote test (WebDAV ok, WebDAV fail, SFTP TOFU fingerprint).
+  assert.equal((await m.request('backups/remote-test', 'POST', {remote: webdav.remote})).status, 200);
+  assert.equal((await m.request('backups/remote-test', 'POST', {remote: {...webdav.remote, webdavUrl: 'https://fail.local/dav'}})).status, 502);
+  const sftpTest = await m.request('backups/remote-test', 'POST', {remote: {kind: 'sftp', sftpHost: 'nas.local', sftpPort: 2222, sftpUser: 'bk'}});
+  assert.equal(sftpTest.status, 200);
+  assert.equal(sftpTest.data.tofu, true);
+  assert.match(sftpTest.data.fingerprint, /^SHA256:/);
+
+  // Successful remote-only encrypted backup uploads .hdmove.enc and deletes local copy.
+  await m.request('backups', 'POST', webdav);
+  await m.request('backups/run', 'POST', {modules: ['jellyfin']});
+  await m.idle();
+  const after = (await m.request('backups')).data;
+  assert.equal(after.results.jellyfin.ok, true);
+  assert.equal(after.results.jellyfin.uploadOk, true);
+  assert.equal(after.results.jellyfin.encrypted, true);
+  assert.equal(after.results.jellyfin.localKept, false);
+  assert.match(after.results.jellyfin.remoteFile, /\.hdmove\.enc$/);
+  const remoteFiles = (await m.request('backups/remote-files?module=jellyfin')).data.files;
+  assert.equal(remoteFiles.length, 1);
+  assert.equal(remoteFiles[0].encrypted, true);
+  assert.equal((await m.request('backups/files?module=jellyfin')).data.files.length, 0);
+
+  // Remote encrypted restore succeeds using stored passphrase.
+  assert.equal((await m.request('backups/restore', 'POST', {module: 'jellyfin', file: remoteFiles[0].name, confirm: 'Jellyfin', source: 'remote'})).status, 200);
+  await m.idle();
+  assert.equal((await m.request('backups')).data.restores.jellyfin.ok, true);
+
+  // Upload failure with keepLocal: true keeps the local archive intact.
+  await m.request('backups', 'POST', {
+    ...webdav,
+    remote: {...webdav.remote, webdavUrl: 'https://fail.local/dav', keepLocal: true},
+    secrets: {},
+  });
+  await m.request('backups/run', 'POST', {modules: ['jellyfin']});
+  await m.idle();
+  const failed = (await m.request('backups')).data.results.jellyfin;
+  assert.equal(failed.ok, false);
+  assert.equal(failed.uploadOk, false);
+  assert.equal(failed.localKept, true);
+  assert.ok(failed.file);
 });

@@ -294,7 +294,7 @@
     <string name="settings_all_modules">كل الوحدات</string>
     <string name="settings_all_modules_body">الذكاء الاصطناعي والكاميرا وخيارات الشبكة المتقدمة</string>
     <string name="settings_backups">النسخ الاحتياطي للوحدات</string>
-    <string name="settings_backups_body">نسخ احتياطي مجدول لوحدات مختارة إلى مجلد أو قرص USB</string>
+    <string name="settings_backups_body">نسخ احتياطي لوحدات مختارة إلى مجلد أو قرص USB أو خادم WebDAV أو SFTP</string>
     <string name="settings_port_forwarding">إعادة توجيه المنافذ</string>
     <string name="settings_port_forwarding_body">مرِّر منفذًا في الهاتف إلى جهاز في شبكتك</string>
     <string name="settings_mcp">خادم MCP</string>

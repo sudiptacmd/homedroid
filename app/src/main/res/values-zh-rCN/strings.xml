@@ -281,7 +281,7 @@
     <string name="settings_all_modules">所有模块</string>
     <string name="settings_all_modules_body">AI、相机与高级网络选项</string>
     <string name="settings_backups">模块备份</string>
-    <string name="settings_backups_body">按计划将选定的模块备份到文件夹或 USB 磁盘</string>
+    <string name="settings_backups_body">将选定的模块备份到文件夹、USB 磁盘或 WebDAV、SFTP 服务器</string>
     <string name="settings_port_forwarding">端口转发</string>
     <string name="settings_port_forwarding_body">将手机端口转发到网络上的设备</string>
     <string name="settings_mcp">MCP 服务器</string>

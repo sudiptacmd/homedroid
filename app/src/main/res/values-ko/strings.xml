@@ -259,7 +259,7 @@
     <string name="settings_all_modules">모든 모듈</string>
     <string name="settings_all_modules_body">AI, 카메라, 고급 네트워크 옵션</string>
     <string name="settings_backups">모듈 백업</string>
-    <string name="settings_backups_body">선택한 모듈을 일정에 맞춰 폴더나 USB 드라이브에 백업합니다</string>
+    <string name="settings_backups_body">선택한 모듈을 폴더, USB 드라이브 또는 WebDAV/SFTP 서버에 백업합니다</string>
     <string name="settings_port_forwarding">포트 포워딩</string>
     <string name="settings_port_forwarding_body">휴대폰 포트를 네트워크의 다른 기기로 연결합니다</string>
     <string name="settings_mcp">MCP 서버</string>

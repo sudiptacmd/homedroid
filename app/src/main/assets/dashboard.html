@@ -1835,7 +1835,7 @@ html[data-skin^="el-capitane"] * { scrollbar-width: thin; scrollbar-color: color
     </section>
 
     <section data-view="backups" class="hidden">
-      <div class="page-head"><div class="grow"><h1>Backups</h1><div class="sub">Copy chosen modules’ settings and data to a folder or USB drive on a schedule. Each module is stopped only while its own backup is written.</div></div></div>
+      <div class="page-head"><div class="grow"><h1>Backups</h1><div class="sub">Copy chosen modules’ settings and data to a folder, USB drive, WebDAV or SFTP server on a schedule. Each module is stopped only while its own backup is written.</div></div></div>
       <div class="stack"><div id="bkHead"><div class="card pad"><div class="skeleton" style="height:18px;width:50%"></div></div></div>
         <div id="bkJob"></div><div id="bkForm"></div><div id="bkResults"></div><div id="bkHow"></div></div>
     </section>
@@ -2936,7 +2936,7 @@ const DASH_ROWS = [
   ['Nothing was deleted: type "%1" to confirm', 'Nada foi excluído: digite "%1" para confirmar', 'لم يُحذف شيء: اكتب "%1" للتأكيد', 'Ничего не удалено: введите «%1» для подтверждения', 'Nichts wurde gelöscht: Gib zur Bestätigung „%1“ ein'],
 // 05-backups
   ['Backups', 'Backups', 'النسخ الاحتياطي', 'Резервные копии', 'Backups'],
-  ['Copy chosen modules’ settings and data to a folder or USB drive on a schedule. Each module is stopped only while its own backup is written.', 'Copie as configurações e os dados dos módulos escolhidos para uma pasta ou unidade USB em um horário. Cada módulo só é parado enquanto o próprio backup é gravado.', 'انسخ إعدادات وبيانات الوحدات المختارة إلى مجلد أو قرص USB وفق جدول زمني. لا تتوقف كل وحدة إلا أثناء كتابة نسختها الاحتياطية.', 'Копируйте настройки и данные выбранных модулей в папку или на USB-диск по расписанию. Каждый модуль останавливается только на время записи его копии.', 'Kopiere die Einstellungen und Daten ausgewählter Module nach Zeitplan in einen Ordner oder auf ein USB-Laufwerk. Jedes Modul wird nur gestoppt, während sein eigenes Backup geschrieben wird.'],
+  ['Copy chosen modules’ settings and data to a folder, USB drive, WebDAV or SFTP server on a schedule. Each module is stopped only while its own backup is written.', 'Copie as configurações e os dados dos módulos escolhidos para uma pasta, unidade USB ou servidor WebDAV ou SFTP em um horário. Cada módulo só é parado enquanto o próprio backup é gravado.', 'انسخ إعدادات وبيانات الوحدات المختارة إلى مجلد أو قرص USB أو خادم WebDAV أو SFTP وفق جدول زمني. لا تتوقف كل وحدة إلا أثناء كتابة نسختها الاحتياطية.', 'Копируйте настройки и данные выбранных модулей в папку, на USB-диск или сервер WebDAV/SFTP по расписанию. Каждый модуль останавливается только на время записи его копии.', 'Kopiere die Einstellungen und Daten ausgewählter Module nach Zeitplan in einen Ordner, auf ein USB-Laufwerk oder einen WebDAV-/SFTP-Server. Jedes Modul wird nur gestoppt, während sein eigenes Backup geschrieben wird.'],
   ['Back up now', 'Fazer backup agora', 'نسخ احتياطي الآن', 'Скопировать сейчас', 'Jetzt sichern'],
   ['Scheduled backups are on', 'Os backups agendados estão ativados', 'النسخ الاحتياطي المجدول مفعّل', 'Резервное копирование по расписанию включено', 'Geplante Backups sind an'],
   ['Scheduled backups are off', 'Os backups agendados estão desativados', 'النسخ الاحتياطي المجدول متوقف', 'Резервное копирование по расписанию выключено', 'Geplante Backups sind aus'],
@@ -2993,6 +2993,58 @@ const DASH_ROWS = [
   ['Pick at least one day of the week', 'Escolha pelo menos um dia da semana', 'اختر يومًا واحدًا على الأقل من الأسبوع', 'Выберите хотя бы один день недели', 'Wähle mindestens einen Wochentag'],
   ['Pick at least one module to back up', 'Escolha pelo menos um módulo para o backup', 'اختر وحدة واحدة على الأقل للنسخ الاحتياطي', 'Выберите хотя бы один модуль для копирования', 'Wähle mindestens ein Modul zum Sichern'],
   ['Pick where to keep the backups', 'Escolha onde guardar os backups', 'اختر مكان حفظ النسخ الاحتياطية', 'Выберите, где хранить копии', 'Wähle, wo die Backups liegen sollen'],
+  ['None (remote only)', 'Nenhuma (somente remoto)', 'لا يوجد (بعيد فقط)', 'Нет (только удалённо)', 'Keins (nur extern)'],
+  ['Offsite destination', 'Destino externo', 'وجهة بعيدة', 'Удалённое хранилище', 'Externes Ziel'],
+  ['Local only', 'Somente local', 'محلي فقط', 'Только локально', 'Nur lokal'],
+  ['WebDAV URL', 'URL WebDAV', 'رابط WebDAV', 'URL WebDAV', 'WebDAV-URL'],
+  ['Username', 'Usuário', 'اسم المستخدم', 'Имя пользователя', 'Benutzername'],
+  ['Remote folder (optional)', 'Pasta remota (opcional)', 'المجلد البعيد (اختياري)', 'Удалённая папка (необязательно)', 'Entfernter Ordner (optional)'],
+  ['Authentication', 'Autenticação', 'المصادقة', 'Аутентификация', 'Authentifizierung'],
+  ['SSH private key', 'Chave privada SSH', 'مفتاح SSH الخاص', 'Приватный ключ SSH', 'Privater SSH-Schlüssel'],
+  ['Host key fingerprint (optional)', 'Impressão digital da chave do host (opcional)', 'بصمة مفتاح المضيف (اختياري)', 'Отпечаток ключа хоста (необязательно)', 'Host-Schlüssel-Fingerabdruck (optional)'],
+  ['Leave blank on first connect to capture and pin the server fingerprint.', 'Deixe em branco na primeira conexão para capturar e fixar a impressão digital do servidor.', 'اتركه فارغًا عند أول اتصال لالتقاط بصمة الخادم وتثبيتها.', 'Оставьте пустым при первом подключении, чтобы сохранить и закрепить отпечаток сервера.', 'Bei der ersten Verbindung leer lassen, um den Server-Fingerabdruck zu erfassen und festzupinnen.'],
+  ['Test connection', 'Testar conexão', 'اختبار الاتصال', 'Проверить подключение', 'Verbindung testen'],
+  ['Testing…', 'Testando…', 'جارٍ الاختبار…', 'Проверка…', 'Wird getestet…'],
+  ['Saved (leave blank to keep)', 'Salvo (deixe em branco para manter)', 'محفوظ (اتركه فارغًا للاحتفاظ به)', 'Сохранено (оставьте пустым, чтобы сохранить)', 'Gespeichert (leer lassen zum Behalten)'],
+  ['Clear saved key', 'Limpar chave salva', 'مسح المفتاح المحفوظ', 'Удалить сохранённый ключ', 'Gespeicherten Schlüssel löschen'],
+  ['Clear saved passphrase', 'Limpar frase-senha salva', 'مسح عبارة المرور المحفوظة', 'Удалить сохранённую кодовую фразу', 'Gespeicherte Passphrase löschen'],
+  ['HTTP sends credentials and unencrypted data in plain text; prefer HTTPS outside a trusted LAN.', 'HTTP envia credenciais e dados não criptografados em texto simples; prefira HTTPS fora de uma LAN confiável.', 'يرسل HTTP بيانات الاعتماد والبيانات غير المشفّرة كنص عادي؛ يُفضّل HTTPS خارج الشبكة المحلية الموثوقة.', 'HTTP передаёт учётные данные и незашифрованные данные открытым текстом; вне доверенной сети используйте HTTPS.', 'HTTP überträgt Zugangsdaten und unverschlüsselte Daten im Klartext; nutze außerhalb eines vertrauenswürdigen LAN HTTPS.'],
+  ['Security & encryption', 'Segurança e criptografia', 'الأمان والتشفير', 'Безопасность и шифрование', 'Sicherheit & Verschlüsselung'],
+  ['Encrypt backups before saving or uploading', 'Criptografar backups antes de salvar ou enviar', 'تشفير النسخ الاحتياطية قبل الحفظ أو الرفع', 'Шифровать копии перед сохранением или загрузкой', 'Backups vor dem Speichern oder Hochladen verschlüsseln'],
+  ['Keep a copy of this passphrase off the phone. Without it, encrypted backups cannot be restored.', 'Guarde uma cópia desta frase-senha fora do celular. Sem ela, backups criptografados não podem ser restaurados.', 'احتفظ بنسخة من عبارة المرور هذه خارج الهاتف. دونها لا يمكن استعادة النسخ الاحتياطية المشفّرة.', 'Храните копию этой кодовой фразы вне телефона. Без неё зашифрованные копии невозможно восстановить.', 'Bewahre eine Kopie dieser Passphrase außerhalb des Handys auf. Ohne sie lassen sich verschlüsselte Backups nicht wiederherstellen.'],
+  ['Offsite options', 'Opções remotas', 'خيارات النسخ البعيد', 'Параметры выгрузки', 'Externe Optionen'],
+  ['Keep a local copy on this phone', 'Manter uma cópia local neste celular', 'الاحتفاظ بنسخة محلية على هذا الهاتف', 'Хранить локальную копию на телефоне', 'Lokale Kopie auf diesem Handy behalten'],
+  ['When off, the local copy is deleted only after the remote upload succeeds.', 'Quando desativado, a cópia local só é excluída depois que o envio remoto termina com sucesso.', 'عند الإيقاف، لا تُحذف النسخة المحلية إلا بعد نجاح الرفع البعيد.', 'Если выключено, локальная копия удаляется только после успешной загрузки на сервер.', 'Wenn aus, wird die lokale Kopie erst nach erfolgreichem Upload gelöscht.'],
+  ['Only run scheduled backups on Wi-Fi', 'Executar backups agendados somente no Wi-Fi', 'تشغيل النسخ المجدول عبر Wi-Fi فقط', 'Запускать копии по расписанию только по Wi-Fi', 'Geplante Backups nur im WLAN ausführen'],
+  ['Only run scheduled backups while charging', 'Executar backups agendados somente carregando', 'تشغيل النسخ المجدول أثناء الشحن فقط', 'Запускать копии по расписанию только на зарядке', 'Geplante Backups nur beim Laden ausführen'],
+  ['Encrypted', 'Criptografado', 'مشفّر', 'Зашифровано', 'Verschlüsselt'],
+  ['Remote only', 'Somente remoto', 'بعيد فقط', 'Только на сервере', 'Nur extern'],
+  ['Remote', 'Remoto', 'بعيد', 'Удалённо', 'Extern'],
+  ['Local', 'Local', 'محلي', 'Локально', 'Lokal'],
+  ['Saved locally', 'Salvo localmente', 'محفوظ محليًا', 'Сохранено локально', 'Lokal gespeichert'],
+  ['Waiting for Wi-Fi', 'Aguardando Wi-Fi', 'بانتظار Wi-Fi', 'Ожидание Wi-Fi', 'Wartet auf WLAN'],
+  ['Waiting for charger', 'Aguardando carregador', 'بانتظار الشاحن', 'Ожидание зарядки', 'Wartet auf Ladegerät'],
+  ['No remote backups found.', 'Nenhum backup remoto encontrado.', 'لم يُعثر على نسخ احتياطية بعيدة.', 'Удалённые копии не найдены.', 'Keine externen Backups gefunden.'],
+  ['Enter a WebDAV URL', 'Digite uma URL WebDAV', 'أدخل رابط WebDAV', 'Введите URL WebDAV', 'Gib eine WebDAV-URL ein'],
+  ['WebDAV URL must start with http:// or https://', 'A URL WebDAV deve começar com http:// ou https://', 'يجب أن يبدأ رابط WebDAV بـ http:// أو https://', 'URL WebDAV должен начинаться с http:// или https://', 'Die WebDAV-URL muss mit http:// oder https:// beginnen'],
+  ['Put the WebDAV username and password in the fields below, not in the URL', 'Coloque o usuário e a senha do WebDAV nos campos abaixo, não na URL', 'ضع اسم المستخدم وكلمة المرور لـ WebDAV في الحقول أدناه لا في الرابط', 'Укажите имя пользователя и пароль WebDAV в полях ниже, а не в URL', 'Gib WebDAV-Benutzername und -Passwort in den Feldern unten ein, nicht in der URL'],
+  ['Enter an SFTP host name or IP address', 'Digite um host ou endereço IP SFTP', 'أدخل اسم مضيف SFTP أو عنوان IP', 'Введите имя хоста или IP-адрес SFTP', 'Gib einen SFTP-Hostnamen oder eine IP-Adresse ein'],
+  ['SFTP port must be between 1 and 65535', 'A porta SFTP deve estar entre 1 e 65535', 'يجب أن يكون منفذ SFTP بين 1 و65535', 'Порт SFTP должен быть от 1 до 65535', 'Der SFTP-Port muss zwischen 1 und 65535 liegen'],
+  ['Enter an SFTP username', 'Digite um nome de usuário SFTP', 'أدخل اسم مستخدم SFTP', 'Введите имя пользователя SFTP', 'Gib einen SFTP-Benutzernamen ein'],
+  ['Host key fingerprint must look like SHA256:<base64>', 'A impressão digital da chave do host deve ter o formato SHA256:<base64>', 'يجب أن تبدو بصمة مفتاح المضيف مثل SHA256:<base64>', 'Отпечаток ключа хоста должен иметь вид SHA256:<base64>', 'Der Host-Schlüssel-Fingerabdruck muss wie SHA256:<base64> aussehen'],
+  ['Configure an offsite destination before turning off local copies', 'Configure um destino externo antes de desativar as cópias locais', 'أعِدّ وجهة بعيدة قبل إيقاف النسخ المحلية', 'Настройте удалённое хранилище перед отключением локальных копий', 'Richte ein externes Ziel ein, bevor du lokale Kopien ausschaltest'],
+  ['Enter an encryption passphrase (at least 8 characters)', 'Digite uma frase-senha de criptografia (pelo menos 8 caracteres)', 'أدخل عبارة مرور للتشفير (8 أحرف على الأقل)', 'Введите кодовую фразу шифрования (не менее 8 символов)', 'Gib eine Verschlüsselungs-Passphrase ein (mindestens 8 Zeichen)'],
+  ['Passphrase must be at least 8 characters', 'A frase-senha deve ter pelo menos 8 caracteres', 'يجب أن تكون عبارة المرور 8 أحرف على الأقل', 'Кодовая фраза должна содержать не менее 8 символов', 'Die Passphrase muss mindestens 8 Zeichen lang sein'],
+  ['Decryption passphrase', 'Frase-senha de descriptografia', 'عبارة مرور فك التشفير', 'Кодовая фраза расшифровки', 'Entschlüsselungs-Passphrase'],
+  ['Enter the decryption passphrase to restore %1.', 'Digite a frase-senha de descriptografia para restaurar %1.', 'أدخل عبارة مرور فك التشفير لاستعادة %1.', 'Введите кодовую фразу расшифровки, чтобы восстановить %1.', 'Gib die Entschlüsselungs-Passphrase ein, um %1 wiederherzustellen.'],
+  ['Encrypted backups end in .hdmove.enc and need your passphrase to restore. Keep a copy of the passphrase off the phone.', 'Backups criptografados terminam em .hdmove.enc e precisam da sua frase-senha para restaurar. Guarde uma cópia da frase-senha fora do celular.', 'تنتهي النسخ الاحتياطية المشفّرة بـ .hdmove.enc وتحتاج إلى عبارة المرور لاستعادتها. احتفظ بنسخة منها خارج الهاتف.', 'Зашифрованные копии заканчиваются на .hdmove.enc и требуют кодовой фразы для восстановления. Храните её копию вне телефона.', 'Verschlüsselte Backups enden auf .hdmove.enc und brauchen deine Passphrase zum Wiederherstellen. Bewahre eine Kopie außerhalb des Handys auf.'],
+  ['Remote backups beyond the number you keep are deleted inside the remote Homedroid backups folder. Pre-restore archives are never deleted by retention.', 'Backups remotos além do número mantido são excluídos dentro da pasta remota Homedroid backups. Arquivos de antes de restauração nunca são excluídos pela retenção.', 'تُحذف النسخ البعيدة التي تتجاوز العدد المحفوظ داخل مجلد Homedroid backups البعيد. لا تُحذف أرشيفات ما قبل الاستعادة أبدًا بسبب الاحتفاظ.', 'Удалённые копии сверх хранимого числа удаляются внутри удалённой папки Homedroid backups. Архивы перед восстановлением не удаляются.', 'Externe Backups über der gewählten Anzahl werden im entfernten Homedroid-Backup-Ordner gelöscht. Sicherungen vor einer Wiederherstellung werden nie entfernt.'],
+  ['Turn on encryption above if you upload backups over a network or store them on a shared server.', 'Ative a criptografia acima se enviar backups pela rede ou armazená-los em um servidor compartilhado.', 'فعّل التشفير أعلاه إذا كنت ترفع النسخ عبر الشبكة أو تخزنها على خادم مشترك.', 'Включите шифрование выше, если выгружаете копии по сети или храните их на общем сервере.', 'Aktiviere oben die Verschlüsselung, wenn du Backups über ein Netzwerk hochlädst oder auf einem geteilten Server speicherst.'],
+  ['Connection verified', 'Conexão verificada', 'تم التحقق من الاتصال', 'Подключение проверено', 'Verbindung geprüft'],
+  ['Local backups', 'Backups locais', 'النسخ المحلية', 'Локальные копии', 'Lokale Backups'],
+  ['Remote backups', 'Backups remotos', 'النسخ البعيدة', 'Удалённые копии', 'Externe Backups'],
+  ['Host key captured — save settings to pin it.', 'Chave do host capturada — salve as configurações para fixá-la.', 'تم التقاط مفتاح المضيف — احفظ الإعدادات لتثبيته.', 'Ключ хоста получен — сохраните настройки, чтобы закрепить его.', 'Host-Schlüssel erfasst — speichere die Einstellungen zum Festpinnen.'],
+  ['Continue', 'Continuar', 'متابعة', 'Продолжить', 'Weiter'],
 // 05-start-order
   ['Start order', 'Ordem de início', 'ترتيب البدء', 'Порядок запуска', 'Startreihenfolge'],
   ['Turn off Homedroid login', 'Desativar o login do Homedroid', 'إيقاف تسجيل دخول Homedroid', 'Отключить вход Homedroid', 'Homedroid-Anmeldung ausschalten'],
@@ -11418,25 +11470,98 @@ INP.bgControl = t => { const box = $('#bgAddr'); if (box) box.style.display = t.
 registerPage('battery', renderBattery, 5000);
 
 // ---- Backups helpers ---------------------------------------------------------------------
-// Pure helpers for the Backups page; they mirror BackupsCore.kt and are tested in node:vm (tests/backups.test.cjs).
+// Pure helpers for the Backups page; they mirror BackupsCore.kt + RemoteBackupCore.kt and are tested in node:vm (tests/backups.test.cjs).
+function bkDefaultRemote() {
+  return {
+    kind: 'none', webdavUrl: '', webdavUser: '', webdavPath: '',
+    sftpHost: '', sftpPort: 22, sftpUser: '', sftpPath: '', sftpAuthMode: 'password', sftpHostKeyFingerprint: '',
+    encrypt: false, keepLocal: true, wifiOnly: false, chargingOnly: false,
+  };
+}
 /** Splits a saved destination into its drive (a path from the phone's volume list) and the folder below it. */
 function bkSplit(path, volumes) {
   const hit = volumes.filter(v => path === v.path || path.startsWith(v.path.replace(/\/+$/, '') + '/')).sort((a, b) => b.path.length - a.path.length)[0];
   return hit ? {volume: hit.path, folder: path.slice(hit.path.length).replace(/^\/+/, '')} : {volume: path, folder: '', unknown: !!path};
 }
+/** Extracts the non-secret remote settings from form values. */
+function bkRemoteBody(v) {
+  const kind = ['webdav', 'sftp'].includes(v.remoteKind) ? v.remoteKind : 'none';
+  const rawPort = v.sftpPort === undefined || v.sftpPort === null || String(v.sftpPort).trim() === '' ? 22 : Number(v.sftpPort);
+  return {
+    kind,
+    webdavUrl: String(v.webdavUrl || '').trim(),
+    webdavUser: String(v.webdavUser || '').trim(),
+    webdavPath: String(v.webdavPath || '').trim(),
+    sftpHost: String(v.sftpHost || '').trim(),
+    sftpPort: Number.isFinite(rawPort) ? Math.round(rawPort) : NaN,
+    sftpUser: String(v.sftpUser || '').trim(),
+    sftpPath: String(v.sftpPath || '').trim(),
+    sftpAuthMode: v.sftpAuthMode === 'key' ? 'key' : 'password',
+    sftpHostKeyFingerprint: String(v.sftpHostKeyFingerprint || '').trim(),
+    encrypt: !!v.encrypt,
+    keepLocal: 'keepLocal' in v ? !!v.keepLocal : true,
+    wifiOnly: !!v.wifiOnly,
+    chargingOnly: !!v.chargingOnly,
+  };
+}
+/** Extracts optional secret updates from form values; omitted/empty fields preserve existing secrets on the phone. */
+function bkSecretsBody(v) {
+  const out = {};
+  if (v.webdavPassword) out.webdavPassword = String(v.webdavPassword);
+  if (v.clearWebdavPassword) out.clearWebdavPassword = true;
+  if (v.sftpPassword) out.sftpPassword = String(v.sftpPassword);
+  if (v.clearSftpPassword) out.clearSftpPassword = true;
+  if (v.sftpPrivateKey) out.sftpPrivateKey = String(v.sftpPrivateKey);
+  if (v.clearSftpPrivateKey) out.clearSftpPrivateKey = true;
+  if (v.passphrase) out.passphrase = String(v.passphrase);
+  if (v.clearPassphrase) out.clearPassphrase = true;
+  return out;
+}
 /** The POST body for the form's values; the folder loses stray slashes, like the phone does. */
 function bkBody(v) {
   const folder = String(v.folder || '').trim().replace(/^\/+|\/+$/g, ''), weekly = v.kind === 'weekly';
-  return {enabled: !!v.enabled, modules: v.modules || [], destination: v.volume ? v.volume.replace(/\/+$/, '') + (folder ? '/' + folder : '') : '',
+  const body = {enabled: !!v.enabled, modules: v.modules || [], destination: v.volume ? v.volume.replace(/\/+$/, '') + (folder ? '/' + folder : '') : '',
     keep: Math.round(Number(v.keep)), library: !!v.library, schedule: {kind: weekly ? 'weekly' : 'daily', days: weekly ? (v.days || []) : [], time: String(v.time || '').trim()}};
+  if ('remoteKind' in v || 'encrypt' in v || 'keepLocal' in v || 'wifiOnly' in v || 'chargingOnly' in v) body.remote = bkRemoteBody(v);
+  return body;
+}
+/** Why remote settings can't be saved or tested yet, or ''. */
+function bkRemoteProblem(r, sec = {}, hasSavedPassphrase = false) {
+  const rm = {...bkDefaultRemote(), ...(r || {})};
+  if (rm.kind === 'webdav') {
+    if (!rm.webdavUrl) return 'Enter a WebDAV URL';
+    if (!/^https?:\/\/\S+/i.test(rm.webdavUrl)) return 'WebDAV URL must start with http:// or https://';
+    if (/^https?:\/\/[^/]*@/i.test(rm.webdavUrl)) return 'Put the WebDAV username and password in the fields below, not in the URL';
+  }
+  if (rm.kind === 'sftp') {
+    if (!rm.sftpHost) return 'Enter an SFTP host name or IP address';
+    if (!(Number.isInteger(rm.sftpPort) && rm.sftpPort >= 1 && rm.sftpPort <= 65535)) return 'SFTP port must be between 1 and 65535';
+    if (!rm.sftpUser) return 'Enter an SFTP username';
+    if (rm.sftpHostKeyFingerprint && !/^SHA256:[A-Za-z0-9+/]{43}=?$/.test(rm.sftpHostKeyFingerprint)) return 'Host key fingerprint must look like SHA256:<base64>';
+  }
+  if (!rm.keepLocal && rm.kind === 'none') return 'Configure an offsite destination before turning off local copies';
+  if (rm.encrypt) {
+    if (sec.passphrase) {
+      if (sec.passphrase.length < 8) return 'Passphrase must be at least 8 characters';
+    } else if (sec.clearPassphrase || !hasSavedPassphrase) {
+      return 'Enter an encryption passphrase (at least 8 characters)';
+    }
+  } else if (sec.passphrase && sec.passphrase.length < 8) {
+    return 'Passphrase must be at least 8 characters';
+  }
+  return '';
 }
 /** Why the form can't be saved yet, or ''. */
-function bkProblem(b) {
+function bkProblem(b, sec = {}, hasSavedPassphrase = false) {
   if (!(Number.isInteger(b.keep) && b.keep >= 1 && b.keep <= 50)) return 'Keep between 1 and 50 backups of each module';
   if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(b.schedule.time)) return 'Enter a time like 03:00';
   if (b.schedule.kind === 'weekly' && !b.schedule.days.length) return 'Pick at least one day of the week';
+  const rm = b.remote ? {...bkDefaultRemote(), ...b.remote} : bkDefaultRemote();
+  const rp = bkRemoteProblem(rm, sec, hasSavedPassphrase);
+  if (rp) return rp;
   if (b.enabled && !b.modules.length) return 'Pick at least one module to back up';
-  if (b.enabled && !b.destination) return 'Pick where to keep the backups';
+  const needsLocalDest = rm.kind === 'none' || rm.keepLocal;
+  if (b.enabled && !b.destination && needsLocalDest) return 'Pick where to keep the backups';
   return '';
 }
 /** A weekday's short name in the page language; ISO number 1 is Monday. */
@@ -11451,105 +11576,249 @@ const bkWhen = (ms, locale) => { try { return new Intl.DateTimeFormat(locale, {w
 // ---- End backups helpers -----------------------------------------------------------------
 
 // ---- Backups -----------------------------------------------------------------------------
-// Scheduled backups of chosen modules to a folder or USB drive. The phone does the work (Backups.kt); this page edits the
-// settings, shows each module's last result and starts a backup now. Module names, paths and file names are data (translate="no").
-const bk = {s: null, dirty: false, open: new Set(), files: {}};
+// Scheduled and manual backups of chosen modules to a folder/USB drive and optionally WebDAV or SFTP, with optional
+// client-side encryption. The phone does the work (Backups.kt); module names, paths, hosts, fingerprints and errors
+// are data (translate="no").
+const bk = {s: null, dirty: false, open: new Set(), files: {}, remoteFiles: {}, testRes: null, testing: false};
 async function renderBackups() {
   const [s, job] = await Promise.all([api('backups'), api('job')]);
-  // The backup files of the modules whose list is open (a folder on the drive is read only for those).
+  const hasRemote = (s.settings.remote?.kind || 'none') !== 'none';
+  // The backup files of the modules whose list is open (a folder on the drive or remote server is read only for those).
   await Promise.all([...bk.open].map(async id => {
     try { bk.files[id] = (await api('backups/files?module=' + encodeURIComponent(id))).files; } catch (e) { bk.files[id] = {error: e.message}; }
+    if (hasRemote) {
+      try { bk.remoteFiles[id] = (await api('backups/remote-files?module=' + encodeURIComponent(id))).files; } catch (e) { bk.remoteFiles[id] = {error: e.message}; }
+    } else {
+      delete bk.remoteFiles[id];
+    }
   }));
   bk.s = s; renderJob(job, $('#bkJob')); drawBackups();
 }
 function bkValues(form) {
   const f = form.elements, checked = name => [...form.querySelectorAll(`input[name="${name}"]:checked`)];
-  return {enabled: f.enabled.checked, modules: checked('mod').map(x => x.value), volume: f.volume.value, folder: f.folder.value, kind: f.kind.value,
-    days: checked('day').map(x => +x.value), time: f.time.value, keep: f.keep.value, library: f.library.checked};
+  const val = name => f[name] ? f[name].value : '';
+  const chk = name => !!(f[name] && f[name].checked);
+  return {
+    enabled: chk('enabled'), modules: checked('mod').map(x => x.value), volume: val('volume'), folder: val('folder'),
+    kind: val('kind'), days: checked('day').map(x => +x.value), time: val('time'), keep: val('keep'), library: chk('library'),
+    remoteKind: f.remoteKind ? f.remoteKind.value : 'none',
+    webdavUrl: val('webdavUrl'), webdavUser: val('webdavUser'), webdavPath: val('webdavPath'),
+    webdavPassword: val('webdavPassword'), clearWebdavPassword: chk('clearWebdavPassword'),
+    sftpHost: val('sftpHost'), sftpPort: f.sftpPort ? f.sftpPort.value : '22', sftpUser: val('sftpUser'), sftpPath: val('sftpPath'),
+    sftpAuthMode: f.sftpAuthMode ? f.sftpAuthMode.value : 'password',
+    sftpPassword: val('sftpPassword'), clearSftpPassword: chk('clearSftpPassword'),
+    sftpPrivateKey: val('sftpPrivateKey'), clearSftpPrivateKey: chk('clearSftpPrivateKey'),
+    sftpHostKeyFingerprint: val('sftpHostKeyFingerprint'),
+    encrypt: chk('encrypt'), passphrase: val('passphrase'), clearPassphrase: chk('clearPassphrase'),
+    keepLocal: f.keepLocal ? f.keepLocal.checked : true,
+    wifiOnly: chk('wifiOnly'), chargingOnly: chk('chargingOnly'),
+  };
 }
 function bkSummary(s) {
   const st = s.settings, sc = st.schedule, loc = DASH.locale;
   const days = new Intl.ListFormat(loc, {style: 'short', type: 'conjunction'}).format(sc.days.map(d => bkDayName(d, loc)));
   return sc.kind === 'weekly' ? t('On %1 at %2', days, sc.time) : t('Every day at %1', sc.time);
 }
+function bkTestHtml() {
+  if (bk.testing) return `<div class="hint">${t('Testing…')}</div>`;
+  if (!bk.testRes) return '';
+  if (bk.testRes.ok) {
+    return notice('good', `<span translate="no">${esc(bk.testRes.message || t('Connection verified'))}</span>${bk.testRes.fingerprint ? `<br><bdi class="mono" dir="ltr" translate="no">${esc(bk.testRes.fingerprint)}</bdi>` : ''}${bk.testRes.tofu ? `<br>${esc(t('Host key captured — save settings to pin it.'))}` : ''}`);
+  }
+  return notice('bad', `<span translate="no">${esc(bk.testRes.error || '')}</span>`);
+}
 function drawBackups() {
-  const s = bk.s, st = s.settings, loc = DASH.locale, now = Date.now(), on = st.enabled && st.modules.length > 0;
+  const s = bk.s, st = s.settings, rm = {...bkDefaultRemote(), ...(st.remote || {})}, loc = DASH.locale, now = Date.now(), on = st.enabled && st.modules.length > 0;
+  const wait = s.constraints?.waitingFor;
   setHTML($('#bkHead'), `<div class="card pad stack"><div class="row" style="gap:12px;flex-wrap:wrap"><div class="avatar" style="background:var(--accent-soft);color:var(--accent)">${icon('archive')}</div>
     <div class="grow" style="flex:1 1 200px"><div class="title" style="font-size:var(--text-lg);font-weight:650">${on ? 'Scheduled backups are on' : 'Scheduled backups are off'}</div>
       ${on ? `<div class="hint"><span translate="no">${esc(bkSummary(s))}</span></div>
         ${s.nextRun ? `<div class="hint"><span>Next backup</span> <bdi translate="no" dir="auto">${esc(bkWhen(s.nextRun, loc))}</bdi></div>` : ''}` : '<div class="hint">Turn them on below, or back up a module now.</div>'}</div>
     <button class="btn primary" data-act="bkRun" ${s.running ? 'disabled' : ''}>${icon('download')}Back up now</button></div>
     ${s.running ? notice('info', 'A backup is running. Only the module being backed up is stopped, and only until its backup is written.') : ''}
+    ${on && wait ? notice('warn', esc(t(wait))) : ''}
     ${s.destinationError ? notice('bad', `<span translate="no">${esc(s.destinationError)}</span>`) : ''}</div>`);
   // The form is left alone while it is being edited, so a poll never wipes what was typed.
   if (!bk.dirty) setHTML($('#bkForm'), bkFormHtml(s));
   const names = Object.fromEntries(s.modules.map(m => [m.id, m.name])), ids = [...new Set([...st.modules, ...Object.keys(s.results)])];
   setHTML($('#bkResults'), `<div class="card pad stack"><h3 style="margin:0">Last backups</h3>${ids.length ? ids.map(id => {
     const r = s.results[id], rr = s.restores?.[id], name = s.names?.[id] || names[id] || id;
+    const shownFile = r?.file || r?.remoteFile || '';
     return `<div class="stack" style="gap:8px"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-start"><div class="grow" style="flex:1 1 220px;min-width:0"><div class="title ellipsis" translate="no">${esc(name)}</div>
       ${!r ? '<div class="hint">No backup yet</div>' : r.ok ? `<div class="hint"><span translate="no">${esc(bkAgo(r.time, now, loc))} · ${esc(bytes(r.bytes))}</span></div>
-        <div class="hint mono ellipsis" dir="ltr" translate="no">${esc(r.file || '')}</div>` : `<div class="hint" style="color:var(--bad)" translate="no">${esc(r.error || '')}</div>
+        <div class="hint mono ellipsis" dir="ltr" translate="no">${esc(shownFile)}</div>` : `<div class="hint" style="color:var(--bad)" translate="no">${esc(r.error || '')}</div>
+        ${shownFile ? `<div class="hint mono ellipsis" dir="ltr" translate="no">${esc(shownFile)}</div>` : ''}
         <div class="hint"><span translate="no">${esc(bkAgo(r.time, now, loc))}</span></div>`}
+      ${r && r.uploadOk === false && r.uploadError ? `<div class="hint" style="color:var(--bad)" translate="no">${esc(r.uploadError)}</div>` : ''}
       ${rr ? `<div class="hint"><span>${rr.ok ? 'Restored' : 'Restore failed'}</span> <span translate="no">${esc(bkAgo(rr.time, now, loc))}${rr.ok ? '' : ' · ' + esc(rr.error || '')}</span></div>` : ''}</div>
-      <div class="chips">${r ? (r.ok ? '<span class="badge running">Backed up</span>' : '<span class="badge failed">Failed</span>') : '<span class="badge plain">No backup yet</span>'}${r ? `<span class="chip">${r.scheduled ? 'Scheduled' : 'Manual'}</span>` : ''}</div>
+      <div class="chips">${r ? (r.ok ? '<span class="badge running">Backed up</span>' : '<span class="badge failed">Failed</span>') : '<span class="badge plain">No backup yet</span>'}${r ? `<span class="chip">${r.scheduled ? 'Scheduled' : 'Manual'}</span>` : ''}${r && r.encrypted ? '<span class="chip">Encrypted</span>' : ''}${r && r.uploadOk === true ? '<span class="badge running">Uploaded</span>' : ''}${r && r.uploadOk === false ? '<span class="badge failed">Upload failed</span>' : ''}${r && r.localKept === false ? '<span class="chip">Remote only</span>' : ''}${r && r.uploadOk === false && r.localKept !== false && r.file ? '<span class="chip">Saved locally</span>' : ''}</div>
       ${names[id] ? `<button class="btn sm" data-act="bkRun" data-id="${esc(id)}" ${s.running ? 'disabled' : ''}>${icon('download')}Back up now</button>` : ''}
       <button class="btn sm" data-act="bkFiles" data-id="${esc(id)}" aria-expanded="${bk.open.has(id)}">${icon('archive')}${bk.open.has(id) ? 'Hide backups' : 'Show backups'}</button></div>${bkFilesHtml(id, s)}</div>`;
   }).join('') : '<div class="hint">Nothing is set up yet. Pick modules and a drive above.</div>'}</div>`);
   const dest = st.destination ? st.destination.replace(/\/+$/, '') + '/' + s.folder : '';
+  const encExt = s.ext + '.enc';
   setHTML($('#bkHow'), `<div class="card pad"><h3 style="margin:0 0 6px">Where backups are and how to restore</h3>${mailBullets([
     `<span>Each module’s backups are in its own folder inside the Homedroid backups folder on the drive.</span>${dest ? `<br><bdi class="mono" dir="ltr" translate="no">${esc(dest)}/&lt;module&gt;/</bdi>` : ''}`,
     `<span>A file is named after the module and the time it was made (UTC), and ends in</span> <bdi class="mono" dir="ltr" translate="no">.${esc(s.ext)}</bdi>`,
     'It is the same archive Homedroid uses to move a module to another phone: the module’s settings and database, and its library if you included it.',
     'Older backups of the same module are deleted once there are more than you keep. Nothing outside the Homedroid backups folder is ever deleted.',
-    'If the drive is missing or full, the backup is skipped and the reason shows above.',
-    'Backups are not encrypted. They hold the module’s settings and database, which can include passwords, and other apps with access to the drive or to All files access can read them. Keep them on a drive only you use.',
+    'Remote backups beyond the number you keep are deleted inside the remote Homedroid backups folder. Pre-restore archives are never deleted by retention.',
+    rm.encrypt ? `<span>Encrypted backups end in .hdmove.enc and need your passphrase to restore. Keep a copy of the passphrase off the phone.</span> <bdi class="mono" dir="ltr" translate="no">.${esc(encExt)}</bdi>` : 'Turn on encryption above if you upload backups over a network or store them on a shared server.',
     'To restore, press Show backups on a module and then Restore next to a file. The current state is first kept in a file ending in .pre-restore.hdmove; it is never counted or deleted by the number you keep, and it can be restored too.'])}</div>`);
 }
-/** The backup files of one module, with a Restore button each; shown when the module's list is open. */
+function bkFileListHtml(id, s, f, source, heading) {
+  const loc = DASH.locale;
+  if (!f) return '';
+  const body = f.error ? `<div class="hint" style="color:var(--bad)" translate="no">${esc(f.error)}</div>`
+    : !f.length ? `<div class="hint">${source === 'remote' ? 'No remote backups found.' : 'No backup files found in the backup folder.'}</div>`
+      : f.map(x => `<div class="row" style="gap:10px;flex-wrap:wrap"><div class="grow" style="flex:1 1 220px;min-width:0">
+          <div class="hint mono ellipsis" dir="ltr" translate="no">${esc(x.name)}</div><div class="hint"><span translate="no">${esc(bkWhen(x.time, loc))} · ${esc(bytes(x.bytes))}</span></div></div>
+          ${source === 'remote' ? '<span class="chip">Remote</span>' : ''}${x.encrypted || String(x.name).endsWith('.enc') ? '<span class="chip">Encrypted</span>' : ''}${x.preRestore ? '<span class="chip">Before a restore</span>' : ''}<button class="btn sm danger" data-act="bkRestore" data-id="${esc(id)}" data-file="${esc(x.name)}" data-source="${source}" ${s.running ? 'disabled' : ''}>${icon('restart')}Restore</button></div>`).join('');
+  return `<div class="stack" style="gap:6px;padding-inline-start:12px">${heading ? `<div class="hint" style="font-weight:600">${heading}</div>` : ''}${body}</div>`;
+}
+/** The local (and when configured, remote) backup files of one module, with a Restore button each. */
 function bkFilesHtml(id, s) {
-  const f = bk.files[id], loc = DASH.locale;
-  if (!bk.open.has(id) || !f) return '';
-  if (f.error) return `<div class="hint" style="color:var(--bad)" translate="no">${esc(f.error)}</div>`;
-  if (!f.length) return '<div class="hint">No backup files found in the backup folder.</div>';
-  return `<div class="stack" style="gap:6px;padding-inline-start:12px">${f.map(x => `<div class="row" style="gap:10px;flex-wrap:wrap"><div class="grow" style="flex:1 1 220px;min-width:0">
-    <div class="hint mono ellipsis" dir="ltr" translate="no">${esc(x.name)}</div><div class="hint"><span translate="no">${esc(bkWhen(x.time, loc))} · ${esc(bytes(x.bytes))}</span></div></div>
-    ${x.preRestore ? '<span class="chip">Before a restore</span>' : ''}<button class="btn sm danger" data-act="bkRestore" data-id="${esc(id)}" data-file="${esc(x.name)}" ${s.running ? 'disabled' : ''}>${icon('restart')}Restore</button></div>`).join('')}</div>`;
+  if (!bk.open.has(id)) return '';
+  const hasRemote = (s.settings.remote?.kind || 'none') !== 'none';
+  return bkFileListHtml(id, s, bk.files[id], 'local', hasRemote ? 'Local backups' : '') +
+    (hasRemote ? bkFileListHtml(id, s, bk.remoteFiles[id], 'remote', 'Remote backups') : '');
 }
 function bkFormHtml(s) {
-  const st = s.settings, sc = st.schedule, loc = DASH.locale, parts = bkSplit(st.destination, s.volumes), weekly = sc.kind === 'weekly';
+  const st = s.settings, sc = st.schedule, rm = {...bkDefaultRemote(), ...(st.remote || {})}, sec = s.secrets || {}, loc = DASH.locale;
+  const parts = bkSplit(st.destination, s.volumes), weekly = sc.kind === 'weekly', isDav = rm.kind === 'webdav', isSftp = rm.kind === 'sftp', isKey = rm.sftpAuthMode === 'key';
+  const showHttpWarn = isDav && /^http:\/\//i.test(rm.webdavUrl || '');
+  const savedPh = has => has ? t('Saved (leave blank to keep)') : '';
   const opt = v => `<option value="${esc(v.path)}" ${v.path === parts.volume ? 'selected' : ''} translate="no">${esc(v.label)} · ${esc(t('%1 free', bytes(v.free)))}${v.needsAccess ? ' · ' + esc(t('needs All files access')) : ''}</option>`;
   return `<div class="card pad stack"><h3 style="margin:0">Schedule</h3>
     <form id="bkSettings" class="stack" autocomplete="off" data-change="bkEdit" data-input="bkEdit">
       <label class="check"><input type="checkbox" name="enabled" ${st.enabled ? 'checked' : ''}><span>Back up on a schedule</span></label>
       <div class="stack" style="gap:6px"><div class="hint">Modules</div>${s.modules.length ? s.modules.map(m => `<label class="check"><input type="checkbox" name="mod" value="${esc(m.id)}" ${st.modules.includes(m.id) ? 'checked' : ''}><span translate="no">${esc(m.name)}</span></label>`).join('') : '<div class="hint">Install a module first to back it up.</div>'}</div>
-      <label class="field">Drive<select name="volume">${parts.unknown ? `<option value="${esc(parts.volume)}" selected translate="no">${esc(parts.volume)}</option>` : ''}${s.volumes.map(opt).join('')}</select></label>
+      <label class="field">Drive<select name="volume"><option value="" ${!parts.volume ? 'selected' : ''}>None (remote only)</option>${parts.unknown ? `<option value="${esc(parts.volume)}" selected translate="no">${esc(parts.volume)}</option>` : ''}${s.volumes.map(opt).join('')}</select></label>
       <label class="field">Folder on the drive (optional)<input name="folder" class="mono" dir="ltr" maxlength="200" spellcheck="false" value="${esc(parts.folder)}" translate="no"></label>
       <label class="field">Repeat<select name="kind"><option value="daily" ${weekly ? '' : 'selected'}>Every day</option><option value="weekly" ${weekly ? 'selected' : ''}>On chosen days</option></select></label>
       <div class="chips" id="bkDays" style="${weekly ? '' : 'display:none'}">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label class="check" style="padding:6px 10px"><input type="checkbox" name="day" value="${d}" ${sc.days.includes(d) ? 'checked' : ''}><span translate="no">${esc(bkDayName(d, loc))}</span></label>`).join('')}</div>
       <label class="field">Time<input type="time" name="time" required value="${esc(sc.time)}" dir="ltr"><span class="hint">Uses this phone’s clock and time zone.</span></label>
       <label class="field">Backups kept for each module<input type="number" name="keep" min="${s.minKeep}" max="${s.maxKeep}" step="1" required value="${st.keep}" dir="ltr"><span class="hint">Older backups of the same module are deleted, but only inside the Homedroid backups folder.</span></label>
       <label class="check"><input type="checkbox" name="library" ${st.library ? 'checked' : ''}><span>Include each module’s library<br><span class="hint">Off by default: libraries (media, photos) can be many gigabytes. Modules without a library are not affected.</span></span></label>
+
+      <h3 style="margin:8px 0 0">Offsite destination</h3>
+      <label class="field">Offsite destination<select name="remoteKind"><option value="none" ${rm.kind === 'none' ? 'selected' : ''}>Local only</option><option value="webdav" ${isDav ? 'selected' : ''}>WebDAV</option><option value="sftp" ${isSftp ? 'selected' : ''}>SFTP</option></select></label>
+
+      <div id="bkWebdav" class="stack" style="${isDav ? '' : 'display:none'}">
+        <label class="field">WebDAV URL<input name="webdavUrl" class="mono" dir="ltr" maxlength="512" spellcheck="false" placeholder="https://nas.local/webdav" value="${esc(rm.webdavUrl)}" translate="no"></label>
+        <div id="bkWebdavHttpWarn" style="${showHttpWarn ? '' : 'display:none'}">${notice('warn', 'HTTP sends credentials and unencrypted data in plain text; prefer HTTPS outside a trusted LAN.')}</div>
+        <label class="field">Username<input name="webdavUser" dir="ltr" maxlength="256" spellcheck="false" value="${esc(rm.webdavUser)}" translate="no"></label>
+        <label class="field">Password<input type="password" name="webdavPassword" dir="ltr" autocomplete="new-password" placeholder="${esc(savedPh(sec.webdavPassword))}"></label>
+        ${sec.webdavPassword ? '<label class="check"><input type="checkbox" name="clearWebdavPassword"><span>Clear saved password</span></label>' : ''}
+        <label class="field">Remote folder (optional)<input name="webdavPath" class="mono" dir="ltr" maxlength="512" spellcheck="false" value="${esc(rm.webdavPath)}" translate="no"></label>
+      </div>
+
+      <div id="bkSftp" class="stack" style="${isSftp ? '' : 'display:none'}">
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <label class="field" style="flex:2 1 180px">Host<input name="sftpHost" class="mono" dir="ltr" maxlength="253" spellcheck="false" value="${esc(rm.sftpHost)}" translate="no"></label>
+          <label class="field" style="flex:1 1 90px">Port<input type="number" name="sftpPort" min="1" max="65535" step="1" dir="ltr" value="${esc(rm.sftpPort)}"></label>
+        </div>
+        <label class="field">Username<input name="sftpUser" dir="ltr" maxlength="64" spellcheck="false" value="${esc(rm.sftpUser)}" translate="no"></label>
+        <label class="field">Authentication<select name="sftpAuthMode"><option value="password" ${isKey ? '' : 'selected'}>Password</option><option value="key" ${isKey ? 'selected' : ''}>SSH private key</option></select></label>
+        <div id="bkSftpPw" class="stack" style="${isKey ? 'display:none' : ''}">
+          <label class="field">Password<input type="password" name="sftpPassword" dir="ltr" autocomplete="new-password" placeholder="${esc(savedPh(sec.sftpPassword))}"></label>
+          ${sec.sftpPassword ? '<label class="check"><input type="checkbox" name="clearSftpPassword"><span>Clear saved password</span></label>' : ''}
+        </div>
+        <div id="bkSftpKey" class="stack" style="${isKey ? '' : 'display:none'}">
+          <label class="field">SSH private key<textarea name="sftpPrivateKey" class="mono" rows="4" dir="ltr" spellcheck="false" placeholder="${esc(savedPh(sec.sftpPrivateKey))}"></textarea></label>
+          ${sec.sftpPrivateKey ? '<label class="check"><input type="checkbox" name="clearSftpPrivateKey"><span>Clear saved key</span></label>' : ''}
+        </div>
+        <label class="field">Host key fingerprint (optional)<input name="sftpHostKeyFingerprint" class="mono" dir="ltr" maxlength="128" spellcheck="false" placeholder="SHA256:..." value="${esc(rm.sftpHostKeyFingerprint)}" translate="no"><span class="hint">Leave blank on first connect to capture and pin the server fingerprint.</span></label>
+        <label class="field">Remote folder (optional)<input name="sftpPath" class="mono" dir="ltr" maxlength="512" spellcheck="false" value="${esc(rm.sftpPath)}" translate="no"></label>
+      </div>
+
+      <div id="bkRemoteTestRow" class="stack" style="${rm.kind === 'none' ? 'display:none' : ''}">
+        <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-act="bkTestRemote" ${bk.testing ? 'disabled' : ''}>Test connection</button></div>
+        <div id="bkRemoteTest">${bkTestHtml()}</div>
+      </div>
+
+      <h3 style="margin:8px 0 0">Security & encryption</h3>
+      <label class="check"><input type="checkbox" name="encrypt" ${rm.encrypt ? 'checked' : ''}><span>Encrypt backups before saving or uploading</span></label>
+      <div id="bkPassBox" class="stack" style="${rm.encrypt ? '' : 'display:none'}">
+        <label class="field">Passphrase<input type="password" name="passphrase" dir="ltr" autocomplete="new-password" placeholder="${esc(savedPh(sec.passphrase))}"></label>
+        ${sec.passphrase ? '<label class="check"><input type="checkbox" name="clearPassphrase"><span>Clear saved passphrase</span></label>' : ''}
+        ${notice('warn', 'Keep a copy of this passphrase off the phone. Without it, encrypted backups cannot be restored.')}
+      </div>
+
+      <h3 style="margin:8px 0 0">Offsite options</h3>
+      <label class="check"><input type="checkbox" name="keepLocal" ${rm.keepLocal ? 'checked' : ''}><span>Keep a local copy on this phone<br><span class="hint">When off, the local copy is deleted only after the remote upload succeeds.</span></span></label>
+      <label class="check"><input type="checkbox" name="wifiOnly" ${rm.wifiOnly ? 'checked' : ''}><span>Only run scheduled backups on Wi-Fi</span></label>
+      <label class="check"><input type="checkbox" name="chargingOnly" ${rm.chargingOnly ? 'checked' : ''}><span>Only run scheduled backups while charging</span></label>
+
       <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-act="bkSave">Save</button><button type="button" class="btn" data-act="bkRevert">Discard changes</button></div>
     </form></div>`;
 }
 async function bkSave() {
-  const body = bkBody(bkValues($('#bkSettings'))), problem = bkProblem(body);
+  const v = bkValues($('#bkSettings')), body = bkBody(v), sec = bkSecretsBody(v);
+  const problem = bkProblem(body, sec, !!bk.s?.secrets?.passphrase);
   if (problem) { toast(problem, true); return false; }
-  try { bk.s = await api('backups', {method: 'POST', body}); bk.dirty = false; $('#bkForm')._html = null; toast('Backup settings saved'); drawBackups(); return true; }
+  const payload = Object.keys(sec).length ? {...body, secrets: sec} : body;
+  try { bk.s = await api('backups', {method: 'POST', body: payload}); bk.dirty = false; bk.testRes = null; $('#bkForm')._html = null; toast('Backup settings saved'); drawBackups(); return true; }
   catch (e) { toast(e.message, true); return false; }
 }
-CHG.bkEdit = INP.bkEdit = form => { bk.dirty = true; const days = $('#bkDays'); if (days) days.style.display = form.elements.kind.value === 'weekly' ? '' : 'none'; };
+CHG.bkEdit = INP.bkEdit = form => {
+  bk.dirty = true;
+  const f = form.elements;
+  const days = $('#bkDays'); if (days && f.kind) days.style.display = f.kind.value === 'weekly' ? '' : 'none';
+  const rk = f.remoteKind ? f.remoteKind.value : 'none';
+  const dav = $('#bkWebdav'); if (dav) dav.style.display = rk === 'webdav' ? '' : 'none';
+  const hw = $('#bkWebdavHttpWarn'); if (hw && f.webdavUrl) hw.style.display = rk === 'webdav' && /^http:\/\//i.test(f.webdavUrl.value.trim()) ? '' : 'none';
+  const sftp = $('#bkSftp'); if (sftp) sftp.style.display = rk === 'sftp' ? '' : 'none';
+  const am = f.sftpAuthMode ? f.sftpAuthMode.value : 'password';
+  const sp = $('#bkSftpPw'); if (sp) sp.style.display = am === 'password' ? '' : 'none';
+  const sk = $('#bkSftpKey'); if (sk) sk.style.display = am === 'key' ? '' : 'none';
+  const tr = $('#bkRemoteTestRow'); if (tr) tr.style.display = rk === 'none' ? 'none' : '';
+  const pb = $('#bkPassBox'); if (pb && f.encrypt) pb.style.display = f.encrypt.checked ? '' : 'none';
+};
 document.addEventListener('submit', e => { if (e.target.id === 'bkSettings') e.preventDefault(); });
 Object.assign(ACT, {
   bkSave,
-  bkRevert() { bk.dirty = false; $('#bkForm')._html = null; drawBackups(); },
+  bkRevert() { bk.dirty = false; bk.testRes = null; $('#bkForm')._html = null; drawBackups(); },
   bkFiles(b) { const id = b.dataset.id; if (!bk.open.delete(id)) bk.open.add(id); refresh(); },
+  async bkTestRemote() {
+    const form = $('#bkSettings'), v = bkValues(form), remote = bkRemoteBody(v), sec = bkSecretsBody(v);
+    const problem = bkRemoteProblem({...remote, encrypt: false}, sec, true);
+    if (problem) { toast(problem, true); return; }
+    bk.testing = true; bk.testRes = null;
+    const out = $('#bkRemoteTest'); if (out) setHTML(out, bkTestHtml());
+    try {
+      const res = await api('backups/remote-test', {method: 'POST', body: {remote, secrets: sec}});
+      bk.testRes = res;
+      if (res.fingerprint && form.elements.sftpHostKeyFingerprint && !form.elements.sftpHostKeyFingerprint.value.trim()) {
+        form.elements.sftpHostKeyFingerprint.value = res.fingerprint;
+        bk.dirty = true;
+      }
+      toast('Connection verified');
+    } catch (e) {
+      bk.testRes = {ok: false, error: e.message};
+      toast(e.message, true);
+    } finally {
+      bk.testing = false;
+      const box = $('#bkRemoteTest'); if (box) setHTML(box, bkTestHtml());
+    }
+  },
   async bkRestore(b) {
-    const id = b.dataset.id, name = bk.s.names?.[id] || bk.s.modules.find(m => m.id === id)?.name || id;
+    const id = b.dataset.id, file = b.dataset.file, source = b.dataset.source || 'local';
+    const name = bk.s.names?.[id] || bk.s.modules.find(m => m.id === id)?.name || id;
+    let passphrase;
+    if (String(file).endsWith('.enc') && !bk.s.secrets?.passphrase) {
+      const pw = await ask({title: t('Decryption passphrase'), confirm: 'Continue', input: {label: 'Decryption passphrase', type: 'password'},
+        text: t('Enter the decryption passphrase to restore %1.', name)});
+      if (!pw || !pw.value) return;
+      passphrase = pw.value;
+    }
     const r = await ask({title: t('Restore %1?', name), danger: true, confirm: 'Restore', input: {label: 'Type the module’s name to confirm', placeholder: name},
       text: 'Its settings and database are replaced with the ones in this backup, and its library is merged if the backup has one. The current state is kept first, next to your backups. If the module isn’t installed, it is installed first.'});
     if (!r) return;
-    try { await api('backups/restore', {method: 'POST', body: {module: id, file: b.dataset.file, confirm: r.value}}); toast('Restore started'); }
+    const body = {module: id, file, confirm: r.value};
+    if (source !== 'local') body.source = source;
+    if (passphrase) body.passphrase = passphrase;
+    try { await api('backups/restore', {method: 'POST', body}); toast('Restore started'); }
     catch (e) { toast(e.message, true); }
     refresh();
   },
