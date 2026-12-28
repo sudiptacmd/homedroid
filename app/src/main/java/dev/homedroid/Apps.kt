@@ -112,7 +112,9 @@ class AppDef(
 /** The app directory: built-in catalog apps plus user-defined custom OCI containers. */
 class Apps(ctx: Context, private val paths: Paths) {
     private val appCtx: Context = ctx.applicationContext
-    val builtInCatalog: List<AppDef> = appCtx.assets.open("apps.json").bufferedReader().use { parse(it.readText()) }
+    val builtInCatalog: List<AppDef> = appCtx.assets.open("apps.json").bufferedReader().use {
+        parse(it.readText(), AppVariantCore.archForNativeLibDir(paths.libDir.name))
+    }
     private val customApps = CustomApps(appCtx)
 
     /** Built-in catalog merged with current user-defined containers (re-read when custom-apps.json changes). */
@@ -185,10 +187,10 @@ class Apps(ctx: Context, private val paths: Paths) {
     }
 
     companion object {
-        fun parse(json: String): List<AppDef> {
+        fun parse(json: String, arch: String? = null): List<AppDef> {
             val arr = JSONArray(json)
             return (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
+                val o = AppVariantCore.resolveCatalogEntry(arr.getJSONObject(i), arch)
                 val images = o.optJSONObject("images")?.toMap().orEmpty()
                 AppDef(
                     id = o.getString("id"),

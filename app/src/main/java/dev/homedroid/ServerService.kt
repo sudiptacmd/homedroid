@@ -817,6 +817,7 @@ class ServerService : Service() {
         }
         alpine.ensure(Jobs::line)
         val auth = if (app.custom) CustomApps(this).registryAuth(app.id) else null
+        if (app.images.isNotEmpty()) Jobs.line("Internal storage available: ${mb(paths.root.usableSpace)}")
         for ((key, ref) in app.images) {
             val dir = apps.imageDir(app, key)
             val oci = Oci(arch, zstd = { input -> alpineZstdStream(alpine, input) }, auth = auth)
