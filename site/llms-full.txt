@@ -67,6 +67,7 @@ Typical memory while running and CPU while busy (idle figures measured on an emu
 - seerr: memory 190–300 MB, CPU low. Mostly idle; looks up movies and shows when you browse.
 - minecraft: memory up to 1 GB heap + Java overhead, CPU high. World generation raises CPU use. The default 1 GB heap is configurable.
 - homeassistant: memory 300–500 MB, CPU medium. Depends on your integrations; low for most homes.
+- mongodb: memory 150–400 MB, CPU low. About 150 MB idle with a 256 MB cache; documents and index builds use more until the cache fills.
 - immich: memory 0.8–1.5 GB, CPU high. Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off.
 - adguard: memory 40–100 MB, CPU low. Bigger blocklists use more memory.
 - stalwart: memory 80–200 MB, CPU low. Spam checks add a little for each message.
@@ -102,6 +103,7 @@ aria2: RPC 6800, no web page. A light torrent client for the same Media folder, 
 Jellyseerr (Seerr): 5055 (arm64 and x86_64). Search and request page that feeds Radarr and Sonarr; sign in with your Jellyfin account.
 HolyArrs: 6262. All-in-one alternative to Radarr, Sonarr, Prowlarr and Seerr; the first visitor becomes the owner. It contacts api.holyarrs.com as soon as it starts and registers the install there, which counts installs by country; "Count this install" (Settings > General) can only be turned off after that first contact.
 Eclipse Mosquitto: 18830. Password-protected MQTT broker for Home Assistant and other smart home devices.
+MongoDB: 27017 (64-bit phones). Document database for the apps and scripts you run yourself; sign in as root with the password under Connection details, authentication is always on, so use a client on a trusted network or over Tailscale.
 Immich: 2283. Photo and video backup; machine learning disabled.
 qBittorrent: 8081. Shared Media folder with Jellyfin.
 Home Assistant: 8123. Network/cloud integrations; no USB Zigbee/Z-Wave radios or Bluetooth access from the Linux app.

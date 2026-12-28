@@ -247,6 +247,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Local AI | llama.cpp, chat, routines, OpenAI-compatible API at `/v1` | 8090 |
 | AdGuard Home | DNS filtering, blocklists and query logs | UI 3000, DNS 1053 |
 | Eclipse Mosquitto | Password-protected MQTT broker for Home Assistant and other smart home devices | 18830 |
+| MongoDB | Document database with authentication always on, for the apps and scripts you run (64-bit phones) | 27017 |
 | Network tools | Discovery, ping, traceroute, DNS, nmap, HTTP checks, whois, speed tests | 8800 |
 | Wake on LAN | Magic packets for saved computers | 8800 |
 | Battery guard | Switches a smart plug so a plugged-in phone's battery stays between two levels | 8800 |
@@ -326,6 +327,7 @@ device.
 | Immich | 0.8–1.5 GB | high | Thumbnails and video conversion after uploads use every core, then it settles. Face and object recognition stay off. |
 | AdGuard Home | 40–100 MB | low | Bigger blocklists use more memory. |
 | Eclipse Mosquitto | 5–15 MB (estimate) | low | Depends on connected devices and queued messages. |
+| MongoDB | 150–400 MB | low | About 150 MB idle with a 256 MB cache; documents and index builds use more until the cache fills. |
 | Mail (Stalwart) | 80–200 MB | low | Spam checks add a little for each message. |
 | Syncthing | 40–150 MB | medium | Grows with the number of files it keeps in sync. Scanning and hashing new or changed files keeps a core busy for a while. |
 | Vaultwarden | 30–90 MB | low | About 32 MB idle; rises briefly during Argon2 logins or vault sync. |
@@ -809,6 +811,17 @@ to use the built-in one. How much the model reads follows its context size; rout
 with its foreign keys, shows rows and has a SQL console. Reads are the default; writes need
 explicit confirmation and are refused while the owning app is running. A JSON document store
 sits next to it under **Documents**.
+
+**MongoDB:** install **MongoDB** from Modules on a 64-bit phone for a real MongoDB server that
+other machines can use, at `mongodb://root:<password>@<phone-ip>:27017/?authSource=admin`. The
+password is under **Connection details** and authentication is always on; the module serves on
+port 27017 on your network, so use a client on a trusted network or over Tailscale. It is pinned
+to 7.0 because 8.0 cannot start on phones whose apps get a 39-bit address space. Its data lives in
+the module's own folder (about 300 MB before your own data, mostly WiredTiger preallocation), is
+wiped by **Clear data** and is included in module backups; the Databases page only browses SQLite,
+so use `mongosh`, MongoDB Compass or your app's driver. The server's own metrics collector (FTDC)
+is off: it recorded about 18 KB every second, roughly 1.5 GB of flash writes a day on a phone that
+only has to answer queries, and nothing an app can query depends on it.
 
 <p>
   <img src="docs/screenshots/dashboard-databases-dark.png" width="440" alt="Homedroid Databases page with a SQLite schema diagram of tables and foreign keys">
