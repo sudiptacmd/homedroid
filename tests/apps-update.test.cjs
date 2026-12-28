@@ -39,6 +39,27 @@ test('oci apps pin every image by digest (never :latest)', () => {
   }
 });
 
+test('per-arch catalog variants declare valid update specs and supported arches', () => {
+  for (const app of catalog.filter(a => a.variants !== undefined)) {
+    assert.ok(app.variants && typeof app.variants === 'object' && !Array.isArray(app.variants), `${app.id} variants must be an object`);
+    for (const [arch, variant] of Object.entries(app.variants)) {
+      if (Array.isArray(app.arches) && app.arches.length > 0) {
+        assert.ok(app.arches.includes(arch), `${app.id} variant "${arch}" must be listed in arches`);
+      }
+      const merged = {...app, ...variant};
+      assert.ok(merged.update && validKinds.has(merged.update.kind), `${app.id} variant "${arch}" has invalid update spec`);
+      if (merged.update.kind === 'oci') {
+        const entries = Object.entries(merged.images || {});
+        assert.ok(entries.length > 0, `${app.id} variant "${arch}" oci update requires non-empty images`);
+        for (const [key, ref] of entries) {
+          assert.ok(!ref.endsWith(':latest'), `${app.id} variant "${arch}" image "${key}" must not use :latest (${ref})`);
+          assert.match(ref, /^[^@]+@sha256:[0-9a-f]{64}$/, `${app.id} variant "${arch}" image "${key}" must be pinned by digest, name[:tag]@sha256:<digest> (${ref})`);
+        }
+      }
+    }
+  }
+});
+
 test('stamp apps match their single source of truth', () => {
   const builds = [...mediaStack.matchAll(/^\s+(\w+)\/(\w+)\)\s+v=([\d.]+);\s*echo\s+"(\S+)\s+([0-9a-f]{64})"/gm)];
   const archMap = {arm64: 'aarch64', arm: 'armv7', amd64: 'x86_64'};

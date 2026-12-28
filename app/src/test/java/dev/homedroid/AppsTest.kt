@@ -146,8 +146,8 @@ class AppsTest {
             server.binds.toMap(),
         )
 
-        // No armv7 wheels for Alpine's Python 3.14 on HA's wheel index: every dependency would build from source (#177).
-        assertEquals(listOf("arm64", "amd64"), byId.getValue("homeassistant").arches)
+        // 64-bit stays on PyPI; 32-bit ARM uses the pinned 2025.11.3 OCI variant (no armv7 wheels for Alpine Python 3.14).
+        assertEquals(listOf("arm64", "amd64", "arm"), byId.getValue("homeassistant").arches)
         val ha = byId.getValue("homeassistant").update
         assertEquals("pypi", ha.kind)
         assertEquals("homeassistant", ha.packageName)
@@ -343,5 +343,36 @@ class AppsTest {
         val apps = Apps.parse(json)
         assertEquals("oci", apps[0].update.kind)
         assertEquals("manual", apps[1].update.kind)
+    }
+
+    @Test fun resolvesArmOciVariantForHomeAssistantWhileKeeping64BitPypiDefault() {
+        val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
+        val text = file.readText()
+
+        val haArm64 = Apps.parse(text, "arm64").first { it.id == "homeassistant" }
+        assertEquals("pypi", haArm64.update.kind)
+        assertTrue(haArm64.images.isEmpty())
+        assertTrue(haArm64.services.isEmpty())
+
+        val haArm = Apps.parse(text, "arm").first { it.id == "homeassistant" }
+        assertTrue("arm" in haArm.arches)
+        assertEquals("oci", haArm.update.kind)
+        assertEquals(
+            mapOf("server" to "ghcr.io/home-assistant/home-assistant:2025.11.3@sha256:f971850a6ec1fb5c5fd4e1748058e9e1f589aaf0da933b8d88bb5dee03f5b5e8"),
+            haArm.images,
+        )
+        assertEquals(listOf("homeassistant-server"), haArm.serviceNames)
+        val svc = haArm.services.single()
+        assertEquals("server", svc.image)
+        assertEquals("1", svc.env["DISABLE_JEMALLOC"])
+        assertEquals("2", svc.env["MALLOC_ARENA_MAX"])
+        assertEquals("1", svc.env["OPENBLAS_NUM_THREADS"])
+        assertEquals("copy", svc.env["UV_LINK_MODE"])
+        assertEquals("/media", haArm.storagePath)
+        assertEquals(listOf("@data/config" to "/config", "@storage" to "/media"), svc.binds)
+        val haArmScript = svc.run!!.joinToString("\n")
+        assertTrue(haArmScript.contains("media_source:"))
+        assertTrue(haArmScript.contains("google_translate"))
+        assertTrue(haArmScript.contains("python3 -m homeassistant --config /config"))
     }
 }

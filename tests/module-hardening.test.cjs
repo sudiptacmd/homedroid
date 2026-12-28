@@ -147,6 +147,31 @@ test('Home Assistant keeps the pypi driver and the musllinux index', () => {
   assert.match(byId.homeassistant.install, /wheels\.home-assistant\.io\/musllinux-index/);
 });
 
+test('Home Assistant arm variant pins 2025.11.3 OCI image with low-RAM and low-flash defaults', () => {
+  assert.ok(byId.homeassistant.arches.includes('arm'));
+  const arm = byId.homeassistant.variants.arm;
+  assert.equal(arm.update.kind, 'oci');
+  assert.equal(arm.images.server, 'ghcr.io/home-assistant/home-assistant:2025.11.3@sha256:f971850a6ec1fb5c5fd4e1748058e9e1f589aaf0da933b8d88bb5dee03f5b5e8');
+  const svc = arm.services.find(s => s.name === 'server');
+  assert.equal(svc.env.DISABLE_JEMALLOC, '1');
+  assert.equal(svc.env.MALLOC_ARENA_MAX, '2');
+  assert.equal(svc.env.OPENBLAS_NUM_THREADS, '1');
+  assert.equal(svc.env.UV_LINK_MODE, 'copy');
+  assert.equal(arm.storage.path, '/media');
+  assert.deepEqual(svc.binds, [['@data/config', '/config'], ['@storage', '/media']]);
+  const sh = svc.run.join('\n');
+  assert.match(sh, /if \[ ! -f \/config\/configuration\.yaml \]/);
+  assert.match(sh, /media_dirs:/);
+  assert.match(sh, /media_source:/);
+  assert.match(sh, /platform:\s*google_translate/);
+  assert.match(sh, /purge_keep_days:\s*3/);
+  assert.match(sh, /commit_interval:\s*60/);
+  assert.match(sh, /use_x_forwarded_for:\s*true/);
+  assert.match(sh, /127\.0\.0\.1/);
+  assert.match(sh, /::1/);
+  assert.match(sh, /exec python3 -m homeassistant --config \/config/);
+});
+
 test('setup notice copy: same placeholder and locales, dismiss posts to the module', () => {
   const start = script.indexOf('const setupNoticeCopy');
   const end = script.indexOf('function moduleConnectionLocale()');

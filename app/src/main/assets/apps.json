@@ -464,7 +464,8 @@
     "size": "≈ 900 MB",
     "arches": [
       "arm64",
-      "amd64"
+      "amd64",
+      "arm"
     ],
     "install": "apk add --no-cache python3 uv ffmpeg libjpeg-turbo libstdc++ tzdata ca-certificates\n# proot fakes hard links, which uv's cache linking can't cope with; copy instead.\nexport UV_LINK_MODE=copy\n# A failed earlier attempt can leave proot hard-link files (.l2s.*) that rm cannot remove; move them aside.\nfor d in /opt/homeassistant /root/.cache/uv; do rm -rf \"$d\" 2>/dev/null || mv \"$d\" \"$d.stale-$$\" || exit 1; done\nrm -rf /opt/homeassistant.stale-* /root/.cache/uv.stale-* 2>/dev/null || true\nuv venv --python /usr/bin/python3 /opt/homeassistant\nuv pip install --python /opt/homeassistant/bin/python --index-strategy unsafe-best-match --extra-index-url https://wheels.home-assistant.io/musllinux-index/ homeassistant\nmkdir -p /var/lib/homeassistant",
     "uninstall": "rm -rf /opt/homeassistant",
@@ -486,6 +487,55 @@
       "kind": "pypi",
       "package": "homeassistant",
       "venv": "/opt/homeassistant"
+    },
+    "variants": {
+      "arm": {
+        "description": "Home automation hub (pinned 2025.11.3 container image for 32-bit ARM, tuned for low RAM and flash). Network and cloud integrations work; USB radios and Bluetooth need root.",
+        "size": "≈ 1.8 GB",
+        "install": "true",
+        "uninstall": "true",
+        "data": [],
+        "run": [],
+        "env": {},
+        "storage": {
+          "path": "/media",
+          "label": "Home Assistant media"
+        },
+        "images": {
+          "server": "ghcr.io/home-assistant/home-assistant:2025.11.3@sha256:f971850a6ec1fb5c5fd4e1748058e9e1f589aaf0da933b8d88bb5dee03f5b5e8"
+        },
+        "services": [
+          {
+            "name": "server",
+            "image": "server",
+            "env": {
+              "DISABLE_JEMALLOC": "1",
+              "MALLOC_ARENA_MAX": "2",
+              "OPENBLAS_NUM_THREADS": "1",
+              "PYTHONUNBUFFERED": "1",
+              "UV_LINK_MODE": "copy"
+            },
+            "run": [
+              "/bin/sh",
+              "-ec",
+              "mkdir -p /config /media\nif [ ! -f /config/configuration.yaml ]; then\n  cat > /config/configuration.yaml.tmp <<'YAML'\n# Tuned for 32-bit ARM / 2 GB RAM / 8 GB flash devices (e.g. Android TV boxes).\n# Add extra integrations (or switch to default_config:) anytime.\nhomeassistant:\n  media_dirs:\n    local: /media\n\nfrontend:\nconfig:\nsystem_health:\nmy:\nsun:\nperson:\nzone:\nschedule:\ninput_boolean:\ninput_button:\ninput_datetime:\ninput_number:\ninput_select:\ninput_text:\ntimer:\ncounter:\nwebhook:\nmobile_app:\nmedia_source:\nzeroconf:\nssdp:\nhistory:\nlogbook:\nenergy:\n\ntts:\n  - platform: google_translate\n\nautomation: !include automations.yaml\nscript: !include scripts.yaml\nscene: !include scenes.yaml\n\nhttp:\n  use_x_forwarded_for: true\n  trusted_proxies:\n    - 127.0.0.1\n    - ::1\n\nrecorder:\n  purge_keep_days: 3\n  commit_interval: 60\n\nlogger:\n  default: warning\nYAML\n  mv -f /config/configuration.yaml.tmp /config/configuration.yaml\nfi\n[ -f /config/automations.yaml ] || printf '[]\\n' > /config/automations.yaml\n[ -f /config/scripts.yaml ] || printf '{}\\n' > /config/scripts.yaml\n[ -f /config/scenes.yaml ] || printf '{}\\n' > /config/scenes.yaml\nexec python3 -m homeassistant --config /config"
+            ],
+            "binds": [
+              [
+                "@data/config",
+                "/config"
+              ],
+              [
+                "@storage",
+                "/media"
+              ]
+            ]
+          }
+        ],
+        "update": {
+          "kind": "oci"
+        }
+      }
     }
   },
   {
