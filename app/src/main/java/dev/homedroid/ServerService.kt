@@ -19,7 +19,6 @@ import java.io.InputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -235,12 +234,6 @@ class ServerService : Service() {
     @Volatile private var stopping = false
     private var ownedSupervisor: Supervisor? = null
 
-    /**
-     * TEMPORARY: the one-shot Engram Cloud PostgreSQL migration is tried once per service lifetime.
-     * A failed attempt deliberately keeps this true, so a broken run can never loop on boot.
-     */
-    private val engramPgAutoMigrateAttempted = AtomicBoolean(false)
-
     // App installs can take many minutes; they run beside the supervisor, one at a time.
     private val installer = Executors.newSingleThreadExecutor()
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
@@ -450,7 +443,6 @@ class ServerService : Service() {
         Root.get(this).refresh()
         // tailscaled keeps its own state, but settings changed while it was off still need applying.
         if (cfg.tailscaleEnabled) Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
-        maybeEnqueueEngramPgMigration()
     }
 
     /** Forgets [app]'s saved Tailscale Serve/Funnel route; returns whether there was one. */
@@ -580,55 +572,6 @@ class ServerService : Service() {
         if (cfg.tailscaleEnabled && plan.toStart.any { it.name == "tailscaled" }) {
             Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
         }
-        maybeEnqueueEngramPgMigration()
-    }
-
-    /**
-     * TEMPORARY: queues the one-shot move of an existing Engram Cloud database into the shared
-     * `postgresql` module once the module is installed and on. It runs on [installer] like any other
-     * install job and only once per service lifetime, so it can never fight the supervisor.
-     */
-    private fun maybeEnqueueEngramPgMigration() {
-        if (stopping) return
-        // Cheap first: a resolved attempt or a finished migration never rebuilds these objects.
-        if (engramPgAutoMigrateAttempted.get()) return
-        val paths = Paths(this)
-        val alpine = Alpine(this, paths)
-        if (!alpine.installed) return
-        val cfg = Config(this)
-        val apps = Apps(this, paths)
-        if (!EngramCloud.shouldAutoMigrate(apps, cfg, alpine)) return
-        if (!engramPgAutoMigrateAttempted.compareAndSet(false, true)) return
-        // A queue that refuses the job (service stopping) must not burn the only attempt.
-        if (enqueue { runEngramPgMigrationJob() } == null) engramPgAutoMigrateAttempted.set(false)
-    }
-
-    /**
-     * TEMPORARY: moves Engram Cloud's dedicated PostgreSQL database into the shared `postgresql`
-     * module. Only Engram's own services stop; the module on :5432 keeps running. Whatever happens,
-     * the supervisor reconciles afterwards: on success Cloud starts against :5432, on failure its
-     * own :5434 daemon comes right back up with the untouched data.
-     */
-    private fun runEngramPgMigrationJob() {
-        val paths = Paths(this)
-        val alpine = Alpine(this, paths)
-        val cfg = Config(this)
-        val apps = Apps(this, paths)
-        if (!EngramCloud.shouldAutoMigrate(apps, cfg, alpine)) return
-        val engramApp = apps.catalog.firstOrNull { it.id == EngramCloudCore.APP_ID } ?: return
-        val pgApp = apps.catalog.firstOrNull { it.id == EngramCloudCore.SHARED_POSTGRES_APP_ID } ?: return
-        Jobs.begin("Migrating Engram Cloud to PostgreSQL", engramApp.name)
-        val error = try {
-            withAppStopped(engramApp) {
-                EngramCloud.migrateLegacyPostgresToShared(paths, apps, alpine, engramApp, pgApp, Jobs::line)
-            }
-        } catch (e: Exception) {
-            e.message ?: e.toString()
-        } finally {
-            runCatching { reconcileSync() }
-                .onFailure { Jobs.line("Couldn't restart ${engramApp.name}: ${it.message ?: it.javaClass.simpleName}") }
-        }
-        Jobs.finish(error)
     }
 
     /** Builds (and pipelines, and rolls out) or deletes deployment [id]; returns the error, or null. */

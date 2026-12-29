@@ -13,9 +13,6 @@ import java.util.concurrent.TimeUnit
 object EngramCloud {
     private const val SECRETS_FILE = "cloud-secrets.json"
     private const val ACTION_TIMEOUT_SEC = 20L
-
-    /** The one-shot migration dumps and restores a whole database, so it gets far longer. */
-    private const val MIGRATE_TIMEOUT_SEC = 180L
     private val secretsLock = Any()
 
     private fun secretsFile(apps: Apps, app: AppDef): File =
@@ -50,111 +47,6 @@ object EngramCloud {
             marker.parentFile?.mkdirs()
             marker.writeText("Engram Cloud uses the postgresql module\n")
         }
-    }
-
-    /**
-     * TEMPORARY: whether an Engram Cloud still on its own `PGDATA` (:5434) should be moved into the
-     * shared `postgresql` module (:5432) right now. Only the [EngramCloudCore] predicate decides;
-     * this just reads the state it needs.
-     */
-    fun shouldAutoMigrate(apps: Apps, cfg: Config, alpine: Alpine): Boolean {
-        val engram = apps.catalog.firstOrNull { it.id == EngramCloudCore.APP_ID } ?: return false
-        val shared = apps.catalog.firstOrNull { it.id == EngramCloudCore.SHARED_POSTGRES_APP_ID }
-        return EngramCloudCore.shouldAutoMigrateToSharedPostgres(
-            cloudEnabled = cfg.engramCloudEnabled,
-            engramInstalled = apps.isInstalled(engram),
-            engramEnabled = !cfg.isDisabled(engram.id),
-            sharedPgInstalled = shared != null && apps.isInstalled(shared),
-            sharedPgEnabled = !cfg.isDisabled(EngramCloudCore.SHARED_POSTGRES_APP_ID),
-            legacyDataExists = legacyDataDir(alpine).let { File(it, "PG_VERSION").isFile },
-            sharedMarkerExists = sharedMarker(apps, engram).exists(),
-        )
-    }
-
-    private fun legacyDataDir(alpine: Alpine): File =
-        File(alpine.root, EngramCloudCore.POSTGRES_DATA_DIR)
-
-    /**
-     * TEMPORARY one-shot migration of the dedicated database into the shared `postgresql` module.
-     * Returns null when `engram_cloud` now lives on the shared server, or a message explaining why
-     * nothing changed. The legacy `PGDATA` is only renamed away (never deleted) after the restore
-     * succeeded, and `.pg-shared` is written only after that, so a failed run leaves Cloud exactly
-     * where it was: it comes back up on :5434 with its own data.
-     */
-    fun migrateLegacyPostgresToShared(
-        paths: Paths,
-        apps: Apps,
-        alpine: Alpine,
-        engramApp: AppDef,
-        pgApp: AppDef,
-        log: (String) -> Unit,
-    ): String? {
-        val secrets = ensureSecrets(apps, engramApp) ?: return EngramCloudCore.SECRETS_UNAVAILABLE
-        apps.secret(pgApp)
-        val pgSecretFile = File(apps.dataDir(pgApp), ".secret")
-        if (!pgSecretFile.isFile) {
-            return "The postgresql module has no password yet: reinstall it from Modules"
-        }
-        paths.tmp.mkdirs()
-        val userSecretTmp = File(paths.tmp, "engram-cloud-migrate-user-secret")
-        val cmd = alpine.command(
-            argv = EngramCloudCore.migrateToSharedPostgresCommand(),
-            env = mapOf("HOME" to "/root"),
-            binds = listOf(
-                pgSecretFile.path to EngramCloudCore.SHARED_POSTGRES_SECRET_GUEST,
-                userSecretTmp.path to EngramCloudCore.MIGRATION_USER_SECRET_GUEST,
-            ),
-            sysvipc = true,
-        )
-        var exit: Int? = null
-        try {
-            // Both passwords reach the container as bound 0600 files, never as proot argv.
-            userSecretTmp.delete()
-            userSecretTmp.createNewFile()
-            userSecretTmp.setReadable(false, false)
-            userSecretTmp.setReadable(true, true)
-            userSecretTmp.setWritable(false, false)
-            userSecretTmp.setWritable(true, true)
-            userSecretTmp.writeText(secrets.pgPassword)
-            val pb = ProcessBuilder(cmd)
-            pb.environment().putAll(alpine.processEnv())
-            pb.redirectErrorStream(true)
-            val proc = pb.start()
-            val reader = Thread {
-                runCatching {
-                    proc.inputStream.bufferedReader(Charsets.UTF_8).use { r -> r.forEachLine(log) }
-                }
-            }.apply { isDaemon = true; start() }
-            val done = proc.waitFor(MIGRATE_TIMEOUT_SEC, TimeUnit.SECONDS)
-            if (!done) {
-                proc.destroyForcibly()
-                reader.join(2000)
-                return "Engram Cloud migration timed out after ${MIGRATE_TIMEOUT_SEC}s; the existing database was left untouched"
-            }
-            reader.join(2000)
-            exit = proc.exitValue()
-        } catch (e: Exception) {
-            return e.message ?: "Could not run the Engram Cloud migration"
-        } finally {
-            userSecretTmp.delete()
-        }
-        // The exit status is what matters; the log already carries the script's own message.
-        val code = exit ?: return "Engram Cloud migration could not be run; the existing database was left untouched"
-        if (code != 0) {
-            return "Engram Cloud migration failed (exit $code); the existing database was left untouched, see the log above"
-        }
-        val legacy = legacyDataDir(alpine)
-        val backup = File(
-            alpine.root,
-            "var/lib/engram-cloud/${EngramCloudCore.migratedBackupDirName(System.currentTimeMillis() / 1000)}",
-        )
-        if (!legacy.isDirectory) return "Engram Cloud migration finished, but its old database folder is missing"
-        if (!legacy.renameTo(backup)) {
-            return "Engram Cloud migrated, but its old database folder could not be moved aside, so it stays in use until that is fixed"
-        }
-        markSharedPostgres(apps, engramApp)
-        log("The previous Engram Cloud database is kept in ${backup.name}")
-        return null
     }
 
     /**
