@@ -979,7 +979,7 @@
         "run": [
           "/bin/sh",
           "-ec",
-          "umask 077\nmkdir -p /var/lib/romm-valkey\n# Loopback is not a trust boundary (Tailscale and other apps reach 127.0.0.1), and RQ unpickles\n# jobs from this server, so it needs the app's generated password. Kept in a private file, not argv.\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/romm-valkey/valkey.conf\n# Valkey 9 (Alpine 3.25) ships Lua as the separate valkey-lua module; without it EVAL fails\n# (\"Could not find scripting engine 'lua'\"). Load it when installed; Valkey 8 has Lua built in.\nm=/usr/lib/valkey/modules/lua.so\nif [ -f \"$m\" ]; then\n  printf 'loadmodule %s\\n' \"$m\" >> /var/lib/romm-valkey/valkey.conf\nelse\n  case \"$(valkey-server --version 2>/dev/null)\" in\n    *v=[0-8].*) ;;\n    *) echo 'Homedroid: valkey-lua is not installed, Lua scripts (EVAL) will fail; update or reinstall this module' ;;\n  esac\nfi\nexec valkey-server /var/lib/romm-valkey/valkey.conf --bind 127.0.0.1 --port 6380 --dir /var/lib/romm-valkey --save '' --appendonly no"
+          "umask 077\nmkdir -p /var/lib/romm-valkey\n# Loopback is not a trust boundary (Tailscale and other apps reach 127.0.0.1), and RQ unpickles\n# jobs from this server, so it needs the app's generated password. Kept in a private file, not argv.\nprintf 'requirepass %s\\n' \"$VALKEY_PASSWORD\" > /var/lib/romm-valkey/valkey.conf\n# Valkey 9 (Alpine 3.25) ships Lua as the separate valkey-lua module; without it EVAL fails\n# (\"Could not find scripting engine 'lua'\"). Load it when installed; Valkey 8 has Lua built in.\nm=/usr/lib/valkey/modules/lua.so\nif [ -f \"$m\" ]; then\n  printf 'loadmodule %s\\n' \"$m\" >> /var/lib/romm-valkey/valkey.conf\nelse\n  case \"$(valkey-server --version 2>/dev/null)\" in\n    *v=[0-8].*) ;;\n    *) echo 'Homedroid: valkey-lua is not installed, Lua scripts (EVAL) will fail; update or reinstall this module' ;;\n  esac\nfi\nexec valkey-server /var/lib/romm-valkey/valkey.conf --bind 127.0.0.1 --port 6380 --dir /var/lib/romm-valkey --save '' --appendonly no --ignore-warnings ARM64-COW-BUG"
         ]
       },
       {
@@ -1048,6 +1048,49 @@
           "/bin/sh",
           "-ec",
           "export PYTHONPATH=/backend\nexport RQ_REDIS_URL=\"redis://:${REDIS_PASSWORD}@127.0.0.1:6380/0\"\nexec rq worker --path /backend --worker-class handler.rq_worker.RomMWorker --connection-class handler.redis_handler.RomMRedis --results-ttl 86400 --logging_level INFO --with-scheduler high default low"
+        ],
+        "binds": [
+          [
+            "@storage",
+            "/romm/library"
+          ],
+          [
+            "@data/romm-resources",
+            "/romm/resources"
+          ],
+          [
+            "@data/romm-assets",
+            "/romm/assets"
+          ],
+          [
+            "@data/romm-config",
+            "/romm/config"
+          ]
+        ]
+      },
+      {
+        "name": "scan-worker",
+        "image": "server",
+        "env": {
+          "DB_HOST": "127.0.0.1",
+          "DB_PORT": "3306",
+          "DB_NAME": "romm",
+          "DB_USER": "romm",
+          "DB_PASSWD": "{{secret}}",
+          "REDIS_HOST": "127.0.0.1",
+          "REDIS_PORT": "6380",
+          "REDIS_PASSWORD": "{{secret}}",
+          "ROMM_AUTH_SECRET_KEY": "{{secret}}",
+          "SCAN_WORKERS": "2",
+          "WEB_SERVER_CONCURRENCY": "1",
+          "LOGLEVEL": "INFO",
+          "OTEL_SDK_DISABLED": "true",
+          "HASHEOUS_API_ENABLED": "true"
+        },
+        "run": [
+          "/bin/sh",
+          "-ec",
+          "export PYTHONPATH=/backend\nexport RQ_REDIS_URL=\"redis://:${REDIS_PASSWORD}@127.0.0.1:6380/0\"\nexec rq worker --path /backend --worker-class handler.rq_worker.RomMWorker --connection-class handler.redis_handler.RomMRedis --results-ttl 86400 --logging_level INFO scans"
         ],
         "binds": [
           [
