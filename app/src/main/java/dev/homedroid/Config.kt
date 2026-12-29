@@ -248,6 +248,9 @@ class Config(ctx: Context) {
     /** Host folder for an app's bulk data, or null to keep it inside Alpine. */
     fun storageDir(app: AppDef): String? = prefs.getString("storage.${app.storageKey}", null)
 
+    /** Where the library that modules share under [key] ([AppDef.storageShared]) was put; null while it is private. */
+    fun libraryStorageDir(key: String): String? = prefs.getString("storage.$key", null)
+
     fun setStorageDir(app: AppDef, dir: String?) =
         prefs.edit().apply {
             if (dir == null) remove("storage.${app.storageKey}") else putString("storage.${app.storageKey}", dir)

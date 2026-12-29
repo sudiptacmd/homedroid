@@ -983,7 +983,10 @@ class Dashboard(private val ctx: Context) {
     private fun customModulesRoute(r: Request, seg: List<String>): Response {
         return when {
         r.method == "GET" && seg.isEmpty() -> Response.json(
-            JSONObject().put("apps", jsonArray(customApps.all().map(CustomAppsCore::toEditableJson))),
+            JSONObject().put("apps", jsonArray(customApps.all().map(CustomAppsCore::toEditableJson)))
+                .put("libraries", jsonArray(CustomAppsCore.sharedLibraries(apps.builtInCatalog, apps::isInstalled).map {
+                    JSONObject().put("key", it.key).put("label", it.label).put("apps", jsonArray(it.apps))
+                })),
             headers = mapOf("Cache-Control" to "no-store"),
         )
         r.method == "POST" && seg == listOf("import") -> {
@@ -1008,7 +1011,7 @@ class Dashboard(private val ctx: Context) {
                 body.optString("registryPassword")
             } else null
             val created = try {
-                customApps.create(CustomAppsCore.fromJson(body), registryPassword, apps.reservedIds, takenPorts())
+                customApps.create(CustomAppsCore.requireKnownLibrary(CustomAppsCore.fromJson(body), apps.builtInCatalog), registryPassword, apps.reservedIds, takenPorts())
             } catch (e: IllegalArgumentException) {
                 return Response.error(400, e.message ?: "Invalid custom container")
             }
@@ -1033,7 +1036,7 @@ class Dashboard(private val ctx: Context) {
             } else null
             val clearRegistryPassword = body.optBoolean("clearRegistryPassword", false)
             val (previous, updated) = try {
-                customApps.update(id, CustomAppsCore.fromJson(body, existingId = id), registryPassword, clearRegistryPassword, apps.reservedIds, takenPorts())
+                customApps.update(id, CustomAppsCore.requireKnownLibrary(CustomAppsCore.fromJson(body, existingId = id), apps.builtInCatalog), registryPassword, clearRegistryPassword, apps.reservedIds, takenPorts())
             } catch (_: NoSuchElementException) {
                 return Response.error(404, "No custom container $id")
             } catch (e: IllegalArgumentException) {

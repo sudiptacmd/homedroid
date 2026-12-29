@@ -17,7 +17,7 @@ object Services {
 
     /** One process of a multi-service app, in its image's rootfs or in Alpine. */
     private fun serviceSpec(
-        app: AppDef, svc: ServiceDef, apps: Apps, alpine: Alpine, p: Paths, storageDir: String?,
+        app: AppDef, svc: ServiceDef, apps: Apps, alpine: Alpine, p: Paths, cfg: Config, storageDir: String?,
         procEnv: Map<String, String>,
     ): Spec {
         val rootfs = svc.image?.let { apps.imageDir(app, it) } ?: alpine.root
@@ -29,7 +29,17 @@ object Services {
         }.let { if (svc.replaceCmdWithArgs) CustomAppsCore.safeArgv(it) else it }
         val secret = if (svc.env.values.any { "{{secret}}" in it }) apps.secret(app) else ""
         val env = svc.env.mapValues { it.value.replace("{{secret}}", secret) }
-        val binds = svc.binds.map { (host, guest) ->
+        // A shared library belongs to other modules: only its private place is created here, and a folder on a
+        // card or drive (or a library this version no longer has) is waited for instead.
+        val library = app.usesLibrary?.takeIf { key -> svc.binds.any { it.first == CustomAppsCore.LIBRARY_BIND + key } }
+        val libraryDir = library?.let { apps.sharedLibraryDir(it, cfg, alpine) }
+        val libraryWait = library?.let { cfg.libraryStorageDir(it) ?: if (libraryDir == null) "$it library" else null }
+        val binds = svc.binds.mapNotNull { (host, guest) ->
+            if (host.startsWith(CustomAppsCore.LIBRARY_BIND)) {
+                if (libraryDir == null) return@mapNotNull null
+                if (libraryWait == null) libraryDir.mkdirs()
+                return@mapNotNull libraryDir.path to guest
+            }
             val path = when {
                 host == "@storage" -> storageDir ?: File(apps.dataDir(app), "storage").path
                 host == "@helpers" -> alpine.helpersDir.path
@@ -53,7 +63,7 @@ object Services {
         val effectiveProcEnv =
             if (svc.image != null && RootfsCore.envBinary(rootfs) == null) RootfsCore.hostSafeEnv(baseEnv + env) + procEnv
             else procEnv
-        return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), effectiveProcEnv)
+        return Spec("${app.id}-${svc.name}", waitFor(libraryWait, waitFor(storageDir.takeIf { usesStorage }, command)), effectiveProcEnv)
     }
 
     /**
@@ -122,7 +132,7 @@ object Services {
                     val binds = if (dir != null) listOf(dir to app.storagePath!!) else emptyList()
                     add(Spec(app.id, waitFor(dir, alpine.daemonCommand(app.id, app.run, app.env, binds)), procEnv))
                 } else {
-                    for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv))
+                    for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, c, dir, procEnv))
                 }
             }
         }

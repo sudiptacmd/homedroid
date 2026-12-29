@@ -9,8 +9,8 @@ import java.io.File
  * One process of a multi-service app. It runs in the pulled [image] (a key of
  * [AppDef.images]) or, without one, in Alpine. [run] replaces the image's own command;
  * [args] are appended to it. [binds] map "@data/<dir>" (kept in files/appdata/<app>/<dir>),
- * "@storage" (the app's data location), or "@helpers" (Homedroid helper scripts) onto guest
- * paths. Env values may use {{secret}}, a random per-app password.
+ * "@storage" (the app's data location), "@library/<key>" (a library other modules share, see
+ * [AppDef.usesLibrary]) or "@helpers" (Homedroid helper scripts) onto guest paths. Env values may use {{secret}}, a random per-app password.
  */
 class ServiceDef(
     val name: String,
@@ -99,6 +99,11 @@ class AppDef(
     val custom: Boolean = false,
     /** Homedroid's login in front of the app's web page; null when the app is reached directly. */
     val gate: GateSpec? = null,
+    /**
+     * A library ([storageShared] of other modules) this container mounts without owning it. It is never
+     * part of this app's own [storagePath], so clearing, removing or backing up this app leaves it alone.
+     */
+    val usesLibrary: String? = null,
 ) {
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
@@ -165,8 +170,12 @@ class Apps(ctx: Context, private val paths: Paths) {
         }
     }
 
-    /** Other installed apps using the same library as [app]. */
-    fun sharing(app: AppDef) = installed().filter { it.id != app.id && app.storageShared != null && it.storageKey == app.storageKey }
+    /** Other installed apps using the same library as [app], containers that mount it included. */
+    fun sharing(app: AppDef) = installed().filter { sharesLibrary(app, it) }
+
+    /** Where the shared library [key] is now, from the storage setting of the modules that own it; null if no module has it. */
+    fun sharedLibraryDir(key: String, cfg: Config, alpine: Alpine): File? =
+        sharedLibraryDir(builtInCatalog, key, cfg.libraryStorageDir(key), alpine.root)
 
     fun isInstalled(app: AppDef) = File(dir, app.id).exists()
 
@@ -185,6 +194,18 @@ class Apps(ctx: Context, private val paths: Paths) {
     }
 
     companion object {
+        /** Whether deleting [app]'s library would take files from [other] too. */
+        fun sharesLibrary(app: AppDef, other: AppDef): Boolean =
+            other.id != app.id && app.storageShared != null &&
+                (other.storageKey == app.storageKey || other.usesLibrary == app.storageShared)
+
+        /** The shared library [key]: the folder the user [configured], else its private place in Alpine. */
+        fun sharedLibraryDir(catalog: List<AppDef>, key: String, configured: String?, alpineRoot: File): File? {
+            // Sharing modules run in Alpine and name the same path there.
+            val path = catalog.firstOrNull { it.storageShared == key }?.storagePath ?: return null
+            return configured?.let(::File) ?: File(alpineRoot, path.trimStart('/'))
+        }
+
         fun parse(json: String): List<AppDef> {
             val arr = JSONArray(json)
             return (0 until arr.length()).map { i ->

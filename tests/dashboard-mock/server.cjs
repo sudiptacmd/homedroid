@@ -647,6 +647,16 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
       const slugify = v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
       const reserved = new Set(['ssh', 'web', 'tunnel', 'tailscale', 'camera', 'ai', 'wol', 'ir', 'battery', 'solver', 'repeater', 'network', 'custom', 'check-updates', 'update-all', 'minecraft', ...p.apps.filter(a => !a.def.custom).map(a => a.def.id)]);
       const splitArgs = raw => Array.isArray(raw) ? raw.map(String).filter(Boolean) : String(raw || '').trim().split(/\s+/).filter(Boolean);
+      const sharedLibrary = body => {
+        const key = String(body.sharedLibrary || '').trim();
+        if (!key) return {sharedLibrary: null, sharedLibraryPath: null};
+        if (!p.apps.some(a => !a.def.custom && a.def.storage?.shared === key)) fail(400, 'Choose a shared library from the list');
+        const path = String(body.sharedLibraryPath || '').trim().replace(/\/+$/, '');
+        if (!path) fail(400, 'Enter a container path for the shared library, such as /media');
+        const others = [body.storageGuestPath, ...(Array.isArray(body.volumes) ? body.volumes : []).map(v => v.guestPath)].filter(Boolean);
+        if (others.some(o => o === path || o.startsWith(`${path}/`) || path.startsWith(`${o}/`))) fail(400, 'The shared library needs a container path of its own, apart from the other folders');
+        return {sharedLibrary: key, sharedLibraryPath: path};
+      };
       const normalize = (body, existingId = null) => {
         const name = String(body.name || '').trim();
         if (!name || name.length > 60) fail(400, 'Enter a name (1–60 characters without control characters)');
@@ -665,6 +675,7 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
           volumes: Array.isArray(body.volumes) ? body.volumes : [],
           storageGuestPath: body.storageGuestPath ? String(body.storageGuestPath).trim() : null,
           storageLabel: body.storageGuestPath ? (body.storageLabel || `${name} data`) : null,
+          ...sharedLibrary(body),
           entrypoint: splitArgs(body.entrypoint), args: splitArgs(body.args),
           workdir: body.workdir ? String(body.workdir).trim() : null,
           sysvipc: !!body.sysvipc, registryUser: String(body.registryUser || '').trim(),
@@ -675,10 +686,13 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
         id: cfg.id, name: cfg.name, description: cfg.description,
         port: cfg.port, openable: cfg.openable, size: '', custom: true, images: {server: cfg.image},
         services: [{name: 'server', image: 'server'}], update: {kind: 'oci-remote'},
-        storage: cfg.storageGuestPath ? {path: cfg.storageGuestPath, label: cfg.storageLabel} : null,
+        storage: cfg.storageGuestPath ? {path: cfg.storageGuestPath, label: cfg.storageLabel} : null, usesLibrary: cfg.sharedLibrary,
       });
       if (s.length === 2 && method === 'GET') {
-        return send(res, {apps: customList().map(a => ({...a.customConfig}))});
+        const groups = new Map();
+        for (const a of p.apps) if (!a.def.custom && a.installed && a.def.storage?.shared) groups.set(a.def.storage.shared, [...(groups.get(a.def.storage.shared) || []), a.def]);
+        return send(res, {apps: customList().map(a => ({...a.customConfig})),
+          libraries: [...groups].map(([key, defs]) => ({key, label: defs[0].storage.label, apps: defs.map(d => d.name)}))});
       }
       if (s.length === 3 && s[2] === 'import' && method === 'POST') {
         const text = String(b.text || '').trim();
