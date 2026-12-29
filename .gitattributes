@@ -3,3 +3,5 @@
 # Patches and shell scripts are applied and run on Linux, also from Windows checkouts.
 *.patch text eol=lf
 *.sh text eol=lf
+# Shell shims run inside Alpine; CRLF from a Windows checkout breaks them ("redir error").
+app/src/main/assets/shims/* text eol=lf
