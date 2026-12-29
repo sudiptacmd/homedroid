@@ -13,7 +13,7 @@
     <string name="save">Зберегти та застосувати</string>
     <string name="battery">Дозволити роботу у фоновому режимі</string>
     <string name="logs">Журнали</string>
-    <string name="phantom_tip">Android 12+ завершує роботу застосунків із великою кількістю дочірніх процесів. Запустіть один раз з ПК:\n\nAndroid 14+: Параметри розробника → Вимкнути обмеження на дочірні процеси\n\nAndroid 12–13:\nadb shell device_config set_sync_disabled_for_tests persistent\nadb shell device_config put activity_manager max_phantom_processes 2147483647</string>
+    <string name="phantom_tip">Android 12+ завершує роботу застосунків із великою кількістю дочірніх процесів. Запустіть один раз з комп’ютера:\n\nAndroid 14+: Параметри розробника → Вимкнути обмеження на дочірні процеси\n\nAndroid 12–13:\nadb shell device_config set_sync_disabled_for_tests persistent\nadb shell device_config put activity_manager max_phantom_processes 2147483647</string>
     <string name="ipcam_start">Увімкнути доступ до камери та мікрофона IPCam</string>
     <string name="ipcam_stop">Зупинити доступ до IPCam</string>
 
@@ -99,7 +99,7 @@
     <string name="home_start_server">Запустити сервер</string>
     <string name="home_stop_server">Зупинити сервер</string>
     <string name="home_open_dashboard">Відкрити панель керування</string>
-    <string name="home_connect_wifi">Підключіться до Wi-Fi, щоб отримати доступ до панелі управління з інших ваших пристроїв.</string>
+    <string name="home_connect_wifi">Підключіться до Wi-Fi, щоб отримати доступ до панелі керування з інших ваших пристроїв.</string>
     <string name="home_connect_wifi_share">Підключіться до Wi-Fi, щоб поділитися адресою</string>
     <string name="home_dashboard_address">Адреса панелі керування</string>
     <string name="home_share">Поділитися</string>
@@ -109,7 +109,7 @@
     <string name="home_dashboard_login_body">Увійдіть за допомогою цього пароля, коли відкриваєте панель керування з іншого пристрою.</string>
     <string name="home_copy_password">Скопіювати пароль</string>
     <string name="home_stop_title">Зупинити сервер?</string>
-    <string name="home_stop_body">Доступ до застосунків, віддалених підключень, панелі управління та камер буде призупинено, доки ви не запустите сервер знову.</string>
+    <string name="home_stop_body">Доступ до застосунків, віддалених підключень, панелі керування та камер буде призупинено, доки ви не запустите сервер знову.</string>
     <string name="home_logs_all">Усі служби</string>
     <string name="home_logs_choose">Оберіть службу, щоб переглянути її останні дані.</string>
     <string name="home_no_activity">Поки що немає активності. Запустіть сервер, щоб переглянути журнали служби.</string>
@@ -164,7 +164,7 @@
 
     <string name="settings_language">Мова</string>
     <string name="settings_language_follows">Системні налаштування за замовчуванням відповідають налаштуванням телефону (%1$s).</string>
-    <string name="settings_language_note">Це змінює лише мову застосунку на телефоні. вебпанель керування використовує мову вашого браузера, якщо це підтримується.</string>
+    <string name="settings_language_note">Це змінює лише мову застосунку на телефоні Вебпанель керування використовує мову вашого браузера, якщо це підтримується.</string>
     <string name="settings_language_system">Системні налаштування за замовчуванням</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
@@ -294,7 +294,7 @@
     <string name="settings_lock_minutes_value">%1$d хв</string>
     <string name="settings_lock_seconds_value">%1$d с</string>
     <string name="settings_access">Доступ</string>
-    <string name="settings_dashboard_password">Пароль панелі управління</string>
+    <string name="settings_dashboard_password">Пароль панелі керування</string>
     <string name="settings_dashboard_password_body">Зміна пароля завершить сеанси в браузерах</string>
     <string name="settings_ssh_keys">Відкриті ключі SSH</string>
     <string name="settings_ssh_keys_body">Вибрати, хто може підключатися до цього телефону</string>
@@ -355,7 +355,7 @@
     <string name="settings_repeater_on_snackbar">Увімкнено. Запускається разом із сервером.</string>
     <string name="settings_repeater_permission">Репітер потребує дозволу на створення мережі Wi-Fi</string>
     <string name="settings_repeater_join">Підключіться до цієї мережі з іншого пристрою, а потім налаштуйте там проксі.</string>
-    <string name="settings_repeater_details">Мережа: %1$s\nПароль: %2$s\nПроксі: %3$s\nSOCKS5: %4$s\nАвтоналаштування: %5$s\n\nНа веб-панелі управління (Модулі, Повторювач Wi-Fi) є QR-код та покрокова інструкція для кожного пристрою.</string>
+    <string name="settings_repeater_details">Мережа: %1$s\nПароль: %2$s\nПроксі: %3$s\nSOCKS5: %4$s\nАвтоналаштування: %5$s\n\nНа вебпанелі керування (Модулі, Повторювач Wi-Fi) є QR-код та покрокова інструкція для кожного пристрою.</string>
     <string name="settings_ssh_port_sheet_body">Інший SSH-сервер на телефоні (наприклад, Termux) може вже використовувати %1$d.</string>
     <string name="settings_port">Порт</string>
     <string name="settings_port_support">1024–65535. Homedroid використовує 8080, 8800 та 8801.</string>
@@ -609,7 +609,7 @@
     <string name="apps_alpine_move_jump_jellyfin">Jellyfin 10.11 → 12.3 переносить свою базу даних, і це оновлення не можна скасувати.</string>
     <string name="apps_alpine_move_jump_adguard">AdGuard Home 0.107 → 1.0.</string>
     <string name="apps_alpine_move_jump_ffmpeg">ffmpeg отримує значне оновлення (8 → 9; ffmpeg у Jellyfin — 7 → 8).</string>
-    <string name="apps_alpine_move_backup">Спочатку створіть резервну копію. Скопіюйте дані ваших застосунків на інший телефон зі сторінки «Файли» веб-панелі управління або перемістіть модуль за допомогою опції «Перемістити» на панелі управління, залишивши опцію «Видалити зі старого телефону» не позначеною. </string>
+    <string name="apps_alpine_move_backup">Спочатку створіть резервну копію. Скопіюйте дані ваших застосунків на інший телефон зі сторінки «Файли» вебпанелі керування або перемістіть модуль за допомогою опції «Перемістити» на панелі керування, залишивши опцію «Видалити зі старого телефону» не позначеною. </string>
     <string name="apps_alpine_move_confirm">Перейти на Alpine %1$s та оновити</string>
     <string name="apps_setup_login_err_unsupported">%1$s не підтримує налаштування входу тут</string>
     <string name="apps_setup_login_ready">%1$s: дані для входу збережено — тепер доступно у вашій мережі</string>
