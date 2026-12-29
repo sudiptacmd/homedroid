@@ -112,7 +112,10 @@ object RootDisks : RootFeature {
         if (mountPoints.isEmpty()) return
         val cfg = Config(ctx)
         val names = Apps(ctx, Paths(ctx)).installed()
-            .filter { app -> mountPoints.any { RootDisksCore.isUnder(cfg.storageDir(app), it) } }
+            .filter { app ->
+                val dirs = listOf(cfg.storageDir(app), app.usesLibrary?.let(cfg::libraryStorageDir))
+                mountPoints.any { mount -> dirs.any { RootDisksCore.isUnder(it, mount) } }
+            }
             .flatMap { it.serviceNames }
         if (names.isNotEmpty()) ServerService.reconcile(ctx, forceRestart = names)
     }

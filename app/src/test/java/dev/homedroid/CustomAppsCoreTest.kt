@@ -51,6 +51,75 @@ class CustomAppsCoreTest {
         assertTrue(svc.replaceCmdWithArgs)
     }
 
+    private val catalog by lazy {
+        Apps.parse(listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile).readText())
+    }
+    private val sharing = CustomAppsCore.CustomAppConfig(
+        id = "", name = "copyparty", image = "copyparty/ac:1.20.29", port = 3923,
+        volumes = listOf(CustomAppsCore.VolumeMount("cfg", "/cfg")), sharedLibrary = "Media", sharedLibraryPath = "/media/",
+    )
+
+    @Test fun mountsASharedLibraryWithoutOwningIt() {
+        val c = CustomAppsCore.validate(sharing)
+        val def = CustomAppsCore.toAppDef(c)
+        assertEquals(listOf("@data/cfg" to "/cfg", "@library/Media" to "/media"), def.services.single().binds)
+        assertEquals("Media", def.usesLibrary)
+        // These decide what clear, remove and backup touch: the library must not be the container's own.
+        assertNull(def.storagePath)
+        assertNull(def.storageShared)
+        assertEquals("custom-copyparty", def.storageKey)
+
+        val both = CustomAppsCore.toAppDef(CustomAppsCore.validate(sharing.copy(storageGuestPath = "/w")))
+        assertEquals("/w", both.storagePath)
+        assertNull(both.storageShared)
+        assertEquals(listOf("@data/cfg" to "/cfg", "@storage" to "/w", "@library/Media" to "/media"), both.services.single().binds)
+
+        assertEquals(c, CustomAppsCore.parseStoredList("[${CustomAppsCore.toStoredJson(c)}]").single())
+        // Definitions saved before this field existed.
+        val old = CustomAppsCore.toStoredJson(c).apply { remove("sharedLibrary"); remove("sharedLibraryPath") }
+        assertNull(CustomAppsCore.parseStoredList("[$old]").single().sharedLibrary)
+    }
+
+    @Test fun rejectsUnknownLibrariesAndOverlappingPaths() {
+        fun fails(c: CustomAppsCore.CustomAppConfig) = assertThrows(IllegalArgumentException::class.java) {
+            CustomAppsCore.validate(CustomAppsCore.requireKnownLibrary(c, catalog))
+        }
+        CustomAppsCore.validate(CustomAppsCore.requireKnownLibrary(sharing, catalog))
+        for (key in listOf("media", "jellyfin", "../alpine", "/storage/emulated/0")) fails(sharing.copy(sharedLibrary = key))
+        for (path in listOf(null, "", "media", "/etc", "/cfg", "/cfg/media", "/a:b")) fails(sharing.copy(sharedLibraryPath = path))
+        fails(sharing.copy(volumes = listOf(CustomAppsCore.VolumeMount("x", "/media/x"))))
+        fails(sharing.copy(storageGuestPath = "/media"))
+        assertNull(CustomAppsCore.validate(sharing.copy(sharedLibrary = " ")).sharedLibraryPath)
+    }
+
+    @Test fun sharedLibrariesFollowTheirModulesStorage() {
+        assertEquals(
+            listOf(CustomAppsCore.SharedLibrary("Media", "Media library", listOf("Jellyfin", "qBittorrent"))),
+            CustomAppsCore.sharedLibraries(catalog) { it.id in setOf("jellyfin", "qbittorrent", "immich") },
+        )
+        assertTrue(CustomAppsCore.sharedLibraries(catalog) { false }.isEmpty())
+
+        val alpine = File("/data/files/alpine")
+        assertEquals(File("/data/files/alpine/media"), Apps.sharedLibraryDir(catalog, "Media", null, alpine))
+        assertEquals(File("/storage/AB-CD/Homedroid/Media"), Apps.sharedLibraryDir(catalog, "Media", "/storage/AB-CD/Homedroid/Media", alpine))
+        assertNull(Apps.sharedLibraryDir(catalog, "Gone", null, alpine))
+        // One storage setting and one Alpine path for every module sharing a library.
+        for ((key, apps) in catalog.filter { it.storageShared != null }.groupBy { it.storageShared }) {
+            assertEquals("$key", 1, apps.map { it.storagePath }.distinct().size)
+            assertTrue("$key", apps.all { it.services.isEmpty() && it.storageKey == key })
+        }
+    }
+
+    @Test fun deletingALibraryNamesTheContainersThatMountIt() {
+        val jellyfin = catalog.first { it.id == "jellyfin" }
+        val container = CustomAppsCore.toAppDef(CustomAppsCore.validate(sharing))
+        assertTrue(Apps.sharesLibrary(jellyfin, container))
+        assertTrue(Apps.sharesLibrary(jellyfin, catalog.first { it.id == "sonarr" }))
+        assertFalse(Apps.sharesLibrary(container, jellyfin))
+        assertFalse(Apps.sharesLibrary(jellyfin, jellyfin))
+        assertFalse(Apps.sharesLibrary(catalog.first { it.id == "immich" }, container))
+    }
+
     @Test fun rejectsReservedIdsBadImagesUnsafeMountsAndBadPorts() {
         val base = CustomAppsCore.CustomAppConfig(id = "my-app", name = "My App", image = "nginx:alpine", port = 8088)
 

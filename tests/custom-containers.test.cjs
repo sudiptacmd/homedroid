@@ -190,3 +190,57 @@ test('custom containers follow the All, Running and Installed filter, with or wi
   assert.equal(ctx.exports.modStage({...app, enabled: false}), 1);
   assert.equal(ctx.exports.modStage({...app, installed: false, state: 'stopped'}), 2);
 });
+
+test('the shared library picker offers only the phone\'s libraries and escapes their names', () => {
+  const start = script.indexOf('// ---- Custom containers'), end = script.indexOf('// ---- End custom containers', start);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const ctx = vm.createContext({t: s => s, esc});
+  vm.runInContext(script.slice(start, end) + '\nthis.field = customLibraryField;', ctx);
+  assert.equal(ctx.field([], {}), '', 'hidden without a library');
+  assert.equal(ctx.field(undefined, {}), '', 'hidden for an older phone');
+  const media = [{key: 'Media', label: 'Media library', apps: ['Jellyfin', 'qBittorrent']}];
+  assert.match(ctx.field(media, {}), /<option value="Media" translate="no">Media library \(Jellyfin, qBittorrent\)<\/option>/);
+  const saved = ctx.field(media, {sharedLibrary: 'Media', sharedLibraryPath: '/media'});
+  assert.match(saved, /<option value="Media" selected/);
+  assert.match(saved, /name="sharedLibraryPath"[^>]*value="\/media"/);
+  // Its modules were removed since: editing something else must not drop the choice.
+  assert.match(ctx.field([], {sharedLibrary: 'Media'}), /<option value="Media" selected/);
+  assert.doesNotMatch(ctx.field([{key: '"><img>', label: '<img>', apps: ['<img>']}], {sharedLibraryPath: '"><img>'}), /<img/);
+});
+
+test('mock server lists, saves and guards the shared library like the phone', async () => {
+  const srv = createMockServer({jobStepMs: 5, delayMs: 5, stopMs: 5});
+  await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+  try {
+    const req = async (method, p, body) => {
+      const res = await fetch(`http://127.0.0.1:${srv.address().port}/api/${p}`, {
+        method, headers: {Authorization: 'Bearer demo', 'Content-Type': 'application/json', 'X-Homedroid-Request': '1'},
+        body: body && JSON.stringify(body),
+      });
+      return {status: res.status, data: await res.json()};
+    };
+    const {libraries} = (await req('GET', 'modules/custom')).data;
+    const media = libraries.find(l => l.key === 'Media');
+    assert.equal(media.label, 'Media library');
+    assert.ok(media.apps.includes('Jellyfin'));
+    const base = {name: 'copyparty', image: 'copyparty/ac:1.20.29', port: 3923, volumes: [{name: 'cfg', guestPath: '/cfg'}]};
+    for (const bad of [{sharedLibrary: '/data', sharedLibraryPath: '/media'}, {sharedLibrary: 'Media'}, {sharedLibrary: 'Media', sharedLibraryPath: '/cfg'}]) {
+      assert.equal((await req('POST', 'modules/custom', {...base, ...bad})).status, 400);
+    }
+    const made = await req('POST', 'modules/custom', {...base, sharedLibrary: 'Media', sharedLibraryPath: '/media', install: true});
+    assert.equal(made.status, 200);
+    assert.equal((await req('GET', 'modules/custom/custom-copyparty')).data.sharedLibraryPath, '/media');
+    let apps;
+    for (let i = 0; i < 100; i++) {
+      apps = (await req('GET', 'modules')).data.apps;
+      if (apps.find(a => a.id === 'custom-copyparty').installed) break;
+      await new Promise(r => setTimeout(r, 20));
+    }
+    const card = apps.find(a => a.id === 'custom-copyparty');
+    assert.equal(card.storageLabel, null, 'no "delete the library" choice for a library it does not own');
+    assert.ok(apps.find(a => a.id === 'jellyfin').sharedWith.includes('copyparty'), 'deleting the library names the container');
+  } finally {
+    srv.closeAllConnections();
+    srv.close();
+  }
+});

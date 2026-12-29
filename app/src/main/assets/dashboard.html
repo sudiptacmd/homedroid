@@ -3080,6 +3080,12 @@ const DASH_ROWS = [
   ['One KEY=value per line. Supports {{secret}} for a generated password.', 'Um KEY=valor por linha. Suporta {{secret}} para gerar uma senha.', 'سطر واحد لكل KEY=value. يدعم {{secret}} لكلمة مرور مولّدة.', 'По одному KEY=value в строке. Поддерживается {{secret}} для сгенерированного пароля.', "Eine Zeile KEY=Wert pro Variable. {{secret}} erzeugt ein Passwort."],
   ['One name:/container/path per line. Kept inside app-private storage.', 'Um nome:/caminho/no/contêiner por linha. Guardado no armazenamento privado do app.', 'سطر واحد لكل name:/container/path. يُحفظ داخل التخزين الخاص بالتطبيق.', 'По одному name:/container/path в строке. Хранится в приватной папке приложения.', "Eine Zeile name:/pfad/im/container pro Ordner. Liegt im privaten Speicher der App."],
   ['Container path (like /media) movable to an SD card or USB drive.', 'Caminho no contêiner (como /media) movível para cartão SD ou USB.', 'مسار داخل الحاوية (مثل /media) قابل للنقل إلى بطاقة SD أو USB.', 'Путь в контейнере (например /media), который можно перенести на SD или USB.', "Container-Pfad (etwa /media), der auf eine SD-Karte oder ein USB-Laufwerk verschoben werden kann."],
+  ['Shared library (optional)', 'Biblioteca compartilhada (opcional)', 'مكتبة مشتركة (اختياري)', 'Общая библиотека (необязательно)', 'Gemeinsame Bibliothek (optional)'],
+  ['Shared library path', 'Caminho da biblioteca compartilhada', 'مسار المكتبة المشتركة', 'Путь к общей библиотеке', 'Pfad der gemeinsamen Bibliothek'],
+  ['Shows the files other modules already use at this container path, without copying them. The container can change and delete them; clearing or removing the container leaves them alone.', 'Mostra neste caminho do contêiner os arquivos que outros módulos já usam, sem copiá-los. O contêiner pode alterá-los e excluí-los; limpar ou remover o contêiner não mexe neles.', 'يعرض في هذا المسار داخل الحاوية الملفات التي تستخدمها وحدات أخرى بالفعل، دون نسخها. يمكن للحاوية تغييرها وحذفها؛ أما مسح بيانات الحاوية أو إزالتها فلا يمسّها.', 'Показывает по этому пути в контейнере файлы, которые уже используют другие модули, без копирования. Контейнер может изменять и удалять их; очистка или удаление самого контейнера их не затрагивает.', 'Zeigt unter diesem Container-Pfad die Dateien, die andere Module bereits nutzen, ohne sie zu kopieren. Der Container kann sie ändern und löschen; beim Leeren oder Entfernen des Containers bleiben sie erhalten.'],
+  ['Choose a shared library from the list', 'Escolha uma biblioteca compartilhada da lista', 'اختر مكتبة مشتركة من القائمة', 'Выберите общую библиотеку из списка', 'Wähle eine gemeinsame Bibliothek aus der Liste'],
+  ['Enter a container path for the shared library, such as /media', 'Digite um caminho no contêiner para a biblioteca compartilhada, como /media', 'أدخل مسارًا داخل الحاوية للمكتبة المشتركة، مثل /media', 'Введите путь в контейнере для общей библиотеки, например /media', 'Gib einen Container-Pfad für die gemeinsame Bibliothek ein, etwa /media'],
+  ['The shared library needs a container path of its own, apart from the other folders', 'A biblioteca compartilhada precisa de um caminho próprio no contêiner, separado das outras pastas', 'تحتاج المكتبة المشتركة إلى مسار خاص بها داخل الحاوية، منفصل عن المجلدات الأخرى', 'Общей библиотеке нужен отдельный путь в контейнере, не пересекающийся с другими папками', 'Die gemeinsame Bibliothek braucht einen eigenen Container-Pfad, getrennt von den anderen Ordnern'],
   ['Parsed! Review the fields below before saving.', 'Analisado! Revise os campos abaixo antes de salvar.', 'تم التحليل! راجع الحقول أدناه قبل الحفظ.', 'Разобрано! Проверьте поля ниже перед сохранением.', "Eingelesen! Prüfe die Felder unten, bevor du speicherst."],
   ['A custom image runs with Homedroid’s own access. It is not isolated like a Docker container: it can read and change Homedroid’s files, including other modules’ data and saved passwords, read the phone’s shared storage and SD card if Homedroid can, and use root if you granted root to Homedroid. Only run images you trust.', 'Uma imagem personalizada é executada com o mesmo acesso do Homedroid. Ela não é isolada como um contêiner Docker: pode ler e alterar os arquivos do Homedroid, inclusive dados de outros módulos e senhas salvas, ler o armazenamento compartilhado e o cartão SD se o Homedroid puder, e usar root se você tiver concedido root ao Homedroid. Execute apenas imagens em que você confia.', 'تعمل الصورة المخصّصة بصلاحيات Homedroid نفسها. وهي ليست معزولة مثل حاوية Docker: يمكنها قراءة ملفات Homedroid وتغييرها، بما في ذلك بيانات الوحدات الأخرى وكلمات المرور المحفوظة، وقراءة التخزين المشترك وبطاقة SD إذا كان Homedroid يستطيع ذلك، واستخدام root إذا منحته لـ Homedroid. شغّل فقط الصور التي تثق بها.', 'Свой образ работает с тем же доступом, что и Homedroid. Он не изолирован, как контейнер Docker: он может читать и изменять файлы Homedroid, включая данные других модулей и сохранённые пароли, читать общую память и SD-карту, если это может Homedroid, и использовать root, если вы выдали его Homedroid. Запускайте только образы, которым доверяете.', "Ein eigenes Image läuft mit den Zugriffsrechten von Homedroid. Es ist nicht wie ein Docker-Container isoliert: Es kann die Dateien von Homedroid lesen und ändern, auch die Daten anderer Module und gespeicherte Passwörter, den gemeinsamen Speicher und die SD-Karte des Handys lesen, sofern Homedroid das kann, und Root verwenden, falls du Homedroid Root gewährt hast. Führe nur Images aus, denen du vertraust."],
   ['Not isolated like Docker: runs with Homedroid’s own access.', 'Sem o isolamento do Docker: usa o mesmo acesso do Homedroid.', 'غير معزولة مثل Docker: تعمل بصلاحيات Homedroid نفسها.', 'Без изоляции Docker: работает с доступом самого Homedroid.', "Nicht wie bei Docker isoliert: läuft mit den Zugriffsrechten von Homedroid."],
@@ -5615,11 +5621,29 @@ function customParseVolumes(text) {
 function customFormatArgs(list) {
   return (list || []).map(a => /[\s"'\\]/.test(a) ? `"${a.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : a).join(' ');
 }
-async function customContainerForm(existing = null, installed = false) {
+/** The library picker: only libraries modules share, never a phone path. Empty when the phone has none (or is older). */
+function customLibraryField(libraries, c) {
+  const list = [...(libraries || [])];
+  if (c.sharedLibrary && !list.some(l => l.key === c.sharedLibrary)) list.push({key: c.sharedLibrary, label: c.sharedLibrary, apps: []});
+  if (!list.length) return '';
+  return `<div class="ai-row">
+        <label class="field">Shared library (optional)<select name="sharedLibrary">
+          <option value="">None</option>
+          ${list.map(l => `<option value="${esc(l.key)}"${l.key === c.sharedLibrary ? ' selected' : ''} translate="no">${esc(t(l.label))}${l.apps?.length ? ` (${esc(l.apps.join(', '))})` : ''}</option>`).join('')}
+        </select></label>
+        <label class="field">Shared library path<input name="sharedLibraryPath" class="mono" value="${esc(c.sharedLibraryPath || '')}" placeholder="/media" spellcheck="false"></label>
+      </div>
+      <div class="hint">Shows the files other modules already use at this container path, without copying them. The container can change and delete them; clearing or removing the container leaves them alone.</div>`;
+}
+/** Libraries this phone offers; the form still opens without them. */
+async function customLibraries() {
+  try { return (await api('modules/custom')).libraries || []; } catch { return []; }
+}
+async function customContainerForm(existing = null, installed = false, libraries = []) {
   const editing = !!existing;
   const c = existing || {
     id: '', name: '', image: '', description: '', port: 0, openable: true,
-    env: {}, volumes: [], storageGuestPath: '', storageLabel: '',
+    env: {}, volumes: [], storageGuestPath: '', storageLabel: '', sharedLibrary: '', sharedLibraryPath: '',
     entrypoint: [], args: [], workdir: '', sysvipc: false, registryUser: '', hasRegistryPassword: false,
   };
   const dlg = $('#modal'), form = $('#modalForm');
@@ -5651,6 +5675,7 @@ async function customContainerForm(existing = null, installed = false) {
       <label class="field">Environment variables<textarea name="env" rows="3" class="mono" spellcheck="false" placeholder="PORT=8088">${esc(customFormatEnv(c.env))}</textarea><span class="hint">One KEY=value per line. Supports {{secret}} for a generated password.</span></label>
       <label class="field">Persistent folders<textarea name="volumes" rows="2" class="mono" spellcheck="false" placeholder="data:/data">${esc(customFormatVolumes(c.volumes))}</textarea><span class="hint">One name:/container/path per line. Kept inside app-private storage.</span></label>
       <label class="field">Library folder (optional)<input name="storageGuestPath" class="mono" value="${esc(c.storageGuestPath || '')}" placeholder="/media" spellcheck="false"><span class="hint">Container path (like /media) movable to an SD card or USB drive.</span></label>
+      ${customLibraryField(libraries, c)}
       <details${advOpen ? ' open' : ''}>
         <summary style="cursor:pointer;font-weight:500">Advanced</summary>
         <div class="ipcam-stack" style="margin-top:10px">
@@ -5679,6 +5704,7 @@ async function customContainerForm(existing = null, installed = false) {
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
     </div>`;
   const f = form.elements;
+  if (f.sharedLibrary) f.sharedLibrary.onchange = () => { if (f.sharedLibrary.value && !f.sharedLibraryPath.value.trim()) f.sharedLibraryPath.value = '/media'; };
   const errEl = $('[data-custom-error]', form);
   const parseBtn = $('[data-custom-parse]', form);
   const importMsg = $('[data-custom-import-msg]', form);
@@ -5726,6 +5752,8 @@ async function customContainerForm(existing = null, installed = false) {
           env: customParseEnv(f.env.value),
           volumes: customParseVolumes(f.volumes.value),
           storageGuestPath: f.storageGuestPath.value.trim() || null,
+          sharedLibrary: f.sharedLibrary?.value || null,
+          sharedLibraryPath: f.sharedLibrary?.value ? f.sharedLibraryPath.value.trim() : null,
           entrypoint: f.entrypoint.value.trim(),
           args: f.args.value.trim(),
           workdir: f.workdir.value.trim() || null,
@@ -5750,7 +5778,7 @@ async function customContainerForm(existing = null, installed = false) {
   return outcome;
 }
 async function addCustomMod() {
-  const payload = await customContainerForm(null, false);
+  const payload = await customContainerForm(null, false, await customLibraries());
   if (!payload) return;
   try {
     const res = await api('modules/custom', {method: 'POST', body: payload});
@@ -5763,7 +5791,7 @@ async function editCustomMod(id) {
   let current;
   try { current = await api(`modules/custom/${encodeURIComponent(id)}`); }
   catch (e) { toast(e.message, true); return; }
-  const payload = await customContainerForm(current, !!x?.installed);
+  const payload = await customContainerForm(current, !!x?.installed, await customLibraries());
   if (!payload) return;
   try {
     const res = await api(`modules/custom/${encodeURIComponent(id)}`, {method: 'PUT', body: payload});

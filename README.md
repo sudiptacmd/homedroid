@@ -834,7 +834,16 @@ fraction of your line speed because one radio serves both connections. Turn it o
 - Ports must be 1024 or higher and free. Images that need root privileges, Linux capabilities or their own network may not work.
 - A tag such as `:latest` can change. Homedroid compares the registry's digest and offers **Update** (and **Update all**) when it does. Automatic module updates skip your own images, so new code only arrives when you ask for it. Pin `@sha256:…` to never change.
 - Registries must use HTTPS. A saved registry password is encrypted on the phone and cleared when the image moves to another registry.
+- **Shared library** shows the files that Jellyfin, qBittorrent, Radarr and other modules already share (the **Media library**) at a path you choose in the container, wherever that library is stored. Nothing is copied or moved, and clearing or removing the container leaves it alone. The container itself can change and delete those files.
 - Your container definitions are not part of module backups, and these containers cannot be moved between clustered phones.
+
+For example, to browse and download the Media library with [copyparty](https://github.com/9001/copyparty), paste this under **Import from docker run or docker-compose.yml** and press **Parse**:
+
+```sh
+docker run --name copyparty -p 3923:3923 -e PRTY_NO_IFADDR=1 -v cfg:/cfg copyparty/ac:1.20.29 -a admin:change-me -v /media::r,admin --hist /cfg/hist -e2dsa
+```
+
+Replace `change-me` under **Advanced → Arguments**, choose the **Media library** under **Shared library** with the path `/media`, and press **Save & install**. Log in on port 3923 with the password. `r` lets copyparty only read; use `A` instead to upload, move and delete too.
 
 ## Module backups and restore
 

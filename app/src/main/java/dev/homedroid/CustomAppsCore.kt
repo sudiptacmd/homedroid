@@ -21,6 +21,9 @@ object CustomAppsCore {
      */
     const val ID_PREFIX = "custom-"
 
+    /** Bind source of a shared library, followed by its key; resolved where the modules sharing it keep it. */
+    const val LIBRARY_BIND = "@library/"
+
     /** Built-in non-catalog module IDs and route segments that a custom app ID must never collide with. */
     val RESERVED_IDS = setOf(
         "ssh", "web", "tunnel", "tailscale", "camera", "ai", "wol", "ir", "battery", "solver",
@@ -30,6 +33,8 @@ object CustomAppsCore {
     private val RESERVED_PORTS = setOf(8080, 8800, 8801)
     private val ID_RE = Regex("^[a-z0-9][a-z0-9-]{1,39}$")
     private val VOL_NAME_RE = Regex("^[a-z0-9][a-z0-9_-]{0,31}$")
+    private val LIBRARY_KEY_RE = Regex("^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
+    private const val UNKNOWN_LIBRARY = "Choose a shared library from the list"
     private val ENV_KEY_RE = Regex("^[A-Za-z_][A-Za-z0-9_]{0,127}$")
     private val IMAGE_REF_RE = Regex(
         "^(?:(?:localhost(?::[0-9]{1,5})?|[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+(?::[0-9]{1,5})?|[a-zA-Z0-9-]+:[0-9]{1,5})/)?[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*(?::[A-Za-z0-9_][A-Za-z0-9._-]{0,127})?(?:@sha256:[0-9a-f]{64})?$",
@@ -56,6 +61,9 @@ object CustomAppsCore {
         val volumes: List<VolumeMount> = emptyList(),
         val storageGuestPath: String? = null,
         val storageLabel: String? = null,
+        /** A library that catalog modules share ([AppDef.storageShared], such as "Media"), mounted at [sharedLibraryPath]. */
+        val sharedLibrary: String? = null,
+        val sharedLibraryPath: String? = null,
         val entrypoint: List<String> = emptyList(),
         val args: List<String> = emptyList(),
         val workdir: String? = null,
@@ -178,6 +186,18 @@ object CustomAppsCore {
             if (!seenPaths.add(gPath)) throw IllegalArgumentException("Duplicate container mount path \"$gPath\"")
             VolumeMount(vName, gPath)
         }
+        val sharedLibrary = raw.sharedLibrary?.trim()?.ifEmpty { null }
+        val sharedLibraryPath = if (sharedLibrary == null) null else {
+            if (!LIBRARY_KEY_RE.matches(sharedLibrary)) throw IllegalArgumentException(UNKNOWN_LIBRARY)
+            val path = raw.sharedLibraryPath?.trim()?.ifEmpty { null }
+                ?: throw IllegalArgumentException("Enter a container path for the shared library, such as /media")
+            normalizeGuestPath(path).also { p ->
+                // A mount inside the other one would put this container's folders into the shared library, or hide them.
+                if (seenPaths.any { it == p || it.startsWith("$p/") || p.startsWith("$it/") }) {
+                    throw IllegalArgumentException("The shared library needs a container path of its own, apart from the other folders")
+                }
+            }
+        }
         val entrypoint = validateArgs(raw.entrypoint, "Command")
         val args = validateArgs(raw.args, "Arguments")
         val workdir = raw.workdir?.trim()?.ifEmpty { null }?.let { w ->
@@ -199,6 +219,8 @@ object CustomAppsCore {
             volumes = volumes,
             storageGuestPath = storageGuestPath,
             storageLabel = storageLabel,
+            sharedLibrary = sharedLibrary,
+            sharedLibraryPath = sharedLibraryPath,
             entrypoint = entrypoint,
             args = args,
             workdir = workdir,
@@ -206,6 +228,21 @@ object CustomAppsCore {
             registryUser = registryUser,
             hasRegistryPassword = raw.hasRegistryPassword,
         )
+    }
+
+    /** A library that installed catalog modules share, offered to containers. */
+    data class SharedLibrary(val key: String, val label: String, val apps: List<String>)
+
+    /** The shared libraries of [catalog] with the names of the modules in [installed] that use them; unused ones are left out. */
+    fun sharedLibraries(catalog: List<AppDef>, installed: (AppDef) -> Boolean): List<SharedLibrary> =
+        catalog.filter { it.storageShared != null && !it.custom && installed(it) }.groupBy { it.storageShared!! }
+            .map { (key, apps) -> SharedLibrary(key, apps.first().storageLabel ?: key, apps.map { it.name }) }
+
+    /** Only a library the catalog declares can be mounted, never a path of the caller's choosing. */
+    fun requireKnownLibrary(c: CustomAppConfig, catalog: List<AppDef>): CustomAppConfig {
+        val key = c.sharedLibrary?.trim()?.ifEmpty { null } ?: return c
+        if (catalog.none { !it.custom && it.storageShared == key }) throw IllegalArgumentException(UNKNOWN_LIBRARY)
+        return c
     }
 
     fun validImageRef(ref: String): Boolean {
@@ -276,6 +313,7 @@ object CustomAppsCore {
         val binds = buildList {
             for (v in c.volumes) add("@data/${v.name}" to v.guestPath)
             if (c.storageGuestPath != null) add("@storage" to c.storageGuestPath)
+            if (c.sharedLibrary != null && c.sharedLibraryPath != null) add("$LIBRARY_BIND${c.sharedLibrary}" to c.sharedLibraryPath)
         }
         val svc = ServiceDef(
             name = "server",
@@ -302,6 +340,7 @@ object CustomAppsCore {
             storagePath = c.storageGuestPath,
             storageLabel = c.storageLabel,
             storageShared = null,
+            usesLibrary = c.sharedLibrary,
             noticePattern = null,
             noticeText = null,
             images = mapOf("server" to c.image),
@@ -329,6 +368,8 @@ object CustomAppsCore {
         })
         .put("storageGuestPath", c.storageGuestPath ?: JSONObject.NULL)
         .put("storageLabel", c.storageLabel ?: JSONObject.NULL)
+        .put("sharedLibrary", c.sharedLibrary ?: JSONObject.NULL)
+        .put("sharedLibraryPath", c.sharedLibraryPath ?: JSONObject.NULL)
         .put("entrypoint", JSONArray(c.entrypoint))
         .put("args", JSONArray(c.args))
         .put("workdir", c.workdir ?: JSONObject.NULL)
@@ -383,6 +424,8 @@ object CustomAppsCore {
             volumes = volumes,
             storageGuestPath = if (o.isNull("storageGuestPath")) null else o.optString("storageGuestPath").ifEmpty { null },
             storageLabel = if (o.isNull("storageLabel")) null else o.optString("storageLabel").ifEmpty { null },
+            sharedLibrary = if (o.isNull("sharedLibrary")) null else o.optString("sharedLibrary").ifEmpty { null },
+            sharedLibraryPath = if (o.isNull("sharedLibraryPath")) null else o.optString("sharedLibraryPath").ifEmpty { null },
             entrypoint = stringList("entrypoint"),
             args = stringList("args"),
             workdir = if (o.isNull("workdir")) null else o.optString("workdir").ifEmpty { null },
