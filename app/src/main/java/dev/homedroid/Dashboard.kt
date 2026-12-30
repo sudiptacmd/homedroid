@@ -119,7 +119,8 @@ class Dashboard(private val ctx: Context) {
                 val check = gateAuths.getOrPut(app.id) { GateAuth(spec.auth, { spec.authFile?.let(::alpineFile) }, spec.internalPort) }
                 val gate = AppGate(app.name, app.port, spec.internalPort, check, spec.rewriteHost, COOKIE,
                     session = { r -> synchronized(auth) { auth.session(r.cookie(COOKIE)) } },
-                    login = ::gateLogin, allowed = firewall::allows, enforce = { app.id !in cfg.gateOff })
+                    login = ::gateLogin, allowed = firewall::allows,
+                    enforce = { GatePolicyCore.enabled(app.id, cfg.gateOff) })
                 try {
                     gate.start()
                     gates[app.id] = gate
@@ -663,7 +664,9 @@ class Dashboard(private val ctx: Context) {
             // real text comes from GET /api/modules/<id>/notice when the user asks for it.
             if (installed && !cfg.isDisabled(a.id)) apps.fileNotice(a, alpine.root, mask = true)?.let { o.put("notice", it).put("hasLoginNotice", true) }
             o.put("services", jsonArray(a.serviceNames))
-            if (installed && a.gate != null) o.put("gate", JSONObject().put("enabled", a.id !in cfg.gateOff).put("ungated", a.id in ungated))
+            if (installed && a.gate != null) o.put("gate", JSONObject()
+                .put("enabled", GatePolicyCore.enabled(a.id, cfg.gateOff))
+                .put("ungated", a.id in ungated))
             appState(o, a)
         })
         core.put(JSONObject().put("id", "camera").put("name", "IPCam")
@@ -1119,6 +1122,10 @@ class Dashboard(private val ctx: Context) {
     private fun moduleAction(id: String, action: String, r: Request): Response {
         if (action == "gate-on" || action == "gate-off") {
             if (apps.catalog.none { it.id == id && it.gate != null }) return Response.error(404, "This module has no Homedroid login")
+            if (!GatePolicyCore.canEnable(id)) {
+                return if (action == "gate-off") Response.ok()
+                else Response.error(409, "JDownloader 2 is intentionally available without the Homedroid login")
+            }
             cfg.gateOff = if (action == "gate-off") cfg.gateOff + id else cfg.gateOff - id
             return Response.ok()
         }
