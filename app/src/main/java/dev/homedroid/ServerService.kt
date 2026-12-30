@@ -87,6 +87,34 @@ class ServerService : Service() {
         }
 
         /**
+         * Held from reading [PausedApps] until the daemons planned from it have started, so one that was just paused can't
+         * be started from an older plan. Taken before the Supervisor's own lock; nothing in it waits for the root thread.
+         */
+        private val planLock = Any()
+
+        /**
+         * Runs [block] with the chroot daemons [serviceNames] stopped and their owning [appIds] held in [PausedApps],
+         * so a reconcile in the meantime can't start them again while a USB disk moves under them.
+         *
+         * A daemon that can't be stopped throws: going on would unmount or remount a disk a live chroot daemon still
+         * holds open, which fails half way and leaves the mount inconsistent.
+         */
+        internal fun <T> withDaemonsPausedForDisk(
+            ctx: Context,
+            appIds: Collection<String>,
+            serviceNames: Collection<String>,
+            block: () -> T,
+        ): T {
+            if (serviceNames.isEmpty()) return block()
+            return PausedApps.during(appIds) {
+                // Not through [worker]: a stopping server waits there for the root thread, which runs this.
+                synchronized(planLock) { supervisor?.remove(serviceNames) }
+                RootChroot.requireStopped(ctx, serviceNames)
+                block()
+            }
+        }
+
+        /**
          * Saves the "keep logs in memory only" setting and applies it without a full restart:
          * service and job logs follow [LogStore] at once, the shell startup file is rewritten
          * (new shells only), and a reconcile restarts just sshd (its session-log argument changes)
@@ -347,16 +375,18 @@ class ServerService : Service() {
         refreshAlpine(paths, alpine)
         alpine.refreshShellRc()
         val gated = syncDomainsAndGate(paths, alpine, cfg)
-        val next = Supervisor(
-            paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
-            rootSignal = RootChroot.stopHook(this), onExit = RootChroot.exitHook(this),
-            beforeStart = RootChroot.handbackHook(this),
-            startWaits = Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
-        )
-        if (stopping) return
-        ownedSupervisor = next
-        supervisor = next
-        next.start()
+        synchronized(planLock) {
+            val next = Supervisor(
+                paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
+                rootSignal = RootChroot.stopHook(this), onExit = RootChroot.exitHook(this),
+                beforeStart = RootChroot.handbackHook(this), mayStart = RootChroot.startHook(this),
+                startWaits = Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
+            )
+            if (stopping) return
+            ownedSupervisor = next
+            supervisor = next
+            next.start()
+        }
         // Root features (opt-in) re-apply themselves in the background; nothing runs su while they're off.
         Root.get(this).refresh()
         // tailscaled keeps its own state, but settings changed while it was off still need applying.
@@ -458,8 +488,10 @@ class ServerService : Service() {
         refreshAlpine(paths, alpine)
         val cfg = Config(this)
         val gated = syncDomainsAndGate(paths, alpine, cfg)
-        val desired = Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot())
-        val plan = sv.reconcile(desired, forceRestart, Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()))
+        val plan = synchronized(planLock) {
+            val skip = gated + PausedApps.snapshot()
+            sv.reconcile(Services.enabled(this, paths, cfg, skipAppIds = skip), forceRestart, Services.startWaits(this, paths, cfg, skipAppIds = skip))
+        }
         Root.get(this).refresh()
         if (cfg.tailscaleEnabled && plan.toStart.any { it.name == "tailscaled" }) {
             Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
@@ -603,7 +635,7 @@ class ServerService : Service() {
         val error = try {
             if (action == ACTION_CLEAR) {
                 if (!apps.isInstalled(app)) throw java.io.IOException("${app.name} isn't installed")
-                withAppStopped(app) {
+                withAppStopped(app, includeLibrary = true) {
                     wipe(app, apps, alpine, deleteLibrary)
                     // Recreates the default settings the install script writes.
                     val rc = alpine.run(app.install, Jobs::line, progress = true)
@@ -622,7 +654,7 @@ class ServerService : Service() {
                 restartServices = group.serviceNames.toSet()
                 // Stop affected apps first: packages and images are replaced under them. They stay
                 // installed throughout, even if the update fails half way or Android kills the app.
-                withAppsStopped(group.appIds, group.serviceNames) {
+                withAppsStopped(group.appIds, group.serviceNames, includeAlpine = apkUpgrade, includeLibrary = true) {
                     alpine.ensure(Jobs::line)
                     if (apkUpgrade) {
                         Jobs.line("Upgrading Alpine packages")
@@ -634,22 +666,25 @@ class ServerService : Service() {
             } else if (install) {
                 installApp(app, apps, alpine, paths)
             } else {
-                // Stop it before deleting its files.
-                apps.markInstalled(app, false)
-                val routeRemoved = removeTailscaleRoute(app)
-                reconcileSync()
-                if (routeRemoved) applyTailscaleAsync(paths)
-                val rc = alpine.run(app.uninstall, Jobs::line)
-                // Images are just programs; the app's data lives in appdata/ and is kept.
-                for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))
-                if (deleteData) wipe(app, apps, alpine, deleteLibrary)
-                if (rc == 0) null else "uninstall script exited with $rc"
+                // Stop it and hand its chroot files back BEFORE the install marker is touched: a recovery that fails
+                // (no root, chown failed) must leave the app installed and supervised.
+                withAppStopped(app, includeLibrary = true) {
+                    apps.markInstalled(app, false)
+                    val routeRemoved = removeTailscaleRoute(app)
+                    reconcileSync()
+                    if (routeRemoved) applyTailscaleAsync(paths)
+                    val rc = alpine.run(app.uninstall, Jobs::line)
+                    // Images are just programs; the app's data lives in appdata/ and is kept.
+                    for (key in app.images.keys) alpine.removeGuestHost(apps.imageDir(app, key))
+                    if (deleteData) wipe(app, apps, alpine, deleteLibrary)
+                    if (rc == 0) null else "uninstall script exited with $rc"
+                }
             }
         } catch (e: Exception) {
             e.message ?: e.toString()
         }
         Jobs.finish(error)
-        if (apps.isInstalled(app) && (install || action == ACTION_CLEAR || action == ACTION_UPDATE)) {
+        if (apps.isInstalled(app) && (install || action == ACTION_CLEAR || action == ACTION_UPDATE || action == ACTION_UNINSTALL)) {
             worker.execute { reconcileNow(forceRestart = restartServices) }
         }
         when (action) {
@@ -665,15 +700,20 @@ class ServerService : Service() {
      * Runs [block] with only [app]'s services stopped; the rest of the server keeps running.
      * [PausedApps] keeps a relaunch in the meantime from starting them again.
      */
-    private fun <T> withAppStopped(app: AppDef, block: () -> T): T =
-        withAppsStopped(listOf(app.id), app.serviceNames, block)
+    private fun <T> withAppStopped(app: AppDef, includeLibrary: Boolean = false, block: () -> T): T =
+        withAppsStopped(listOf(app.id), app.serviceNames, block = block, includeLibrary = includeLibrary)
 
     private fun <T> withAppsStopped(
         appIds: Collection<String>,
         serviceNames: Collection<String>,
+        includeAlpine: Boolean = false,
+        includeLibrary: Boolean = false,
         block: () -> T,
     ): T = PausedApps.during(appIds) {
         removeDaemonsSync(serviceNames)
+        // Their files may belong to root now: an update, backup, backup restore, move or clear reads and replaces
+        // them as the app. The library is recovered too when it lives inside this app's own storage.
+        RootChroot.recoverApps(this, appIds, serviceNames, includeAlpine, includeLibrary)
         block()
     }
 
@@ -689,16 +729,15 @@ class ServerService : Service() {
         Backups(this).run(ids, scheduled, pauseOnly())
     }
 
-    /** Runs a block with only that module's services stopped, and starts them again however it ends; a module turned off stays off. */
-    private fun pauseOnly(): (AppDef, () -> Unit) -> Unit {
-        val cfg = Config(this)
-        return { app, block ->
-            if (cfg.isDisabled(app.id)) block()
-            else try {
-                withAppStopped(app, block)
-            } finally {
-                runCatching { reconcileSync() }.onFailure { Jobs.line("Couldn't restart ${app.name}: ${it.message ?: it.javaClass.simpleName}") }
-            }
+    /**
+     * Runs a block with only that module's services stopped, and starts them again however it ends. A module
+     * turned off stays off, but is held too: its files may still have to come back from the chroot.
+     */
+    private fun pauseOnly(): (AppDef, () -> Unit) -> Unit = { app, block ->
+        try {
+            withAppStopped(app, includeLibrary = true, block = block)
+        } finally {
+            runCatching { reconcileSync() }.onFailure { Jobs.line("Couldn't restart ${app.name}: ${it.message ?: it.javaClass.simpleName}") }
         }
     }
 
@@ -762,6 +801,7 @@ class ServerService : Service() {
         PausedApps.during(group.appIds) {
             try {
                 removeDaemonsSync(group.serviceNames)
+                RootChroot.recoverApps(this, group.appIds, group.serviceNames, includeAlpine = apkUpgrade, includeLibrary = true)
                 var apkUpgradeError: String? = null
                 if (apkUpgrade) {
                     Jobs.line("Upgrading Alpine packages")
@@ -985,13 +1025,15 @@ class ServerService : Service() {
                         continue
                     }
                     if (res.status != 200) throw java.io.IOException(try { org.json.JSONObject(res.text()).optString("error") } catch (_: Exception) { "" }.ifEmpty { "${src.name} answered ${res.status}" })
-                    // Replace this phone's settings and database; a library is merged, never emptied.
-                    for (p in app.data) alpine.removeGuest(p)
-                    val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
-                    apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
-                    AppArchive.read(roots, res.body, foldersOnly = true) { done ->
-                        Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY)
-                        if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+                    withAppStopped(app, includeLibrary = true) {
+                        // Replace this phone's settings and database; a library is merged, never emptied.
+                        for (p in app.data) alpine.removeGuest(p)
+                        val lib = apps.libraryDir(app, cfg, alpine)?.canonicalFile
+                        apps.dataDir(app).listFiles().orEmpty().filter { lib == null || it.canonicalFile != lib }.forEach(alpine::removeGuestHost)
+                        AppArchive.read(roots, res.body, foldersOnly = true) { done ->
+                            Jobs.reportBytes(done, total.takeIf { it > 0 }, JobProgressCore.PHASE_COPY)
+                            if (done - shown >= maxOf(total / 20, 32L shl 20)) { shown = done; Jobs.line("  ${mb(done)} of ${mb(total)}") }
+                        }
                     }
                     break
                 } finally {

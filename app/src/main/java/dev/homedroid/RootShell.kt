@@ -19,6 +19,7 @@ class RootShell(private val argv: List<String>) {
         val outcome get() = RootCore.Outcome.of(code, output)
     }
 
+    private var retired = false
     private var process: Process? = null
     private var writer: OutputStreamWriter? = null
     /** Lines read by the reader thread; null marks the end of the stream. */
@@ -56,7 +57,7 @@ class RootShell(private val argv: List<String>) {
      * (its state is unknown); the next call opens a new one.
      */
     @Synchronized fun run(script: String, timeoutMs: Long = RootCore.COMMAND_TIMEOUT_MS): Result {
-        if (!open()) return Result(RootCore.NO_SHELL_CODE, "")
+        if (retired || !open()) return Result(RootCore.NO_SHELL_CODE, "")
         val marker = RootCore.marker(random.nextLong())
         val queue = lines!!
         try {
@@ -86,6 +87,9 @@ class RootShell(private val argv: List<String>) {
         process?.destroy()
         process = null; writer = null; lines = null
     }
+
+    /** [close], for good: a caller that still holds this session gets no shell instead of opening `su` again. */
+    @Synchronized fun retire() { retired = true; close() }
 
     companion object {
         /** Output beyond this is dropped: commands are status checks and small reads. */

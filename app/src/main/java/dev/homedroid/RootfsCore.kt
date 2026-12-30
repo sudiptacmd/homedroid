@@ -47,6 +47,23 @@ object RootfsCore {
     }
 
     /**
+     * Whether [guestPath] in [rootfs] is a real executable file, with symlinks resolved as if [rootfs] were "/".
+     * A dangling link, a directory, or a missing file is not. Used to decide whether a pulled image can be
+     * started in a chroot at all: without a working shell and `env` there is nothing to run.
+     */
+    fun hasExecutable(rootfs: File, guestPath: String): Boolean {
+        val file = try { resolve(rootfs, guestPath) } catch (_: IOException) { return false }
+        val path = file.toPath()
+        return Files.isRegularFile(path) && Files.isExecutable(path)
+    }
+
+    /** The first of `/usr/bin/env` and `/bin/env` that is a real executable in [rootfs], or null. */
+    fun resolvedEnvBinary(rootfs: File): String? = listOf("/usr/bin/env", "/bin/env").firstOrNull { hasExecutable(rootfs, it) }
+
+    /** Whether [rootfs] has a working `/bin/sh`: the shell the chroot launcher runs every command with. */
+    fun hasShell(rootfs: File): Boolean = hasExecutable(rootfs, "/bin/sh")
+
+    /**
      * Removes variables that would act on the host-side proot process itself. Only used for images without
      * `env`, where the container's variables have to travel through proot's own environment.
      */

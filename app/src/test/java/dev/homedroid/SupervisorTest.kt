@@ -94,6 +94,7 @@ class SupervisorTest {
         rootSignal: (Spec, Boolean) -> Boolean = { _, _ -> false },
         onExit: (Spec, Int, Long) -> Unit = { _, _, _ -> },
         beforeStart: (List<Spec>, List<Spec>) -> Unit = { _, _ -> },
+        mayStart: (Spec) -> Boolean = { true },
         startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
         portOpen: (Int) -> Boolean = { false },
         waitTimeoutMs: Long = 60_000L,
@@ -120,6 +121,7 @@ class SupervisorTest {
             rootSignal = rootSignal,
             onExit = onExit,
             beforeStart = beforeStart,
+            mayStart = mayStart,
             startWaits = startWaits,
             portOpen = portOpen,
             waitTimeoutMs = waitTimeoutMs,
@@ -218,6 +220,30 @@ class SupervisorTest {
         assertEquals("an unchanged daemon keeps running", otherPid, awaitReadyPid(daemon(sv, "other")))
         sv.reconcile(listOf(proot, other))
         assertEquals("nothing to hand back when nothing changes", 1, seen.size)
+    }
+
+    @Test fun aHeldDaemonStartsOnlyOnceItIsAllowed() {
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        val allow = java.util.concurrent.atomic.AtomicBoolean(false)
+        val sv = newSupervisor(listOf(helperSpec("held"), helperSpec("free")), mayStart = { spec ->
+            if (spec.name != "held") true else { asked.incrementAndGet(); if (allow.get()) true else throw IllegalStateException("unknown is not a yes") }
+        }).also { it.start() }
+        awaitReadyPid(daemon(sv, "free"))
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (asked.get() < 2 && System.nanoTime() < deadline) Thread.sleep(20)
+        assertTrue("it keeps asking", asked.get() >= 2)
+        assertTrue(daemon(sv, "held").log.tail(20).none { it.contains("READY") })
+        allow.set(true)
+        awaitReadyPid(daemon(sv, "held"))
+        sv.stop()
+    }
+
+    @Test fun stoppingEndsAHeldDaemon() {
+        val sv = newSupervisor(listOf(helperSpec("held")), mayStart = { false }).also { it.start() }
+        Thread.sleep(200)
+        sv.stop()
+        assertFalse(daemon(sv, "held").isAlive())
+        assertEquals(Supervisor.State.STOPPED, daemon(sv, "held").state)
     }
 
     private fun daemon(sv: Supervisor, name: String): Supervisor.Daemon =

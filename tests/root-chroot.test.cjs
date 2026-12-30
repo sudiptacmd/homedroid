@@ -119,9 +119,10 @@ test('mock: off reports nothing running; on lists the modules and the fallback; 
   const r = await mock(t);
   const off = (await r('root')).data.features.chroot;
   assert.equal(off.enabled, false);
-  assert.deepEqual(off.status, {active: false, ready: false, alpine: true, probe: null, modules: [], fallback: []});
+  assert.deepEqual(off.status, {choices:off.status.choices, active: false, ready: false, alpine: true, oci: false, probe: null, modules: [], fallback: []});
   assert.equal((await r('root/chroot', 'POST', {enabled: true})).status, 409, 'needs root first');
   await r('root', 'POST', {enabled: true});
+  await r('root/chroot', 'POST', {settings:{selected:['jellyfin','qbittorrent','sonarr','n8n']}});
   const on = (await r('root/chroot', 'POST', {enabled: true})).data.features.chroot;
   assert.equal(on.enabled, true); assert.equal(on.last.ok, true);
   assert.equal(on.status.active, true);
@@ -143,7 +144,7 @@ test('the mock status has the same fields as RootChroot.status on the phone', ()
   const phone = [...status.matchAll(/\.put\("(\w+)"/g)].map(m => m[1]);
   const {ROOT_MOCK} = require('./dashboard-mock/fixtures.cjs');
   const ours = ROOT_MOCK.chroot.status({root: {enabled: true, granted: true}}, {enabled: true});
-  for (const key of ['active', 'ready', 'alpine', 'probe', 'modules', 'fallback']) {
+  for (const key of ['active', 'ready', 'alpine', 'oci', 'choices', 'probe', 'modules', 'fallback']) {
     assert.ok(phone.includes(key), `phone sends ${key}`);
     assert.ok(key in ours, `mock sends ${key}`);
   }
@@ -153,8 +154,59 @@ test('the mock status has the same fields as RootChroot.status on the phone', ()
   for (const code of ['setup_failed', 'workdir', 'exited']) assert.ok(core.includes(`"${code}"`), `core knows ${code}`);
 });
 
+test('the OCI opt-in renders in every language and posts only its own setting', async () => {
+  for (const locale of LOCALES) {
+    const p = rootPage(LANGS[locale], {status: ON({oci: false})});
+    await p.P.renderRoot();
+    const c = p.P.ROOT_UI.chroot.copy[locale], card = p.nodes['#rtFeatures'].innerHTML;
+    assert.ok(card.includes(c.ociLabel), `${locale} label`);
+    assert.ok(card.includes(c.ociHint), `${locale} hint`);
+    assert.ok(/<input type="checkbox" data-change="rtChrootOci" >/.test(card), `${locale} unchecked by default`);
+    const on = rootPage(LANGS[locale], {status: ON({oci: true})});
+    await on.P.renderRoot();
+    assert.ok(/<input type="checkbox" data-change="rtChrootOci" checked>/.test(on.nodes['#rtFeatures'].innerHTML), `${locale} checked`);
+    // The switch only shows while the feature is on.
+    const off = rootPage(LANGS[locale], {status: STATUS()});
+    await off.P.renderRoot();
+    assert.ok(!off.nodes['#rtFeatures'].innerHTML.includes('data-change="rtChrootOci"'), `${locale} hidden while off`);
+  }
+  const p = rootPage('pt-BR', {status: ON({oci: false})});
+  await p.P.renderRoot();
+  await p.CHG.rtChrootOci({checked: true});
+  assert.deepEqual(plain(p.calls.at(-1)), ['root/chroot', 'POST', {settings: {oci: true}}]);
+  assert.deepEqual(p.toasts.at(-1), [p.P.ROOT_UI.chroot.copy['pt-BR'].ociSaved, false]);
+  await p.CHG.rtChrootOci({checked: false});
+  assert.deepEqual(plain(p.calls.at(-1)), ['root/chroot', 'POST', {settings: {oci: false}}]);
+});
+
+test('mock: the OCI setting is saved and a pulled image joins the chroot', async t => {
+  const r = await mock(t);
+  await r('root', 'POST', {enabled: true});
+  await r('root/chroot', 'POST', {settings:{selected:['jellyfin','qbittorrent','sonarr','n8n']}});
+  const on = (await r('root/chroot', 'POST', {enabled: true})).data.features.chroot;
+  assert.equal(on.status.oci, false);
+  assert.ok(!on.status.modules.includes('n8n-server'), 'images stay on proot by default');
+  const bad = await r('root/chroot', 'POST', {settings: {oci: 'yes'}});
+  assert.equal(bad.status, 400);
+  assert.equal(bad.data.code, 'invalid');
+  const saved = (await r('root/chroot', 'POST', {settings: {oci: true}})).data.features.chroot;
+  assert.equal(saved.settings.oci, true);
+  assert.equal(saved.status.oci, true);
+  assert.ok(saved.status.modules.includes('n8n-server'));
+  const cleared = (await r('root/chroot', 'POST', {settings: {oci: false}})).data.features.chroot;
+  assert.equal(cleared.settings.oci, false);
+  assert.equal(cleared.status.oci, false);
+  assert.ok(!cleared.status.modules.includes('n8n-server'));
+});
+
 test('the launcher asset is shipped and Alpine routes only module daemons through it', () => {
   assert.ok(fs.existsSync('app/src/main/assets/chroot-launcher.sh'));
+  const launcher = fs.readFileSync('app/src/main/assets/chroot-launcher.sh', 'utf8');
+  // toybox on Android treats a non-directory bind source as a loop image, so device nodes are made with mknod.
+  assert.match(launcher, /for t in unshare chroot mount mknod stat readlink; do/);
+  assert.ok(!launcher.includes('mount -o bind /dev/null'), 'no device node is bind mounted');
+  assert.match(launcher, /mknod -m 666 "\$PD\/null" c 1 3/);
+  assert.match(launcher, /^make_node\(\) \{/m, 'the device node helper is there');
   const services = fs.readFileSync('app/src/main/java/dev/homedroid/Services.kt', 'utf8');
   assert.equal([...services.matchAll(/alpine\.daemonCommand\(/g)].length, 2, 'the app and service paths');
   assert.ok(!/alpine\.command\(/.test(services), 'no module daemon is built without the chroot decision');
@@ -163,4 +215,49 @@ test('the launcher asset is shipped and Alpine routes only module daemons throug
   for (const f of ['Terminal.kt', 'NetworkTools.kt', 'SshAdmin.kt']) {
     assert.ok(!fs.readFileSync(`app/src/main/java/dev/homedroid/${f}`, 'utf8').includes('daemonCommand'), `${f} stays on proot`);
   }
+});
+
+test('only explicitly selected modules enter chroot, even after enabling OCI', async t => {
+  const r = await mock(t);
+  await r('root', 'POST', {enabled:true});
+  const save = async settings => (await r('root/chroot','POST',{settings})).data.features.chroot;
+  const on = (await r('root/chroot','POST',{enabled:true})).data.features.chroot;
+  assert.deepEqual(on.status.modules, []);
+  assert.deepEqual((await save({selected:['mosquitto']})).status.modules, ['mosquitto']);
+  assert.deepEqual((await save({oci:true})).status.modules, ['mosquitto']);
+  assert.deepEqual((await save({selected:['n8n']})).status.modules, ['n8n-server']);
+  assert.deepEqual((await save({selected:[]})).status.modules, []);
+  for (const selected of [null, 'all', ['*'], [3], ['custom-test']])
+    assert.equal((await r('root/chroot','POST',{settings:{selected}})).status,400);
+});
+
+test('selection can be prepared while off and the checkbox posts exact module IDs', async () => {
+  const choices = [{id:'mosquitto',name:'MQTT <test>'},{id:'n8n',name:'n8n',image:true}];
+  for (const locale of LOCALES) {
+    const p = rootPage(LANGS[locale], {status:ON({choices}, {enabled:false,settings:{selected:['mosquitto']}})});
+    await p.P.renderRoot();
+    const card = p.nodes['#rtFeatures'].innerHTML;
+    assert.match(card, /data-module="mosquitto" checked/);
+    assert.ok(card.includes('MQTT &lt;test&gt;'));
+    assert.match(card, /data-module="n8n" [^>]*disabled/);
+    await p.CHG.rtChrootModule({dataset:{module:'mosquitto'},checked:false});
+    assert.deepEqual(plain(p.calls.at(-1)), ['root/chroot','POST',{settings:{selected:[]}}]);
+  }
+});
+
+test('a tick that was not saved is taken back, and only one change is sent at a time', async () => {
+  const status = ON({choices: [{id: 'mosquitto', name: 'Mosquitto'}]}, {settings: {selected: ['mosquitto']}});
+  const p = rootPage('en', {status, fail: {status: 502, data: {error: 'x', code: 'failed'}}});
+  await p.P.renderRoot();
+  const off = {dataset: {module: 'mosquitto'}, checked: false}, image = {checked: true};
+  await p.CHG.rtChrootModule(off);
+  assert.equal(off.checked, true, 'the module still runs as root');
+  await p.CHG.rtChrootOci(image);
+  assert.equal(image.checked, false);
+  const ok = rootPage('en', {status});
+  await ok.P.renderRoot();
+  const a = {dataset: {module: 'mosquitto'}, checked: false}, b = {checked: true}, posts = () => ok.calls.filter(c => c[1] === 'POST').length;
+  await Promise.all([ok.CHG.rtChrootModule(a), ok.CHG.rtChrootOci(b)]);
+  assert.equal(posts(), 1);
+  assert.equal(b.checked, false, 'the second one is refused visibly');
 });

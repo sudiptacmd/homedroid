@@ -228,7 +228,8 @@ true
     // --- commands ------------------------------------------------------------------------------------
 
     /** Runs [cmd] in the app's mount namespace when su has another one. */
-    fun inNs(ns: Ns, appPid: Int, cmd: String) = if (ns == Ns.NSENTER) "nsenter -t $appPid -m $cmd" else cmd
+    /** The `--` keeps toybox's nsenter from reading [cmd]'s own options (`mount -t`, `-o`) as its own. */
+    fun inNs(ns: Ns, appPid: Int, cmd: String) = if (ns == Ns.NSENTER) "nsenter -t $appPid -m -- $cmd" else cmd
 
     class Attempt(val fsType: String, val options: String)
 

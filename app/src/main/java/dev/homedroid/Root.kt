@@ -20,7 +20,11 @@ class Root private constructor(context: Context) {
     private val ctx: Context = context.applicationContext
     private val cfg = Config(ctx)
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "root").apply { isDaemon = true } }
-    private var shell: RootShell? = null
+    @Volatile private var shell: RootShell? = null
+
+    /** The open session, for code that runs outside the [worker] (the Supervisor's hooks). Never opens one; check [ready] first. */
+    val session: RootShell? get() = shell
+
     /** Result of the last grant attempt while enabled; null while none finished. */
     @Volatile private var granted: Boolean? = null
     @Volatile private var grantDetail = ""
@@ -45,14 +49,14 @@ class Root private constructor(context: Context) {
     private fun connect(): RootShell? {
         if (!cfg.rootEnabled) return null
         shell?.takeIf { it.alive && granted == true }?.let { return it }
-        shell?.close()
         val argv = RootCore.SU_PATHS.firstOrNull { File(it).exists() } ?: RootCore.SU_PATHS.first()
-        val s = RootShell(listOf(argv))
+        // The same session reopened rather than a second one: others may hold it (see [session]).
+        val s = shell?.also { it.close() } ?: RootShell(listOf(argv))
         val id = s.run("id", RootCore.GRANT_TIMEOUT_MS)
         val ok = id.ok && RootCore.isRootId(id.output)
         granted = ok
         grantDetail = if (ok) "" else id.outcome.detail.ifEmpty { "su answered: ${id.output.take(120)}" }
-        if (!ok) { s.close(); shell = null; return null }
+        if (!ok) { s.retire(); shell = null; return null }
         shell = s
         return s
     }
@@ -121,7 +125,7 @@ class Root private constructor(context: Context) {
             onWorker(RootCore.COMMAND_TIMEOUT_MS * 2) {
                 val s = shell?.takeIf { granted == true }
                 if (s != null) for (f in features) if (cfg.rootFeatureEnabled(f.id)) revertOne(s, f)
-                s?.close(); shell = null
+                shell?.retire(); shell = null
                 // Still on the worker: a refresh queued behind this task must see root off, or it would open su again.
                 cfg.rootEnabled = false; granted = null
             }

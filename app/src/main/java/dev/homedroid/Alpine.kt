@@ -72,7 +72,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     }
 
     /** App-private folder bound at /dev/shm for [rootfs]; created here so it exists before any process starts. */
-    private fun shmDir(rootfs: File): File {
+    internal fun shmDir(rootfs: File): File {
         val name = if (rootfs == root) "alpine" else rootfs.name
         return File(ShmCore.hostDir(ctx.filesDir.path, name)).also {
             if (!it.isDirectory) it.mkdirs()
@@ -81,9 +81,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     }
 
     /**
-     * [command] for a supervised module daemon. With the experimental chroot root feature on (see [RootChroot]) and the
-     * daemon eligible (Alpine rootfs, no System V IPC), this is the launcher that runs it in a real chroot as root;
-     * otherwise, and whenever root isn't ready, it is exactly [command]. The decision uses cached flags only.
+     * [command] for a supervised module daemon. With [chroot] (what [RootChroot.wants] said for its whole module)
+     * this is the launcher that runs it in a real chroot as root; otherwise it is exactly [command].
      * [name] is the daemon's name in the Supervisor. Everything else (shell, installs, deployments) uses [command].
      */
     fun daemonCommand(
@@ -95,21 +94,28 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         workdir: String = "/root",
         baseEnv: Map<String, String> = BASE_ENV,
         sysvipc: Boolean = false,
+        chroot: Boolean = false,
     ): List<String> {
-        if (RootChroot.wants(ctx, name, rootfs == root, sysvipc)) {
-            RootChroot.launchCommand(ctx, paths, this, name, argv, env, binds, workdir, baseEnv)?.let { return it }
+        if (chroot) {
+            RootChroot.launchCommand(ctx, paths, this, name, rootfs, argv, env, binds, workdir, baseEnv)?.let { return it }
         }
         return command(argv, env, binds, rootfs, workdir, baseEnv, sysvipc)
     }
 
-    /** The folders a chroot daemon sees: what proot gets through -b in [command]. */
-    fun chrootBinds(binds: List<Pair<String, String>>): List<RootChrootCore.Bind> = RootChrootCore.binds(
-        systemDirs = BINDS,
-        androidDirs = ANDROID_DIRS.filter { File(it).exists() },
-        linkerConfig = LINKER_CONFIG.takeIf { File(it).canRead() },
-        libDir = paths.libDir.path,
-        volumeRoots = if (Storage.hasAccess(ctx)) Storage.volumes(ctx).map { it.root.path } else emptyList(),
+    /**
+     * The folders a chroot daemon sees: what proot gets through -b in [command], for [rootfs]. `/dev` is not here: the
+     * launcher gives every daemon a private tmpfs one (-d). Android's own userland, the linker config and the app's lib
+     * dir are only bound for the Alpine rootfs: an image may mount its own data at /data, where the lib dir would show.
+     */
+    fun chrootBinds(rootfs: File, binds: List<Pair<String, String>>): List<RootChrootCore.Bind> = RootChrootCore.binds(
+        systemDirs = listOf("/proc", "/sys"),
+        androidDirs = if (rootfs == root) ANDROID_DIRS.filter { File(it).exists() } else emptyList(),
+        // Its folder: toybox's mount takes a file for a disk image, so only folders can be bound here.
+        linkerConfig = if (rootfs == root) File(LINKER_CONFIG).takeIf { it.canRead() }?.parent else null,
+        libDir = if (rootfs == root) paths.libDir.path else "",
+        volumeRoots = if (Storage.hasAccess(ctx)) Storage.volumes(ctx).filterNot { it.privateMount }.map { it.root.path } else emptyList(),
         specBinds = binds,
+        disksDir = if (Config(ctx).rootFeatureEnabled("disks")) File(ctx.filesDir, RootDisksCore.DIR_NAME).also { it.mkdirs() }.path else null,
     )
 
     /** Environment for the proot process itself. */

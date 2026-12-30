@@ -51,6 +51,36 @@ class RootfsCoreTest {
         assertNull(RootfsCore.envBinary(escape))
     }
 
+    @Test fun onlyRealExecutablesCountForTheChroot() {
+        val root = tmp.newFolder("exe")
+        assertFalse("missing", RootfsCore.hasExecutable(root, "/bin/sh"))
+        assertFalse(RootfsCore.hasShell(root))
+        assertNull(RootfsCore.resolvedEnvBinary(root))
+        val sh = File(root, "usr/bin/sh").apply { parentFile?.mkdirs(); writeText("#!/bin/sh\n"); setExecutable(true) }
+        // The usr-merged layout: /bin is a link to usr/bin, so /bin/sh resolves to usr/bin/sh.
+        link(File(root, "bin"), "usr/bin")
+        assertTrue(RootfsCore.hasExecutable(root, "/usr/bin/sh"))
+        assertTrue("through the /bin link", RootfsCore.hasExecutable(root, "/bin/sh"))
+        assertTrue(RootfsCore.hasShell(root))
+        sh.setExecutable(false)
+        assertFalse("not executable", RootfsCore.hasExecutable(root, "/bin/sh"))
+        sh.setExecutable(true)
+        assertNull("no env yet", RootfsCore.resolvedEnvBinary(root))
+        File(root, "usr/bin/env").apply { writeText(""); setExecutable(true) }
+        assertEquals("/usr/bin/env", RootfsCore.resolvedEnvBinary(root))
+        assertTrue(RootfsCore.hasExecutable(root, "/bin/env"))
+        // A dangling link is not an executable, even though the link itself exists.
+        Files.createSymbolicLink(File(root, "usr/bin/dangling").toPath(), File("/nowhere/env").toPath())
+        assertFalse(RootfsCore.hasExecutable(root, "/usr/bin/dangling"))
+        assertFalse("the resolved host path does not exist", RootfsCore.resolve(root, "/usr/bin/dangling").exists())
+        // A directory is not an executable file.
+        File(root, "usr/bin/sh2").mkdirs()
+        assertFalse(RootfsCore.hasExecutable(root, "/usr/bin/sh2"))
+        // A symlink loop is caught and reported as not executable, never as an exception.
+        Files.createSymbolicLink(File(root, "usr/bin/loop").toPath(), File("/usr/bin/loop").toPath())
+        assertFalse(RootfsCore.hasExecutable(root, "/usr/bin/loop"))
+    }
+
     @Test fun variablesThatActOnProotAreRemoved() {
         val env = mapOf("LD_PRELOAD" to "x", "LD_LIBRARY_PATH" to "y", "PROOT_NO_SECCOMP" to "1", "PATH" to "/bin", "A" to "1")
         assertEquals(mapOf("PATH" to "/bin", "A" to "1"), RootfsCore.hostSafeEnv(env))

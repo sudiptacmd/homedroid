@@ -103,6 +103,17 @@ class AppDef(
     /** Supervisor names of this app's processes. */
     val serviceNames get() = if (services.isEmpty()) listOf(id) else services.map { "$id-${it.name}" }
 
+    /** The [serviceNames] whose processes run in the Alpine rootfs rather than in one of [images]. */
+    val alpineServiceNames get() =
+        if (services.isNotEmpty()) services.filter { it.image == null }.map { "$id-${it.name}" } else serviceNames
+
+    /**
+     * Folders in Alpine that hold just this app's programs and that it may write to while it runs (Home Assistant installs
+     * packages into its venv, Python leaves `__pycache__`). Installs and uninstalls replace or delete them.
+     */
+    val programDirs: List<String> get() =
+        listOfNotNull(update.venv, update.file?.substringBeforeLast('/')).filter { it.startsWith("/opt/") }.distinct()
+
     /** Settings key and folder name for this app's data location. */
     val storageKey get() = storageShared ?: id
     /** A custom container's name is free text, so its library folder is named by id instead. */

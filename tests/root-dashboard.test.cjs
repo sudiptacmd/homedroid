@@ -77,7 +77,7 @@ function rootPage(language, {status = STATUS(), fail, respond} = {}) {
     isOn: btn => btn.on, setSwitch: (btn, on) => { btn.on = on; }, toast: (m, bad = false) => toasts.push([m, bad]), refresh() {},
     ask: async o => { asks.push(o); return box.answer; }, formDialog: o => { dialogs.push(o); },
     moduleConnectionLocale: () => /^pt(?:-|$)/i.test(language) ? 'pt-BR' : /^ar(?:-|$)/i.test(language) ? 'ar' : /^ru(?:-|$)/i.test(language) ? 'ru' : /^de(?:-|$)/i.test(language) ? 'de' : 'en',
-    registerPage() {}, ACT: {},
+    registerPage() {}, ACT: {}, CHG: {},
     api: async (path, o = {}) => {
       calls.push([path, o.method || 'GET', o.body]);
       if (fail && o.method === 'POST') throw Object.assign(new Error('English from the phone'), fail);
@@ -86,7 +86,7 @@ function rootPage(language, {status = STATUS(), fail, respond} = {}) {
   });
   box.answer = true;
   vm.runInContext(`${html.slice(a, b)}\n${html.slice(pageStart, pageEnd)}\nthis.P = {renderRoot, drawRoot, rtRoot, rtPost, ROOT_UI};`, box);
-  return {box, nodes, calls, toasts, asks, dialogs, P: box.P, ACT: box.ACT};
+  return {box, nodes, calls, toasts, asks, dialogs, P: box.P, ACT: box.ACT, CHG: box.CHG};
 }
 
 test('the page is drawn in the browser language, right to left in Arabic', async () => {

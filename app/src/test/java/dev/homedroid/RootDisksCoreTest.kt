@@ -320,15 +320,15 @@ not a device line
         assertTrue(" || mount -t ntfs " in plain)
         assertFalse("nsenter" in plain)
         val ns = RootDisksCore.mountScript(RootDisksCore.Ns.NSENTER, 99, "/dev/block/sdb1", "$root/UUID", a)
-        assertTrue(" && { nsenter -t 99 -m mount -t ntfs3" in ns)
-        assertEquals(2, Regex("nsenter -t 99 -m").findAll(ns).count())
+        assertTrue(" && { nsenter -t 99 -m -- mount -t ntfs3" in ns)
+        assertEquals(2, Regex("nsenter -t 99 -m -- mount").findAll(ns).count())
         assertTrue("'/dev/block/sdb1' '$root/UUID'" in ns)
     }
 
     @Test fun unmountSyncsFirstAndFallsBackToLazy() {
         val s = RootDisksCore.unmountScript(RootDisksCore.Ns.NSENTER, 7, "$root/X-1")
-        assertTrue(s.startsWith("sync; nsenter -t 7 -m umount '"))
-        assertTrue(s.contains(" || nsenter -t 7 -m umount -l '"))
+        assertTrue(s.startsWith("sync; nsenter -t 7 -m -- umount '"))
+        assertTrue(s.contains(" || nsenter -t 7 -m -- umount -l '"))
     }
 
     @Test fun ownTouchesOnlyTheHomedroidFolder() {
@@ -350,7 +350,7 @@ not a device line
 
     @Test fun remountSwitchesMode() {
         assertEquals("mount -o remount,ro '$root/X-1'", RootDisksCore.remountScript(RootDisksCore.Ns.SAME, 1, "$root/X-1", false))
-        assertTrue(RootDisksCore.remountScript(RootDisksCore.Ns.NSENTER, 5, "$root/X-1", true).startsWith("nsenter -t 5 -m mount -o remount,rw"))
+        assertTrue(RootDisksCore.remountScript(RootDisksCore.Ns.NSENTER, 5, "$root/X-1", true).startsWith("nsenter -t 5 -m -- mount -o remount,rw"))
     }
 
     @Test fun scriptsAreValidShell() {

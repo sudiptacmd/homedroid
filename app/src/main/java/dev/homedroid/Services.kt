@@ -18,7 +18,7 @@ object Services {
     /** One process of a multi-service app, in its image's rootfs or in Alpine. */
     private fun serviceSpec(
         app: AppDef, svc: ServiceDef, apps: Apps, alpine: Alpine, p: Paths, storageDir: String?,
-        procEnv: Map<String, String>,
+        procEnv: Map<String, String>, chroot: Boolean,
     ): Spec {
         val rootfs = svc.image?.let { apps.imageDir(app, it) } ?: alpine.root
         val image = svc.image?.let { ImageConfig.read(rootfs) }
@@ -30,12 +30,7 @@ object Services {
         val secret = if (svc.env.values.any { "{{secret}}" in it }) apps.secret(app) else ""
         val env = svc.env.mapValues { it.value.replace("{{secret}}", secret) }
         val binds = svc.binds.map { (host, guest) ->
-            val path = when {
-                host == "@storage" -> storageDir ?: File(apps.dataDir(app), "storage").path
-                host == "@helpers" -> alpine.helpersDir.path
-                host.startsWith("@data/") -> File(apps.dataDir(app), host.removePrefix("@data/")).path
-                else -> host
-            }
+            val path = hostPath(host, app, apps, alpine, storageDir)
             File(path).mkdirs()
             path to guest
         }
@@ -47,6 +42,7 @@ object Services {
             workdir = svc.workdir?.takeIf { it.isNotEmpty() } ?: image?.workdir ?: "/root",
             baseEnv = baseEnv,
             sysvipc = svc.sysvipc,
+            chroot = chroot,
         )
         // Scratch/distroless images have no env: their variables travel through proot's own environment,
         // without the ones that would act on proot itself.
@@ -54,6 +50,14 @@ object Services {
             if (svc.image != null && RootfsCore.envBinary(rootfs) == null) RootfsCore.hostSafeEnv(baseEnv + env) + procEnv
             else procEnv
         return Spec("${app.id}-${svc.name}", waitFor(storageDir.takeIf { usesStorage }, command), effectiveProcEnv)
+    }
+
+    /** Where [host], one side of a catalog bind, is on the phone. */
+    private fun hostPath(host: String, app: AppDef, apps: Apps, alpine: Alpine, storageDir: String?): String = when {
+        host == "@storage" -> storageDir ?: File(apps.dataDir(app), "storage").path
+        host == "@helpers" -> alpine.helpersDir.path
+        host.startsWith("@data/") -> File(apps.dataDir(app), host.removePrefix("@data/")).path
+        else -> host
     }
 
     /**
@@ -120,9 +124,18 @@ object Services {
                 val dir = app.storagePath?.let { c.storageDir(app) }
                 if (app.services.isEmpty()) {
                     val binds = if (dir != null) listOf(dir to app.storagePath!!) else emptyList()
-                    add(Spec(app.id, waitFor(dir, alpine.daemonCommand(app.id, app.run, app.env, binds)), procEnv))
+                    val chroot = RootChroot.wants(ctx, app.id, alpine.root, listOf(RootChroot.Daemon(app.id, alpine.root, binds, false)))
+                    add(Spec(app.id, waitFor(dir, alpine.daemonCommand(app.id, app.run, app.env, binds, chroot = chroot)), procEnv))
                 } else {
-                    for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv))
+                    val chroot = RootChroot.wants(
+                        ctx, app.id, alpine.root,
+                        app.services.map { svc ->
+                            val rootfs = svc.image?.let { apps.imageDir(app, it) } ?: alpine.root
+                            val binds = svc.binds.map { (host, guest) -> hostPath(host, app, apps, alpine, dir) to guest }
+                            RootChroot.Daemon("${app.id}-${svc.name}", rootfs, binds, svc.sysvipc)
+                        },
+                    )
+                    for (svc in app.services) add(serviceSpec(app, svc, apps, alpine, p, dir, procEnv, chroot))
                 }
             }
         }
