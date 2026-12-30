@@ -345,6 +345,7 @@ class ServerService : Service() {
         // Before anything talks to or starts a daemon: an orphaned one still holds its ports, locks and sockets.
         Leftovers.sweepOnce(this, paths) { Services.enabled(this, paths, cfg) }
         refreshAlpine(paths, alpine)
+        patchJDownloaderProotReadiness(paths)
         alpine.refreshShellRc()
         val gated = syncDomainsAndGate(paths, alpine, cfg)
         val next = Supervisor(
@@ -394,6 +395,34 @@ class ServerService : Service() {
         val apps = Apps(this, paths)
         for (app in apps.installed()) for (key in app.images.keys) {
             apps.imageDir(app, key).takeIf { it.isDirectory }?.let(alpine::prepareRootfs)
+        }
+    }
+
+    /** Applies the PRoot-specific D-Bus readiness fix to an installed JDownloader image. */
+    private fun patchJDownloaderProotReadiness(paths: Paths) {
+        val apps = Apps(this, paths)
+        val app = apps.catalog.firstOrNull { it.id == "jdownloader2" } ?: return
+        if (!apps.isInstalled(app)) return
+        applyJDownloaderProotReadiness(apps.imageDir(app, "server"))
+    }
+
+    private fun applyJDownloaderProotReadiness(rootfs: File) {
+        val result = try {
+            JDownloaderProotCompat.patchDbusReadiness(rootfs)
+        } catch (e: Exception) {
+            Jobs.line("JDownloader: couldn't apply the PRoot D-Bus compatibility fix: ${e.message ?: e.javaClass.simpleName}")
+            return
+        }
+        when (result) {
+            JDownloaderProotCompat.PatchResult.PATCHED ->
+                Jobs.line("JDownloader: adapted the D-Bus readiness check for PRoot")
+            JDownloaderProotCompat.PatchResult.ALREADY_PATCHED -> Unit
+            JDownloaderProotCompat.PatchResult.NOT_FOUND ->
+                Jobs.line("JDownloader: D-Bus readiness script wasn't found; image left unchanged")
+            JDownloaderProotCompat.PatchResult.UNRECOGNIZED ->
+                Jobs.line("JDownloader: D-Bus readiness script didn't match the known upstream version; image left unchanged")
+            JDownloaderProotCompat.PatchResult.OUTSIDE_ROOTFS ->
+                Jobs.line("JDownloader: refusing to modify a D-Bus readiness script outside its image")
         }
     }
 
@@ -837,6 +866,9 @@ class ServerService : Service() {
                 Jobs.clearProgress()
             }
             alpine.prepareRootfs(dir)
+            if (app.id == "jdownloader2" && key == "server") {
+                applyJDownloaderProotReadiness(dir)
+            }
             if (app.custom) checkCustomImage(app, dir)?.let { return it }
         }
         val rc = alpine.run(app.install, Jobs::line, progress = true)
