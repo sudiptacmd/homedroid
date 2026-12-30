@@ -675,4 +675,6 @@
     <string name="battery_guard_not_charging_title">尚未恢復充電</string>
     <string name="battery_guard_not_charging_body">電池保護在 %1$d 分鐘前要求插座開啟，但手機仍未充電（%2$d%%）。請確認插座有回應、充電器有電。</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="apps_jdownloader2_description">用於直接連結與檔案主機的下載管理器。可將連結加入佇列、暫停或排程傳輸，並自動解壓縮封存檔。下載內容會儲存在可移動的 Downloads 資料夾。網頁桌面受到 Homedroid 控制台登入保護；連結 MyJDownloader 帳戶為選用功能。</string>
+    <string name="apps_jdownloader2_resource_note">估計值；Java 堆積記憶體上限為 512 MB。連結檢查、傳輸與解壓縮封存檔時，CPU 使用量可能短暫升高。</string>
 </resources>

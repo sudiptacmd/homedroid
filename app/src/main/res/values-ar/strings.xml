@@ -691,4 +691,6 @@
     <string name="battery_guard_not_charging_title">لم يُستأنف الشحن</string>
     <string name="battery_guard_not_charging_body">طلبت حماية البطارية من المقبس أن يعمل منذ %1$d دقائق ولا يزال الهاتف لا يشحن (%2$d%%). تأكد من أن المقبس يستجيب وأن الشاحن موصول بالكهرباء.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="apps_jdownloader2_description">مدير تنزيلات للروابط المباشرة وخدمات استضافة الملفات. أضف الروابط إلى قائمة انتظار، وأوقف عمليات النقل مؤقتًا أو جدْولها، واستخرج الأرشيفات تلقائيًا. تُحفَظ التنزيلات في مجلد Downloads القابل للنقل. واجهة الويب محمية بتسجيل الدخول إلى لوحة Homedroid؛ وربط حساب MyJDownloader اختياري.</string>
+    <string name="apps_jdownloader2_resource_note">تقديري؛ حدّ ذاكرة Java هو 512 MB. قد ترفع فحوص الروابط وعمليات النقل واستخراج الأرشيفات استخدام المعالج لفترة وجيزة.</string>
 </resources>

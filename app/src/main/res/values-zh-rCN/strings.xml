@@ -675,4 +675,6 @@
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="apps_jdownloader2_description">用于直接链接和文件托管站的下载管理器。将链接加入队列、暂停或计划传输，并自动解压归档文件。下载内容保存在可移动的 Downloads 文件夹中。网页桌面受 Homedroid 控制台登录保护；关联 MyJDownloader 账户是可选的。</string>
+    <string name="apps_jdownloader2_resource_note">估算值；Java 堆内存上限为 512 MB。检查链接、传输文件和解压归档时，CPU 使用率可能短暂升高。</string>
 </resources>

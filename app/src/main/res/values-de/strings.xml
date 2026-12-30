@@ -678,4 +678,6 @@
     <string name="settings_language_ukrainian">Українська</string>
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+    <string name="apps_jdownloader2_description">Downloadmanager für direkte Links und Filehoster. Füge Links zur Warteschlange hinzu, pausiere oder plane Übertragungen und entpacke Archive automatisch. Downloads werden im verschiebbaren Ordner Downloads gespeichert. Die Weboberfläche ist durch die Anmeldung am Homedroid-Dashboard geschützt; die Verknüpfung eines MyJDownloader-Kontos ist optional.</string>
+    <string name="apps_jdownloader2_resource_note">Schätzwert; der Java-Heap ist auf 512 MB begrenzt. Linkprüfungen, Übertragungen und das Entpacken von Archiven können die CPU kurzzeitig stärker beanspruchen.</string>
 </resources>

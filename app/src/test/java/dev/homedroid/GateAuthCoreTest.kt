@@ -16,6 +16,17 @@ import java.util.concurrent.CopyOnWriteArrayList
 class GateAuthCoreTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    @Test fun dashboardOnlyGateNeverAcceptsAnAppCredential() {
+        assertTrue(GateAuthCore.DASHBOARD in GateAuthCore.KINDS)
+        val auth = GateAuth(GateAuthCore.DASHBOARD, { null }, 15800)
+        assertNull(auth.check(login("anything"), "client"))
+        assertNull(auth.check(emptyMap(), "client"))
+        assertEquals(GateCore.Action.REDIRECT_TO_LOGIN,
+            GateCore.decide("GET", "/", "text/html", hasSession = false))
+        assertEquals(GateCore.Action.PROXY,
+            GateCore.decide("GET", "/", "text/html", hasSession = true))
+    }
+
     @Test fun theSyncthingKeyIsTheOneInItsGuiSettings() {
         fun key(x: String) = GateAuthCore.syncthingApiKey(x)
         assertEquals("a&b", key("""<configuration><defaults><gui><apikey>no</apikey></gui></defaults><gui tls="false">

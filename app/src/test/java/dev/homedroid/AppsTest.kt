@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(27, catalog.size)
+        assertEquals(28, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
@@ -34,6 +34,26 @@ class AppsTest {
         assertFalse(aria2.openable)
         assertEquals("apk", aria2.update.kind)
         assertEquals(listOf("aria2"), aria2.update.packages)
+
+        val jdownloader = byId.getValue("jdownloader2")
+        assertEquals(5800, jdownloader.port)
+        assertEquals(listOf("arm64", "amd64"), jdownloader.arches)
+        assertEquals("oci", jdownloader.update.kind)
+        assertTrue(jdownloader.images.getValue("server").contains("@sha256:"))
+        assertEquals("/downloads", jdownloader.storagePath)
+        assertEquals("Downloads", jdownloader.storageLabel)
+        assertEquals("dashboard", jdownloader.gate?.auth)
+        assertNull(jdownloader.gate?.authFile)
+        assertEquals(15800, jdownloader.gate?.internalPort)
+        val jdServer = jdownloader.services.single { it.name == "server" }
+        assertEquals(listOf("@data/config" to "/config", "@storage" to "/output"), jdServer.binds)
+        assertEquals("15800", jdServer.env["WEB_LISTENING_PORT"])
+        assertEquals("1", jdServer.env["WEB_LOCALHOST_ONLY"])
+        assertEquals("512M", jdServer.env["JDOWNLOADER_MAX_MEM"])
+        val jdProxy = jdownloader.services.single { it.name == "web-proxy" }
+        assertTrue(jdProxy.run!!.joinToString(" ").contains("127.0.0.2"))
+        assertTrue(jdProxy.run!!.joinToString(" ").contains("127.0.0.1:15800"))
+        assertEquals("apk add --no-cache socat", jdownloader.install)
 
         val mosquitto = byId.getValue("mosquitto")
         assertEquals(18830, mosquitto.port)

@@ -231,6 +231,68 @@
     }
   },
   {
+    "id": "jdownloader2",
+    "name": "JDownloader 2",
+    "description": "Download manager for direct links and file hosts. Queue links, pause or schedule transfers, and automatically extract archives. Downloads go to the movable Downloads folder. The web desktop is protected by the Homedroid dashboard login; linking a MyJDownloader account is optional.",
+    "port": 5800,
+    "size": "≈ 190 MB",
+    "arches": [
+      "arm64",
+      "amd64"
+    ],
+    "images": {
+      "server": "jlesage/jdownloader-2:v26.12.2@sha256:77052c3f0523ca7f2401ba63761cb7cc12f4a9816a75af543f0f967af36523d2"
+    },
+    "install": "apk add --no-cache socat",
+    "uninstall": "apk del socat",
+    "data": [],
+    "run": [],
+    "services": [
+      {
+        "name": "server",
+        "image": "server",
+        "env": {
+          "WEB_LISTENING_PORT": "15800",
+          "WEB_LOCALHOST_ONLY": "1",
+          "VNC_LOCALHOST_ONLY": "1",
+          "WEB_TERMINAL": "0",
+          "WEB_FILE_MANAGER": "0",
+          "WEB_AUDIO": "0",
+          "WEB_MICROPHONE": "0",
+          "WEB_NOTIFICATION": "0",
+          "JDOWNLOADER_HEADLESS": "0",
+          "JDOWNLOADER_MAX_MEM": "512M"
+        },
+        "binds": [
+          ["@data/config", "/config"],
+          ["@storage", "/output"]
+        ]
+      },
+      {
+        "name": "web-proxy",
+        "run": [
+          "/usr/bin/socat",
+          "TCP4-LISTEN:15800,bind=127.0.0.2,reuseaddr,fork",
+          "TCP4:127.0.0.1:15800"
+        ],
+        "args": [],
+        "env": {},
+        "binds": []
+      }
+    ],
+    "storage": {
+      "path": "/downloads",
+      "label": "Downloads"
+    },
+    "gate": {
+      "internalPort": 15800,
+      "auth": "dashboard"
+    },
+    "update": {
+      "kind": "oci"
+    }
+  },
+  {
     "id": "prowlarr",
     "name": "Prowlarr",
     "description": "Keeps your torrent indexers in one place and hands them to Radarr and Sonarr, so you add each site once. Connected to Radarr, Sonarr and qBittorrent automatically.",
