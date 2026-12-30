@@ -93,8 +93,8 @@ class GateCoreTest {
         assertTrue(ag.install.contains("address: 127.0.0.2:${ag.gate!!.internalPort}"))
         assertTrue("older installs move on start", ag.run.joinToString(" ").contains("address: 127.0.0.2:${ag.gate!!.internalPort}#"))
 
-        // JDownloader has no separate app password: its web UI must only be reachable
-        // through Homedroid's dashboard login, on the loopback-only internal port.
+        // JDownloader has no Homedroid login. The internal listener remains loopback-only;
+        // Dashboard's gate policy intentionally proxies its public port without authentication.
         val jd = gated.getValue("jdownloader2")
         assertEquals(15800, jd.gate!!.internalPort)
         assertEquals(GateAuthCore.DASHBOARD, jd.gate!!.auth)
