@@ -21,12 +21,14 @@ class JDownloaderProotCompatTest {
                 "set -u\n" +
                 "grep -q \"/tmp/dbus.base\" /proc/net/unix 2>/dev/null\n",
         )
+        assertTrue("upstream readiness script should be executable", probe.setExecutable(true, false))
 
         assertEquals(
             JDownloaderProotCompat.PatchResult.PATCHED,
             JDownloaderProotCompat.patchDbusReadiness(root),
         )
         assertTrue(probe.readText().contains("[ -S /tmp/dbus.base ]"))
+        assertTrue("replacement readiness script must remain executable", probe.canExecute())
         assertFalse(File(probe.parentFile, "is_ready.homedroid-tmp").exists())
         assertEquals(
             JDownloaderProotCompat.PatchResult.ALREADY_PATCHED,
