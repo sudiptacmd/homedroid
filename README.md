@@ -343,7 +343,7 @@ server, Jellyfin, qBittorrent and a few small services comfortably. Add the whol
 automation set and you want 4 GB; Immich or a local AI model want 6 GB or more. Android closes
 background apps when memory runs low, so leave some headroom.
 
-JDownloader 2 uses the community-maintained `jlesage/jdownloader-2` image from the `jlesage/docker-jdownloader-2` project, pinned by digest for ARM64 and AMD64. Its settings live in the module's private config folder; downloads go to the movable **Downloads** storage folder. Open the web desktop through the Homedroid dashboard login. Linking a MyJDownloader account inside JDownloader is optional. The pinned container image is updated through Homedroid; JDownloader itself can also update its application files at runtime.
+JDownloader 2 uses the community-maintained `jlesage/jdownloader-2` image from the `jlesage/docker-jdownloader-2` project, pinned by digest for ARM64 and AMD64. Its settings live in the module's private config folder; downloads go to the movable **Downloads** storage folder. To use an SD card or USB drive, mount it in **Root → Disks**, then choose it in the module's **Downloads location** setting. Open the web desktop through the Homedroid dashboard login. Linking a MyJDownloader account inside JDownloader is optional. The pinned container image is updated through Homedroid; JDownloader itself can also update its application files at runtime.
 
 ## The phone app and dashboard
 
