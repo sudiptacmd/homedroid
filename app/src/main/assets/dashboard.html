@@ -5333,7 +5333,7 @@ function modCard(x) {
       ${x.id === 'solver' && x.enabled ? `<button class="btn ghost sm" data-act="logs" data-svc="solver" data-name="${esc(x.name)}">${icon('logs')}Logs</button>` : ''}
       ${needsLogin ? `<button class="btn primary sm" lang="${locale}" data-act="setupAppLogin" data-id="${esc(x.id)}" ${busy ? 'disabled' : ''}>${icon('key')}${esc(loginCopy.button)}</button>` : ''}
       ${openable ? `<a class="btn sm" href="${appUrl(x.port)}" target="_blank" rel="noopener">${icon('external')}Open</a>` : ''}
-      ${x.installed && x.gate ? `<button class="btn ghost sm" data-act="modGate" data-id="${esc(x.id)}">${icon('shield')}${x.gate.enabled ? 'Turn off Homedroid login' : 'Turn on Homedroid login'}</button>` : ''}
+      ${x.installed && x.gate && x.id === 'jdownloader2' ? `<span class="hint" title="Anyone who can reach this phone's JDownloader address can control it">No Homedroid login · Open access</span>` : x.installed && x.gate ? `<button class="btn ghost sm" data-act="modGate" data-id="${esc(x.id)}">${icon('shield')}${x.gate.enabled ? 'Turn off Homedroid login' : 'Turn on Homedroid login'}</button>` : ''}
       ${x.hasLoginNotice ? `<button class="btn sm" lang="${locale}" data-act="modNotice" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.hasConnection ? `<button class="btn sm" lang="${locale}" data-act="modConnection" data-id="${esc(x.id)}">${esc(copy.connection)}</button>` : ''}
       ${x.id === 'minecraft' && x.installed && x.server && !x.server.eula ? `<button class="btn primary sm" lang="${locale}" data-act="mcEula">${icon('shield')}${esc(mcCopy.eula)}</button>` : ''}
