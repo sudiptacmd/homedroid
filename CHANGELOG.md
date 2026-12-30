@@ -3,6 +3,17 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
+## Unreleased
+
+- Experimental chroot: choose in the dashboard which modules run in it. Nothing is chosen at first: after this update, modules that ran in the chroot return to proot until you choose them. Modules that mount a single file stay on proot.
+- Experimental chroot: optionally run container-image modules in it too (off by default; modules in the chroot run as real root).
+- Experimental chroot: modules get their own `/dev` with a working `/dev/shm`, and see USB disks mounted by Homedroid.
+- Experimental chroot: backups, restores, updates, moves and uninstalls first get back files a module wrote as root. A USB disk is only unmounted once the modules using it have really stopped.
+- Experimental chroot: a module's services all run the same way, chroot or proot, and a module going back to proot waits until its old root processes have ended.
+- Experimental chroot: fix modules not finding files that proot had stored as links in their data folders.
+- Experimental chroot: Git works with repositories made under proot, and container images get their own `/tmp`, which is emptied when their files go back to Homedroid.
+- Fix USB disks not mounting on phones where root and Homedroid see separate mounts (not tried with a physical disk).
+
 ## 2.1.1
 
 - Security: a device on your network could keep the dashboard from answering by holding many slow connections open; each address now gets a limited share.

@@ -103,6 +103,15 @@ class RootShellTest {
         assertEquals("back", shell.run("echo back").output)
     }
 
+    @Test fun aClosedSessionReopensButARetiredOneNeverDoes() {
+        assertTrue(shell.run("true").ok)
+        shell.close()
+        assertEquals("whoever holds the session keeps using it", "ok", shell.run("echo ok").output)
+        shell.retire()
+        assertEquals("root was turned off: su isn't opened again", RootCore.NO_SHELL_CODE, shell.run("echo ok").code)
+        assertFalse(shell.alive)
+    }
+
     @Test fun missingSuIsNoShell() {
         val r = RootShell(listOf("/nonexistent/su")).run("id")
         assertEquals(RootCore.NO_SHELL_CODE, r.code)

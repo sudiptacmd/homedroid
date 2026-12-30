@@ -844,13 +844,32 @@ ROOT_MOCK.reboot = {
 // "sonarr" has fallen back (it exited right away three times) until the page asks to retry; a module that needs
 // System V IPC is never listed because it stays on proot.
 ROOT_MOCK['chroot'] = {
+  /** Same rule as RootChrootCore.settings: explicit selection and a separate image opt-in. */
+  settings(posted, current) {
+    const next = {...current};
+    if ('selected' in posted) {
+      if (!Array.isArray(posted.selected) || posted.selected.some(id => typeof id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(id) || id.startsWith('custom-')))
+        throw Object.assign(new Error('Expected an array of catalog module IDs'), {code: 400, slug: 'invalid'});
+      next.selected = [...new Set(posted.selected)].sort();
+    }
+    if ('oci' in posted) {
+      if (typeof posted.oci !== 'boolean') throw Object.assign(new Error('"oci" must be true or false'), {code: 400, slug: 'invalid'});
+      next.oci = posted.oci;
+    }
+    return next;
+  },
   status(p, f) {
     const on = f.enabled && p.root.enabled && p.root.granted;
-    const fallback = on && !f.retried ? [{name: 'sonarr', code: 'exited', exit: 127}] : [];
+    // With the OCI opt-in on, a module pulled from an image runs in the chroot too (the mock's n8n-server).
+    const oci = !!(f.settings && f.settings.oci);
+    const choices = ['jellyfin', 'qbittorrent', 'mosquitto', 'n8n', 'sonarr'].map(id => ({id, name:id, image:id === 'n8n'}));
+    const selected = new Set(f.settings?.selected || []);
+    const fallback = on && selected.has('sonarr') && !f.retried ? [{name: 'sonarr', code: 'exited', exit: 127}] : [];
     return {
-      active: !!on, ready: !!on, alpine: true,
+      active: !!on, ready: !!on, alpine: true, oci, choices,
       probe: on ? {ok: true, failed: null, links: 'ok'} : null,
-      modules: on ? ['jellyfin', 'qbittorrent', ...(f.retried ? ['sonarr'] : [])] : [],
+      modules: on ? choices.filter(a => selected.has(a.id) && (!a.image || oci) && (a.id !== 'sonarr' || f.retried))
+        .map(a => a.image ? a.id + '-server' : a.id) : [],
       fallback,
     };
   },

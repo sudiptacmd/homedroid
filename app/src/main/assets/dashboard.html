@@ -11590,7 +11590,7 @@ const rootCopy = {
       disks: {t: 'USB disks', d: 'Mounts USB drives formatted as ext4, exFAT, NTFS or F2FS so modules can keep their media there.'},
       cpu: {t: 'CPU power profile', d: 'Chooses how the processor trades speed for heat and power use.'},
       reboot: {t: 'Scheduled reboot', d: 'Restarts the phone at a set time so a long-running server starts fresh.'},
-      chroot: {t: 'Run modules with chroot (experimental)', d: 'Runs modules in a real chroot instead of proot: faster, but modules then run as root on the phone. Modules that need System V IPC stay on proot.'},
+      chroot: {t: 'Run modules with chroot (experimental)', d: 'Runs the modules you choose in a real chroot instead of proot: faster, but modules then run as root on the phone. Modules that need System V IPC stay on proot.'},
     },
   },
   'pt-BR': {
@@ -11615,7 +11615,7 @@ const rootCopy = {
       disks: {t: 'Discos USB', d: 'Monta pendrives e HDs USB formatados em ext4, exFAT, NTFS ou F2FS para os módulos guardarem mídia neles.'},
       cpu: {t: 'Perfil de energia da CPU', d: 'Escolhe como o processador equilibra velocidade, calor e consumo.'},
       reboot: {t: 'Reinício agendado', d: 'Reinicia o celular num horário definido para um servidor que roda há muito tempo recomeçar limpo.'},
-      chroot: {t: 'Rodar módulos com chroot (experimental)', d: 'Roda os módulos num chroot real em vez do proot: mais rápido, mas os módulos passam a rodar como root no celular. Módulos que precisam de System V IPC continuam no proot.'},
+      chroot: {t: 'Rodar módulos com chroot (experimental)', d: 'Roda os módulos que você escolher num chroot real em vez do proot: mais rápido, mas os módulos passam a rodar como root no celular. Módulos que precisam de System V IPC continuam no proot.'},
     },
   },
   ar: {
@@ -11640,7 +11640,7 @@ const rootCopy = {
       disks: {t: 'أقراص USB', d: 'يركّب أقراص USB المهيأة بنظام ext4 أو exFAT أو NTFS أو F2FS لتحفظ الوحدات وسائطها عليها.'},
       cpu: {t: 'ملف طاقة المعالج', d: 'يختار كيف يوازن المعالج بين السرعة والحرارة واستهلاك الطاقة.'},
       reboot: {t: 'إعادة تشغيل مجدولة', d: 'يعيد تشغيل الهاتف في وقت محدد ليبدأ الخادم الذي يعمل طويلًا من جديد.'},
-      chroot: {t: 'تشغيل الوحدات عبر chroot (تجريبي)', d: 'يشغّل الوحدات في chroot حقيقي بدل proot: أسرع، لكن الوحدات تعمل حينها بصلاحية الروت على الهاتف. تبقى الوحدات التي تحتاج System V IPC على proot.'},
+      chroot: {t: 'تشغيل الوحدات عبر chroot (تجريبي)', d: 'يشغّل الوحدات التي تختارها في chroot حقيقي بدل proot: أسرع، لكن الوحدات تعمل حينها بصلاحية الروت على الهاتف. تبقى الوحدات التي تحتاج System V IPC على proot.'},
     },
   },
   ru: {
@@ -11665,7 +11665,7 @@ const rootCopy = {
       disks: {t: 'USB-диски', d: 'Монтирует USB-накопители с ext4, exFAT, NTFS или F2FS, чтобы модули хранили на них медиафайлы.'},
       cpu: {t: 'Профиль питания процессора', d: 'Определяет, как процессор балансирует скорость, нагрев и энергопотребление.'},
       reboot: {t: 'Перезагрузка по расписанию', d: 'Перезагружает телефон в заданное время, чтобы долго работающий сервер начинал заново.'},
-      chroot: {t: 'Запуск модулей через chroot (экспериментально)', d: 'Запускает модули в настоящем chroot вместо proot: быстрее, но модули тогда работают от root на телефоне. Модули, которым нужен System V IPC, остаются на proot.'},
+      chroot: {t: 'Запуск модулей через chroot (экспериментально)', d: 'Запускает выбранные вами модули в настоящем chroot вместо proot: быстрее, но модули тогда работают от root на телефоне. Модули, которым нужен System V IPC, остаются на proot.'},
     },
   },
   de: {
@@ -11690,7 +11690,7 @@ const rootCopy = {
       disks: {t: 'USB-Laufwerke', d: 'Bindet USB-Laufwerke mit ext4, exFAT, NTFS oder F2FS ein, damit Module ihre Mediendateien dort speichern können.'},
       cpu: {t: 'CPU-Leistungsprofil', d: 'Legt fest, wie der Prozessor Geschwindigkeit, Wärmeentwicklung und Energieverbrauch gegeneinander abwägt.'},
       reboot: {t: 'Geplanter Neustart', d: 'Startet das Handy zu einer festgelegten Zeit neu, damit ein lange laufender Server frisch starten kann.'},
-      chroot: {t: 'Module mit chroot ausführen (experimentell)', d: 'Führt Module in einem echten chroot statt in proot aus: schneller, aber die Module laufen dann mit Root-Rechten auf dem Handy. Module, die System-V-IPC benötigen, bleiben bei proot.'},
+      chroot: {t: 'Module mit chroot ausführen (experimentell)', d: 'Führt die von dir ausgewählten Module in einem echten chroot statt in proot aus: schneller, aber die Module laufen dann mit Root-Rechten auf dem Handy. Module, die System-V-IPC benötigen, bleiben bei proot.'},
     },
   },
 };
@@ -12108,7 +12108,8 @@ ROOT_UI['chroot'] = {
     en: {
       riskTitle: 'Experimental, and a security trade-off.',
       risk: 'In a chroot, modules run as real root (uid 0) instead of proot’s sandbox, with full access to the phone’s files and hardware. A buggy or compromised module can read or change anything. Turn this on only for modules you trust. proot stays the default: turning this off, or losing root, puts every module back on proot.',
-      scope: 'Only module processes switch. Your shell and terminal, installs and updates, deployments, network tools, pulled container images and modules that need System V IPC stay on proot. Modules restart once when you turn this on or off.',
+      choose: 'Choose trusted modules',
+      scope: 'Only selected, compatible modules switch to real root. Changing the selection restarts affected services. Leave the list empty to keep everything on proot.',
       stActive: 'In use', stIdle: 'Not in use yet',
       running: 'Running in chroot', none: 'No module is running in chroot yet.',
       fellBack: 'Fell back to proot', retry: 'Try chroot again', retried: 'Trying chroot again',
@@ -12118,11 +12119,15 @@ ROOT_UI['chroot'] = {
       noAlpine: 'Install a module first: chroot uses its Alpine system.',
       linksOk: 'Files that proot made as hard links resolve inside the chroot.',
       owner: 'Files that chroot modules create belong to root. Turning this off hands them back to Homedroid so proot can use them again.',
+      ociLabel: 'Also run container images in the chroot',
+      ociHint: 'Modules from an image also need this. Images without a shell of their own, and modules that need System V IPC or mount a single file, stay on proot.',
+      ociSaved: 'Image setting saved',
     },
     'pt-BR': {
       riskTitle: 'Experimental, e com riscos de segurança.',
       risk: 'No chroot, os módulos rodam como root de verdade (uid 0) em vez de no isolamento do proot, com acesso total aos arquivos e ao hardware do celular. Um módulo com defeito ou comprometido pode ler ou alterar qualquer coisa. Ligue só para módulos em que você confia. O proot continua sendo o padrão: desligar isto, ou perder o root, devolve todos os módulos ao proot.',
-      scope: 'Só os processos dos módulos mudam. O shell e o terminal, instalações e atualizações, implantações, ferramentas de rede, imagens de contêiner baixadas e módulos que precisam de System V IPC continuam no proot. Os módulos reiniciam uma vez ao ligar ou desligar.',
+      choose: 'Escolha módulos confiáveis',
+      scope: 'Somente os módulos selecionados e compatíveis usam root real. Alterar a seleção reinicia os serviços afetados. Deixe a lista vazia para manter tudo no proot.',
       stActive: 'Em uso', stIdle: 'Ainda não está em uso',
       running: 'Rodando no chroot', none: 'Nenhum módulo está rodando no chroot ainda.',
       fellBack: 'Voltou para o proot', retry: 'Tentar o chroot de novo', retried: 'Tentando o chroot de novo',
@@ -12132,11 +12137,15 @@ ROOT_UI['chroot'] = {
       noAlpine: 'Instale um módulo primeiro: o chroot usa o sistema Alpine dele.',
       linksOk: 'Os arquivos que o proot criou como hard links são resolvidos dentro do chroot.',
       owner: 'Os arquivos criados pelos módulos no chroot pertencem ao root. Ao desligar, eles voltam para o Homedroid e o proot pode usá-los de novo.',
+      ociLabel: 'Rodar também imagens de contêiner no chroot',
+      ociHint: 'Módulos feitos de uma imagem também precisam disto. Imagens sem shell próprio e módulos que precisam de System V IPC ou montam um arquivo avulso continuam no proot.',
+      ociSaved: 'Ajuste de imagem salvo',
     },
     ar: {
       riskTitle: 'تجريبي، وفيه مقايضة أمنية.',
       risk: 'في chroot تعمل الوحدات بصلاحية الروت الحقيقية (uid 0) بدل عزل proot، مع وصول كامل إلى ملفات الهاتف وعتاده. قد تقرأ وحدة معطوبة أو مخترقة أي شيء أو تغيّره. شغّله فقط للوحدات التي تثق بها. يبقى proot هو الافتراضي: إيقاف هذا أو فقدان الروت يعيد كل الوحدات إلى proot.',
-      scope: 'تتغيّر عمليات الوحدات فقط. يبقى الطرف والطرفية والتثبيت والتحديث وعمليات النشر وأدوات الشبكة وصور الحاويات المسحوبة والوحدات التي تحتاج System V IPC على proot. تُعاد الوحدات مرة واحدة عند التشغيل أو الإيقاف.',
+      choose: 'اختر الوحدات الموثوقة',
+      scope: 'تعمل الوحدات المحددة والمتوافقة فقط بصلاحيات root حقيقية. يؤدي تغيير التحديد إلى إعادة تشغيل الخدمات المتأثرة. اترك القائمة فارغة لإبقاء كل شيء في proot.',
       stActive: 'قيد الاستخدام', stIdle: 'غير مستخدم بعد',
       running: 'تعمل في chroot', none: 'لا توجد وحدة تعمل في chroot بعد.',
       fellBack: 'عادت إلى proot', retry: 'جرّب chroot مجددًا', retried: 'جارٍ تجربة chroot مجددًا',
@@ -12146,11 +12155,15 @@ ROOT_UI['chroot'] = {
       noAlpine: 'ثبّت وحدة أولًا: يستخدم chroot نظام Alpine الخاص بها.',
       linksOk: 'الملفات التي أنشأها proot كروابط صلبة تُحلّ داخل chroot.',
       owner: 'الملفات التي تنشئها وحدات chroot تعود ملكيتها إلى الروت. عند الإيقاف تُسلَّم إلى Homedroid ليستخدمها proot من جديد.',
+      ociLabel: 'تشغيل صور الحاويات في chroot أيضًا',
+      ociHint: 'تحتاج الوحدات المبنية على صورة إلى هذا أيضًا. تبقى على proot الصور التي ليس فيها طرف خاص بها، والوحدات التي تحتاج System V IPC أو تركّب ملفًا منفردًا.',
+      ociSaved: 'حُفظ إعداد الصورة',
     },
     ru: {
       riskTitle: 'Экспериментально, и это компромисс с безопасностью.',
       risk: 'В chroot модули работают от настоящего root (uid 0), а не в песочнице proot, с полным доступом к файлам и оборудованию телефона. Неисправный или взломанный модуль может прочитать или изменить что угодно. Включайте только для модулей, которым доверяете. По умолчанию остаётся proot: выключение или потеря root возвращает все модули на proot.',
-      scope: 'Переключаются только процессы модулей. Оболочка и терминал, установка и обновление, развёртывания, сетевые инструменты, загруженные образы контейнеров и модули, которым нужен System V IPC, остаются на proot. При включении и выключении модули перезапускаются один раз.',
+      choose: 'Выберите доверенные модули',
+      scope: 'Только выбранные совместимые модули получают реальные права root. При изменении выбора затронутые службы перезапускаются. Оставьте список пустым, чтобы всё работало в proot.',
       stActive: 'Используется', stIdle: 'Пока не используется',
       running: 'Работают в chroot', none: 'Пока ни один модуль не работает в chroot.',
       fellBack: 'Вернулись на proot', retry: 'Повторить chroot', retried: 'Повторная попытка chroot',
@@ -12160,11 +12173,15 @@ ROOT_UI['chroot'] = {
       noAlpine: 'Сначала установите модуль: chroot использует его систему Alpine.',
       linksOk: 'Файлы, созданные proot как жёсткие ссылки, разрешаются внутри chroot.',
       owner: 'Файлы, созданные модулями в chroot, принадлежат root. При выключении они возвращаются Homedroid, и proot снова может их использовать.',
+      ociLabel: 'Запускать в chroot и образы контейнеров',
+      ociHint: 'Модулям из образов нужен и этот параметр. Образы без собственной оболочки, а также модули, которым нужен System V IPC или монтирование отдельного файла, остаются на proot.',
+      ociSaved: 'Настройка образов сохранена',
     },
     de: {
       riskTitle: 'Experimentell und mit Sicherheitsabwägungen verbunden.',
       risk: 'In einem chroot laufen Module als echter Root-Benutzer (UID 0) statt in der Sandbox von proot. Sie erhalten dadurch vollen Zugriff auf Dateien und Hardware des Handys. Ein fehlerhaftes oder kompromittiertes Modul kann alles lesen oder verändern. Aktiviere diese Funktion nur für Module, denen du vertraust. proot bleibt der Standard: Wenn du diese Funktion ausschaltest oder Root-Zugriff verloren geht, werden alle Module wieder mit proot ausgeführt.',
-      scope: 'Nur die Modulprozesse wechseln. Deine Shell und dein Terminal, Installationen und Updates, Deployments, Netzwerkwerkzeuge, heruntergeladene Container-Images sowie Module, die System-V-IPC benötigen, bleiben bei proot. Beim Ein- oder Ausschalten werden die Module einmal neu gestartet.',
+      choose: 'Vertrauenswürdige Module auswählen',
+      scope: 'Nur ausgewählte, kompatible Module erhalten echte Root-Rechte. Änderungen starten betroffene Dienste neu. Bei leerer Auswahl bleibt alles in proot.',
       stActive: 'Wird verwendet', stIdle: 'Noch nicht verwendet',
       running: 'Läuft in chroot', none: 'Noch kein Modul läuft in chroot.',
       fellBack: 'Auf proot zurückgefallen', retry: 'chroot erneut versuchen', retried: 'chroot wird erneut versucht',
@@ -12174,11 +12191,27 @@ ROOT_UI['chroot'] = {
       noAlpine: 'Installiere zuerst ein Modul: chroot verwendet dessen Alpine-System.',
       linksOk: 'Dateien, die proot als Hardlinks angelegt hat, lassen sich innerhalb von chroot auflösen.',
       owner: 'Dateien, die chroot-Module erstellen, gehören Root. Wenn du diese Funktion ausschaltest, werden sie wieder an Homedroid übergeben, damit proot sie erneut verwenden kann.',
+      ociLabel: 'Auch Container-Images im chroot ausführen',
+      ociHint: 'Module aus einem Image brauchen auch diese Option. Images ohne eigene Shell sowie Module, die System-V-IPC brauchen oder eine einzelne Datei einbinden, bleiben bei proot.',
+      ociSaved: 'Image-Einstellung gespeichert',
     },
   },
   body(f, c) {
     const st = f.status || {}, names = list => list.map(n => `<bdi class="mono" dir="ltr" translate="no">${esc(n)}</bdi>`).join(', ');
     const out = [notice('bad', `<b>${esc(c.riskTitle)}</b> ${esc(c.risk)}`), `<div class="hint">${esc(c.scope)}</div>`];
+    const oci = !!(st.oci ?? f.settings?.oci);
+    const selected = new Set(f.settings?.selected || []);
+    if (st.choices?.length) {
+      out.push(`<fieldset class="stack"><legend>${esc(c.choose)}</legend>`);
+      for (const app of st.choices) {
+        const checked = selected.has(app.id);
+        const disabled = app.image && !oci && !checked;
+        out.push(`<label class="check"><input type="checkbox" data-change="rtChrootModule" data-module="${esc(app.id)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}> <bdi translate="no">${esc(app.name)}</bdi></label>`);
+      }
+      out.push('</fieldset>');
+    }
+    if (f.enabled || st.choices?.length)
+      out.push(`<label class="check"><input type="checkbox" data-change="rtChrootOci" ${oci ? 'checked' : ''}> <span>${esc(c.ociLabel)}<br><span class="hint">${esc(c.ociHint)}</span></span></label>`);
     if (!f.enabled) return out.join('');
     out.push(`<div class="row" style="gap:8px;flex-wrap:wrap"><span class="badge ${st.active ? 'running' : ''}">${esc(st.active ? c.stActive : c.stIdle)}</span></div>`);
     if (st.alpine === false) out.push(notice('info', esc(c.noAlpine)));
@@ -12199,6 +12232,20 @@ ROOT_UI['chroot'] = {
 Object.assign(ACT, {
   async rtChrootRetry() { await rtPost('root/chroot/retry', {}, ROOT_UI.chroot.copy[rtLocale].retried); },
 });
+let savingChroot = false;
+/** One change at a time. A tick that wasn't saved is taken back here: the page redraws only what changed in its data. */
+async function rtChrootSave(el, settings, done) {
+  if (savingChroot) { el.checked = !el.checked; return; }
+  savingChroot = true;
+  try { if (!await rtPost('root/chroot', {settings}, done)) el.checked = !el.checked; } finally { savingChroot = false; }
+}
+CHG.rtChrootModule = el => {
+  const selected = new Set(rtRoot.s.features.chroot.settings?.selected || []);
+  if (el.checked) selected.add(el.dataset.module); else selected.delete(el.dataset.module);
+  return rtChrootSave(el, {selected: [...selected].sort()}, rtCopy.toastSaved);
+};
+/** The opt-in for pulled images: saved on its own, so it can't change the feature switch. A click action would undo the tick. */
+CHG.rtChrootOci = el => rtChrootSave(el, {oci: !!el.checked}, ROOT_UI.chroot.copy[rtLocale].ociSaved);
 // ---- End root feature: chroot ----
 
 registerPage('root', renderRoot, 3000);

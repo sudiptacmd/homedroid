@@ -144,20 +144,24 @@ class Backups(context: Context) {
         if (!root.isDirectory) throw IOException("The drive isn't connected")
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Could not create ${dir.path}")
         if (!dir.canWrite()) throw IOException("Can't write to ${dir.path}")
-        val bytes = AppArchive.size(roots)
-        val estimate = BackupsCore.estimate(bytes)
-        val free = dir.usableSpace
-        if (!BackupsCore.hasRoom(estimate, free)) {
-            throw IOException("Not enough space: ${app.name} needs about ${mb(estimate)} and the drive has ${mb(free)} free")
-        }
-        Jobs.line("${app.name}: ${mb(bytes)} of ${if (s.library) "settings, data and library" else "settings and data"} to ${dir.path}")
         var at = Instant.now()
         while (File(dir, BackupsCore.fileName(app.id, at)).exists()) at = at.plusSeconds(1)
         val final = File(dir, BackupsCore.fileName(app.id, at))
         val partial = File(dir, BackupsCore.partialName(app.id, at))
         try {
-            // Only this module's own services are stopped, and only while its archive is written.
-            pause(app) { writeArchive(roots, partial, bytes) }
+            // Only this module's own services are stopped, and only while its archive is written. Sizing runs inside
+            // the pause too: a chroot daemon may have left files owned by root with mode 0600, and the app can't read
+            // them until the ownership has been handed back (which the pause does before this block runs).
+            pause(app) {
+                val bytes = AppArchive.size(roots)
+                val estimate = BackupsCore.estimate(bytes)
+                val free = dir.usableSpace
+                if (!BackupsCore.hasRoom(estimate, free)) {
+                    throw IOException("Not enough space: ${app.name} needs about ${mb(estimate)} and the drive has ${mb(free)} free")
+                }
+                Jobs.line("${app.name}: ${mb(bytes)} of ${if (s.library) "settings, data and library" else "settings and data"} to ${dir.path}")
+                writeArchive(roots, partial, bytes)
+            }
             Files.move(partial.toPath(), final.toPath())
         } catch (e: Exception) {
             partial.delete()
@@ -217,19 +221,20 @@ class Backups(context: Context) {
             var pre: File? = null
             if (!fresh) {
                 // Keep what is there now, so a restore that goes wrong or was a mistake can be undone.
-                val bytes = AppArchive.size(roots)
-                val estimate = BackupsCore.estimate(bytes)
-                if (!BackupsCore.hasRoom(estimate, dir.usableSpace)) throw IOException("Not enough space on the drive to keep the current state first: needs about ${mb(estimate)}, ${mb(dir.usableSpace)} free")
                 val at = Instant.now()
                 pre = File(dir, BackupsCore.preRestoreName(module, at))
             }
             Jobs.line("Restoring ${file.name} (${mb(file.length())})")
             pause(app) {
                 if (pre != null) {
+                    // Measured in here, before anything is replaced: the pause also makes files a chroot daemon left readable.
+                    val bytes = AppArchive.size(roots)
+                    val estimate = BackupsCore.estimate(bytes)
+                    if (!BackupsCore.hasRoom(estimate, dir.usableSpace)) throw IOException("Not enough space on the drive to keep the current state first: needs about ${mb(estimate)}, ${mb(dir.usableSpace)} free")
                     val partial = File(pre.path + ".${BackupsCore.PARTIAL_EXT}")
                     try {
                         Jobs.line("Keeping the current state as ${pre.name}")
-                        writeArchive(roots, partial, AppArchive.size(roots))
+                        writeArchive(roots, partial, bytes)
                         Files.move(partial.toPath(), pre.toPath())
                     } catch (e: Exception) { partial.delete(); throw e }
                 }

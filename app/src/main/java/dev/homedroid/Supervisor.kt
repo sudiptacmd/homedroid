@@ -49,6 +49,8 @@ class Supervisor internal constructor(
      * stopped ones are still listed in [daemons]. What the new ones need from the old (file ownership) is settled here.
      */
     private val beforeStart: (stopped: List<Spec>, starting: List<Spec>) -> Unit = { _, _ -> },
+    /** Asked before every start; while it says no (the daemon's files are still in use, or not ready) the start is retried with backoff. */
+    private val mayStart: (Spec) -> Boolean = { true },
     /** What each daemon waits for before its first start (see [StartOrderCore]); replaced by every [reconcile]. */
     startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
     private val portOpen: (Int) -> Boolean = ::loopbackOpen,
@@ -63,6 +65,7 @@ class Supervisor internal constructor(
         rootSignal: (Spec, Boolean) -> Boolean = { _, _ -> false },
         onExit: (Spec, Int, Long) -> Unit = { _, _, _ -> },
         beforeStart: (List<Spec>, List<Spec>) -> Unit = { _, _ -> },
+        mayStart: (Spec) -> Boolean = { true },
         startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
     ) : this(
         logsDir = paths.logs,
@@ -72,6 +75,7 @@ class Supervisor internal constructor(
         rootSignal = rootSignal,
         onExit = onExit,
         beforeStart = beforeStart,
+        mayStart = mayStart,
         startWaits = startWaits,
         records = Leftovers.records(paths),
     )
@@ -219,6 +223,15 @@ class Supervisor internal constructor(
             var backoff = MIN_BACKOFF_MS
             if (!stopping) waitForDependencies()
             while (!stopping) {
+                val allowed = try { mayStart(spec) } catch (_: Exception) { false }
+                if (stopping) break
+                if (!allowed) {
+                    state = State.BACKOFF
+                    log.add("! not starting yet: an earlier root process of this module is still running, or its files are not ready (if this stays, check root access or restart the phone)")
+                    try { Thread.sleep(backoff) } catch (_: InterruptedException) { break }
+                    backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
+                    continue
+                }
                 val t0 = clockMs()
                 val rc = try {
                     runOnce()
