@@ -48,9 +48,21 @@ set -u
         if (GUEST_SOCKET_PROBE in current) return PatchResult.ALREADY_PATCHED
         if (UPSTREAM_PROBE !in current) return PatchResult.UNRECOGNIZED
 
+        // The upstream file is mode 0755. Java's new-file default is usually 0600,
+        // so preserve its POSIX mode before the atomic replacement.
+        val permissions = runCatching { Files.getPosixFilePermissions(probe.toPath()) }.getOrNull()
+        val wasExecutable = probe.canExecute()
         val temp = File(probe.parentFile, "${probe.name}.homedroid-tmp")
         try {
             temp.writeText(replacement)
+            if (permissions != null) {
+                Files.setPosixFilePermissions(temp.toPath(), permissions)
+            } else if (wasExecutable && !temp.setExecutable(true, false)) {
+                throw IOException("could not preserve the readiness script's executable bit")
+            }
+            if (wasExecutable && !temp.canExecute()) {
+                throw IOException("replacement readiness script is not executable")
+            }
             try {
                 Files.move(
                     temp.toPath(),
