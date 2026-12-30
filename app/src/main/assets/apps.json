@@ -233,7 +233,7 @@
   {
     "id": "jdownloader2",
     "name": "JDownloader 2",
-    "description": "Download manager for direct links and file hosts. Queue links, pause or schedule transfers, and automatically extract archives. Downloads go to the movable Downloads folder. The web desktop is protected by the Homedroid dashboard login; linking a MyJDownloader account is optional.",
+    "description": "Download manager for direct links and file hosts. Queue links, pause or schedule transfers, and automatically extract archives. Downloads go to the movable Downloads folder. The web desktop has no Homedroid login: anyone who can reach this phone's JDownloader address can control it. Linking a MyJDownloader account is optional.",
     "port": 5800,
     "size": "≈ 190 MB",
     "arches": [
