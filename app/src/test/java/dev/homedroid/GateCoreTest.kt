@@ -103,7 +103,7 @@ class GateCoreTest {
         assertEquals("15800", jdServer.env["WEB_LISTENING_PORT"])
         assertEquals("1", jdServer.env["WEB_LOCALHOST_ONLY"])
         val jdProxy = jd.services.single { it.name == "web-proxy" }
-        assertNotNull("web-proxy command must be configured", jdProxy.run)
+        assertTrue("web-proxy command must be configured", jdProxy.run != null)
         val jdProxyCommand = jdProxy.run!!.joinToString(" ")
         assertTrue(jdProxyCommand.contains("TCP4-LISTEN:15800,bind=127.0.0.2"))
         assertTrue(jdProxyCommand.contains("TCP4:127.0.0.1:15800"))
