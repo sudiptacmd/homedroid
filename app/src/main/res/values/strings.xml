@@ -678,4 +678,6 @@
     <string name="battery_guard_not_charging_title">Charging hasn\'t resumed</string>
     <string name="battery_guard_not_charging_body">Battery guard asked the plug to switch on %1$d minutes ago and the phone still isn\'t charging (%2$d%%). Check that the plug answers and the charger has power.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="apps_jdownloader2_description">Download manager for direct links and file hosts. Queue links, pause or schedule transfers, and automatically extract archives. Downloads go to the movable Downloads folder. Mount an SD card or USB drive in Root > Disks, then choose it under Downloads location. The web desktop is protected by the Homedroid dashboard login; linking a MyJDownloader account is optional.</string>
+    <string name="apps_jdownloader2_resource_note">Estimated; the Java heap is capped at 512 MB. Link checks, transfers and archive extraction can briefly raise CPU use.</string>
 </resources>

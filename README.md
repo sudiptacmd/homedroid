@@ -237,6 +237,7 @@ To use a self-hosted Headscale server instead of Tailscale's own, enter its `htt
 | Immich | Photo/video backup; machine learning disabled | 2283 |
 | qBittorrent | Downloads into Jellyfin’s shared Media folder | 8081 |
 | aria2 | Lightweight torrent client for the same folder, driven by Radarr/Sonarr over RPC | 6800 |
+| JDownloader 2 | Direct-link and file-host downloads with queueing, scheduling and archive extraction | 5800 (Homedroid login) |
 | Prowlarr | Torrent indexers in one place, synced to Radarr and Sonarr | 9696 |
 | Cloudflare solver | Passes Cloudflare browser checks for Prowlarr indexers with the phone's WebView (FlareSolverr-compatible); this phone only | 8191 |
 | Radarr / Sonarr | Find, download and file movies / TV shows | 7878 / 8989 |
@@ -312,6 +313,7 @@ device.
 | Audiobookshelf | 115–125 MB | low | Direct playback uses little CPU. Scans and audio conversion can use more. |
 | qBittorrent | 40–150 MB | medium | Grows with the number of active torrents. Checking a finished download is busy for a moment. |
 | aria2 | 10–30 MB | low | Grows with the number of active torrents; no web page of its own to keep in memory. |
+| JDownloader 2 | 300–600 MB | medium | Estimated; the Java heap is capped at 512 MB. Link checks, transfers and archive extraction can briefly raise CPU use. |
 | Prowlarr | 150–200 MB | low | Busy for a few seconds during each search. |
 | Cloudflare solver | 20–40 MB idle, 100–250 MB while checking | medium | Opens a page in this phone's WebView only while Prowlarr needs a Cloudflare check passed. |
 | Radarr | 180–300 MB | low | Busier while importing downloads or rescanning a large library. |
@@ -340,6 +342,8 @@ Homedroid itself takes about 75 MB. As a rule of thumb, a phone with 3 GB of RAM
 server, Jellyfin, qBittorrent and a few small services comfortably. Add the whole media
 automation set and you want 4 GB; Immich or a local AI model want 6 GB or more. Android closes
 background apps when memory runs low, so leave some headroom.
+
+JDownloader 2 uses the community-maintained `jlesage/jdownloader-2` image from the `jlesage/docker-jdownloader-2` project, pinned by digest for ARM64 and AMD64. Its settings live in the module's private config folder; downloads go to the movable **Downloads** storage folder. To use an SD card or USB drive, mount it in **Root → Disks**, then choose it in the module's **Downloads location** setting. Open the web desktop through the Homedroid dashboard login. Linking a MyJDownloader account inside JDownloader is optional. The pinned container image is updated through Homedroid; JDownloader itself can also update its application files at runtime.
 
 ## The phone app and dashboard
 

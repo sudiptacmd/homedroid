@@ -19,7 +19,9 @@ object GateAuthCore {
     const val SYNCTHING = "syncthing"
     /** A Basic login the app itself accepts, while it refuses the same request without one. */
     const val ADGUARD = "adguard"
-    val KINDS = setOf(SYNCTHING, ADGUARD)
+    /** The app has no separate login: only a Homedroid dashboard session may open its gate. */
+    const val DASHBOARD = "dashboard"
+    val KINDS = setOf(SYNCTHING, ADGUARD, DASHBOARD)
 
     /**
      * Where gated apps listen. Loopback, but not 127.0.0.1: userspace Tailscale forwards

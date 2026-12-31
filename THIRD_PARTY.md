@@ -53,10 +53,11 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 
 ### Original Homedroid glyphs
 
-`romm.png`, `fireshare.png` and `brightbean.png` are original glyphs drawn for Homedroid, not the
-upstream projects' brand marks: Romm and BrightBean Studio are AGPL-3.0 and Fireshare is GPL-3.0,
-but their logos are their own trademarks. These files are part of Homedroid and carry its GPL-3.0
-license, like the n8n module's built-in glyph.
+`romm.png`, `fireshare.png`, `brightbean.png` and `jdownloader2.png` are original glyphs drawn for
+Homedroid, not upstream brand marks. The matching `site/img/apps/jdownloader2.svg` is also an
+original Homedroid download glyph, not the JDownloader logo. These files are part of Homedroid and
+carry its GPL-3.0 license. The Romm and BrightBean Studio projects are AGPL-3.0 and Fireshare is
+GPL-3.0; their own logos remain their trademarks.
 
 ## Downloaded at run time
 
@@ -75,6 +76,7 @@ user installs the corresponding app, and remain under their own licenses:
 - Fireshare container image (GPL-3.0): https://github.com/fireshare-app/fireshare
 - OpenTubeX sync server container image (AGPL-3.0): https://github.com/OpenTubeX/sync-server
 - YTPTube container image (MIT, with Debian, Python, ffmpeg and yt-dlp inside under their own licenses): https://github.com/arabcoders/ytptube
+- JDownloader 2 container image (MIT): https://github.com/jlesage/docker-jdownloader-2. The image downloads JDownloader from its installer at runtime; JDownloader's own license applies separately.
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
 - HolyArrs release binary (AGPL-3.0): https://github.com/HolyArrs/HolyArrs

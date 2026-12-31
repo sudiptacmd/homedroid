@@ -80,17 +80,42 @@ class GateCoreTest {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val apps = Apps.parse(file.readText())
         val gated = apps.filter { it.gate != null }.associateBy { it.id }
-        assertEquals(setOf("syncthing", "adguard"), gated.keys)
+        assertEquals(setOf("syncthing", "adguard", "jdownloader2"), gated.keys)
         val internal = gated.values.map { it.gate!!.internalPort }
         assertEquals("internal ports are unique and not another app's", internal.size, internal.toSet().size)
         assertTrue(internal.none { p -> apps.any { it.port == p } })
+
         val st = gated.getValue("syncthing")
         assertTrue(st.run.joinToString(" ").contains("--gui-address=127.0.0.2:${st.gate!!.internalPort}"))
         assertTrue(st.install.contains("<address>127.0.0.2:${st.gate!!.internalPort}</address>"))
+
         val ag = gated.getValue("adguard")
         assertTrue(ag.install.contains("address: 127.0.0.2:${ag.gate!!.internalPort}"))
         assertTrue("older installs move on start", ag.run.joinToString(" ").contains("address: 127.0.0.2:${ag.gate!!.internalPort}#"))
-        assertEquals(mapOf("syncthing" to GateAuthCore.SYNCTHING, "adguard" to GateAuthCore.ADGUARD), gated.mapValues { it.value.gate!!.auth })
+
+        // JDownloader has no Homedroid login. The internal listener remains loopback-only;
+        // Dashboard's gate policy intentionally proxies its public port without authentication.
+        val jd = gated.getValue("jdownloader2")
+        assertEquals(15800, jd.gate!!.internalPort)
+        assertEquals(GateAuthCore.DASHBOARD, jd.gate!!.auth)
+        assertNull(jd.gate!!.authFile)
+        val jdServer = jd.services.single { it.name == "server" }
+        assertEquals("15800", jdServer.env["WEB_LISTENING_PORT"])
+        assertEquals("1", jdServer.env["WEB_LOCALHOST_ONLY"])
+        val jdProxy = jd.services.single { it.name == "web-proxy" }
+        assertTrue("web-proxy command must be configured", jdProxy.run != null)
+        val jdProxyCommand = jdProxy.run!!.joinToString(" ")
+        assertTrue(jdProxyCommand.contains("TCP4-LISTEN:15800,bind=127.0.0.2"))
+        assertTrue(jdProxyCommand.contains("TCP4:127.0.0.1:15800"))
+
+        assertEquals(
+            mapOf(
+                "syncthing" to GateAuthCore.SYNCTHING,
+                "adguard" to GateAuthCore.ADGUARD,
+                "jdownloader2" to GateAuthCore.DASHBOARD,
+            ),
+            gated.mapValues { it.value.gate!!.auth },
+        )
         assertEquals("only Syncthing needs the loopback Host", listOf("syncthing"), gated.values.filter { it.gate!!.rewriteHost }.map { it.id })
         // Start commands mention the old address (to move from it, or back to it with AdGuard's encryption on):
         // tests/app-gate.test.cjs runs them.

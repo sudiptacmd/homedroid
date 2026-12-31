@@ -669,4 +669,6 @@
     <string name="battery_guard_not_charging_title">O carregamento não voltou</string>
     <string name="battery_guard_not_charging_body">A Proteção da bateria pediu para a tomada ligar há %1$d minutos e o celular ainda não está carregando (%2$d%%). Verifique se a tomada responde e se o carregador tem energia.</string>
     <string name="settings_language_ukrainian">Українська</string>
+    <string name="apps_jdownloader2_description">Gerenciador de downloads para links diretos e serviços de hospedagem de arquivos. Adicione links à fila, pause ou agende transferências e extraia arquivos automaticamente. Os downloads ficam na pasta Downloads, que pode ser movida. Para usar um cartão SD ou unidade USB, monte-a em Root > Disks e selecione-a em Local dos downloads. A interface web é protegida pelo login do painel do Homedroid; vincular uma conta MyJDownloader é opcional.</string>
+    <string name="apps_jdownloader2_resource_note">Estimativa; o heap do Java é limitado a 512 MB. Verificações de links, transferências e extração de arquivos podem elevar brevemente o uso da CPU.</string>
 </resources>

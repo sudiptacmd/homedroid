@@ -31,14 +31,15 @@ class AuthSetupSpec(
 )
 /**
  * A login gate in front of the app (see [AppGate]): the app listens on
- * [GateAuthCore.APP_HOST]:[internalPort] and Homedroid on the app's own port. Without a
- * dashboard session only a credential of the kind [auth] (see [GateAuth]) passes, checked
- * against [authFile], the app's configuration inside Alpine. [rewriteHost]: see [AppGate].
+ * [GateAuthCore.APP_HOST]:[internalPort] and Homedroid on the app's own port. A dashboard session
+ * always passes. Other gates may also accept a verified app credential ([authFile]); the
+ * [GateAuthCore.DASHBOARD] kind accepts no app credential and requires a dashboard session.
+ * [rewriteHost]: see [AppGate].
  */
 class GateSpec(
     val internalPort: Int,
     val auth: String,
-    val authFile: String,
+    val authFile: String?,
     val rewriteHost: Boolean = false,
 )
 
@@ -222,8 +223,10 @@ class Apps(ctx: Context, private val paths: Paths) {
                         val internal = g.getInt("internalPort")
                         require(internal in 1024..65535 && internal != o.getInt("port")) { "${o.getString("id")}: gate.internalPort must be another port above 1023" }
                         val auth = g.getString("auth")
-                        val file = g.getString("authFile")
-                        require(auth in GateAuthCore.KINDS && file.startsWith("/") && ".." !in file.split('/')) { "${o.getString("id")}: unknown gate.auth or gate.authFile" }
+                        val file = g.optString("authFile").takeIf { it.isNotEmpty() }
+                        val validFile = if (auth == GateAuthCore.DASHBOARD) file == null
+                            else file != null && file.startsWith("/") && ".." !in file.split('/')
+                        require(auth in GateAuthCore.KINDS && validFile) { "${o.getString("id")}: unknown gate.auth or gate.authFile" }
                         GateSpec(internal, auth, file, g.optBoolean("rewriteHost", false))
                     },
                 )

@@ -685,4 +685,6 @@
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+    <string name="apps_jdownloader2_description">Менеджер завантажень для прямих посилань і файлообмінників. Додавайте посилання до черги, призупиняйте або плануйте передавання та автоматично розпаковуйте архіви. Завантаження зберігаються в папці Downloads, яку можна перемістити. Щоб використовувати SD-карту або USB-накопичувач, спочатку змонтуйте його в Root > Disks, а потім виберіть у налаштуванні розташування Downloads. Вебінтерфейс захищено входом до панелі Homedroid; прив’язування облікового запису MyJDownloader необов’язкове.</string>
+    <string name="apps_jdownloader2_resource_note">Оцінка; розмір купи Java обмежено 512 МБ. Перевірка посилань, передавання та розпакування архівів можуть ненадовго збільшити навантаження на процесор.</string>
 </resources>
