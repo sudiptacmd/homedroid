@@ -336,6 +336,7 @@ class SettingsActivity : MobileActivity() {
         LocaleCore.SPANISH -> getString(R.string.settings_language_spanish)
         LocaleCore.RUSSIAN -> getString(R.string.settings_language_russian)
         LocaleCore.UKRAINIAN -> getString(R.string.settings_language_ukrainian)
+        LocaleCore.POLISH -> getString(R.string.settings_language_polish)
         LocaleCore.KOREAN -> getString(R.string.settings_language_korean)
         else -> getString(R.string.settings_language_system)
     }
