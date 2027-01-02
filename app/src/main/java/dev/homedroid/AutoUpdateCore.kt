@@ -20,6 +20,10 @@ object AutoUpdateCore {
     const val DEFAULT_START = "03:00"
     const val DEFAULT_HOURS = 2
     val ALL_DAYS: Set<Int> = (1..7).toSet()
+    const val MAX_CHECK_ATTEMPTS = 4
+    private val CHECK_RETRY_DELAY = Duration.ofMinutes(15)
+    /** A retry this close to the window's end could miss it, and with it the updates already found. */
+    private val CHECK_RETRY_MARGIN = Duration.ofMinutes(5)
 
     class Schedule(val enabled: Boolean, val startMinute: Int, val hours: Int, val days: Set<Int>) {
         fun toJson(): JSONObject = JSONObject().put("enabled", enabled).put("start", formatTime(startMinute))
@@ -89,11 +93,24 @@ object AutoUpdateCore {
         if (!s.enabled || s.days.isEmpty()) return null
         for (date in listOf(now.toLocalDate(), now.toLocalDate().minusDays(1))) {
             if (date.dayOfWeek.value !in s.days || date.toString() == lastRunDate) continue
-            val start = ZonedDateTime.of(date, LocalTime.of(s.startMinute / 60, s.startMinute % 60), now.zone)
+            val start = windowStart(date, s, now)
             val end = start.plus(Duration.ofHours(s.hours.toLong()))
             if (!now.isBefore(start) && now.isBefore(end)) return date
         }
         return null
+    }
+
+    private fun windowStart(date: LocalDate, s: Schedule, now: ZonedDateTime) =
+        ZonedDateTime.of(date, LocalTime.of(s.startMinute / 60, s.startMinute % 60), now.zone)
+
+    /**
+     * After the [attempts]th update check of the window of [date] failed: when to check again, or
+     * null to go on with what was found (attempts used up, or the window is about to close).
+     */
+    fun retryAt(now: ZonedDateTime, date: LocalDate, s: Schedule, attempts: Int): ZonedDateTime? {
+        if (attempts >= MAX_CHECK_ATTEMPTS) return null
+        val end = windowStart(date, s, now).plus(Duration.ofHours(s.hours.toLong()))
+        return now.plus(CHECK_RETRY_DELAY).takeIf { it.plus(CHECK_RETRY_MARGIN).isBefore(end) }
     }
 
     /**

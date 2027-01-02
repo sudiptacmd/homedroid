@@ -43,6 +43,24 @@ object AppUpdatesCore {
             .put("checkedAt", checkedAt)
     }
 
+    /**
+     * Counts invalidations, so that a background check which started before one (an update, an
+     * uninstall) cannot write its older answer over the cache.
+     */
+    class CheckGenerations {
+        data class Token(val all: Long, val app: Long)
+
+        private var all = 0L
+        private val apps = HashMap<String, Long>()
+
+        /** [appId] null is every app. */
+        @Synchronized fun invalidate(appId: String?) {
+            if (appId == null) all++ else apps[appId] = (apps[appId] ?: 0L) + 1
+        }
+
+        @Synchronized fun token(appId: String) = Token(all, apps[appId] ?: 0L)
+    }
+
     data class MediaStackTarget(val version: String, val sha256: String)
 
     fun alpineArchFor(nativeLibDirName: String): String? = when (nativeLibDirName) {
@@ -450,6 +468,13 @@ object AppUpdatesCore {
 
     fun eligibleForUpdateAll(installedIds: List<String>, statuses: Map<String, UpdateInfo>): List<String> =
         installedIds.filter { statuses[it]?.eligible == true }
+
+    /**
+     * An `apk` result from the current Alpine branch of a rootfs whose target branch could not be
+     * read: an update it found is real, but "current" was never verified against the target.
+     */
+    fun unverifiedBranch(info: UpdateInfo, reason: String): UpdateInfo =
+        if (info.status == STATUS_CURRENT) info.copy(status = STATUS_ERROR, availableVersion = null, error = reason) else info
 
     fun selectUpdateAllIds(eligibleIds: List<String>, requestedIds: Set<String>?): List<String> =
         eligibleIds.filter { requestedIds == null || it in requestedIds }
