@@ -187,26 +187,7 @@ exec "${realPython}" "$@"
   assert.doesNotMatch(res.stdout, /Homedroid isponsorblocktv:/);
 });
 
-test('pairing helper validates input, avoids shell injection, writes 0600 atomically, and redacts secrets', t => {
-  const sb = sandbox(t);
-  const helper = path.join(sb.bin, 'homedroid-isponsorblocktv-pair');
-  fs.writeFileSync(helper, extractPairHelper(), {mode: 0o755});
-
-  // Usage & invalid code checks (never touch network).
-  for (const args of [[], ['--help'], ['1', '2', '3']]) {
-    const r = spawnSync('python3', [helper, ...args], {encoding: 'utf8'});
-    assert.equal(r.status, 2);
-  }
-  for (const badCode of ['abc', '12345', '123-456-789-0123', '12345678901;id']) {
-    const r = spawnSync('python3', [helper, badCode], {
-      env: {...process.env, iSPBTV_data_dir: sb.data},
-      encoding: 'utf8',
-    });
-    assert.equal(r.status, 1, `code "${badCode}" must fail`);
-    assert.match(r.stderr, /Invalid TV link code/);
-  }
-
-  // Test successful pairing, hostile TV name, duplicate screen_id offset preservation, and no secret leaks.
+function writePairDriver(sb) {
   const driver = path.join(sb.dir, 'run_pair.py');
   fs.writeFileSync(driver, `
 import contextlib, importlib.machinery, importlib.util, io, json, sys, urllib.request
@@ -233,12 +214,35 @@ with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
     rc = mod.main(["pair", sys.argv[2], sys.argv[3]])
 print(json.dumps({"rc": rc, "out": out.getvalue(), "err": err.getvalue(), "calls": calls}))
 `);
+  return driver;
+}
 
-  // Seed existing config with user preference + placeholder + existing offset for re-pair.
+test('pairing helper validates input, avoids shell injection, writes 0600 atomically, and redacts secrets', t => {
+  const sb = sandbox(t);
+  const helper = path.join(sb.bin, 'homedroid-isponsorblocktv-pair');
+  fs.writeFileSync(helper, extractPairHelper(), {mode: 0o755});
+
+  // Usage & invalid code checks (never touch network).
+  for (const args of [[], ['--help'], ['1', '2', '3']]) {
+    const r = spawnSync('python3', [helper, ...args], {encoding: 'utf8'});
+    assert.equal(r.status, 2);
+  }
+  for (const badCode of ['abc', '12345', '123-456-789-0123', '12345678901;id']) {
+    const r = spawnSync('python3', [helper, badCode], {
+      env: {...process.env, iSPBTV_data_dir: sb.data},
+      encoding: 'utf8',
+    });
+    assert.equal(r.status, 1, `code "${badCode}" must fail`);
+    assert.match(r.stderr, /Invalid TV link code/);
+  }
+
+  // Test successful pairing, hostile TV name, duplicate screen_id offset preservation, and no secret leaks.
+  const driver = writePairDriver(sb);
+
+  // Seed existing config with valid devices, user preferences, and an existing offset for re-pair.
   const cfgPath = path.join(sb.data, 'config.json');
   fs.writeFileSync(cfgPath, JSON.stringify({
     devices: [
-      {screen_id: '', name: 'placeholder', offset: 0},
       {screen_id: 'other-tv', name: 'Kitchen', offset: 250},
       {screen_id: 'SECRET_SCREEN_ID_1234', name: 'Old', offset: 500},
     ],
@@ -279,6 +283,71 @@ print(json.dumps({"rc": rc, "out": out.getvalue(), "err": err.getvalue(), "calls
   assert.equal(badResult.rc, 1);
   assert.match(badResult.err, /Could not read/);
   assert.equal(fs.readFileSync(cfgPath, 'utf8'), '{broken');
+});
+
+test('pairing helper rejects mixed valid and malformed device entries before contacting YouTube', t => {
+  const sb = sandbox(t);
+  const helper = path.join(sb.bin, 'homedroid-isponsorblocktv-pair');
+  fs.writeFileSync(helper, extractPairHelper(), {mode: 0o755});
+  const driver = writePairDriver(sb);
+  const cfgPath = path.join(sb.data, 'config.json');
+
+  const cases = [
+    {
+      name: 'missing screen_id',
+      devices: [
+        {screen_id: 'other-tv', name: 'Kitchen', offset: 250},
+        {name: 'No ID TV', offset: 0},
+      ],
+      expectedErr: /devices\[1\] is missing a valid screen_id/,
+    },
+    {
+      name: 'blank screen_id',
+      devices: [
+        {screen_id: 'other-tv', name: 'Kitchen', offset: 250},
+        {screen_id: '   ', name: 'Blank TV', offset: 0},
+      ],
+      expectedErr: /devices\[1\] is missing a valid screen_id/,
+    },
+    {
+      name: 'non-string screen_id',
+      devices: [
+        {screen_id: 'other-tv', name: 'Kitchen', offset: 250},
+        {screen_id: 123, name: 'Numeric TV', offset: 0},
+      ],
+      expectedErr: /devices\[1\] is missing a valid screen_id/,
+    },
+    {
+      name: 'non-object entry',
+      devices: [
+        {screen_id: 'other-tv', name: 'Kitchen', offset: 250},
+        'not-an-object',
+      ],
+      expectedErr: /devices\[1\] must be a JSON object/,
+    },
+  ];
+
+  for (const tc of cases) {
+    const original = Buffer.from(JSON.stringify({
+      devices: tc.devices,
+      skip_categories: ['sponsor', 'intro'],
+      mute_ads: true,
+      channel_whitelist: [],
+    }, null, 2) + '\n', 'utf8');
+    fs.writeFileSync(cfgPath, original);
+
+    const r = spawnSync('python3', [driver, helper, '123456789012', 'Den'], {
+      env: {...process.env, iSPBTV_data_dir: sb.data},
+      encoding: 'utf8',
+    });
+    assert.equal(r.status, 0, `${tc.name}: ${r.stderr}`);
+    const result = JSON.parse(r.stdout);
+    assert.equal(result.rc, 1, tc.name);
+    assert.deepEqual(result.calls, [], `${tc.name}: must not contact YouTube`);
+    assert.match(result.err, tc.expectedErr, tc.name);
+    assert.ok(fs.readFileSync(cfgPath).equals(original), `${tc.name}: config.json must remain byte-for-byte intact`);
+    assert.deepEqual(fs.readdirSync(sb.data), ['config.json'], `${tc.name}: no temp files left behind`);
+  }
 });
 
 test('all required surfaces are wired in parity', () => {
