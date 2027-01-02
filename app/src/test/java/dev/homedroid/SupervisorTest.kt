@@ -515,4 +515,25 @@ class SupervisorTest {
             origDaemon.log.tail(20).any { it == "! null" },
         )
     }
+
+    @Test fun restartDuringBackoffStartsNowAndTheNextCrashIsStillReported() {
+        val sv = newSupervisor(listOf(helperSpec("quitter", mode = "exit3"))).also { it.start() }
+        val d = daemon(sv, "quitter")
+        fun lines() = d.log.tail(200)
+        fun await(what: String, done: () -> Boolean) {
+            val deadline = System.nanoTime() + 30_000_000_000L
+            while (!done()) {
+                assertTrue("timed out waiting for $what: ${lines()}", System.nanoTime() < deadline)
+                Thread.sleep(10)
+            }
+        }
+        // The second wait is 2s: long enough to restart in the middle of it.
+        await("the second backoff") { lines().any { it == "! exited with 3, restarting in 2s" } }
+        d.restart()
+        fun after() = lines().dropWhile { it != "! restart requested" }.drop(1)
+        await("the crash after the restart") { after().any { it.startsWith("! exited") } }
+        val first = after().takeWhile { !it.startsWith("! exited") }
+        assertEquals("one run, then its crash is reported", 1, first.count { it.startsWith("READY") })
+        assertEquals("! exited with 3, restarting in 1s", after().first { it.startsWith("! exited") })
+    }
 }

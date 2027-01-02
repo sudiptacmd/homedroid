@@ -216,9 +216,7 @@ class DeployOps(private val ctx: Context, private val paths: Paths) {
             tmp.writeText(text)
             changed = tmp.renameTo(file)
         }
-        if (balanced.isNotEmpty() && paths.caddyfile.isFile) {
-            Balancer.withImport(paths.caddyfile.readText())?.let { paths.caddyfile.writeText(it); changed = true }
-        }
+        if (balanced.isNotEmpty() && CaddyfileStore.update(paths.caddyfile) { Balancer.withImport(it) }) changed = true
         if (changed) ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == "caddy" }?.restart()
     }
 

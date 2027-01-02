@@ -83,6 +83,16 @@ object UpdaterCore {
         autoSetting && requestSilent(sdk, silentSetting) && (lastMs <= 0 || nowMs < lastMs || nowMs - lastMs >= CHECK_EVERY_MS)
 
     /**
+     * Why an install of Homedroid must not start or be committed, or null. Android kills the app
+     * to install it, which would cut a running job (restore, move, install) off mid-write.
+     */
+    fun installRefusal(updaterBusy: Boolean, jobRunning: Boolean): String? = when {
+        updaterBusy -> "An update is already in progress"
+        jobRunning -> "Another job is running; wait for it to finish"
+        else -> null
+    }
+
+    /**
      * Why an unattended install of release [latest] over [installed] must not start, or null.
      * [sumsUrl] is the release's SHA256SUMS download: without it nothing can be verified.
      */

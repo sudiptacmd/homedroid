@@ -3,7 +3,14 @@ package dev.homedroid
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 class DomainsCoreTest {
     private val default = """
@@ -247,5 +254,138 @@ class DomainsCoreTest {
         assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "static").put("path", ""), blocked))
         assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "app").put("id", "audiobookshelf"), emptyList()))
         assertNull(DomainsCore.pendingLoginBlock(JSONObject().put("type", "port").put("port", 13378), emptyList()))
+    }
+
+    @get:Rule val tmp = TemporaryFolder()
+
+    @Test fun concurrentCaddyfileWritersKeepBothEditsAndNeverTruncate() {
+        val file = File(tmp.root, "Caddyfile").apply { writeText(default) }
+        val rounds = 50
+        val start = CyclicBarrier(3)
+        val done = AtomicBoolean()
+        val failure = AtomicReference<Throwable>()
+        val writers = listOf("balancer", "domains").map { who ->
+            thread {
+                try {
+                    start.await()
+                    repeat(rounds) { i -> assertTrue(CaddyfileStore.update(file) { "$it# $who $i\n" }) }
+                } catch (e: Throwable) {
+                    failure.set(e)
+                }
+            }
+        }
+        // Reads without the lock, like Caddy does.
+        val reader = thread {
+            try {
+                start.await()
+                var length = 0
+                while (!done.get()) {
+                    val text = file.readText()
+                    assertTrue("truncated", text.startsWith(default) && text.endsWith("\n") && text.length >= length)
+                    length = text.length
+                }
+            } catch (e: Throwable) {
+                failure.set(e)
+            }
+        }
+        writers.forEach { it.join() }
+        done.set(true)
+        reader.join()
+        failure.get()?.let { throw AssertionError(it) }
+        val lines = file.readText().lines()
+        for (who in listOf("balancer", "domains")) for (i in 0 until rounds) assertTrue("# $who $i" in lines)
+    }
+
+    @Test fun balancerAndDomainEditsAddOneImport() {
+        val file = File(tmp.root, "Caddyfile").apply { writeText(default) }
+        val start = CyclicBarrier(2)
+        listOf<(String) -> String?>({ Balancer.withImport(it) }, { DomainsCore.ensureCaddyfile(it) })
+            .map { edit -> thread { start.await(); CaddyfileStore.update(file, edit) } }
+            .forEach { it.join() }
+        val out = file.readText()
+        assertEquals(1, Regex("""import Caddyfile\.d/\*\.caddy""").findAll(out).count())
+        assertTrue(out.contains("import homedroid-site"))
+        assertTrue(out.contains("trusted_proxies"))
+    }
+
+    @Test fun caddyfileUpdateLeavesMissingOrUnchangedFilesAlone() {
+        val file = File(tmp.root, "Caddyfile")
+        assertFalse(CaddyfileStore.update(file) { "new" })
+        assertFalse(file.exists())
+        file.writeText(default)
+        assertFalse(CaddyfileStore.update(file) { null })
+        assertFalse(CaddyfileStore.update(file) { it })
+        assertEquals(default, file.readText())
+    }
+
+    private fun saved(host: String) = JSONObject().put("id", "a1").put("host", host).put("token", "t")
+        .put("target", JSONObject().put("type", "port").put("port", 3000))
+
+    @Test fun missingDomainsFileStartsEmpty() {
+        val file = File(tmp.root, "domains.json")
+        assertEquals(0, DomainsStore.load(file)!!.size)
+        assertTrue(DomainsStore.save(file, listOf(saved("a.example.com"))))
+        assertEquals("a.example.com", DomainsStore.load(file)!!.single().getString("host"))
+        file.writeText("")
+        assertEquals(0, DomainsStore.load(file)!!.size)
+    }
+
+    @Test fun damagedDomainsFileIsKeptAndNotOverwritten() {
+        val file = File(tmp.root, "domains.json")
+        for (bad in listOf("{\"domains\":[{\"id\":", "not json", "{}", "[]", "{\"domains\":[1]}", "{\"domains\":[{\"id\":\"a1\"}]}")) {
+            file.writeText(bad)
+            assertNull(bad, DomainsStore.load(file))
+            assertFalse(bad, DomainsStore.save(file, listOf(saved("new.example.com"))))
+            assertEquals(bad, file.readText())
+        }
+        // Something there that can't be read as a file is damage too, not a missing file.
+        assertTrue(file.delete() && file.mkdir())
+        assertNull(DomainsStore.load(file))
+        assertFalse(DomainsStore.save(file, emptyList()))
+    }
+
+    @Test fun caddyfileWriteFailureRollsBackPreviousManagedFileUnderLock() {
+        val managed = File(tmp.root, "Caddyfile.d/domains.caddy").apply { parentFile!!.mkdirs(); writeText("# previous\n") }
+        val caddyfile = File(tmp.root, "Caddyfile").apply { writeText(default) }
+        var writes = 0
+        var reloadCalled = false
+        val err = CaddyfileStore.applyManaged(
+            managed = managed,
+            caddyfile = caddyfile,
+            config = "# updated\n",
+            ensureCaddyfile = DomainsCore::ensureCaddyfile,
+            write = { f, bytes ->
+                assertTrue("must hold CaddyfileStore.LOCK during write and rollback", Thread.holdsLock(CaddyfileStore.LOCK))
+                if (++writes == 2) false else writeDurably(f, bytes)
+            },
+            reload = { reloadCalled = true; null },
+        )
+        assertEquals("Couldn't write the Caddy config", err)
+        assertFalse(reloadCalled)
+        assertEquals(3, writes)
+        assertEquals("# previous\n", managed.readText())
+        assertEquals(default, caddyfile.readText())
+    }
+
+    @Test fun caddyfileWriteFailureDeletesNewlyCreatedManagedFileUnderLock() {
+        val managed = File(tmp.root, "Caddyfile.d/domains.caddy")
+        val caddyfile = File(tmp.root, "Caddyfile").apply { writeText(default) }
+        var writes = 0
+        var reloadCalled = false
+        val err = CaddyfileStore.applyManaged(
+            managed = managed,
+            caddyfile = caddyfile,
+            config = "# brand new\n",
+            ensureCaddyfile = DomainsCore::ensureCaddyfile,
+            write = { f, bytes ->
+                assertTrue("must hold CaddyfileStore.LOCK during write", Thread.holdsLock(CaddyfileStore.LOCK))
+                if (++writes == 2) false else writeDurably(f, bytes)
+            },
+            reload = { reloadCalled = true; null },
+        )
+        assertEquals("Couldn't write the Caddy config", err)
+        assertFalse(reloadCalled)
+        assertFalse("newly created managed config must be removed on Caddyfile write failure", managed.exists())
+        assertEquals(default, caddyfile.readText())
     }
 }

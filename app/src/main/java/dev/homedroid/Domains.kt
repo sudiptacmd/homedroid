@@ -344,18 +344,17 @@ class Domains(
     private var pendingAuthGateKey: String? = null
     @Volatile private var applyError: String? = null
 
-    @Synchronized private fun load(): MutableList<JSONObject> = try {
-        JSONObject(file.readText()).getJSONArray("domains").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.toMutableList() }
-    } catch (_: Exception) { mutableListOf() }
+    /** Null when domains.json is damaged: see [DomainsStore.load]. */
+    @Synchronized private fun load(): MutableList<JSONObject>? = DomainsStore.load(file)
 
-    @Synchronized private fun save(list: List<JSONObject>) =
-        writeDurably(file, JSONObject().put("domains", JSONArray(list)).toString(2).toByteArray())
+    @Synchronized private fun save(list: List<JSONObject>): Boolean = DomainsStore.save(file, list)
+
+    private fun damaged() = Response.error(500, DomainsStore.DAMAGED)
+
+    private fun unsaved() = Response.error(500, "Couldn't save the domains")
 
     fun handle(r: Request, seg: List<String>): Response = when {
-        r.method == "GET" && seg.isEmpty() -> Response.json(JSONObject()
-            .put("domains", JSONArray(load()))
-            .put("error", applyError ?: JSONObject.NULL)
-            .put("config", managed.path))
+        r.method == "GET" && seg.isEmpty() -> list()
         r.method == "GET" && seg == listOf("logs") -> logs(r)
         r.method == "POST" && seg.isEmpty() -> upsert(r.json())
         r.method == "DELETE" && seg.size == 1 || r.method == "POST" && seg.size == 2 && seg[1] == "delete" -> delete(seg[0])
@@ -363,9 +362,17 @@ class Domains(
         else -> Response.error(404, "No such domains endpoint")
     }
 
+    private fun list(): Response {
+        val domains = load()
+        return Response.json(JSONObject()
+            .put("domains", JSONArray(domains.orEmpty()))
+            .put("error", (if (domains == null) DomainsStore.DAMAGED else applyError) ?: JSONObject.NULL)
+            .put("config", managed.path))
+    }
+
     private fun upsert(body: JSONObject): Response = synchronized(this) {
-        val list = load()
-        val previous = load()
+        val list = load() ?: return damaged()
+        val previous = load() ?: return damaged()
         val old = list.firstOrNull { it.optString("id") == body.optString("id") }
         val id = old?.optString("id") ?: hex(6)
         val d = DomainsCore.domain(body, id, old?.optString("token") ?: hex(16), old)
@@ -378,7 +385,7 @@ class Domains(
             if (list.size >= DomainsCore.MAX_DOMAINS) return Response.error(409, "That's the most domains this phone holds")
             list.add(d)
         }
-        save(list)
+        if (!save(list)) return unsaved()
         apply()?.let { error ->
             save(previous)
             apply()
@@ -388,16 +395,17 @@ class Domains(
     }
 
     private fun delete(id: String): Response = synchronized(this) {
-        val list = load()
+        val list = load() ?: return damaged()
         if (!list.removeAll { it.optString("id") == id }) return Response.error(404, "No such domain")
-        save(list)
+        if (!save(list)) return unsaved()
         apply()?.let { return Response.error(409, "Caddy rejected the config: $it") }
         Response.ok()
     }
 
     /** Fetches the verification token through the domain itself, over HTTPS and then HTTP. */
     private fun verify(id: String): Response {
-        val d = load().firstOrNull { it.optString("id") == id } ?: return Response.error(404, "No such domain")
+        val saved = load() ?: return damaged()
+        val d = saved.firstOrNull { it.optString("id") == id } ?: return Response.error(404, "No such domain")
         val host = d.getString("host")
         val token = d.getString("token")
         var error = "No answer"
@@ -418,11 +426,11 @@ class Domains(
             }
         }
         synchronized(this) {
-            val list = load()
+            val list = load() ?: return damaged()
             val cur = list.firstOrNull { it.optString("id") == id } ?: return Response.error(404, "No such domain")
             if (error.isEmpty()) cur.put("verified", true).put("verifiedAt", System.currentTimeMillis()).put("verifyError", JSONObject.NULL)
             else cur.put("verified", false).put("verifyError", error)
-            save(list)
+            if (!save(list)) return unsaved()
             return Response.json(cur)
         }
     }
@@ -490,7 +498,9 @@ class Domains(
     @Synchronized fun apply(): String? {
         val blocked = unconfiguredApps()
         val authGateKey = blocked.joinToString(",") { it.id }
-        val sites = load().map { d ->
+        // A damaged file says nothing about which sites to serve: keep the config Caddy has.
+        val domains = load() ?: return DomainsStore.DAMAGED
+        val sites = domains.map { d ->
             val h = d.optJSONObject("headers") ?: JSONObject()
             val rs = d.optJSONArray("routes") ?: JSONArray()
             Site(
@@ -501,23 +511,14 @@ class Domains(
             )
         }
         val config = DomainsCore.caddyConfig(sites, FirewallCore.caddyRules(firewall()), accessLog.path.takeUnless { LogStore.memoryOnly })
-        val oldConfig = managed.takeIf { it.exists() }?.readText()
-        val oldCaddyfile = paths.caddyfile.takeIf { it.exists() }?.readText() ?: return "There's no Caddyfile yet"
-        val caddyfile = DomainsCore.ensureCaddyfile(oldCaddyfile)
-        if (config == oldConfig && caddyfile == oldCaddyfile) {
-            synchronized(authGateLock) { lastAuthGateKey = authGateKey }
-            return null
+        // Held until the Caddyfile is loaded or put back, so the rollback can't undo the balancer's edit.
+        val error = CaddyfileStore.applyManaged(managed, paths.caddyfile, config, DomainsCore::ensureCaddyfile) { caddyfileChanged ->
+            loadIntoCaddy(caddyfileChanged)
         }
-        managed.parentFile?.mkdirs()
-        if (!writeDurably(managed, config.toByteArray()) || !writeDurably(paths.caddyfile, caddyfile.toByteArray())) return "Couldn't write the Caddy config"
-        val error = loadIntoCaddy(caddyfile != oldCaddyfile)
-        if (error != null) {
-            if (oldConfig != null) writeDurably(managed, oldConfig.toByteArray()) else managed.delete()
-            writeDurably(paths.caddyfile, oldCaddyfile.toByteArray())
-        } else {
+        if (error == null) {
             synchronized(authGateLock) { lastAuthGateKey = authGateKey }
         }
-        applyError = error
+        applyError = error.takeUnless { it == "There's no Caddyfile yet" }
         return error
     }
 
