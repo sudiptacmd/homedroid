@@ -71,6 +71,8 @@ class RoutinesCoreTest {
     }
 
     @Test fun imapLiteralsAreSeparatedFromTheText() {
+        // Android's ICU regex engine rejects an unescaped literal '}', unlike desktop Java.
+        assertEquals("""\{(\d{1,9})\}$""", RoutineText.IMAP_LITERAL.pattern)
         val wire = "* 3 FETCH (BODY[HEADER.FIELDS (FROM)] {11}\r\nFrom: a@x\r\n BODY[TEXT]<0> {5}\r\nhello)\r\nh4 OK done\r\n"
         val input = wire.toByteArray().inputStream()
         val r = RoutineText.imapResponse(input)!!
