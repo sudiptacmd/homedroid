@@ -1,0 +1,721 @@
+Fixes the hang of apps that create processes under PRoot on many Android 4.14 kernels
+(#311).  Those kernels have the cgroup v2 freezer backport but not mainline commit
+05b289263772 ("signal: unconditionally leave the frozen state in ptrace_stop()"), so
+ptrace_stop() leaves the tracee marked as frozen: every clone(2) PRoot stops on entry
+returns -ERESTARTNOINTR and is restarted forever, and an app install never finishes.
+
+Backport of Termux PRoot commit 909ffb2209abfb25541ce5282c50c5500d303e6b
+("syscall: run clone, splice... again without a stop if interrupted", 2026-12-26)
+by Sylirre <sylirre@termux.dev>, released in v5.1.107.107, to the v5.1.107.95 tree
+that Homedroid 2.1.1 bundles.
+
+Changed for this backport:
+- clone, clone3 and wait4 only: v5.1.107.95 does not intercept splice(2) or
+  sendfile(2), so those cases (and their enter.c changes) are left out.
+- Termux commit 467602b ("tracee: kill the new children whose creator died too
+  early", 2026-12-24) came before 909ffb2 but is not in v5.1.107.95, so its
+  fork-serial/lost-child tracking (start_forking(), kill_lost_children(),
+  is_forking) and the enter.c comment about it are left out.
+- is_kernel_older_than() is added to event.c and event.h; the older seccomp.c filter
+  builder is extended to count the six allow-marked statements; the synthesized
+  SIGSYS exit stage is marked so it is not rerun.
+- Unlike 909ffb2, which allows any syscall with the mark, the allow-marked fast path
+  is restricted to clone and wait4, the only syscalls this backport reruns.
+- Unlike 909ffb2, where an unchecked sscanf() result marks the kernel version as
+  known, is_kernel_older_than() treats the version as unknown until uname() succeeds,
+  sscanf() has read both the major and minor fields, the major version is at
+  least 1, and the minor version is not negative.
+- The upstream tests (tests/interrupted_syscalls.c, tests/test-5c19e7d4.sh) are not
+  included.
+
+The fix is active on 64-bit arm (AArch64) only, and only with seccomp acceleration;
+PROOT_NO_SECCOMP and 32-bit guests are not covered.  No behaviour change on kernels
+>= 5.2 or on non-AArch64 builds.  On sound kernels older than 5.2, nothing is rerun
+once a first fork has succeeded, but the filter keeps the six allow-marked statements.
+
+diff --git a/src/GNUmakefile b/src/GNUmakefile
+index 5ade279..1f95ce6 100644
+--- a/src/GNUmakefile
++++ b/src/GNUmakefile
+@@ -45,6 +45,7 @@ OBJECTS += \
+ 	syscall/chain.o		\
+ 	syscall/enter.o		\
+ 	syscall/exit.o		\
++	syscall/rerun.o		\
+ 	syscall/sysnum.o	\
+ 	syscall/socket.o	\
+ 	syscall/heap.o		\
+diff --git a/src/arch.h b/src/arch.h
+index 06b7f1b..6aa4a54 100644
+--- a/src/arch.h
++++ b/src/arch.h
+@@ -130,6 +130,12 @@ typedef unsigned char byte_t;
+ 		{ .value = AUDIT_ARCH_ARM,     .nb_abis = 1, .abis = { ABI_2 } }, 		\
+ 	}
+ 
++    /* Upper half of the first argument of clone(2) and wait4(2) when
++     * PRoot runs them again without a ptrace stop, see "syscall/rerun.c".
++     * Its lower byte is null because kernels which got clone3(2) may look at
++     * these bits of the flags of clone(2): its new flags are there.  */
++    #define UNSTOPPED_SYSCALL_MARK 0x50524f00
++
+     #define HOST_ELF_MACHINE {183, 0};
+     #define RED_ZONE_SIZE 0
+     #define OFFSETOF_STAT_UID_32 24
+diff --git a/src/syscall/rerun.c b/src/syscall/rerun.c
+new file mode 100644
+index 0000000..a1da060
+--- /dev/null
++++ b/src/syscall/rerun.c
+@@ -0,0 +1,319 @@
++/* -*- c-set-style: "K&R"; c-basic-offset: 8 -*-
++ *
++ * This file is part of PRoot.
++ *
++ * Copyright (C) 2015 STMicroelectronics
++ *
++ * This program is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License as
++ * published by the Free Software Foundation; either version 2 of the
++ * License, or (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful, but
++ * WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA
++ * 02110-1301 USA.
++ */
++
++#include <errno.h>            /* E*, */
++#include <inttypes.h>         /* SCNx64, PRIu64, */
++#include <stdbool.h>          /* bool, */
++#include <stdint.h>           /* uint*_t, */
++#include <stdio.h>            /* fopen(3), fgets(3), sscanf(3), snprintf(3), */
++#include <signal.h>           /* SIGTRAP, */
++#include <sys/ptrace.h>       /* PTRACE_EVENT_*, */
++
++#include "syscall/rerun.h"
++#include "syscall/sysnum.h"
++#include "tracee/tracee.h"
++#include "tracee/event.h"
++#include "tracee/reg.h"
++#include "tracee/abi.h"
++#include "cli/note.h"
++#include "arch.h"
++
++#include "attribute.h"
++#include "compat.h"
++
++/* Some kernels consider that a tracee has a signal to handle, although
++ * there's none, from any of its ptrace stops until it is back to
++ * user-space.  Linux 5.2 was released with the freezer of the cgroups v2
++ * and with the fix of this very bug, "signal: unconditionally leave the
++ * frozen state in ptrace_stop()", but many builds of Linux 4.14 for
++ * Android have got only the former.
++ *
++ * PRoot stops its tracees when they enter a syscall, so the ones that
++ * can be interrupted always are.  clone(2) never succeeds: the kernel
++ * restarts it, PRoot stops the tracee again, and so on.  wait4(2) does
++ * the same until there's something to report.
++ *
++ * The only way out is not to stop the tracee when it enters this syscall
++ * again.  Since this is up to the seccomp filter, which can't be changed
++ * once it is installed, PRoot puts a mark in the arguments and the filter
++ * allows those two syscalls when they have it.  This mark is the upper half
++ * of the first argument: the kernel ignores it as this argument is an "int", or
++ * the flags of clone(2), and nobody else can see it since the result of
++ * the syscall is written to the same register.  That's why this is done
++ * for 64-bit tracees on AArch64 only.
++ *
++ * Ptracees are left out: PRoot doesn't use seccomp for them, it stops
++ * them at any syscall since their ptracer may want to know about it.  */
++
++#if defined(UNSTOPPED_SYSCALL_MARK)
++
++/* Results of a syscall that was interrupted, only tracers see them.  */
++#ifndef ERESTARTSYS
++#define ERESTARTSYS	512
++#endif
++#ifndef ERESTARTNOINTR
++#define ERESTARTNOINTR	513
++#endif
++
++/* What the first fork-like syscall has told about the kernel.  */
++static enum {
++	KERNEL_IS_UNKNOWN = 0,
++	KERNEL_IS_SOUND,
++	KERNEL_IS_DEFECTIVE
++} kernel_state = KERNEL_IS_UNKNOWN;
++
++/* True once a syscall was marked, for any tracee.  */
++static bool is_mark_used = false;
++
++/**
++ * Tell whether the kernel may be one of those described above.
++ */
++bool may_kernel_interrupt_syscalls(void)
++{
++	return is_kernel_older_than(5, 2);
++}
++
++/**
++ * Tell whether the thread @pid has a signal to handle.  This function
++ * returns -1 if that's unknown.
++ */
++static int has_signal_to_handle(pid_t pid)
++{
++	uint64_t private = 0;
++	uint64_t shared = 0;
++	uint64_t blocked = 0;
++	int result = -1;
++	char path[64];
++	char line[128];
++	FILE *file;
++
++	snprintf(path, sizeof(path), "/proc/%d/status", pid);
++	file = fopen(path, "r");
++	if (file == NULL)
++		return -1;
++
++	/* The mask comes after the pending signals.  */
++	while (result < 0 && fgets(line, sizeof(line), file) != NULL) {
++		if (   sscanf(line, "SigPnd: %" SCNx64, &private) != 1
++		    && sscanf(line, "ShdPnd: %" SCNx64, &shared) != 1
++		    && sscanf(line, "SigBlk: %" SCNx64, &blocked) == 1)
++			result = (((private | shared) & ~blocked) != 0);
++	}
++	fclose(file);
++
++	return result;
++}
++
++/**
++ * Tell whether the kernel has interrupted the fork-like syscall @tracee
++ * is leaving, which had this @result, for no reason.
++ */
++static bool is_fork_interrupted(const Tracee *tracee, int result)
++{
++	/* The kernels that do this do it every time.  */
++	if (result > 0 && kernel_state == KERNEL_IS_UNKNOWN)
++		kernel_state = KERNEL_IS_SOUND;
++
++	if (result != -ERESTARTNOINTR)
++		return false;
++
++	/* Once this is known, whether there's a signal too doesn't matter:
++	 * this syscall starts again in any case, but it might never succeed
++	 * if signals keep coming.  For the same reason, it doesn't matter
++	 * much if a sound kernel is taken for a defective one, because
++	 * another thread has got the signal.  */
++	if (kernel_state == KERNEL_IS_UNKNOWN) {
++		if (has_signal_to_handle(tracee->pid) == 1)
++			return false;
++		kernel_state = KERNEL_IS_DEFECTIVE;
++	}
++
++	return true;
++}
++
++/**
++ * Tell whether PRoot might have to make @tracee run again a syscall that
++ * was interrupted for no reason.  This can be done only if it reaches the
++ * exit stage of this syscall.
++ */
++bool may_have_to_rerun(const Tracee *tracee)
++{
++	return (   tracee->seccomp == ENABLED
++		&& !is_32on64_mode(tracee)
++		&& tracee->as_ptracee.ptracer == NULL
++		&& kernel_state != KERNEL_IS_SOUND
++		&& may_kernel_interrupt_syscalls());
++}
++
++/**
++ * Make @tracee run the syscall it is leaving once more, without being
++ * stopped by PRoot when it enters it, if the kernel has interrupted this
++ * syscall for no reason: see the explanation above.  This has to be
++ * called at the end of the exit stage.
++ */
++void rerun_interrupted_syscall(Tracee *tracee)
++{
++	word_t argument;
++	int result;
++
++	if (   !may_have_to_rerun(tracee)
++	    || tracee->chain.syscalls != NULL
++	    || tracee->restore_original_regs_after_seccomp_event
++	    || tracee->sysexit_from_sigsys)
++		return;
++
++	result = (int) peek_reg(tracee, CURRENT, SYSARG_RESULT);
++
++	switch (get_sysnum(tracee, ORIGINAL)) {
++	case PR_clone:
++		if (!is_fork_interrupted(tracee, result))
++			return;
++
++		/* PRoot has removed some of its flags.  */
++		argument = peek_reg(tracee, MODIFIED, SYSARG_1);
++		break;
++
++	case PR_clone3:
++		if (!is_fork_interrupted(tracee, result))
++			return;
++
++		/* Its first argument is an address, there's no room for
++		 * the mark.  Programs know how to do without this syscall
++		 * since kernels this old aren't supposed to have it.  */
++		poke_reg(tracee, SYSARG_RESULT, (word_t) -ENOSYS);
++		return;
++
++	case PR_wait4:
++		/* A signal may have to interrupt it for good.  */
++		if (result != -ERESTARTSYS || has_signal_to_handle(tracee->pid) != 0)
++			return;
++
++		/* PRoot has to answer it, see translate_wait_enter().  */
++		if (tracee->as_ptracer.nb_ptracees != 0)
++			return;
++
++		/* One of its children may become its ptracee meanwhile,
++		 * see PTRACE_TRACEME in translate_ptrace_exit().  */
++		tracee->as_ptracer.waits_in = WAITS_IN_KERNEL;
++
++		argument = peek_reg(tracee, ORIGINAL, SYSARG_1);
++		break;
++
++	default:
++		return;
++	}
++
++	VERBOSE(tracee, 4, "vpid %" PRIu64 ": interrupted for no reason, running it again",
++		tracee->vpid);
++
++	/* The kernel doesn't restart this syscall by itself since its
++	 * result was replaced.  */
++	poke_reg(tracee, SYSARG_RESULT, (uint32_t) argument
++				| (word_t) UNSTOPPED_SYSCALL_MARK << 32);
++	poke_reg(tracee, INSTR_POINTER, peek_reg(tracee, ORIGINAL, INSTR_POINTER)
++				- get_systrap_size(tracee));
++
++	tracee->is_rerunning_syscall = true;
++	is_mark_used = true;
++}
++
++/**
++ * Tell whether the first argument in the current registers of @tracee
++ * has the mark.
++ */
++static bool has_mark(const Tracee *tracee)
++{
++	return (peek_reg(tracee, CURRENT, SYSARG_1) >> 32 == UNSTOPPED_SYSCALL_MARK);
++}
++
++/**
++ * Make the state of @tracee, which has just created a child with a
++ * syscall PRoot has marked, be the same as if it had been stopped by
++ * PRoot when it has entered this syscall.
++ */
++static void enter_marked_fork(Tracee *tracee)
++{
++	/* The kernel has restarted clone(2) after a signal handler, and
++	 * PRoot has handled the syscalls of this latter since then.  */
++	if (!tracee->is_rerunning_syscall) {
++		if (fetch_regs(tracee) < 0 || !has_mark(tracee))
++			return;
++
++		poke_reg(tracee, SYSARG_1, (uint32_t) peek_reg(tracee, CURRENT, SYSARG_1));
++		save_current_regs(tracee, ORIGINAL);
++		save_current_regs(tracee, MODIFIED);
++	}
++
++	tracee->is_rerunning_syscall = false;
++	tracee->sysexit_pending = true;
++	tracee->status = 1;
++}
++
++/**
++ * Take into account that @tracee, which might be running a syscall again
++ * (see the function above), is stopped by the given @event.  This has to
++ * be called before anything looks at its registers.
++ */
++void check_rerun_syscall(Tracee *tracee, int event)
++{
++	if (!is_mark_used)
++		return;
++
++	switch (event) {
++	case SIGTRAP | PTRACE_EVENT_FORK  << 8:
++	case SIGTRAP | PTRACE_EVENT_VFORK << 8:
++	case SIGTRAP | PTRACE_EVENT_CLONE << 8:
++		enter_marked_fork(tracee);
++		return;
++
++	default:
++		break;
++	}
++
++	if (!tracee->is_rerunning_syscall || fetch_regs(tracee) < 0)
++		return;
++
++	if (has_mark(tracee)) {
++		/* A signal came before this syscall was over, or even
++		 * before it started.  clone(2) starts again once this
++		 * signal is handled.  It keeps the mark, otherwise it
++		 * might never succeed if signals keep coming.  PRoot
++		 * recognizes it by this mark if it succeeds after the
++		 * syscalls of a handler, see enter_marked_fork().  */
++		if (   get_sysnum(tracee, ORIGINAL) == PR_clone
++		    && tracee->as_ptracee.ptracer == NULL)
++			return;
++
++		/* The other syscalls start again too, unless the handler
++		 * prevents it.  PRoot has to know about wait4(2) if it
++		 * has sent this signal.  */
++		poke_reg(tracee, SYSARG_1, peek_reg(tracee, ORIGINAL, SYSARG_1));
++		tracee->restore_original_regs = false;
++		(void) push_specific_regs(tracee, false);
++	}
++
++	/* Otherwise, it's over: the event is about something else.  */
++	tracee->is_rerunning_syscall = false;
++	tracee->as_ptracer.waits_in = DOESNT_WAIT;
++}
++
++#endif /* defined(UNSTOPPED_SYSCALL_MARK) */
+diff --git a/src/syscall/rerun.h b/src/syscall/rerun.h
+new file mode 100644
+index 0000000..3b290c9
+--- /dev/null
++++ b/src/syscall/rerun.h
+@@ -0,0 +1,56 @@
++/* -*- c-set-style: "K&R"; c-basic-offset: 8 -*-
++ *
++ * This file is part of PRoot.
++ *
++ * Copyright (C) 2015 STMicroelectronics
++ *
++ * This program is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU General Public License as
++ * published by the Free Software Foundation; either version 2 of the
++ * License, or (at your option) any later version.
++ *
++ * This program is distributed in the hope that it will be useful, but
++ * WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with this program; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA
++ * 02110-1301 USA.
++ */
++
++#ifndef RERUN_H
++#define RERUN_H
++
++#include <stdbool.h>
++
++#include "tracee/tracee.h"
++#include "arch.h"
++#include "attribute.h"
++
++#if defined(UNSTOPPED_SYSCALL_MARK)
++
++extern bool may_kernel_interrupt_syscalls(void);
++extern bool may_have_to_rerun(const Tracee *tracee);
++extern void rerun_interrupted_syscall(Tracee *tracee);
++extern void check_rerun_syscall(Tracee *tracee, int event);
++
++#else
++
++static inline bool may_have_to_rerun(const Tracee *tracee UNUSED)
++{
++	return false;
++}
++
++static inline void rerun_interrupted_syscall(Tracee *tracee UNUSED)
++{
++}
++
++static inline void check_rerun_syscall(Tracee *tracee UNUSED, int event UNUSED)
++{
++}
++
++#endif
++
++#endif /* RERUN_H */
+diff --git a/src/syscall/seccomp.c b/src/syscall/seccomp.c
+index e82347b..86c69b6 100644
+--- a/src/syscall/seccomp.c
++++ b/src/syscall/seccomp.c
+@@ -43,6 +43,7 @@
+ #include "tracee/tracee.h"
+ #include "syscall/syscall.h"
+ #include "syscall/sysnum.h"
++#include "syscall/rerun.h"
+ #include "extension/extension.h"
+ #include "cli/note.h"
+ 
+@@ -121,13 +122,65 @@ static int add_trace_syscall(struct sock_fprog *program, word_t syscall, int fla
+ 	return 0;
+ }
+ 
++/* Offset of the halves of an argument, they are 64-bit for all ABIs.  */
++#define ARG_OFFSET(arg) (offsetof(struct seccomp_data, args) + (arg) * sizeof(uint64_t))
++#if __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++#    define HIGH_HALF_OFFSET(arg) ARG_OFFSET(arg)
++#else
++#    define HIGH_HALF_OFFSET(arg) (ARG_OFFSET(arg) + sizeof(uint32_t))
++#endif
++
++#if defined(UNSTOPPED_SYSCALL_MARK)
++#define LENGTH_ALLOW_MARKED 6
++
++/**
++ * Append to @program->filter the statements required to allow, without
++ * notification, clone(2) and wait4(2) when they have
++ * UNSTOPPED_SYSCALL_MARK in the upper half of their first argument.
++ * These are the only syscalls rerun_interrupted_syscall() marks.  A
++ * marker-only rule would let a tracee skip translation and extensions
++ * for every other syscall too.  This has to be the beginning of a
++ * section, see start_arch_section().  This function returns -errno if
++ * an error occurred, otherwise 0.
++ */
++static int add_allow_marked(struct sock_fprog *program)
++{
++	struct sock_filter statements[LENGTH_ALLOW_MARKED] = {
++		/* The syscall number is already loaded, see
++		 * start_arch_section().  clone(2) jumps to the mark check;
++		 * anything else falls through to the wait4(2) check.  */
++		BPF_JUMP(BPF_JMP + BPF_JEQ + BPF_K,
++			detranslate_sysnum(ABI_DEFAULT, PR_clone), 1, 0),
++		BPF_JUMP(BPF_JMP + BPF_JEQ + BPF_K,
++			detranslate_sysnum(ABI_DEFAULT, PR_wait4), 0, 3),
++
++		/* Load the upper half of the first argument into the
++		 * accumulator.  */
++		BPF_STMT(BPF_LD + BPF_W + BPF_ABS, HIGH_HALF_OFFSET(0)),
++
++		/* Compare it with the mark: skip the following statement
++		 * if not equal.  */
++		BPF_JUMP(BPF_JMP + BPF_JEQ + BPF_K, UNSTOPPED_SYSCALL_MARK, 0, 1),
++		BPF_STMT(BPF_RET + BPF_K, SECCOMP_RET_ALLOW),
++
++		/* The next statements expect the syscall there.  */
++		BPF_STMT(BPF_LD + BPF_W + BPF_ABS, offsetof(struct seccomp_data, nr))
++	};
++
++	DEBUG_FILTER("FILTER:     allow marked clone/wait4\n");
++
++	return add_statements(program, LENGTH_ALLOW_MARKED, statements);
++}
++#endif
++
+ /**
+  * Append to @program->filter the statements that allow anything (if
+  * unfiltered).  Note that @nb_traced_syscalls is used to make a
+  * sanity check.  This function returns -errno if an error occurred,
+  * otherwise 0.
+  */
+-static int end_arch_section(struct sock_fprog *program, size_t nb_traced_syscalls)
++static int end_arch_section(struct sock_fprog *program, size_t nb_traced_syscalls,
++			size_t nb_extra_statements)
+ {
+ 	int status;
+ 
+@@ -144,7 +197,7 @@ static int end_arch_section(struct sock_fprog *program, size_t nb_traced_syscall
+ 
+ 	/* Sanity check, see start_arch_section().  */
+ 	if (   talloc_array_length(program->filter) - program->len
+-	    != LENGTH_END_SECTION + nb_traced_syscalls * LENGTH_TRACE_SYSCALL)
++	    != LENGTH_END_SECTION + nb_extra_statements + nb_traced_syscalls * LENGTH_TRACE_SYSCALL)
+ 		return -ERANGE;
+ 
+ 	return 0;
+@@ -156,11 +209,12 @@ static int end_arch_section(struct sock_fprog *program, size_t nb_traced_syscall
+  * sanity check.  This function returns -errno if an error occurred,
+  * otherwise 0.
+  */
+-static int start_arch_section(struct sock_fprog *program, uint32_t arch, size_t nb_traced_syscalls)
++static int start_arch_section(struct sock_fprog *program, uint32_t arch,
++			size_t nb_traced_syscalls, size_t nb_extra_statements)
+ {
+ 	const size_t arch_offset    = offsetof(struct seccomp_data, arch);
+ 	const size_t syscall_offset = offsetof(struct seccomp_data, nr);
+-	const size_t section_length = LENGTH_END_SECTION +
++	const size_t section_length = LENGTH_END_SECTION + nb_extra_statements +
+ 					nb_traced_syscalls * LENGTH_TRACE_SYSCALL;
+ 	int status;
+ 
+@@ -257,6 +311,7 @@ static int set_seccomp_filters(const FilteredSysnum *sysnums)
+ 
+ 	struct sock_fprog program = { .len = 0, .filter = NULL };
+ 	size_t nb_traced_syscalls;
++	size_t nb_extra_statements;
+ 	size_t i, j, k;
+ 	int status;
+ 
+@@ -279,11 +334,29 @@ static int set_seccomp_filters(const FilteredSysnum *sysnums)
+ 			}
+ 		}
+ 
++#if defined(UNSTOPPED_SYSCALL_MARK)
++		const bool allow_marked = (seccomp_archs[i].value == AUDIT_ARCH_AARCH64
++					&& may_kernel_interrupt_syscalls());
++		nb_extra_statements = allow_marked ? LENGTH_ALLOW_MARKED : 0;
++#else
++		nb_extra_statements = 0;
++#endif
++
+ 		/* Filter: if handled architecture */
+-		status = start_arch_section(&program, seccomp_archs[i].value, nb_traced_syscalls);
++		status = start_arch_section(&program, seccomp_archs[i].value,
++					    nb_traced_syscalls, nb_extra_statements);
+ 		if (status < 0)
+ 			goto end;
+ 
++#if defined(UNSTOPPED_SYSCALL_MARK)
++		/* Filter: allow syscalls marked by PRoot, see syscall/rerun.c */
++		if (allow_marked) {
++			status = add_allow_marked(&program);
++			if (status < 0)
++				goto end;
++		}
++#endif
++
+ 		for (j = 0; j < seccomp_archs[i].nb_abis; j++) {
+ 			for (k = 0; sysnums[k].value != PR_void; k++) {
+ 				/* Get the architecture specific syscall number.  */
+@@ -299,7 +372,7 @@ static int set_seccomp_filters(const FilteredSysnum *sysnums)
+ 		}
+ 
+ 		/* Filter: allow untraced syscalls for this architecture */
+-		status = end_arch_section(&program, nb_traced_syscalls);
++		status = end_arch_section(&program, nb_traced_syscalls, nb_extra_statements);
+ 		if (status < 0)
+ 			goto end;
+ 	}
+diff --git a/src/syscall/syscall.c b/src/syscall/syscall.c
+index 98eaaa8..b61ff72 100644
+--- a/src/syscall/syscall.c
++++ b/src/syscall/syscall.c
+@@ -30,6 +30,7 @@
+ 
+ #include "syscall/syscall.h"
+ #include "syscall/chain.h"
++#include "syscall/rerun.h"
+ #include "extension/extension.h"
+ #include "tracee/tracee.h"
+ #include "tracee/reg.h"
+@@ -268,6 +269,7 @@ void translate_syscall(Tracee *tracee)
+ 		if (tracee->chain.syscalls == NULL || tracee->chain.sysnum_workaround_state == SYSNUM_WORKAROUND_PROCESS_REPLACED_CALL) {
+ 			tracee->chain.sysnum_workaround_state = SYSNUM_WORKAROUND_INACTIVE;
+ 			translate_syscall_exit(tracee);
++			rerun_interrupted_syscall(tracee);
+ 		}
+ 		else if (tracee->chain.sysnum_workaround_state == SYSNUM_WORKAROUND_PROCESS_FAULTY_CALL) {
+ 			tracee->chain.sysnum_workaround_state = SYSNUM_WORKAROUND_PROCESS_REPLACED_CALL;
+diff --git a/src/tracee/event.c b/src/tracee/event.c
+index d2217b1..245dc4b 100644
+--- a/src/tracee/event.c
++++ b/src/tracee/event.c
+@@ -44,6 +44,7 @@
+ #include "path/binding.h"
+ #include "syscall/syscall.h"
+ #include "syscall/seccomp.h"
++#include "syscall/rerun.h"
+ #include "syscall/pipe_shadow.h"
+ #include "ptrace/wait.h"
+ #include "extension/extension.h"
+@@ -63,6 +64,27 @@ static enum {
+ 	EVENTMSG_LOST,
+ } eventmsg_state = EVENTMSG_UNKNOWN;
+ 
++/**
++ * Return true if the running kernel is older than Linux @major.@minor,
++ * false if its version is unknown.
++ */
++bool is_kernel_older_than(int major, int minor)
++{
++	static int kernel_major = 0, kernel_minor = 0;
++	static bool is_known = false;
++	struct utsname uts;
++
++	if (!is_known) {
++		if (uname(&uts) < 0
++		    || sscanf(uts.release, "%d.%d", &kernel_major, &kernel_minor) != 2
++		    || kernel_major < 1 || kernel_minor < 0)
++			return false;
++		is_known = true;
++	}
++
++	return (kernel_major < major) || (kernel_major == major && kernel_minor < minor);
++}
++
+ /**
+  * Return true if the running kernel is new enough to generate
+  * PTRACE_EVENT_SECCOMP stops (requires Linux >= 3.5).  Old Android
+@@ -427,6 +448,10 @@ int event_loop()
+ 
+ 		tracee->running = false;
+ 
++		/* Must run before any extension or handler looks at registers.  */
++		if (WIFSTOPPED(tracee_status))
++			check_rerun_syscall(tracee, (tracee_status & 0xffff00) >> 8);
++
+ 		status = notify_extensions(tracee, NEW_STATUS, tracee_status, 0);
+ 		if (status != 0)
+ 			continue;
+@@ -856,7 +881,9 @@ int handle_tracee_event(Tracee *tracee, int tracee_status)
+ 				 * Execute exit handler now if seccomp triggered sysexit skip.  */
+ 				if (!IS_IN_SYSENTER(tracee)) {
+ 					VERBOSE(tracee, 1, "Handling syscall exit from SIGSYS");
++					tracee->sysexit_from_sigsys = true;
+ 					translate_syscall(tracee);
++					tracee->sysexit_from_sigsys = false;
+ 					/* The synthesized sysexit above runs the regular
+ 					 * sysexit handlers; for fully-emulated calls (e.g.
+ 					 * setresgid) those poke SYSARG_RESULT.  On ARM/ARM64
+diff --git a/src/tracee/event.h b/src/tracee/event.h
+index 722bd2a..740c6b0 100644
+--- a/src/tracee/event.h
++++ b/src/tracee/event.h
+@@ -33,5 +33,6 @@ extern int handle_tracee_event(Tracee *tracee, int tracee_status);
+ extern bool restart_tracee(Tracee *tracee, int signal);
+ extern bool seccomp_event_happens_after_enter_sigtrap();
+ extern bool seccomp_ptrace_event_is_supported();
++extern bool is_kernel_older_than(int major, int minor);
+ 
+ #endif /* TRACEE_EVENT_H */
+diff --git a/src/tracee/tracee.h b/src/tracee/tracee.h
+index 80d574b..f31f265 100644
+--- a/src/tracee/tracee.h
++++ b/src/tracee/tracee.h
+@@ -243,6 +243,10 @@ typedef struct tracee {
+ 	 * emulated or restarted.  See handle_seccomp_event().  */
+ 	bool restore_sysarg1_after_sigsys;
+ 
++	/* True while translate_syscall() runs a synthesized exit stage
++	 * from the SIGSYS handler; don't rerun such a syscall.  */
++	bool sysexit_from_sigsys;
++
+ 	/* Context used to collect all the temporary dynamic memory
+ 	 * allocations.  */
+ 	TALLOC_CTX *ctx;
+@@ -336,6 +340,11 @@ typedef struct tracee {
+ 	word_t pending_clone_flags;
+ 	word_t pending_child_sp;
+ 
++	/* True once PRoot has made this tracee run again the syscall it was
++	 * leaving, without a stop at its enter stage, until a later stop
++	 * tells what became of it (see rerun_interrupted_syscall()).  */
++	bool is_rerunning_syscall;
++
+ 	/* If true, syscall entry was handled by seccomp and next SIGTRAP | 0x80
+ 	 * has to be ignored as it's same syscall entry */
+ 	bool seccomp_already_handled_enter;
