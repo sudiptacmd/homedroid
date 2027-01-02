@@ -152,6 +152,9 @@ class Supervisor internal constructor(
         @Volatile var restarts = 0; private set
         /** Starts with the end of the output file, so a restart (or an app update) keeps what came before. */
         val log = LogRing(200).apply { if (persistLogs()) seed(File(logsDir, "${spec.name}.log")) }
+        /** Lifetime edge health for `cloudflared`, independent of [log] ring rotation. */
+        internal val tunnelHealth: TunnelHealthCore.Tracker? =
+            if (spec.name == "cloudflared") TunnelHealthCore.Tracker() else null
 
         @Volatile private var process: Process? = null
         @Volatile private var pgid = 0
@@ -166,6 +169,7 @@ class Supervisor internal constructor(
 
         fun signalStop() {
             stopping = true
+            tunnelHealth?.reset()
             if (!killGroup(force = false)) process?.destroy()
             thread?.interrupt()
         }
@@ -173,6 +177,7 @@ class Supervisor internal constructor(
         /** Stops the daemon's processes; the loop starts it again straight away. */
         fun restart() {
             restartRequested = true
+            tunnelHealth?.reset()
             log.add("! restart requested")
             if (!killGroup(force = false)) process?.destroy()
         }
@@ -235,6 +240,7 @@ class Supervisor internal constructor(
                 try { onExit(spec, rc, clockMs() - t0) } catch (_: Exception) {}
                 if (clockMs() - t0 > STABLE_MS) backoff = MIN_BACKOFF_MS
                 restarts++
+                tunnelHealth?.reset()
                 state = State.BACKOFF
                 log.add("! exited with $rc, restarting in ${backoff / 1000}s")
                 try {
@@ -244,6 +250,7 @@ class Supervisor internal constructor(
                 }
                 backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
             }
+            tunnelHealth?.reset()
             state = State.STOPPED
         }
 
@@ -265,6 +272,8 @@ class Supervisor internal constructor(
         }
 
         private fun runOnce(): Int {
+            // Clear any prior run's state before starting a fresh process (disk-seeded lines never taint it).
+            tunnelHealth?.reset()
             val pb = ProcessBuilder(commandPrefix() + spec.command).directory(spec.workdir ?: defaultWorkdir).redirectErrorStream(true)
             pb.environment().putAll(baseEnv())
             pb.environment().putAll(spec.env)
@@ -283,6 +292,7 @@ class Supervisor internal constructor(
             try {
                 p.inputStream.bufferedReader().forEachLine { line ->
                     log.add(line)
+                    if (!stopping && !restartRequested) tunnelHealth?.onLine(line)
                     out.append(line)
                 }
             } finally {

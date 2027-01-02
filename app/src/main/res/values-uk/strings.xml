@@ -374,6 +374,16 @@
     <string name="settings_tunnel_support">У розділі Cloudflare Zero Trust → Мережі → Тунелі.</string>
     <string name="settings_tunnel_disconnected">Тунель від’єднано</string>
     <string name="settings_tunnel_saved">Токен тунелю збережено</string>
+    <string name="settings_tunnel_connecting">Підключення…</string>
+    <string name="settings_tunnel_degraded">Погіршено</string>
+    <string name="settings_tunnel_protocol">Транспортний протокол</string>
+    <string name="settings_tunnel_protocol_auto">Авто</string>
+    <string name="settings_tunnel_protocol_quic">QUIC</string>
+    <string name="settings_tunnel_protocol_http2">HTTP/2</string>
+    <string name="settings_tunnel_protocol_support">Перемкніться на HTTP/2, якщо з’єднання QUIC перевищують час очікування в цій мережі.</string>
+    <string name="settings_tunnel_issue_quic">Виявлено таймаути QUIC — спробуйте HTTP/2 у налаштуваннях тунелю</string>
+    <string name="settings_tunnel_issue_replicas">Немає активних реплік на межі мережі</string>
+    <string name="settings_tunnel_issue_dns">Помилки DNS під час підключення до Cloudflare</string>
     <string name="settings_tailscale_sheet_body">Якщо немає ключа автентифікації, скористайтеся посиланням для входу в «Панелі керування» → «Модулі» → «Tailscale».</string>
     <string name="settings_device_name">Назва пристрою</string>
     <string name="settings_auth_key">Ключ автентифікації (не обов’язково)</string>

@@ -1090,3 +1090,71 @@ test('start order: the card names what a module waits for, and the dialog saves 
   await cancelled;
   assert.equal(calls.length, 1);
 });
+
+test('Cloudflare Tunnel card renders protocol, edge health badges/notices, and saves protocol settings', async () => {
+  const modSlice = script.slice(script.indexOf('// ---- Modules'), script.indexOf('const findMod ='));
+  const tStart = script.indexOf('// ---- Cloudflare Tunnel'), tEnd = script.indexOf('// ---- End Cloudflare Tunnel', tStart);
+  assert.ok(tStart > 0 && tEnd > tStart);
+  const calls = [], toasts = [];
+  const protocolEl = {value: 'auto', focus() {}};
+  const tokenEl = {value: '', focus() {}};
+  const form = {innerHTML: '', elements: {protocol: protocolEl, token: tokenEl}, replaceChildren() { this.innerHTML = ''; }};
+  const dialog = {returnValue: '', showModal() { this.open = true; }};
+  const baseTunnel = {id: 'tunnel', name: 'Cloudflare Tunnel', description: 'desc', port: 0, kind: 'core', installed: true, enabled: true, state: 'running'};
+  const ctx = vm.createContext({
+    esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])),
+    icon: name => `<i-${name}/>`,
+    badge: st => `<span class="badge ${st}">${st}</span>`,
+    GUIDES: {},
+    tailscaleInfo: () => '',
+    navigator: {language: 'en'},
+    $: s => s === '#modal' ? dialog : form,
+    api: async (path, options) => { calls.push({path, options}); return {}; },
+    run: async (p, done) => { await p; toasts.push(done); },
+    findMod: id => id === 'tunnel' ? ctx.currentTunnel : null,
+    currentTunnel: {...baseTunnel, tunnel: {protocol: 'auto', status: 'connected', edge: {state: 'connected', issue: null, protocol: 'quic'}}},
+  });
+  vm.runInContext(modSlice + '\n' + script.slice(tStart, tEnd) + '\nthis.exports = {modCard, tunnelSettings, setModules: m => { modules = m; }};', ctx);
+  ctx.exports.setModules({job: {running: false}, core: [ctx.currentTunnel], apps: []});
+
+  const okCard = ctx.exports.modCard(ctx.currentTunnel);
+  assert.match(okCard, /Protocol: Auto/);
+  assert.match(okCard, /Connected \(QUIC\)/);
+  assert.match(okCard, /data-act="tunnelSettings"/);
+  assert.doesNotMatch(okCard, /badge degraded/);
+
+  const quicCard = ctx.exports.modCard({...baseTunnel, tunnel: {protocol: 'auto', status: 'degraded', edge: {state: 'degraded', issue: 'quic_timeout', protocol: 'quic'}}});
+  assert.match(quicCard, /class="badge degraded">degraded</);
+  assert.match(quicCard, /QUIC timeouts detected — try HTTP\/2 in tunnel settings\./);
+
+  const replicaCard = ctx.exports.modCard({...baseTunnel, tunnel: {protocol: 'http2', status: 'degraded', edge: {state: 'degraded', issue: 'no_replicas', protocol: null}}});
+  assert.match(replicaCard, /Protocol: HTTP\/2/);
+  assert.match(replicaCard, /No active edge replicas reported\./);
+
+  const dnsCard = ctx.exports.modCard({...baseTunnel, tunnel: {protocol: 'quic', status: 'degraded', edge: {state: 'degraded', issue: 'dns_error', protocol: null}}});
+  assert.match(dnsCard, /Protocol: QUIC/);
+  assert.match(dnsCard, /DNS lookup failures reaching Cloudflare edge\./);
+
+  const connectingCard = ctx.exports.modCard({...baseTunnel, tunnel: {protocol: 'auto', status: 'connecting', edge: {state: 'connecting', issue: null, protocol: null}}});
+  assert.match(connectingCard, /Connecting…/);
+
+  // Saving protocol without a new token calls POST /api/settings.
+  const pendingProto = ctx.exports.tunnelSettings();
+  assert.match(form.innerHTML, /Transport protocol/);
+  protocolEl.value = 'http2';
+  tokenEl.value = '';
+  dialog.returnValue = 'ok'; dialog.onclose();
+  await pendingProto;
+  assert.equal(calls[0].path, 'settings');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].options.body)), {tunnelProtocol: 'http2'});
+
+  // Saving with a new token calls POST /api/modules/tunnel/enable with token + protocol.
+  const pendingToken = ctx.exports.tunnelSettings();
+  protocolEl.value = 'quic';
+  tokenEl.value = 'new-tok';
+  dialog.returnValue = 'ok'; dialog.onclose();
+  await pendingToken;
+  assert.equal(calls[1].path, 'modules/tunnel/enable');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].options.body)), {protocol: 'quic', token: 'new-tok'});
+});
+

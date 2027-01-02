@@ -404,6 +404,16 @@
     <string name="settings_tunnel_support">من Cloudflare Zero Trust ثم Networks ثم Tunnels.</string>
     <string name="settings_tunnel_disconnected">تم قطع اتصال النفق</string>
     <string name="settings_tunnel_saved">تم حفظ رمز النفق</string>
+    <string name="settings_tunnel_connecting">جارٍ الاتصال…</string>
+    <string name="settings_tunnel_degraded">متدهور</string>
+    <string name="settings_tunnel_protocol">بروتوكول النقل</string>
+    <string name="settings_tunnel_protocol_auto">تلقائي</string>
+    <string name="settings_tunnel_protocol_quic">QUIC</string>
+    <string name="settings_tunnel_protocol_http2">HTTP/2</string>
+    <string name="settings_tunnel_protocol_support">بدّل إلى HTTP/2 إذا انتهت مهلة اتصالات QUIC على هذه الشبكة.</string>
+    <string name="settings_tunnel_issue_quic">تم رصد انتهاء مهلة QUIC — جرّب HTTP/2 في إعدادات النفق</string>
+    <string name="settings_tunnel_issue_replicas">لا توجد نسخ نشطة على الطرف</string>
+    <string name="settings_tunnel_issue_dns">فشل البحث في DNS للوصول إلى طرف Cloudflare</string>
     <string name="settings_tailscale_sheet_body">بدون مفتاح مصادقة، استخدم رابط تسجيل الدخول في لوحة التحكم ثم Modules ثم Tailscale.</string>
     <string name="settings_device_name">اسم الجهاز</string>
     <string name="settings_auth_key">مفتاح المصادقة (اختياري)</string>

@@ -388,6 +388,16 @@
     <string name="settings_tunnel_support">位置：Cloudflare Zero Trust → Networks → Tunnels。</string>
     <string name="settings_tunnel_disconnected">通道已中斷連線</string>
     <string name="settings_tunnel_saved">通道權杖已儲存</string>
+    <string name="settings_tunnel_connecting">連線中…</string>
+    <string name="settings_tunnel_degraded">異常</string>
+    <string name="settings_tunnel_protocol">傳輸協定</string>
+    <string name="settings_tunnel_protocol_auto">自動</string>
+    <string name="settings_tunnel_protocol_quic">QUIC</string>
+    <string name="settings_tunnel_protocol_http2">HTTP/2</string>
+    <string name="settings_tunnel_protocol_support">如果 QUIC 連線在此網路逾時，請切換為 HTTP/2。</string>
+    <string name="settings_tunnel_issue_quic">偵測到 QUIC 逾時 — 請在通道設定改用 HTTP/2</string>
+    <string name="settings_tunnel_issue_replicas">回報目前無作用中的邊緣複本</string>
+    <string name="settings_tunnel_issue_dns">連線 Cloudflare 邊緣節點時 DNS 查詢失敗</string>
     <string name="settings_tailscale_sheet_body">若沒有驗證金鑰，請使用網頁控制台 **Modules → Tailscale** 中的登入連結。</string>
     <string name="settings_device_name">裝置名稱</string>
     <string name="settings_auth_key">驗證金鑰（選填）</string>

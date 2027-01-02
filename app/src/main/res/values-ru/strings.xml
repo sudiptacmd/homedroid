@@ -397,6 +397,16 @@
     <string name="settings_tunnel_support">Из Cloudflare Zero Trust → Networks → Tunnels.</string>
     <string name="settings_tunnel_disconnected">Туннель отключён</string>
     <string name="settings_tunnel_saved">Токен туннеля сохранён</string>
+    <string name="settings_tunnel_connecting">Подключение…</string>
+    <string name="settings_tunnel_degraded">Сбои</string>
+    <string name="settings_tunnel_protocol">Транспортный протокол</string>
+    <string name="settings_tunnel_protocol_auto">Авто</string>
+    <string name="settings_tunnel_protocol_quic">QUIC</string>
+    <string name="settings_tunnel_protocol_http2">HTTP/2</string>
+    <string name="settings_tunnel_protocol_support">Переключитесь на HTTP/2, если соединения QUIC превышают таймаут в этой сети.</string>
+    <string name="settings_tunnel_issue_quic">Обнаружены таймауты QUIC — попробуйте HTTP/2 в настройках туннеля</string>
+    <string name="settings_tunnel_issue_replicas">Нет активных реплик на границе сети</string>
+    <string name="settings_tunnel_issue_dns">Ошибки DNS при подключении к Cloudflare</string>
     <string name="settings_tailscale_sheet_body">Без ключа авторизации используйте ссылку входа в Панели управления → Модули → Tailscale.</string>
     <string name="settings_device_name">Имя устройства</string>
     <string name="settings_auth_key">Ключ авторизации (необязательно)</string>
