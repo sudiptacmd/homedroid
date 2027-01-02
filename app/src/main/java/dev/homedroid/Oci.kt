@@ -70,7 +70,7 @@ class Oci(
             if (!supportsLayer(type)) throw IOException("unsupported layer type $type")
             RootfsCore.requireRoom(dest, layer.optLong("size"))
             log("  layer ${i + 1}/${layers.length()}: ${layer.optLong("size") shr 20} MB")
-            open(image, "blobs/$digest", "*/*").first.use { raw ->
+            blob(image, digest, layer.optLong("size"), log).use { raw ->
                 // Counts the compressed bytes read from the registry, which is what the manifest's sizes are.
                 val counted = if (onProgress == null) raw
                 else JobProgressCore.CountingInputStream(raw) { n -> onProgress(doneBefore + n, total) }
@@ -113,72 +113,124 @@ class Oci(
     private fun fetchJson(image: ImageRef, path: String, digest: String): JSONObject =
         open(image, path, "*/*").first.use { SafeJson.parse(verified(RootfsCore.readCapped(it, MAX_JSON), digest).toString(Charsets.UTF_8)) }
 
+    /** The layer [digest], continued where it stopped if the connection drops; the caller checks the digest. */
+    private fun blob(image: ImageRef, digest: String, size: Long, log: (String) -> Unit): InputStream =
+        ResumingInputStream(size, onDrop = { at -> log("  connection lost at ${at shr 20} MB, continuing") }) { offset ->
+            open(image, "blobs/$digest", "*/*", offset).first
+        }
+
     /**
-     * GET from the registry, handling anonymous or credentialed Bearer/Basic auth and blob redirects.
+     * GET from the registry, starting at byte [offset], handling anonymous or credentialed Bearer/Basic auth and blob redirects.
      * Returns the body and the registry's Docker-Content-Digest header, if any.
      */
-    private fun open(image: ImageRef, path: String, accept: String): Pair<InputStream, String?> {
+    internal fun open(
+        image: ImageRef,
+        path: String,
+        accept: String,
+        offset: Long = 0,
+        connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+    ): Pair<InputStream, String?> {
         var url = URL("https://${image.registry}/v2/${image.repo}/$path")
         var withAuth = true
+        var authenticated = false
         var retries = 0
         repeat(12) {
-            val c = (url.openConnection() as HttpURLConnection).apply {
+            val c = connect(url).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 20_000
                 readTimeout = 120_000
                 setRequestProperty("Accept", accept)
+                if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
                 if (withAuth) image.authHeader?.let { setRequestProperty("Authorization", it) }
             }
-            when (val code = c.responseCode) {
-                200 -> return c.inputStream to c.getHeaderField("Docker-Content-Digest")?.trim()?.ifEmpty { null }
-                301, 302, 303, 307, 308 -> {
-                    // Blob storage URLs are pre-signed; the registry token must not follow.
-                    url = RootfsCore.requireHttps(URL(url, c.getHeaderField("Location")))
-                    withAuth = false
-                    c.disconnect()
+            var stream: InputStream? = null
+            var handedOff = false
+            try {
+                when (val code = c.responseCode) {
+                    200 -> {
+                        stream = c.inputStream
+                        // The whole blob even though a range was asked for: skip what is already here.
+                        if (offset > 0) ResumingInputStream.discard(stream, offset)
+                        val digest = c.getHeaderField("Docker-Content-Digest")?.trim()?.ifEmpty { null }
+                        handedOff = true
+                        return stream to digest
+                    }
+                    206 -> {
+                        if (offset == 0L || !ResumingInputStream.startsAt(c.getHeaderField("Content-Range"), offset)) {
+                            throw ResumingInputStream.Refused("${image.repo} $path: unexpected partial answer")
+                        }
+                        stream = c.inputStream
+                        handedOff = true
+                        return stream to null
+                    }
+                    301, 302, 303, 307, 308 -> {
+                        // Blob storage URLs are pre-signed; the registry token must not follow.
+                        url = requireHttps(URL(url, c.getHeaderField("Location")))
+                        withAuth = false
+                        c.disconnect()
+                    }
+                    401 -> {
+                        // Registry tokens last minutes, so a long download can outlive its own: renew it once.
+                        if (authenticated || !withAuth) throw ResumingInputStream.Refused("${image.repo}: not authorized (check registry credentials)")
+                        val challenge = c.getHeaderField("WWW-Authenticate") ?: throw ResumingInputStream.Refused("no auth challenge")
+                        authenticated = true
+                        image.authHeader = authenticate(challenge, image)
+                        c.disconnect()
+                    }
+                    429, 500, 502, 503, 504 -> {
+                        // Rate limited or briefly unavailable: wait as asked, then retry.
+                        if (++retries > 5) throw ResumingInputStream.Refused("${image.repo} $path: HTTP $code, try again later")
+                        val wait = c.getHeaderField("Retry-After")?.toLongOrNull()?.coerceIn(1, 300) ?: (15L * retries)
+                        c.disconnect()
+                        Thread.sleep(wait * 1000)
+                    }
+                    else -> throw ResumingInputStream.Refused("${image.repo} $path: HTTP $code")
                 }
-                401 -> {
-                    if (image.authHeader != null || !withAuth) throw IOException("${image.repo}: not authorized (check registry credentials)")
-                    val challenge = c.getHeaderField("WWW-Authenticate") ?: throw IOException("no auth challenge")
-                    image.authHeader = authenticate(challenge, image)
-                    c.disconnect()
+            } catch (t: Throwable) {
+                if (!handedOff) {
+                    runCatching { stream?.close() }
+                    runCatching { c.disconnect() }
                 }
-                429, 500, 502, 503, 504 -> {
-                    // Rate limited or briefly unavailable: wait as asked, then retry.
-                    if (++retries > 5) throw IOException("${image.repo} $path: HTTP $code, try again later")
-                    val wait = c.getHeaderField("Retry-After")?.toLongOrNull()?.coerceIn(1, 300) ?: (15L * retries)
-                    c.disconnect()
-                    Thread.sleep(wait * 1000)
-                }
-                else -> throw IOException("${image.repo} $path: HTTP $code")
+                throw t
             }
         }
-        throw IOException("too many redirects or retries for ${image.repo}")
+        throw ResumingInputStream.Refused("too many redirects or retries for ${image.repo}")
+    }
+
+    /** An insecure address is a final answer, not a dropped connection. */
+    private fun requireHttps(url: URL): URL = try {
+        RootfsCore.requireHttps(url)
+    } catch (e: IOException) {
+        throw ResumingInputStream.Refused(e.message ?: "not https")
     }
 
     private fun authenticate(challenge: String, image: ImageRef): String {
         val trimmed = challenge.trim()
         if (trimmed.startsWith("Basic", ignoreCase = true)) {
-            return auth?.basicHeader() ?: throw IOException("${image.repo}: registry requires login credentials")
+            return auth?.basicHeader() ?: throw ResumingInputStream.Refused("${image.repo}: registry requires login credentials")
         }
         return "Bearer " + token(trimmed, image)
     }
 
     private fun token(challenge: String, image: ImageRef): String {
         val params = Regex("""(\w+)="([^"]*)"""").findAll(challenge).associate { it.groupValues[1] to it.groupValues[2] }
-        val realm = params["realm"] ?: throw IOException("bad auth challenge")
+        val realm = params["realm"] ?: throw ResumingInputStream.Refused("bad auth challenge")
         val service = params["service"]?.let { "&service=$it" }.orEmpty()
         val scope = params["scope"] ?: "repository:${image.repo}:pull"
-        val tokenUrl = RootfsCore.requireHttps(URL("$realm?scope=$scope$service"))
+        val tokenUrl = requireHttps(URL("$realm?scope=$scope$service"))
         val c = (tokenUrl.openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = false
             connectTimeout = 20_000
             readTimeout = 30_000
             auth?.let { setRequestProperty("Authorization", it.basicHeader()) }
         }
-        if (c.responseCode != 200) throw IOException("token request failed: HTTP ${c.responseCode}")
-        val o = SafeJson.parse(c.inputStream.use { RootfsCore.readCapped(it, MAX_JSON).toString(Charsets.UTF_8) })
-        return o.optString("token").ifEmpty { o.getString("access_token") }
+        try {
+            if (c.responseCode != 200) throw ResumingInputStream.Refused("token request failed: HTTP ${c.responseCode}")
+            val o = SafeJson.parse(c.inputStream.use { RootfsCore.readCapped(it, MAX_JSON).toString(Charsets.UTF_8) })
+            return o.optString("token").ifEmpty { o.getString("access_token") }
+        } finally {
+            c.disconnect()
+        }
     }
 
     companion object {
