@@ -116,10 +116,27 @@ object FileThumbCore {
         else -> OrientationTransform(0, false)
     }
 
-    /** Collision-safe SHA-256 hex digest over length-prefixed root, path, file size, and mtime. */
-    fun cacheKey(rootId: String, relativePath: String, fileSize: Long, lastModifiedMs: Long): String {
+    /** Opaque 64-bit hex token derived from a backing root path without exposing the path itself. */
+    fun rootToken(backingPath: String): String {
+        val trimmed = backingPath.trimEnd('/')
+        val norm = if (trimmed.isEmpty() && backingPath.isNotEmpty()) "/" else trimmed
+        return sha256Hex("root:${norm.length}:$norm").substring(0, 16)
+    }
+
+    /** Collision-safe SHA-256 hex digest over length-prefixed root, backing-root token, path, file size, and mtime. */
+    fun cacheKey(
+        rootId: String,
+        rootToken: String,
+        relativePath: String,
+        fileSize: Long,
+        lastModifiedMs: Long,
+    ): String {
         val normPath = relativePath.trimStart('/')
-        val payload = "${rootId.length}:$rootId|${normPath.length}:$normPath|$fileSize|$lastModifiedMs"
+        val payload = "${rootId.length}:$rootId|${rootToken.length}:$rootToken|${normPath.length}:$normPath|$fileSize|$lastModifiedMs"
+        return sha256Hex(payload)
+    }
+
+    private fun sha256Hex(payload: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(payload.toByteArray(Charsets.UTF_8))
         return buildString(digest.size * 2) {
             for (b in digest) append("%02x".format(Locale.ROOT, b))

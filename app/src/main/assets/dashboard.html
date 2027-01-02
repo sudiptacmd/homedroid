@@ -6465,12 +6465,12 @@ async function showLogs(svc, name) {
 $('#logs').addEventListener('close', () => clearInterval(logTimer));
 
 // ---- Files -----------------------------------------------------------------------------
-const files = {root: stored('filesRoot'), path: '', entries: [], sort: 'name', desc: false, view: stored('filesView') === 'grid' ? 'grid' : 'list', uploads: [], active: null};
+const files = {root: stored('filesRoot'), rootToken: '', path: '', entries: [], sort: 'name', desc: false, view: stored('filesView') === 'grid' ? 'grid' : 'list', uploads: [], active: null};
 const fUrl = (path, dl = false) => `${apiBase()}files/${encodeURIComponent(files.root)}${dl ? '/download' : ''}?path=${encodeURIComponent(path)}`;
 const KINDS = {video: /\.(mp4|m4v|mkv|webm|mov|avi|ts|wmv)$/i, image: /\.(jpe?g|png|gif|webp|avif|heic|bmp|svg)$/i, audio: /\.(mp3|m4a|aac|flac|ogg|opus|wav)$/i, archive: /\.(zip|tar|gz|tgz|xz|7z|rar|iso|apk)$/i};
 const THUMBS = /\.(jpe?g|png|gif|webp|bmp|heic|heif|avif|mp4|m4v|mkv|webm|mov|avi|3gp|wmv)$/i;
 const canThumb = name => { const base = String(name).split('/').pop(), dot = base.lastIndexOf('.'); return dot > 0 && dot < base.length - 1 && THUMBS.test(base); };
-const fThumbUrl = (path, e) => `${apiBase()}files/${encodeURIComponent(files.root)}/thumb?path=${encodeURIComponent(path)}&v=${encodeURIComponent(`${e.size}-${e.modified}`)}`;
+const fThumbUrl = (path, e) => `${apiBase()}files/${encodeURIComponent(files.root)}/thumb?path=${encodeURIComponent(path)}&v=${encodeURIComponent(`${files.rootToken ? files.rootToken + '-' : ''}${e.size}-${e.modified}`)}`;
 const fThumbImg = (path, e) => !e.dir && canThumb(e.name) ? `<img class="fthumb" loading="lazy" decoding="async" src="${esc(fThumbUrl(path, e))}" alt="">` : '';
 const OPENABLE = /\.(mp4|m4v|webm|mov|mp3|m4a|aac|flac|ogg|opus|wav|jpe?g|png|gif|webp|avif|bmp|pdf|txt|log|srt|vtt|md|json|conf|ya?ml|csv|xml)$/i;
 const kind = name => Object.keys(KINDS).find(k => KINDS[k].test(name)) || 'file';
@@ -6491,6 +6491,7 @@ async function renderFiles() {
     : opts(node, roots));
   $('#fRoot').value = `${node || ''}|${files.root || ''}`;
   if (!files.root) {
+    files.rootToken = '';
     setHTML($('#fCrumbs'), '');
     $('#fBox .ftable').classList.remove('hidden');
     $('#fGrid').classList.add('hidden');
@@ -6501,6 +6502,7 @@ async function renderFiles() {
   let d;
   try { d = await api(`files/${encodeURIComponent(files.root)}?path=${encodeURIComponent(files.path)}`); }
   catch (e) { if (files.path) { toast(e.message, true); return goFiles(files.root, ''); } throw e; }
+  files.rootToken = d.rootToken || roots.find(r => r.id === files.root)?.rootToken || '';
   files.entries = d.entries;
   $('#fFree').textContent = bytes(d.free) + ' free';
   const parts = files.path ? files.path.split('/') : [];

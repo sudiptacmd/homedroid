@@ -696,6 +696,37 @@ test('mock file thumbnails serve JPEG with safe headers for media only and deny 
   const vCookie = vLogin.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(`${f.base}/api/files/media/thumb?path=${encodeURIComponent('Movies/Big Buck Bunny (2008)/poster.jpg')}`, {headers: {Cookie: vCookie}})).status, 403);
 });
+test('mock file roots and listings emit opaque rootToken that changes when backing identity changes', async t => {
+  const f = await fixture(t);
+  const roots = (await f.request('files')).data;
+  assert.ok(roots.length >= 2);
+  const tokens = new Set();
+  for (const r of roots) {
+    assert.match(r.rootToken, /^[0-9a-f]{16}$/);
+    assert.equal('backingId' in r, false);
+    assert.equal(r.rootToken.includes(r.id), false);
+    tokens.add(r.rootToken);
+    const listed = (await f.request(`files/${encodeURIComponent(r.id)}`)).data;
+    assert.equal(listed.rootToken, r.rootToken);
+  }
+  assert.equal(tokens.size, roots.length);
+
+  // Simulating a backing volume swap changes rootToken without exposing backingId.
+  const mediaRoot = f.server.state.self.files.find(r => r.id === 'media');
+  const before = mediaRoot ? (await f.request('files/media')).data.rootToken : '';
+  mediaRoot.backingId = '/storage/AAAA-1111';
+  const listA = (await f.request('files')).data.find(r => r.id === 'media');
+  assert.match(listA.rootToken, /^[0-9a-f]{16}$/);
+  assert.equal('backingId' in listA, false);
+  assert.equal(listA.rootToken.includes('AAAA-1111'), false);
+  assert.notEqual(listA.rootToken, before);
+  assert.equal((await f.request('files/media')).data.rootToken, listA.rootToken);
+
+  mediaRoot.backingId = '/storage/BBBB-2222';
+  const afterB = (await f.request('files/media')).data.rootToken;
+  assert.match(afterB, /^[0-9a-f]{16}$/);
+  assert.notEqual(afterB, listA.rootToken);
+});
 test('mock camera provides decodable media, state transitions, audio chunks and saved preferences', async t => {
   const f = await fixture(t);
   await f.request('camera/settings', 'POST', {id: '0', rotation: 180, fps: 10});

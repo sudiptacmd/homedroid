@@ -21,7 +21,7 @@ function makeClassList(initial = []) {
   };
 }
 
-function makeFilesHarness(initialStored = {}) {
+function makeFilesHarness(initialStored = {}, apiImpl = async () => ({})) {
   const storeMap = new Map(Object.entries(initialStored));
   const listeners = new Map();
   const makeEl = () => ({
@@ -56,6 +56,8 @@ function makeFilesHarness(initialStored = {}) {
     stored: k => storeMap.get(k) || '',
     store: (k, v) => storeMap.set(k, v),
     apiBase: () => '/api/',
+    api: apiImpl,
+    toast: () => {},
     esc,
     icon: name => `<svg data-icon="${name}"></svg>`,
     bytes: n => `${n} B`,
@@ -75,7 +77,7 @@ function makeFilesHarness(initialStored = {}) {
     setTimeout,
     clearTimeout,
   });
-  vm.runInContext(`${filesSection}\nconst ACT_FILES = {${filesViewLine}};\nthis.exports = {files, canThumb, fThumbUrl, drawFiles, ACT_FILES};`, ctx);
+  vm.runInContext(`${filesSection}\nconst ACT_FILES = {${filesViewLine}};\nthis.exports = {files, canThumb, fThumbUrl, renderFiles, drawFiles, ACT_FILES};`, ctx);
   return {...ctx.exports, el, toggleBtns, listeners, storeMap};
 }
 
@@ -163,4 +165,70 @@ test('Files view preserves saved grid preference on load and translates toggle l
   assert.match(html, /\['View', 'Visualização', 'العرض', 'Вид', 'Ansicht'\]/);
   assert.match(html, /\['List view', 'Visualização em lista', 'عرض القائمة', 'Вид списком', 'Listenansicht'\]/);
   assert.match(html, /\['Grid view', 'Visualização em grade', 'عرض الشبكة', 'Вид сеткой', 'Rasteransicht'\]/);
+});
+
+test('Files thumbnail URLs change when volume1 switches backing roots with identical file metadata', async () => {
+  const sameEntry = {name: 'photo.jpg', dir: false, size: 1024, modified: 1700000000000};
+  const extractThumbSrc = markup => {
+    const m = /<img class="fthumb"[^>]*\ssrc="([^"]+)"/.exec(markup);
+    assert.ok(m, `expected thumbnail img in: ${markup}`);
+    return m[1];
+  };
+
+  let state = {
+    roots: [{id: 'volume1', label: 'SD card', rootToken: '0123456789abcdef', free: 1000, total: 2000}],
+    listing: {root: 'volume1', label: 'SD card', rootToken: '0123456789abcdef', free: 1000, entries: [sameEntry]},
+  };
+  const h = makeFilesHarness({filesRoot: 'volume1'}, async path => path === 'files' ? state.roots : state.listing);
+
+  // Backing root A in list and grid views.
+  await h.renderFiles();
+  assert.equal(h.files.rootToken, '0123456789abcdef');
+  const urlA = h.fThumbUrl('photo.jpg', sameEntry);
+  assert.equal(urlA, '/api/files/volume1/thumb?path=photo.jpg&v=0123456789abcdef-1024-1700000000000');
+  const listSrcA = extractThumbSrc(h.el('#fRows').innerHTML);
+  h.ACT_FILES.filesView({dataset: {filesView: 'grid'}});
+  const gridSrcA = extractThumbSrc(h.el('#fGrid').innerHTML);
+
+  // Switch volume1 to backing root B with identical filename, size, and modified time.
+  state = {
+    roots: [{id: 'volume1', label: 'SD card', rootToken: 'fedcba9876543210', free: 1000, total: 2000}],
+    listing: {root: 'volume1', label: 'SD card', rootToken: 'fedcba9876543210', free: 1000, entries: [sameEntry]},
+  };
+  h.ACT_FILES.filesView({dataset: {filesView: 'list'}});
+  await h.renderFiles();
+  assert.equal(h.files.rootToken, 'fedcba9876543210');
+  const urlB = h.fThumbUrl('photo.jpg', sameEntry);
+  assert.equal(urlB, '/api/files/volume1/thumb?path=photo.jpg&v=fedcba9876543210-1024-1700000000000');
+  const listSrcB = extractThumbSrc(h.el('#fRows').innerHTML);
+  h.ACT_FILES.filesView({dataset: {filesView: 'grid'}});
+  const gridSrcB = extractThumbSrc(h.el('#fGrid').innerHTML);
+
+  assert.notEqual(urlA, urlB);
+  assert.notEqual(listSrcA, listSrcB);
+  assert.notEqual(gridSrcA, gridSrcB);
+
+  // Fallback to root list token when listing omits rootToken.
+  state = {
+    roots: [{id: 'volume1', label: 'SD card', rootToken: 'aaaaaaaaaaaaaaaa', free: 1000, total: 2000}],
+    listing: {root: 'volume1', label: 'SD card', free: 1000, entries: [sameEntry]},
+  };
+  await h.renderFiles();
+  assert.equal(h.files.rootToken, 'aaaaaaaaaaaaaaaa');
+  assert.equal(h.fThumbUrl('photo.jpg', sameEntry), '/api/files/volume1/thumb?path=photo.jpg&v=aaaaaaaaaaaaaaaa-1024-1700000000000');
+
+  // Graceful degradation when talking to an older peer without rootToken (no stale token retained).
+  state = {
+    roots: [{id: 'volume1', label: 'SD card', free: 1000, total: 2000}],
+    listing: {root: 'volume1', label: 'SD card', free: 1000, entries: [sameEntry]},
+  };
+  await h.renderFiles();
+  assert.equal(h.files.rootToken, '');
+  assert.equal(h.fThumbUrl('photo.jpg', sameEntry), '/api/files/volume1/thumb?path=photo.jpg&v=1024-1700000000000');
+
+  // Clearing to no roots resets rootToken.
+  h.files.rootToken = 'bbbbbbbbbbbbbbbb';
+  state = {roots: [], listing: null};
+  await h.renderFiles();
+  assert.equal(h.files.rootToken, '');
 });

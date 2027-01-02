@@ -94,6 +94,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
     fun handle(r: Request, seg: List<String>): Response {
         if (seg.isEmpty()) return Response.json(jsonArray(roots().map { root ->
             JSONObject().put("id", root.id).put("label", root.label)
+                .put("rootToken", rootToken(root))
                 .put("free", root.dir.usableSpace).put("total", root.dir.totalSpace)
         }))
         if (seg == listOf("transfers") && r.method == "GET") return Response.json(Transfers.json())
@@ -147,6 +148,9 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
         return if (!follow) f else f.canonicalFile.takeIf(::inside)
     }
 
+    private fun rootToken(root: FileRoot): String =
+        FileThumbCore.rootToken(try { root.dir.canonicalPath } catch (_: IOException) { root.dir.absolutePath })
+
     private fun list(root: FileRoot, dir: File): Response {
         if (!dir.isDirectory) return Response.error(404, "no folder ${dir.name}")
         val entries = dir.listFiles().orEmpty()
@@ -157,6 +161,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
             }
         return Response.json(
             JSONObject().put("root", root.id).put("label", root.label)
+                .put("rootToken", rootToken(root))
                 .put("free", dir.usableSpace).put("entries", jsonArray(entries))
         )
     }
@@ -356,7 +361,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
         if (!FileThumbCore.isSafeSourceSize(mediaKind, size)) return Response.error(404, "no thumbnail for ${f.name}")
         val canonicalRoot = root.dir.canonicalFile
         val canonicalRel = f.canonicalFile.toRelativeString(canonicalRoot)
-        val key = FileThumbCore.cacheKey(root.id, canonicalRel, size, modified)
+        val key = FileThumbCore.cacheKey(root.id, rootToken(root), canonicalRel, size, modified)
         val cacheDir = File(ctx.cacheDir, THUMB_CACHE_DIR).apply { mkdirs() }
         val cached = File(cacheDir, FileThumbCore.cacheFileName(key))
         readCachedThumb(cached)?.let { return thumbResponse(it) }
