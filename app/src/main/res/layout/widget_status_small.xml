@@ -52,6 +52,7 @@
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/m_slot_1"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="end"
@@ -62,10 +63,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="—"
-            android:textSize="24sp"
+            android:textSize="22sp"
             android:textColor="@color/widget_on_surface"
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
+            android:ellipsize="end"
             android:includeFontPadding="false" />
 
         <TextView
@@ -75,6 +77,7 @@
             android:text=""
             android:textSize="11sp"
             android:textColor="@color/widget_on_surface_variant"
-            android:maxLines="1" />
+            android:maxLines="1"
+            android:ellipsize="end" />
     </LinearLayout>
 </LinearLayout>
