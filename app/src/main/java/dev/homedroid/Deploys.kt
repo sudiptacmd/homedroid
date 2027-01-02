@@ -99,8 +99,9 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
 
     fun get(id: String) = all().firstOrNull { it.id == id }
 
-    /** Whether a deployment (or its load balancer) listens on [port]. */
-    fun usesPort(port: Int) = all().any { it.port == port || it.balance?.port == port }
+    /** Whether a deployment, its balancer or a reserved service claims [port] for a new SSH choice. */
+    fun usesPort(port: Int) = port in Config(ctx).reservedPorts() ||
+        all().any { it.port == port || it.balance?.port == port }
 
     /**
      * Adds a deployment from the dashboard's settings, or with [imported] from another phone's
@@ -132,7 +133,7 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
             }
             merged.put("env", kept)
         }
-        val next = validate(merged, d.id, d.name, imported = true)
+        val next = validate(merged, d.id, d.name, imported = true, previous = d)
         save(all().map { if (it.id == id) next else it })
         next
     }
@@ -146,28 +147,35 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
         require(Regex("[a-z0-9-]{1,64}").matches(id)) { "invalid deployment" }
         val old = get(id)
         require(old == null || old.replica) { "this phone has its own deployment called $id" }
-        val d = validate(o, id, o.optString("name").trim().ifEmpty { id }, imported = true, replica = true)
+        val d = validate(o, id, o.optString("name").trim().ifEmpty { id }, imported = true, replica = true, previous = old)
         save(all().filterNot { it.id == id } + d)
         d
     }
 
-    private fun validate(o: JSONObject, id: String, name: String, imported: Boolean, replica: Boolean = false): Deploy {
+    private fun validate(
+        o: JSONObject, id: String, name: String, imported: Boolean, replica: Boolean = false, previous: Deploy? = null,
+    ): Deploy {
         val source = o.optString("source", "git").ifEmpty { "git" }
         require(source in setOf("git", "upload")) { "source must be git or upload" }
         val repo = o.optString("repo").trim()
         if (source == "git") require(repo.startsWith("https://") || repo.startsWith("git@")) { "repo must be an https:// or git@ URL" }
         val port = o.optInt("port", 0)
         require(port in 1024..65535) { "port must be between 1024 and 65535" }
-        // sshd's port is the user's choice (see Config.sshPort), so the fixed 8022 above isn't the whole story.
-        val taken = all().filter { it.id != id }.flatMap { listOfNotNull(it.port, it.balance?.port) }.toSet() + RESERVED_PORTS + Config(ctx).sshPort
-        require(port !in taken) { "port $port is already used" }
+        val config = Config(ctx)
+        val reserved = config.reservedPorts() + Config.DEFAULT_SSH_PORT
+        val occupied = all().filter { it.id != id }.flatMap { listOfNotNull(it.port, it.balance?.port) }.toSet() + config.sshPort
+        require(PortsCore.available(port, previous?.port, reserved, occupied)) { "port $port is already used" }
         val runtime = o.optString("runtime", "auto").ifEmpty { "auto" }
         require(runtime in Runtimes.CHOICES) { "unknown runtime $runtime" }
         val env = o.optJSONObject("env")?.let { e -> e.keys().asSequence().associateWith { e.getString(it) } }.orEmpty()
         require(env.keys.all { ENV_NAME.matches(it) }) { "environment variable names must be letters, digits and _" }
         // Balancing is done by the phone the deployment comes from.
         val balance = if (replica) null else Balance.parse(o.optJSONObject("balanced"))
-        if (balance != null) require(balance.port != port && balance.port !in taken) { "balancer port ${balance.port} is already used" }
+        if (balance != null) {
+            require(balance.port != port && PortsCore.available(balance.port, previous?.balance?.port, reserved, occupied)) {
+                "balancer port ${balance.port} is already used"
+            }
+        }
         return Deploy(
             id = id,
             name = name,
@@ -347,10 +355,5 @@ class Deploys(private val ctx: Context, private val paths: Paths) {
 
         /** Settings [update] may change. */
         private val EDITABLE = listOf("branch", "build", "start", "runtime", "env", "autoDeploy", "replicated", "balanced", "pipeline")
-
-        /** Ports used by Homedroid and the catalog apps. */
-        private val RESERVED_PORTS = setOf(2019, 2283, 5432, 6379, 8022, 8080, 8081, 8090, 8091, 8096, 8123, 8800, 8801,
-            // Loopback ports of apps behind their login gate (apps.json "gate").
-            13000, 18384)
     }
 }
