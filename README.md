@@ -836,6 +836,8 @@ fraction of your line speed because one radio serves both connections. Turn it o
 - Registries must use HTTPS. A saved registry password is encrypted on the phone and cleared when the image moves to another registry.
 - Your container definitions are not part of module backups, and these containers cannot be moved between clustered phones.
 
+For a worked example, see [copyparty: file sharing in a container](docs/guides/copyparty.md).
+
 ## Module backups and restore
 
 Homedroid can back up chosen modules on a schedule, without root. Open **Backups** in the dashboard (or **Settings → Module
