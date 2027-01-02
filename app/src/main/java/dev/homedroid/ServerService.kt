@@ -350,6 +350,7 @@ class ServerService : Service() {
         val next = Supervisor(
             paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
             rootSignal = RootChroot.stopHook(this), onExit = RootChroot.exitHook(this),
+            beforeStart = RootChroot.handbackHook(this),
             startWaits = Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
         )
         if (stopping) return

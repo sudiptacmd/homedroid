@@ -44,6 +44,11 @@ class Supervisor internal constructor(
     private val rootSignal: (spec: Spec, force: Boolean) -> Boolean = { _, _ -> false },
     /** Told how long a daemon ran and how it exited, when it stopped on its own (not for stops and restarts we asked for). */
     private val onExit: (spec: Spec, code: Int, ranMs: Long) -> Unit = { _, _, _ -> },
+    /**
+     * Called by [reconcile] once the daemons in stopped have ended and before any in starting begins, while the
+     * stopped ones are still listed in [daemons]. What the new ones need from the old (file ownership) is settled here.
+     */
+    private val beforeStart: (stopped: List<Spec>, starting: List<Spec>) -> Unit = { _, _ -> },
     /** What each daemon waits for before its first start (see [StartOrderCore]); replaced by every [reconcile]. */
     startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
     private val portOpen: (Int) -> Boolean = ::loopbackOpen,
@@ -57,6 +62,7 @@ class Supervisor internal constructor(
         specs: List<Spec>,
         rootSignal: (Spec, Boolean) -> Boolean = { _, _ -> false },
         onExit: (Spec, Int, Long) -> Unit = { _, _, _ -> },
+        beforeStart: (List<Spec>, List<Spec>) -> Unit = { _, _ -> },
         startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
     ) : this(
         logsDir = paths.logs,
@@ -65,6 +71,7 @@ class Supervisor internal constructor(
         specs = specs,
         rootSignal = rootSignal,
         onExit = onExit,
+        beforeStart = beforeStart,
         startWaits = startWaits,
         records = Leftovers.records(paths),
     )
@@ -113,6 +120,7 @@ class Supervisor internal constructor(
         if (gone.isNotEmpty()) {
             // Keep stopping daemons visible in [daemons] until processes actually exit.
             halt(gone)
+            try { beforeStart(gone.map { it.spec }, plan.toStart) } catch (_: Exception) {}
             daemons = kept
         }
         val fresh = plan.toStart.map { Daemon(it) }

@@ -1,13 +1,9 @@
-Answers the 32-bit ARM "time64" syscalls (clock_gettime64 and friends, 403..423) inside PRoot
-instead of leaving them to the host kernel and Android's seccomp policy (#258, #203).
+Handles intercepted ARM time64 syscalls (403..423, except 415) in PRoot (#258, #203).
 
-musl on 32-bit ARM (Alpine armv7) calls clock_gettime64 first and falls back to the 32-bit
-clock_gettime only when the result is exactly -ENOSYS. PRoot has no table entry for these numbers,
-so it never looked at them, and whatever the phone answered reached musl unchanged. #227 fixed one
-way that went wrong (PRoot swallowing a trapped SIGSYS), but a phone that answers with any other
-errno, or that lets the unknown syscall through to a kernel that mishandles it, still leaves
-clock_gettime() failing without a fallback: time() returns an uninitialised timespec, `date`
-prints "Jan 0 1900", CLOCK_MONOTONIC reads garbage (apk "Operation timed out" even over http).
+On the syscall path musl can fall back from clock_gettime64 to clock_gettime on -ENOSYS.
+A clock read completed in the vDSO bypasses both hooks even under plain ptrace. For the
+last ARM clock probe, PROOT_NO_VDSO makes -0 hide the vDSO address from guest libc without
+enabling the other features of -k. Homedroid keeps this mode only if the probe passes.
 
 Now, on ARM EABI tracees:
 - clock_gettime64 (403) and clock_getres_time64 (406) for the system-wide clocks (REALTIME,
@@ -15,11 +11,25 @@ Now, on ARM EABI tracees:
   64-bit timespec.
 - every other time64 syscall, and CPU-time or dynamic clocks, answers -ENOSYS so libc takes its
   32-bit fallback.
-This runs both at the ptrace sysenter stop (PROOT_NO_SECCOMP mode, where PRoot sees the syscall
-before the kernel's policy) and in the SIGSYS handler (seccomp mode, where an outer policy traps
-it). The pure classification and encoding live in src/syscall/time64.h and are compiled by
-native/tests/time64-test.c.
+This runs at a ptrace sysenter stop or on a seccomp SIGSYS. PRoot's acceleration filter
+doesn't request stops for these numbers. With acceleration enabled, an outer policy that
+returns an errno directly or lets the syscall run can bypass both hooks.
 
+--- a/src/extension/fake_id0/fake_id0.c
++++ b/src/extension/fake_id0/fake_id0.c
+@@ -509 +509,11 @@ static int adjust_elf_auxv(Tracee *tracee, Config *config)
+-		case AT_UID:
++#if defined(ARCH_ARM_EABI)
++		case AT_SYSINFO_EHDR:
++			/* Force libc through the syscall path without terminating
++			 * auxv early or changing the tracer's own vDSO. */
++			if (getenv("PROOT_NO_VDSO") != NULL) {
++				vector->type = AT_IGNORE;
++				vector->value = 0;
++			}
++			break;
++#endif
++		case AT_UID:
 --- a/src/syscall/enter.c	2026-12-16 01:40:26.026719851 +0600
 +++ b/src/syscall/enter.c	2026-12-16 01:40:34.047262344 +0600
 @@ -45,10 +45,12 @@
@@ -42,12 +52,12 @@ native/tests/time64-test.c.
 +#if defined(ARCH_ARM_EABI)
 +/**
 + * Answer the 32-bit ARM "time64" syscalls (see syscall/time64.h) without
-+ * running them.  musl calls clock_gettime64 first and only falls back to
-+ * the 32-bit syscall when the result is exactly -ENOSYS, but the host
-+ * kernel and Android's seccomp policy answer an unknown syscall with
-+ * whatever they like (-ENOSYS, -EPERM, a SIGSYS...).  Anything but -ENOSYS
-+ * left clock_gettime() failing, time() returning an uninitialised timespec
-+ * and the guest's clock reading the year 1900.
++ * running them.  On the syscall path musl falls back to clock_gettime
++ * only on -ENOSYS.  A false success with an untouched buffer can leave
++ * time() reading garbage.  Read both arguments before overwriting r0
++ * with the result.  At entry CURRENT still holds the guest arguments.
++ * On a direct SIGSYS there may be no matching ORIGINAL snapshot, so
++ * use the freshly fetched registers there too.
 + *
 + * Returns true, with the result for the tracee in @result, when @raw_nr
 + * is one of them.
@@ -134,12 +144,12 @@ native/tests/time64-test.c.
 @@ -0,0 +1,82 @@
 +/* Pure helpers for the 32-bit ARM "time64" syscall family (403..423).
 + *
-+ * musl on 32-bit ARM calls clock_gettime64 (403) and the other *_time64
-+ * syscalls first and falls back to the 32-bit ones only when the result is
-+ * exactly -ENOSYS.  PRoot has no table entry for them, and an outer seccomp
-+ * policy (Android's app policy) may answer them with another errno, or the
-+ * kernel (< 5.1 on arm64 compat, < 5.1 on arm) may not have them: PRoot
-+ * answers them itself so the guest never depends on either.
++ * PRoot has no table entries for these numbers. Classify the raw EABI
++ * syscall number so an intercepted clock_gettime64 (403) can return
++ * a valid timestamp even on kernels lacking the time64 syscalls.
++ * For calls we cannot emulate, -ENOSYS lets libc use a legacy syscall
++ * when one is available and its arguments are representable.
++ * The 32-bit syscalls themselves pass through unchanged.
 + *
 + * Kept free of PRoot types so that native/tests/time64-test.c can compile
 + * it on any host.  */

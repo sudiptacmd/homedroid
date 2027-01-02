@@ -146,13 +146,24 @@ class Http(
     threads: Int = 16,
     /** The address to listen on; every interface when null. */
     private val bindAddress: java.net.InetAddress? = null,
+    /**
+     * How many connections one address may have open, or 0 for no limit, so that one that opens many and sends or
+     * reads slowly doesn't take every thread. At most a quarter of [threads]: a device often has an IPv4 and a few
+     * IPv6 addresses. Streams, terminals and proxied apps stop counting once they start, as long views are normal
+     * there (an app whose login is turned off can still be filled up that way, but only that app). Loopback isn't
+     * limited: tunnels and proxies on the phone bring everyone's requests from there.
+     */
+    private val perAddress: Int = 0,
     private val handler: (Request) -> Response,
 ) {
+    init { require(perAddress * 4 <= threads) { "one address may hold at most a quarter of the threads" } }
+
     private val pool = ThreadPoolExecutor(threads, threads, 30, TimeUnit.SECONDS, ArrayBlockingQueue(32))
         .apply { allowCoreThreadTimeOut(true) }
     private val clients = ConcurrentHashMap.newKeySet<Socket>()
     private val leases = Executors.newSingleThreadScheduledExecutor()
     private var socket: ServerSocket? = null
+    private val open = ConnectionLimit(perAddress)
 
     /** The port actually bound, e.g. when started on port 0. */
     val localPort get() = socket?.localPort ?: port
@@ -171,16 +182,22 @@ class Http(
                 } catch (_: IOException) {
                     break
                 }
+                val slot = open.enter(client.inetAddress)
+                if (slot == null) {
+                    try { client.close() } catch (_: IOException) {}
+                    continue
+                }
                 clients.add(client)
                 try {
                     pool.execute {
                         // An uncaught throwable on a pool thread takes down the whole app, so no
                         // connection may end with one (but running out of memory still does). A stack
                         // overflow is only this connection's: its stack is gone once it is caught.
-                        try { serve(client) } catch (e: OutOfMemoryError) { throw e } catch (_: Throwable) {
-                        } finally { clients.remove(client) }
+                        try { serve(client, slot) } catch (e: OutOfMemoryError) { throw e } catch (_: Throwable) {
+                        } finally { slot.leave(); clients.remove(client) }
                     }
                 } catch (_: RejectedExecutionException) {
+                    slot.leave()
                     clients.remove(client)
                     client.close()
                 }
@@ -196,7 +213,7 @@ class Http(
         clients.clear()
     }
 
-    private fun serve(client: Socket) = client.use {
+    private fun serve(client: Socket, slot: ConnectionLimit.Slot) = client.use {
         client.soTimeout = 8_000
         val peer = (client as? javax.net.ssl.SSLSocket)?.let {
             // Android's TLS socket throws java.lang.Error, not only IOException, when a handshake fails
@@ -225,6 +242,7 @@ class Http(
         }
         // An uncaught exception on any thread would take down the whole app.
         try {
+            if (response.raw != null || response.upgrade != null || response.stream != null) slot.leave()
             if (response.raw != null) {
                 response.raw.invoke(client, input, client.getOutputStream())
             } else if (response.upgrade != null) {

@@ -140,6 +140,7 @@ class DiagnosticsCoreTest {
         services: List<DiagnosticsCore.Service> = emptyList(),
         job: DiagnosticsCore.Job? = null,
         solver: List<String> = emptyList(),
+        root: List<String> = emptyList(),
     ) = DiagnosticsCore.Report(
         generatedAt = "2026-12-10T12:00:00Z", appVersion = "1.10.0", versionCode = 11000, androidRelease = "14", sdk = 34,
         deviceModel = "Google Pixel 6", abi = "arm64-v8a", serverRunning = true, uptimeS = 93784,
@@ -148,6 +149,7 @@ class DiagnosticsCoreTest {
         services = services, job = job,
         modules = listOf(DiagnosticsCore.Module("jellyfin", "running", "current"), DiagnosticsCore.Module("aria2", "backoff", null)),
         solverLog = solver,
+        rootLog = root,
     )
 
     @Test
