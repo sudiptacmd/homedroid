@@ -231,7 +231,7 @@ class AppsActivity : MobileActivity() {
         }, design.lp(design.dp(40), design.dp(40), end = Space.SM))
         val words = design.column()
         words.addView(design.text(app.name, TypeStyle.TitleMedium).apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
-        words.addView(design.text(if (app.custom && app.port == 0) "" else if (app.custom) "Port ${app.port}" else "Port ${app.port} · ${app.size}", TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = 2))
+        words.addView(design.text(if (app.custom && app.port == 0) "" else if (app.custom) "Port ${app.port}" else if (app.port == 0) app.size else "Port ${app.port} · ${app.size}", TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = 2))
         head.addView(words, design.lp(0, -2, 1f))
         val pill = design.pill()
         head.addView(pill.view, design.lp(-2, -2, start = Space.SM))
@@ -250,6 +250,7 @@ class AppsActivity : MobileActivity() {
             "opencode" -> getString(R.string.apps_opencode_description)
             "brightbean" -> getString(R.string.apps_brightbean_description)
             "holyarrs" -> getString(R.string.apps_holyarrs_description)
+            "isponsorblocktv" -> getString(R.string.apps_isponsorblocktv_description)
             else -> if (app.custom) app.description else appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
         }
         if (description.isNotEmpty()) box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
@@ -709,7 +710,7 @@ class AppsActivity : MobileActivity() {
 
     /** Less frequent and destructive actions for an installed app. */
     private fun manageSheet(app: AppDef) {
-        val s = design.sheet(app.name, if (app.custom) (if (app.port > 0) "Port ${app.port}" else app.images["server"].orEmpty()) else "Port ${app.port} · ${app.size}")
+        val s = design.sheet(app.name, if (app.custom) (if (app.port > 0) "Port ${app.port}" else app.images["server"].orEmpty()) else if (app.port == 0) app.size else "Port ${app.port} · ${app.size}")
         app.connection?.let { connection ->
             connection.password(alpine.root, apps.dataDir(app))?.let { password ->
                 s.body.addView(design.text(getString(R.string.apps_connection_details, app.port, connection.username, password), TypeStyle.BodyMedium).apply {
@@ -734,6 +735,7 @@ class AppsActivity : MobileActivity() {
                 "opencode" -> getString(R.string.apps_opencode_resource_note)
                 "brightbean" -> getString(R.string.apps_brightbean_resource_note)
                 "holyarrs" -> getString(R.string.apps_holyarrs_resource_note)
+                "isponsorblocktv" -> getString(R.string.apps_isponsorblocktv_resource_note)
                 else -> resources.note
             }
             if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),

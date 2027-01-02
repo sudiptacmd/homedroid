@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(27, catalog.size)
+        assertEquals(28, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
@@ -325,6 +325,22 @@ class AppsTest {
         val bbWorker = brightbean.services.single { it.name == "worker" }
         assertEquals("{{secret}}", bbWorker.env["POSTGRES_PASSWORD"])
         assertTrue(bbWorker.run!!.joinToString(" ").contains("run_studio_worker"))
+
+        val ispb = byId.getValue("isponsorblocktv")
+        assertEquals(0, ispb.port)
+        assertFalse(ispb.openable)
+        assertFalse(ispb.setupNotice)
+        assertEquals(listOf("arm64", "amd64"), ispb.arches)
+        assertEquals("oci", ispb.update.kind)
+        assertTrue(ispb.images.getValue("server").startsWith("ghcr.io/dmunozv04/isponsorblocktv:v2.11.0@sha256:"))
+        assertEquals(listOf("isponsorblocktv-server"), ispb.serviceNames)
+        assertEquals("msg", ispb.noticePattern!!.find("Homedroid isponsorblocktv: msg")!!.groupValues[1])
+        assertEquals("$1", ispb.noticeText)
+        val ispbSvc = ispb.services.single()
+        assertEquals("/data", ispbSvc.env["iSPBTV_data_dir"])
+        assertEquals("True", ispbSvc.env["iSPBTV_docker"])
+        assertEquals(listOf("@data/config" to "/data"), ispbSvc.binds)
+        assertTrue(ispbSvc.run!!.joinToString(" ").contains("exec python3 -u main.pyc"))
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {

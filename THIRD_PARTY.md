@@ -53,8 +53,8 @@ at their original aspect ratios for the dashboard. Their license texts are also 
 
 ### Original Homedroid glyphs
 
-`romm.png`, `fireshare.png` and `brightbean.png` are original glyphs drawn for Homedroid, not the
-upstream projects' brand marks: Romm and BrightBean Studio are AGPL-3.0 and Fireshare is GPL-3.0,
+`romm.png`, `fireshare.png`, `brightbean.png` and `isponsorblocktv.png` are original glyphs drawn for Homedroid, not the
+upstream projects' brand marks: Romm and BrightBean Studio are AGPL-3.0 and Fireshare and iSponsorBlockTV are GPL-3.0,
 but their logos are their own trademarks. These files are part of Homedroid and carry its GPL-3.0
 license, like the n8n module's built-in glyph.
 
@@ -78,3 +78,4 @@ user installs the corresponding app, and remain under their own licenses:
 - opencode release binary (MIT): https://github.com/anomalyco/opencode. It sends your prompts and code to the AI provider you configure.
 - BrightBean Studio source archive (AGPL-3.0): https://github.com/brightbeanxyz/brightbean-studio
 - HolyArrs release binary (AGPL-3.0): https://github.com/HolyArrs/HolyArrs
+- iSponsorBlockTV container image (GPL-3.0, with Python and Alpine Linux inside under their own licenses): https://github.com/dmunozv04/iSponsorBlockTV

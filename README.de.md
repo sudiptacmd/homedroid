@@ -261,6 +261,7 @@ Um einen selbst gehosteten Headscale-Server statt Tailscales eigenem zu nutzen, 
 | YTPTube | Weboberfläche für yt-dlp: Downloads von YouTube und anderen Seiten einreihen, planen und ansehen (64-Bit-Handys) | 8480 |
 | opencode | KI-Coding-Agent mit Weboberfläche, erreichbar über Tailscale-HTTPS oder eine private Domain (64-Bit-Handys) | 4096 |
 | BrightBean Studio | Social-Media-Planung, Freigaben, Posteingang und Mediathek für über 10 Plattformen (64-Bit-Handys) | 8020 |
+| iSponsorBlockTV | Headless-SponsorBlock-Client für YouTube-TV-Apps (nur ausgehendes HTTPS, Kopplung per TV-Code) | — |
 | Wi-Fi repeater | Wi-Fi-Direct-Netzwerk mit HTTP-, SOCKS5- und PAC-Proxys | 8282, 8283, 8284 |
 | Tailscale / Cloudflare Tunnel | Privater / öffentlicher Fernzugriff | je nach Dienst |
 
@@ -328,6 +329,7 @@ auf der Seite Modules im Dashboard und im Tab Apps der Handy-App wird auf dem je
 | YTPTube | 135–400 MB | mittel | Meist im Leerlauf zwischen Downloads; Herunterladen, Zusammenfügen und Konvertieren mit ffmpeg belasten einen Kern, solange ein Video verarbeitet wird. |
 | opencode | 340–600 MB | mittel | Meist im Leerlauf zwischen Anfragen; wenn der Agent ein Projekt baut oder indiziert oder Befehle ausführt, steigen CPU- und Speicherverbrauch. |
 | BrightBean Studio | 220–450 MB | mittel | PostgreSQL, Gunicorn und der Hintergrund-Worker bleiben resident; die Verarbeitung hochgeladener Medien und geplanter Posts braucht kurz mehr CPU. |
+| iSponsorBlockTV | 35–65 MB | niedrig | Schätzung vor Benchmark auf dem Gerät; meist im Leerlauf beim Warten auf YouTube-TV-Wiedergabeereignisse. |
 
 Homedroid selbst braucht etwa 75 MB. Als Faustregel gilt: Ein Handy mit 3 GB RAM führt den Dateiserver,
 Jellyfin, qBittorrent und einige kleine Dienste bequem aus. Mit dem kompletten Medien-Automatisierungs-Set
@@ -622,6 +624,33 @@ starkes Passwort und halte das Modul in deinem Netzwerk oder erreiche es per HTT
 Tunnel. YTPTube kontaktiert nur die Seiten, von denen du herunterlädst; es sucht nicht selbst nach Updates.
 
 Die Dateibrowser-Aktionen von YTPTube (Umbenennen, Löschen) sind ausgeschaltet, so wie Upstream sie ausliefert; um sie zu erlauben, füge `YTP_BROWSER_CONTROL_ENABLED=true` zu `appdata/ytptube/config/.env` im Datenordner des Moduls hinzu und starte das Modul neu. Jeder, der YTPTube öffnen kann, kann dann Dateien in seinem Download-Ordner ändern.
+
+## iSponsorBlockTV
+
+Installiere **iSponsorBlockTV** auf einem 64-Bit-Handy (`arm64`/`amd64`), um SponsorBlock-Abschnitte
+in einer YouTube-TV-App (Smart-TVs, Konsolen, Streaming-Sticks und ähnliche Clients) automatisch zu
+überspringen. Es läuft als Headless-Hintergrundcontainer (`ghcr.io/dmunozv04/isponsorblocktv:v2.11.0`,
+GPL-3.0, per Digest festgelegt) **ohne Weboberfläche und ohne offenen Port**: Es baut nur ausgehende
+HTTPS-Verbindungen zu YouTube und SponsorBlock auf und startet keine mDNS-/SSDP-Erkennung.
+
+Beim ersten Start wird eine Standarddatei `config.json` (Modus `0600`) im Datenordner des Moduls
+(`appdata/isponsorblocktv/config/config.json`) angelegt; der Dienst wartet sauber ohne Absturzschleife,
+bis ein Fernseher gekoppelt ist. So koppelst du ihn:
+
+1. Öffne in YouTube auf dem Fernseher **Einstellungen → Mit TV-Code verknüpfen**, um den 12-stelligen Code zu erhalten.
+2. Führe in der **Telefon-Shell** (SSH oder **Dashboard → Terminal → Telefon-Shell**, nicht in Alpine) folgenden Befehl aus:
+   ```sh
+   isponsorblocktv_pair 123-456-789-012 "Wohnzimmer-TV"
+   ```
+   Der Helfer tauscht den Code bei YouTube ein, speichert die erhaltene `screen_id` atomar mit Modus
+   `0600` und gibt nur den TV-Namen aus (niemals `screen_id` oder Kopplungscode).
+3. Wenn iSponsorBlockTV auf den ersten Fernseher wartet, erkennt es das gekoppelte Gerät innerhalb
+   weniger Sekunden und startet automatisch. Nach dem Koppeln eines weiteren Fernsehers das Modul neu starten.
+
+Standardmäßig sind `skip_count_tracking`, `mute_ads` und `skip_ads` ausgeschaltet (`false`), und die
+Kategorie `sponsor` wird übersprungen. Bearbeite `config.json` im Datenordner des Moduls und starte
+das Modul neu, um weitere Kategorien oder Stummschalten/Überspringen von Werbung zu aktivieren.
+Speicher- und CPU-Werte (`35–65 MB`, niedrig) sind Schätzungen vor einem Benchmark auf dem Gerät.
 
 ## KI-Coding-Agent (opencode)
 

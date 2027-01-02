@@ -667,6 +667,8 @@
     <string name="module_navidrome_resources">直接播放只占用少量 CPU。扫描和转码占用更多。</string>
     <string name="apps_holyarrs_description">集 Radarr、Sonarr、Prowlarr 和 Seerr 于一身的媒体管理替代方案：在一个轻量应用中管理电影、剧集、音乐、求片、字幕和下载。与 Jellyfin 和 qBittorrent/aria2 共享 Media 媒体库文件夹。不要让它和 Radarr 或 Sonarr 管理相同的文件夹：它们可能重命名、替换或重新下载彼此的文件。请在受信任的网络上打开页面以创建所有者账号。HolyArrs 一启动就会连接 api.holyarrs.com 并在那里注册此安装；该服务器按国家/地区统计安装数量。你可以在 HolyArrs 的 Settings &gt; General 中关闭“Count this install”，但只能在首次连接之后。</string>
     <string name="apps_holyarrs_resource_note">内置 SQLite 的单一 Go 应用；搜索、扫描媒体库或解压文件时负载更高。</string>
+    <string name="apps_isponsorblocktv_description">适用于 YouTube 电视应用的 SponsorBlock 客户端。在后台静默运行，没有网页界面或监听端口，仅通过 HTTPS 对外连接至 YouTube 和 SponsorBlock。请在手机 shell（SSH 或控制台 -> Terminal -> 手机 shell）使用电视配对码手动配对：isponsorblocktv_pair &lt;12位数字代码&gt; [电视名称]。默认关闭 skip_count_tracking、mute_ads 和 skip_ads；如需修改，请编辑模块数据文件夹中的 config.json。</string>
+    <string name="apps_isponsorblocktv_resource_note">待真机基准测试的估算值；等待 YouTube 电视播放事件期间大多处于空闲状态。</string>
     <string name="battery_guard_channel">电池保护</string>
     <string name="battery_guard_critical_title">电量 %1$d%%，且未在充电</string>
     <string name="battery_guard_critical_body">手机在没有供电的情况下电量即将耗尽。请立即检查充电器（如使用智能插座，也请检查插座），否则手机会关机，服务器也会随之停止。</string>

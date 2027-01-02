@@ -133,9 +133,45 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         return "$env " + command(argv, bindHome = true).joinToString(" ")
     }
 
+    /**
+     * Runs `/usr/local/bin/homedroid-isponsorblocktv-pair` inside the iSponsorBlockTV OCI image
+     * with `appdata/isponsorblocktv/config` bound at `/data`, so pairing works directly from SSH
+     * or the dashboard's Phone shell without exposing config outside the module's data directory.
+     */
+    private fun isponsorblocktvPairBody(): String {
+        val imageDir = File(paths.root, "images/isponsorblocktv-server")
+        val dataDir = File(paths.root, "appdata/isponsorblocktv/config")
+        val shmDir = File(ShmCore.hostDir(ctx.filesDir.path, imageDir.name))
+        val helper = File(imageDir, "usr/local/bin/homedroid-isponsorblocktv-pair")
+        val q = PathsCore::shellQuote
+        val env = processEnv().entries.joinToString(" ") { "${it.key}=${q(it.value)}" }
+        val args = buildList {
+            add(paths.exe("proot"))
+            addAll(listOf("-0", "--link2symlink", "--kill-on-exit", "-r", imageDir.path, "-w", "/app"))
+            for (bind in BINDS) addAll(listOf("-b", bind))
+            addAll(ShmCore.bindArgs(shmDir.path))
+            addAll(listOf("-b", "${dataDir.path}:/data"))
+            addAll(listOf(
+                "/usr/bin/env", "-i",
+                "HOME=/root",
+                "USER=root",
+                "LANG=C.UTF-8",
+                "TMPDIR=/tmp",
+                "PATH=/usr/local/bin:/usr/bin:/bin",
+                "iSPBTV_docker=True",
+                "iSPBTV_data_dir=/data",
+                "/usr/local/bin/homedroid-isponsorblocktv-pair",
+            ))
+        }.joinToString(" ", transform = q)
+        return "[ -x ${q(helper.path)} ] || { echo \"iSponsorBlockTV is not installed or has not started yet.\" >&2; return 1; }; " +
+            "mkdir -p ${q(dataDir.path)} ${q(shmDir.path)} && " +
+            "chmod 700 ${q(dataDir.path)} && " +
+            "$env $args \"\$@\""
+    }
+
     /** Updates the startup file read by new Terminal and SSH sessions. */
     fun refreshShellRc() {
-        if (installed) paths.writeShellRc(shellCommand(), shellPrefix())
+        if (installed) paths.writeShellRc(shellCommand(), shellPrefix(), isponsorblocktvPair = isponsorblocktvPairBody())
         else paths.writeShellRc(null, null)
     }
 
