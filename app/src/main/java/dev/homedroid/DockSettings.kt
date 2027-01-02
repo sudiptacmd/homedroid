@@ -32,6 +32,7 @@ import kotlin.math.min
 class DockSettings(private val screen: DockScreen, private val host: DockScreen.Host) {
     private val ctx: Context = screen.ctx
     private val prefs = screen.prefs
+    private val cityLookup = DockCore.CityLookup()
     private val c get() = screen.colors
     private val density = ctx.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
@@ -204,6 +205,7 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
 
     /** The weather tile's city: typed here, geocoded once, then kept as coordinates on the phone. */
     private fun askCity() {
+        val session = cityLookup.begin()
         val input = EditText(ctx).apply {
             setText(prefs.weatherPlace)
             hint = str(R.string.dock_weather_hint)
@@ -216,6 +218,7 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
             .setPositiveButton(str(R.string.dock_weather_lookup), null)
             .setNegativeButton(str(R.string.common_cancel), null)
             .create()
+        dlg.setOnDismissListener { cityLookup.cancel(session) }
         dlg.setOnShowListener {
             val button = dlg.getButton(AlertDialog.BUTTON_POSITIVE)
             button.setOnClickListener {
@@ -227,10 +230,12 @@ class DockSettings(private val screen: DockScreen, private val host: DockScreen.
                     val found = runCatching { OpenMeteo.place(ctx, name) }.getOrNull()
                     Handler(Looper.getMainLooper()).post {
                         if (found == null) {
+                            if (!cityLookup.isCurrent(session)) return@post
                             input.error = str(R.string.dock_weather_no_place, name)
                             button.isEnabled = true
                             button.text = str(R.string.dock_weather_lookup)
                         } else {
+                            if (!cityLookup.claim(session)) return@post
                             prefs.setPlace(found)
                             dlg.dismiss()
                             changed()

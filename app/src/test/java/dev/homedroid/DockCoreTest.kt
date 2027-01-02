@@ -283,6 +283,31 @@ class DockCoreTest {
         assertEquals(0xFF000000.toInt(), DockCore.blend(0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0f))
     }
 
+    @Test fun cancellingAWeatherCityDialogIgnoresItsDelayedLookup() {
+        val lookup = DockCore.CityLookup()
+        var saved: DockCore.Place? = null
+        fun finish(session: Int, found: DockCore.Place) {
+            if (lookup.claim(session)) saved = found
+        }
+
+        val first = lookup.begin()
+        // The user cancels while the geocoder is still answering: the answer must be ignored.
+        lookup.cancel(first)
+        finish(first, DockCore.Place("Old city", 1.0, 2.0))
+        assertNull(saved)
+        assertFalse(lookup.isCurrent(first))
+
+        // A newer dialog supersedes an older one whose lookup arrives later.
+        val second = lookup.begin()
+        val third = lookup.begin()
+        assertFalse(lookup.claim(second))
+        finish(second, DockCore.Place("Stale city", 3.0, 4.0))
+        assertNull(saved)
+        finish(third, DockCore.Place("New city", 5.0, 6.0))
+        assertEquals(DockCore.Place("New city", 5.0, 6.0), saved)
+        assertFalse("a claimed answer must not be applied twice", lookup.claim(third))
+    }
+
     // ---- Storage tiles (#75) ---------------------------------------------------------------
 
     private val freeOf = { total: String -> "free of $total" }

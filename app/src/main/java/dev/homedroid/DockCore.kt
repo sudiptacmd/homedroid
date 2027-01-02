@@ -190,6 +190,24 @@ object DockCore {
     /** A city for the weather tile: looked up once, then kept on the phone. */
     data class Place(val name: String, val lat: Double, val lon: Double)
 
+    /**
+     * Tracks the weather-city dialog's lookups: opening another dialog supersedes the previous
+     * one, and dismissing a dialog invalidates its session, so a delayed lookup cannot overwrite
+     * a newer selection or touch a closed dialog.
+     */
+    class CityLookup {
+        private var current = 0
+        @Synchronized fun begin(): Int { current += 1; return current }
+        @Synchronized fun cancel(session: Int) { if (session == current) current += 1 }
+        @Synchronized fun isCurrent(session: Int): Boolean = session == current
+        /** Accepts a successful answer once, invalidating the session. */
+        @Synchronized fun claim(session: Int): Boolean {
+            if (session != current) return false
+            current += 1
+            return true
+        }
+    }
+
     /** What the weather tile shows, from one Open-Meteo forecast. Missing numbers are NaN / -1. */
     data class WeatherInfo(
         val code: Int, val tempC: Double, val humidity: Int, val windKmh: Double,
