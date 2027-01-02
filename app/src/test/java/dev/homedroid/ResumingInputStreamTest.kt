@@ -158,4 +158,65 @@ class ResumingInputStreamTest {
         assertEquals(data[100_000], input.read().toByte())
         assertThrows(IOException::class.java) { ResumingInputStream.discard(ByteArrayInputStream(ByteArray(5)), 6) }
     }
+
+    private class RecordingConnection(
+        url: java.net.URL,
+        private val status: Int,
+        private val body: ByteArray = ByteArray(0),
+        private val headers: Map<String, String> = emptyMap(),
+    ) : java.net.HttpURLConnection(url) {
+        var streamClosed = false
+        var disconnected = false
+        private val stream = object : ByteArrayInputStream(body) {
+            override fun close() { streamClosed = true; super.close() }
+        }
+        override fun connect() {}
+        override fun disconnect() { disconnected = true }
+        override fun usingProxy() = false
+        override fun getResponseCode() = status
+        override fun getInputStream(): InputStream = stream
+        override fun getHeaderField(name: String?): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+    }
+
+    @Test fun openCleansUpOnShort200FallbackAndMismatched206WhileKeepingValidStreamsOpen() {
+        val oci = Oci("arm64")
+        val ref = Oci.ImageRef("registry.example", "library/app", "v1")
+
+        // Short 200 fallback: discard throws before handing the stream to the caller, so both stream and connection are cleaned up.
+        lateinit var short200: RecordingConnection
+        assertThrows(IOException::class.java) {
+            oci.open(ref, "blobs/sha256:abc", "*/*", offset = 10) { url ->
+                RecordingConnection(url, 200, ByteArray(4)).also { short200 = it }
+            }
+        }
+        assertTrue(short200.streamClosed)
+        assertTrue(short200.disconnected)
+
+        // Mismatched 206 Content-Range: connection is disconnected before throwing Refused.
+        lateinit var bad206: RecordingConnection
+        assertThrows(ResumingInputStream.Refused::class.java) {
+            oci.open(ref, "blobs/sha256:abc", "*/*", offset = 10) { url ->
+                RecordingConnection(url, 206, ByteArray(20), mapOf("Content-Range" to "bytes 0-19/20")).also { bad206 = it }
+            }
+        }
+        assertTrue(bad206.disconnected)
+
+        // Successful 200 fallback and 206 keep the stream open for the caller.
+        lateinit var ok200: RecordingConnection
+        val (s200, digest) = oci.open(ref, "blobs/sha256:abc", "*/*", offset = 4) { url ->
+            RecordingConnection(url, 200, "abcdefgh".toByteArray(), mapOf("Docker-Content-Digest" to "sha256:abc")).also { ok200 = it }
+        }
+        assertFalse(ok200.streamClosed)
+        assertFalse(ok200.disconnected)
+        assertEquals("sha256:abc", digest)
+        assertEquals("efgh", s200.use { it.readBytes().toString(Charsets.UTF_8) })
+
+        lateinit var ok206: RecordingConnection
+        val (s206, _) = oci.open(ref, "blobs/sha256:abc", "*/*", offset = 4) { url ->
+            RecordingConnection(url, 206, "efgh".toByteArray(), mapOf("Content-Range" to "bytes 4-7/8")).also { ok206 = it }
+        }
+        assertFalse(ok206.streamClosed)
+        assertFalse(ok206.disconnected)
+        assertEquals("efgh", s206.use { it.readBytes().toString(Charsets.UTF_8) })
+    }
 }

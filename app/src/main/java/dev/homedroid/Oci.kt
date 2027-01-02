@@ -123,13 +123,19 @@ class Oci(
      * GET from the registry, starting at byte [offset], handling anonymous or credentialed Bearer/Basic auth and blob redirects.
      * Returns the body and the registry's Docker-Content-Digest header, if any.
      */
-    private fun open(image: ImageRef, path: String, accept: String, offset: Long = 0): Pair<InputStream, String?> {
+    internal fun open(
+        image: ImageRef,
+        path: String,
+        accept: String,
+        offset: Long = 0,
+        connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+    ): Pair<InputStream, String?> {
         var url = URL("https://${image.registry}/v2/${image.repo}/$path")
         var withAuth = true
         var authenticated = false
         var retries = 0
         repeat(12) {
-            val c = (url.openConnection() as HttpURLConnection).apply {
+            val c = connect(url).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 20_000
                 readTimeout = 120_000
@@ -137,40 +143,55 @@ class Oci(
                 if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
                 if (withAuth) image.authHeader?.let { setRequestProperty("Authorization", it) }
             }
-            when (val code = c.responseCode) {
-                200 -> {
-                    // The whole blob even though a range was asked for: skip what is already here.
-                    if (offset > 0) ResumingInputStream.discard(c.inputStream, offset)
-                    return c.inputStream to c.getHeaderField("Docker-Content-Digest")?.trim()?.ifEmpty { null }
-                }
-                206 -> {
-                    if (offset == 0L || !ResumingInputStream.startsAt(c.getHeaderField("Content-Range"), offset)) {
-                        throw ResumingInputStream.Refused("${image.repo} $path: unexpected partial answer")
+            var stream: InputStream? = null
+            var handedOff = false
+            try {
+                when (val code = c.responseCode) {
+                    200 -> {
+                        stream = c.inputStream
+                        // The whole blob even though a range was asked for: skip what is already here.
+                        if (offset > 0) ResumingInputStream.discard(stream, offset)
+                        val digest = c.getHeaderField("Docker-Content-Digest")?.trim()?.ifEmpty { null }
+                        handedOff = true
+                        return stream to digest
                     }
-                    return c.inputStream to null
+                    206 -> {
+                        if (offset == 0L || !ResumingInputStream.startsAt(c.getHeaderField("Content-Range"), offset)) {
+                            throw ResumingInputStream.Refused("${image.repo} $path: unexpected partial answer")
+                        }
+                        stream = c.inputStream
+                        handedOff = true
+                        return stream to null
+                    }
+                    301, 302, 303, 307, 308 -> {
+                        // Blob storage URLs are pre-signed; the registry token must not follow.
+                        url = requireHttps(URL(url, c.getHeaderField("Location")))
+                        withAuth = false
+                        c.disconnect()
+                    }
+                    401 -> {
+                        // Registry tokens last minutes, so a long download can outlive its own: renew it once.
+                        if (authenticated || !withAuth) throw ResumingInputStream.Refused("${image.repo}: not authorized (check registry credentials)")
+                        val challenge = c.getHeaderField("WWW-Authenticate") ?: throw ResumingInputStream.Refused("no auth challenge")
+                        authenticated = true
+                        image.authHeader = authenticate(challenge, image)
+                        c.disconnect()
+                    }
+                    429, 500, 502, 503, 504 -> {
+                        // Rate limited or briefly unavailable: wait as asked, then retry.
+                        if (++retries > 5) throw ResumingInputStream.Refused("${image.repo} $path: HTTP $code, try again later")
+                        val wait = c.getHeaderField("Retry-After")?.toLongOrNull()?.coerceIn(1, 300) ?: (15L * retries)
+                        c.disconnect()
+                        Thread.sleep(wait * 1000)
+                    }
+                    else -> throw ResumingInputStream.Refused("${image.repo} $path: HTTP $code")
                 }
-                301, 302, 303, 307, 308 -> {
-                    // Blob storage URLs are pre-signed; the registry token must not follow.
-                    url = requireHttps(URL(url, c.getHeaderField("Location")))
-                    withAuth = false
-                    c.disconnect()
+            } catch (t: Throwable) {
+                if (!handedOff) {
+                    runCatching { stream?.close() }
+                    runCatching { c.disconnect() }
                 }
-                401 -> {
-                    // Registry tokens last minutes, so a long download can outlive its own: renew it once.
-                    if (authenticated || !withAuth) throw ResumingInputStream.Refused("${image.repo}: not authorized (check registry credentials)")
-                    val challenge = c.getHeaderField("WWW-Authenticate") ?: throw ResumingInputStream.Refused("no auth challenge")
-                    authenticated = true
-                    image.authHeader = authenticate(challenge, image)
-                    c.disconnect()
-                }
-                429, 500, 502, 503, 504 -> {
-                    // Rate limited or briefly unavailable: wait as asked, then retry.
-                    if (++retries > 5) throw ResumingInputStream.Refused("${image.repo} $path: HTTP $code, try again later")
-                    val wait = c.getHeaderField("Retry-After")?.toLongOrNull()?.coerceIn(1, 300) ?: (15L * retries)
-                    c.disconnect()
-                    Thread.sleep(wait * 1000)
-                }
-                else -> throw ResumingInputStream.Refused("${image.repo} $path: HTTP $code")
+                throw t
             }
         }
         throw ResumingInputStream.Refused("too many redirects or retries for ${image.repo}")
