@@ -586,6 +586,8 @@
     <string name="apps_opencode_resource_note">请求之间几乎空闲；当助理构建或索引项目、或运行命令时，CPU 与内存用量会上升。</string>
     <string name="apps_brightbean_description">自托管社交媒体排期发布、审核流程、收件箱与媒体库，支持 10 个以上平台。请以「连接信息」中的管理员账号登录，并在第一次登录后更改密码。首次安装需要一些时间（约 450 MB，包含构建网页资源）。</string>
     <string name="apps_brightbean_resource_note">PostgreSQL、Gunicorn 与后台 worker 会常驻内存；处理上传的媒体与定时帖子时会短暂提高 CPU 使用率。</string>
+    <string name="apps_hermes_agent_description">提供网页界面的 AI 代理。Hermes 可以在此手机上执行命令、访问文件，并将提示和工具数据发送给你配置的模型提供商。请使用连接详情中的密码以 hermes 登录，并通过 Tailscale Tailnet 或私有域名使用私有 HTTPS。</string>
+    <string name="apps_hermes_agent_resource_note">已在 Android 14 x86_64 模拟器上测量空闲时以及使用本地测试提供商进行简短对话时的 PSS。</string>
     <string name="settings_repeater_unsupported">这部手机不支持中继器所需的 Wi-Fi Direct 功能</string>
     <string name="settings_repeater_error">无法创建 Wi-Fi 网络。请查看服务日志以了解详细信息。</string>
     <string name="module_audiobookshelf_description">流式播放有声书与 Podcast，并在各设备间同步收听进度。</string>
