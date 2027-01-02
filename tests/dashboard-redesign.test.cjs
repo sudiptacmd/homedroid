@@ -1090,3 +1090,77 @@ test('start order: the card names what a module waits for, and the dialog saves 
   await cancelled;
   assert.equal(calls.length, 1);
 });
+
+test('Overview SSH off/on: paintServices labels sshd and paintReach updates hint with and without Tailscale', () => {
+  const reachSlice = script.slice(script.indexOf('function paintReach('), script.indexOf('function paintServices('));
+  const svcSlice = script.slice(script.indexOf('function paintServices('), script.indexOf('function metricOf('));
+  const makeCtx = (translate = s => s) => {
+    const htmlCalls = new Map();
+    const ctx = vm.createContext({
+      esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])),
+      icon: name => `<i-${name}/>`,
+      appUrl: p => `http://192.168.1.50:${p}`,
+      sshPort: () => 8022,
+      t: translate,
+      setHTML(el, markup) { htmlCalls.set(el, markup); },
+      $: selector => selector,
+    });
+    vm.runInContext(`${reachSlice}\n${svcSlice}\nthis.exports = {paintReach, paintServices};`, ctx);
+    ctx.exports.htmlCalls = htmlCalls;
+    return ctx;
+  };
+
+  const sshCore = enabled => ({id: 'ssh', name: 'SSH & SFTP', enabled});
+  const tsOff = {id: 'tailscale', name: 'Tailscale', enabled: false, tailscale: {status: {state: 'Stopped'}}};
+  const tsOn = {
+    id: 'tailscale', name: 'Tailscale', enabled: true,
+    tailscale: {status: {state: 'Running', dnsName: 'phone.tail123.ts.net.', ips: ['100.64.0.7', 'fd7a:115c::1']}},
+  };
+  const base = {status: {ips: ['192.168.1.50']}, deploys: [], services: [{name: 'sshd', state: 'running', restarts: 0}]};
+
+  const en = makeCtx();
+  // SSH off
+  en.exports.paintServices('#ov', {...base, modules: {core: [sshCore(false), tsOff], apps: []}});
+  const offHtml = en.exports.htmlCalls.get('#ovServices');
+  assert.match(offHtml, /<div class="name ellipsis" translate="no">Web terminal<\/div>/);
+  assert.match(offHtml, /<div class="hint">running · SSH &amp; SFTP off<\/div>/);
+  assert.match(offHtml, /data-name="Web terminal"/);
+
+  en.exports.paintReach('#ov', {...base, modules: {core: [sshCore(false), tsOff], apps: []}});
+  const offReachNoTs = en.exports.htmlCalls.get('#ovReach');
+  assert.match(offReachNoTs, /<span class="hint"[^>]*>Dashboard on port 8800<\/span>/);
+  assert.doesNotMatch(offReachNoTs, /SSH and SFTP|Tailscale/);
+
+  en.exports.paintReach('#ov', {...base, modules: {core: [sshCore(false), tsOn], apps: []}});
+  const offReachTs = en.exports.htmlCalls.get('#ovReach');
+  assert.match(offReachTs, /<span class="mono" title="Tailscale">phone<\/span>/);
+  assert.match(offReachTs, /<span class="mono" title="Tailscale">100\.64\.0\.7<\/span>/);
+  assert.doesNotMatch(offReachTs, /fd7a:115c::1/);
+  assert.match(offReachTs, /<span class="hint"[^>]*>Dashboard on port 8800 · Tailscale names work from your tailnet<\/span>/);
+  assert.doesNotMatch(offReachTs, /SSH and SFTP/);
+
+  // SSH off with localized labels (non-English)
+  const pt = makeCtx(s => ({'Web terminal': 'Terminal web', 'SSH & SFTP off': 'SSH e SFTP desligado'})[s] || s);
+  pt.exports.paintServices('#ov', {...base, modules: {core: [sshCore(false), tsOff], apps: []}});
+  const ptOffHtml = pt.exports.htmlCalls.get('#ovServices');
+  assert.match(ptOffHtml, /<div class="name ellipsis" translate="no">Terminal web<\/div>/);
+  assert.match(ptOffHtml, /<div class="hint">running · SSH e SFTP desligado<\/div>/);
+  assert.match(ptOffHtml, /data-name="Terminal web"/);
+
+  // SSH on
+  en.exports.paintServices('#ov', {...base, modules: {core: [sshCore(true), tsOff], apps: []}});
+  const onHtml = en.exports.htmlCalls.get('#ovServices');
+  assert.match(onHtml, /<div class="name ellipsis" translate="no">SSH &amp; SFTP<\/div>/);
+  assert.match(onHtml, /<div class="hint">running<\/div>/);
+  assert.doesNotMatch(onHtml, /Web terminal|SSH &amp; SFTP off/);
+
+  en.exports.paintReach('#ov', {...base, modules: {core: [sshCore(true), tsOff], apps: []}});
+  const onReachNoTs = en.exports.htmlCalls.get('#ovReach');
+  assert.match(onReachNoTs, /<span class="hint"[^>]*>Dashboard on port 8800, SSH and SFTP on 8022<\/span>/);
+  assert.doesNotMatch(onReachNoTs, /Tailscale/);
+
+  en.exports.paintReach('#ov', {...base, modules: {core: [sshCore(true), tsOn], apps: []}});
+  const onReachTs = en.exports.htmlCalls.get('#ovReach');
+  assert.match(onReachTs, /<span class="mono" title="Tailscale">phone<\/span>/);
+  assert.match(onReachTs, /<span class="hint"[^>]*>Dashboard on port 8800, SSH and SFTP on 8022 · Tailscale names work from your tailnet<\/span>/);
+});
