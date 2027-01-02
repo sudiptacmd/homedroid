@@ -1,9 +1,18 @@
 package dev.homedroid
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.os.Environment
 import android.webkit.MimeTypeMap
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -16,6 +25,9 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -82,6 +94,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
     fun handle(r: Request, seg: List<String>): Response {
         if (seg.isEmpty()) return Response.json(jsonArray(roots().map { root ->
             JSONObject().put("id", root.id).put("label", root.label)
+                .put("rootToken", rootToken(root))
                 .put("free", root.dir.usableSpace).put("total", root.dir.totalSpace)
         }))
         if (seg == listOf("transfers") && r.method == "GET") return Response.json(Transfers.json())
@@ -95,6 +108,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
         return when (op) {
             "GET" to null -> list(root, f)
             "GET" to "download" -> download(r, f)
+            "GET" to "thumb" -> thumb(root, f)
             "PUT" to null -> upload(r, root, f)
             "POST" to "mkdir" -> {
                 if (f.exists()) return Response.error(409, "${f.name} already exists")
@@ -134,6 +148,9 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
         return if (!follow) f else f.canonicalFile.takeIf(::inside)
     }
 
+    private fun rootToken(root: FileRoot): String =
+        FileThumbCore.rootToken(try { root.dir.canonicalPath } catch (_: IOException) { root.dir.absolutePath })
+
     private fun list(root: FileRoot, dir: File): Response {
         if (!dir.isDirectory) return Response.error(404, "no folder ${dir.name}")
         val entries = dir.listFiles().orEmpty()
@@ -144,6 +161,7 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
             }
         return Response.json(
             JSONObject().put("root", root.id).put("label", root.label)
+                .put("rootToken", rootToken(root))
                 .put("free", dir.usableSpace).put("entries", jsonArray(entries))
         )
     }
@@ -335,6 +353,180 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
         })
     }
 
+    private fun thumb(root: FileRoot, f: File): Response {
+        if (!f.isFile) return Response.error(404, "no file ${f.name}")
+        val mediaKind = FileThumbCore.classify(f.name) ?: return Response.error(404, "no thumbnail for ${f.name}")
+        val size = f.length()
+        val modified = f.lastModified()
+        if (!FileThumbCore.isSafeSourceSize(mediaKind, size)) return Response.error(404, "no thumbnail for ${f.name}")
+        val canonicalRoot = root.dir.canonicalFile
+        val canonicalRel = f.canonicalFile.toRelativeString(canonicalRoot)
+        val key = FileThumbCore.cacheKey(root.id, rootToken(root), canonicalRel, size, modified)
+        val cacheDir = File(ctx.cacheDir, THUMB_CACHE_DIR).apply { mkdirs() }
+        val cached = File(cacheDir, FileThumbCore.cacheFileName(key))
+        readCachedThumb(cached)?.let { return thumbResponse(it) }
+
+        if (!THUMB_SLOTS.tryAcquire(THUMB_ACQUIRE_TIMEOUT_SEC, TimeUnit.SECONDS)) {
+            return Response.error(429, "thumbnail generator busy")
+        }
+        try {
+            // Re-check after acquiring a slot in case another worker generated this thumbnail first.
+            readCachedThumb(cached)?.let { return thumbResponse(it) }
+            val bitmap = try {
+                when (mediaKind) {
+                    FileThumbCore.MediaKind.IMAGE -> decodeImageThumb(f)
+                    FileThumbCore.MediaKind.VIDEO -> decodeVideoThumb(f)
+                }
+            } catch (_: OutOfMemoryError) {
+                return Response.error(503, "thumbnail generator busy")
+            } catch (_: Exception) {
+                return Response.error(404, "no thumbnail for ${f.name}")
+            } ?: return Response.error(404, "no thumbnail for ${f.name}")
+
+            val bytes = try {
+                val out = ByteArrayOutputStream()
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, FileThumbCore.JPEG_QUALITY, out)) {
+                    return Response.error(404, "no thumbnail for ${f.name}")
+                }
+                out.toByteArray()
+            } finally {
+                bitmap.recycle()
+            }
+            if (bytes.isEmpty()) return Response.error(404, "no thumbnail for ${f.name}")
+            writeThumbCache(cacheDir, cached, key, bytes)
+            return thumbResponse(bytes)
+        } finally {
+            THUMB_SLOTS.release()
+        }
+    }
+
+    private fun readCachedThumb(cached: File): ByteArray? {
+        if (!cached.isFile || cached.length() <= 0L) return null
+        return runCatching {
+            val bytes = cached.readBytes()
+            if (bytes.isEmpty()) return null
+            val now = System.currentTimeMillis()
+            if (now - cached.lastModified() > 60_000L) cached.setLastModified(now)
+            bytes
+        }.getOrNull()
+    }
+
+    private fun decodeImageThumb(f: File): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, bounds)
+        if (!FileThumbCore.isSafeDimensions(bounds.outWidth, bounds.outHeight)) return null
+        val exifOrientation = runCatching {
+            ExifInterface(f.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = FileThumbCore.inSampleSize(bounds.outWidth, bounds.outHeight)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = BitmapFactory.decodeFile(f.path, opts) ?: return null
+        if (!FileThumbCore.isSafeDimensions(decoded.width, decoded.height)) {
+            decoded.recycle()
+            return null
+        }
+        return transformToThumb(decoded, exifOrientation)
+    }
+
+    private fun decodeVideoThumb(f: File): Bitmap? {
+        val mmr = MediaMetadataRetriever()
+        return try {
+            mmr.setDataSource(f.path)
+            val metaW = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
+            val metaH = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+            if (metaW != null && metaH != null && metaW > 0 && metaH > 0 && !FileThumbCore.isSafeDimensions(metaW, metaH)) {
+                return null
+            }
+            val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                mmr.getScaledFrameAtTime(
+                    -1L,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    FileThumbCore.MAX_THUMB_PX,
+                    FileThumbCore.MAX_THUMB_PX,
+                )
+            } else {
+                mmr.getFrameAtTime(-1L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } ?: return null
+            if (!FileThumbCore.isSafeDimensions(frame.width, frame.height)) {
+                frame.recycle()
+                return null
+            }
+            transformToThumb(frame, ExifInterface.ORIENTATION_NORMAL)
+        } finally {
+            runCatching { mmr.release() }
+        }
+    }
+
+    private fun transformToThumb(src: Bitmap, exifOrientation: Int): Bitmap {
+        val t = FileThumbCore.exifOrientationTransform(exifOrientation)
+        val swapped = t.rotationDegrees == 90 || t.rotationDegrees == 270
+        val orientedW = if (swapped) src.height else src.width
+        val orientedH = if (swapped) src.width else src.height
+        val (targetW, targetH) = FileThumbCore.scaledSize(orientedW, orientedH)
+        val transformed = if (t.rotationDegrees == 0 && !t.flipHorizontal && targetW == src.width && targetH == src.height) {
+            src
+        } else {
+            val matrix = Matrix().apply {
+                postRotate(t.rotationDegrees.toFloat())
+                if (t.flipHorizontal) postScale(-1f, 1f)
+                postScale(targetW.toFloat() / orientedW.toFloat(), targetH.toFloat() / orientedH.toFloat())
+            }
+            val out = Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true)
+            if (out !== src) src.recycle()
+            out
+        }
+        if (!transformed.hasAlpha()) return transformed
+        return try {
+            val flat = Bitmap.createBitmap(transformed.width, transformed.height, Bitmap.Config.ARGB_8888)
+            Canvas(flat).apply {
+                drawColor(Color.WHITE)
+                drawBitmap(transformed, 0f, 0f, null)
+            }
+            flat
+        } finally {
+            transformed.recycle()
+        }
+    }
+
+    private fun writeThumbCache(cacheDir: File, target: File, key: String, bytes: ByteArray) {
+        val tmp = File(cacheDir, ".$key.${THUMB_TMP_SEQ.incrementAndGet()}.${System.nanoTime()}.tmp")
+        try {
+            tmp.writeBytes(bytes)
+            if (!tmp.renameTo(target)) tmp.delete()
+        } catch (_: IOException) {
+            tmp.delete()
+        }
+        evictThumbCache(cacheDir)
+    }
+
+    private fun evictThumbCache(cacheDir: File) {
+        synchronized(CACHE_LOCK) {
+            val now = System.currentTimeMillis()
+            val files = cacheDir.listFiles().orEmpty()
+            for (f in files) {
+                if (f.isFile && f.name.endsWith(".tmp") && now - f.lastModified() > STALE_TEMP_MS) {
+                    f.delete()
+                }
+            }
+            val entries = files
+                .filter { it.isFile && FileThumbCore.isCacheFileName(it.name) }
+                .map { FileThumbCore.CacheEntry(it.name, it.length(), it.lastModified()) }
+            for (name in FileThumbCore.evictionPlan(entries)) {
+                File(cacheDir, name).delete()
+            }
+        }
+    }
+
+    // Http.kt always adds X-Content-Type-Options: nosniff; omit it here to avoid a duplicate header.
+    private fun thumbResponse(bytes: ByteArray) = Response(
+        200,
+        bytes,
+        FileThumbCore.CONTENT_TYPE,
+        FileThumbCore.responseHeaders().filterKeys { it != "X-Content-Type-Options" },
+    )
+
     private fun mimeType(name: String) =
         MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
             ?: "application/octet-stream"
@@ -343,5 +535,11 @@ class FileBrowser(private val ctx: Context, private val paths: Paths) {
 
     companion object {
         private val RANGE = Regex("""bytes=(\d*)-(\d*)""")
+        private val THUMB_SLOTS = Semaphore(FileThumbCore.MAX_CONCURRENT_DECODES, true)
+        private val CACHE_LOCK = Any()
+        private val THUMB_TMP_SEQ = AtomicLong()
+        private const val THUMB_CACHE_DIR = "file-thumbs"
+        private const val THUMB_ACQUIRE_TIMEOUT_SEC = 5L
+        private const val STALE_TEMP_MS = 5 * 60_000L
     }
 }

@@ -261,17 +261,36 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     return Buffer.from(`# ${file.name}\nHomedroid mock file. Uploads preserve their actual contents in memory.\n`);
   }
   function fileType(name) { return /\.(jpg|png)$/i.test(name) ? 'image/png' : /\.(mp4|webm)$/i.test(name) ? 'video/webm' : /\.wav$/i.test(name) ? 'audio/wav' : 'text/plain; charset=utf-8'; }
+  const THUMB_EXT = /\.(jpe?g|png|gif|webp|bmp|heic|heif|avif|mp4|m4v|mkv|webm|mov|avi|3gp|wmv)$/i;
+  const TINY_JPEG = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8A0s8g/9k=', 'base64');
+  const canThumb = name => { const base = String(name).split('/').pop(), dot = base.lastIndexOf('.'); return dot > 0 && dot < base.length - 1 && THUMB_EXT.test(base); };
+  const fileRootToken = root => {
+    const raw = String(root.backingId || root.id);
+    const trimmed = raw.replace(/\/+$/, '');
+    const norm = trimmed || (raw.length ? '/' : '');
+    return crypto.createHash('sha256').update(`root:${norm.length}:${norm}`).digest('hex').slice(0, 16);
+  };
   const visibleFileRoots = p => p.files.filter(root => p.apps.find(a => a.def.id === root.id)?.installed ?? true);
   function filesRoute(p, s, method, b, raw, req, res, url) {
     const roots = visibleFileRoots(p);
-    if (!s.length && method === 'GET') return send(res, roots.map(({tree, ...r}) => r));
+    if (!s.length && method === 'GET') return send(res, roots.map(root => { const {tree, backingId, ...r} = root; return {...r, rootToken: fileRootToken(root)}; }));
     if (s[0] === 'transfers' && method === 'GET') return send(res, p.transfers);
     const root = need(roots.find(x => x.id === s[0]), 'No such location'), rel = url.searchParams.get('path') || '';
     if (rel.split('/').some(x => x === '..' || x === '.')) fail(403, 'Outside this location');
     const f = F.walk(root, rel), action = s[1];
     if (method === 'GET' && !action) {
       if (!f?.dir) fail(404, 'No such folder');
-      return send(res, {root: root.id, label: root.label, free: root.free, entries: f.children.map(({children, data, ...e}) => e)});
+      return send(res, {root: root.id, rootToken: fileRootToken(root), label: root.label, free: root.free, entries: f.children.map(({children, data, ...e}) => e)});
+    }
+    if (method === 'GET' && action === 'thumb') {
+      need(f && !f.dir, 'No such file');
+      if (!canThumb(f.name)) fail(404, 'No thumbnail');
+      return send(res, TINY_JPEG, 200, {
+        'Content-Type': 'image/jpeg',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'private, max-age=86400',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+      });
     }
     if (method === 'GET' && action === 'download') {
       need(f, 'No such file');
