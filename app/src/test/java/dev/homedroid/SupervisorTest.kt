@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -51,6 +52,23 @@ object SupervisorTestHelper {
                 } catch (_: InterruptedException) {
                 }
             })
+        } else if (mode == "tunnel-rotate") {
+            if (tag.isEmpty() || File(tag).createNewFile()) {
+                println("INF Registered tunnel connection connIndex=0 protocol=quic")
+                for (i in 1..250) println("INF unrelated seq=$i")
+            }
+            // Emit READY after the 250 unrelated lines so it remains inside LogRing.tail(20).
+            println("READY pid=${ProcessHandle.current().pid()} tag=$tag")
+            System.out.flush()
+        } else if (mode == "tunnel-crash") {
+            println("READY pid=${ProcessHandle.current().pid()} tag=$tag")
+            if (tag.isEmpty() || File(tag).createNewFile()) {
+                println("INF Registered tunnel connection connIndex=0 protocol=http2")
+                System.out.flush()
+                Thread.sleep(150)
+                System.exit(1)
+            }
+            System.out.flush()
         }
         println("READY pid=${ProcessHandle.current().pid()} tag=$tag")
         System.out.flush()
@@ -514,5 +532,60 @@ class SupervisorTest {
             "Expected no spurious InterruptedException log entry, got ${origDaemon.log.tail(20)}",
             origDaemon.log.tail(20).any { it == "! null" },
         )
+    }
+
+    @Test fun cloudflaredTrackerRetainsStateAcrossRotationAndResetsOnLifecycleBoundaries() {
+        val logs = tmp.newFolder("tunnel-logs")
+        File(logs, "cloudflared.log").writeText("INF Registered tunnel connection connIndex=0 protocol=http2\n")
+        val rotateMarker = File(tmp.newFolder("tunnel-rotate-marker"), "first-run")
+        val sv = newSupervisor(
+            listOf(
+                helperSpec("cloudflared", mode = "tunnel-rotate", tag = rotateMarker.path),
+                helperSpec("other"),
+            ),
+            logs = logs,
+        )
+        val tunnel = daemon(sv, "cloudflared")
+        val other = daemon(sv, "other")
+        val connecting = TunnelHealthCore.EdgeHealth(TunnelHealthCore.State.CONNECTING)
+
+        assertNull(other.tunnelHealth)
+        // Disk-seeded lines stay in log ring but must not taint the fresh daemon's tracker.
+        assertTrue(tunnel.log.tail(10).any { it.contains("protocol=http2") })
+        assertEquals(connecting, tunnel.tunnelHealth!!.snapshot())
+
+        sv.start()
+        val pid1 = awaitReadyPid(tunnel)
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!tunnel.log.tail(5).any { it.contains("unrelated seq=250") } && System.nanoTime() < deadline) {
+            Thread.sleep(20)
+        }
+        assertTrue("expected 250 unrelated lines in log", tunnel.log.tail(5).any { it.contains("unrelated seq=250") })
+        assertEquals(
+            TunnelHealthCore.EdgeHealth(TunnelHealthCore.State.CONNECTED, issue = null, protocol = "quic"),
+            tunnel.tunnelHealth!!.snapshot(),
+        )
+        assertEquals(connecting, TunnelHealthCore.inspect(tunnel.log.tail(TunnelHealthCore.LOG_TAIL_LINES)))
+
+        tunnel.restart()
+        awaitReadyPid(tunnel, excludePid = pid1)
+        assertEquals(connecting, tunnel.tunnelHealth!!.snapshot())
+        sv.stop()
+        assertEquals(connecting, tunnel.tunnelHealth!!.snapshot())
+
+        val crashMarker = File(tmp.newFolder("tunnel-crash-marker"), "first-run")
+        val svCrash = newSupervisor(
+            listOf(helperSpec("cloudflared", mode = "tunnel-crash", tag = crashMarker.path)),
+        ).also { it.start() }
+        val crashing = daemon(svCrash, "cloudflared")
+        val crashDeadline = System.nanoTime() + 10_000_000_000L
+        while (crashing.state != Supervisor.State.BACKOFF && System.nanoTime() < crashDeadline) {
+            Thread.sleep(20)
+        }
+        assertEquals(Supervisor.State.BACKOFF, crashing.state)
+        assertEquals(connecting, crashing.tunnelHealth!!.snapshot())
+        svCrash.stop()
+        assertEquals(Supervisor.State.STOPPED, crashing.state)
+        assertEquals(connecting, crashing.tunnelHealth!!.snapshot())
     }
 }

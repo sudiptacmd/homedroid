@@ -4,8 +4,8 @@ import org.json.JSONObject
 
 /**
  * Pure transport protocol validation and non-blocking edge health classification for `cloudflared`.
- * Reads recent lines from the daemon's in-memory `LogRing` with zero network or disk I/O and no
- * Android imports so it is tested directly on the JVM.
+ * Supports both batch log inspection ([inspect]) and lifetime tracking ([Tracker]) across log-ring
+ * rotation with zero network or disk I/O and no Android imports so it is tested directly on the JVM.
  */
 object TunnelHealthCore {
     const val PROTOCOL_AUTO = "auto"
@@ -71,50 +71,62 @@ object TunnelHealthCore {
     }
 
     /**
-     * Inspects recent `cloudflared` output lines (oldest first) and classifies edge health.
-     * Resets state at supervisor lifecycle markers (`! ...`) and `Starting tunnel` boundaries so
-     * earlier runs do not produce stale status. Subsequent `Registered tunnel connection` lines
-     * clear prior timeout, replica, or DNS issues.
+     * Thread-safe edge health tracker scoped to a single `cloudflared` daemon lifetime.
+     * Retains the last meaningful connection state across log-ring rotation until a lifecycle
+     * boundary or explicit [reset] clears it.
      */
-    fun inspect(lines: List<String>): EdgeHealth {
-        var state = State.CONNECTING
-        var issue: Issue? = null
-        var protocol: String? = null
+    class Tracker(initial: EdgeHealth = EdgeHealth(State.CONNECTING)) {
+        @Volatile private var health: EdgeHealth = initial
 
-        for (raw in lines) {
-            val line = raw.trim()
-            if (line.isEmpty()) continue
-            if (line.startsWith("! ") || START_BOUNDARY.containsMatchIn(line)) {
-                state = State.CONNECTING
-                issue = null
-                protocol = null
-                continue
-            }
-            if (REGISTERED.containsMatchIn(line)) {
-                state = State.CONNECTED
-                issue = null
-                PROTOCOL_FIELD.find(line)?.groupValues?.get(1)?.lowercase()
-                    ?.takeIf { it == PROTOCOL_QUIC || it == PROTOCOL_HTTP2 }
-                    ?.let { protocol = it }
-                continue
-            }
-            when {
-                QUIC_TIMEOUT.containsMatchIn(line) -> {
-                    state = State.DEGRADED
-                    issue = Issue.QUIC_TIMEOUT
-                }
-                ZERO_REPLICAS.containsMatchIn(line) -> {
-                    state = State.DEGRADED
-                    issue = Issue.NO_REPLICAS
-                }
-                isDnsFailure(line) -> {
-                    state = State.DEGRADED
-                    issue = Issue.DNS_ERROR
-                }
-            }
+        fun snapshot(): EdgeHealth = health
+
+        @Synchronized fun reset() {
+            health = EdgeHealth(State.CONNECTING)
         }
-        return EdgeHealth(state, issue, protocol)
+
+        @Synchronized fun onLine(raw: String): EdgeHealth {
+            val next = advance(health, raw)
+            health = next
+            return next
+        }
     }
+
+    /**
+     * Applies one `cloudflared` output line to [current] and returns the updated edge health.
+     * Unrelated lines leave [current] unchanged; supervisor lifecycle markers (`! ...`) and
+     * `Starting tunnel` boundaries reset back to [State.CONNECTING] with no protocol or issue.
+     * Subsequent `Registered tunnel connection` lines clear prior timeout, replica, or DNS issues.
+     */
+    fun advance(current: EdgeHealth, raw: String): EdgeHealth {
+        val line = raw.trim()
+        if (line.isEmpty()) return current
+        if (line.startsWith("! ") || START_BOUNDARY.containsMatchIn(line)) {
+            return EdgeHealth(State.CONNECTING)
+        }
+        if (REGISTERED.containsMatchIn(line)) {
+            val protocol = PROTOCOL_FIELD.find(line)?.groupValues?.get(1)?.lowercase()
+                ?.takeIf { it == PROTOCOL_QUIC || it == PROTOCOL_HTTP2 }
+                ?: current.protocol
+            return EdgeHealth(State.CONNECTED, issue = null, protocol = protocol)
+        }
+        return when {
+            QUIC_TIMEOUT.containsMatchIn(line) -> EdgeHealth(State.DEGRADED, Issue.QUIC_TIMEOUT, current.protocol)
+            ZERO_REPLICAS.containsMatchIn(line) -> EdgeHealth(State.DEGRADED, Issue.NO_REPLICAS, current.protocol)
+            isDnsFailure(line) -> EdgeHealth(State.DEGRADED, Issue.DNS_ERROR, current.protocol)
+            else -> current
+        }
+    }
+
+    /**
+     * Inspects `cloudflared` output lines (oldest first) starting from [initial] and classifies
+     * edge health. Resets state at supervisor lifecycle markers (`! ...`) and `Starting tunnel`
+     * boundaries so earlier runs do not produce stale status. Subsequent `Registered tunnel
+     * connection` lines clear prior timeout, replica, or DNS issues.
+     */
+    fun inspect(
+        lines: List<String>,
+        initial: EdgeHealth = EdgeHealth(State.CONNECTING),
+    ): EdgeHealth = lines.fold(initial, ::advance)
 
     /**
      * Overall tunnel status combining saved configuration, supervisor daemon state, and parsed

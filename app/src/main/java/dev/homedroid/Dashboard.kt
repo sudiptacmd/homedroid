@@ -1352,11 +1352,11 @@ class Dashboard(private val ctx: Context) {
         return null
     }
 
-    /** Non-blocking Cloudflare Tunnel protocol and edge health read from the in-memory log ring. */
+    /** Non-blocking Cloudflare Tunnel protocol and edge health read from the daemon's lifetime tracker. */
     private fun tunnelJson(): JSONObject {
         val d = daemon("cloudflared")
         val enabled = coreEnabled("tunnel")
-        val edge = if (enabled && d != null) TunnelHealthCore.inspect(d.log.tail(TunnelHealthCore.LOG_TAIL_LINES)) else null
+        val edge = if (enabled && d != null) d.tunnelHealth?.snapshot() else null
         val overall = TunnelHealthCore.status(
             hasToken = cfg.tunnelToken.isNotEmpty(),
             disabled = cfg.isDisabled("tunnel"),

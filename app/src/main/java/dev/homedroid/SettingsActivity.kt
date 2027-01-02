@@ -280,7 +280,7 @@ class SettingsActivity : MobileActivity() {
         repeater.row.setSupporting(repeaterStatus(rep))
         repeaterInfo.setVisible(cfg.repeaterEnabled)
         val tunnelDaemon = ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == "cloudflared" }
-        val tunnelEdge = tunnelDaemon?.let { TunnelHealthCore.inspect(it.log.tail(TunnelHealthCore.LOG_TAIL_LINES)) }
+        val tunnelEdge = tunnelDaemon?.tunnelHealth?.snapshot()
             ?: TunnelHealthCore.EdgeHealth(TunnelHealthCore.State.CONNECTING)
         val tunnelStatus = TunnelHealthCore.status(
             hasToken = cfg.tunnelToken.isNotEmpty(),

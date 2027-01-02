@@ -199,4 +199,99 @@ class TunnelHealthCoreTest {
         assertEquals("quic_timeout", json.getString("issue"))
         assertEquals("quic", json.getString("protocol"))
     }
+
+    @Test fun trackerRetainsConnectedAndProtocolAcrossLogRotation() {
+        val fullLog = listOf("INF Registered tunnel connection connIndex=0 protocol=quic") +
+            (1..250).map { "INF Handled request seq=$it" }
+        val tracker = TunnelHealthCore.Tracker()
+        fullLog.forEach { tracker.onLine(it) }
+
+        val expected = TunnelHealthCore.EdgeHealth(
+            state = TunnelHealthCore.State.CONNECTED,
+            issue = null,
+            protocol = "quic",
+        )
+        assertEquals(expected, tracker.snapshot())
+        assertEquals(expected, TunnelHealthCore.inspect(fullLog))
+        // Parsing only the 200-line ring tail loses the earlier registration.
+        assertEquals(
+            TunnelHealthCore.EdgeHealth(TunnelHealthCore.State.CONNECTING),
+            TunnelHealthCore.inspect(fullLog.takeLast(TunnelHealthCore.LOG_TAIL_LINES)),
+        )
+    }
+
+    @Test fun trackerResetsOnRealRestartAndLifecycleMarkers() {
+        val tracker = TunnelHealthCore.Tracker()
+        val connecting = TunnelHealthCore.EdgeHealth(TunnelHealthCore.State.CONNECTING)
+
+        tracker.onLine("INF Registered tunnel connection connIndex=0 protocol=quic")
+        assertEquals(TunnelHealthCore.State.CONNECTED, tracker.snapshot().state)
+        tracker.reset()
+        assertEquals(connecting, tracker.snapshot())
+
+        tracker.onLine("INF Registered tunnel connection connIndex=0 protocol=http2")
+        tracker.onLine("! restart requested")
+        assertEquals(connecting, tracker.snapshot())
+
+        tracker.onLine("INF Registered tunnel connection connIndex=0 protocol=quic")
+        tracker.onLine("! exited with 1, restarting in 1s")
+        assertEquals(connecting, tracker.snapshot())
+
+        tracker.onLine("INF Registered tunnel connection connIndex=0 protocol=http2")
+        tracker.onLine("INF Starting tunnel tunnelID=abc123")
+        assertEquals(connecting, tracker.snapshot())
+    }
+
+    @Test fun trackerPreservesProtocolOnDegradedAfterLogRotationAndClearsOnReconnect() {
+        val tracker = TunnelHealthCore.Tracker()
+        tracker.onLine("INF Registered tunnel connection connIndex=0 protocol=quic")
+        repeat(TunnelHealthCore.LOG_TAIL_LINES) { tracker.onLine("INF unrelated $it") }
+
+        tracker.onLine("""ERR Failed to dial a quic connection error="timeout: no recent network activity"""")
+        assertEquals(
+            TunnelHealthCore.EdgeHealth(
+                state = TunnelHealthCore.State.DEGRADED,
+                issue = TunnelHealthCore.Issue.QUIC_TIMEOUT,
+                protocol = "quic",
+            ),
+            tracker.snapshot(),
+        )
+
+        repeat(TunnelHealthCore.LOG_TAIL_LINES) { tracker.onLine("INF unrelated after timeout $it") }
+        assertEquals(TunnelHealthCore.State.DEGRADED, tracker.snapshot().state)
+        assertEquals(TunnelHealthCore.Issue.QUIC_TIMEOUT, tracker.snapshot().issue)
+        assertEquals("quic", tracker.snapshot().protocol)
+
+        tracker.onLine("INF Registered tunnel connection connIndex=1")
+        assertEquals(
+            TunnelHealthCore.EdgeHealth(
+                state = TunnelHealthCore.State.CONNECTED,
+                issue = null,
+                protocol = "quic",
+            ),
+            tracker.snapshot(),
+        )
+    }
+
+    @Test fun advanceAndInspectAcceptInitialState() {
+        val initial = TunnelHealthCore.EdgeHealth(TunnelHealthCore.State.CONNECTED, protocol = "quic")
+        assertEquals(initial, TunnelHealthCore.advance(initial, ""))
+        assertEquals(initial, TunnelHealthCore.advance(initial, "   "))
+        assertEquals(initial, TunnelHealthCore.advance(initial, "INF unrelated heartbeat"))
+
+        val degraded = TunnelHealthCore.advance(initial, "WRN Tunnel has 0 active replicas")
+        assertEquals(
+            TunnelHealthCore.EdgeHealth(
+                state = TunnelHealthCore.State.DEGRADED,
+                issue = TunnelHealthCore.Issue.NO_REPLICAS,
+                protocol = "quic",
+            ),
+            degraded,
+        )
+
+        assertEquals(
+            TunnelHealthCore.EdgeHealth(TunnelHealthCore.State.CONNECTED, protocol = "quic"),
+            TunnelHealthCore.inspect(listOf("INF Registered tunnel connection connIndex=2"), initial = degraded),
+        )
+    }
 }
