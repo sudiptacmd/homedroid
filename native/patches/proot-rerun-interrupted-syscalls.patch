@@ -12,18 +12,26 @@ that Homedroid 2.1.1 bundles.
 Changed for this backport:
 - clone, clone3 and wait4 only: v5.1.107.95 does not intercept splice(2) or
   sendfile(2), so those cases (and their enter.c changes) are left out.
-- The later fork-serial/lost-child tracking (start_forking(),
-  kill_lost_children(), is_forking) and the enter.c comment about it are left out.
+- Termux commit 467602b ("tracee: kill the new children whose creator died too
+  early", 2026-12-24) came before 909ffb2 but is not in v5.1.107.95, so its
+  fork-serial/lost-child tracking (start_forking(), kill_lost_children(),
+  is_forking) and the enter.c comment about it are left out.
 - is_kernel_older_than() is added to event.c and event.h; the older seccomp.c filter
-  builder is extended to count the four allow-marked statements; the synthesized
+  builder is extended to count the six allow-marked statements; the synthesized
   SIGSYS exit stage is marked so it is not rerun.
+- Unlike 909ffb2, which allows any syscall with the mark, the allow-marked fast path
+  is restricted to clone and wait4, the only syscalls this backport reruns.
+- Unlike 909ffb2, where an unchecked sscanf() result marks the kernel version as
+  known, is_kernel_older_than() treats the version as unknown until uname() succeeds,
+  sscanf() has read both the major and minor fields, and the major version is at
+  least 1.
 - The upstream tests (tests/interrupted_syscalls.c, tests/test-5c19e7d4.sh) are not
   included.
 
-Only 64-bit guests on AArch64 with seccomp acceleration are covered;
-PROOT_NO_SECCOMP and 32-bit guests are not.  No behaviour change on kernels >= 5.2
-or on non-AArch64 builds.  On sound kernels older than 5.2, nothing is rerun once a
-first fork has succeeded, but the filter keeps the four allow-marked statements.
+The fix is active on 64-bit arm (AArch64) only, and only with seccomp acceleration;
+PROOT_NO_SECCOMP and 32-bit guests are not covered.  No behaviour change on kernels
+>= 5.2 or on non-AArch64 builds.  On sound kernels older than 5.2, nothing is rerun
+once a first fork has succeeded, but the filter keeps the six allow-marked statements.
 
 diff --git a/src/GNUmakefile b/src/GNUmakefile
 index 5ade279..1f95ce6 100644
@@ -38,16 +46,16 @@ index 5ade279..1f95ce6 100644
  	syscall/socket.o	\
  	syscall/heap.o		\
 diff --git a/src/arch.h b/src/arch.h
-index 06b7f1b..5b2ae7e 100644
+index 06b7f1b..6aa4a54 100644
 --- a/src/arch.h
 +++ b/src/arch.h
 @@ -130,6 +130,12 @@ typedef unsigned char byte_t;
  		{ .value = AUDIT_ARCH_ARM,     .nb_abis = 1, .abis = { ABI_2 } }, 		\
  	}
  
-+    /* Upper half of the first argument of the syscalls that PRoot's
-+     * seccomp filter allows whatever they are, see "syscall/rerun.c".  Its
-+     * lower byte is null because kernels which got clone3(2) may look at
++    /* Upper half of the first argument of clone(2) and wait4(2) when
++     * PRoot runs them again without a ptrace stop, see "syscall/rerun.c".
++     * Its lower byte is null because kernels which got clone3(2) may look at
 +     * these bits of the flags of clone(2): its new flags are there.  */
 +    #define UNSTOPPED_SYSCALL_MARK 0x50524f00
 +
@@ -56,7 +64,7 @@ index 06b7f1b..5b2ae7e 100644
      #define OFFSETOF_STAT_UID_32 24
 diff --git a/src/syscall/rerun.c b/src/syscall/rerun.c
 new file mode 100644
-index 0000000..f7a8fd2
+index 0000000..a1da060
 --- /dev/null
 +++ b/src/syscall/rerun.c
 @@ -0,0 +1,319 @@
@@ -117,8 +125,8 @@ index 0000000..f7a8fd2
 + * The only way out is not to stop the tracee when it enters this syscall
 + * again.  Since this is up to the seccomp filter, which can't be changed
 + * once it is installed, PRoot puts a mark in the arguments and the filter
-+ * allows any syscall that has it.  This mark is the upper half of the
-+ * first argument: the kernel ignores it as this argument is an "int", or
++ * allows those two syscalls when they have it.  This mark is the upper half
++ * of the first argument: the kernel ignores it as this argument is an "int", or
 + * the flags of clone(2), and nobody else can see it since the result of
 + * the syscall is written to the same register.  That's why this is done
 + * for 64-bit tracees on AArch64 only.
@@ -442,7 +450,7 @@ index 0000000..3b290c9
 +
 +#endif /* RERUN_H */
 diff --git a/src/syscall/seccomp.c b/src/syscall/seccomp.c
-index e82347b..d4cec9a 100644
+index e82347b..86c69b6 100644
 --- a/src/syscall/seccomp.c
 +++ b/src/syscall/seccomp.c
 @@ -43,6 +43,7 @@
@@ -453,7 +461,7 @@ index e82347b..d4cec9a 100644
  #include "extension/extension.h"
  #include "cli/note.h"
  
-@@ -121,13 +122,54 @@ static int add_trace_syscall(struct sock_fprog *program, word_t syscall, int fla
+@@ -121,13 +122,65 @@ static int add_trace_syscall(struct sock_fprog *program, word_t syscall, int fla
  	return 0;
  }
  
@@ -466,18 +474,29 @@ index e82347b..d4cec9a 100644
 +#endif
 +
 +#if defined(UNSTOPPED_SYSCALL_MARK)
-+#define LENGTH_ALLOW_MARKED 4
++#define LENGTH_ALLOW_MARKED 6
 +
 +/**
 + * Append to @program->filter the statements required to allow, without
-+ * notification, the syscalls that have UNSTOPPED_SYSCALL_MARK in the
-+ * upper half of their first argument.  This has to be the beginning of a
-+ * section, see start_arch_section().  This function returns -errno if an
-+ * error occurred, otherwise 0.
++ * notification, clone(2) and wait4(2) when they have
++ * UNSTOPPED_SYSCALL_MARK in the upper half of their first argument.
++ * These are the only syscalls rerun_interrupted_syscall() marks.  A
++ * marker-only rule would let a tracee skip translation and extensions
++ * for every other syscall too.  This has to be the beginning of a
++ * section, see start_arch_section().  This function returns -errno if
++ * an error occurred, otherwise 0.
 + */
 +static int add_allow_marked(struct sock_fprog *program)
 +{
 +	struct sock_filter statements[LENGTH_ALLOW_MARKED] = {
++		/* The syscall number is already loaded, see
++		 * start_arch_section().  clone(2) jumps to the mark check;
++		 * anything else falls through to the wait4(2) check.  */
++		BPF_JUMP(BPF_JMP + BPF_JEQ + BPF_K,
++			detranslate_sysnum(ABI_DEFAULT, PR_clone), 1, 0),
++		BPF_JUMP(BPF_JMP + BPF_JEQ + BPF_K,
++			detranslate_sysnum(ABI_DEFAULT, PR_wait4), 0, 3),
++
 +		/* Load the upper half of the first argument into the
 +		 * accumulator.  */
 +		BPF_STMT(BPF_LD + BPF_W + BPF_ABS, HIGH_HALF_OFFSET(0)),
@@ -491,7 +510,7 @@ index e82347b..d4cec9a 100644
 +		BPF_STMT(BPF_LD + BPF_W + BPF_ABS, offsetof(struct seccomp_data, nr))
 +	};
 +
-+	DEBUG_FILTER("FILTER:     allow if marked\n");
++	DEBUG_FILTER("FILTER:     allow marked clone/wait4\n");
 +
 +	return add_statements(program, LENGTH_ALLOW_MARKED, statements);
 +}
@@ -509,7 +528,7 @@ index e82347b..d4cec9a 100644
  {
  	int status;
  
-@@ -144,7 +186,7 @@ static int end_arch_section(struct sock_fprog *program, size_t nb_traced_syscall
+@@ -144,7 +197,7 @@ static int end_arch_section(struct sock_fprog *program, size_t nb_traced_syscall
  
  	/* Sanity check, see start_arch_section().  */
  	if (   talloc_array_length(program->filter) - program->len
@@ -518,7 +537,7 @@ index e82347b..d4cec9a 100644
  		return -ERANGE;
  
  	return 0;
-@@ -156,11 +198,12 @@ static int end_arch_section(struct sock_fprog *program, size_t nb_traced_syscall
+@@ -156,11 +209,12 @@ static int end_arch_section(struct sock_fprog *program, size_t nb_traced_syscall
   * sanity check.  This function returns -errno if an error occurred,
   * otherwise 0.
   */
@@ -533,7 +552,7 @@ index e82347b..d4cec9a 100644
  					nb_traced_syscalls * LENGTH_TRACE_SYSCALL;
  	int status;
  
-@@ -257,6 +300,7 @@ static int set_seccomp_filters(const FilteredSysnum *sysnums)
+@@ -257,6 +311,7 @@ static int set_seccomp_filters(const FilteredSysnum *sysnums)
  
  	struct sock_fprog program = { .len = 0, .filter = NULL };
  	size_t nb_traced_syscalls;
@@ -541,7 +560,7 @@ index e82347b..d4cec9a 100644
  	size_t i, j, k;
  	int status;
  
-@@ -279,11 +323,29 @@ static int set_seccomp_filters(const FilteredSysnum *sysnums)
+@@ -279,11 +334,29 @@ static int set_seccomp_filters(const FilteredSysnum *sysnums)
  			}
  		}
  
@@ -572,7 +591,7 @@ index e82347b..d4cec9a 100644
  		for (j = 0; j < seccomp_archs[i].nb_abis; j++) {
  			for (k = 0; sysnums[k].value != PR_void; k++) {
  				/* Get the architecture specific syscall number.  */
-@@ -299,7 +361,7 @@ static int set_seccomp_filters(const FilteredSysnum *sysnums)
+@@ -299,7 +372,7 @@ static int set_seccomp_filters(const FilteredSysnum *sysnums)
  		}
  
  		/* Filter: allow untraced syscalls for this architecture */
@@ -613,7 +632,7 @@ index d2217b1..8922681 100644
  #include "syscall/pipe_shadow.h"
  #include "ptrace/wait.h"
  #include "extension/extension.h"
-@@ -63,6 +64,26 @@ static enum {
+@@ -63,6 +64,27 @@ static enum {
  	EVENTMSG_LOST,
  } eventmsg_state = EVENTMSG_UNKNOWN;
  
@@ -628,9 +647,10 @@ index d2217b1..8922681 100644
 +	struct utsname uts;
 +
 +	if (!is_known) {
-+		if (uname(&uts) < 0)
++		if (uname(&uts) < 0
++		    || sscanf(uts.release, "%d.%d", &kernel_major, &kernel_minor) != 2
++		    || kernel_major < 1)
 +			return false;
-+		sscanf(uts.release, "%d.%d", &kernel_major, &kernel_minor);
 +		is_known = true;
 +	}
 +
