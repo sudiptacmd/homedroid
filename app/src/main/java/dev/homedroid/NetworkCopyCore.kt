@@ -5,6 +5,15 @@ internal object NetworkCopyCore {
     data class Target(val host: String, val path: String) {
         val remote get() = "hdd:$path"
     }
+    data class Credentials(val username: String, val password: String)
+
+    /** Guest shares expose copied backup archives to every client that can reach the share. */
+    fun credentials(username: String, password: String): Credentials? {
+        val user = username.trim()
+        if (user.isEmpty() || user.equals("guest", ignoreCase = true) || password.isEmpty() ||
+            user.any { it == '\u0000' } || password.any { it == '\u0000' }) return null
+        return Credentials(user, password)
+    }
 
     fun parse(value: String): Target? {
         val parts = value.trim().split('/')

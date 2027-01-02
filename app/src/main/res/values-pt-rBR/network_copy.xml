@@ -1,7 +1,11 @@
 <resources>
     <string name="smb_title">Cópias SMB</string>
-    <string name="smb_body">Crie um arquivo vazio chamado %1$s na pasta de destino. Com o servidor ativo, o Homedroid instala rclone no Alpine e copia mídia e backups compartilhados por Wi-Fi a cada 6 horas. Os originais ficam aqui. Visitantes podem ler ou alterar arquivos, inclusive senhas nos backups.</string>
+    <string name="smb_body">Crie um arquivo vazio chamado %1$s na pasta de destino. Use uma conta SMB identificada com permissão de leitura e gravação e desative o acesso de convidados no compartilhamento. O Homedroid guarda a senha criptografada com Android Keystore e copia mídias e backups por Wi-Fi a cada 6 horas. Backups podem conter senhas; qualquer pessoa com leitura do compartilhamento também poderá lê-los.</string>
     <string name="smb_path">IPv4 privado/compartilhamento/pasta</string>
+    <string name="smb_username">Usuário SMB (não guest)</string>
+    <string name="smb_password">Senha SMB</string>
+    <string name="smb_auth">Informe uma conta SMB identificada e a senha; cópias como convidado estão desativadas.</string>
+    <string name="smb_keystore_error">O Android Keystore não conseguiu proteger a senha. A cópia não foi ativada.</string>
     <string name="smb_enable">Ativar e copiar</string>
     <string name="smb_done">Última cópia concluída</string>
     <string name="smb_error">Falha. Confira acesso, marcador e compartilhamento.</string>

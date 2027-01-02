@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NetworkCopyCoreTest {
+    @Test fun requiresNamedAccountsAndPasswordsForRemoteCopies() {
+        val accepted = NetworkCopyCore.credentials(" media-user ", "secret pass")!!
+        assertEquals("media-user", accepted.username)
+        assertEquals("secret pass", accepted.password)
+        assertNull(NetworkCopyCore.credentials("", "password"))
+        assertNull(NetworkCopyCore.credentials("guest", "password"))
+        assertNull(NetworkCopyCore.credentials("Guest", "password"))
+        assertNull(NetworkCopyCore.credentials("user", ""))
+        assertNull(NetworkCopyCore.credentials("user", "bad\u0000secret"))
+    }
+
     @Test fun onlyPrivateLanAddresses() {
         for (ip in listOf("10.0.0.1", "172.16.2.3", "172.31.0.1", "192.168.0.1")) {
             val target = NetworkCopyCore.parse("$ip/My USB/Phone_1")!!

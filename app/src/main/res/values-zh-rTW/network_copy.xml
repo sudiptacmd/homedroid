@@ -1,7 +1,11 @@
 <resources>
     <string name="smb_title">SMB 複製</string>
-    <string name="smb_body">請在目標資料夾建立名為 %1$s 的空白檔案。伺服器執行時，Homedroid 在 Alpine 安裝 rclone，每 6 小時透過 Wi-Fi 複製共用媒體和備份。保留原始檔。訪客可讀取或修改檔案，包括備份中的密碼。</string>
+    <string name="smb_body">請在目標資料夾建立名為 %1$s 的空白檔案。請使用具讀寫權限的具名 SMB 帳戶，並停用共用資料夾的訪客存取。Homedroid 會使用 Android Keystore 加密儲存密碼，並每 6 小時透過 Wi-Fi 複製媒體與備份。備份可能包含密碼；任何可讀取共用資料夾的人也能讀取這些備份。</string>
     <string name="smb_path">私人 IPv4/共用名稱/資料夾</string>
+    <string name="smb_username">SMB 使用者名稱（不可為 guest）</string>
+    <string name="smb_password">SMB 密碼</string>
+    <string name="smb_auth">請輸入具名 SMB 帳戶及密碼；已停用訪客複製。</string>
+    <string name="smb_keystore_error">Android Keystore 無法保護此密碼，因此未啟用複製。</string>
     <string name="smb_enable">啟用並複製</string>
     <string name="smb_done">上次複製完成</string>
     <string name="smb_error">失敗。請檢查權限、標記和共用。</string>

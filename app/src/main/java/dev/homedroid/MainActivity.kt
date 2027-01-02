@@ -264,10 +264,13 @@ class MainActivity : MobileActivity() {
         }
         val s = design.sheet(getString(R.string.smb_title), getString(R.string.smb_body, marker))
         val field = design.field(s.body, getString(R.string.smb_path), prefs.getString("target", "").orEmpty())
+        val username = design.field(s.body, getString(R.string.smb_username), prefs.getString("username", "").orEmpty())
+        val password = design.field(s.body, getString(R.string.smb_password), SecretStore(prefs).get("password").orEmpty(), secret = true)
         if (prefs.contains("id")) {
             val status = when (prefs.getString("state", "")) {
                 "done" -> R.string.smb_done
                 "error" -> R.string.smb_error
+                "auth" -> R.string.smb_auth
                 "running" -> R.string.smb_running
                 else -> R.string.smb_wait
             }
@@ -281,12 +284,21 @@ class MainActivity : MobileActivity() {
         }
         s.body.addView(design.button(getString(R.string.smb_enable)) {
             val value = field.edit.text.toString().trim()
+            val account = username.edit.text.toString()
+            val secret = password.edit.text.toString()
             if (NetworkCopyCore.parse(value) == null) {
                 field.edit.error = getString(R.string.smb_path)
+            } else if (NetworkCopyCore.credentials(account, secret) == null) {
+                username.edit.error = getString(R.string.smb_username)
+                password.edit.error = getString(R.string.smb_password)
             } else if (!Storage.hasAccess(this)) {
                 Storage.requestAccess(this)
             } else {
-                prefs.edit().putString("target", value).putString("marker", marker)
+                if (!SecretStore(prefs).putSealed("password", secret)) {
+                    design.snackbar(getString(R.string.smb_keystore_error), long = true)
+                    return@button
+                }
+                prefs.edit().putString("target", value).putString("username", account.trim()).putString("marker", marker)
                     .putString("id", java.util.UUID.randomUUID().toString())
                     .remove("state").remove("time").remove("next").apply()
                 s.close()
