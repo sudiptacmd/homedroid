@@ -4,7 +4,7 @@
     <!-- Kept for older layouts; the live screens use the keys below. -->
     <string name="start">Запустити сервер</string>
     <string name="stop">Зупинити сервер</string>
-    <string name="apps">Додатки (Jellyfin, Home Assistant…)</string>
+    <string name="apps">Застосунки (Jellyfin, Home Assistant…)</string>
     <string name="ssh">Сервер SSH (порт 8022)</string>
     <string name="web">Веб-сервер — Caddy (порт 8080)</string>
     <string name="autostart">Запуск під час завантаження системи</string>
@@ -13,7 +13,7 @@
     <string name="save">Зберегти та застосувати</string>
     <string name="battery">Дозволити роботу у фоновому режимі</string>
     <string name="logs">Журнали</string>
-    <string name="phantom_tip">Android 12+ завершує роботу додатків із великою кількістю дочірніх процесів. Запустіть один раз з ПК:\n\nAndroid 14+: Параметри розробника → Вимкнути обмеження на дочірні процеси\n\nAndroid 12–13:\nadb shell device_config set_sync_disabled_for_tests persistent\nadb shell device_config put activity_manager max_phantom_processes 2147483647</string>
+    <string name="phantom_tip">Android 12+ завершує роботу застосунків із великою кількістю дочірніх процесів. Запустіть один раз з комп’ютера:\n\nAndroid 14+: Параметри розробника → Вимкнути обмеження на дочірні процеси\n\nAndroid 12–13:\nadb shell device_config set_sync_disabled_for_tests persistent\nadb shell device_config put activity_manager max_phantom_processes 2147483647</string>
     <string name="ipcam_start">Увімкнути доступ до камери та мікрофона IPCam</string>
     <string name="ipcam_stop">Зупинити доступ до IPCam</string>
 
@@ -44,11 +44,11 @@
 
     <!-- Bottom navigation. -->
     <string name="nav_overview">Огляд</string>
-    <string name="nav_apps">Додатки</string>
+    <string name="nav_apps">Застосунки</string>
     <string name="nav_settings">Налаштування</string>
 
     <!-- Activity labels in the launcher, recents and the share sheet. -->
-    <string name="label_apps">Додатки</string>
+    <string name="label_apps">Застосунки</string>
     <string name="label_settings">Налаштування</string>
     <string name="label_dashboard">Панель керування</string>
     <string name="label_lock">Homedroid</string>
@@ -98,18 +98,18 @@
     <string name="home_needs_attention">Потрібно звернути увагу</string>
     <string name="home_start_server">Запустити сервер</string>
     <string name="home_stop_server">Зупинити сервер</string>
-    <string name="home_open_dashboard">Відкрити панель управління</string>
-    <string name="home_connect_wifi">Підключіться до Wi-Fi, щоб отримати доступ до панелі управління з інших ваших пристроїв.</string>
+    <string name="home_open_dashboard">Відкрити панель керування</string>
+    <string name="home_connect_wifi">Підключіться до Wi-Fi, щоб отримати доступ до панелі керування з інших ваших пристроїв.</string>
     <string name="home_connect_wifi_share">Підключіться до Wi-Fi, щоб поділитися адресою</string>
     <string name="home_dashboard_address">Адреса панелі керування</string>
     <string name="home_share">Поділитися</string>
     <string name="home_share_text">Панель керування Homedroid: %1$s</string>
     <string name="home_share_title">Поділитися панеллю керування</string>
     <string name="home_dashboard_login">Вхід на панель керування</string>
-    <string name="home_dashboard_login_body">Увійдіть за допомогою цього пароля, коли відкриваєте панель управління з іншого пристрою.</string>
+    <string name="home_dashboard_login_body">Увійдіть за допомогою цього пароля, коли відкриваєте панель керування з іншого пристрою.</string>
     <string name="home_copy_password">Скопіювати пароль</string>
     <string name="home_stop_title">Зупинити сервер?</string>
-    <string name="home_stop_body">Доступ до додатків, віддалених підключень, панелі управління та камер буде призупинено, доки ви не запустите сервер знову.</string>
+    <string name="home_stop_body">Доступ до застосунків, віддалених підключень, панелі керування та камер буде призупинено, доки ви не запустите сервер знову.</string>
     <string name="home_logs_all">Усі служби</string>
     <string name="home_logs_choose">Оберіть службу, щоб переглянути її останні дані.</string>
     <string name="home_no_activity">Поки що немає активності. Запустіть сервер, щоб переглянути журнали служби.</string>
@@ -138,7 +138,7 @@
     <string name="home_summary_retrying">повторні спроби: %1$d</string>
     <string name="home_summary_none">Жодну службу не ввімкнено</string>
     <string name="home_summary_preparing">Підготовка служб…</string>
-    <string name="home_summary_off">Додатки та з’єднання вимкнені</string>
+    <string name="home_summary_off">Застосунки та з’єднання вимкнені</string>
     <string name="home_service_site">Сайт · %1$s</string>
     <!-- Service states and names shared by Overview and Settings. -->
     <string name="state_running">Працює</string>
@@ -164,7 +164,7 @@
 
     <string name="settings_language">Мова</string>
     <string name="settings_language_follows">Системні налаштування за замовчуванням відповідають налаштуванням телефону (%1$s).</string>
-    <string name="settings_language_note">Це змінює лише мову додатка на телефоні. Веб-панель управління використовує мову вашого браузера, якщо це підтримується.</string>
+    <string name="settings_language_note">Це змінює лише мову застосунку на телефоні Вебпанель керування використовує мову вашого браузера, якщо це підтримується.</string>
     <string name="settings_language_system">Системні налаштування за замовчуванням</string>
     <string name="settings_language_english">English</string>
     <string name="settings_language_portuguese">Português (Brasil)</string>
@@ -258,7 +258,7 @@
     <string name="settings_services">Служби та з’єднання</string>
     <string name="settings_services_body">Зміни перезапускають служби, що працюють.</string>
     <string name="settings_ssh_port">Порт SSH</string>
-    <string name="settings_ssh_port_body">Змініть його, якщо цей порт вже використовується іншим додатком</string>
+    <string name="settings_ssh_port_body">Змініть його, якщо цей порт вже використовується іншим застосунком</string>
     <string name="settings_web_body">Обслуговування веб-сайтів за допомогою Caddy · порт %1$d</string>
     <string name="settings_tailscale_body">Приватний доступ з ваших власних пристроїв, де б ви не були</string>
     <string name="settings_tailscale_setup">Налаштування Tailscale</string>
@@ -267,8 +267,8 @@
     <string name="settings_repeater_network">Мережа повторювача</string>
     <string name="settings_repeater_network_body">Назва, пароль та адреса проксі-сервера</string>
     <string name="settings_tunnel_body">Доступ до цього телефону через Інтернет</string>
-    <string name="settings_dns">DNS-сервери додатків</string>
-    <string name="settings_dns_body">Виправлення помилок під час встановлення додатків, пов’язаних із DNS</string>
+    <string name="settings_dns">DNS-сервери застосунків</string>
+    <string name="settings_dns_body">Виправлення помилок під час встановлення застосунків, пов’язаних із DNS</string>
     <string name="settings_all_modules">Усі модулі</string>
     <string name="settings_all_modules_body">Штучний інтелект, камера та розширені мережеві параметри</string>
     <string name="settings_backups">Резервне копіювання модулів</string>
@@ -294,7 +294,7 @@
     <string name="settings_lock_minutes_value">%1$d хв</string>
     <string name="settings_lock_seconds_value">%1$d с</string>
     <string name="settings_access">Доступ</string>
-    <string name="settings_dashboard_password">Пароль панелі управління</string>
+    <string name="settings_dashboard_password">Пароль панелі керування</string>
     <string name="settings_dashboard_password_body">Зміна пароля завершить сеанси в браузерах</string>
     <string name="settings_ssh_keys">Відкриті ключі SSH</string>
     <string name="settings_ssh_keys_body">Вибрати, хто може підключатися до цього телефону</string>
@@ -302,7 +302,7 @@
     <string name="settings_terminal_body">Відкрити оболонку та переглянути підключення</string>
     <string name="settings_phone">Телефон та дозволи</string>
     <string name="settings_background">Робота у фоновому режимі</string>
-    <string name="settings_permissions">Дозволи додатків</string>
+    <string name="settings_permissions">Дозволи застосунків</string>
     <string name="settings_permissions_body">Камера, мікрофон та сповіщення</string>
     <string name="settings_storage">Доступ до спільного сховища</string>
     <string name="settings_storage_body">Пам’ять телефону, SD-картки та USB-накопичувачі</string>
@@ -310,11 +310,11 @@
     <string name="settings_phantom_body">Одноракове налаштування Android з комп’ютера</string>
     <string name="settings_phantom_sheet_body">Android 12 та новіші версії зупиняють програми, які запускають багато процесів. Зробіть це один раз з комп’ютера за допомогою adb.</string>
     <string name="settings_about">Про програму</string>
-    <string name="settings_updates">Оновлення додатків</string>
+    <string name="settings_updates">Оновлення застосунків</string>
     <string name="settings_updates_body">Перевірка наявності оновлень або встановлення APK-файлу</string>
-    <string name="settings_app_silent">Встановлення оновлень додатків без запиту</string>
+    <string name="settings_app_silent">Встановлення оновлень застосунків без запиту</string>
     <string name="settings_app_silent_body">Потрібен Android 12 або новіша версія. Android може все одно запитувати підтвердження на телефоні.</string>
-    <string name="settings_app_auto">Щодня перевіряти наявність оновлень додатків</string>
+    <string name="settings_app_auto">Щодня перевіряти наявність оновлень застосунків</string>
     <string name="settings_app_auto_body">Самостійно встановлює нову версію Homedroid. Потрібна наведена вище опція.</string>
     <string name="settings_modules_auto">Автоматично оновлювати модулі</string>
     <string name="settings_modules_auto_body">Один раз на день, у межах зазначеного нижче діапазону часу, якщо оновлення доступні</string>
@@ -342,7 +342,7 @@
     <string name="settings_tunnel_connected">Підключено</string>
     <string name="settings_tunnel_off">Вимкнено</string>
     <string name="settings_automatic">Автоматично</string>
-    <string name="settings_mcp_off_body">Вимкнено · інструменти для стану, журналів та додатків</string>
+    <string name="settings_mcp_off_body">Вимкнено · інструменти для стану, журналів та застосунків</string>
     <string name="settings_mcp_on_body">Увімкнено · http://%1$s:%2$d/mcp</string>
     <string name="settings_mcp_no_ip">Увімкнено · підключіться до Wi-Fi, щоб користуватися цією функцією</string>
     <string name="settings_mcp_write_body">Асистенти можуть перезапускати служби, повторно розгортати та активувати пристрої</string>
@@ -355,15 +355,15 @@
     <string name="settings_repeater_on_snackbar">Увімкнено. Запускається разом із сервером.</string>
     <string name="settings_repeater_permission">Репітер потребує дозволу на створення мережі Wi-Fi</string>
     <string name="settings_repeater_join">Підключіться до цієї мережі з іншого пристрою, а потім налаштуйте там проксі.</string>
-    <string name="settings_repeater_details">Мережа: %1$s\nПароль: %2$s\nПроксі: %3$s\nSOCKS5: %4$s\nАвтоналаштування: %5$s\n\nНа веб-панелі управління (Модулі, Повторювач Wi-Fi) є QR-код та покрокова інструкція для кожного пристрою.</string>
+    <string name="settings_repeater_details">Мережа: %1$s\nПароль: %2$s\nПроксі: %3$s\nSOCKS5: %4$s\nАвтоналаштування: %5$s\n\nНа вебпанелі керування (Модулі, Повторювач Wi-Fi) є QR-код та покрокова інструкція для кожного пристрою.</string>
     <string name="settings_ssh_port_sheet_body">Інший SSH-сервер на телефоні (наприклад, Termux) може вже використовувати %1$d.</string>
     <string name="settings_port">Порт</string>
     <string name="settings_port_support">1024–65535. Homedroid використовує 8080, 8800 та 8801.</string>
     <string name="settings_port_error">Оберіть порт у діапазоні від 1024 до 65535, який Homedroid не використовує</string>
-    <string name="settings_port_taken">Інший додаток на телефоні вже використовує порт %1$d</string>
+    <string name="settings_port_taken">Інший застосунок на телефоні вже використовує порт %1$d</string>
     <string name="settings_ssh_port_changed">SSH тепер використовує порт %1$d</string>
     <string name="settings_restarting_suffix">. Перезапуск служб.</string>
-    <string name="settings_dns_sheet_body">Якщо під час встановлення додатків виникають помилки DNS («не вдалося визначити хост», «тимчасова помилка»), можливо, DNS вашої мережі не працює всередині додатків. Вкажіть тут загальнодоступні сервери.</string>
+    <string name="settings_dns_sheet_body">Якщо під час встановлення застосунків виникають помилки DNS («не вдалося визначити хост», «тимчасова помилка»), можливо, DNS вашої мережі не працює всередині застосунків. Вкажіть тут загальнодоступні сервери.</string>
     <string name="settings_dns_servers">DNS-сервери</string>
     <string name="settings_dns_support">До трьох IP-адрес, розділених комами. Залиште поле порожнім для автоматичного вибору.</string>
     <string name="settings_dns_error">Введіть до трьох IP-адрес, наприклад 1.1.1.1, 9.9.9.9</string>
@@ -401,8 +401,8 @@
     <string name="settings_pin_format">Використовуйте від 4 до 8 цифр</string>
     <string name="settings_pin_mismatch">PIN-коди не збігаються</string>
     <string name="settings_pin_changed">PIN-код змінено</string>
-    <string name="settings_app_lock_on">Блокування додатка увімкнено</string>
-    <string name="settings_lock_off_title">Вимкнути блокування додатка?</string>
+    <string name="settings_app_lock_on">Блокування застосунку увімкнено</string>
+    <string name="settings_lock_off_title">Вимкнути блокування застосунку?</string>
     <string name="settings_lock_off_body">Введіть PIN-код для підтвердження. Тоді будь-хто, хто має цей телефон, зможе відкрити Homedroid.</string>
     <string name="settings_pin">PIN</string>
     <string name="settings_turn_off">Вимкнути</string>
@@ -430,8 +430,8 @@
     <string name="settings_keys_private">Це приватний ключ. Вставте замість нього відкритий ключ (.pub).</string>
     <string name="settings_keys_error">Не вдалося зберегти ключі SSH</string>
     <string name="settings_keys_saved">Ключі SSH збережено</string>
-    <string name="apps_search">Пошук додатків</string>
-    <string name="apps_no_matches">Не знайдено відповідних додатків</string>
+    <string name="apps_search">Пошук застосунків</string>
+    <string name="apps_no_matches">Не знайдено відповідних застосунків</string>
     <string name="apps_mosquitto_description">Брокер MQTT для Home Assistant, Zigbee2MQTT та інших пристроїв розумного дому.</string>
     <string name="apps_mosquitto_resource_note">Використання пам’яті зростає із збільшенням кількості підключених пристроїв та повідомлень у черзі.</string>
     <string name="apps_minecraft_description">Розгортайте сервер Minecraft Java Edition за допомогою Paper. Оберіть версію Paper, прийміть ліцензійну угоду Minecraft (EULA) на сторінці управління та підключіться до цього телефону через порт 25565 за допомогою відповідного клієнта Java Edition.</string>
@@ -558,15 +558,15 @@
     <string name="apps_connection_details">Порт %1$d\nІм’я користувача %2$s\nПароль за замовчуванням %3$s</string>
     <string name="apps_filex_description">Діліться файлами за допомогою посилань та запитів на файли, керуйте обліковими записами з доступом до окремих папок та використовуйте WebDAV.</string>
     <string name="apps_filex_resource_note">Індексування та створення ескізів збільшують навантаження на процесор після завантаження великих обсягів даних.</string>
-    <string name="apps_n8n_description">Візуальна платформа для автоматизації робочих процесів. З’єднуйте додатки, веб-хуки, API та розклади за допомогою редактора з функцією перетягування. Відкрийте систему, виконавши початковий вхід у розділі «Деталі підключення», та змініть цей пароль після першого входу.</string>
+    <string name="apps_n8n_description">Візуальна платформа для автоматизації робочих процесів. З’єднуйте застосунки, вебхуки, API та розклади за допомогою редактора з функцією перетягування. Відкрийте систему, виконавши початковий вхід у розділі «Деталі підключення», та змініть цей пароль після першого входу.</string>
     <string name="apps_n8n_resource_note">Приблизно 400 МБ у режимі очікування; споживання зростає під час виконання робочих процесів та вузлів коду.</string>
-    <string name="apps_node_red_description">Редактор робочих процесів з мінімальним кодуванням для Інтернету речей (IoT) та домашньої автоматизації. З’єднуйте MQTT, HTTP, веб-хуки, розклади та пристрої в браузері. Увійдіть як адміністратор, використовуючи пароль, вказаний у розділі «Деталі підключення»; щоб використовувати Mosquitto, додайте MQTT-брокер за адресою 127.0.0.1:18830 із відповідними обліковими даними.</string>
+    <string name="apps_node_red_description">Редактор робочих процесів з мінімальним кодуванням для Інтернету речей (IoT) та домашньої автоматизації. З’єднуйте MQTT, HTTP, вебхуки, розклади та пристрої в браузері. Увійдіть як адміністратор, використовуючи пароль, вказаний у розділі «Деталі підключення»; щоб використовувати Mosquitto, додайте MQTT-брокер за адресою 127.0.0.1:18830 із відповідними обліковими даними.</string>
     <string name="apps_node_red_resource_note">Приблизно 115 МБ у режимі очікування; обсяг зростає під час активних робочих процесів та використання додаткових вузлів з палітри. Вузли, що потребують нативних збірок, не можна встановити з палітри.</string>
     <string name="apps_romm_description">Самостійно розміщена бібліотека ROM-файлів для ретро-ігор. Збирайте обкладинки та метадані, переглядайте свою колекцію за платформами та грайте у браузері. MariaDB працює паралельно з нею, а під час першого відвідування створюється ваш обліковий запис адміністратора.</string>
     <string name="apps_romm_resource_note">MariaDB та процеси Python залишаються резидентні; збір даних для нової бібліотеки деякий час завантажує ядро.</string>
     <string name="apps_fireshare_description">Діліться уривками з ігор та відео у вигляді галереї, яку можна переглядати. Fireshare сканує папку з відео, створює мініатюри та надає публічні посилання, теги та сторінки ігор. Увійдіть за допомогою пароля адміністратора, вказаного в розділі «Деталі підключення», та змініть його після першого входу.</string>
     <string name="apps_fireshare_resource_note">У режимі очікування — близько 200 МБ; створення ескізів та транскодованих попередніх переглядів після завантаження на деякий час завантажує одне ядро процесора.</string>
-    <string name="apps_opentubex_sync_description">Сервер синхронізації для OpenTubeX. Забезпечує синхронізацію підписок, плейлистів, історії переглядів та налаштувань між вашими пристроями; додаток шифрує ці дані перед тим, як вони покинуть пристрій. У OpenTubeX встановіть сервер синхронізації на адресу цього телефону на порту 8180, наприклад http://192.168.1.20:8180, та створіть обліковий запис.</string>
+    <string name="apps_opentubex_sync_description">Сервер синхронізації для OpenTubeX. Забезпечує синхронізацію підписок, списків відтворення, історії переглядів та налаштувань між вашими пристроями; застосунок шифрує ці дані перед тим, як вони покинуть пристрій. У OpenTubeX встановіть сервер синхронізації на адресу цього телефону на порту 8180, наприклад http://192.168.1.20:8180, та створіть обліковий запис.</string>
     <string name="apps_opentubex_sync_resource_note">Приблизно 21 МБ у режимі очікування; синхронізація на мить використовує невелику частину ресурсів процесора.</string>
     <string name="apps_ytptube_description">Веб-інтерфейс для yt-dlp: додавайте у чергу завантаження з YouTube та багатьох інших сайтів, створюйте пресети та заплановані завдання, а також переглядайте або завантажуйте результати у своєму браузері. Створіть обліковий запис адміністратора під час першого запуску. Завантажені файли зберігаються у папці «Завантаження»; yt-dlp — це версія, що входить до комплекту із закріпленим зображенням, і змінюється лише під час оновлення модуля.</string>
     <string name="apps_ytptube_resource_note">Здебільшого перебуває в режимі очікування між завантаженнями; завантаження, об’єднання та конвертація за допомогою ffmpeg завантажують одне ядро під час обробки відео.</string>
@@ -609,7 +609,7 @@
     <string name="apps_alpine_move_jump_jellyfin">Jellyfin 10.11 → 12.3 переносить свою базу даних, і це оновлення не можна скасувати.</string>
     <string name="apps_alpine_move_jump_adguard">AdGuard Home 0.107 → 1.0.</string>
     <string name="apps_alpine_move_jump_ffmpeg">ffmpeg отримує значне оновлення (8 → 9; ffmpeg у Jellyfin — 7 → 8).</string>
-    <string name="apps_alpine_move_backup">Спочатку створіть резервну копію. Скопіюйте дані ваших додатків на інший телефон зі сторінки «Файли» веб-панелі управління або перемістіть модуль за допомогою опції «Перемістити» на панелі управління, залишивши опцію «Видалити зі старого телефону» не відміченою. </string>
+    <string name="apps_alpine_move_backup">Спочатку створіть резервну копію. Скопіюйте дані ваших застосунків на інший телефон зі сторінки «Файли» вебпанелі керування або перемістіть модуль за допомогою опції «Перемістити» на панелі керування, залишивши опцію «Видалити зі старого телефону» не позначеною. </string>
     <string name="apps_alpine_move_confirm">Перейти на Alpine %1$s та оновити</string>
     <string name="apps_setup_login_err_unsupported">%1$s не підтримує налаштування входу тут</string>
     <string name="apps_setup_login_ready">%1$s: дані для входу збережено — тепер доступно у вашій мережі</string>
@@ -638,7 +638,7 @@
     <string name="disclosure_nearby_wifi_title">Сусідні пристрої Wi-Fi</string>
     <string name="disclosure_nearby_wifi_body">Повторювач Wi-Fi потребує цього дозволу для створення та управління точкою доступу на цьому телефоні. Він не використовується для визначення вашого місцезнаходження або відстеження вас. Ніякі дані нікуди не надсилаються. Android запитає про це далі. Ви можете вимкнути повторювач у будь-який час або скасувати дозвіл у налаштуваннях Android.</string>
     <string name="disclosure_install_updates_title">Встановлення оновлень Homedroid</string>
-    <string name="disclosure_install_updates_body">Щоб оновити Homedroid через панель управління, у системі Android має бути увімкнена опція «Встановлювати невідомі програми» для Homedroid. Homedroid використовує її виключно для встановлення власних оновлень, які перевіряються за SHA256SUMS відповідного випуску та повинні бути підписані тим самим ключем, що й цей додаток. Він не встановлює нічого іншого, а Android і надалі просить вас підтверджувати кожне оновлення. Далі Android відкриє свої налаштування. Там ви можете вимкнути цю функцію в будь-який час.</string>
+    <string name="disclosure_install_updates_body">Щоб оновити Homedroid через панель керування, у системі Android має бути увімкнена опція «Встановлювати невідомі програми» для Homedroid. Homedroid використовує її виключно для встановлення власних оновлень, які перевіряються за SHA256SUMS відповідного випуску та повинні бути підписані тим самим ключем, що й цей застосунок. Він не встановлює нічого іншого, а Android і надалі просить вас підтверджувати кожне оновлення. Далі Android відкриє свої налаштування. Там ви можете вимкнути цю функцію в будь-який час.</string>
     <string name="update_allow_notification_title">Дозволити оновлення Homedroid</string>
     <string name="update_allow_notification_text">Натисніть, щоб дізнатися причину та відкрити налаштування Android</string>
     <plurals name="home_restarts_short">
