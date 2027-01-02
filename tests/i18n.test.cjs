@@ -173,6 +173,7 @@ const ADDED = [
   ["Korean", "values-ko", "ko", "KOREAN"],
   ["German", "values-de", "de", "GERMAN"],
   ["Simplified Chinese", "values-zh-rCN", "zh-CN", "SIMPLIFIED_CHINESE"],
+  ["Polish", "values-pl", "pl", "POLISH"],
 ];
 
 for (const [name, dir, locale, constant] of ADDED) {
@@ -226,7 +227,7 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN, POLISH\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
