@@ -292,9 +292,37 @@ class ClusterTest {
         state.add(a)
         state.add(x)
         assertThrows(java.io.IOException::class.java) { state.remove(x.id, by = a.id) }
+        assertSame(x, state.peer(x.id))
         assertNotNull(ClusterState(saved, "f".repeat(64)).peer(x.id))
         diskFull = false
-        state.remove(x.id, by = a.id)
+        assertTrue(state.remove(x.id, by = a.id))
+        assertNull(state.peer(x.id))
         assertNull(ClusterState(saved, "f".repeat(64)).peer(x.id))
+    }
+
+    @Test fun localRemovalLeavesRetryableStateWhenWritingItFails() {
+        var saved = "{}"
+        var diskFull = true
+        val state = ClusterState(saved, "f".repeat(64), persist = { saved = it }, persistRemoval = {
+            if (diskFull) throw java.io.IOException()
+            saved = it
+        })
+        val (a, x) = listOf(peer('a'), peer('c'))
+        state.add(a)
+        state.add(x)
+        assertThrows(java.io.IOException::class.java) { state.remove(x.id) }
+        assertSame(x, state.peer(x.id))
+        assertFalse(state.removed(x))
+        assertTrue(state.removalsFor(a.id).isEmpty())
+        assertNotNull(ClusterState(saved, "f".repeat(64)).peer(x.id))
+
+        diskFull = false
+        assertTrue(state.remove(x.id))
+        assertNull(state.peer(x.id))
+        assertTrue(state.removed(x))
+        assertEquals(listOf(x.id), state.removalsFor(a.id).map { it.id })
+        val reloaded = ClusterState(saved, "f".repeat(64))
+        assertNull(reloaded.peer(x.id))
+        assertEquals(listOf(x.id), reloaded.removalsFor(a.id).map { it.id })
     }
 }

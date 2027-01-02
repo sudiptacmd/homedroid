@@ -494,19 +494,24 @@ class ClusterState(
         val gone = peers[peerId]
         if (by == null && gone == null) return false
         if (gone != null && fingerprint.isNotEmpty() && gone.fingerprint != fingerprint) return false
-        peers.remove(peerId)
-        if (gone != null) pending.remove(gone.fingerprint)
-        removals.values.forEach { it.stale.remove(peerId) }
 
-        val previous = removals[peerId]
+        val nextPeers = LinkedHashMap(peers).apply { remove(peerId) }
+        val nextRemovals = copyRemovals().also { map -> map.values.forEach { it.stale.remove(peerId) } }
+        val previous = nextRemovals[peerId]
         if (by == null || previous == null) {
-            removals[peerId] = Removal(
-                RemovalNotice(peerId, gone?.fingerprint ?: fingerprint), by == null, peers.keys.toMutableSet(),
+            nextRemovals[peerId] = Removal(
+                RemovalNotice(peerId, gone?.fingerprint ?: fingerprint), by == null, nextPeers.keys.toMutableSet(),
             )
         }
-        if (by != null) removals.getValue(peerId).stale.remove(by)
-        pruneRemovals()
-        save(persistRemoval)
+        if (by != null) nextRemovals.getValue(peerId).stale.remove(by)
+        pruneRemovals(nextRemovals)
+        save(persistRemoval, nextPeers, nextRemovals)
+
+        peers.clear()
+        peers.putAll(nextPeers)
+        if (gone != null) pending.remove(gone.fingerprint)
+        removals.clear()
+        removals.putAll(nextRemovals)
         return gone != null
     }
 
@@ -519,14 +524,22 @@ class ClusterState(
 
     @Synchronized internal fun removalConfirmed(notice: RemovalNotice, peer: Peer) {
         if (!removalPending(notice, peer)) return
-        removals.getValue(notice.id).stale.remove(peer.id)
-        pruneRemovals()
-        save(persistRemoval)
+        val nextRemovals = copyRemovals()
+        nextRemovals.getValue(notice.id).stale.remove(peer.id)
+        pruneRemovals(nextRemovals)
+        save(persistRemoval, peers, nextRemovals)
+        removals.clear()
+        removals.putAll(nextRemovals)
     }
 
-    private fun pruneRemovals() {
-        val retained = removals.values.filter { !it.tell || it.stale.isEmpty() }
-        retained.take((retained.size - MAX_REMOVED).coerceAtLeast(0)).forEach { removals.remove(it.notice.id) }
+    private fun copyRemovals(): LinkedHashMap<String, Removal> =
+        LinkedHashMap<String, Removal>(removals.size + 1).also { copy ->
+            for ((k, r) in removals) copy[k] = Removal(r.notice, r.tell, r.stale.toMutableSet())
+        }
+
+    private fun pruneRemovals(target: MutableMap<String, Removal> = removals) {
+        val retained = target.values.filter { !it.tell || it.stale.isEmpty() }
+        retained.take((retained.size - MAX_REMOVED).coerceAtLeast(0)).forEach { target.remove(it.notice.id) }
     }
 
     /** Whether the one-off notice to the removed phone still applies. */
@@ -534,10 +547,10 @@ class ClusterState(
         removals[peer.id]?.notice?.fingerprint == peer.fingerprint
 
     @Synchronized fun clear() {
+        save(persistRemoval, emptyMap(), emptyMap())
         peers.clear()
         removals.clear()
         pending.clear()
-        save(persistRemoval)
     }
 
     /**
@@ -564,10 +577,14 @@ class ClusterState(
         pending.entries.removeAll { now - it.value.created > PAIR_TIMEOUT }
     }
 
-    private fun save(write: (String) -> Unit = persist) = write(JSONObject().put("id", id).put("name", name)
-        .put("peers", JSONArray().apply { peers.values.forEach { put(it.toJson()) } })
+    private fun save(
+        write: (String) -> Unit = persist,
+        peerMap: Map<String, Peer> = peers,
+        removalMap: Map<String, Removal> = removals,
+    ) = write(JSONObject().put("id", id).put("name", name)
+        .put("peers", JSONArray().apply { peerMap.values.forEach { put(it.toJson()) } })
         .put("removed", JSONArray().apply {
-            removals.values.forEach { r ->
+            removalMap.values.forEach { r ->
                 put(JSONObject().put("id", r.notice.id).put("fingerprint", r.notice.fingerprint).put("tell", r.tell)
                     .put("stale", JSONArray().apply { r.stale.forEach { put(it) } }))
             }
