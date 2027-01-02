@@ -1,9 +1,10 @@
 package dev.homedroid
 
 /**
- * Which in-app disclosure to show before Android's own permission or special-access request.
- * Pure (no Android imports) so the mapping can be unit tested; the copy lives in strings.xml
- * under `disclosure_<kind>_title` / `disclosure_<kind>_body` (see [MobileUi.disclose]).
+ * In-app disclosure kinds shown before Android's permission or special-access requests, along with
+ * pure checks for whether a disclosure is needed and which kind covers app-update installs.
+ * The copy lives in strings.xml under `disclosure_<kind>_title` / `disclosure_<kind>_body`
+ * (see [MobileUi.disclose]).
  */
 object DisclosureCore {
     enum class Kind(val key: String) {
