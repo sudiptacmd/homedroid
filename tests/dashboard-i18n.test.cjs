@@ -163,3 +163,25 @@ test('database grids, query results, table names and login notices are never tra
   assert.match(html, /<option value="\$\{esc\(t\.name\)\}" translate="no"/);
   assert.match(html, /translate="no">\$\{esc\(notice\)\}<\/p>/);
 });
+
+test('lookup caches short misses and skips caching very long dynamic strings', () => {
+  const pt = load('pt-BR');
+  const baseCount = pt.DASH.missCount;
+  const shortMiss = 'unmatched short phrase';
+  assert.equal(pt.DASH.lookup(shortMiss), null);
+  assert.equal(pt.DASH.missCount, baseCount + 1);
+  assert.equal(pt.DASH.lookup(shortMiss), null);
+  assert.equal(pt.DASH.missCount, baseCount + 1);
+  const boundaryMiss = 'a'.repeat(256);
+  assert.equal(pt.DASH.lookup(boundaryMiss), null);
+  assert.equal(pt.DASH.missCount, baseCount + 2);
+  const longMiss = 'b'.repeat(257);
+  assert.equal(pt.DASH.lookup(longMiss), null);
+  assert.equal(pt.DASH.missCount, baseCount + 2, 'strings longer than 256 chars are not retained in misses');
+  assert.equal(pt.DASH.lookup('c'.repeat(5000)), null);
+  assert.equal(pt.DASH.missCount, baseCount + 2);
+  // Long dynamic strings that do match a pattern still translate normally.
+  const longName = 'f'.repeat(400);
+  assert.equal(pt.DASH.lookup(`Delete ${longName}?`), `Excluir ${longName}?`);
+  assert.equal(pt.DASH.missCount, baseCount + 2);
+});
