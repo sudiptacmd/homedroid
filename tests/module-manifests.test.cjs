@@ -280,3 +280,28 @@ test('mergeAppsJson rejects duplicate ids in apps.json', async () => {
   const dup = JSON.stringify([sampleApp('dup'), sampleApp('dup')], null, 2) + '\n';
   assert.throws(() => mergeAppsJson(dup, []), /duplicate id "dup"/);
 });
+
+test('mergeResourcesJson rejects duplicate keys in resources.json', async () => {
+  const {mergeResourcesJson} = await tool();
+  const manifest = sampleManifest('aria2');
+  const r = manifest.resources;
+  const matching = `{"ram": ${JSON.stringify(r.ram)}, "cpu": ${JSON.stringify(r.cpu)}, "note": ${JSON.stringify(r.note)}}`;
+  const conflicting = '{"ram": "99–120 MB", "cpu": "high", "note": "Conflicting entry."}';
+  const unmigratedA = '{"ram": "5 MB", "cpu": "low", "note": "Unmigrated entry."}';
+  const unmigratedB = '{"ram": "50 MB", "cpu": "medium", "note": "Different unmigrated entry."}';
+
+  const cases = [
+    ['migrated key with identical values', `{\n  "aria2": ${matching},\n  "aria2": ${matching}\n}\n`, /resources\.json contains duplicate key "aria2"/],
+    ['migrated key with conflicting values', `{\n  "aria2": ${matching},\n  "aria2": ${conflicting}\n}\n`, /resources\.json contains duplicate key "aria2"/],
+    ['unmigrated key with identical values', `{\n  "other": ${unmigratedA},\n  "other": ${unmigratedA}\n}\n`, /resources\.json contains duplicate key "other"/],
+    ['unmigrated key with conflicting values', `{\n  "other": ${unmigratedA},\n  "other": ${unmigratedB}\n}\n`, /resources\.json contains duplicate key "other"/],
+  ];
+
+  for (const [label, json, re] of cases) {
+    assert.throws(
+      () => mergeResourcesJson(json, [{id: 'aria2', resources: r}]),
+      re,
+      label,
+    );
+  }
+});

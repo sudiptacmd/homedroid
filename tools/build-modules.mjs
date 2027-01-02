@@ -621,6 +621,11 @@ export function mergeAppsJson(existingText, manifests) {
 /** Merges migrated resource entries into resources.json text, preserving unmigrated raw slices. */
 export function mergeResourcesJson(existingText, manifests) {
   const existingEntries = scanJsonObject(existingText);
+  const existingKeys = new Set();
+  for (const entry of existingEntries) {
+    if (existingKeys.has(entry.key)) throw new Error(`resources.json contains duplicate key "${entry.key}"`);
+    existingKeys.add(entry.key);
+  }
   const byId = new Map(manifests.filter(m => m.resources !== undefined).map(m => [m.id, m]));
   const seen = new Set();
   const lines = [];
