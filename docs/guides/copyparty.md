@@ -27,6 +27,10 @@ newer. An image is not isolated from Homedroid; read the warning there first.
 5. Press **Save & install**, turn the module on, and open port 3923. Log in with the password alone;
    copyparty does not ask for the username.
 
+   Port 3923 is plain HTTP: the password and your files cross the network unencrypted. Log in on it
+   only from a network you trust, or reach it through a domain or Tailscale route (see
+   [Use it](#use-it)).
+
 ## What the settings do
 
 | Setting | Why |
@@ -50,7 +54,7 @@ and has neither.
 - **Add a person:** press **Edit** on the card and add to the arguments, for example
   `-a sam:their-password`, then change `-v /w::A,admin` to `-v /w::A,admin:r,sam` so Sam can read.
 - **From outside your network:** give the module a domain or a Tailscale route, as for any other
-  module. Port 3923 is plain HTTP, so use it directly only on a network you trust.
+  module, rather than opening port 3923 directly.
 
 ## Update
 
@@ -61,7 +65,9 @@ and save with **Update now if the image changes** ticked. Your files and `cfg` s
 Don't add `--dedup`: it can replace duplicate files with links, which `proot` and FAT or exFAT drives
 do not handle properly.
 
-The definition itself is not part of module backups. Keep a copy of the command above with your changes.
+The definition itself is not part of module backups. Keep a copy of the command with your changes,
+but leave the passwords out: write a placeholder such as `change-me` in their place, and keep the real
+passwords in a password manager.
 
 ## If something is wrong
 
