@@ -8,7 +8,7 @@ class AppsTest {
     @Test fun parsesRealCatalogWithValidUpdateSpecs() {
         val file = listOf(File("src/main/assets/apps.json"), File("app/src/main/assets/apps.json")).first(File::isFile)
         val catalog = Apps.parse(file.readText())
-        assertEquals(27, catalog.size)
+        assertEquals(28, catalog.size)
 
         val byId = catalog.associateBy { it.id }
         val music = byId.getValue("navidrome")
@@ -325,6 +325,46 @@ class AppsTest {
         val bbWorker = brightbean.services.single { it.name == "worker" }
         assertEquals("{{secret}}", bbWorker.env["POSTGRES_PASSWORD"])
         assertTrue(bbWorker.run!!.joinToString(" ").contains("run_studio_worker"))
+
+        val umami = byId.getValue("umami")
+        assertEquals(3001, umami.port)
+        assertTrue(umami.openable)
+        assertFalse(umami.setupNotice)
+        assertEquals(listOf("arm64", "amd64"), umami.arches)
+        assertEquals("oci", umami.update.kind)
+        assertTrue(umami.images.getValue("server").startsWith("ghcr.io/umami-software/umami:3.5.1@sha256:"))
+        assertTrue(umami.images.getValue("postgres").startsWith("postgres:16-alpine@sha256:"))
+        assertEquals("admin", umami.connection?.username)
+        assertEquals("@data/umami/.homedroid-password", umami.connection?.passwordPath)
+        assertEquals(listOf("postgres", "server"), umami.services.map { it.name })
+        assertEquals(listOf("umami-postgres", "umami-server"), umami.serviceNames)
+        val umamiPg = umami.services.single { it.name == "postgres" }
+        assertTrue(umamiPg.sysvipc)
+        assertEquals("umami", umamiPg.env["POSTGRES_USER"])
+        assertEquals("umami", umamiPg.env["POSTGRES_DB"])
+        assertEquals("{{secret}}", umamiPg.env["POSTGRES_PASSWORD"])
+        assertEquals("--auth-host=scram-sha-256", umamiPg.env["POSTGRES_INITDB_ARGS"])
+        assertEquals("scram-sha-256", umamiPg.env["POSTGRES_HOST_AUTH_METHOD"])
+        assertEquals("5434", umamiPg.env["PGPORT"])
+        assertTrue(umamiPg.args.contains("listen_addresses=127.0.0.1"))
+        assertTrue(umamiPg.args.contains("port=5434"))
+        assertTrue(umamiPg.args.contains("dynamic_shared_memory_type=mmap"))
+        assertTrue(umamiPg.args.contains("unix_socket_directories=/run/umami-postgres,/run/postgresql"))
+        assertTrue(umamiPg.binds.contains("@data/postgres" to "/var/lib/postgresql/data"))
+        val umamiServer = umami.services.single { it.name == "server" }
+        assertEquals("3001", umamiServer.env["PORT"])
+        assertEquals("0.0.0.0", umamiServer.env["HOSTNAME"])
+        assertEquals("{{secret}}", umamiServer.env["POSTGRES_PASSWORD"])
+        assertEquals("1", umamiServer.env["DISABLE_TELEMETRY"])
+        assertEquals("1", umamiServer.env["DISABLE_UPDATES"])
+        assertTrue("APP_SECRET must be generated separately from the DB password", !umamiServer.env.containsKey("APP_SECRET"))
+        assertTrue(umamiServer.binds.contains("@data/umami" to "/data"))
+        val umamiScript = umamiServer.run!!.joinToString(" ")
+        assertTrue(umamiScript.contains("127.0.0.1:5434/umami"))
+        assertTrue(umamiScript.contains("/data/.app-secret"))
+        assertTrue(umamiScript.contains("/data/.homedroid-password"))
+        assertTrue(umamiScript.contains("/data/.admin-password-initialized"))
+        assertTrue(umamiScript.contains("scripts/check-db.js"))
     }
 
     @Test fun omitsUpdateFallsBackToOciOrManual() {

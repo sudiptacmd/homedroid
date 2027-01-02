@@ -567,6 +567,28 @@ test('brightbean runs as one card over three supervised processes and protects c
   assert.equal(connection.headers.get('cache-control'), 'no-store');
   assert.deepEqual(connection.data, {port: 8020, username: 'admin@homedroid.local', password: 'mock-default-password'});
 });
+
+test('umami runs as one card over postgres and server and protects connection credentials', async t => {
+  const f = await fixture(t);
+  const route = 'modules/umami/connection';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  assert.equal((await f.request(route)).status, 404);
+  assert.equal((await f.request('modules/umami/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  await f.waitFor('modules', data => data.apps.find(a => a.id === 'umami')?.state === 'running');
+  const mod = (await f.request('modules')).data.apps.find(a => a.id === 'umami');
+  assert.deepEqual(mod.services, ['umami-postgres', 'umami-server']);
+  assert.equal(mod.state, 'running');
+  assert.equal(mod.port, 3001);
+  assert.equal(mod.hasConnection, true);
+  assert.equal(mod.openable, true);
+  assert.equal(mod.password, undefined);
+  assert.equal(mod.resources.ram, '250–500 MB');
+  const connection = await f.request(route);
+  assert.equal(connection.status, 200);
+  assert.equal(connection.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(connection.data, {port: 3001, username: 'admin', password: 'mock-default-password'});
+});
 test('mock serves a redacted plain-text diagnostics report as a download, for this phone and others', async t => {
   const {base, request} = await fixture(t);
   const get = async (route, auth = true) => fetch(`${base}/api/${route}`, {headers: auth ? {Authorization: 'Bearer demo'} : {}});
