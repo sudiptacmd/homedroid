@@ -134,6 +134,9 @@ class MainActivity : MobileActivity() {
         camera = design.switchRow(Icon.Camera, getString(R.string.home_camera_toggle), getString(R.string.home_camera_toggle_body),
             CameraService.instance != null) { toggleCamera() }
         cameraGroup.item(camera.view)
+        page.addView(design.button(getString(R.string.smb_title), ButtonKind.Tonal, Icon.Folder) {
+            showNetworkCopy()
+        }, design.lp(top = Space.SM))
 
         page.addView(design.header(getString(R.string.home_tools), getString(R.string.home_tools_body)))
         design.grid(page, listOf(
@@ -249,6 +252,59 @@ class MainActivity : MobileActivity() {
         row.addView(design.button(getString(R.string.common_change), ButtonKind.Text) { s.close(); startActivity(Intent(this, SettingsActivity::class.java)) }, design.lp(-2, -2))
         s.body.addView(row, design.lp(top = Space.LG))
         s.done()
+        s.show()
+    }
+
+    private fun showNetworkCopy() {
+        val prefs = getSharedPreferences("network-copy", MODE_PRIVATE)
+        val marker = prefs.getString("marker", null) ?: run {
+            val name = "homedroid-" + java.util.UUID.randomUUID().toString().take(12) + ".txt"
+            prefs.edit().putString("marker", name).apply()
+            name
+        }
+        val s = design.sheet(getString(R.string.smb_title), getString(R.string.smb_body, marker))
+        val field = design.field(s.body, getString(R.string.smb_path), prefs.getString("target", "").orEmpty())
+        val username = design.field(s.body, getString(R.string.smb_username), prefs.getString("username", "").orEmpty())
+        val password = design.field(s.body, getString(R.string.smb_password), SecretStore(prefs).get("password").orEmpty(), secret = true)
+        if (prefs.contains("id")) {
+            val status = when (prefs.getString("state", "")) {
+                "done" -> R.string.smb_done
+                "error" -> R.string.smb_error
+                "auth" -> R.string.smb_auth
+                "running" -> R.string.smb_running
+                else -> R.string.smb_wait
+            }
+            val time = prefs.getLong("time", 0L)
+            val stamp = if (time == 0L) "" else java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))
+            s.body.addView(design.text(getString(status) + " " + stamp, TypeStyle.BodySmall, p.onSurfaceVariant))
+            s.body.addView(design.button(getString(R.string.settings_turn_off), ButtonKind.Text) {
+                prefs.edit().remove("id").remove("state").remove("time").remove("next").apply()
+                s.close()
+            })
+        }
+        s.body.addView(design.button(getString(R.string.smb_enable)) {
+            val value = field.edit.text.toString().trim()
+            val account = username.edit.text.toString()
+            val secret = password.edit.text.toString()
+            if (NetworkCopyCore.parse(value) == null) {
+                field.edit.error = getString(R.string.smb_path)
+            } else if (NetworkCopyCore.credentials(account, secret) == null) {
+                username.edit.error = getString(R.string.smb_username)
+                password.edit.error = getString(R.string.smb_password)
+            } else if (!Storage.hasAccess(this)) {
+                Storage.requestAccess(this)
+            } else {
+                if (!SecretStore(prefs).putSealed("password", secret)) {
+                    design.snackbar(getString(R.string.smb_keystore_error), long = true)
+                    return@button
+                }
+                prefs.edit().putString("target", value).putString("username", account.trim()).putString("marker", marker)
+                    .putString("id", java.util.UUID.randomUUID().toString())
+                    .remove("state").remove("time").remove("next").apply()
+                s.close()
+                design.snackbar(getString(R.string.common_saved))
+            }
+        }, design.lp(top = Space.SM))
         s.show()
     }
 

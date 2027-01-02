@@ -289,6 +289,9 @@ class CameraService : Service() {
         require(manager.cameraIdList.contains(id)) { "Unknown camera" }
         val characteristics = manager.getCameraCharacteristics(id)
         val options = preferences.get(id)
+        check(!video || !options.recordAudio || !microphone.running) {
+            "Stop the microphone session before recording video with microphone audio"
+        }
         require(!useFlash || characteristics.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true) { "This camera has no flash" }
         check(directory(this).usableSpace > 128L * 1024 * 1024) { "At least 128 MB free storage is required" }
         check(store.reserve(if (video) 4L * 1024 * 1024 else 16L * 1024 * 1024)) { "Capture storage is full" }
@@ -310,10 +313,12 @@ class CameraService : Service() {
                 val sizes = map.getOutputSizes(MediaRecorder::class.java).orEmpty()
                 val size = chooseSize(sizes, options.resolution)
                 recorder = MediaRecorder().apply {
+                    if (options.recordAudio) setAudioSource(MediaRecorder.AudioSource.MIC)
                     setVideoSource(MediaRecorder.VideoSource.SURFACE)
                     setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                     setOutputFile(output!!.absolutePath)
                     setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+                    if (options.recordAudio) setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                     setVideoSize(size.width, size.height)
                     setVideoFrameRate(options.fps)
                     setVideoEncodingBitRate((size.width.toLong() * size.height * options.fps / 5).coerceIn(150_000, 8_000_000).toInt())

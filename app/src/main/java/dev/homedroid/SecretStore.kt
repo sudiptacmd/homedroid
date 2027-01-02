@@ -99,6 +99,14 @@ class SecretStore(private val prefs: SharedPreferences, private val sealer: Secr
         else prefs.edit().putString(name, value).remove("$name.enc").apply()
     }
 
+    /** Stores only an AndroidKeyStore envelope; useful when a credential must never fall back to plaintext. */
+    fun putSealed(name: String, value: String): Boolean = synchronized(LOCK) {
+        val sealed = runCatching {
+            SecretEnvelope.seal(sealer, value).takeIf { SecretEnvelope.open(sealer, it) == value }
+        }.getOrNull() ?: return false
+        prefs.edit().putString("$name.enc", sealed).remove(name).commit()
+    }
+
     fun remove(name: String) = synchronized(LOCK) { prefs.edit().remove(name).remove("$name.enc").apply() }
 
     /** The envelope, checked by opening it again, or null to keep plaintext. */

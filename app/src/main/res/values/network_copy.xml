@@ -1,0 +1,14 @@
+<resources>
+    <string name="smb_title">SMB copies</string>
+    <string name="smb_body">Create an empty file named %1$s in the destination folder. Use a named SMB account with read/write access, and disable guest access on the share. Homedroid stores its password encrypted with Android Keystore and copies shared media and backups over Wi-Fi every 6 hours. Backup archives may contain passwords; anyone allowed to read the share can read them.</string>
+    <string name="smb_path">Private IPv4/share/folder</string>
+    <string name="smb_username">SMB username (not guest)</string>
+    <string name="smb_password">SMB password</string>
+    <string name="smb_auth">Enter a named SMB account and password; guest copies are disabled.</string>
+    <string name="smb_keystore_error">Android Keystore could not protect this password. The copy was not enabled.</string>
+    <string name="smb_enable">Enable and copy</string>
+    <string name="smb_done">Last copy completed</string>
+    <string name="smb_error">Copy failed. Check access, marker and share.</string>
+    <string name="smb_running">Copy in progress</string>
+    <string name="smb_wait">Waiting for server and Wi-Fi</string>
+</resources>

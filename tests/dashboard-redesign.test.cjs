@@ -159,6 +159,29 @@ test('module cards render all five update states and header Update all controls'
   assert.match(actsCur, /All up to date/);
   assert.match(actsCur, /data-act="updateAllMods" disabled>/);
 });
+
+test('IPCam capture rows can delete captures on the selected phone', async () => {
+  const start = script.indexOf('function captureRow(');
+  const end = script.indexOf('\nfunction previewCapture', start);
+  assert.ok(start > 0 && end > start);
+  const calls = [], context = vm.createContext({
+    apiBase: () => '/api/', captureUrl: (name, inline, base) => `${base}camera/files/${name}${inline ? '?inline=1' : ''}`,
+    captureKind: name => name.endsWith('.mp4') ? 'Video' : 'Audio', captureTime: () => 'now',
+    esc: value => String(value ?? ''), bytes: value => `${value} bytes`, icon: () => 'icon',
+    t: (value, name) => value.replace('%1', name ?? ''),
+    window: {confirm: () => true}, button: {dataset: {name: '123-abc.mp4', at: 'phone-2'}, disabled: false},
+    api: async (path, options) => { calls.push({path, options}); return {}; },
+    toast: () => {}, $: selector => selector === '#preview' ? {open: false} : {href: ''},
+    renderCamera: async () => {}, renderWall: async () => {}, tab: 'cameras',
+  });
+  vm.runInContext(script.slice(start, end), context);
+  const row = vm.runInContext("captureRow({name: '123-abc.mp4', bytes: 4}, '/api/nodes/phone-2/', 'phone-2')", context);
+  assert.match(row, /data-act="deleteCapture"/);
+  await vm.runInContext('deleteCapture(button)', context);
+  assert.equal(calls[0].path, 'camera/files/123-abc.mp4');
+  assert.equal(calls[0].options.method, 'DELETE');
+  assert.equal(calls[0].options.at, 'phone-2');
+});
 test('the module catalog uses bundled app logos and meaningful fallback glyphs', () => {
   const start = script.indexOf('// ---- Modules');
   const end = script.indexOf('const findMod =', start);
