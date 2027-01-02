@@ -3,6 +3,7 @@ package dev.homedroid
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.time.DayOfWeek
@@ -253,24 +254,58 @@ object BackupsCore {
         }
     }
 
-    /** Everything saved between runs: settings, the last handled slot, and each module's last result. */
-    class State(val settings: Settings, val lastSlot: Long, val results: Map<String, Result>, val restores: Map<String, Result> = emptyMap()) {
+    const val INTERRUPTED = "The scheduled backup was interrupted before it finished"
+
+    /**
+     * Everything saved between runs: settings, the last handled slot, each module's last result, and
+     * the [pending] modules: those of a handled slot that have no result yet.
+     */
+    class State(
+        val settings: Settings, val lastSlot: Long, val results: Map<String, Result>,
+        val restores: Map<String, Result> = emptyMap(), val pending: List<String> = emptyList(),
+    ) {
+        /** For a fresh process: nothing will run what is still pending, so record it as failed. */
+        fun abandonPending(now: Long) = State(
+            settings, lastSlot, results + pending.associateWith { Result(it, now, false, INTERRUPTED, null, 0, true) }, restores,
+        )
+
         fun toJson(): JSONObject = JSONObject().put("settings", settings.toJson()).put("lastSlot", lastSlot)
             .put("results", JSONObject().also { r -> results.values.forEach { r.put(it.module, it.toJson()) } })
             .put("restores", JSONObject().also { r -> restores.values.forEach { r.put(it.module, it.toJson()) } })
+            .put("pending", JSONArray(pending))
     }
 
     /** The saved state, or the defaults for text that is missing or damaged. */
     fun parseState(text: String?): State = try {
-        val o = JSONObject(text ?: "")
+        readState(text ?: "")
+    } catch (_: Exception) {
+        State(DEFAULT, 0, emptyMap())
+    }
+
+    const val DAMAGED = "The saved backup settings file is damaged; nothing was changed"
+
+    /** Whether [file] holds something that can't be read back; a missing or empty one is just unused. */
+    fun damaged(file: File): Boolean = file.exists() && try {
+        val text = file.readText()
+        if (text.isNotBlank()) readState(text)
+        false
+    } catch (_: Exception) { true }
+
+    /** Replaces [file] atomically; throws [IOException] if that fails or the file there is [damaged]. */
+    fun saveState(file: File, state: State) {
+        if (damaged(file)) throw IOException(DAMAGED)
+        if (!writeDurably(file, state.toJson().toString().toByteArray())) throw IOException("Could not save the backup settings")
+    }
+
+    private fun readState(text: String): State {
+        val o = JSONObject(text)
         val raw = o.getJSONObject("settings")
         // Saved settings were valid when saved; a module that has left the catalog since is reported when its backup runs.
         val ids = raw.optJSONArray("modules")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter(::validModuleId)
         val s = settings(JSONObject(raw.toString()).put("modules", JSONArray(ids)).put("enabled", false), ids.toSet()).getOrThrow()
-        State(Settings(raw.optBoolean("enabled"), s.modules, s.destination, s.keep, s.library, s.schedule), o.optLong("lastSlot"),
-            results(o.optJSONObject("results")), results(o.optJSONObject("restores")))
-    } catch (_: Exception) {
-        State(DEFAULT, 0, emptyMap())
+        return State(Settings(raw.optBoolean("enabled"), s.modules, s.destination, s.keep, s.library, s.schedule), o.optLong("lastSlot"),
+            results(o.optJSONObject("results")), results(o.optJSONObject("restores")),
+            o.optJSONArray("pending")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty().filter(::validModuleId))
     }
 
     private fun results(r: JSONObject?): Map<String, Result> =

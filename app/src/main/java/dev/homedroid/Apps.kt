@@ -134,15 +134,7 @@ class Apps(ctx: Context, private val paths: Paths) {
     fun dataDir(app: AppDef) = File(paths.root, "appdata/${app.id}")
 
     /** A random password for [app], created on first use. */
-    fun secret(app: AppDef): String {
-        val f = File(dataDir(app).also { it.mkdirs() }, ".secret")
-        if (!f.exists()) {
-            val rnd = java.security.SecureRandom()
-            val alphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-            f.writeText((1..24).map { alphabet[rnd.nextInt(alphabet.length)] }.joinToString(""))
-        }
-        return f.readText().trim()
-    }
+    fun secret(app: AppDef): String = readOrCreateSecret(File(dataDir(app).also { it.mkdirs() }, ".secret"))
 
     /** The folder with [app]'s library (media, photos), wherever the user put it; null if it has none. */
     fun libraryDir(app: AppDef, cfg: Config, alpine: Alpine): File? {
@@ -185,6 +177,22 @@ class Apps(ctx: Context, private val paths: Paths) {
     }
 
     companion object {
+        private val SECRET_LOCK = Any()
+
+        /** The password in [f]. An empty file is what an interrupted write left, so it is made again; a whitespace-only file is rejected untouched. */
+        internal fun readOrCreateSecret(f: File): String = synchronized(SECRET_LOCK) {
+            if (!f.exists() || f.length() == 0L) {
+                val rnd = java.security.SecureRandom()
+                val alphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+                val secret = (1..24).map { alphabet[rnd.nextInt(alphabet.length)] }.joinToString("")
+                if (!writeDurably(f, secret.toByteArray())) throw java.io.IOException("Could not save ${f.path}")
+                return secret
+            }
+            val secret = f.readText().trim()
+            if (secret.isEmpty()) throw java.io.IOException("${f.path} is damaged (blank secret)")
+            secret
+        }
+
         fun parse(json: String): List<AppDef> {
             val arr = JSONArray(json)
             return (0 until arr.length()).map { i ->

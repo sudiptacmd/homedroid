@@ -37,20 +37,18 @@ class Backups(context: Context) {
 
     fun state(): BackupsCore.State = synchronized(lock) { BackupsCore.parseState(runCatching { file.readText() }.getOrNull()) }
 
-    private fun save(s: BackupsCore.State) = synchronized(lock) {
-        val tmp = File(file.parentFile, "backups.json.tmp")
-        tmp.writeText(s.toJson().toString())
-        if (!tmp.renameTo(file)) throw IOException("Could not save the backup settings")
+    private fun save(s: BackupsCore.State) = synchronized(lock) { BackupsCore.saveState(file, s) }
+
+    private fun record(r: BackupsCore.Result): Unit = synchronized(lock) {
+        val st = state()
+        // Losing a result line is better than throwing on the installer thread.
+        try { save(BackupsCore.State(st.settings, st.lastSlot, st.results + (r.module to r), st.restores, st.pending - r.module)) } catch (e: IOException) { Jobs.line(e.message ?: "") }
     }
 
-    private fun record(r: BackupsCore.Result) = synchronized(lock) {
+    private fun recordRestore(r: BackupsCore.Result): Unit = synchronized(lock) {
         val st = state()
-        save(BackupsCore.State(st.settings, st.lastSlot, st.results + (r.module to r), st.restores))
-    }
-
-    private fun recordRestore(r: BackupsCore.Result) = synchronized(lock) {
-        val st = state()
-        save(BackupsCore.State(st.settings, st.lastSlot, st.results, st.restores + (r.module to r)))
+        // Losing a result line is better than throwing on the installer thread.
+        try { save(BackupsCore.State(st.settings, st.lastSlot, st.results, st.restores + (r.module to r), st.pending)) } catch (e: IOException) { Jobs.line(e.message ?: "") }
     }
 
     /** The modules whose scheduled backup is due now; the slot is marked handled, so each runs once. */
@@ -58,8 +56,14 @@ class Backups(context: Context) {
         val st = state(); val s = st.settings
         if (!s.enabled || s.modules.isEmpty()) return emptyList()
         val slot = s.schedule.due(st.lastSlot, now, ZoneId.systemDefault()) ?: return emptyList()
-        save(BackupsCore.State(s, slot.toEpochMilli(), st.results, st.restores))
+        save(BackupsCore.State(s, slot.toEpochMilli(), st.results, st.restores, (st.pending + s.modules).distinct()))
         s.modules
+    }
+
+    /** Records as failed the scheduled backups an earlier run of the server never finished. */
+    fun abandonPending(now: Long = System.currentTimeMillis()): Unit = synchronized(lock) {
+        val st = state()
+        if (st.pending.isNotEmpty()) save(st.abandonPending(now))
     }
 
     // --- destination ----------------------------------------------------------------------
@@ -271,7 +275,7 @@ class Backups(context: Context) {
         val apps = Apps(ctx, Paths(ctx))
         val all = targets()
         val granted = Storage.hasAccess(ctx)
-        val error = if (s.destination.isEmpty()) null else try { destinationFor(s.destination); null } catch (e: IOException) { e.message }
+        val error = if (BackupsCore.damaged(file)) BackupsCore.DAMAGED else if (s.destination.isEmpty()) null else try { destinationFor(s.destination); null } catch (e: IOException) { e.message }
         return JSONObject()
             .put("settings", s.toJson())
             .put("names", JSONObject().also { n -> apps.catalog.forEach { n.put(it.id, it.name) } })
@@ -300,7 +304,11 @@ class Backups(context: Context) {
                 synchronized(lock) {
                     val st = state()
                     // Saving starts the clock from now: a slot that already passed isn't owed.
-                    save(BackupsCore.State(BackupsCore.Settings(s.enabled, s.modules, dest, s.keep, s.library, s.schedule), System.currentTimeMillis(), st.results, st.restores))
+                    try {
+                        save(BackupsCore.State(BackupsCore.Settings(s.enabled, s.modules, dest, s.keep, s.library, s.schedule), System.currentTimeMillis(), st.results, st.restores, st.pending))
+                    } catch (e: IOException) {
+                        return Response.error(409, e.message ?: "Could not save the backup settings")
+                    }
                 }
                 Response.json(json())
             }

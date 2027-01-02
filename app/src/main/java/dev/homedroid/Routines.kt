@@ -48,14 +48,42 @@ class Routines(context: Context, private val ai: Ai) {
 
     fun stop() { scheduler.shutdownNow(); worker.shutdownNow() }
 
+    companion object {
+        private const val DAMAGED = "The saved routines file is damaged; nothing was changed"
+
+        /** Every routine in [file] (none if it is missing or empty). Throws [IllegalArgumentException] if damaged. */
+        internal fun readList(file: File): MutableList<JSONObject> {
+            if (!file.exists()) return mutableListOf()
+            return try {
+                val text = file.readText()
+                if (text.isBlank()) return mutableListOf()
+                JSONArray(text).let { a -> (0 until a.length()).map(a::getJSONObject).toMutableList() }
+            } catch (e: Exception) {
+                throw IllegalArgumentException(DAMAGED, e)
+            }
+        }
+
+        /** Replaces [file] atomically, never over a damaged one. */
+        internal fun writeList(file: File, list: List<JSONObject>) {
+            readList(file)
+            if (!writeDurably(file, JSONArray(list).toString().toByteArray())) throw IOException("Could not save ${file.name}")
+        }
+    }
+
     // --- storage --------------------------------------------------------------------------
 
-    @Synchronized private fun all(): MutableList<JSONObject> = try {
-        JSONArray(file.readText()).let { a -> (0 until a.length()).map(a::getJSONObject).toMutableList() }
-    } catch (_: Exception) { mutableListOf() }
+    @Synchronized private fun all(): MutableList<JSONObject> = runCatching { readList(file) }.getOrDefault(mutableListOf())
 
-    @Synchronized private fun save(list: List<JSONObject>) {
-        File(dir, "routines.json.tmp").apply { writeText(JSONArray(list).toString()) }.renameTo(file)
+    /** Throws rather than overwrite a damaged file, or if the write fails. */
+    @Synchronized private fun save(list: List<JSONObject>) = writeList(file, list)
+
+    /** [save] for the dashboard: the error to answer with, or null once saved. */
+    private fun saveOrError(list: List<JSONObject>): Response? = try {
+        save(list); null
+    } catch (e: IllegalArgumentException) {
+        Response.error(409, e.message ?: "Couldn't save the routines")
+    } catch (e: IOException) {
+        Response.error(500, e.message ?: "Couldn't save the routines")
     }
 
     @Synchronized private fun update(id: String, change: (JSONObject) -> Unit) = save(all().onEach { if (it.optString("id") == id) change(it) })
@@ -78,7 +106,8 @@ class Routines(context: Context, private val ai: Ai) {
             val due = r.optLong("nextRun")
             if (due == 0L || due > now.toInstant().toEpochMilli()) continue
             val schedule = try { Schedule.from(r.getJSONObject("schedule")) } catch (_: Exception) { continue }
-            update(r.getString("id")) { it.put("nextRun", schedule.next(now).toInstant().toEpochMilli()) }
+            // Not run if the next slot can't be saved; throwing here would end the clock for good.
+            if (runCatching { update(r.getString("id")) { it.put("nextRun", schedule.next(now).toInstant().toEpochMilli()) } }.isFailure) continue
             // A morning brief at noon is no use: runs missed by hours (phone off) are skipped.
             if (now.toInstant().toEpochMilli() - due > 3 * 3600_000L) continue
             enqueue(r.getString("id"))
@@ -95,7 +124,8 @@ class Routines(context: Context, private val ai: Ai) {
         brief.put("id", started.toString()).put("routine", id).put("name", r.optString("name")).put("time", started)
             .put("seconds", (System.currentTimeMillis() - started) / 1000)
         saveBriefs(listOf(brief) + briefs())
-        update(id) { it.put("lastRun", started).put("lastError", brief.opt("error") ?: JSONObject.NULL) }
+        // An exception on this thread would take down the app.
+        runCatching { update(id) { it.put("lastRun", started).put("lastError", brief.opt("error") ?: JSONObject.NULL) } }
     }
 
     // --- one run ----------------------------------------------------------------------------
@@ -342,7 +372,7 @@ class Routines(context: Context, private val ai: Ai) {
                 if (!ai.cfg.enabled) return Response.error(409, "Turn on AI first")
                 enqueue(seg[1]); Response.ok()
             }
-            r.method == "DELETE" && seg.size == 2 && seg[0] == "routines" -> { save(all().filter { it.optString("id") != seg[1] }); Response.ok() }
+            r.method == "DELETE" && seg.size == 2 && seg[0] == "routines" -> saveOrError(all().filter { it.optString("id") != seg[1] }) ?: Response.ok()
             r.method == "GET" && seg == listOf("briefs") -> Response.json(JSONArray(briefs().take(50)))
             r.method == "DELETE" && seg == listOf("briefs") -> { saveBriefs(emptyList()); Response.ok() }
             r.method == "DELETE" && seg.size == 2 && seg[0] == "briefs" -> { saveBriefs(briefs().filter { it.optString("id") != seg[1] }); Response.ok() }
@@ -401,8 +431,7 @@ class Routines(context: Context, private val ai: Ai) {
             .put("nextRun", schedule.next(ZonedDateTime.now()).toInstant().toEpochMilli())
             .put("options", options.toJson())
             .put("lastRun", old?.optLong("lastRun") ?: 0).put("lastError", old?.opt("lastError") ?: JSONObject.NULL)
-        save(list.filter { it.optString("id") != id } + r)
-        return Response.json(r)
+        return saveOrError(list.filter { it.optString("id") != id } + r) ?: Response.json(r)
     }
 
     private fun saveSettings(b: JSONObject): Response {
