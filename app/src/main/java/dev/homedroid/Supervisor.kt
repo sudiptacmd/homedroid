@@ -44,17 +44,25 @@ class Supervisor internal constructor(
     private val rootSignal: (spec: Spec, force: Boolean) -> Boolean = { _, _ -> false },
     /** Told how long a daemon ran and how it exited, when it stopped on its own (not for stops and restarts we asked for). */
     private val onExit: (spec: Spec, code: Int, ranMs: Long) -> Unit = { _, _, _ -> },
+    /**
+     * Called by [reconcile] once the daemons in stopped have ended and before any in starting begins, while the
+     * stopped ones are still listed in [daemons]. What the new ones need from the old (file ownership) is settled here.
+     */
+    private val beforeStart: (stopped: List<Spec>, starting: List<Spec>) -> Unit = { _, _ -> },
     /** What each daemon waits for before its first start (see [StartOrderCore]); replaced by every [reconcile]. */
     startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
     private val portOpen: (Int) -> Boolean = ::loopbackOpen,
     private val waitTimeoutMs: Long = StartOrderCore.TIMEOUT_MS,
     private val waitPollMs: Long = StartOrderCore.POLL_MS,
+    /** Where each daemon's session leader is noted, so a later app process can stop one left behind ([LeftoversCore]). */
+    private val records: LeftoversCore.RecordStore? = null,
 ) {
     constructor(
         paths: Paths,
         specs: List<Spec>,
         rootSignal: (Spec, Boolean) -> Boolean = { _, _ -> false },
         onExit: (Spec, Int, Long) -> Unit = { _, _, _ -> },
+        beforeStart: (List<Spec>, List<Spec>) -> Unit = { _, _ -> },
         startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
     ) : this(
         logsDir = paths.logs,
@@ -63,7 +71,9 @@ class Supervisor internal constructor(
         specs = specs,
         rootSignal = rootSignal,
         onExit = onExit,
+        beforeStart = beforeStart,
         startWaits = startWaits,
+        records = Leftovers.records(paths),
     )
     enum class State { STARTING, RUNNING, BACKOFF, STOPPED }
 
@@ -110,6 +120,7 @@ class Supervisor internal constructor(
         if (gone.isNotEmpty()) {
             // Keep stopping daemons visible in [daemons] until processes actually exit.
             halt(gone)
+            try { beforeStart(gone.map { it.spec }, plan.toStart) } catch (_: Exception) {}
             daemons = kept
         }
         val fresh = plan.toStart.map { Daemon(it) }
@@ -144,6 +155,7 @@ class Supervisor internal constructor(
 
         @Volatile private var process: Process? = null
         @Volatile private var pgid = 0
+        @Volatile private var record: LeftoversCore.Record? = null
         @Volatile private var stopping = false
         @Volatile private var restartRequested = false
         private var thread: Thread? = null
@@ -188,6 +200,11 @@ class Supervisor internal constructor(
             killGroup(force = true)
             process?.takeIf { it.isAlive }?.destroyForcibly()
             pgid = 0
+            forget()
+        }
+
+        private fun forget() {
+            try { record?.let { records?.clear(it) } } catch (_: Exception) {}
         }
 
         /** Signals the daemon's process group; false if there's no group to signal. */
@@ -255,6 +272,8 @@ class Supervisor internal constructor(
             process = p
             // setsid either execs in place or (Android 11/12 toybox) forks; see Setsid.
             pgid = groupOf(pidOf(p))
+            // Best effort: without a record the daemon still runs, it just can't be found by one later.
+            record = try { records?.add(spec.name, pgid) } catch (_: Exception) { null }
             if (stopping) signalStop()
             state = State.RUNNING
             p.outputStream.close()
@@ -273,6 +292,7 @@ class Supervisor internal constructor(
             // Don't leave anything the daemon spawned running into the next attempt.
             killGroup(force = true)
             pgid = 0
+            forget()
             return rc
         }
 

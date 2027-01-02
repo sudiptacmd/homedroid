@@ -2,6 +2,7 @@ mod actions;
 mod app;
 mod camera;
 mod config;
+mod confirm;
 mod controls;
 mod http;
 mod platform;
@@ -60,7 +61,9 @@ fn status() -> io::Result<()> {
             println!("  connection:  {}", s["connection"].as_str().unwrap_or("-"));
             println!(
                 "  commands:    {}",
-                if c.allow_commands {
+                if c.allow_commands && c.ask_before_commands {
+                    "allowed, asking here first"
+                } else if c.allow_commands {
                     "allowed"
                 } else {
                     "refused"

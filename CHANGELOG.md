@@ -3,9 +3,40 @@
 What changed in each Homedroid release, newest first. Each release also has fuller notes in
 [`docs/releases`](docs/releases) and on the [releases page](https://github.com/sudiptacmd/homedroid/releases).
 
-## Unreleased
+## 2.1.1
 
-- New module: Node-RED (`nodered/node-red:5.0.10-minimal`, port 1880), with an admin login set up before the port opens and telemetry off.
+- Security: a device on your network could keep the dashboard from answering by holding many slow connections open; each address now gets a limited share.
+- Fix modules losing access to their files when the experimental chroot was turned off, and finish the switch later if it was interrupted (#394).
+- Chroot steps are kept in a log that survives a sudden restart, shown under "Root steps" in Diagnostics (#394).
+- 32-bit ARM: try another way to read the time when Alpine's clock is wrong (#258, unconfirmed on a device).
+
+See the [2.1.1 release notes](docs/releases/v2.1.1.md).
+
+## 2.1.0
+
+- New: run your own containers from an image, a `docker run` command or a Compose file (#354 by @ParthibGupta).
+- New: the Syncthing and AdGuard Home pages ask for the dashboard password (#286), and scripts can use API tokens (#273), both by @kireetrastogi.
+- New modules: Navidrome (#377 by @noobs1100) and HolyArrs (#327 by @juniormichieletto).
+- New: running and installed modules first, with a filter (#322).
+- New languages: Ukrainian (#363 by @VoronUA1), Korean (#364 by @kimjhjjang), German (#371 by @Bender2403) and Simplified Chinese (#306 by @hacker20181208).
+- New: themed launcher icon (#355 by @Idogun-Success-Omokhagbor).
+- Fix services stuck restarting after Android closed the app, because old copies still held their ports.
+- Fix the Apps screen freezing on slow phones.
+- Fix Battery guard losing control when the kernel turns charging back on (#378 by @Healyface), and warn when the phone isn't getting power (#264).
+- Fix the Sonarr 5 login (#308 by @anganevagg) and cluster phones losing a working Tailscale address (#375 by @huytdps13400).
+- Security: fix a request without a password that could crash the app over the network; affects 2.0.2 too.
+- Security: encrypted routine passwords and tokens (#265), pinned and verified images (#271), and a confirmation on the computer before desktop commands (#267).
+
+See the [2.1.0 release notes](docs/releases/v2.1.0.md).
+
+## 2.0.2
+
+- Fix Romm and Immich installation on older Alpine systems with Lua built into Valkey (#314, #318).
+- Fix mobile dashboard drawer focus and scrolling (#256, #317).
+- Move the language explanation into the Settings picker (#301, #304).
+- Keep a failed HTTP connection from taking down the server (#269).
+
+See the [2.0.2 release notes](docs/releases/v2.0.2.md).
 
 ## 2.0.1
 

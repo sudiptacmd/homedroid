@@ -39,6 +39,8 @@ object DiagnosticsCore {
         val job: Job?,
         val modules: List<Module>,
         val solverLog: List<String> = emptyList(),
+        /** Root steps noted by [RootAuditCore]; empty unless root features were used. */
+        val rootLog: List<String> = emptyList(),
         /** Logs kept in memory only: the report then has no history from before the last start. */
         val memoryOnlyLogs: Boolean = false,
     )
@@ -67,6 +69,7 @@ object DiagnosticsCore {
     private val URL_USERINFO = Regex("""(?i)\b([a-z][a-z0-9+.-]*://)([^/\s:@]*):([^/\s@]+)@""")
     private val BEARER = Regex("""(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}""")
     private val TOKEN_SHAPES = listOf(
+        Regex("""\bhd[tm]_[A-Za-z0-9_-]{20,}"""),
         Regex("""\btskey-[A-Za-z0-9_-]+"""),
         Regex("""\beyJ[A-Za-z0-9_=-]{16,}(?:\.[A-Za-z0-9_=-]+){0,2}"""),
         Regex("""\bgh[pousr]_[A-Za-z0-9]{20,}"""),
@@ -258,6 +261,10 @@ object DiagnosticsCore {
         }
         section("Cloudflare solver log")
         tail(report.solverLog, MAX_SERVICE_LINES).mapTo(out) { "  $it" }
+        if (report.rootLog.isNotEmpty()) {
+            section("Root steps")
+            tail(report.rootLog, MAX_SERVICE_LINES).mapTo(out) { "  $it" }
+        }
         return capBytes(out, maxBytes)
     }
 

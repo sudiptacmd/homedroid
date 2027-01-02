@@ -13,6 +13,7 @@ Results are printed as a Markdown table and saved as JSON (--out).
 """
 import argparse
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -194,15 +195,15 @@ def measure_thermal(phone, minutes=5):
             "samples": samples}
 
 
-def dashboard_services(phone, password):
+def dashboard_services(phone, token):
     phone.forward(8800)
-    req = urllib.request.Request(f"http://{phone.host}:8800/api/services", headers={"Authorization": f"Bearer {password}"})
+    req = urllib.request.Request(f"http://{phone.host}:8800/api/services", headers={"Authorization": f"Bearer {token}"})
     return json.load(urllib.request.urlopen(req, timeout=10))
 
 
-def measure_soak(phone, hours, password):
+def measure_soak(phone, hours, token):
     checks = ok = 0
-    start = {s["name"]: s["restarts"] for s in dashboard_services(phone, password)}
+    start = {s["name"]: s["restarts"] for s in dashboard_services(phone, token)}
     ports = {"sshd": None, "caddy": 8080, "jellyfin": 8096, "qbittorrent": 8081, "immich-server": 2283, "homeassistant": 8123}
     for p in ports.values():
         if p:
@@ -222,7 +223,7 @@ def measure_soak(phone, hours, password):
             except Exception:
                 pass
         time.sleep(60)
-    end = {s["name"]: s["restarts"] for s in dashboard_services(phone, password)}
+    end = {s["name"]: s["restarts"] for s in dashboard_services(phone, token)}
     return {"hours": hours, "http_checks": checks, "availability_percent": round(100 * ok / max(checks, 1), 3),
             "restarts": {n: end.get(n, 0) - start.get(n, 0) for n in start}}
 
@@ -231,7 +232,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("-s", "--serial", help="adb device serial")
     ap.add_argument("--host", default="localhost", help="phone address for SSH/HTTP (default: adb-forwarded localhost)")
-    ap.add_argument("--password", help="dashboard password (for --soak-hours)")
+    ap.add_argument("--token", "--password", default=os.environ.get("HOMEDROID_TOKEN"),
+                    help="dashboard API token for --soak-hours: a read token from Settings → API tokens (or HOMEDROID_TOKEN)")
     ap.add_argument("--battery-minutes", type=float, default=0)
     ap.add_argument("--soak-hours", type=float, default=0)
     ap.add_argument("--thermal-minutes", type=float, default=5)
@@ -254,7 +256,7 @@ def main():
              ("transcode", lambda: measure_transcode(phone)),
              ("thermal", lambda: measure_thermal(phone, a.thermal_minutes)),
              ("battery", lambda: measure_battery(phone, a.battery_minutes)),
-             ("soak", lambda: measure_soak(phone, a.soak_hours, a.password))]
+             ("soak", lambda: measure_soak(phone, a.soak_hours, a.token))]
     for name, fn in steps:
         if name in want:
             print(f"measuring {name}…", file=sys.stderr)

@@ -33,9 +33,14 @@ test('patch is picked up by build-proot.sh and applies after the earlier proot p
   assert.ok(fs.existsSync(path.join(root, 'native/patches/proot-unknown-syscall-sigsys.patch')));
 });
 
-test('the seccomp probe also reads the guest clock', () => {
+test('the ARM fallback hides the vDSO only on request and uses the same flags for the probe and launch', () => {
+  assert.match(patch, /\+\+\+ b\/src\/extension\/fake_id0\/fake_id0\.c/);
+  assert.match(patch, /\+#if defined\(ARCH_ARM_EABI\)\n\+\s+case AT_SYSINFO_EHDR:[\s\S]*?getenv\("PROOT_NO_VDSO"\)/);
   const kt = fs.readFileSync(
     path.join(root, 'app/src/main/java/dev/homedroid/Alpine.kt'), 'utf8');
   assert.match(kt, /date \+%s/);
   assert.match(kt, /AlpineClockCore\.probePassed/);
+  assert.match(kt, /AlpineClockCore\.selectFlags\(paths\.libDir\.name == "arm"/);
+  assert.match(kt, /pb\.environment\(\)\.putAll\(flags\)/);
+  assert.match(kt, /putAll\(prootFlags\(\)\)/);
 });

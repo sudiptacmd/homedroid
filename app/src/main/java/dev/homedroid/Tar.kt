@@ -49,7 +49,7 @@ class Tar(private val root: File, private val oci: Boolean = false) {
             pax = emptyMap()
 
             val rel = normalize(name)
-            if (rel == null) {
+            if (rel == null || !RootfsCore.tarEntryAllowed(rel, type)) {
                 skip(input, size)
                 continue
             }
@@ -57,7 +57,8 @@ class Tar(private val root: File, private val oci: Boolean = false) {
             if (oci && base.startsWith(WHITEOUT)) {
                 skip(input, size)
                 val dir = rel.substringBeforeLast('/', "")
-                if (base == OPAQUE) clearDir(dir) else delete(join(dir, base.removePrefix(WHITEOUT)))
+                val gone = base.removePrefix(WHITEOUT)
+                if (base == OPAQUE) clearDir(dir) else if (RootfsCore.whiteoutNameAllowed(gone)) delete(join(dir, gone))
                 continue
             }
             val target = resolve(rel, followLast = false)
@@ -84,7 +85,11 @@ class Tar(private val root: File, private val oci: Boolean = false) {
                     val source = normalize(link)?.let { resolve(it, followLast = true) }
                     deleteHost(target)
                     target.parentFile?.mkdirs()
-                    if (source != null && source.isFile) source.copyTo(target, overwrite = true)
+                    if (source != null && source.isFile) {
+                        // A link costs a whole copy here, so a small layer could fill the disk.
+                        RootfsCore.requireRoom(root, source.length())
+                        source.copyTo(target, overwrite = true)
+                    }
                     chmod(target, mode)
                 }
                 '0', '\u0000', '7' -> {

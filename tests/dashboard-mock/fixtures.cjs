@@ -82,6 +82,7 @@ function fileRoots(variant) {
   const models = d('', variant === 'self' ? [f('qwen2.5-1.5b-instruct-q4_k_m.gguf', 1117320736, 15)] : [], 15);
   const roots = [
     {id: 'media', label: 'Media library (Jellyfin, qBittorrent)', free: 98_311_221_248, total: 238_370_684_928, tree: media},
+    {id: 'navidrome', label: 'Music library (Navidrome)', free: 98_311_221_248, total: 238_370_684_928, tree: d('', [])},
     {id: 'audiobookshelf', label: 'Audiobook library (Audiobookshelf)', free: 98_311_221_248, total: 238_370_684_928,
       tree: d('', [d('Audiobooks'), d('Podcasts')])},
     {id: 'home', label: 'Home (SSH, web hosting in www)', free: 98_311_221_248, total: 238_370_684_928, tree: home},
@@ -499,7 +500,9 @@ function modules(p) {
     const def = a.def;
     const shared = def.storage?.shared ? p.apps.filter(x => x !== a && x.installed && x.def.storage?.shared === def.storage.shared).map(x => x.def.name) : [];
     const o = {id: def.id, name: def.name, description: def.description, port: def.port, openable: def.openable !== false, size: def.size || '', kind: 'app',
-      installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared};
+      installed: a.installed, enabled: a.enabled, hasConnection: a.installed && !!def.connection, storageLabel: def.storage?.label ?? null, storageDir: a.storageDir, sharedWith: shared,
+      custom: !!def.custom};
+    if (def.custom) o.image = def.images?.server || '';
     o.setupNotice = a.installed && !!def.setupNotice && !a.setupNoticeDismissed;
     o.startAfterCatalog = def.after || [];
     o.startAfterUser = a.startAfter || [];
@@ -517,6 +520,7 @@ function modules(p) {
       o.server = minecraftState(p);
       if (a.enabled && !p.minecraft.eula) o.notice = 'The Minecraft EULA has to be accepted before the server can start. Accept it from this card, or set eula=true in the Minecraft folder under Files.';
     }
+    if (a.installed && def.gate) o.gate = {enabled: !a.gateOff, ungated: false};
     o.services = serviceNames(def);
     if (a.installed && a.enabled && def.id === 'minecraft' && !p.minecraft.eula) {
       // The run script exits on the EULA gate, so the supervisor reports a crash loop.

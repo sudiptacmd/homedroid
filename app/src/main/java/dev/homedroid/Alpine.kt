@@ -43,6 +43,8 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         addAll(listOf("-0", "--link2symlink", "--kill-on-exit", "-r", rootfs.path, "-w", workdir))
         if (sysvipc) add("--sysvipc")
         for (bind in BINDS) addAll(listOf("-b", bind))
+        // Android's /dev has no shm: give the rootfs a writable /dev/shm (POSIX semaphores, Python multiprocessing).
+        addAll(ShmCore.bindArgs(shmDir(rootfs).path))
         // Android hides these from apps; programs that read them get plausible stand-ins.
         for (name in FAKE_PROC.keys + "meminfo") addAll(listOf("-b", "${File(meta, "proc/$name").path}:/proc/$name"))
         addAll(homeBind(paths.home.path, bindHome))
@@ -60,10 +62,22 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         // Root feature "disks": USB disks are mounted under this folder after modules start, so bind the folder itself.
         if (Config(ctx).rootFeatureEnabled("disks")) File(ctx.filesDir, RootDisksCore.DIR_NAME).also { it.mkdirs() }.let { addAll(listOf("-b", it.path)) }
         for ((host, guest) in binds) addAll(listOf("-b", "$host:$guest"))
-        add("/usr/bin/env")
-        add("-i")
-        for ((k, v) in baseEnv + env) add("$k=$v")
+        val envBin = RootfsCore.envBinary(rootfs)
+        if (envBin != null) {
+            add(envBin)
+            add("-i")
+            for ((k, v) in baseEnv + env) add("$k=$v")
+        }
         addAll(argv)
+    }
+
+    /** App-private folder bound at /dev/shm for [rootfs]; created here so it exists before any process starts. */
+    private fun shmDir(rootfs: File): File {
+        val name = if (rootfs == root) "alpine" else rootfs.name
+        return File(ShmCore.hostDir(ctx.filesDir.path, name)).also {
+            if (!it.isDirectory) it.mkdirs()
+            it.setReadable(true, false); it.setWritable(true, false); it.setExecutable(true, false)
+        }
     }
 
     /**
@@ -103,7 +117,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         put("PROOT_LOADER", paths.exe("proot-loader"))
         File(paths.exe("proot-loader32")).takeIf { it.exists() }?.let { put("PROOT_LOADER_32", it.path) }
         put("PROOT_TMP_DIR", paths.tmp.path)
-        if (!seccompWorks()) put("PROOT_NO_SECCOMP", "1")
+        putAll(prootFlags())
     }
 
     /** One-line shell command that opens a login shell in Alpine, for the `alpine` alias. */
@@ -364,12 +378,17 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
 
     /** Network config for a rootfs (Alpine or an image); DNS servers change with the network. */
     fun prepareRootfs(dir: File) {
-        val etc = File(dir, "etc").also { it.mkdirs() }
+        // Images are untrusted: resolve their links inside the rootfs, and never write through one.
+        val etc = RootfsCore.resolve(dir, "etc").also { it.mkdirs() }
         File(etc, "resolv.conf").let {
+            val conf = DnsConfig.resolvConf(dnsServers())
+            // Unchanged: leave it, so running programs never see it missing (auto-deploy checks call this every few minutes).
+            if (!java.nio.file.Files.isSymbolicLink(it.toPath()) && it.isFile && runCatching { it.readText() }.getOrNull() == conf) return@let
             it.delete() // images often ship it as a symlink into /run
-            it.writeText(DnsConfig.resolvConf(dnsServers()))
+            it.writeText(conf)
         }
         File(etc, "hosts").let {
+            if (java.nio.file.Files.isSymbolicLink(it.toPath())) it.delete()
             if (!it.exists() || it.length() == 0L) it.writeText("127.0.0.1 localhost\n::1 localhost\n")
         }
     }
@@ -428,28 +447,22 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         return DnsConfig.servers(found, custom, ipv4)
     }
 
-    /**
-     * Android's app seccomp policy rejects fork(2) on ABIs that have it (x86_64, armv7), and
-     * musl uses it. proot rewrites it into clone(2), but only in plain ptrace mode, so probe
-     * whether the faster seccomp mode can fork here. It also reads the guest clock: 32-bit musl
-     * asks for the time with syscalls the phone may answer wrongly (#258), and the plain ptrace
-     * mode is the one where proot answers them itself before the phone's policy sees them.
-     */
-    private fun seccompWorks(): Boolean {
-        cachedSeccomp?.let { return it }
-        val ok = try {
-            val pb = ProcessBuilder(command(listOf("/bin/sh", "-c", "/bin/true; /bin/true; date +%s")))
-                .directory(paths.home).redirectErrorStream(true)
-            pb.environment()["PROOT_LOADER"] = paths.exe("proot-loader")
-            pb.environment()["PROOT_TMP_DIR"] = paths.tmp.path
-            val p = pb.start()
-            val out = String(p.inputStream.readBytes())
-            AlpineClockCore.probePassed(p.waitFor(), out, System.currentTimeMillis())
-        } catch (_: IOException) {
-            false
-        }
-        cachedSeccomp = ok
-        return ok
+    /** Probe fork and guest wall time once per process, preferring seccomp acceleration. */
+    private fun prootFlags(): Map<String, String> =
+        cachedProotFlags ?: AlpineClockCore.selectFlags(paths.libDir.name == "arm", ::probeProot)
+            .also { cachedProotFlags = it }
+
+    private fun probeProot(flags: Map<String, String>): Boolean = try {
+        val pb = ProcessBuilder(command(listOf("/bin/sh", "-c", "/bin/true; /bin/true; date +%s")))
+            .directory(paths.home).redirectErrorStream(true)
+        pb.environment()["PROOT_LOADER"] = paths.exe("proot-loader")
+        pb.environment()["PROOT_TMP_DIR"] = paths.tmp.path
+        pb.environment().putAll(flags)
+        val p = pb.start()
+        val out = String(p.inputStream.readBytes())
+        AlpineClockCore.probePassed(p.waitFor(), out, System.currentTimeMillis())
+    } catch (_: IOException) {
+        false
     }
 
     private fun arch(): String = when (File(ctx.applicationInfo.nativeLibraryDir).name) {
@@ -479,7 +492,7 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
         private const val VERSION = AlpineBranchCore.TARGET_VERSION
 
         @Volatile
-        private var cachedSeccomp: Boolean? = null
+        private var cachedProotFlags: Map<String, String>? = null
 
         private val ANDROID_CA_DIRS = listOf("/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts")
         private val BINDS = listOf("/dev", "/proc", "/sys")

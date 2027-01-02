@@ -27,8 +27,9 @@ import java.io.File
  *   (it recorded the namespace in a pid file). The launcher also watches the su client and ends the daemon
  *   within seconds if the app dies, and kills an older daemon of the same name before starting.
  * - A daemon whose launch fails three times in a row falls back to proot ([RootChrootCore.Fallback]).
- * - Files a root daemon creates belong to root, and proot (the app's uid) can't write them: [revert] and a
- *   fallback hand them back with chown/chcon.
+ * - Files a root daemon creates belong to root, and proot (the app's uid) can't write them: [handbackHook] returns
+ *   them with chown/chcon after a daemon left the chroot and before it starts under proot; [revert] does it once more.
+ * - Each root step is noted in [RootAudit] before and after it runs, so the log survives a phone that resets.
  */
 object RootChroot : RootFeature {
     override val id = "chroot"
@@ -37,11 +38,14 @@ object RootChroot : RootFeature {
     @Volatile private var probe: RootChrootCore.Probe? = null
     @Volatile private var shell: RootShell? = null
     @Volatile private var launcherWritten = false
+    /** [revert] is running: root is still there for [handbackHook] even if the master switch stopped waiting for it. */
+    @Volatile private var reverting = false
     private val fallback = RootChrootCore.Fallback()
 
     // ---- the cheap side: used while building specs, never calls root --------------------------
 
     private fun dir(ctx: Context) = File(ctx.filesDir, RootChrootCore.DIR)
+    private fun owed(ctx: Context) = File(dir(ctx), RootChrootCore.OWED_FILE)
 
     /** Whether new module daemons are built for the chroot. */
     fun active(ctx: Context): Boolean {
@@ -63,6 +67,7 @@ object RootChroot : RootFeature {
         val launcher = ensureLauncher(ctx) ?: return null
         val chrootBinds = alpine.chrootBinds(binds)
         prepareMountPoints(alpine.root, chrootBinds, aliasesFor(alpine.root))
+        owed(ctx).let { if (!it.exists()) writeDurably(it, "1\n".toByteArray()) }
         val su = RootCore.SU_PATHS.firstOrNull { File(it).exists() } ?: RootCore.SU_PATHS.first()
         return RootChrootCore.launchCommand(
             su, RootChrootCore.rootLauncherPath(ctx.packageName), name, alpine.root.path, workdir, aliasesFor(alpine.root), chrootBinds,
@@ -130,9 +135,24 @@ object RootChroot : RootFeature {
         if (!fallback.record(spec.name, code, ranMs)) return@hook
         val reason = RootChrootCore.reasonCode(code)
         Jobs.line("Chroot: ${spec.name} falls back to proot ($reason, exit $code)")
-        giveFilesBack(ctx)
         ServerService.reconcile(ctx)
     }
+
+    /** Between a daemon's last moment in the chroot and its first under proot: ends what is left of it, then returns its files. */
+    fun handbackHook(ctx: Context): (List<Spec>, List<Spec>) -> Unit = hook@{ stopped, starting ->
+        val names = RootChrootCore.handback(stopped, starting)
+        if (names.isEmpty()) return@hook
+        val sh = shell ?: return@hook
+        // As in [stopHook]: never open `su` after the master switch is off. [revert] waits for this to finish.
+        if (!Root.get(ctx).ready && !reverting) return@hook
+        audit(ctx, "files back to the app: ${names.joinToString()}")
+        sh.run(RootChrootCore.stopAllCommand(RootChrootCore.rootLauncherPath(ctx.packageName), names), 20_000)
+        val fix = sh.run(RootChrootCore.chownCommand(Process.myUid(), chownDirs(Paths(ctx))), HANDBACK_MS)
+        audit(ctx, "files back to the app: ${if (fix.ok) "done" else "failed (${fix.code})"}")
+        if (!fix.ok) Jobs.line("Chroot: some files may still belong to root (${fix.code})")
+    }
+
+    private fun audit(ctx: Context, what: String) = RootAudit.log(ctx).add("chroot: $what")
 
     // ---- RootFeature --------------------------------------------------------------------------
 
@@ -149,10 +169,13 @@ object RootChroot : RootFeature {
         }
         val appCopy = ensureLauncher(app) ?: return RootCore.Outcome.failed("Could not write the launcher")
         val launcher = RootChrootCore.rootLauncherPath(app.packageName)
+        // Only while turning it on: apply runs again after every reconcile.
+        if (!was) audit(app, "turning on: installing the launcher")
         val installed = shell.run(RootChrootCore.installCommand(appCopy.path, launcher, launcherSha(app)), 15_000)
         if (installed.code == RootCore.NO_SHELL_CODE) return RootCore.Outcome.NO_ROOT
         if (!installed.ok) return RootCore.Outcome.failed(installed.output.ifEmpty { "Could not install the launcher" })
         runCatching { aliasesFor(alpine.root).forEach { File(alpine.root, it.trimStart('/')).mkdirs() } }
+        if (!was) audit(app, "turning on: checking the phone")
         val result = shell.run(
             RootChrootCore.probeCommand(
                 launcher, alpine.root.path, File(dir(app), RootChrootCore.PROBE_DIR).path, aliasesFor(alpine.root),
@@ -179,25 +202,50 @@ object RootChroot : RootFeature {
         // apply runs again after every reconcile: only a real change may cause one.
         if (!was) {
             fallback.clear()
+            audit(app, "turning on: check passed, restarting modules in the chroot")
             ServerService.reconcile(app)
         }
         return RootCore.Outcome.OK
     }
 
+    /** The chroot is off but its files were never all handed back: the phone restarted or root went away meanwhile. */
+    override fun settle(ctx: Context, shell: RootShell) {
+        val app = ctx.applicationContext
+        if (!owed(app).exists() || chrootDaemonNames().isNotEmpty()) return
+        audit(app, "finishing an interrupted switch back to proot")
+        shell.run(RootChrootCore.stopAllCommand(RootChrootCore.rootLauncherPath(app.packageName), emptyList()), 20_000)
+        val fix = returnFiles(app, shell)
+        audit(app, "finishing an interrupted switch back to proot: ${if (fix.ok) "done" else "failed (${fix.code})"}")
+    }
+
+    /** Makes every file the app's again; for good only when nothing runs in the chroot any more. */
+    private fun returnFiles(app: Context, shell: RootShell): RootShell.Result {
+        val fix = shell.run(RootChrootCore.chownCommand(Process.myUid(), chownDirs(Paths(app))), HANDBACK_MS)
+        if (fix.ok && chrootDaemonNames().isEmpty()) owed(app).delete()
+        return fix
+    }
+
     override fun revert(ctx: Context, shell: RootShell, settings: JSONObject): RootCore.Outcome {
+        reverting = true
+        try { return switchBack(ctx, shell) } finally { reverting = false }
+    }
+
+    private fun switchBack(ctx: Context, shell: RootShell): RootCore.Outcome {
         val app = ctx.applicationContext
         this.shell = shell
         val launcher = RootChrootCore.rootLauncherPath(app.packageName)
+        audit(app, "turning off: restarting modules under proot")
         markNotReady(app)
         fallback.clear()
         // Back to proot. The Root master switch closes the shell right after this returns and the
         // Supervisor can't stop root daemons without it, so everything is stopped here.
         ServerService.reconcile(app)
-        val deadline = System.currentTimeMillis() + 20_000
+        // Long enough for [handbackHook]: the daemons stay listed until it has returned their files.
+        val deadline = System.currentTimeMillis() + 30_000 + HANDBACK_MS
         while (chrootDaemonNames().isNotEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(250)
         shell.run(RootChrootCore.stopAllCommand(launcher, emptyList()), 20_000)
-        val paths = Paths(app)
-        val fix = shell.run(RootChrootCore.chownCommand(Process.myUid(), chownDirs(paths)), 120_000)
+        val fix = returnFiles(app, shell)
+        audit(app, "turning off: ${if (fix.ok) "done" else "failed (${fix.code})"}")
         return if (fix.ok) RootCore.Outcome.OK else RootCore.Outcome.of(fix.code, fix.output)
     }
 
@@ -236,10 +284,5 @@ object RootChroot : RootFeature {
     /** Where chroot daemons write as root: the rootfs and the modules' data folders. */
     private fun chownDirs(paths: Paths) = listOf(File(paths.root, "alpine").path, File(paths.root, "appdata").path)
 
-    /** Hands files a root daemon created back to the app, in the background. */
-    private fun giveFilesBack(ctx: Context) {
-        val sh = shell ?: return
-        val dirs = chownDirs(Paths(ctx))
-        Thread({ runCatching { sh.run(RootChrootCore.chownCommand(Process.myUid(), dirs), 120_000) } }, "chroot-chown").apply { isDaemon = true; start() }
-    }
+    private const val HANDBACK_MS = 120_000L
 }

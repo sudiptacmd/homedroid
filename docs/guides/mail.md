@@ -248,7 +248,7 @@ These avoid the ports Homedroid and its other apps use (8080, 8800, 8801, 8443, 
 
 ## For scripts
 
-The dashboard's API (same login as the rest, `Authorization: Bearer <dashboard password>`):
+The dashboard's API (same login as the rest, `Authorization: Bearer <API token>`, an admin token from Settings → API tokens):
 
 - `GET /api/mail` status, ports, admin login, saved answers, modes and limitations
 - `POST /api/mail/setup` the wizard's answers

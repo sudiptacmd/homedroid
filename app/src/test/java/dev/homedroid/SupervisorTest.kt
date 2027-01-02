@@ -93,6 +93,7 @@ class SupervisorTest {
         persistLogs: Boolean = true,
         rootSignal: (Spec, Boolean) -> Boolean = { _, _ -> false },
         onExit: (Spec, Int, Long) -> Unit = { _, _, _ -> },
+        beforeStart: (List<Spec>, List<Spec>) -> Unit = { _, _ -> },
         startWaits: Map<String, List<StartOrderCore.Wait>> = emptyMap(),
         portOpen: (Int) -> Boolean = { false },
         waitTimeoutMs: Long = 60_000L,
@@ -118,6 +119,7 @@ class SupervisorTest {
             openLog = { BufferedLogFile(it, 1 shl 20, persist = { persistLogs }, intervalMs = 600_000L) },
             rootSignal = rootSignal,
             onExit = onExit,
+            beforeStart = beforeStart,
             startWaits = startWaits,
             portOpen = portOpen,
             waitTimeoutMs = waitTimeoutMs,
@@ -194,6 +196,28 @@ class SupervisorTest {
         sv2.stop()
         Thread.sleep(200)
         assertTrue("a stop we asked for isn't reported", exits.drop(before).none { it.first == "steady" })
+    }
+
+    @Test fun filesAreHandedBackAfterTheOldDaemonEndsAndBeforeTheNewOneStarts() {
+        val proot = helperSpec("moved", tag = "proot")
+        val chroot = proot.copy(command = proot.command + "/files/run/chroot/launcher.sh")
+        val other = helperSpec("other")
+        var pid = 0L
+        val seen = Collections.synchronizedList(mutableListOf<String>())
+        lateinit var sv: Supervisor
+        sv = newSupervisor(listOf(chroot, other), beforeStart = { stopped, starting ->
+            val alive = ProcessHandle.of(pid).map { it.isAlive }.orElse(false)
+            seen += "${RootChrootCore.handback(stopped, starting)} alive=$alive listed=${sv.daemons.first { it.spec.name == "moved" }.spec == chroot}"
+            throw IllegalStateException("a failed handback must not keep modules down")
+        }).also { it.start() }
+        pid = awaitReadyPid(daemon(sv, "moved"))
+        val otherPid = awaitReadyPid(daemon(sv, "other"))
+        sv.reconcile(listOf(proot, other))
+        assertEquals(listOf("[moved] alive=false listed=true"), seen.toList())
+        awaitReadyPid(daemon(sv, "moved"), excludePid = pid)
+        assertEquals("an unchanged daemon keeps running", otherPid, awaitReadyPid(daemon(sv, "other")))
+        sv.reconcile(listOf(proot, other))
+        assertEquals("nothing to hand back when nothing changes", 1, seen.size)
     }
 
     private fun daemon(sv: Supervisor, name: String): Supervisor.Daemon =

@@ -33,18 +33,18 @@ in total. Requests are sent one at a time.
 
 ## From scripts and Home Assistant
 
-The API uses the same sign-in as the rest of the dashboard: send the dashboard password as a
-Bearer token.
+Make an **admin** API token under **Settings → API tokens** and send it as a Bearer token. The
+dashboard password still works this way for existing scripts, but is deprecated.
 
 ```sh
 curl -X POST http://<phone-address>:8800/api/ir/transmit \
-  -H "Authorization: Bearer <dashboard password>" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <API token>" -H "Content-Type: application/json" \
   -d '{"frequency": 38000, "pattern": [9000, 4500, 560, 560, 560, 1690]}'
 ```
 
 `GET /api/ir` returns `available`, `enabled` and the supported `frequencies`.
 
-In Home Assistant, add this to `configuration.yaml` (keep the password in `secrets.yaml`):
+In Home Assistant, add this to `configuration.yaml` (keep the token in `secrets.yaml`):
 
 ```yaml
 rest_command:
@@ -52,14 +52,14 @@ rest_command:
     url: "http://<phone-address>:8800/api/ir/transmit"
     method: POST
     headers:
-      Authorization: "Bearer YOUR_DASHBOARD_PASSWORD"
+      Authorization: "Bearer YOUR_API_TOKEN"
       Content-Type: "application/json"
     payload: '{"pronto": "{{ pronto }}"}'
   homedroid_ir_raw:
     url: "http://<phone-address>:8800/api/ir/transmit"
     method: POST
     headers:
-      Authorization: "Bearer YOUR_DASHBOARD_PASSWORD"
+      Authorization: "Bearer YOUR_API_TOKEN"
       Content-Type: "application/json"
     payload: '{"frequency": {{ frequency | default(38000) }}, "pattern": {{ pattern | tojson }}}'
 ```
