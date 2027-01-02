@@ -285,6 +285,10 @@ class MainActivity : MobileActivity() {
         val s = design.sheet(serviceName(name))
         val (label, tone) = stateOf(d)
         s.body.addView(design.pill(label, tone).view, design.lp(-2, -2, top = Space.XS))
+        if (name == "sshd" && !cfg.sshEnabled) s.body.addView(
+            design.text(getString(R.string.home_ssh_off_detail), TypeStyle.BodyMedium, p.onSurfaceVariant),
+            design.lp(top = Space.MD),
+        )
         if (d.restarts > 0) s.body.addView(design.text(resources.getQuantityString(R.plurals.home_restarted_since, d.restarts, d.restarts),
             TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.MD))
         s.body.addView(design.text(getString(R.string.home_recent_output), TypeStyle.TitleSmall), design.lp(top = Space.LG, bottom = Space.SM))
@@ -507,8 +511,13 @@ class MainActivity : MobileActivity() {
         for (d in daemons) {
             val (row, pill) = serviceRows[d.spec.name] ?: continue
             val (label, tone) = stateOf(d)
+            row.setTitle(serviceName(d.spec.name))
             pill.set(label, tone)
-            row.setSupporting(if (d.restarts > 0) resources.getQuantityString(R.plurals.home_restarts_short, d.restarts, d.restarts) else null)
+            val restarts = if (d.restarts > 0) resources.getQuantityString(R.plurals.home_restarts_short, d.restarts, d.restarts) else null
+            val supporting = if (d.spec.name == "sshd" && !cfg.sshEnabled) {
+                listOfNotNull(getString(R.string.home_ssh_off_short), restarts).joinToString(" · ")
+            } else restarts
+            row.setSupporting(supporting)
         }
     }
 
@@ -618,7 +627,7 @@ class MainActivity : MobileActivity() {
     /** What people call a service: app names from the catalog, not supervisor ids like "qbittorrent". */
     private fun serviceName(name: String): String {
         when (name) {
-            "sshd" -> return getString(R.string.service_ssh)
+            "sshd" -> return getString(if (cfg.sshEnabled) R.string.service_ssh else R.string.service_web_terminal)
             "caddy" -> return getString(R.string.service_web)
             "cloudflared" -> return getString(R.string.service_cloudflare)
             "tailscaled" -> return getString(R.string.service_tailscale)

@@ -146,6 +146,9 @@
     <string name="state_stopped">Зупинено</string>
     <string name="state_retrying">Повторна спроба</string>
     <string name="service_ssh">SSH та SFTP</string>
+    <string name="service_web_terminal">Вебтермінал</string>
+    <string name="home_ssh_off_short">SSH та SFTP вимкнено</string>
+    <string name="home_ssh_off_detail">SSH та SFTP вимкнено. Цей процес працює лише локально для вбудованого вебтермінала.</string>
     <string name="service_web">Веб-хостинг</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>

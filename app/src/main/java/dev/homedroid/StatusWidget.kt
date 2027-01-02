@@ -40,7 +40,14 @@ object WidgetModel {
         .sortedWith(compareBy({ listOf(BAD, WARN, OK, OFF).indexOf(it.color) }, { it.name.lowercase() }))
 
     /** A readable name for a supervised process (sshd, jellyfin, immich-server, deploy-blog…). */
-    fun label(name: String, apps: List<AppDef>, deploys: List<Deploy>): String {
+    fun label(
+        name: String,
+        apps: List<AppDef>,
+        deploys: List<Deploy>,
+        sshEnabled: Boolean = true,
+        webTerminalLabel: String? = null,
+    ): String {
+        if (name == "sshd" && !sshEnabled) return webTerminalLabel?.takeIf { it.isNotEmpty() } ?: name
         CORE[name]?.let { return it }
         if (name.startsWith("deploy-")) deploys.firstOrNull { it.service == name }?.let { return it.name }
         for (a in apps) {
@@ -155,8 +162,10 @@ class StatusWidget : AppWidgetProvider() {
             val paths = Paths(ctx)
             val apps = Apps(ctx, paths).catalog
             val deploys = try { Deploys(ctx, paths).all() } catch (_: Exception) { emptyList() }
+            val sshEnabled = Config(ctx).sshEnabled
+            val webTerminalLabel = ctx.getString(R.string.service_web_terminal)
             services = WidgetModel.services(ServerService.supervisor?.daemons.orEmpty()
-                .map { Triple(WidgetModel.label(it.spec.name, apps, deploys), it.state.name.lowercase(), it.restarts) })
+                .map { Triple(WidgetModel.label(it.spec.name, apps, deploys, sshEnabled, webTerminalLabel), it.state.name.lowercase(), it.restarts) })
             status = WidgetModel.status(running, ServerService.active, services)
             url = dev.ips.firstOrNull()?.let { "http://$it:${Config(ctx).dashboardPort}" }
         }

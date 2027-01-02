@@ -156,6 +156,9 @@
     <string name="state_stopped">Gestoppt</string>
     <string name="state_retrying">Neuer Versuch</string>
     <string name="service_ssh">SSH &amp; SFTP</string>
+    <string name="service_web_terminal">Webterminal</string>
+    <string name="home_ssh_off_short">SSH &amp; SFTP aus</string>
+    <string name="home_ssh_off_detail">SSH &amp; SFTP ist aus. Dieser Prozess läuft nur lokal für das integrierte Webterminal.</string>
     <string name="service_web">Web-Hosting</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
     <string name="service_tailscale">Tailscale</string>
