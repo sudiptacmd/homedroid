@@ -179,18 +179,7 @@ class AppUpdatesCoreTest {
         assertTrue(AppUpdatesCore.pythonSatisfies("3.12.9", "==3.12.*"))
     }
 
-    @Test fun updateAllEligibilityAndBatchSummary() {
-        val statuses = mapOf(
-            "jellyfin" to AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_OUTDATED),
-            "qbittorrent" to AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_CURRENT),
-            "homeassistant" to AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_ERROR, error = "timeout"),
-            "immich" to AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_UNKNOWN),
-            "seerr" to AppUpdatesCore.UpdateInfo(AppUpdatesCore.STATUS_OUTDATED),
-        )
-        assertEquals(
-            listOf("jellyfin", "seerr"),
-            AppUpdatesCore.eligibleForUpdateAll(listOf("jellyfin", "qbittorrent", "seerr", "homeassistant", "immich"), statuses),
-        )
+    @Test fun updateAllSelectionAndBatchSummary() {
         assertEquals(
             listOf("jellyfin", "seerr"),
             AppUpdatesCore.selectUpdateAllIds(listOf("jellyfin", "seerr"), null),

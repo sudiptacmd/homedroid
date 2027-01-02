@@ -448,9 +448,6 @@ object AppUpdatesCore {
         return ver to pyVer
     }
 
-    fun eligibleForUpdateAll(installedIds: List<String>, statuses: Map<String, UpdateInfo>): List<String> =
-        installedIds.filter { statuses[it]?.eligible == true }
-
     fun selectUpdateAllIds(eligibleIds: List<String>, requestedIds: Set<String>?): List<String> =
         eligibleIds.filter { requestedIds == null || it in requestedIds }
 
