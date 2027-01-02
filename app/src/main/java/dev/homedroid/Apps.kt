@@ -179,15 +179,18 @@ class Apps(ctx: Context, private val paths: Paths) {
     companion object {
         private val SECRET_LOCK = Any()
 
-        /** The password in [f]. An empty file is what an interrupted write left, so it is made again. */
+        /** The password in [f]. An empty file is what an interrupted write left, so it is made again; a whitespace-only file is rejected untouched. */
         internal fun readOrCreateSecret(f: File): String = synchronized(SECRET_LOCK) {
             if (!f.exists() || f.length() == 0L) {
                 val rnd = java.security.SecureRandom()
                 val alphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
                 val secret = (1..24).map { alphabet[rnd.nextInt(alphabet.length)] }.joinToString("")
                 if (!writeDurably(f, secret.toByteArray())) throw java.io.IOException("Could not save ${f.path}")
+                return secret
             }
-            f.readText().trim()
+            val secret = f.readText().trim()
+            if (secret.isEmpty()) throw java.io.IOException("${f.path} is damaged (blank secret)")
+            secret
         }
 
         fun parse(json: String): List<AppDef> {

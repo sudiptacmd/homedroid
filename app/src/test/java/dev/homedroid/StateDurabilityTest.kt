@@ -104,4 +104,13 @@ class StateDurabilityTest {
         assertEquals(24, second.length)
         assertEquals(second, f.readText())
     }
+
+    @Test fun whitespaceOnlySecretIsRejectedAndLeftUntouched() {
+        for (blank in listOf(" ", "   \n\t  ", "\r\n")) {
+            val f = file(".secret", blank)
+            assertThrows(IOException::class.java) { Apps.readOrCreateSecret(f) }
+            assertEquals(blank, f.readText())
+            assertFalse(File(f.path + ".tmp").exists())
+        }
+    }
 }

@@ -185,6 +185,24 @@ test('names and paths are marked as data so they are never translated', async ()
   assert.match(results, /color:var\(--bad\)" translate="no">Not enough space/);
 });
 
+test('interrupted scheduled backup error is translated in every non-English dashboard locale', async () => {
+  const interrupted = 'The scheduled backup was interrupted before it finished';
+  assert.ok(EN.DASH.has(interrupted), 'DASH_ROWS covers BackupsCore.INTERRUPTED');
+  for (const [language, locale] of LOCALES) {
+    const expected = load(language).t(interrupted);
+    if (locale !== 'en') assert.notEqual(expected, interrupted, `${locale} translates interrupted error`);
+    const p = page(language, {
+      results: {
+        jellyfin: {module: 'jellyfin', time: Date.now() - 60_000, ok: false, error: interrupted, file: null, bytes: 0, scheduled: true},
+      },
+    });
+    await p.P.renderBackups();
+    const results = p.nodes['#bkResults'].innerHTML;
+    assert.ok(results.includes(esc(expected)), `${locale} renders translated interrupted error`);
+    if (locale !== 'en') assert.ok(!results.includes(interrupted), `${locale} does not leak English interrupted error`);
+  }
+});
+
 test('a running backup disables the buttons and shows the notice; off shows how to turn it on', async () => {
   const p = page('en', {running: true}); await p.P.renderBackups();
   assert.match(p.nodes['#bkHead'].innerHTML, /data-act="bkRun" disabled/); assert.match(p.nodes['#bkHead'].innerHTML, /Only the module being backed up is stopped/);
