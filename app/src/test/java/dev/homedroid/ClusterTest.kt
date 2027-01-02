@@ -190,4 +190,139 @@ class ClusterTest {
         assertEquals("two", f.readText())
         assertEquals(listOf("state.json"), dir.list()!!.toList())
     }
+
+    @Test fun removalIsRetriedUntilEveryMemberConfirmsAndSurvivesARestart() {
+        var saved = "{}"
+        val state = ClusterState(saved, "f".repeat(64), persist = { saved = it })
+        val (a, b, x) = listOf(peer('a'), peer('b'), peer('c'))
+        listOf(a, b, x).forEach { state.add(it) }
+        state.remove(x.id)
+        val again = ClusterState(saved, "f".repeat(64), persist = { saved = it })
+        val aNotice = again.removalsFor(a.id).single()
+        assertEquals(x.id, aNotice.id)
+        again.removalConfirmed(aNotice, again.peer(a.id)!!)
+        assertTrue(again.removalsFor(a.id).isEmpty())
+        assertEquals(listOf(x.id), again.removalsFor(b.id).map { it.id })
+        // A member that is removed itself no longer needs telling.
+        again.remove(b.id)
+        assertTrue(again.removalsFor(b.id).isEmpty())
+        assertEquals(listOf(b.id), again.removalsFor(a.id).map { it.id })
+    }
+
+    @Test fun aMemberThatMissedARemovalCannotBringThePhoneBack() {
+        val state = ClusterState("{}", "f".repeat(64))
+        val (a, b, x) = listOf(peer('a'), peer('b'), peer('c'))
+        listOf(a, b, x).forEach { state.add(it) }
+        state.remove(x.id)
+        val list = JSONArray().put(x.toJson())
+        assertTrue(state.addMembers(list, from = a.id).isEmpty())
+        assertTrue(state.addMembers(list, from = a.id, paired = b.id).isEmpty())
+        // Once confirmed, an older version's announcement is believed again.
+        state.removalConfirmed(state.removalsFor(a.id).single(), a)
+        assertEquals(1, state.addMembers(list, from = a.id).size)
+        assertTrue(state.removalsFor(b.id).isEmpty())
+    }
+
+    @Test fun pairingARemovedPhoneAgainCancelsItsRemoval() {
+        val state = ClusterState("{}", "f".repeat(64))
+        val (a, x) = listOf(peer('a'), peer('c'))
+        listOf(a, x).forEach { state.add(it) }
+        state.remove(x.id)
+        assertEquals(1, state.addMembers(JSONArray().put(x.toJson()), from = a.id, paired = x.id).size)
+        assertTrue(state.removalsFor(a.id).isEmpty())
+        state.remove(x.id)
+        assertTrue(state.add(x))
+        assertTrue(state.removalsFor(a.id).isEmpty())
+    }
+
+    @Test fun aRemovalHeardFromAnotherPhoneBlocksButIsNotRelayed() {
+        val state = ClusterState("{}", "f".repeat(64))
+        val (a, b, x) = listOf(peer('a'), peer('b'), peer('c'))
+        listOf(a, b, x).forEach { state.add(it) }
+        state.remove(x.id, by = a.id)
+        assertTrue(state.removalsFor(b.id).isEmpty())
+        assertTrue(state.addMembers(JSONArray().put(x.toJson()), from = b.id).isEmpty())
+    }
+
+    @Test fun anOldConfirmationCannotAcknowledgeASecondRemoval() {
+        val state = ClusterState("{}", "f".repeat(64))
+        val (a, x) = listOf(peer('a'), peer('c'))
+        listOf(a, x).forEach { state.add(it) }
+        state.remove(x.id)
+        val first = state.removalsFor(a.id).single()
+        state.add(x)
+        assertFalse(state.removalPending(first, a))
+        state.remove(x.id)
+        state.removalConfirmed(first, a)
+        assertEquals(x.id, state.removalsFor(a.id).single().id)
+    }
+
+    @Test fun removingAnApprovedPeerRequiresApprovalAgain() {
+        val state = ClusterState("{}", "f".repeat(64))
+        val x = peer('c')
+        state.request(x, x.address).getOrThrow()
+        assertNotNull(state.approve(x.id))
+        assertTrue(state.remove(x.id))
+        assertEquals("expired", state.requestState(x.fingerprint))
+        state.request(x, x.address).getOrThrow()
+        assertEquals("pending", state.requestState(x.fingerprint))
+        assertNotNull(state.approve(x.id))
+        assertFalse(state.removed(x))
+    }
+
+    @Test fun aDelayedNoticeForAnotherCertificateKeepsTheCurrentMember() {
+        val state = ClusterState("{}", "f".repeat(64))
+        val a = peer('a')
+        val x = peer('c', fp = 'd')
+        state.add(a)
+        state.add(x)
+        assertFalse(state.remove(x.id, by = a.id, fingerprint = "c".repeat(64)))
+        assertSame(x, state.peer(x.id))
+        assertTrue(state.remove(x.id, by = a.id)) // older senders only include the id
+    }
+
+    @Test fun receivedRemovalCanBeRetriedWhenWritingItFails() {
+        var saved = "{}"
+        var diskFull = true
+        val state = ClusterState(saved, "f".repeat(64), persist = { saved = it }, persistRemoval = {
+            if (diskFull) throw java.io.IOException()
+            saved = it
+        })
+        val (a, x) = listOf(peer('a'), peer('c'))
+        state.add(a)
+        state.add(x)
+        assertThrows(java.io.IOException::class.java) { state.remove(x.id, by = a.id) }
+        assertSame(x, state.peer(x.id))
+        assertNotNull(ClusterState(saved, "f".repeat(64)).peer(x.id))
+        diskFull = false
+        assertTrue(state.remove(x.id, by = a.id))
+        assertNull(state.peer(x.id))
+        assertNull(ClusterState(saved, "f".repeat(64)).peer(x.id))
+    }
+
+    @Test fun localRemovalLeavesRetryableStateWhenWritingItFails() {
+        var saved = "{}"
+        var diskFull = true
+        val state = ClusterState(saved, "f".repeat(64), persist = { saved = it }, persistRemoval = {
+            if (diskFull) throw java.io.IOException()
+            saved = it
+        })
+        val (a, x) = listOf(peer('a'), peer('c'))
+        state.add(a)
+        state.add(x)
+        assertThrows(java.io.IOException::class.java) { state.remove(x.id) }
+        assertSame(x, state.peer(x.id))
+        assertFalse(state.removed(x))
+        assertTrue(state.removalsFor(a.id).isEmpty())
+        assertNotNull(ClusterState(saved, "f".repeat(64)).peer(x.id))
+
+        diskFull = false
+        assertTrue(state.remove(x.id))
+        assertNull(state.peer(x.id))
+        assertTrue(state.removed(x))
+        assertEquals(listOf(x.id), state.removalsFor(a.id).map { it.id })
+        val reloaded = ClusterState(saved, "f".repeat(64))
+        assertNull(reloaded.peer(x.id))
+        assertEquals(listOf(x.id), reloaded.removalsFor(a.id).map { it.id })
+    }
 }
