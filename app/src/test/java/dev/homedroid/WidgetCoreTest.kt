@@ -220,4 +220,107 @@ class WidgetCoreTest {
         assertEquals(7, minimal)
         assertEquals(1, WidgetCore.largeRows(100, showMetrics = true, showActions = true))
     }
+
+    @Test
+    fun planRestoreMigratesTwoDistinctWidgetsAndLeavesUnrelatedUntouched() {
+        val cfgA = Config(
+            metrics = listOf(Metric.BATTERY, Metric.SERVER_UPTIME),
+            services = ServicesMode.ALL,
+            showActions = true,
+        )
+        val cfgB = Config(
+            metrics = listOf(Metric.CPU, Metric.STORAGE, Metric.RESTARTS),
+            services = ServicesMode.ATTENTION,
+            showActions = false,
+        )
+        val cfgUnrelated = Config(
+            metrics = listOf(Metric.TEMP),
+            services = ServicesMode.NONE,
+            showActions = false,
+        )
+        val existing = mapOf(
+            10 to cfgA.toJson(),
+            20 to cfgB.toJson(),
+            99 to cfgUnrelated.toJson(),
+        )
+
+        val plan = WidgetCore.planRestore(existing, intArrayOf(10, 20), intArrayOf(101, 102))
+
+        assertEquals(setOf(101, 102), plan.toWrite.keys)
+        assertEquals(cfgA, Config.parse(plan.toWrite[101]))
+        assertEquals(cfgB, Config.parse(plan.toWrite[102]))
+        assertEquals(setOf(10, 20), plan.toDelete)
+        assertTrue(99 !in plan.toWrite && 99 !in plan.toDelete)
+    }
+
+    @Test
+    fun planRestoreHandlesOverlappingChainAndSwapWithoutClobbering() {
+        val cfgA = Config(metrics = listOf(Metric.BATTERY), services = ServicesMode.ALL, showActions = true).toJson()
+        val cfgB = Config(metrics = listOf(Metric.RAM, Metric.STORAGE), services = ServicesMode.NONE, showActions = false).toJson()
+        val existing = mapOf(1 to cfgA, 2 to cfgB)
+
+        val chain = WidgetCore.planRestore(existing, intArrayOf(1, 2), intArrayOf(2, 3))
+        assertEquals(mapOf(2 to cfgA, 3 to cfgB), chain.toWrite)
+        assertEquals(setOf(1), chain.toDelete)
+
+        val swap = WidgetCore.planRestore(existing, intArrayOf(1, 2), intArrayOf(2, 1))
+        assertEquals(mapOf(2 to cfgA, 1 to cfgB), swap.toWrite)
+        assertTrue(swap.toDelete.isEmpty())
+
+        val partialSwap = WidgetCore.planRestore(mapOf(1 to cfgA), intArrayOf(1, 2), intArrayOf(2, 1))
+        assertEquals(mapOf(2 to cfgA), partialSwap.toWrite)
+        assertEquals(setOf(1), partialSwap.toDelete)
+    }
+
+    @Test
+    fun planRestoreClearsStaleDestinationForUnconfiguredOldWidget() {
+        val cfgB = Config(metrics = listOf(Metric.ATTENTION), services = ServicesMode.ATTENTION, showActions = false).toJson()
+
+        val shifted = WidgetCore.planRestore(mapOf(2 to cfgB), intArrayOf(1, 2), intArrayOf(2, 3))
+        assertEquals(mapOf(3 to cfgB), shifted.toWrite)
+        assertEquals(setOf(2), shifted.toDelete)
+
+        val single = WidgetCore.planRestore(mapOf(2 to cfgB), intArrayOf(1), intArrayOf(2))
+        assertTrue(single.toWrite.isEmpty())
+        assertEquals(setOf(2), single.toDelete)
+    }
+
+    @Test
+    fun planRestoreHandlesSameIdInvalidIdsEmptyAndMismatchedLengths() {
+        val cfgA = Config(metrics = listOf(Metric.CPU)).toJson()
+        val cfgB = Config(metrics = listOf(Metric.STORAGE)).toJson()
+        val cfgInvalid = Config(metrics = listOf(Metric.TEMP)).toJson()
+
+        val sameId = WidgetCore.planRestore(mapOf(5 to cfgA), intArrayOf(5), intArrayOf(5))
+        assertTrue(sameId.toWrite.isEmpty())
+        assertTrue(sameId.toDelete.isEmpty())
+
+        val sameIdDefault = WidgetCore.planRestore(emptyMap(), intArrayOf(6), intArrayOf(6))
+        assertTrue(sameIdDefault.toWrite.isEmpty())
+        assertTrue(sameIdDefault.toDelete.isEmpty())
+
+        val invalid = WidgetCore.planRestore(
+            mapOf(0 to cfgInvalid, -1 to cfgInvalid, 10 to cfgA, 100 to cfgB, 101 to cfgB),
+            intArrayOf(0, -1, 10, 100),
+            intArrayOf(100, 101, 102, 0),
+        )
+        assertEquals(mapOf(102 to cfgA), invalid.toWrite)
+        assertEquals(setOf(10), invalid.toDelete)
+
+        val emptyOld = WidgetCore.planRestore(mapOf(10 to cfgA), intArrayOf(), intArrayOf(101))
+        assertTrue(emptyOld.toWrite.isEmpty())
+        assertTrue(emptyOld.toDelete.isEmpty())
+
+        val emptyNew = WidgetCore.planRestore(mapOf(10 to cfgA), intArrayOf(10), intArrayOf())
+        assertTrue(emptyNew.toWrite.isEmpty())
+        assertTrue(emptyNew.toDelete.isEmpty())
+
+        val mismatched = WidgetCore.planRestore(
+            mapOf(10 to cfgA, 30 to cfgB),
+            intArrayOf(10, 20, 30),
+            intArrayOf(101, 102),
+        )
+        assertEquals(mapOf(101 to cfgA), mismatched.toWrite)
+        assertEquals(setOf(10), mismatched.toDelete)
+    }
 }

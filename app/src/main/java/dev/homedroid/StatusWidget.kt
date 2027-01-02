@@ -151,6 +151,25 @@ object WidgetPrefs {
         for (id in appWidgetIds) editor.remove(key(id))
         editor.apply()
     }
+
+    fun restore(ctx: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
+        if (oldWidgetIds.isEmpty() || newWidgetIds.isEmpty()) return
+        val p = prefs(ctx)
+        val existing = buildMap {
+            for (id in oldWidgetIds) {
+                if (id > 0) p.getString(key(id), null)?.let { put(id, it) }
+            }
+            for (id in newWidgetIds) {
+                if (id > 0) p.getString(key(id), null)?.let { put(id, it) }
+            }
+        }
+        val plan = WidgetCore.planRestore(existing, oldWidgetIds, newWidgetIds)
+        if (plan.toWrite.isEmpty() && plan.toDelete.isEmpty()) return
+        val editor = p.edit()
+        for (id in plan.toDelete) editor.remove(key(id))
+        for ((id, raw) in plan.toWrite) editor.putString(key(id), raw)
+        editor.apply()
+    }
 }
 
 /**
@@ -165,6 +184,11 @@ class StatusWidget : AppWidgetProvider() {
         refreshAsync(this, context, overriddenId = id, overriddenOptions = options)
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) = WidgetPrefs.delete(context, appWidgetIds)
+
+    override fun onRestored(context: Context, oldWidgetIds: IntArray, newWidgetIds: IntArray) {
+        WidgetPrefs.restore(context, oldWidgetIds, newWidgetIds)
+        refreshAsync(this, context)
+    }
 
     /** Everything both widgets show, gathered once per refresh. */
     internal class Data(ctx: Context) {

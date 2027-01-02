@@ -253,4 +253,47 @@ object WidgetCore {
         val overhead = 215 - (if (showMetrics) 0 else 68) - (if (showActions) 0 else 44)
         return maxOf(1, (heightDp - overhead) / 26)
     }
+
+    data class RestorePlan(
+        val toWrite: Map<Int, String>,
+        val toDelete: Set<Int>,
+    )
+
+    /**
+     * Plans how saved per-widget preferences should be migrated during launcher restore.
+     *
+     * All reads come from the immutable [existing] snapshot before deciding writes and deletes so
+     * overlapping chains (`[1, 2] -> [2, 3]`) and swaps (`[1, 2] -> [2, 1]`) never clobber each
+     * other. Unconfigured old widgets clear any stale entry at their destination ID.
+     */
+    fun planRestore(existing: Map<Int, String>, oldIds: IntArray, newIds: IntArray): RestorePlan {
+        val count = minOf(oldIds.size, newIds.size)
+        val toWrite = linkedMapOf<Int, String>()
+        val retained = mutableSetOf<Int>()
+        val candidatesToDelete = linkedSetOf<Int>()
+
+        for (i in 0 until count) {
+            val oldId = oldIds[i]
+            val newId = newIds[i]
+            if (oldId <= 0 || newId <= 0) continue
+
+            val raw = existing[oldId]
+            if (raw != null) {
+                if (oldId == newId) {
+                    retained += newId
+                } else {
+                    toWrite[newId] = raw
+                }
+            } else if (newId in existing) {
+                candidatesToDelete += newId
+            }
+
+            if (oldId in existing) {
+                candidatesToDelete += oldId
+            }
+        }
+
+        val toDelete = candidatesToDelete.filterTo(linkedSetOf()) { it !in toWrite && it !in retained }
+        return RestorePlan(toWrite = toWrite, toDelete = toDelete)
+    }
 }
