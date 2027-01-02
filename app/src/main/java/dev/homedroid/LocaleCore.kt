@@ -5,7 +5,7 @@ import java.util.Locale
 /**
  * The language preference, kept free of Android so it can be unit tested.
  *
- * "system" follows the phone (German phones use German; any Portuguese phone gets Brazilian Portuguese until a
+ * "system" follows the phone (German phones use German, Polish phones use Polish; any Portuguese phone gets Brazilian Portuguese until a
  * pt-PT catalogue exists, Arabic phones get Arabic, Spanish phones of any region get Spanish,
  * Traditional Chinese phones get zh-TW and Simplified Chinese phones get zh-CN); the other
  * values pin the app language. [tag] returns the
@@ -23,6 +23,7 @@ object LocaleCore {
     const val RUSSIAN = "ru"
     const val UKRAINIAN = "uk"
     const val KOREAN = "ko"
+    const val POLISH = "pl"
     /**
      * Arabic with Western digits. Arabic locales format numbers as ٠١٢٣ by default, which
      * would turn ports, addresses and links shown by the app into text that can't be typed
@@ -32,7 +33,7 @@ object LocaleCore {
     const val DEFAULT = ENGLISH
 
     /** Values stored in [Config.language], in the order the Settings sheet shows them. */
-    val offered = listOf(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN)
+    val offered = listOf(SYSTEM, ENGLISH, GERMAN, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SIMPLIFIED_CHINESE, SPANISH, RUSSIAN, UKRAINIAN, KOREAN, POLISH)
 
     /** Maps stored or hand-typed values to one of [offered]; anything unknown follows the phone. */
     fun normalize(pref: String?): String {
@@ -53,6 +54,8 @@ object LocaleCore {
                 value == "українська" || value == "украинский" -> UKRAINIAN
             value == "ko" || value.startsWith("ko-") || value.startsWith("ko_") ||
                 value == "korean" || value == "한국어" -> KOREAN
+            value == "pl" || value.startsWith("pl-") || value.startsWith("pl_") ||
+                value == "polish" || value == "polski" -> POLISH
             value == "zh-cn" || value.startsWith("zh-cn-") ||
                 value == "zh_cn" || value.startsWith("zh_cn_") ||
                 value == "zh-hans" || value.startsWith("zh-hans-") || value.startsWith("zh-hans_") ||
@@ -81,6 +84,7 @@ object LocaleCore {
         RUSSIAN -> "ru"
         UKRAINIAN -> "uk"
         KOREAN -> "ko"
+        POLISH -> "pl"
         else -> null
     }
 
@@ -91,7 +95,7 @@ object LocaleCore {
     fun supported(tag: String?): Boolean {
         val language = tag?.substringBefore('-')?.lowercase(Locale.ROOT) ?: return false
         return language == "en" || language == "de" || language == "pt" || language == "ar" || language == "es" ||
-            language == "ru" || language == "uk" || language == "ko" ||
+            language == "ru" || language == "uk" || language == "ko" || language == "pl" ||
             language == "zh"
     }
 
@@ -110,6 +114,7 @@ object LocaleCore {
             "ru" -> RUSSIAN
             "uk" -> UKRAINIAN
             "ko" -> KOREAN
+            "pl" -> POLISH
             "zh" -> if (isTraditionalChinese(system)) TRADITIONAL_CHINESE else SIMPLIFIED_CHINESE
             else -> ENGLISH
         }

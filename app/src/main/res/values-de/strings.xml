@@ -182,6 +182,7 @@
     <string name="settings_language_chinese">繁體中文（台灣）</string>
     <string name="settings_language_spanish">Español</string>
     <string name="settings_language_russian">Русский</string>
+    <string name="settings_language_polish">Polski</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_display">Anzeige</string>
     <string name="settings_theme">Design</string>
