@@ -52,4 +52,40 @@ class DirSwapCoreTest {
         assertTrue(File(dest, "node_modules/dep").isFile)
         assertFalse(old.exists())
     }
+
+    @Test fun failedCarryInReplaceLeavesOldDependenciesForRecover() {
+        val dest = dir("app", "old.txt", "node_modules/dep")
+        val fresh = dir("fresh", "new.txt")
+        val old = File(tmp.root, "app.old")
+        assertThrows(IOException::class.java) {
+            DirSwapCore.replace(fresh, dest, old, keep, delete) { _, _ -> false }
+        }
+        assertTrue(File(dest, "new.txt").isFile)
+        assertFalse(File(dest, "node_modules").exists())
+        assertTrue(File(old, "node_modules/dep").isFile)
+
+        DirSwapCore.recover(dest, old, keep, delete)
+        assertTrue(File(dest, "new.txt").isFile)
+        assertTrue(File(dest, "node_modules/dep").isFile)
+        assertFalse(old.exists())
+    }
+
+    @Test fun failedCarryInRecoverLeavesOldTreeUntilRetrySucceeds() {
+        val both = listOf("node_modules", ".venv")
+        val old = dir("app.old", "old.txt", "node_modules/dep", ".venv/py")
+        val dest = dir("app", "new.txt")
+        assertThrows(IOException::class.java) {
+            DirSwapCore.recover(dest, old, both, delete) { src, dst ->
+                if (src.name == ".venv") false else src.renameTo(dst)
+            }
+        }
+        assertTrue(File(dest, "node_modules/dep").isFile)
+        assertFalse(File(dest, ".venv").exists())
+        assertTrue(File(old, ".venv/py").isFile)
+
+        DirSwapCore.recover(dest, old, both, delete)
+        assertTrue(File(dest, "node_modules/dep").isFile)
+        assertTrue(File(dest, ".venv/py").isFile)
+        assertFalse(old.exists())
+    }
 }

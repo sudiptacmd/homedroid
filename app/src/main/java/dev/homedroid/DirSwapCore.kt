@@ -24,28 +24,37 @@ internal object DirSwapCore {
     }
 
     /** [swap], then moves the folders in [keep] that [fresh] doesn't bring from the old one and deletes it. */
-    fun replace(fresh: File, dest: File, old: File, keep: List<String>, delete: (File) -> Unit) {
+    fun replace(
+        fresh: File, dest: File, old: File, keep: List<String>, delete: (File) -> Unit,
+        move: (File, File) -> Boolean = { src, dst -> src.renameTo(dst) },
+    ) {
         swap(fresh, dest, old, delete)
-        carry(old, dest, keep)
+        carry(old, dest, keep, move)
         // The new folder is in place: a leftover is retried by the next recover.
         runCatching { delete(old) }
     }
 
     /** After a [replace] that was interrupted: puts the old folder back, or finishes dropping it. */
-    fun recover(dest: File, old: File, keep: List<String>, delete: (File) -> Unit) {
+    fun recover(
+        dest: File, old: File, keep: List<String>, delete: (File) -> Unit,
+        move: (File, File) -> Boolean = { src, dst -> src.renameTo(dst) },
+    ) {
         if (!old.exists()) return
         if (!dest.exists()) {
             if (!old.renameTo(dest)) throw IOException("could not restore ${dest.name}")
             return
         }
-        carry(old, dest, keep)
+        carry(old, dest, keep, move)
         delete(old)
     }
 
-    private fun carry(from: File, to: File, keep: List<String>) {
+    private fun carry(from: File, to: File, keep: List<String>, move: (File, File) -> Boolean) {
         for (name in keep) {
             val old = File(from, name)
-            if (old.isDirectory && !File(to, name).exists()) old.renameTo(File(to, name))
+            val target = File(to, name)
+            if (old.isDirectory && !target.exists() && !move(old, target)) {
+                throw IOException("could not move $name into ${to.name}")
+            }
         }
     }
 }
