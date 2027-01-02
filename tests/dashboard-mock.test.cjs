@@ -417,6 +417,24 @@ test('Mosquitto keeps its connection credentials out of polled status', async t 
   assert.deepEqual(connection.data, {port: 18830, username: 'homedroid', password: 'mock-default-password'});
 });
 
+test('PostgreSQL keeps its generated password out of polled status', async t => {
+  const f = await fixture(t);
+  const route = 'modules/postgresql/connection';
+  assert.equal((await f.request(route, 'GET', undefined, false)).status, 401);
+  assert.equal((await f.request(route)).status, 404);
+  assert.equal((await f.request('modules/postgresql/install', 'POST')).status, 200);
+  await f.waitFor('job', data => !data.running);
+  const db = (await f.request('modules')).data.apps.find(a => a.id === 'postgresql');
+  assert.equal(db.hasConnection, true);
+  assert.equal(db.openable, false);
+  assert.equal(db.password, undefined);
+  assert.deepEqual(db.services, ['postgresql-server']);
+  const connection = await f.request(route);
+  assert.equal(connection.status, 200);
+  assert.equal(connection.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(connection.data, {port: 5432, username: 'postgres', password: 'mock-default-password'});
+});
+
 test('generated module logins are masked in polled status and read on demand', async t => {
   const f = await fixture(t);
   const route = 'modules/adguard/notice';

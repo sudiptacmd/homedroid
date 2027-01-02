@@ -460,6 +460,8 @@
     <string name="apps_empty_installed_body">Pick one from the library to get started. Installs run in the background.</string>
     <string name="apps_mosquitto_description">MQTT broker for Home Assistant, Zigbee2MQTT and other smart home devices.</string>
     <string name="apps_mosquitto_resource_note">Memory use grows with connected devices and queued messages.</string>
+    <string name="apps_postgresql_description">Relational SQL database on port 5432 for the apps and scripts you run yourself. Sign in as postgres with the password under Connection details; every connection needs a password (SCRAM-SHA-256).</string>
+    <string name="apps_postgresql_resource_note">About 30 MB idle with 32 MB shared_buffers; grows with active connections and queries.</string>
     <string name="apps_minecraft_description">Host a Minecraft Java Edition server with Paper. Pick a Paper version, accept the Minecraft EULA from the manage sheet, and join this phone on port 25565 with a matching Java Edition client.</string>
     <string name="apps_minecraft_resource_note">World generation raises CPU use. The Java heap is 1 GB by default; change it in the server settings.</string>
     <string name="minecraft_eula_row">Accept the Minecraft EULA</string>
