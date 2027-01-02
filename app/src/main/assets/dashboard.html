@@ -2327,6 +2327,10 @@ const DASH_ROWS = [
   ['Stop after no motion for (seconds)', 'Parar após ficar sem movimento por (segundos)', 'الإيقاف بعد انعدام الحركة لمدة (ثوانٍ)', 'Остановить после отсутствия движения (секунд)'],
   ['Maximum clip length (seconds)', 'Duração máxima do clipe (segundos)', 'أقصى مدة للمقطع (ثوانٍ)', 'Максимальная длина клипа (секунд)'],
   ['Save camera settings', 'Salvar configurações da câmera', 'حفظ إعدادات الكاميرا', 'Сохранить настройки камеры'],
+  ['Include microphone audio in manual video recordings', 'Incluir áudio do microfone nas gravações manuais de vídeo', 'تضمين صوت الميكروفون في تسجيلات الفيديو اليدوية', 'Добавлять звук микрофона в ручные видеозаписи'],
+  ['Delete capture', 'Excluir captura', 'حذف اللقطة', 'Удалить запись'],
+  ['Delete capture %1?', 'Excluir captura %1?', 'هل تريد حذف %1؟', 'Удалить запись %1?'],
+  ['Capture deleted', 'Captura excluída', 'تم حذف التسجيل', 'Запись удалена'],
   ['%1 MB used of %2 MB allocated', '%1 MB usados de %2 MB alocados', 'استُخدم %1 ميغابايت من %2 ميغابايت المخصصة', 'Использовано %1 МБ из выделенных %2 МБ'],
   ['Microphone stopped', 'Microfone parado', 'الميكروفون متوقف', 'Микрофон остановлен'],
   ['Photo · %1', 'Foto · %1', 'صورة · %1', 'Фото · %1'],
@@ -6797,6 +6801,7 @@ const ACT = {
   closeGuide: () => $('#guide').close(),
   liveClose: () => closeLive(),
   previewCapture: b => previewCapture(b.dataset.name, b.dataset.base),
+  deleteCapture: b => deleteCapture(b),
   closePreview: () => $('#preview').close(),
   dismissCapture: () => setHTML($('#captureNotice'), ''),
   updCheck: () => renderUpdate(true),
@@ -11895,7 +11900,7 @@ $('#apkPick').onchange = e => {
 let cameraState = {}, audioContext = null, audioTimer = null, audioSequence = 0, audioTime = 0;
 let listening = false, audioGeneration = 0;
 function cameraSettingsMarkup(c) {
-  const s = {resolution: 480, fps: 5, rotation: 0, mode: 'motion', sensitivity: 10, quietSeconds: 10, clipSeconds: 60, ...c.settings};
+  const s = {resolution: 480, fps: 5, rotation: 0, mode: 'motion', sensitivity: 10, quietSeconds: 10, clipSeconds: 60, recordAudio: false, ...c.settings};
   const select = (name, label, choices) => `<label class="field">${label}<select name="${name}">${choices.map(([v, text]) => `<option value="${v}" ${String(s[name]) === String(v) ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
   return `<form class="card pad ipcam-stack" data-camera-settings="${esc(c.id)}"><div class="ipcam-title">${esc(c.name)}</div>
     ${select('resolution', 'Resolution', [[240, '240p · smallest'], [480, '480p · low resource'], [720, '720p · HD'], [1080, '1080p · full HD']])}
@@ -11905,7 +11910,8 @@ function cameraSettingsMarkup(c) {
     <label class="field">Motion threshold (% of image changed)<input name="sensitivity" type="number" min="1" max="50" value="${s.sensitivity}" required></label>
     <label class="field">Stop after no motion for (seconds)<input name="quietSeconds" type="number" min="2" max="120" value="${s.quietSeconds}" required></label>
     <label class="field">Maximum clip length (seconds)<input name="clipSeconds" type="number" min="5" max="1800" value="${s.clipSeconds}" required></label>
-    <div><button class="btn" type="submit">Save camera settings</button></div><div class="hint" data-settings-message role="status"></div>
+    <label class="check"><input name="recordAudio" type="checkbox" style="width:auto" ${s.recordAudio ? 'checked' : ''}><span>${t('Include microphone audio in manual video recordings')}</span></label>
+    <div><button class="btn" type="submit">${t('Save camera settings')}</button></div><div class="hint" data-settings-message role="status"></div>
   </form>`;
 }
 function renderCameraSettings(state) {
@@ -11922,6 +11928,7 @@ $('#cameraSettings').onsubmit = async e => {
   e.preventDefault(); const form = e.target, button = form.querySelector('button[type="submit"]');
   const values = Object.fromEntries(new FormData(form));
   for (const key of ['resolution', 'fps', 'rotation', 'sensitivity', 'quietSeconds', 'clipSeconds']) values[key] = Number(values[key]);
+  values.recordAudio = form.elements.recordAudio.checked;
   button.disabled = true;
   try {
     await api('camera/settings', {method: 'POST', body: {id: form.dataset.cameraSettings, ...values}});
@@ -12120,9 +12127,9 @@ async function renderWall() {
     const note = $(`[data-tile="${CSS.escape(x.id || '')}"] [data-wallnote]`);
     if (note && x.s) note.textContent = x.s.monitor?.recording ? 'Motion · recording' : x.s.recording ? 'Recording' : x.s.monitor?.id ? 'Monitoring' : '';
   }
-  const files = states.flatMap(x => (x.s?.files || []).map(f => ({...f, phone: x.name, base: apiAt(x.id)})))
+  const files = states.flatMap(x => (x.s?.files || []).map(f => ({...f, phone: x.name, base: apiAt(x.id), phoneId: x.id})))
     .sort((a, b) => b.name.localeCompare(a.name)).slice(0, 24);
-  setHTML($('#wallFiles'), files.map(f => captureRow(f, f.base)).join('') || '<div class="hint">No captures yet.</div>');
+  setHTML($('#wallFiles'), files.map(f => captureRow(f, f.base, f.phoneId)).join('') || '<div class="hint">No captures yet.</div>');
 }
 function startTile(id, cam, cameras) {
   const key = id || '', old = wall.tiles.get(key);
@@ -12191,14 +12198,26 @@ function captureTime(name) {
   return t ? new Date(t).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}) : name;
 }
 /** One capture; [base] is the API of the phone it is on (default: the managed one). */
-function captureRow(f, base) {
+function captureRow(f, base, nodeId = null) {
   const kind = captureKind(f.name);
   const thumb = kind === 'Photo' ? `<img class="thumb" src="${captureUrl(f.name, true, base)}" alt="" loading="lazy">`
     : `<span class="thumb">${icon(kind === 'Video' ? 'video' : 'audio')}</span>`;
   return `<div class="capture">${thumb}
     <div class="grow"><div class="ellipsis" style="font-weight:550">${kind} · ${esc(captureTime(f.name))}${f.phone ? ` · ${esc(f.phone)}` : ''}</div><div class="hint ellipsis">${bytes(f.bytes)} · ${esc(f.name)}</div></div>
     <button class="btn sm" data-act="previewCapture" data-name="${esc(f.name)}"${base ? ` data-base="${esc(base)}"` : ''}>${icon('eye')}<span class="lbl">Preview</span></button>
-    <a class="btn ghost sm icon" href="${captureUrl(f.name, false, base)}" download title="Download" aria-label="Download">${icon('download')}</a></div>`;
+    <a class="btn ghost sm icon" href="${captureUrl(f.name, false, base)}" download title="${t('Download')}" aria-label="${t('Download')}">${icon('download')}</a>
+    <button class="btn ghost sm icon danger" data-act="deleteCapture" data-name="${esc(f.name)}" data-at="${esc(nodeId || '')}" title="${t('Delete capture')}" aria-label="${t('Delete capture')}">${icon('trash')}</button></div>`;
+}
+async function deleteCapture(button) {
+  const name = button.dataset.name;
+  if (!window.confirm(t('Delete capture %1?', name))) return;
+  button.disabled = true;
+  try {
+    await api(`camera/files/${encodeURIComponent(name)}`, {method: 'DELETE', at: button.dataset.at || null});
+    toast(t('Capture deleted'));
+    if ($('#preview').open && $('#previewDownload').href.includes(encodeURIComponent(name))) $('#preview').close();
+    await renderCamera(); if (tab === 'cameras') await renderWall();
+  } catch (e) { toast(e.message, true); button.disabled = false; }
 }
 function previewCapture(name, base) {
   const kind = captureKind(name), url = captureUrl(name, true, base);
