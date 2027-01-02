@@ -22,33 +22,56 @@ function extractNodeSnippets(sh) {
   return [...sh.matchAll(re)].map(m => m[1]);
 }
 
-function runPgWrapper({hbaContent = null}) {
+function runPgWrapper({hbaContent = null, pathPrefix = null} = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'umami-pg-'));
   const pgdata = path.join(dir, 'pgdata');
   const sock = path.join(dir, 'sock');
   const runPg = path.join(dir, 'run-postgresql');
   const entry = path.join(dir, 'entrypoint.sh');
   const argsFile = path.join(dir, 'args.txt');
+  const hbaPath = path.join(pgdata, 'pg_hba.conf');
   fs.mkdirSync(pgdata, {recursive: true});
-  if (hbaContent !== null) fs.writeFileSync(path.join(pgdata, 'pg_hba.conf'), hbaContent);
+  let hbaInoBefore = null;
+  if (hbaContent !== null) {
+    fs.writeFileSync(hbaPath, hbaContent);
+    hbaInoBefore = fs.statSync(hbaPath).ino;
+  }
   fs.writeFileSync(entry, `#!/bin/sh\nprintf '%s\\n' "$@" > "${argsFile}"\n`, {mode: 0o755});
   const script = pg.run[2]
     .replaceAll('/run/postgresql', runPg)
     .replaceAll('/run/umami-postgres', sock)
     .replaceAll('/usr/local/bin/docker-entrypoint.sh', entry)
     .replaceAll('chown postgres:postgres ', 'true ');
-  const out = execFileSync('/bin/sh', ['-ec', script, 'sh', 'postgres', ...pg.args], {
-    env: {...process.env, PGDATA: pgdata},
+  const env = {...process.env, PGDATA: pgdata};
+  if (pathPrefix !== null) env.PATH = `${pathPrefix}${path.delimiter}${process.env.PATH || ''}`;
+  const res = spawnSync('/bin/sh', ['-ec', script, 'sh', 'postgres', ...pg.args], {
+    env,
     encoding: 'utf8',
   });
   return {
     dir,
     pgdata,
     sock,
-    out,
-    args: fs.readFileSync(argsFile, 'utf8').trim().split('\n'),
+    hbaPath,
+    hbaInoBefore,
+    status: res.status,
+    stdout: res.stdout || '',
+    stderr: res.stderr || '',
+    out: res.stdout || '',
+    argsFile,
+    args: fs.existsSync(argsFile) ? fs.readFileSync(argsFile, 'utf8').trim().split('\n') : null,
     cleanup: () => fs.rmSync(dir, {recursive: true, force: true}),
   };
+}
+
+function withStubSed(scriptBody, fn) {
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'umami-sed-'));
+  try {
+    fs.writeFileSync(path.join(binDir, 'sed'), `#!/bin/sh\n${scriptBody}\n`, {mode: 0o755});
+    return fn(binDir);
+  } finally {
+    fs.rmSync(binDir, {recursive: true, force: true});
+  }
 }
 
 function runBootstrapSnippet(snippet, {initialHash = DEFAULT_HASH, verifyOk = true, existingPw = null, existingMarker = false} = {}) {
@@ -188,7 +211,13 @@ test('umami postgres wrapper tightens trust rules and preserves loopback hardeni
     hbaContent: '# comment trust\nhost all all 127.0.0.1/32 trust\nhost all all ::1/128 trust\nhost all all all trust\nlocal all all peer\n',
   });
   try {
-    const hba = fs.readFileSync(path.join(legacy.pgdata, 'pg_hba.conf'), 'utf8');
+    assert.equal(legacy.status, 0, legacy.stderr);
+    assert.match(legacy.out, /now requires scram-sha-256/);
+    assert.equal(fs.existsSync(path.join(legacy.pgdata, 'pg_hba.conf.homedroid')), false);
+    const hbaStat = fs.statSync(legacy.hbaPath);
+    assert.notEqual(hbaStat.ino, legacy.hbaInoBefore, 'pg_hba.conf must be replaced atomically via rename');
+    assert.equal(hbaStat.mode & 0o777, 0o600);
+    const hba = fs.readFileSync(legacy.hbaPath, 'utf8');
     assert.match(hba, /^# comment trust$/m);
     assert.match(hba, /^host all all 127\.0\.0\.1\/32 scram-sha-256$/m);
     assert.match(hba, /^host all all ::1\/128 scram-sha-256$/m);
@@ -203,10 +232,50 @@ test('umami postgres wrapper tightens trust rules and preserves loopback hardeni
 
   const fresh = runPgWrapper({hbaContent: null});
   try {
+    assert.equal(fresh.status, 0, fresh.stderr);
     assert.doesNotMatch(fresh.out, /now requires scram-sha-256/);
     assert.deepEqual(fresh.args, ['postgres', ...pg.args]);
   } finally {
     fresh.cleanup();
+  }
+});
+
+test('umami postgres wrapper aborts cleanly when pg_hba.conf rewrite fails or produces invalid output', () => {
+  const originalHba = '# comment trust\nhost all all 127.0.0.1/32 trust\nhost all all ::1/128 trust\nhost all all all trust\nlocal all all peer\n';
+
+  withStubSed('echo "partial rewrite"\nexit 1', binDir => {
+    const failed = runPgWrapper({hbaContent: originalHba, pathPrefix: binDir});
+    try {
+      assert.notEqual(failed.status, 0);
+      assert.equal(fs.existsSync(failed.argsFile), false, 'docker-entrypoint.sh must not run after sed failure');
+      assert.doesNotMatch(failed.out + failed.stderr, /requires scram-sha-256/);
+      assert.match(failed.stderr, /failed to rewrite pg_hba\.conf/);
+      assert.equal(fs.existsSync(path.join(failed.pgdata, 'pg_hba.conf.homedroid')), false);
+      assert.deepEqual(fs.readFileSync(failed.hbaPath), Buffer.from(originalHba));
+    } finally {
+      failed.cleanup();
+    }
+  });
+
+  const silentBadCases = [
+    {name: 'empty output', sedBody: 'exit 0'},
+    {name: 'trust rule left intact', sedBody: 'for last; do :; done\nexec cat "$last"'},
+    {name: 'missing scram rule', sedBody: "printf '# comment\\nlocal all all peer\\n'"},
+  ];
+  for (const {name, sedBody} of silentBadCases) {
+    withStubSed(sedBody, binDir => {
+      const bad = runPgWrapper({hbaContent: originalHba, pathPrefix: binDir});
+      try {
+        assert.notEqual(bad.status, 0, `${name} must abort`);
+        assert.equal(fs.existsSync(bad.argsFile), false, `${name}: docker-entrypoint.sh must not run`);
+        assert.doesNotMatch(bad.out + bad.stderr, /requires scram-sha-256/, `${name}: must not log success`);
+        assert.match(bad.stderr, /failed validation/, `${name}: expected validation failure message`);
+        assert.equal(fs.existsSync(path.join(bad.pgdata, 'pg_hba.conf.homedroid')), false, `${name}: temp file left behind`);
+        assert.deepEqual(fs.readFileSync(bad.hbaPath), Buffer.from(originalHba), `${name}: original pg_hba.conf changed`);
+      } finally {
+        bad.cleanup();
+      }
+    });
   }
 });
 
