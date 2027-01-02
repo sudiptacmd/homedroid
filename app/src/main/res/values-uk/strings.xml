@@ -685,4 +685,33 @@
     <string name="settings_language_korean">한국어</string>
     <string name="settings_language_german">Deutsch</string>
     <string name="settings_language_chinese_simplified">简体中文</string>
+
+    <!-- Dock weather tile: settings, lookup dialog, the tile's own words. -->
+    <string name="dock_weather_section">Погода</string>
+    <string name="dock_weather_city">Місто</string>
+    <string name="dock_weather_city_empty">Виберіть місто</string>
+    <string name="dock_weather_note">Температура, вологість, вітер і ймовірність дощу на плитці «Погода». До Open-Meteo надсилається лише вибране вами місто; місцезнаходження цього телефона нікуди не передається. Увімкніть плитку в розділі «Плитки».</string>
+    <string name="dock_weather_dialog_title">Місто для погоди</string>
+    <string name="dock_weather_hint">Місто</string>
+    <string name="dock_weather_lookup">Знайти</string>
+    <string name="dock_weather_looking_up">Пошук…</string>
+    <string name="dock_weather_enter_city">Введіть місто</string>
+    <string name="dock_weather_no_place">Місто %1$s не знайдено</string>
+    <string name="dock_weather_choose_city">Виберіть місто в налаштуваннях Dock</string>
+    <string name="dock_weather_waiting">Очікування %1$s</string>
+    <string name="dock_weather_rain">дощ %1$d%%</string>
+    <string name="dock_weather_wind">%1$d км/год</string>
+    <string name="dock_weather_precip">%1$.1f мм</string>
+    <string name="dock_weather_condition_clear">Ясно</string>
+    <string name="dock_weather_condition_mostly_clear">Переважно ясно</string>
+    <string name="dock_weather_condition_partly_cloudy">Мінлива хмарність</string>
+    <string name="dock_weather_condition_overcast">Похмуро</string>
+    <string name="dock_weather_condition_fog">Туман</string>
+    <string name="dock_weather_condition_drizzle">Мряка</string>
+    <string name="dock_weather_condition_rain">Дощ</string>
+    <string name="dock_weather_condition_snow">Сніг</string>
+    <string name="dock_weather_condition_showers">Злива</string>
+    <string name="dock_weather_condition_snow_showers">Снігопад</string>
+    <string name="dock_weather_condition_thunderstorm">Гроза</string>
+    <string name="dock_weather_condition_unknown">Невідомо</string>
 </resources>

@@ -185,13 +185,61 @@ object DockCore {
         return (hi + 0.05) / (lo + 0.05)
     }
 
+    // ---- Weather ---------------------------------------------------------------------------
+
+    /** A city for the weather tile: looked up once, then kept on the phone. */
+    data class Place(val name: String, val lat: Double, val lon: Double)
+
+    /**
+     * Tracks the weather-city dialog's lookups: opening another dialog supersedes the previous
+     * one, and dismissing a dialog invalidates its session, so a delayed lookup cannot overwrite
+     * a newer selection or touch a closed dialog.
+     */
+    class CityLookup {
+        private var current = 0
+        @Synchronized fun begin(): Int { current += 1; return current }
+        @Synchronized fun cancel(session: Int) { if (session == current) current += 1 }
+        @Synchronized fun isCurrent(session: Int): Boolean = session == current
+        /** Accepts a successful answer once, invalidating the session. */
+        @Synchronized fun claim(session: Int): Boolean {
+            if (session != current) return false
+            current += 1
+            return true
+        }
+    }
+
+    /** What the weather tile shows, from one Open-Meteo forecast. Missing numbers are NaN / -1. */
+    data class WeatherInfo(
+        val code: Int, val tempC: Double, val humidity: Int, val windKmh: Double,
+        val precipMm: Double, val rainChance: Int, val highC: Double, val lowC: Double, val day: Boolean,
+    )
+
+    /** A weather condition, named so the screen can show it in the reader's language. */
+    enum class Sky {
+        CLEAR, MOSTLY_CLEAR, PARTLY_CLOUDY, OVERCAST, FOG, DRIZZLE, RAIN, SNOW, SHOWERS, SNOW_SHOWERS,
+        THUNDERSTORM, UNKNOWN,
+    }
+
+    /** The condition for a WMO weather code, as short as a tile line allows. */
+    fun sky(code: Int): Sky = when (code) {
+        0 -> Sky.CLEAR; 1 -> Sky.MOSTLY_CLEAR; 2 -> Sky.PARTLY_CLOUDY; 3 -> Sky.OVERCAST
+        45, 48 -> Sky.FOG
+        51, 53, 55, 56, 57 -> Sky.DRIZZLE
+        61, 63, 65, 66, 67 -> Sky.RAIN
+        71, 73, 75, 77 -> Sky.SNOW
+        80, 81, 82 -> Sky.SHOWERS
+        85, 86 -> Sky.SNOW_SHOWERS
+        95, 96, 99 -> Sky.THUNDERSTORM
+        else -> Sky.UNKNOWN
+    }
+
     // ---- Tiles -----------------------------------------------------------------------------
 
     enum class Tile(val id: String, val title: String) {
         SERVER("server", "Server"), BATTERY("battery", "Battery"), CPU("cpu", "CPU"), RAM("ram", "Memory"),
-        STORAGE("storage", "Storage"), NETWORK("network", "Network"), UPTIME("uptime", "Uptime"),
-        ADDRESS("address", "Dashboard"), TAILSCALE("tailscale", "Tailscale"), ALARM("alarm", "Next alarm"),
-        DATE("date", "Date");
+        STORAGE("storage", "Storage"), NETWORK("network", "Network"), WEATHER("weather", "Weather"),
+        UPTIME("uptime", "Uptime"), ADDRESS("address", "Dashboard"), TAILSCALE("tailscale", "Tailscale"),
+        ALARM("alarm", "Next alarm"), DATE("date", "Date");
 
         companion object { fun of(id: String) = entries.firstOrNull { it.id == id } }
     }
@@ -321,8 +369,23 @@ object DockCore {
 
     enum class Tone { OK, WARN, BAD, NEUTRAL }
 
-    /** One tile as drawn: small caps [label], big [value], a [detail] line and an optional 0..1 bar. */
-    data class TileText(val label: String, val value: String, val detail: String, val tone: Tone, val progress: Float = -1f)
+    /**
+     * One tile as drawn: small caps [label], big [value], a [detail] line, an optional [extra]
+     * line (the weather tile fits wind and rain there) and an optional 0..1 bar.
+     */
+    data class TileText(
+        val label: String, val value: String, val detail: String, val tone: Tone,
+        val progress: Float = -1f, val extra: String = "",
+    )
+
+    /**
+     * The weather tile's words, already resolved from the app's resources (and formatted with
+     * their arguments), so this file needs no Android resources.
+     */
+    data class WeatherWords(
+        val label: String = "", val chooseCity: String = "", val waitingFor: String = "",
+        val condition: String = "", val rain: String = "", val wind: String = "", val precip: String = "",
+    )
 
     /** Everything the tiles show, sampled off the main thread. Unknown values are -1 / null. */
     data class Snapshot(
@@ -355,9 +418,11 @@ object DockCore {
         val alarmDetail: String? = null,
         val dateValue: String = "",
         val dateDetail: String = "",
+        val weatherPlace: String = "",
+        val weather: WeatherInfo? = null,
     )
 
-    fun tile(t: Tile, s: Snapshot): TileText = when (t) {
+    fun tile(t: Tile, s: Snapshot, words: WeatherWords = WeatherWords()): TileText = when (t) {
         Tile.SERVER -> when {
             s.serverRunning && s.attention > 0 -> TileText("SERVER", "Online", "${s.attention} need${if (s.attention == 1) "s" else ""} attention", Tone.WARN)
             s.serverRunning -> TileText("SERVER", "Online",
@@ -392,6 +457,27 @@ object DockCore {
         }
         Tile.NETWORK -> if (s.rxBps < 0) TileText("NETWORK", "—", "Measuring…", Tone.NEUTRAL)
             else TileText("NETWORK", "↓ ${rate(s.rxBps)}", "↑ ${rate(s.txBps)}", Tone.NEUTRAL)
+        Tile.WEATHER -> {
+            val w = s.weather
+            when {
+                w == null && s.weatherPlace.isBlank() -> TileText(words.label, "—", words.chooseCity, Tone.NEUTRAL)
+                w == null -> TileText(words.label, "—", words.waitingFor, Tone.NEUTRAL)
+                else -> TileText(
+                    if (s.weatherPlace.isBlank()) words.label else s.weatherPlace.uppercase(Locale.ROOT),
+                    "${w.tempC.roundToInt()}°",
+                    if (words.condition.isEmpty()) "${w.humidity}%" else "${words.condition} · ${w.humidity}%",
+                    if (w.code >= 95 || w.tempC >= 35 || w.tempC <= -20) Tone.WARN else Tone.NEUTRAL,
+                    extra = listOfNotNull(
+                        words.wind.ifEmpty { null },
+                        when {
+                            words.rain.isNotEmpty() -> words.rain
+                            words.precip.isNotEmpty() -> words.precip
+                            else -> null
+                        },
+                    ).joinToString(" · "),
+                )
+            }
+        }
         Tile.UPTIME -> if (s.uptimeS < 0) TileText("UPTIME", "—", "", Tone.NEUTRAL) else TileText("UPTIME", uptime(s.uptimeS), "since last boot", Tone.NEUTRAL)
         Tile.ADDRESS -> if (s.ip == null) TileText("DASHBOARD", "Offline", "No network connection", Tone.WARN)
             else TileText("DASHBOARD", s.ip, "port ${s.port}", if (s.serverRunning) Tone.OK else Tone.NEUTRAL)
