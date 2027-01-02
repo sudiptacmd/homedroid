@@ -119,9 +119,9 @@ int main(void)
 		{"5.2", false}, {"5.2.0-rc1", false}, {"5.10.0", false},
 		{"6.6", false}, {"10.0", false}, {"3.18", true},
 		{"", false}, {"android", false}, {"5", false},
-		{"5.", false}, {"0.0", false}, {"-1.-1", false},
+		{"5.", false}, {"5.-1", false}, {"0.0", false}, {"-1.-1", false},
 	};
-	static const char *const malformed[] = {"", "android", "5", "5.", "0.0", "-1.-1"};
+	static const char *const malformed[] = {"", "android", "5", "5.", "5.-1", "0.0", "-1.-1"};
 	size_t i;
 
 	for (i = 0; i < sizeof matrix / sizeof *matrix; i++) {

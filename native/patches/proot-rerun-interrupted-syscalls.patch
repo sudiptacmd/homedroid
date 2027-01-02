@@ -23,8 +23,8 @@ Changed for this backport:
   is restricted to clone and wait4, the only syscalls this backport reruns.
 - Unlike 909ffb2, where an unchecked sscanf() result marks the kernel version as
   known, is_kernel_older_than() treats the version as unknown until uname() succeeds,
-  sscanf() has read both the major and minor fields, and the major version is at
-  least 1.
+  sscanf() has read both the major and minor fields, the major version is at
+  least 1, and the minor version is not negative.
 - The upstream tests (tests/interrupted_syscalls.c, tests/test-5c19e7d4.sh) are not
   included.
 
@@ -621,7 +621,7 @@ index 98eaaa8..b61ff72 100644
  		else if (tracee->chain.sysnum_workaround_state == SYSNUM_WORKAROUND_PROCESS_FAULTY_CALL) {
  			tracee->chain.sysnum_workaround_state = SYSNUM_WORKAROUND_PROCESS_REPLACED_CALL;
 diff --git a/src/tracee/event.c b/src/tracee/event.c
-index d2217b1..8922681 100644
+index d2217b1..245dc4b 100644
 --- a/src/tracee/event.c
 +++ b/src/tracee/event.c
 @@ -44,6 +44,7 @@
@@ -649,7 +649,7 @@ index d2217b1..8922681 100644
 +	if (!is_known) {
 +		if (uname(&uts) < 0
 +		    || sscanf(uts.release, "%d.%d", &kernel_major, &kernel_minor) != 2
-+		    || kernel_major < 1)
++		    || kernel_major < 1 || kernel_minor < 0)
 +			return false;
 +		is_known = true;
 +	}
