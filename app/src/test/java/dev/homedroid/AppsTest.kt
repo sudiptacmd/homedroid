@@ -89,13 +89,13 @@ class AppsTest {
         assertTrue(pgScript.contains("psql -h \"\$SOCK\" -U postgres -d postgres -v ON_ERROR_STOP=1 -f \"\$sqlf\""))
         assertTrue(pgScript.contains("pw_sql=\$(printf '%s' \"\$POSTGRES_PASSWORD\" | sed \"s/'/''/g\")"))
         assertFalse("the password never goes through psql variables", pgScript.contains("-v pw="))
-        // The pre-exec hardening of an older data folder covers host, hostssl and hostnossl.
+        // The pre-exec hardening of an older data folder covers host, hostssl and hostnossl (including indented rules).
         assertTrue(
             pgScript.contains(
-                "grep -Eq '^host(ssl|nossl)?[[:space:]].*[[:space:]]trust([[:space:]]|$)' \"\$PGDATA/pg_hba.conf\"",
+                "grep -Eq '^[[:space:]]*host(ssl|nossl)?[[:space:]].*[[:space:]]trust([[:space:]]|$)' \"\$PGDATA/pg_hba.conf\"",
             ),
         )
-        assertTrue(pgScript.contains("'s/^(host(ssl|nossl)?[[:space:]].*[[:space:]])trust([[:space:]]|$)/\\1scram-sha-256\\3/'"))
+        assertTrue(pgScript.contains("'s/^([[:space:]]*host(ssl|nossl)?[[:space:]].*[[:space:]])trust([[:space:]]|$)/\\1scram-sha-256\\3/'"))
         // BrightBean Studio installs its own Alpine `postgresql`, so removing this module leaves the
         // packages installed instead of breaking a running app.
         assertEquals("true", postgresql.uninstall)

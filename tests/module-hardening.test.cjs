@@ -129,29 +129,39 @@ test('the postgresql module never trusts a connection and never uses peer or psq
   assert.match(sh, /psql -h "\$SOCK" -U postgres -d postgres -v ON_ERROR_STOP=1 -f "\$sqlf"/);
   assert.doesNotMatch(sh, /-v pw=/);
 
-  // Hardening an older data folder covers host, hostssl and hostnossl trust lines.
-  assert.match(sh, /grep -Eq '\^host\(ssl\|nossl\)\?\[\[:space:\]\]\.\*\[\[:space:\]\]trust\(\[\[:space:\]\]\|\$\)' "\$PGDATA\/pg_hba\.conf"/);
+  // Hardening an older data folder covers host, hostssl and hostnossl trust lines, including indented rules.
+  const grepMatch = /grep -Eq '([^']+)' "\$PGDATA\/pg_hba\.conf"/.exec(sh);
+  assert.ok(grepMatch, 'the hardening check uses grep -Eq on pg_hba.conf');
+  assert.equal(grepMatch[1], '^[[:space:]]*host(ssl|nossl)?[[:space:]].*[[:space:]]trust([[:space:]]|$)');
+  const grepRe = new RegExp(grepMatch[1].replace(/\[\[:space:\]\]/g, '\\s'), 'm');
   const rule = /sed -E 's\/(.*)\/(.*)\/'/.exec(sh);
   assert.ok(rule, 'the hardening rewrite is a sed -E substitution');
   const [, from, to] = rule;
   const re = new RegExp(from.replace(/\[\[:space:\]\]/g, '\\s').replace(/\\([0-9])/g, '$$$1'), 'm');
   const replace = to.replace(/\\([0-9])/g, '$$$1');
   const fix = line => line.replace(re, replace);
-  for (const host of ['host', 'hostssl', 'hostnossl']) {
-    assert.equal(
-      fix(`${host}    all             all             0.0.0.0/0               trust`),
-      `${host}    all             all             0.0.0.0/0               scram-sha-256`,
-      `${host} trust is rewritten`,
-    );
-    assert.equal(
-      fix(`${host}    all             all             0.0.0.0/0               scram-sha-256`),
-      `${host}    all             all             0.0.0.0/0               scram-sha-256`,
-      `${host} scram lines are left alone`,
-    );
+  for (const indent of ['', '  ', '\t']) {
+    for (const host of ['host', 'hostssl', 'hostnossl']) {
+      const legacy = `${indent}${host}    all             all             0.0.0.0/0               trust`;
+      const hardened = `${indent}${host}    all             all             0.0.0.0/0               scram-sha-256`;
+      assert.ok(grepRe.test(legacy), `${JSON.stringify(indent)}${host} trust matches grep`);
+      assert.equal(fix(legacy), hardened, `${JSON.stringify(indent)}${host} trust is rewritten preserving indentation`);
+      assert.ok(grepRe.test(`${legacy} # old`), `${JSON.stringify(indent)}${host} trust with trailing comment matches grep`);
+      assert.equal(fix(`${legacy} # old`), `${hardened} # old`, `${JSON.stringify(indent)}${host} trailing comment is preserved`);
+      assert.ok(!grepRe.test(hardened), `${JSON.stringify(indent)}${host} already-protected line does not match grep`);
+      assert.equal(fix(hardened), hardened, `${JSON.stringify(indent)}${host} scram lines are left alone`);
+    }
   }
-  // A word that only starts with "trust" is not a trust rule.
-  assert.equal(fix('host all all all trusting'), 'host all all all trusting');
-  assert.equal(fix('local   all             all                                     peer'), 'local   all             all                                     peer', 'the rewrite is host-only');
+  // Commented lines, a word that only starts with "trust", and local rules are untouched.
+  for (const untouched of [
+    '  # host all all 0.0.0.0/0 trust',
+    'host all all all trusting',
+    '  host all all all trusting',
+    'local   all             all                                     peer',
+  ]) {
+    assert.ok(!grepRe.test(untouched), `grep ignores: ${untouched}`);
+    assert.equal(fix(untouched), untouched, `sed leaves untouched: ${untouched}`);
+  }
 });
 
 test('Immich Postgres refuses password-less loopback, for new and existing data folders', () => {
