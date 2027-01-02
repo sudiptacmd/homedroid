@@ -18,6 +18,7 @@ object AppUpdates {
     private val ONLINE_KINDS = setOf("apk", "pypi", "oci-remote")
 
     private val onlineCache = ConcurrentHashMap<String, AppUpdatesCore.UpdateInfo>()
+    private val generations = AppUpdatesCore.CheckGenerations()
     @Volatile var checking = false; private set
     @Volatile private var lastNetworkCheckMs = 0L
     @Volatile private var mediaStackTargets: Map<Pair<String, String>, AppUpdatesCore.MediaStackTarget>? = null
