@@ -3147,7 +3147,8 @@ const DASH = (() => {
     if (value == null || value === '') continue;
     if (/%\d/.test(key)) {
       const parts = key.split(/%\d/), order = [...key.matchAll(/%(\d)/g)].map(m => +m[1]);
-      patterns.push({re: new RegExp('^' + parts.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$'), order, weight: parts.join('').length, value});
+      patterns.push({re: new RegExp('^' + parts.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$'), order, weight: parts.join('').length, value,
+        head: parts[0], tail: parts[parts.length - 1], mid: parts.slice(1, -1).filter(Boolean)});
     } else exact.set(key, value);
   }
   patterns.sort((a, b) => b.weight - a.weight);
@@ -3159,12 +3160,21 @@ const DASH = (() => {
   };
   const fill = (value, args, real = args) => plural(value, real).replace(/%(\d)/g, (m, i) => args[i - 1] ?? m);
   /** The translation of one normalized English phrase, or null. */
+  const misses = new Set(); // phrases with no row: re-renders repeat them, so skip the pattern scan next time
+  const MISS_MAX_LEN = 256; // skip caching very long dynamic strings so they aren't retained for the lifetime of the page
   const lookup = (key, sub, real) => {
     if (exact.has(key)) return fill(exact.get(key), []);
+    if (misses.has(key)) return null;
     for (const p of patterns) {
+      // The literal parts must all be present for the anchored regex to match: reject misses cheaply
+      if (!key.startsWith(p.head) || !key.endsWith(p.tail) || !p.mid.every(s => key.includes(s))) continue;
       const m = p.re.exec(key); if (!m) continue;
       const args = []; p.order.forEach((n, i) => { args[n - 1] = sub ? sub(m[i + 1]) : m[i + 1]; });
       return fill(p.value, args, real || args);
+    }
+    if (key.length <= MISS_MAX_LEN) {
+      if (misses.size >= 20000) misses.clear(); // bounded: a huge table must not grow it forever
+      misses.add(key);
     }
     return null;
   };
@@ -3174,7 +3184,7 @@ const DASH = (() => {
     if (!known) { known = {keys: new Set(), res: []}; for (const row of DASH_ROWS) { const k = norm(row[0]); if (/%\d/.test(k)) known.res.push(new RegExp('^' + k.split(/%\d/).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$')); else known.keys.add(k); } }
     return known.keys.has(key) || known.res.some(re => re.test(key));
   };
-  return {locale, norm, lookup, has, size: exact.size + patterns.length};
+  return {locale, norm, lookup, has, size: exact.size + patterns.length, get missCount() { return misses.size; }};
 })();
 /** t('Delete %1?', name): the phrase in the dashboard language, English if it has no row. */
 function t(english, ...args) {
@@ -7712,9 +7722,9 @@ function paintInspector(d) {
   setHTML($('#inspServices'), d.services.map(v => `<div class="insp-row"><span class="dot ${esc(v.state)}"></span><span class="ellipsis" translate="no">${esc(v.name)}</span><b class="hint">${esc(v.state)}</b></div>`).join(''));
 }
 let inspTimer = 0;
-setInterval(async () => { // the Overview page feeds it itself; elsewhere poll gently
+setInterval(() => { // the Overview page feeds it itself; elsewhere poll gently
   if (prefs.layout.shell !== 'split' || !authed || document.hidden || tab === 'overview' || innerWidth < 1181) return;
-  try { paintInspector(await api('overview')); } catch (e) {}
+  Promise.all([api('status'), api('services')]).then(([status, services]) => paintInspector({status, services})).catch(() => {});
 }, 8000);
 
 // ---- Clocks: kiosk header, screensaver, clock widgets ----
