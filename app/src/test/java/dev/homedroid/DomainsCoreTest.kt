@@ -343,4 +343,49 @@ class DomainsCoreTest {
         assertNull(DomainsStore.load(file))
         assertFalse(DomainsStore.save(file, emptyList()))
     }
+
+    @Test fun caddyfileWriteFailureRollsBackPreviousManagedFileUnderLock() {
+        val managed = File(tmp.root, "Caddyfile.d/domains.caddy").apply { parentFile!!.mkdirs(); writeText("# previous\n") }
+        val caddyfile = File(tmp.root, "Caddyfile").apply { writeText(default) }
+        var writes = 0
+        var reloadCalled = false
+        val err = CaddyfileStore.applyManaged(
+            managed = managed,
+            caddyfile = caddyfile,
+            config = "# updated\n",
+            ensureCaddyfile = DomainsCore::ensureCaddyfile,
+            write = { f, bytes ->
+                assertTrue("must hold CaddyfileStore.LOCK during write and rollback", Thread.holdsLock(CaddyfileStore.LOCK))
+                if (++writes == 2) false else writeDurably(f, bytes)
+            },
+            reload = { reloadCalled = true; null },
+        )
+        assertEquals("Couldn't write the Caddy config", err)
+        assertFalse(reloadCalled)
+        assertEquals(3, writes)
+        assertEquals("# previous\n", managed.readText())
+        assertEquals(default, caddyfile.readText())
+    }
+
+    @Test fun caddyfileWriteFailureDeletesNewlyCreatedManagedFileUnderLock() {
+        val managed = File(tmp.root, "Caddyfile.d/domains.caddy")
+        val caddyfile = File(tmp.root, "Caddyfile").apply { writeText(default) }
+        var writes = 0
+        var reloadCalled = false
+        val err = CaddyfileStore.applyManaged(
+            managed = managed,
+            caddyfile = caddyfile,
+            config = "# brand new\n",
+            ensureCaddyfile = DomainsCore::ensureCaddyfile,
+            write = { f, bytes ->
+                assertTrue("must hold CaddyfileStore.LOCK during write", Thread.holdsLock(CaddyfileStore.LOCK))
+                if (++writes == 2) false else writeDurably(f, bytes)
+            },
+            reload = { reloadCalled = true; null },
+        )
+        assertEquals("Couldn't write the Caddy config", err)
+        assertFalse(reloadCalled)
+        assertFalse("newly created managed config must be removed on Caddyfile write failure", managed.exists())
+        assertEquals(default, caddyfile.readText())
+    }
 }

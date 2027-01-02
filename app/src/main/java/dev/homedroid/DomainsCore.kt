@@ -26,6 +26,37 @@ object CaddyfileStore {
         if (!writeDurably(file, next.toByteArray())) throw IOException("Couldn't write ${file.name}")
         true
     }
+
+    /**
+     * Writes [managed] and updates [caddyfile] under [LOCK], then runs [reload]. If writing
+     * [caddyfile] fails, [managed] is restored (or deleted when newly created) before releasing
+     * [LOCK]; if [reload] returns an error, both files are restored under [LOCK].
+     */
+    fun applyManaged(
+        managed: File,
+        caddyfile: File,
+        config: String,
+        ensureCaddyfile: (String) -> String,
+        write: (File, ByteArray) -> Boolean = ::writeDurably,
+        reload: (caddyfileChanged: Boolean) -> String?,
+    ): String? = synchronized(LOCK) {
+        val oldConfig = managed.takeIf { it.exists() }?.readText()
+        val oldCaddyfile = caddyfile.takeIf { it.exists() }?.readText() ?: return "There's no Caddyfile yet"
+        val nextCaddyfile = ensureCaddyfile(oldCaddyfile)
+        if (config == oldConfig && nextCaddyfile == oldCaddyfile) return null
+        managed.parentFile?.mkdirs()
+        if (!write(managed, config.toByteArray())) return "Couldn't write the Caddy config"
+        if (!write(caddyfile, nextCaddyfile.toByteArray())) {
+            if (oldConfig != null) write(managed, oldConfig.toByteArray()) else managed.delete()
+            return "Couldn't write the Caddy config"
+        }
+        val error = reload(nextCaddyfile != oldCaddyfile)
+        if (error != null) {
+            if (oldConfig != null) write(managed, oldConfig.toByteArray()) else managed.delete()
+            write(caddyfile, oldCaddyfile.toByteArray())
+        }
+        error
+    }
 }
 
 /** domains.json. A damaged file is kept as it is rather than replaced without its entries. */

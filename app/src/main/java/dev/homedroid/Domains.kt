@@ -512,26 +512,14 @@ class Domains(
         }
         val config = DomainsCore.caddyConfig(sites, FirewallCore.caddyRules(firewall()), accessLog.path.takeUnless { LogStore.memoryOnly })
         // Held until the Caddyfile is loaded or put back, so the rollback can't undo the balancer's edit.
-        return synchronized(CaddyfileStore.LOCK) {
-            val oldConfig = managed.takeIf { it.exists() }?.readText()
-            val oldCaddyfile = paths.caddyfile.takeIf { it.exists() }?.readText() ?: return "There's no Caddyfile yet"
-            val caddyfile = DomainsCore.ensureCaddyfile(oldCaddyfile)
-            if (config == oldConfig && caddyfile == oldCaddyfile) {
-                synchronized(authGateLock) { lastAuthGateKey = authGateKey }
-                return null
-            }
-            managed.parentFile?.mkdirs()
-            if (!writeDurably(managed, config.toByteArray()) || !writeDurably(paths.caddyfile, caddyfile.toByteArray())) return "Couldn't write the Caddy config"
-            val error = loadIntoCaddy(caddyfile != oldCaddyfile)
-            if (error != null) {
-                if (oldConfig != null) writeDurably(managed, oldConfig.toByteArray()) else managed.delete()
-                writeDurably(paths.caddyfile, oldCaddyfile.toByteArray())
-            } else {
-                synchronized(authGateLock) { lastAuthGateKey = authGateKey }
-            }
-            applyError = error
-            error
+        val error = CaddyfileStore.applyManaged(managed, paths.caddyfile, config, DomainsCore::ensureCaddyfile) { caddyfileChanged ->
+            loadIntoCaddy(caddyfileChanged)
         }
+        if (error == null) {
+            synchronized(authGateLock) { lastAuthGateKey = authGateKey }
+        }
+        applyError = error.takeUnless { it == "There's no Caddyfile yet" }
+        return error
     }
 
     /**
